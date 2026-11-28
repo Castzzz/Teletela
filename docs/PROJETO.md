@@ -34,8 +34,8 @@ amigos, membros na lateral, tempo individual por canal, exclusão do Geral, barr
 cheia e captura nativa Android. APK 4.3.0/código 11. Servidor atualizado e saudável.
 Os registros abaixo de desenvolvimento local descrevem as etapas anteriores à publicação.
 
-**Pedidos e andamento:** [pendências atuais](PENDENCIAS.md) e [ideias futuras](IDEIAS-FUTURAS.md).
-Registros antigos dessas listas ficam em `docs/historico/`; datas e branches citadas no
+**Pedidos e andamento:** pendências atuais (`notas/PENDENCIAS.md`, fora do git) e ideias futuras (`notas/IDEIAS-FUTURAS.md`, fora do git).
+Registros antigos dessas listas ficam em `notas/historico/`; datas e branches citadas no
 histórico descrevem a situação daquela época. Contas/amigos já estão publicados desde a 4.3.0.
 
 **Versão 4.1.0 (28/10/2026):** miniplayer, modo cinema, privacidade inclusive para o dono,
@@ -161,7 +161,7 @@ Pontos importantes:
   `prefs.micOn` lembra o mute; `micGain` controla 0–300%. O modo antigo `ia-leve` é
   tratado como IA/RNNoise. A troca de filtro preserva o mute e libera a captura anterior.
   Os perfis opcionais de pausa usam a probabilidade de fala calculada pelo RNNoise a cada 10 ms. Após 200 ms sem fala detectada, o ganho desce gradualmente até −12 ou −24 dB antes do ganho manual.
-  [DIAGNOSTICO-MICROFONES.md](DIAGNOSTICO-MICROFONES.md) guarda o diagnóstico atual e o experimento histórico.
+  DIAGNOSTICO-MICROFONES.md (`notas/DIAGNOSTICO-MICROFONES.md`, fora do git) guarda o diagnóstico atual e o experimento histórico.
 - **Celular:** `mobile.css` e `mobile.js` usam navegação própria: Canais e Você.
   A call e o chat abrem em telas separadas; uma faixa compacta mantém mute e saída da call
   disponíveis ao navegar. Os botões móveis disparam os controles originais, sem duplicar
@@ -454,7 +454,7 @@ validação de links, origem local e cancelamento. `npm run test:music:ui` verif
 ouvintes Electron, áudio efetivo, volume individual, temas e tela estreita com um tom
 gerado localmente. `MUSIC_LAB_REAL=1 npm run test:music:ui` faz o mesmo percurso com uma
 faixa Spotify pública e a versão correspondente no YouTube (usa internet).
-Andamento e próximos passos: [TESTE-BOT-MUSICA.md](TESTE-BOT-MUSICA.md).
+Andamento e próximos passos: TESTE-BOT-MUSICA.md (`notas/TESTE-BOT-MUSICA.md`, fora do git).
 
 ### Bot experimental nas calls (teste local)
 
@@ -557,7 +557,7 @@ causava `invalid ICEServer` na ponte Go; a validação real na Oracle detectou e
 Em 29/10/2026, o YouTube voltou a pedir confirmação de robô para parte das fontes mesmo
 com WARP ativo e o yt-dlp estável atual. Outra faixa entregou áudio na mesma VM; não
 tratar como bloqueio universal nem atribuir ao Chromium da interface. Resultados e limites
-em [DIAGNOSTICO-BOT-MUSICA.md](DIAGNOSTICO-BOT-MUSICA.md).
+em DIAGNOSTICO-BOT-MUSICA.md (`notas/DIAGNOSTICO-BOT-MUSICA.md`, fora do git).
 Nos testes posteriores, Firefox real e PO Tokens não resolveram a fonte bloqueada pelo
 WARP. A ponte pelo PC entregou áudio, mas foi descartada pelo dono por depender dele ligado.
 Uma sessão WARP nova entregou áudio inicialmente, mas voltou a falhar depois da ativação
@@ -596,7 +596,7 @@ Node. Backup completo prévio e cópia da fonte anterior preservados. Código in
 repetiu a obtenção/decodificação sem 403; saúde pública OK e quatro clientes reconectados.
 Credenciais, SFU e WARP preservados; escuta na call ainda depende do grupo. Sem release
 desktop ou publicação das outras mudanças locais. Detalhes em
-[DIAGNOSTICO-BOT-MUSICA.md](DIAGNOSTICO-BOT-MUSICA.md).
+DIAGNOSTICO-BOT-MUSICA.md (`notas/DIAGNOSTICO-BOT-MUSICA.md`, fora do git).
 Servidores locais de desenvolvimento continuam com música desativada por padrão; as ferramentas
 nativas não vão dentro dos instaladores desktop.
 
@@ -777,12 +777,12 @@ sozinho) e perde o que só existe na memória (veja [§9](#9-dados-guardados)).
 ## 8. O servidor na nuvem (VM da Oracle)
 
 - **VM:** Oracle Cloud Ampere `VM.Standard.A1.Flex`, 2 CPUs ARM64, 12 GB de RAM, disco de
-  100 GB, Ubuntu 26.04 LTS, região São Paulo. IP `144.22.225.236`, usuário `ubuntu`.
+  100 GB, Ubuntu 26.04 LTS, região São Paulo. Usuário `ubuntu`; o IP fica em `deploy/oracle/local.sh` (fora do git).
   Domínio DuckDNS (`colheitafartus.duckdns.org`), com timer que atualiza o IP a cada 30 min.
 - O instalador usa binários oficiais de Node e Caddy com hash conferido e detecta ARM64 ou
   x86_64. No Ubuntu da Oracle, acrescenta regras de iptables antes do REJECT e salva com
   `netfilter-persistent`, preservando as regras existentes; também suporta ufw ativo e firewalld.
-- **VM antiga:** `opc@163.176.189.41`, Oracle Linux 9, x86_64, 1 GB de RAM. Não rode `dnf`
+- **VM antiga:** `opc@` (IP em `notas/MIGRACAO-2026-10-22.md`), Oracle Linux 9, x86_64, 1 GB de RAM. Não rode `dnf`
   nela: trava por falta de memória. Depois da migração, Node/SFU e DuckDNS ficam desativados;
   o Caddy encaminha para a nova VM enquanto houver clientes com DNS antigo em cache.
 
@@ -815,7 +815,7 @@ Caminhos na VM:
 Comandos úteis (pelo SSH):
 
 ```bash
-ssh -i ~/.ssh/oracle_telinha_ampere ubuntu@144.22.225.236
+source deploy/oracle/config.sh && ssh -i "$SSH_KEY" "$VM"
 sudo systemctl status telinha-server telinha-sfu caddy
 sudo journalctl -u telinha-server -n 100 --no-pager      # logs do servidor
 sudo journalctl -u telinha-sfu -f                        # logs do SFU ao vivo
@@ -1432,8 +1432,8 @@ incluindo os três temas e o layout de celular.
 
 ## 13. Armadilhas conhecidas
 
-**Auditoria local de segurança (10/11/2026):** veja
-[achados, evidências e prioridades](AUDITORIA-SEGURANCA-2026-11-10.md).
+**Auditoria local de segurança (10/11/2026):** o relatório completo fica em
+`notas/AUDITORIA-SEGURANCA-2026-11-10.md` (fora do git, repositório público).
 Foram confirmadas falhas envolvendo identidade pública de visitantes, sussurros,
 anexos de salas com senha e tokens de mídia após moderação. Há também dependência
 vulnerável identificada. As cinco falhas receberam correções e regressões;
@@ -1505,7 +1505,7 @@ Coisas que já deram problema e o motivo:
     interrompia a faixa também para espectadores saudáveis. `forwardPackets` continua o
     repasse até o host encerrar; erros de envio são registrados no máximo a cada 5 s por faixa.
     Testes em `sfu/main_test.go`; contexto e limites em
-    [DIAGNOSTICO-TRANSMISSOES.md](DIAGNOSTICO-TRANSMISSOES.md).
+    DIAGNOSTICO-TRANSMISSOES.md (`notas/DIAGNOSTICO-TRANSMISSOES.md`, fora do git).
 18. **GIF congelando com modo leve desligado:** as regras de avatar estático precisam de
     `html.light-mode`. A pausa em segundo plano é independente (`pauseInBackground`) e deve
     prevalecer sobre fala, mouse e perfil aberto. GIF não obedece `animation-play-state`:
@@ -1622,7 +1622,7 @@ Testes: 62 do runner, 78 de permissões/perfil, 15 de música, integração m4, 
 SFU com STUN. A qualidade nos aparelhos reais deve ser conferida pelos amigos.
 Backups antes e depois: `~/Teletela-backups/teletela-dados-2026-10-27_17-49-34.tar.gz` e
 `~/Teletela-backups/teletela-dados-2026-10-27_18-01-25.tar.gz`. Segredos preservados na VM,
-sons dos amigos fora do git. Resultado e histórico em [TESTE-BOT-MUSICA.md](TESTE-BOT-MUSICA.md).
+sons dos amigos fora do git. Resultado e histórico em TESTE-BOT-MUSICA.md (`notas/TESTE-BOT-MUSICA.md`, fora do git).
 
 ### Ajustes do cinema, música e dados após a conferência de 28/10/2026
 
@@ -2195,7 +2195,7 @@ Capturas de teste em `/tmp/teletela-inicio-*.png`, `/tmp/teletela-canais-redesig
   nome completo no tooltip do dock, navegação das configurações sem faixas cinzas.
 - Testes novos: `tests/presence-status.test.js` e `tests/server-branding.test.js`; regressões
   de membros/amigos/início e teste de imagem por upload na interface. Sem release/deploy.
-  A criação/adição dos futuros servidores permanece somente em [Ideias futuras](IDEIAS-FUTURAS.md).
+  A criação/adição dos futuros servidores permanece somente em Ideias futuras (`notas/IDEIAS-FUTURAS.md`, fora do git).
 
 
 Validação da presença/imagem: runner 62/62, regressões 93/93, integração m4 de canais/chat,
@@ -2309,7 +2309,7 @@ e marcada como versão mais recente.
   tela cheia, três temas e fechamento/reabertura funcionando.
 - Consulta somente de leitura à VM não indicou falta de memória/carga alta naquele instante.
   Causa do relato do espectador ainda não confirmada. Evidências e limites em
-  [DIAGNOSTICO-TRANSMISSOES.md](DIAGNOSTICO-TRANSMISSOES.md). Exige somente deploy do SFU;
+  DIAGNOSTICO-TRANSMISSOES.md (`notas/DIAGNOSTICO-TRANSMISSOES.md`, fora do git). Exige somente deploy do SFU;
   nenhum deploy/release realizado nesta etapa.
 
 ### Análise de travamentos em 1080p60/1440p60 (11/11/2026)
@@ -2320,7 +2320,7 @@ cresceram durante a consulta; não foi comprovada relação temporal com o relat
 estava com carga baixa e cerca de 10,9 GB de RAM disponível. O SFU repassa uma única
 faixa VP8, sem adaptação à banda de cada espectador; TWCC e NACK não substituem um
 controlador de banda. Evidências, limites e ordem recomendada de correção/medição em
-[DIAGNOSTICO-TRANSMISSOES.md](DIAGNOSTICO-TRANSMISSOES.md#travamentos-em-1080p60-e-1440p60-11112026-análise).
+DIAGNOSTICO-TRANSMISSOES.md (`notas/DIAGNOSTICO-TRANSMISSOES.md`, fora do git).
 Nenhum ajuste de mídia, release ou deploy nesta análise.
 
 ### Buffer de recepção do SFU (11/11/2026, ajuste local)
@@ -2465,7 +2465,7 @@ A issue upstream #451 descreve o mesmo gatilho e callbacks de falha sem retomada
 quadros, conferidos no código da versão 1.5.0. Hipótese forte de falha no portal,
 ainda sem reprodução instrumentada que confirme a causa neste PC.
 Evidências, contorno e critérios de validação em
-[DIAGNOSTICO-TRANSMISSOES.md](DIAGNOSTICO-TRANSMISSOES.md#janela-do-firefox-congela-ao-entrar-em-tela-cheia-no-linux-14112026).
+DIAGNOSTICO-TRANSMISSOES.md (`notas/DIAGNOSTICO-TRANSMISSOES.md`, fora do git).
 Nenhuma correção de código, mudança no sistema, release ou deploy nesta análise.
 
 ### Clipes de voz da chamada

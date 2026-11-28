@@ -75,24 +75,9 @@ chaves de membro e senha de admin ficam preservados no backup.
 Se precisar voltar, primeiro pare as escritas na nova e faça backup dos dados atuais dela.
 Caso já tenham chegado mensagens novas, restaure esses dados na antiga antes de voltar o
 tráfego. Restaure o Caddyfile antigo, reative os serviços da antiga, desligue o DuckDNS da
-nova e só então atualize o domínio pela antiga. Ajuste também o `config.sh`. Não basta
+nova e só então atualize o domínio pela antiga. Ajuste também o `deploy/oracle/local.sh`. Não basta
 reapontar o DNS para uma cópia desatualizada: isso perderia o que foi escrito depois da troca.
 
 O `restore.sh` precisa consumir toda a listagem do tar ao validar: com `set -o pipefail`,
 `grep -q` pode fechar o pipe cedo e causar SIGPIPE, rejeitando backups válidos.
 
-## Migração de 22/10/2026
-
-- Origem: `opc@163.176.189.41`, Oracle Linux x86_64, 1 GB de RAM.
-- Destino: `ubuntu@144.22.225.236`, Ubuntu 26.04 ARM64, 2 CPUs, 12 GB de RAM, disco de 100 GB.
-- Node v24.22.1 e Caddy 2.11.7 mantidos nas mesmas versões da origem; SFU recompilado para ARM64.
-- Backup final, com a origem parada:
-  `~/Teletela-backups/migracao-2026-10-22/teletela-dados-2026-10-22_15-02-58.tar.gz`.
-  Os 10 arquivos persistentes e de configuração foram comparados por SHA-256 e ficaram idênticos.
-- Certificado HTTPS preservado; DNS público apontado à nova. A antiga mantém apenas o Caddy
-  encaminhando tráfego da sala à nova; Node/SFU e DuckDNS antigos desativados.
-- Validados: testes do projeto (62 do runner, 68 com node:test e integração de canais/admin),
-  interface no Electron, históricos/imagens, senha de admin e envio/recebimento de áudio e
-  vídeo pelo SFU via UDP e TCP. Após a troca, mídia testada novamente pelo domínio normal.
-- Backup diário local mantido ativo, lendo o novo destino do `config.sh`; backup manual da
-  nova também concluído. Chave nova guardada em `~/.ssh/oracle_telinha_ampere` com modo 600.

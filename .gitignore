@@ -20,3 +20,8 @@ android/**/*.keystore
 
 # Cassino idle: tileset sem redistribuição confirmada e fotos dos amigos (repositório público)
 public/cassino-local/
+
+# Anotações pessoais (pendências, diagnósticos, auditoria, ideias) e dados da VM: só no disco
+notas/
+PRODUCT.md
+deploy/oracle/local.sh

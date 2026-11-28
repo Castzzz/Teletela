@@ -87,7 +87,7 @@ de IvoryRed (CC BY 4.0). Os sons da mesa são do Casino Audio da [Kenney](https:
 <summary>👨‍💻 Anotações de desenvolvimento</summary>
 
 A documentação de verdade fica em [docs/PROJETO.md](docs/PROJETO.md) (arquitetura, deploy,
-dados, armadilhas). O estado atual e o que falta estão em [docs/PENDENCIAS.md](docs/PENDENCIAS.md).
+dados, armadilhas). As anotações pessoais (pendências, diagnósticos) ficam em `notas/`, fora do git.
 Pra agentes de IA: [AGENTS.md](AGENTS.md).
 
 ```bash
@@ -112,3 +112,4 @@ npm run backup         # baixa os dados da sala pra ~/Teletela-backups
 vídeo em Go), `public/` (interface), `electron/` (app desktop), `native/win-audio/`
 (captura do som de um app só no Windows), `android/` (APK).
 </details>
+

@@ -6,14 +6,17 @@ VM da Oracle em https://colheitafartus.duckdns.org.
 
 **Documentação completa: [docs/PROJETO.md](docs/PROJETO.md).** VM apagada/quebrada:
 [docs/RECUPERAR-SERVIDOR.md](docs/RECUPERAR-SERVIDOR.md). Leia antes de mudar algo grande.
-Migração planejada: [docs/MIGRAR-SERVIDOR.md](docs/MIGRAR-SERVIDOR.md). VM atual: Ubuntu
-26.04 ARM64/Ampere, 12 GB de RAM, `ubuntu@144.22.225.236`.
+Trocar de VM: [docs/MIGRAR-SERVIDOR.md](docs/MIGRAR-SERVIDOR.md). VM atual: Ubuntu
+26.04 ARM64/Ampere, 12 GB de RAM; o endereço fica em `deploy/oracle/local.sh` (fora do git).
 Lá tem a arquitetura, onde fica cada funcionalidade, os eventos do Socket.IO, os dados salvos,
 como fazer release/deploy e as armadilhas conhecidas.
 
 ## Ao retomar o projeto em outra conta ou ferramenta
 
-Leia primeiro a retomada mais recente em [docs/PENDENCIAS.md](docs/PENDENCIAS.md).
+Leia primeiro a retomada mais recente em `notas/PENDENCIAS.md`. A pasta `notas/` (pendências,
+ideias, diagnósticos, auditoria de segurança) fica **fora do git**, porque o repositório é
+público: existe só no disco do dono. Não cite IPs, caminhos pessoais nem falhas de segurança em
+aberto nos arquivos versionados; isso vai em `notas/`.
 Ao concluir trabalho relevante, atualize esse registro com a data, as decisões do dono,
 o que está local ou em produção, os testes realizados e o que ainda depende de ação.
 
@@ -33,7 +36,7 @@ o que está local ou em produção, os testes realizados e o que ainda depende d
   `server.js` ou `sfu/`? Só **deploy**. Tabela completa em docs/PROJETO.md §6.
 - Antes de release: aumentar `version` no `package.json` e atualizar o popup de novidades
   (`WHATS_NEW_VERSION` em `app.js` + `#modal-whats-new` no `index.html`).
-- **Nunca rode `dnf` na VM antiga** (`163.176.189.41`, 1 GB de RAM, trava). A nova usa Ubuntu.
+- **Nunca rode `dnf` na VM antiga** (Oracle Linux, 1 GB de RAM, trava; IP em `notas/MIGRACAO-2026-10-22.md`). A nova usa Ubuntu.
 - A senha de admin e os segredos ficam só em `/etc/telinha/telinha.env` na VM. Nunca escreva
   no repositório.
 - Não renomeie `appId`, a pasta de dados "Telinha", o repositório nem os nomes de artefato

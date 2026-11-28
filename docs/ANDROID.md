@@ -7,7 +7,7 @@ Não há cliente para iPhone nesta implementação.
 A reformulação maior do Android fica para o futuro; continuar empacotando as melhorias
 de `public/` no APK a cada lançamento, mantendo o ID e a assinatura.
 
-Registro dos pedidos e do que já foi concluído: [PENDENCIAS.md](PENDENCIAS.md).
+Registro dos pedidos e do que já foi concluído: PENDENCIAS.md (`notas/PENDENCIAS.md`, fora do git).
 
 ## O que funciona
 
