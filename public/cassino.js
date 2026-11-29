@@ -366,7 +366,8 @@ export function configurarCassino({ socket, appState, showToast }) {
   const pe = ([cx, cy]) => [cx * C + C / 2, cy * C + C - 2];
 
   function atualizarGente(x) {
-    const clientes = Math.max(1, Math.min(10, 1 + Math.floor(R.taxaBase(x) / 60)));
+    // Começa com 5 pra não parecer vazio e ganha 1 a cada 50 coins/h de máquinas (até 20).
+    const clientes = Math.min(20, 5 + Math.floor(R.taxaBase(x) / 50));
     const equipe = Object.keys(x.funcionarios).filter(id => x.funcionarios[id]);
     const nova = `${visitando?.chave}|${clientes}|${equipe}`;
     if (nova === assinatura) return;

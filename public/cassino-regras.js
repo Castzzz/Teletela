@@ -7,21 +7,21 @@ export const MIN = 60e3, HORA = 3600e3, DIA = 86400e3;
 // Cada plantio rende porções proporcionais ao tempo (1 porção a cada 5 min).
 // preco = quanto o bar cobra por porção: semente cara vale mais por canteiro.
 export const CULTURAS = {
-  milho:   { nome: 'Milho',   tempo: 5 * MIN,  porcoes: 1,  preco: 1, produto: 'Pipoca',            icone: 'snack_popcorn',     desbloqueio: 0,      folha: [9, 0] },
-  morango: { nome: 'Morango', tempo: 20 * MIN, porcoes: 4,  preco: 1.5, produto: 'Bolo de morango',   icone: 'cake_strawberry',    desbloqueio: 300,    folha: [6, 0] },
-  laranja: { nome: 'Laranja', tempo: 1 * HORA, porcoes: 12, preco: 2, produto: 'Suco de laranja',   icone: 'fruit_orange_slice', desbloqueio: 1500,   folha: [8, 0] },
-  cafe:    { nome: 'Café',    tempo: 2 * HORA, porcoes: 24, preco: 3, produto: 'Expresso',          icone: 'coffee_espresso',    desbloqueio: 5000,  folha: [7, 1] },
-  uva:     { nome: 'Uva',     tempo: 4 * HORA, porcoes: 48, preco: 4, produto: 'Vinho',             icone: 'drink_wine',          desbloqueio: 15000,  folha: [5, 1] },
-  abacaxi: { nome: 'Abacaxi', tempo: 8 * HORA, porcoes: 96, preco: 5, produto: 'Piña colada',       icone: 'drink_pinacolada',    desbloqueio: 35000, folha: [4, 0] },
+  milho:   { nome: 'Milho',   tempo: 5 * MIN,  porcoes: 1,  preco: 2, produto: 'Pipoca',            icone: 'snack_popcorn',     desbloqueio: 0,      folha: [9, 0] },
+  morango: { nome: 'Morango', tempo: 20 * MIN, porcoes: 4,  preco: 3, produto: 'Bolo de morango',   icone: 'cake_strawberry',    desbloqueio: 300,    folha: [6, 0] },
+  laranja: { nome: 'Laranja', tempo: 1 * HORA, porcoes: 12, preco: 4, produto: 'Suco de laranja',   icone: 'fruit_orange_slice', desbloqueio: 1500,   folha: [8, 0] },
+  cafe:    { nome: 'Café',    tempo: 2 * HORA, porcoes: 24, preco: 6, produto: 'Expresso',          icone: 'coffee_espresso',    desbloqueio: 5000,  folha: [7, 1] },
+  uva:     { nome: 'Uva',     tempo: 4 * HORA, porcoes: 48, preco: 8, produto: 'Vinho',             icone: 'drink_wine',          desbloqueio: 15000,  folha: [5, 1] },
+  abacaxi: { nome: 'Abacaxi', tempo: 8 * HORA, porcoes: 96, preco: 10, produto: 'Piña colada',       icone: 'drink_pinacolada',    desbloqueio: 35000, folha: [4, 0] },
 };
 export const VENDA_DIRETA = 0.3; // vender direto paga 30% do preço do bar
 export const precoVenda = c => CULTURAS[c].preco * VENDA_DIRETA;
 
 export const MAQUINAS = {
-  caca:   { nome: 'Caça-níquel',   taxa: 5,  custo: 150,   max: 10, mesa: false },
-  roleta: { nome: 'Roleta',        taxa: 15, custo: 1200,  max: 8,  mesa: false },
-  vinte:  { nome: 'Mesa de 21',    taxa: 50, custo: 4000,  max: 4,  mesa: true },
-  poker:  { nome: 'Mesa de poker', taxa: 95, custo: 12000, max: 2,  mesa: true },
+  caca:   { nome: 'Caça-níquel',   taxa: 10, custo: 150,   max: 10, mesa: false },
+  roleta: { nome: 'Roleta',        taxa: 30, custo: 1200,  max: 8,  mesa: false },
+  vinte:  { nome: 'Mesa de 21',    taxa: 100, custo: 4000,  max: 4,  mesa: true },
+  poker:  { nome: 'Mesa de poker', taxa: 190, custo: 12000, max: 2,  mesa: true },
 };
 export const CRESCE = 1.15; // cada máquina igual custa 15% a mais que a anterior
 export const DEVOLVE = 0.7;  // vender devolve 70% do que a última custou
@@ -202,7 +202,8 @@ export function taxaBase(e) {
 }
 // Quantas porções de cada produto os clientes do bar pedem por hora. A parte fixa
 // faz o bar valer a pena já no começo; o resto cresce com o movimento do cassino.
-export function consumoBar(e) { return 3 + taxaBase(e) / 60; }
+// 5.1.4: a renda dobrou; o /120 mantém o gasto do celeiro igual ao de antes.
+export function consumoBar(e) { return 3 + taxaBase(e) / 120; }
 // Fichas por hora que o bar fatura vendendo o que tem no celeiro.
 export function rendaBar(e) {
   const pedido = consumoBar(e);

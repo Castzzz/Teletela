@@ -43,24 +43,24 @@ test('comprar desconta da carteira e o cofre só vira ficha ao coletar, até o l
   passar(2 * R.HORA);
   assert.equal(a.saldo, inicial - 150, 'produção fica no cofre');
   const c = a.pedir('coletar');
-  assert.equal(c.resultado.valor, 20, 'inauguração: 2 h a 5/h em dobro');
-  assert.equal(a.saldo, inicial - 150 + 20);
+  assert.equal(c.resultado.valor, 40, 'inauguração: 2 h a 10/h em dobro');
+  assert.equal(a.saldo, inicial - 150 + 40);
   // Uma semana fora: o cofre para nas 6 h (de produção em dobro, enquanto durou a inauguração).
   passar(7 * R.DIA);
-  assert.equal(a.pedir('coletar').resultado.valor, 60);
+  assert.equal(a.pedir('coletar').resultado.valor, 120);
   assert.equal(a.pedir('coletar').erro, 'O cofre está vazio.');
   // Passada a inauguração, volta pro normal.
   passar(2 * R.HORA);
-  assert.equal(a.pedir('coletar').resultado.valor, 10);
+  assert.equal(a.pedir('coletar').resultado.valor, 20);
 });
 
 test('inauguração: ×2 só nas 72 h, e save antigo ganha as 72 h a partir de quando o servidor sobe', () => {
   const e = R.novoEstado(0);
   e.maquinas.caca = 1;
-  assert.equal(R.taxaHora(e, 0), 10);
-  assert.equal(R.taxaHora(e, R.INAUGURACAO - 1), 10);
-  assert.equal(R.taxaHora(e, R.INAUGURACAO), 5);
-  assert.equal(R.taxaHora(e), 5, 'sem horário não conta');
+  assert.equal(R.taxaHora(e, 0), 20);
+  assert.equal(R.taxaHora(e, R.INAUGURACAO - 1), 20);
+  assert.equal(R.taxaHora(e, R.INAUGURACAO), 10);
+  assert.equal(R.taxaHora(e), 10, 'sem horário não conta');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cassino-inaug-'));
   const antigo = R.novoEstado(0); delete antigo.inauguracao;
   fs.writeFileSync(path.join(dir, 'cassino.json'), JSON.stringify({ version: 1, temporada: { numero: 1, inicio: 0, fim: Date.UTC(2027, 0, 1) }, jogadores: { Ana: { nome: 'Ana', estado: antigo } } }));
@@ -78,8 +78,8 @@ test('irrigação com o celeiro cheio vende a sobra pro cofre', () => {
   e.canteiros[0] = { cultura: 'milho', plantado: 0 };
   R.avancar(e, R.HORA);
   assert.equal(e.estoque.milho, R.capacidadeCeleiro(e));
-  // 1 h: 5 do caça-níquel + 12 pipocas × 0,3
-  assert.ok(Math.abs(e.cofre - (5 + 12 * 0.3)) < 1e-6, String(e.cofre));
+  // 1 h: 10 do caça-níquel + 12 pipocas × 0,6
+  assert.ok(Math.abs(e.cofre - (10 + 12 * 0.6)) < 1e-6, String(e.cofre));
   assert.equal(e.canteiros[0].plantado, R.HORA);
 });
 
@@ -110,13 +110,13 @@ test('roça: planta, espera, colhe pro celeiro e vende barato', () => {
   passar(5 * R.MIN);
   assert.equal(a.pedir('colherTudo').resultado.porcoes, 3);
   const antes = a.saldo;
-  // 3 pipocas valem 0,9: não paga agora, mas a fração fica guardada pra próxima venda
-  assert.equal(a.pedir('vender', { cultura: 'milho' }).resultado.valor, 0);
+  // 3 pipocas valem 1,8: paga 1 agora e a fração (0,8) fica guardada pra próxima venda
+  assert.equal(a.pedir('vender', { cultura: 'milho' }).resultado.valor, 1);
   a.pedir('plantarVazios', { cultura: 'milho' });
   passar(5 * R.MIN);
   a.pedir('colherTudo');
-  assert.equal(a.pedir('vender', { cultura: 'milho' }).resultado.valor, 1);
-  assert.equal(a.saldo, antes + 1);
+  assert.equal(a.pedir('vender', { cultura: 'milho' }).resultado.valor, 2); // 1,8 + 0,8
+  assert.equal(a.saldo, antes + 3);
 });
 
 test('alavanca tem limite por segundo e por dia', () => {
@@ -155,7 +155,7 @@ test('servidor de teste: amigos de mentira, pular o tempo e encerrar a temporada
   assert.equal(a.pedir('amigos').amigos.length, 3);
   a.pedir('maquina', { id: 'caca' });
   a.pedir('pular', { ms: R.HORA });
-  assert.equal(Math.round(a.pedir('ver').estado.cofre), 5);
+  assert.equal(Math.round(a.pedir('ver').estado.cofre), 10);
   const fim = a.pedir('encerrarTemporada');
   assert.equal(fim.estado.temporada, 2);
   assert.deepEqual(fim.estado.culturas, { milho: true });
