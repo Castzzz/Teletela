@@ -63,7 +63,8 @@ if [ -z "${SKIP_BACKUP:-}" ]; then
 fi
 
 echo "== Enviando pra $VM"
-"${SSH[@]}" 'rm -rf /tmp/telinha-deploy && mkdir -p /tmp/telinha-deploy'
+# sudo: a agenda da madrugada roda como root e deixa a pasta com dono root
+"${SSH[@]}" 'sudo rm -rf /tmp/telinha-deploy && mkdir -p /tmp/telinha-deploy'
 scp -q -i "$SSH_KEY" -o BatchMode=yes "$stage/app.tar.gz" "$stage/telinha-sfu" deploy/oracle/install.sh "$VM:/tmp/telinha-deploy/"
 if [ "$ENABLE_MUSIC" = 1 ]; then
   scp -q -i "$SSH_KEY" -o BatchMode=yes "$stage/telinha-music-publisher" "$stage/yt-dlp" "$VM:/tmp/telinha-deploy/"
