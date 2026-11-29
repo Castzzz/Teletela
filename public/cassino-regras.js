@@ -14,11 +14,11 @@ export const CULTURAS = {
   uva:     { nome: 'Uva',     tempo: 4 * HORA, porcoes: 48, preco: 8, produto: 'Vinho',             icone: 'drink_wine',          desbloqueio: 15000,  folha: [5, 1] },
   abacaxi: { nome: 'Abacaxi', tempo: 8 * HORA, porcoes: 96, preco: 10, produto: 'Piña colada',       icone: 'drink_pinacolada',    desbloqueio: 35000, folha: [4, 0] },
 };
-export const VENDA_DIRETA = 0.3; // vender direto paga 30% do preço do bar
+export const VENDA_DIRETA = 0.4; // vender direto paga 40% do preço do bar
 export const precoVenda = c => CULTURAS[c].preco * VENDA_DIRETA;
 
 export const MAQUINAS = {
-  caca:   { nome: 'Caça-níquel',   taxa: 10, custo: 150,   max: 10, mesa: false },
+  caca:   { nome: 'Caça-níquel',   taxa: 10, custo: 150,   max: 11, mesa: false }, // 11 + 8 + 4 + 2 = 25, o salão cheio
   roleta: { nome: 'Roleta',        taxa: 30, custo: 1200,  max: 8,  mesa: false },
   vinte:  { nome: 'Mesa de 21',    taxa: 100, custo: 4000,  max: 4,  mesa: true },
   poker:  { nome: 'Mesa de poker', taxa: 190, custo: 12000, max: 2,  mesa: true },
@@ -28,13 +28,13 @@ export const DEVOLVE = 0.7;  // vender devolve 70% do que a última custou
 
 // Melhorias com níveis: custo[n] é o preço pra ir do nível n pro n+1.
 export const MELHORIAS = {
-  salao:     { nome: 'Ampliar o salão',   valores: [6, 10, 14, 19, 24],        custo: [800, 3000, 8000, 20000],    unidade: 'lugares' },
+  salao:     { nome: 'Ampliar o salão',   valores: [6, 10, 14, 18, 21, 25],    custo: [800, 1800, 7000, 10000, 15000], unidade: 'lugares' }, // 5.1.5: mais degraus, começo mais leve
   cofre:     { nome: 'Cofre maior',       valores: [6, 8, 10, 12],             custo: [800, 4000, 15000],           unidade: 'h' },
   canteiros: { nome: 'Mais canteiros',    valores: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], custo: [200, 250, 315, 390, 490, 610, 765, 955, 1200, 1500, 1850, 2350, 2900, 3650, 4550, 5700, 7100], unidade: 'canteiros' }, // +25% por canteiro
   adubo:     { nome: 'Adubo',             valores: [0, 10, 20, 30, 40],        custo: [1500, 5000, 12000, 30000],   unidade: '% mais rápido' },
   celeiro:   { nome: 'Celeiro',           valores: [60, 200, 600, 1500],       custo: [1200, 6000, 20000],          unidade: 'porções' },
   bar:       { nome: 'Abrir o bar',       valores: [0, 1],                     custo: [1500],                       unidade: '' },
-  irrigacao: { nome: 'Irrigação automática', valores: [0, 1],                  custo: [20000],                      unidade: '' },
+  irrigacao: { nome: 'Irrigação automática', valores: [0, 1],                  custo: [6000],                       unidade: '' },
 };
 
 export const BONUS_BAR = 0.05; // por produto diferente no bar
@@ -42,7 +42,7 @@ export const BONUS_BAR = 0.05; // por produto diferente no bar
 // Equipe contratável (corpo = boneco de cassino/corpo0N.png). Só o cargo aparece;
 // as chaves antigas (neves, ll…) ficam porque estão nos saves.
 export const FUNCIONARIOS = {
-  neves:   { cargo: 'Barman',    custo: 4000,  corpo: 1, efeito: 'Cada produto no bar dá +8% em vez de +5%' },
+  neves:   { cargo: 'Barman',    custo: 5000,  corpo: 1, efeito: 'Cada produto no bar dá +10% em vez de +5%' },
   ll:      { cargo: 'Crupiê',    custo: 15000, corpo: 2, efeito: '+20% nas mesas de 21 e poker' },
   gg:      { cargo: 'Segurança', custo: 25000, corpo: 3, efeito: 'Cofre guarda +4 h' },
   cast:    { cargo: 'Gerente',   custo: 50000, corpo: 1, efeito: '+10% em tudo' },
@@ -86,7 +86,7 @@ export function diaDe(ms) { return Math.floor((ms + BRASILIA) / DIA); }
 // legado: o que foi comprado na lojinha das estrelas; culturas só passam com o Banco de sementes.
 export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, culturas = { milho: true }) {
   return garantirLayout(aplicarLegado({
-    versao: 1, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, inauguracao: novaInauguracao(agora),
+    versao: 1, salao2: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, inauguracao: novaInauguracao(agora),
     fichas: FICHAS_TEMPORADA, cofre: 0, ganhoTemporada: 0,
     maquinas: { caca: 0, roleta: 0, vinte: 0, poker: 0 },
     niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: 0, irrigacao: 0 },
@@ -115,7 +115,7 @@ export const PECAS = {
   dados:  { nome: 'Dados',       w: 4,  h: 3,  px: [30, 24] },
 };
 // A sala cresce com "Ampliar o salão" (só pra baixo e pra direita, então nada sai dela).
-const SALAS = [[56, 34], [64, 38], [72, 42], [84, 48], [96, 56]];
+const SALAS = [[56, 34], [64, 38], [72, 42], [84, 48], [88, 50], [96, 56]];
 export const PAREDE = 2; // linhas de parede no topo
 export function sala(e) {
   const [w, h] = SALAS[Math.min(e.niveis.salao, SALAS.length - 1)];
@@ -151,24 +151,46 @@ function lugarLivre(e, tipo) {
   return null;
 }
 // Põe no lugar o que ainda não tem posição (máquina nova, estado antigo, sala maior).
-export function garantirLayout(e) {
-  if (!e.layout) {
-    const { w, h } = sala(e);
-    e.layout = { bar: [[w - PECAS.bar.w - 2, PAREDE + 1]], dados: [[w - PECAS.bar.w - 7, PAREDE + 3]], vaso: [[1, h - PECAS.vaso.h - 1], [w - PECAS.vaso.w - 1, h - PECAS.vaso.h - 1]] };
-  }
-  for (const [tipo, n] of Object.entries(quantasPecas(e))) {
-    const lista = e.layout[tipo] = (e.layout[tipo] || []).slice(0, n);
+const layoutInicial = e => {
+  const { w, h } = sala(e);
+  return { bar: [[w - PECAS.bar.w - 2, PAREDE + 1]], dados: [[w - PECAS.bar.w - 7, PAREDE + 3]], vaso: [[1, h - PECAS.vaso.h - 1], [w - PECAS.vaso.w - 1, h - PECAS.vaso.h - 1]] };
+};
+// Encaixa o que falta, na ordem dada. Devolve false se alguma peça ficou sem lugar.
+function encaixar(e, ordem) {
+  const n = quantasPecas(e);
+  for (const tipo of ordem) {
+    const lista = e.layout[tipo] = (e.layout[tipo] || []).slice(0, n[tipo]);
     // posição que deixou de valer (arquivo mexido) volta pra fila
     for (let i = lista.length - 1; i >= 0; i--) if (!cabe(e, tipo, lista[i][0], lista[i][1], { tipo, i })) lista.splice(i, 1);
-    while (lista.length < n) {
+    while (lista.length < n[tipo]) {
       const lugar = lugarLivre(e, tipo);
-      if (!lugar) break; // não deve acontecer: a sala maior comporta o salão cheio
+      if (!lugar) return false;
       lista.push(lugar);
     }
   }
+  return true;
+}
+// Peças maiores primeiro: é a ordem que mais aproveita a sala.
+const PELO_TAMANHO = Object.keys(PECAS).sort((a, b) => PECAS[b].w * PECAS[b].h - PECAS[a].w * PECAS[a].h);
+// Põe no lugar o que ainda não tem posição (máquina nova, estado antigo, sala maior).
+// Se não couber do jeito que a pessoa arrumou (salão pequeno com muita mesa grande),
+// reorganiza a sala inteira, maiores primeiro.
+export function garantirLayout(e) {
+  if (!e.layout) e.layout = layoutInicial(e);
+  if (encaixar(e, Object.keys(quantasPecas(e)))) return e;
+  e.layout = layoutInicial(e);
+  if (!encaixar(e, PELO_TAMANHO)) { e.layout = {}; encaixar(e, PELO_TAMANHO); }
   return e;
 }
 export const lugares = e => nivel(e, 'salao');
+// 5.1.5 pôs um degrau a mais no salão (antes 6/10/14/19/24). Quem já tinha 19 ou 24
+// lugares sobe pro nível de 21 ou 25, pra ninguém ficar com máquina sobrando.
+export function migrarSalao(e) {
+  if (e.salao2) return e;
+  if (e.niveis.salao >= 3) e.niveis.salao += 1;
+  e.salao2 = true;
+  return e;
+}
 export const usados = e => Object.values(e.maquinas).reduce((a, b) => a + b, 0);
 // Preço redondo: de 5 em 5 até 1.000, de 50 em 50 até 10.000, depois de 100 em 100.
 const redondo = v => { const p = v < 1000 ? 5 : v < 10000 ? 50 : 100; return Math.round(v / p) * p; };
@@ -191,7 +213,7 @@ export function produtosNoBar(e) {
   return Object.keys(e.estoque).filter(c => e.estoque[c] >= 0.01);
 }
 export function bonusBar(e) {
-  return produtosNoBar(e).length * (e.funcionarios.neves ? 0.08 : BONUS_BAR);
+  return produtosNoBar(e).length * (e.funcionarios.neves ? 0.10 : BONUS_BAR);
 }
 export function taxaBase(e) {
   let t = 0;
@@ -201,9 +223,10 @@ export function taxaBase(e) {
   return t;
 }
 // Quantas porções de cada produto os clientes do bar pedem por hora. A parte fixa
-// faz o bar valer a pena já no começo; o resto cresce com o movimento do cassino.
+// faz o bar valer a pena já no começo, cada canteiro traz mais freguês (quem joga
+// pela fazenda vende mais) e o resto cresce com o movimento do cassino.
 // 5.1.4: a renda dobrou; o /120 mantém o gasto do celeiro igual ao de antes.
-export function consumoBar(e) { return 3 + taxaBase(e) / 120; }
+export function consumoBar(e) { return 4 + e.canteiros.length * 0.5 + taxaBase(e) / 120; }
 // Fichas por hora que o bar fatura vendendo o que tem no celeiro.
 export function rendaBar(e) {
   const pedido = consumoBar(e);

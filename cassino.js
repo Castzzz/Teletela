@@ -11,9 +11,9 @@ const texto = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
 
 // Amigos de mentira, só no servidor de teste, pra dar pra visitar e ajudar sozinho.
 const DEMOS = {
-  'demo-ll': { nome: 'LL', dias: 24, maq: { caca: 10, roleta: 5, vinte: 3, poker: 1 }, niv: { salao: 3, cofre: 3, canteiros: 5, bar: 1, celeiro: 2, adubo: 1 }, func: { ll: true, neves: true }, culturas: ['milho', 'morango', 'laranja', 'cafe'], estoque: { laranja: 30, cafe: 40, morango: 8 }, ganho: 98000 },
+  'demo-ll': { nome: 'LL', dias: 24, maq: { caca: 10, roleta: 5, vinte: 3, poker: 1 }, niv: { salao: 4, cofre: 3, canteiros: 5, bar: 1, celeiro: 2, adubo: 1 }, func: { ll: true, neves: true }, culturas: ['milho', 'morango', 'laranja', 'cafe'], estoque: { laranja: 30, cafe: 40, morango: 8 }, ganho: 98000 },
   'demo-neves': { nome: 'Neves', dias: 9, maq: { caca: 8, roleta: 2 }, niv: { salao: 1, cofre: 1, canteiros: 2, bar: 1, celeiro: 1 }, func: {}, culturas: ['milho', 'morango', 'laranja'], estoque: { morango: 12 }, ganho: 21000 },
-  'demo-gg': { nome: 'GG', dias: 41, maq: { caca: 10, roleta: 8, vinte: 4, poker: 2 }, niv: { salao: 4, cofre: 3, canteiros: 9, bar: 1, celeiro: 3, adubo: 3, irrigacao: 1 }, func: { ll: true, neves: true, gg: true }, culturas: ['milho', 'morango', 'laranja', 'cafe', 'uva', 'abacaxi'], estoque: { laranja: 200, cafe: 300, uva: 400, abacaxi: 300, morango: 90 }, ganho: 412000 },
+  'demo-gg': { nome: 'GG', dias: 41, maq: { caca: 10, roleta: 8, vinte: 4, poker: 2 }, niv: { salao: 5, cofre: 3, canteiros: 9, bar: 1, celeiro: 3, adubo: 3, irrigacao: 1 }, func: { ll: true, neves: true, gg: true }, culturas: ['milho', 'morango', 'laranja', 'cafe', 'uva', 'abacaxi'], estoque: { laranja: 200, cafe: 300, uva: 400, abacaxi: 300, morango: 90 }, ganho: 412000 },
 };
 
 export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, aoMudarFichas = () => {} }) {
@@ -31,6 +31,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     // Cassino de antes da inauguração existir (5.1.2) ganha as 72 h a partir de agora.
     const desde = agora();
     for (const j of jogadores.values()) if (!j.estado.inauguracao) j.estado.inauguracao = R.novaInauguracao(desde);
+    for (const j of jogadores.values()) R.migrarSalao(j.estado);
     const t = dados.temporada;
     if (Number.isSafeInteger(t?.numero) && Number.isFinite(t.inicio) && Number.isFinite(t.fim)) temporada = t;
   }

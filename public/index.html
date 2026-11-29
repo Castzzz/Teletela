@@ -552,6 +552,7 @@
               <div class="comilanca-caixa"><div class="comilanca-veludo">
                 <div class="comilanca-placa">
                   <p class="comilanca-placar"><span>Ganho</span> <strong class="comilanca-ganho">0</strong></p>
+                  <div class="comilanca-medidor" role="img" aria-label="Medidor vazio"><span class="comilanca-barra"><i></i></span><span class="comilanca-baus"></span></div>
                   <span class="comilanca-giros" hidden></span>
                 </div>
                 <div class="comilanca-grade"></div>
@@ -571,7 +572,10 @@
                     <button type="button" data-auto="10">10</button><button type="button" data-auto="25">25</button><button type="button" data-auto="50">50</button><button type="button" data-auto="100">100</button>
                   </div>
                 </div>
-                <button type="button" class="comilanca-comprar">Bônus</button>
+                <div class="comilanca-compras">
+                  <button type="button" class="comilanca-comprar" aria-expanded="false" aria-controls="comilanca-compras-menu">Comprar</button>
+                  <div class="comilanca-compras-menu" id="comilanca-compras-menu" role="group" aria-label="Compras" hidden></div>
+                </div>
                 <button type="button" class="comilanca-turbo" aria-pressed="false">Turbo</button>
               </div>
               <p class="comilanca-aviso-conta" role="status"></p>
@@ -579,7 +583,7 @@
             <aside class="comilanca-lado">
               <section><h3>Últimos giros</h3><p class="comilanca-historico">Nenhum ainda.</p></section>
               <details class="comilanca-regras" open><summary>Como funciona</summary>
-                <p>Cada amigo come as pedras da cor dele que estiverem encostadas (em cima, embaixo ou do lado) e volta pelas pegadas para explorar as bifurcações. Quando ninguém tem mais o que comer, o resto cai e entram pedras novas.</p>
+                <p>Cada amigo come as pedras da cor dele e todos os especiais que estiverem encostados (em cima, embaixo ou do lado) e volta pelas pegadas para explorar as bifurcações. Quando ninguém tem mais o que comer, o resto cai e entram pedras novas. O giro pode pagar até 10.000× a aposta.</p>
                 <ul class="comilanca-legenda"></ul>
               </details>
             </aside>
@@ -1147,9 +1151,18 @@
 
       <div class="modal-body">
         <ul class="whats-new-list">
+          <li><strong>Fazenda rende mais.</strong> Vender direto no celeiro paga 40% do preço do bar (era 30%), e a irrigação automática caiu pra 6.000 (era 20.000).</li>
+          <li><strong>Bar mais movimentado.</strong> Os clientes pedem mais de cada produto, e cada canteiro seu traz mais gente pro bar. Com o Barman, cada produto dá +10% (era +8%); ele agora custa 5.000.</li>
+          <li><strong>Salão em mais degraus.</strong> Ampliar agora vai de 6 pra 10, 14, 18, 21 e 25 lugares, e o começo ficou mais barato: chegar em 14 lugares custa 2.600 (era 3.800). Quem já tinha 19 ou 24 lugares ganhou 21 ou 25. Dá pra ter 11 caça-níqueis pra encher o salão.</li>
+          <li><strong>Sempre cabe.</strong> Se a máquina nova não couber do jeito que o salão está arrumado, ele se reorganiza sozinho.</li>
+        </ul>
+        <div id="whats-new-5-1-4" class="whats-new-older hidden">
+          <h4>E o que chegou na 5.1.4</h4>
+        <ul class="whats-new-list">
           <li><strong>Seu cassino rende o dobro.</strong> Todas as máquinas e o bar agora rendem 2× mais, pra sempre. Os preços não mudaram, então dá pra crescer bem mais rápido. A inauguração continua dobrando por cima disso.</li>
           <li><strong>Cassino mais cheio.</strong> O salão já abre com 5 clientes, e chega mais gente conforme você compra máquinas.</li>
         </ul>
+        </div>
         <div id="whats-new-5-1-3" class="whats-new-older hidden">
           <h4>E o que chegou na 5.1.3</h4>
         <ul class="whats-new-list">

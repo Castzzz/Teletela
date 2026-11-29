@@ -1,16 +1,16 @@
 // Colheita no palco das Atividades (salão → cartão "Colheita"). O servidor (comilanca.js)
 // sorteia a jogada inteira e já acerta a carteira; aqui a gente só anima os eventos do
-// motor (public/comilanca-motor.js): amigos andando e comendo, avalanche, níveis, bomba.
+// motor (public/comilanca-motor.js): amigos andando e comendo, avalanche, níveis, baús do
+// medidor, espantalho, bomba, briga e as compras.
 import { criarSons } from './sons-mesa.js';
-import { VALOR_BASE, CORES, ESCALA, MOEDAS, precoBonus } from './comilanca-motor.js';
+import { PAGA, NIVEIS, CORES, ESCALA, MOEDAS, MEDIDOR, MAX_BAUS, COMPRAS, precoCompra } from './comilanca-motor.js';
 
 const COR_HEX = { vermelho: '#e5322d', azul: '#2f7fe8', verde: '#22b45a', roxo: '#9a48e0' };
 // Nome de cada cor: as fotos e os nomes dos amigos entram depois (fora do git, como no cassino).
 const TURMA = { vermelho: 'Amigo 1', azul: 'Amigo 2', verde: 'Amigo 3', roxo: 'Amigo 4' };
 const APOSTAS = [5, 10, 25, 50, 100];
-// Faixas de comemoração, em vezes a aposta.
-// Faixas de comemoração em múltiplos do que a jogada custou. No bônus (10× a aposta) a
-// régua é outra: 1× é só devolver o preço, então a festa começa no dobro.
+// Faixas de comemoração em múltiplos do que a jogada custou. Nas compras a régua é outra:
+// 1× é só devolver o preço, então a festa começa no dobro.
 const FAIXAS = [[10, 'Boa colheita'], [25, 'Colheitão'], [60, 'Safra recorde']];
 const FAIXAS_COMPRA = [[2, 'Boa colheita'], [5, 'Colheitão'], [20, 'Safra recorde']];
 // Ritmo (ms) de cada passo; o turbo multiplica por TURBO.
@@ -86,8 +86,34 @@ const ESPECIAIS = {
   // Troca (só na legenda e na etiqueta): duas setas trocando de lugar.
   troca: '<symbol id="cml-troca" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#f0bf4f" stroke="#8a5a16" stroke-width="2.5"/>'
     + '<path d="M18 26h26m-7-7 7 7-7 7M46 38H20m7-7-7 7 7 7" fill="none" stroke="#3a1f00" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>',
+  // Cogumelo: chapéu vermelho de bolinhas (transforma o grupo de pedras na cor de quem pegou).
+  cogumelo: '<symbol id="cml-cogumelo" viewBox="0 0 64 64"><path d="M25 36h14l3 20H22z" fill="#f6ead2" stroke="#5a3a1c" stroke-width="2.5" stroke-linejoin="round"/>'
+    + '<path d="M6 36C6 18 18 8 32 8s26 10 26 28z" fill="#e0362e" stroke="#6b1410" stroke-width="2.5" stroke-linejoin="round"/>'
+    + '<circle cx="20" cy="24" r="4.5" fill="#fff4e0"/><circle cx="34" cy="17" r="3.5" fill="#fff4e0"/><circle cx="45" cy="27" r="5" fill="#fff4e0"/><circle cx="30" cy="30" r="2.5" fill="#fff4e0"/></symbol>',
+  // Pipoca: balde listrado (enche os vazios de pipoca, que a turma atravessa).
+  pipoca: '<symbol id="cml-pipoca" viewBox="0 0 64 64"><g fill="#fff6dc" stroke="#c9a24a" stroke-width="1.5"><circle cx="20" cy="20" r="8"/><circle cx="32" cy="14" r="9"/><circle cx="44" cy="20" r="8"/><circle cx="26" cy="24" r="7"/><circle cx="38" cy="25" r="7"/></g>'
+    + '<path d="M12 26h40l-6 32H18z" fill="#fff" stroke="#7a1d14" stroke-width="2.5" stroke-linejoin="round"/><path d="M21 26l2 32M32 26v32M43 26l-2 32" stroke="#e0362e" stroke-width="5"/></symbol>',
+  // Pipoca solta no vazio: a ponte que um amigo pode atravessar uma vez.
+  ponte: '<symbol id="cml-ponte" viewBox="0 0 64 64"><g fill="#fff6dc" stroke="#c9a24a" stroke-width="1.5"><circle cx="22" cy="30" r="7"/><circle cx="34" cy="26" r="8"/><circle cx="42" cy="36" r="7"/><circle cx="28" cy="40" r="6"/></g></symbol>',
+  // Espantalho: chapéu de palha e braços abertos (espanta a turma pra lugares novos).
+  espantalho: '<symbol id="cml-espantalho" viewBox="0 0 64 64"><path d="M32 30v30" stroke="#7a4f22" stroke-width="5" stroke-linecap="round"/><path d="M8 34h48" stroke="#7a4f22" stroke-width="5" stroke-linecap="round"/>'
+    + '<path d="M20 32h24l-3 16H23z" fill="#4f7fbf" stroke="#1d3558" stroke-width="2" stroke-linejoin="round"/><circle cx="32" cy="22" r="9" fill="#f0d39a" stroke="#6b4a1c" stroke-width="2"/>'
+    + '<path d="M14 16h36l-6-4H20z" fill="#e3b54d" stroke="#6b4a1c" stroke-width="2" stroke-linejoin="round"/><path d="M24 12c0-8 16-8 16 0" fill="#e3b54d" stroke="#6b4a1c" stroke-width="2"/>'
+    + '<path d="M28 21h1M35 21h1M29 26q3 2 6 0" stroke="#3a2410" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M6 31l3 4M58 31l-3 4" stroke="#e3b54d" stroke-width="3" stroke-linecap="round"/></symbol>',
+  // Baú do medidor (só no placar e na legenda).
+  bau: '<symbol id="cml-bau" viewBox="0 0 64 64"><path d="M8 28h48v26H8z" fill="#9a5a22" stroke="#3a1f0a" stroke-width="2.5"/><path d="M8 28c0-12 8-18 24-18s24 6 24 18z" fill="#b8702c" stroke="#3a1f0a" stroke-width="2.5"/>'
+    + '<path d="M8 28h48M20 10v44M44 10v44" stroke="#f0bf4f" stroke-width="3"/><rect x="27" y="30" width="10" height="10" rx="2" fill="#f0bf4f" stroke="#3a1f0a" stroke-width="2"/></symbol>',
+  // Briga (só na legenda): nuvem de poeira com estrelinhas.
+  briga: '<symbol id="cml-briga" viewBox="0 0 64 64"><path d="M14 44c-8 0-9-12-1-13 0-9 11-12 15-6 3-8 16-8 17 1 9-2 13 9 6 13 4 6-3 12-9 9-4 6-15 6-18 0-4 3-11 1-10-4z" fill="#e8dcc4" stroke="#6b5a3c" stroke-width="2.5" stroke-linejoin="round"/>'
+    + '<path d="M24 30l2 4 4 1-4 1-2 4-2-4-4-1 4-1zM42 34l1.5 3 3 1-3 1-1.5 3-1.5-3-3-1 3-1z" fill="#f0bf4f"/></symbol>',
 };
 function simboloMoeda([multiplicador]) {
+  if (multiplicador === 'max') {
+    // Moeda do teto: paga o que falta pros 10.000× (a mais rara).
+    return `<symbol id="cml-moeda-max" viewBox="0 0 64 64"><circle cx="32" cy="33" r="27" fill="#5c1a6b" stroke="#2a0b30" stroke-width="2"/>
+    <circle cx="32" cy="30" r="25" fill="#e0362e" stroke="#ffe6a1" stroke-width="3"/><circle cx="32" cy="30" r="21" fill="none" stroke="#f4c765" stroke-width="2"/>
+    <text x="32" y="31" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="15" font-weight="900" fill="#fff6d8">MAX</text></symbol>`;
+  }
   const tamanho = multiplicador >= 100 ? 17 : multiplicador >= 10 ? 21 : 26;
   return `<symbol id="cml-moeda-${multiplicador}" viewBox="0 0 64 64"><circle cx="32" cy="33" r="27" fill="#965514" stroke="#4b2a12" stroke-width="2"/>
     <circle cx="32" cy="30" r="25" fill="#f4c765" stroke="#ffe6a1" stroke-width="3"/><circle cx="32" cy="30" r="21" fill="none" stroke="#a56826" stroke-width="2"/>
@@ -123,8 +149,8 @@ export function configurarComilanca({ socket, appState, showToast }) {
 
   let aba = palco.dataset.jogo;
   let carteira = null, iAposta = 1, turbo = false, rodando = false, auto = 0, pular = null;
-  let fator = 1; // reajuste das pedras no bônus comprado
-  let armado = null; // timer do primeiro toque no Bônus (confirmação)
+  let fator = 1; // nas compras as pedras valem mais (escala de cada compra no motor)
+  let armado = null; // { modo, timer }: primeiro toque numa compra (confirmação)
   let niveis = Object.fromEntries(CORES.map(c => [c, 0]));
   const historico = [];
   const ativo = () => !palco.hidden && aba === 'comilanca';
@@ -161,19 +187,24 @@ export function configurarComilanca({ socket, appState, showToast }) {
     $('.comilanca-turma').innerHTML = CORES.map(cor => {
       const n = niveis[cor];
       return `<li data-cor="${cor}" style="--cor:${COR_HEX[cor]}"><span class="foto">${rosto(cor)}</span>`
-        + `<span class="dados"><b>${TURMA[cor]}</b><span class="pips" role="img" aria-label="Nível ${n + 1} de ${VALOR_BASE.length}">${VALOR_BASE.map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`
-        + `<small>${fmt(VALOR_BASE[n] * ESCALA * aposta() * fator)} por pedra</small></span></li>`;
+        + `<span class="dados"><b>${TURMA[cor]}</b><span class="pips" role="img" aria-label="Nível ${n + 1} de ${NIVEIS}">${PAGA[cor].map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`
+        + `<small>${fmt(PAGA[cor][n] * ESCALA * aposta() * fator)} por pedra</small></span></li>`;
     }).join('');
   }
   $('.comilanca-legenda').innerHTML = [
-    [usar('vermelho') + usar('azul'), '<b>Pedras</b>: cada amigo segue as pedras da sua cor até o caminho acabar. As pegadas mostram por onde ele passou.'],
-    [usar('moeda-5'), '<b>Moeda</b> paga o multiplicador gravado sobre a aposta do giro quando qualquer amigo a recolhe.'],
+    [usar('vermelho') + usar('azul'), '<b>Pedras</b>: cada amigo segue as pedras da sua cor até o caminho acabar. O vermelho paga mais, depois roxo, verde e azul; quem paga mais anda primeiro.'],
+    [usar('bau'), `<b>Medidor</b>: cada pedra recolhida enche a barra. A cada ${MEDIDOR}, ganha um baú (até ${MAX_BAUS}). Quando a turma trava, cada baú vira 3 pedras em especiais.`],
+    [usar('moeda-5') + usar('moeda-max'), '<b>Moeda</b> paga o valor gravado vezes a aposta. A MAX paga o que falta pro teto de 10.000×.'],
     [usar('curinga'), '<b>Curinga</b>: qualquer um come, vale como pedra da cor dele.'],
-    [usar('nivel'), '<b>Medalha</b>: quem comer sobe um nível, e as pedras da cor dele mudam de corte e passam a valer mais.'],
-    [usar('prisma'), '<b>Prisma da turma</b> eleva as quatro cores em um nível.'],
-    [usar('bomba'), '<b>Bomba</b>: a grade cresce uma casa, até 8×8.'],
+    [usar('nivel'), '<b>Medalha</b>: quem comer sobe 1, 2 ou 3 níveis, e as pedras da cor dele passam a valer mais (até o nível 7).'],
+    [usar('prisma'), '<b>Prisma da turma</b> sobe as quatro cores em 1, 2 ou 3 níveis.'],
+    [usar('cogumelo'), '<b>Cogumelo</b>: o grupo de pedras encostado em quem comeu vira da cor dele (umas viram especial).'],
+    [usar('pipoca'), '<b>Pipoca</b> enche os buracos de pipoca: cada amigo pode atravessar um buraco pra alcançar mais pedras.'],
+    [usar('espantalho'), '<b>Espantalho</b>: quando a turma trava, ele espanta todo mundo pra lugares novos.'],
+    [usar('bomba'), '<b>Bomba</b>: quando a turma trava, explode as pedras em volta e a grade cresce uma casa, até 8×8.'],
+    [usar('briga'), '<b>Briga</b>: três ou mais amigos grudados brigam. A poeira recolhe trevos, moedas, espantalhos e bombas e tira as pedras do caminho.'],
     [usar('troca'), '<b>Troca</b>: se ninguém mais tem o que comer, dois amigos encostados trocam de lugar quando isso deixa um deles continuar.'],
-    [usar('trevo'), '<b>Trevo</b>: a turma precisa recolher 3 no mesmo giro para ganhar 6 giros grátis. Durante o bônus, recolher 3 dá mais 3 giros.'],
+    [usar('trevo'), '<b>Trevo</b>: 3 no mesmo giro dão 5 giros grátis, que guardam a grade, os níveis e o medidor. No bônus, mais 3 trevos dão mais 5 giros.'],
   ].map(([s, t]) => `<li><span class="icones">${s}</span><span>${t}</span></li>`).join('');
 
   function desenharControles() {
@@ -186,9 +217,14 @@ export function configurarComilanca({ socket, appState, showToast }) {
     girar.classList.toggle('parar', auto > 0);
     girar.disabled = auto > 0 ? false : rodando || !comConta() || semCoins;
     girar.textContent = auto > 0 ? `Parar · ${auto}` : semCoins && !rodando ? 'Sem coins' : 'Girar';
-    $('.comilanca-comprar').textContent = `${armado ? 'Confirmar' : 'Bônus'} · ${inteiro(precoBonus(aposta()))} coins`;
-    $('.comilanca-comprar').classList.toggle('armado', !!armado);
-    $('.comilanca-comprar').disabled = auto > 0 || rodando || !comConta() || !(saldo >= precoBonus(aposta()));
+    $('.comilanca-comprar').disabled = auto > 0 || rodando || !comConta();
+    if (auto > 0 || rodando) fecharCompras();
+    // Cada compra mostra o preço na aposta atual; o primeiro toque arma, o segundo compra.
+    $('.comilanca-compras-menu').innerHTML = Object.entries(COMPRAS).map(([modo, c]) => {
+      const preco = precoCompra(modo, aposta()), arm = armado?.modo === modo;
+      return `<button type="button" data-modo="${modo}" class="${arm ? 'armado' : ''}" ${saldo >= preco ? '' : 'disabled'}>`
+        + `<b>${arm ? 'Confirmar' : c.nome}</b><small>${c.texto}</small><span>${inteiro(preco)} coins</span></button>`;
+    }).join('');
     $('.comilanca-auto-botao').disabled = auto > 0 || rodando || !comConta() || semCoins;
     $('.comilanca-aviso-conta').textContent = comConta() ? '' : 'Entre na sua conta pra jogar valendo coins.';
   }
@@ -234,7 +270,14 @@ export function configurarComilanca({ socket, appState, showToast }) {
     const el = document.createElement('div');
     el.className = 'comilanca-peca ' + s.t;
     el.innerHTML = desenho(s);
-    if (s.t === 'moeda') el.title = `Moeda de ${s.multiplicador}× a aposta`;
+    if (s.t === 'moeda') el.title = s.multiplicador === 'max' ? 'Moeda MAX: paga o que falta pro teto' : `Moeda de ${s.multiplicador}× a aposta`;
+    if (s.passos) {
+      // Medalha e prisma mostram quantos níveis sobem.
+      const marca = document.createElement('b');
+      marca.className = 'cml-passos'; marca.textContent = '+' + s.passos;
+      el.append(marca);
+      el.title = `Sobe ${s.passos} ${s.passos > 1 ? 'níveis' : 'nível'}`;
+    }
     if (s.t === 'gema') {
       el.dataset.cor = s.cor;
       gravarNivel(el, niveis[s.cor]);
@@ -326,13 +369,51 @@ export function configurarComilanca({ socket, appState, showToast }) {
     peca?.remove();
   }
 
+  // Troca o símbolo de uma casa (baú, cogumelo, pipoca) com um pulinho.
+  function trocarPeca(x, y, simbolo) {
+    const k = x + ',' + y;
+    pecas.get(k)?.remove();
+    const el = criarPeca(simbolo, x, y);
+    pecas.set(k, el);
+    animar(el, [{ scale: .3, opacity: 0 }, { scale: 1.2, opacity: 1, offset: .6 }, { scale: 1 }], { duration: tempo(380), easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  }
+  function tirarPeca(x, y) {
+    const k = x + ',' + y, p = pecas.get(k);
+    if (!p) return;
+    pecas.delete(k);
+    const a = animar(p, [{ scale: 1, opacity: 1 }, { scale: .4, opacity: 0 }], { duration: tempo(260), easing: 'ease-in', fill: 'forwards' });
+    setTimeout(() => p.remove(), a ? tempo(270) : 0);
+  }
+  // A turma sai da grade e cai nas casas novas (onde cai, a pedra some).
+  async function realocar(posicoes) {
+    for (const el of amigosEl) animar(el, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: .5 }], { duration: tempo(220), fill: 'forwards' });
+    await espera(240);
+    posicoes.forEach(([x, y], i) => {
+      tirarPeca(x, y);
+      const el = amigosEl[i];
+      el.classList.add('sem-transicao'); posicionar(el, x, y); void el.offsetWidth; el.classList.remove('sem-transicao');
+      animar(el, [{ opacity: 0, transform: `translate(calc(${x} * 100%), calc(${y} * 100% - 60%))` }, { opacity: 1, transform: `translate(calc(${x} * 100%), calc(${y} * 100%))` }], { duration: tempo(360), delay: tempo(i * 60), easing: 'cubic-bezier(0.34, 1.3, 0.64, 1)', fill: 'backwards' });
+    });
+    await espera(420);
+    for (const el of amigosEl) el.getAnimations().forEach(a => a.cancel());
+  }
+  // Barra do medidor e os baús esperando (null mantém o valor da barra).
+  let medidorAtual = 0;
+  function mostrarMedidor(valor, baus) {
+    if (valor != null) medidorAtual = valor;
+    const m = $('.comilanca-medidor');
+    m.querySelector('i').style.width = (medidorAtual / MEDIDOR * 100) + '%';
+    m.querySelector('.comilanca-baus').innerHTML = Array.from({ length: MAX_BAUS }, (_, i) => usar('bau', i < baus ? 'cheio' : '')).join('');
+    m.setAttribute('aria-label', `Medidor ${medidorAtual} de ${MEDIDOR}, ${baus} ${baus === 1 ? 'baú' : 'baús'}`);
+  }
+
   // ---------- Animar uma rodada do motor ----------
   async function tocarRodada(r, acumulado) {
     let trevos = 0, corrente = 0, total = 0, ultimoAmigo = null;
     limparTrilha();
     for (const ev of r.eventos) {
       if (ev.t === 'inicio') {
-        mudarLado(ev.lado); niveis = { ...ev.niveis }; desenharTurma();
+        mudarLado(ev.lado); niveis = { ...ev.niveis }; desenharTurma(); mostrarMedidor(ev.medidor, ev.baus);
         for (const el of amigosEl) el.remove();
         desenharGrade(ev.grade);
         await espera(RITMO.entrada);
@@ -342,6 +423,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
           return el;
         });
         tocar.tom([[523, 0], [659, .07], [784, .14]], { dura: .14, volume: .05 });
+        if (ev.super && !acumulado) etiqueta('Super bônus: toda medalha sobe as 4 cores');
         await espera(RITMO.entrada * .8);
       } else if (ev.t === 'voltar') {
         posicionar(amigosEl[ev.amigo], ...ev.para);
@@ -356,15 +438,20 @@ export function configurarComilanca({ socket, appState, showToast }) {
         const chave = ev.para.join(','), p = pecas.get(chave);
         pecas.delete(chave);
         corrente++;
+        mostrarMedidor(ev.medidor, ev.baus);
         if (ev.valor) {
           total = ev.total;
           voar('+' + fmt(ev.valor), ...ev.para);
           $('.comilanca-ganho').textContent = fmt(acumulado + ev.total);
           tocar.tom([[392 * 2 ** (Math.min(corrente, 24) / 12), 0]], { onda: 'sine', dura: .12, volume: .08 });
         }
-        if (['nivel', 'prisma', 'bomba', 'curinga', 'trevo', 'moeda'].includes(ev.simbolo.t)) {
+        if (ev.simbolo.t !== 'gema') {
           tocar.tom([[523, 0], [784, .08], [1047, .16]], { onda: 'triangle', dura: .3, volume: .08 });
-          if (ev.simbolo.t === 'moeda') etiqueta(`Moeda ${ev.simbolo.multiplicador}×`, '#f4c765');
+          if (ev.simbolo.t === 'moeda') etiqueta(ev.simbolo.multiplicador === 'max' ? 'Moeda MAX!' : `Moeda ${ev.simbolo.multiplicador}×`, '#f4c765');
+          if (ev.simbolo.t === 'espantalho') etiqueta('Espantalho: quando travar, espanta a turma', cor);
+          if (ev.simbolo.t === 'bomba') etiqueta('Bomba: explode quando travar', cor);
+          if (ev.simbolo.t === 'cogumelo') etiqueta('Cogumelo!', cor);
+          if (ev.simbolo.t === 'pipoca') etiqueta('Pipoca!', cor);
           if (ev.simbolo.t === 'trevo') etiqueta(`Trevos · ${++trevos}/3`, cor);
           if (ev.simbolo.t === 'curinga') etiqueta('Curinga!', cor);
           await destacar(p, ...ev.para, cor);
@@ -389,17 +476,68 @@ export function configurarComilanca({ socket, appState, showToast }) {
           li.classList.add('subiu');
           setTimeout(() => li.classList.remove('subiu'), tempo(1200));
         }
-        if (ev.t === 'prisma') etiqueta(subiram.length ? 'Prisma da turma!' : 'Turma no nível máximo!');
-        else etiqueta(`${TURMA[ev.cor]} no nível ${ev.nivel + 1}`, COR_HEX[ev.cor]);
+        if (ev.t === 'prisma') etiqueta(subiram.length ? `Turma toda +${ev.passos}!` : 'Turma no nível máximo!');
+        else etiqueta(`${TURMA[ev.cor]} +${ev.passos} · nível ${ev.nivel + 1}`, COR_HEX[ev.cor]);
         tocar.tom([[660, 0], [880, .08], [1175, .16], [1568, .26]], { onda: 'sine', dura: .22, volume: .07 });
         await espera(RITMO.destaque * .6);
-      } else if (ev.t === 'crescer') {
+      } else if (ev.t === 'bau') {
+        mostrarMedidor(0, ev.baus);
+        etiqueta(`Baú ${ev.baus}/${MAX_BAUS}!`, '#f0bf4f');
+        tocar('fichas', 0, .35);
+      } else if (ev.t === 'abrir' || ev.t === 'transformar') {
+        // Baú aberto ou cogumelo: as casas trocam de símbolo com um brilho.
+        limparTrilha();
+        if (ev.t === 'abrir') { mostrarMedidor(null, 0); etiqueta(ev.baus > 1 ? `${ev.baus} baús abertos!` : 'Baú aberto!', '#f0bf4f'); }
+        tocar.tom([[784, 0], [988, .06], [1319, .12]], { onda: 'triangle', dura: .2, volume: .07 });
+        for (const [x, y, simbolo] of ev.casas) { trocarPeca(x, y, simbolo); faiscas(x, y, simbolo.cor ? COR_HEX[simbolo.cor] : '#f0bf4f', 5); }
+        await espera(RITMO.destaque * .8);
+      } else if (ev.t === 'pipoca') {
+        for (const [x, y] of ev.casas) trocarPeca(x, y, { t: 'ponte' });
+        tocar.tom([[880, 0], [990, .04], [880, .08], [1046, .12]], { onda: 'square', dura: .05, volume: .03 });
+        await espera(RITMO.destaque * .6);
+      } else if (ev.t === 'atravessar') {
+        // Pisa na pipoca (não paga): ela some e o amigo segue.
+        posicionar(amigosEl[ev.amigo], ...ev.para);
+        tirarPeca(ev.para[0], ev.para[1]);
+        await espera(RITMO.comer);
+      } else if (ev.t === 'espantar') {
+        limparTrilha();
+        etiqueta('Espantalho! A turma voou');
+        tocar.tom([[440, 0], [330, .08], [262, .16]], { onda: 'triangle', dura: .2, volume: .07 });
+        await realocar(ev.amigos);
+      } else if (ev.t === 'explodir') {
+        limparTrilha();
         tocar('bater', 0, .55);
         animar(caixa, [{ transform: 'translate(0, 0)' }, { transform: 'translate(-6px, 3px)' }, { transform: 'translate(5px, -4px)' }, { transform: 'translate(-3px, 2px)' }, { transform: 'translate(0, 0)' }], { duration: 380, easing: 'ease-out' });
         grade.classList.add('clarao'); setTimeout(() => grade.classList.remove('clarao'), 260);
-        mudarLado(ev.lado);
-        etiqueta(`Grade ${ev.lado}×${ev.lado}`);
-        await espera(RITMO.destaque * .8);
+        for (const [x, y] of ev.removidas) { faiscas(x, y, '#ff9a3d', 5); tirarPeca(x, y); }
+        if (ev.lado !== lado) { mudarLado(ev.lado); etiqueta(`Bomba! Grade ${ev.lado}×${ev.lado}`); } else etiqueta('Bomba!');
+        await espera(RITMO.destaque * .5);
+        await realocar(ev.amigos);
+      } else if (ev.t === 'briga') {
+        // A poeira passa pela área: recolhe os especiais que contam e tira as pedras.
+        limparTrilha();
+        etiqueta('Briga!', '#e8dcc4');
+        tocar.tom([[220, 0], [196, .05], [247, .1], [196, .15]], { onda: 'square', dura: .06, volume: .04 });
+        const poeira = document.createElement('div');
+        poeira.className = 'comilanca-poeira';
+        const xs = ev.area.map(c => c[0]), ys = ev.area.map(c => c[1]);
+        const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+        Object.assign(poeira.style, { left: x0 / lado * 100 + '%', top: y0 / lado * 100 + '%', width: (Math.max(...xs) - x0 + 1) / lado * 100 + '%', height: (Math.max(...ys) - y0 + 1) / lado * 100 + '%' });
+        grade.append(poeira);
+        const recolhidas = new Set(ev.coletados.map(c => c.para.join(',')));
+        for (const [x, y] of ev.area) {
+          const el = pecas.get(x + ',' + y);
+          if (el && (el.classList.contains('gema') || el.classList.contains('ponte') || recolhidas.has(x + ',' + y))) tirarPeca(x, y);
+        }
+        for (const c of ev.coletados) {
+          if (c.valor) voar('+' + fmt(c.valor), ...c.para);
+          if (c.simbolo.t === 'trevo') etiqueta(`Trevos · ${++trevos}/3`);
+        }
+        if (ev.coletados.length) { total = ev.total; $('.comilanca-ganho').textContent = fmt(acumulado + ev.total); }
+        await espera(RITMO.destaque);
+        poeira.remove();
+        await realocar(ev.amigos);
       } else if (ev.t === 'trocar') {
         limparTrilha();
         // Os dois trocam devagar, por cima das pedras, e a comilança continua.
@@ -513,11 +651,14 @@ export function configurarComilanca({ socket, appState, showToast }) {
   }
 
   // Um giro pago. Devolve true se deu certo (o auto continua) e false se parou.
-  async function girar(compra = false) {
+  // modo: null pro giro normal, ou a compra (caca, pipoca, grade, bonus, super).
+  async function girar(modo = null) {
     if (rodando || !comConta()) return false;
     rodando = true; desenharControles();
     tocar.precarregar();
-    const r = await new Promise(resolve => socket.timeout(8000).emit('comilanca', { acao: compra ? 'comprar-bonus' : 'girar', aposta: aposta() },
+    const compra = Boolean(modo);
+    const pedido = compra ? { acao: 'comprar', modo, aposta: aposta() } : { acao: 'girar', aposta: aposta() };
+    const r = await new Promise(resolve => socket.timeout(8000).emit('comilanca', pedido,
       (erro, x) => resolve(erro ? { erro: 'O servidor não respondeu.' } : x || {})));
     if (r.erro) {
       showToast(r.erro, 'error'); tocar('bater', 0, .25);
@@ -528,8 +669,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
     // A aposta já saiu: mostra o saldo sem o prêmio enquanto a turma come.
     novaCarteira({ ...r.carteira, saldo: r.carteira.saldo - r.premio });
     $('.comilanca-ganho').textContent = '0';
-    // No bônus comprado as pedras valem o reajuste do servidor (ver comprarBonus no motor).
+    // Nas compras as pedras valem mais (ESCALAS no motor); o "por pedra" da turma acompanha.
     fator = r.jogada.fator || 1;
+    desenharTurma();
     let total = await tocarRodada(r.jogada.base, 0);
     const giros = $('.comilanca-giros');
     for (const [i, rodada] of r.jogada.bonus.entries()) {
@@ -539,7 +681,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     }
     giros.hidden = true;
     $('.comilanca-ganho').textContent = inteiro(r.premio);
-    const custo = compra ? precoBonus(aposta()) : aposta();
+    const custo = compra ? precoCompra(modo, aposta()) : aposta();
     if (r.premio / custo >= (compra ? FAIXAS_COMPRA : FAIXAS)[0][0]) await celebrar(r.premio, custo, compra);
     else if (r.premio >= custo) {
       tocar('fichas', 0, .4);
@@ -580,13 +722,33 @@ export function configurarComilanca({ socket, appState, showToast }) {
   jogo.addEventListener('keydown', e => { if (e.key === 'Escape' && !menuAuto.hidden) { fecharAuto(); botaoAuto.focus(); } });
 
   // ---------- Botões ----------
-  // O bônus custa 10 apostas: o primeiro toque arma, o segundo (em até 3 s) compra.
-  // Sai o foco do botão pra o Espaço (girar) não acionar outra compra.
-  const desarmar = () => { clearTimeout(armado); armado = null; desenharControles(); };
-  $('.comilanca-comprar').addEventListener('click', e => {
-    if (!armado) { armado = setTimeout(desarmar, 3000); desenharControles(); return; }
-    desarmar(); e.currentTarget.blur(); girar(true);
+  // Compras: o botão abre o menu; numa compra, o primeiro toque arma e o segundo (em até
+  // 3 s) compra. Depois o foco sai do menu pra o Espaço (girar) não comprar de novo.
+  const menuCompras = $('.comilanca-compras-menu'), botaoCompras = $('.comilanca-comprar');
+  function fecharCompras() { menuCompras.hidden = true; botaoCompras.setAttribute('aria-expanded', 'false'); }
+  const desarmar = () => { clearTimeout(armado?.timer); armado = null; desenharControles(); };
+  botaoCompras.addEventListener('click', () => {
+    const abrir = menuCompras.hidden;
+    if (!abrir) desarmar();
+    menuCompras.hidden = !abrir; botaoCompras.setAttribute('aria-expanded', String(abrir));
+    if (abrir) menuCompras.querySelector('button:not(:disabled)')?.focus();
   });
+  menuCompras.addEventListener('click', e => {
+    const b = e.target.closest('[data-modo]');
+    if (!b || b.disabled) return;
+    const modo = b.dataset.modo;
+    if (armado?.modo !== modo) {
+      clearTimeout(armado?.timer);
+      armado = { modo, timer: setTimeout(desarmar, 3000) };
+      desenharControles();
+      menuCompras.querySelector(`[data-modo="${modo}"]`)?.focus();
+      return;
+    }
+    desarmar(); fecharCompras(); botaoCompras.blur(); girar(modo);
+  });
+  // composedPath: o botão clicado é redesenhado ao armar e sai do documento antes daqui.
+  document.addEventListener('click', e => { if (!menuCompras.hidden && !e.composedPath().includes($('.comilanca-compras'))) { desarmar(); fecharCompras(); } });
+  jogo.addEventListener('keydown', e => { if (e.key === 'Escape' && !menuCompras.hidden) { desarmar(); fecharCompras(); botaoCompras.focus(); } });
   $('.comilanca-girar').addEventListener('click', () => {
     if (auto > 0) { auto = 0; desenharControles(); return; }
     girar();

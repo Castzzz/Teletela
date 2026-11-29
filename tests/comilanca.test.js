@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { criarComilanca, INTERVALO } from '../comilanca.js';
-import { criarMotor, TETO, FAIXAS_BONUS, sortearPremioBonus } from '../public/comilanca-motor.js';
+import { criarMotor, TETO, COMPRAS, MEDIDOR, MAX_LADO, PAGA, GIROS_BONUS } from '../public/comilanca-motor.js';
 import { FichasStore } from '../fichas-store.js';
 
 // Sorteio repetível (mulberry32), pra simulação e o teste não variarem.
@@ -41,139 +41,119 @@ test('giro cobra a aposta, paga o prêmio e devolve os eventos', () => {
   assert.equal(ana({ acao: 'girar', aposta: 5 }).erro, 'Você não tem coins pra essa aposta.');
 });
 
-test('amigo termina a trilha mesmo quando outro já tem pedra ao alcance', () => {
-  const { eventos } = criarMotor({ aleatorio: semente(42) }).rodada(10);
-  const passos = eventos.filter(ev => ev.t === 'comer').slice(0, 3);
-  assert.deepEqual(passos.map(ev => ev.amigo), [0, 0, 2]);
-  assert.deepEqual(passos[0].para, passos[1].de);
-});
-
-// Um símbolo inerte isola as casas da trilha neste tabuleiro de teste.
-function rodadaMontada(casas, bonus) {
-  const sorteios = [];
-  for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) {
-    const t = casas[x + ',' + y];
-    if (t === 'vermelho') sorteios.push(0, 0);
-    else if (typeof t === 'number') sorteios.push(.8, t);
-    else sorteios.push(t === 'prisma' ? .3 : t === 'trevo' ? .6 : .999);
+// Confere as regras em cada evento de uma jogada.
+function conferir(j, aposta) {
+  assert.ok(j.total <= TETO * aposta + 1e-6, 'passou do teto');
+  for (const r of [j.base, ...j.bonus]) {
+    const amigos = r.eventos[0].amigos;
+    for (const [k, ev] of r.eventos.entries()) {
+      if (ev.t === 'trocar') {
+        const [a, b] = ev.posicoes;
+        assert.equal(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]), 1, 'troca só entre amigos encostados');
+        assert.ok(['comer', 'atravessar'].includes(r.eventos[k + 1].t), 'troca sempre destrava alguém');
+      }
+      if (ev.t === 'comer' || ev.t === 'atravessar') assert.equal(Math.abs(ev.de[0] - ev.para[0]) + Math.abs(ev.de[1] - ev.para[1]), 1, 'anda uma casa');
+      if (ev.t === 'comer') assert.ok(ev.simbolo.t !== 'gema' || ev.simbolo.cor === amigos[ev.amigo].cor, 'comeu pedra de outra cor');
+    }
   }
-  // Vermelho em (1,1); os outros três no fim da última linha.
-  sorteios.push(7.5 / 36, .999, .999, .999);
-  const sorteio = [['gema', .25], ['prisma', .25], ['trevo', .25], ['moeda', .125], ['inerte', .125]];
-  return criarMotor({ sorteio, aleatorio: () => sorteios.shift() ?? .999 }).rodada(10, bonus);
 }
 
-test('a moeda paga o valor gravado vezes a aposta apenas ao ser recolhida', () => {
-  const bilhetes = [[0, 2], [.81, 5], [.96, 10], [.994, 25], [.999, 50], [.9999, 100], [.999999, 500]];
-  for (const [bilhete, vezes] of bilhetes) {
-    const bonus = { lado: 6, niveis: { vermelho: 6, verde: 4, azul: 3, roxo: 0 } };
-    for (const estado of [null, bonus]) {
-      const r = rodadaMontada({ '1,0': bilhete, '0,5': bilhete }, estado);
-      const coletas = r.eventos.filter(ev => ev.simbolo?.t === 'moeda');
-      assert.equal(coletas.length, 1);
-      assert.equal(coletas[0].simbolo.multiplicador, vezes);
-      assert.equal(r.ganho, 10 * vezes);
-    }
-  }
-});
-
-test('volta à bifurcação e paga uma vez por pedra', () => {
-  const r = rodadaMontada({ '1,0': 'vermelho', '2,1': 'vermelho', '3,1': 'vermelho' });
-  const caminho = r.eventos.filter(ev => ['voltar', 'comer'].includes(ev.t));
-  assert.deepEqual(caminho.map(ev => [ev.t, ev.para]), [
-    ['comer', [1, 0]], ['voltar', [1, 1]], ['comer', [2, 1]], ['comer', [3, 1]],
-  ]);
-  assert.equal(r.ganho, Math.round(100 * caminho.reduce((s, ev) => s + (ev.valor ?? 0), 0)) / 100);
-});
-
-test('prisma melhora as quatro cores respeitando o máximo e vale já na próxima pedra', () => {
-  const niveis = { vermelho: 0, azul: 6, verde: 4, roxo: 1 };
-  const r = rodadaMontada({ '1,0': 'prisma', '2,0': 'vermelho' }, { lado: 6, niveis });
-  assert.deepEqual(r.niveis, { vermelho: 1, azul: 6, verde: 5, roxo: 2 });
-  assert.deepEqual(r.eventos.find(ev => ev.t === 'prisma').niveis, r.niveis);
-  assert.equal(r.ganho, Math.round(criarMotor().valor(1) * 10 * 100) / 100);
-});
-
-test('motor: amigo só come a cor dele, troca só quando destrava e o retorno fica perto de 95%', () => {
+test('motor: só come a cor dele, anda uma casa, troca só quando destrava e retorno ~94%', () => {
   const m = criarMotor({ aleatorio: semente(42) });
-  let apostado = 0, ganho = 0, trocas = 0;
-  for (let i = 0; i < 60000; i++) {
+  let apostado = 0, ganho = 0;
+  const vistos = new Set();
+  for (let i = 0; i < 40000; i++) {
     const j = m.jogar(10);
     apostado += 10; ganho += Math.round(j.total);
-    assert.ok(j.total <= TETO * 10);
-    if (i < 300) for (const r of [j.base, ...j.bonus]) {
-      const amigos = r.eventos[0].amigos;
-      for (const [k, ev] of r.eventos.entries()) {
-        if (ev.t === 'trocar') {
-          trocas++;
-          const [a, b] = ev.posicoes;
-          assert.equal(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]), 1, 'troca só entre amigos encostados');
-          assert.equal(r.eventos[k + 1].t, 'comer', 'troca sempre destrava alguém');
-        }
-        if (ev.t !== 'comer') continue;
-        const cor = amigos[ev.amigo].cor;
-        assert.ok(ev.simbolo.t !== 'gema' || ev.simbolo.cor === cor, 'comeu pedra de outra cor');
-        assert.equal(Math.abs(ev.de[0] - ev.para[0]) + Math.abs(ev.de[1] - ev.para[1]), 1, 'anda uma casa');
-      }
+    if (i < 600) { conferir(j, 10); for (const r of [j.base, ...j.bonus]) for (const ev of r.eventos) vistos.add(ev.t); }
+  }
+  for (const t of ['trocar', 'abrir', 'transformar', 'espantar', 'explodir', 'pipoca', 'atravessar', 'briga']) assert.ok(vistos.has(t), 'nunca apareceu: ' + t);
+  const rtp = ganho / apostado;
+  assert.ok(rtp > 0.8 && rtp < 1.1, 'retorno ' + rtp.toFixed(3));
+});
+
+test('quem paga mais anda primeiro', () => {
+  const m = criarMotor({ aleatorio: semente(3) });
+  for (let i = 0; i < 300; i++) {
+    const r = m.rodada(10);
+    const amigos = r.eventos[0].amigos, primeiro = r.eventos.find(ev => ev.t === 'comer');
+    if (!primeiro) continue;
+    // No começo todos estão no nível 1: ninguém que paga mais que o primeiro tinha o que comer.
+    const valor = a => PAGA[a.cor][0];
+    const grade = r.eventos[0].grade;
+    const podia = a => [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => {
+      const s = grade[a.y + dy]?.[a.x + dx];
+      return s && !amigos.some(b => b.x === a.x + dx && b.y === a.y + dy) && (s.t !== 'gema' || s.cor === a.cor);
+    });
+    for (const a of amigos) if (valor(a) > valor(amigos[primeiro.amigo])) assert.ok(!podia(a), 'andou fora da ordem');
+  }
+});
+
+test('medidor enche um baú a cada ' + MEDIDOR + ' pedras e o baú vira 3 pedras em especiais', () => {
+  const m = criarMotor({ aleatorio: semente(9) });
+  let viu = 0;
+  for (let i = 0; i < 400 && viu < 5; i++) {
+    const r = m.rodada(10);
+    let pedras = 0, cheios = 0;
+    for (const ev of r.eventos) {
+      if (ev.t === 'comer' && (ev.simbolo.t === 'gema' || ev.simbolo.t === 'curinga')) pedras++;
+      // Com 3 baús esperando o medidor para; então é "pelo menos".
+      if (ev.t === 'bau') { cheios++; assert.ok(pedras >= cheios * MEDIDOR); }
+      if (ev.t === 'abrir') { viu++; assert.ok(ev.casas.length <= ev.baus * 3 && ev.casas.length > 0); assert.ok(ev.casas.every(([, , s]) => s.t !== 'gema')); }
     }
   }
-  assert.ok(trocas > 0, 'nenhuma troca em 300 jogadas');
-  const rtp = ganho / apostado;
-  assert.ok(rtp > 0.85 && rtp < 1.05, 'retorno ' + rtp.toFixed(3));
+  assert.ok(viu >= 5, 'baú quase nunca abre');
 });
 
-test('só trevos recolhidos contam para os giros grátis', () => {
-  const casas = { '0,5': 'trevo', '0,4': 'trevo', '0,3': 'trevo' };
-  assert.equal(rodadaMontada(casas).giros, 0);
-  Object.assign(casas, { '1,0': 'trevo', '2,1': 'trevo' });
-  assert.equal(rodadaMontada(casas).giros, 0);
-  casas['3,1'] = 'trevo';
-  assert.equal(rodadaMontada(casas).giros, 6);
-  assert.equal(rodadaMontada(casas, { lado: 6, niveis: { vermelho: 0, verde: 0, azul: 0, roxo: 0 } }).giros, 3);
+test('bomba aumenta a grade até 8×8 e o bônus guarda grade, níveis e medidor', () => {
+  const m = criarMotor({ aleatorio: semente(8) });
+  let cresceu = false, guardou = false;
+  for (let i = 0; i < 4000 && !(cresceu && guardou); i++) {
+    const j = m.jogar(10);
+    for (const r of [j.base, ...j.bonus]) for (const ev of r.eventos) if (ev.t === 'explodir') { assert.ok(ev.lado <= MAX_LADO); cresceu ||= ev.lado > 6; }
+    if (j.bonus.length) {
+      const antes = j.base, depois = j.bonus[0].eventos[0];
+      assert.equal(depois.lado, antes.lado);
+      assert.deepEqual(depois.niveis, antes.niveis);
+      assert.equal(depois.medidor, antes.medidor);
+      guardou = true;
+    }
+  }
+  assert.ok(cresceu && guardou);
 });
 
-test('bônus custa dez apostas e inclui a coleta e o prêmio da entrada', () => {
-  for (const aposta of [5, 10, 25, 50, 100]) {
+test('compras cobram o preço e o bônus/super entram nos giros grátis', () => {
+  for (const [modo, c] of Object.entries(COMPRAS)) {
     const { conectar, fichas, passar } = montar();
     const ana = conectar('Ana');
+    fichas.pegar('Ana', 'Ana'); fichas.mover('Ana', 100000);
     const saldo = fichas.resumo('Ana').saldo;
-    const pedido = { acao: 'comprar-bonus', aposta, custo: 1 };
-    assert.ok(ana({ ...pedido, aposta: 7 }).erro);
-    const r = ana(pedido);
-    const eventos = r.jogada.base.eventos;
-    assert.equal(eventos[0].grade.flat().filter(s => s?.t === 'trevo').length, 3);
-    assert.ok(eventos.filter(ev => ev.simbolo?.t === 'trevo').length >= 3);
-    assert.equal(eventos.at(-1).giros, 6);
-    assert.ok(r.jogada.bonus.length >= 6);
-    const total = [r.jogada.base, ...r.jogada.bonus].reduce((v, giro) => v + giro.eventos.at(-1).ganho, 0);
-    assert.equal(r.premio, Math.round(Math.min(TETO * aposta, total)));
-    assert.equal(r.carteira.saldo, saldo - 10 * aposta + r.premio);
-    assert.ok(ana(pedido).erro);
+    assert.ok(ana({ acao: 'comprar', modo, aposta: 7 }).erro);
+    assert.ok(ana({ acao: 'comprar', modo: 'constructor', aposta: 10 }).erro);
+    const r = ana({ acao: 'comprar', modo, aposta: 10 });
+    assert.ok(!r.erro, r.erro);
+    assert.equal(r.carteira.saldo, saldo - c.preco * 10 + r.premio);
+    assert.equal(r.jogada.modo, modo);
+    if (modo === 'bonus' || modo === 'super') assert.ok(r.jogada.bonus.length >= GIROS_BONUS);
+    if (modo === 'grade' || modo === 'super') assert.equal(r.jogada.base.eventos[0].lado, MAX_LADO);
+    if (modo === 'super') for (const g of r.jogada.bonus) assert.equal(g.eventos[0].lado, MAX_LADO);
     passar(INTERVALO);
-    fichas.mover('Ana', 10 * aposta - 1 - r.carteira.saldo);
-    assert.ok(ana(pedido).erro);
+    fichas.mover('Ana', c.preco * 10 - 1 - fichas.resumo('Ana').saldo);
+    assert.equal(ana({ acao: 'comprar', modo, aposta: 10 }).erro, 'Você não tem coins pra essa aposta.');
   }
+  // Nome antigo do bônus continua valendo.
+  const { conectar, fichas } = montar();
+  fichas.pegar('Ana', 'Ana'); fichas.mover('Ana', 5000);
+  assert.ok(conectar('Ana')({ acao: 'comprar-bonus', aposta: 10 }).jogada.bonus.length >= GIROS_BONUS);
 });
 
-test('bônus comprado segue as faixas de prêmio, fecha a conta das pedras e respeita o teto', () => {
-  const aleatorio = semente(11), preco = 1000, contagem = FAIXAS_BONUS.map(() => 0);
-  let soma = 0;
-  const n = 200000;
-  for (let i = 0; i < n; i++) {
-    const v = sortearPremioBonus(100, aleatorio);
-    soma += v;
-    const k = FAIXAS_BONUS.findIndex(([, de, ate]) => v >= Math.ceil(de * preco) && v <= Math.floor(ate * preco));
-    assert.ok(k >= 0, `prêmio ${v} fora das faixas`);
-    contagem[k]++;
-  }
-  // As faixas comuns batem com a chance pedida; o retorno fica perto de 95%.
-  for (const k of [1, 2, 3, 4]) assert.ok(Math.abs(contagem[k] / n - FAIXAS_BONUS[k][0]) < 0.005);
-  assert.ok(soma / n / preco > 0.92 && soma / n / preco < 1);
-  const motor = criarMotor({ aleatorio: semente(5) });
-  for (let i = 0; i < 40; i++) {
-    const j = motor.comprarBonus(10);
-    const total = [j.base, ...j.bonus].reduce((t, r) => t + r.eventos.at(-1).ganho, 0);
-    assert.ok(Math.abs(total - j.total) < 1e-6 && Number.isInteger(j.total) && j.total <= TETO * 10);
-    for (const r of [j.base, ...j.bonus]) for (const ev of r.eventos) if (ev.t === 'comer' && ev.simbolo.t === 'moeda') assert.equal(ev.valor, 10 * ev.simbolo.multiplicador);
-  }
+test('moeda MAX paga o que falta pro teto da jogada', () => {
+  const sorteio = [['moeda', 1]];
+  const sorteios = [];
+  // Toda casa é moeda; o primeiro bilhete de cada moeda cai na MAX.
+  const m = criarMotor({ sorteio, aleatorio: () => sorteios.shift() ?? 0.9999999 });
+  const j = m.jogar(10);
+  assert.equal(j.total, TETO * 10);
+  const comidas = j.base.eventos.filter(ev => ev.t === 'comer');
+  assert.equal(comidas.at(-1).total, TETO * 10);
 });

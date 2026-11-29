@@ -82,16 +82,17 @@ app.whenReady().then(async () => {
   await wait(400);
   await print(a, '2d-vitoria');
   await js(a, 'document.querySelector(".comilanca-vitoria").hidden = true; void 0');
-  // O botão acompanha a aposta. A compra mostra primeiro a entrada com três trevos.
-  for (const custo of ['100', '250', '500', '1.000']) {
-    await until(a, `document.querySelector(".comilanca-comprar").textContent === "Bônus · ${custo} coins"`);
-    if (custo !== '1.000') await click(a, '[data-aposta="1"]');
-  }
-  // Primeiro toque só arma (não gasta); o segundo compra.
+  // O menu de compras mostra as 5 com o preço da aposta (10 coins). O primeiro toque só
+  // arma (não gasta); o segundo compra. O bônus começa com três trevos na grade.
   await click(a, '.comilanca-comprar');
-  await until(a, 'document.querySelector(".comilanca-comprar").textContent === "Confirmar · 1.000 coins"');
-  await click(a, '.comilanca-comprar');
-  await until(a, 'document.querySelectorAll(".comilanca-grade .trevo").length === 3 && document.querySelector(".comilanca-giros").hidden');
+  await until(a, '!document.querySelector(".comilanca-compras-menu").hidden && document.querySelectorAll(".comilanca-compras-menu [data-modo]").length === 5');
+  const precos = await js(a, '[...document.querySelectorAll(".comilanca-compras-menu [data-modo] span")].map(s => s.textContent).join("|")');
+  if (precos !== '30 coins|100 coins|250 coins|1.000 coins|5.000 coins') throw Error('Preços das compras: ' + precos);
+  await print(a, '2e-compras');
+  await click(a, '[data-modo="bonus"]');
+  await until(a, 'document.querySelector("[data-modo=bonus] b").textContent === "Confirmar"');
+  await click(a, '[data-modo="bonus"]');
+  await until(a, 'document.querySelector(".comilanca-compras-menu").hidden && document.querySelectorAll(".comilanca-grade .trevo").length === 3 && document.querySelector(".comilanca-giros").hidden');
   await until(a, '!document.querySelector(".comilanca-giros").hidden', 6000);
   await print(a, 'bonus');
   // Sem conta: não gira.

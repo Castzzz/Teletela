@@ -78,8 +78,8 @@ test('irrigação com o celeiro cheio vende a sobra pro cofre', () => {
   e.canteiros[0] = { cultura: 'milho', plantado: 0 };
   R.avancar(e, R.HORA);
   assert.equal(e.estoque.milho, R.capacidadeCeleiro(e));
-  // 1 h: 10 do caça-níquel + 12 pipocas × 0,6
-  assert.ok(Math.abs(e.cofre - (10 + 12 * 0.6)) < 1e-6, String(e.cofre));
+  // 1 h: 10 do caça-níquel + 12 pipocas × 0,8
+  assert.ok(Math.abs(e.cofre - (10 + 12 * 0.8)) < 1e-6, String(e.cofre));
   assert.equal(e.canteiros[0].plantado, R.HORA);
 });
 
@@ -110,13 +110,13 @@ test('roça: planta, espera, colhe pro celeiro e vende barato', () => {
   passar(5 * R.MIN);
   assert.equal(a.pedir('colherTudo').resultado.porcoes, 3);
   const antes = a.saldo;
-  // 3 pipocas valem 1,8: paga 1 agora e a fração (0,8) fica guardada pra próxima venda
-  assert.equal(a.pedir('vender', { cultura: 'milho' }).resultado.valor, 1);
+  // 3 pipocas valem 2,4: paga 2 agora e a fração (0,4) fica guardada pra próxima venda
+  assert.equal(a.pedir('vender', { cultura: 'milho' }).resultado.valor, 2);
   a.pedir('plantarVazios', { cultura: 'milho' });
   passar(5 * R.MIN);
   a.pedir('colherTudo');
-  assert.equal(a.pedir('vender', { cultura: 'milho' }).resultado.valor, 2); // 1,8 + 0,8
-  assert.equal(a.saldo, antes + 3);
+  assert.equal(a.pedir('vender', { cultura: 'milho' }).resultado.valor, 2); // 2,4 + 0,4
+  assert.equal(a.saldo, antes + 4);
 });
 
 test('alavanca tem limite por segundo e por dia', () => {
@@ -213,11 +213,11 @@ test('salão em grade: máquina nova ganha lugar, nada se sobrepõe e mover resp
   };
   let r = a.pedir('maquina', { id: 'caca' });
   assert.equal(r.estado.layout.caca.length, 1);
-  // salão cheio: 24 lugares com as maiores peças
-  for (let i = 0; i < 4; i++) a.pedir('melhorar', { id: 'salao' });
-  for (const [id, n] of [['roleta', 8], ['vinte', 4], ['poker', 2], ['caca', 9]]) for (let i = 0; i < n; i++) r = a.pedir('maquina', { id });
+  // salão cheio: 25 lugares com as maiores peças
+  for (let i = 0; i < 5; i++) a.pedir('melhorar', { id: 'salao' });
+  for (const [id, n] of [['roleta', 8], ['vinte', 4], ['poker', 2], ['caca', 10]]) for (let i = 0; i < n; i++) r = a.pedir('maquina', { id });
   const e = r.estado;
-  assert.deepEqual([e.layout.caca.length, e.layout.roleta.length, e.layout.vinte.length, e.layout.poker.length], [10, 8, 4, 2]);
+  assert.deepEqual([e.layout.caca.length, e.layout.roleta.length, e.layout.vinte.length, e.layout.poker.length], [11, 8, 4, 2]);
   assert.ok(!sobrepoe(e), 'peças sobrepostas');
   for (const p of R.retangulos(e)) assert.ok(R.cabe(e, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }), `${p.tipo} fora do lugar`);
   // mover: pra cima de outra peça, pra porta ou pra fora não pode; pra um vazio pode
@@ -316,4 +316,31 @@ test('temporada global: começa sem tirar coins, acaba às 03h e recomeça todo 
   assert.equal(depois.temporada().numero, 2);
   assert.equal(fichas.resumo('Rico').saldo, 100);
   depois.parar();
+});
+
+test('salão de antes da 5.1.5 sobe pro degrau novo sem perder lugar', () => {
+  const lugaresDe = antigo => {
+    const e = R.novoEstado(Date.UTC(2026, 10, 25, 15));
+    delete e.salao2; e.niveis.salao = antigo;
+    return R.lugares(R.migrarSalao(R.migrarSalao(e)));
+  };
+  assert.deepEqual([0, 1, 2, 3, 4].map(lugaresDe), [6, 10, 14, 21, 25]);
+});
+
+test('qualquer combinação de máquinas cabe na sala, comprando uma de cada vez', () => {
+  const ids = Object.keys(R.MAQUINAS);
+  for (let n = 0; n < R.MELHORIAS.salao.valores.length; n++) {
+    for (let p = 0; p <= 2; p++) for (let v = 0; v <= 4; v++) for (let r = 0; r <= 8; r++) {
+      const quer = { poker: p, vinte: v, roleta: r, caca: Math.min(R.MAQUINAS.caca.max, R.MELHORIAS.salao.valores[n] - p - v - r) };
+      if (quer.caca < 0) continue;
+      const e = R.novoEstado(0);
+      e.niveis.salao = n;
+      // compra na ordem mais difícil: as pequenas primeiro, as mesas grandes por último
+      for (const id of ['caca', 'roleta', 'vinte', 'poker']) while (e.maquinas[id] < quer[id]) { e.maquinas[id]++; R.garantirLayout(e); }
+      for (const id of ids) assert.equal(e.layout[id].length, quer[id], `salão ${n}, ${JSON.stringify(quer)}: ${id} sem lugar`);
+      const rs = R.retangulos(e);
+      assert.equal(rs.length, R.usados(e) + 4);
+      for (const q of rs) assert.ok(R.cabe(e, q.tipo, q.x, q.y, { tipo: q.tipo, i: q.i }));
+    }
+  }
 });
