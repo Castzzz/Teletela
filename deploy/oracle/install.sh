@@ -63,18 +63,23 @@ systemctl stop dnf-makecache.service 2>/dev/null || true
 log "Usuários e pastas"
 id telinha >/dev/null 2>&1 || useradd --system --home-dir "$APP" --shell /sbin/nologin telinha
 id caddy >/dev/null 2>&1 || useradd --system --home-dir /var/lib/caddy --create-home --shell /sbin/nologin caddy
-mkdir -p "$APP/app" "$APP/bin" "$APP/data" /etc/telinha /etc/caddy
+mkdir -p "$APP/app" "$APP/bin" "$APP/data" "$APP/.cache" /etc/telinha /etc/caddy
 chmod 700 /etc/telinha
+# Programas são do root e o telinha só escreve em data/ e .cache/ (cache do yt-dlp):
+# se ele pudesse trocar o node ou o bin/, o root executaria isso no próximo deploy.
+chown root:root "$APP" && chmod 755 "$APP"
 
 log "Node.js $NODE_VERSION (binário oficial, hash conferido)"
-if [ "$("$APP/node/bin/node" --version 2>/dev/null || true)" != "$NODE_VERSION" ]; then
+# Node que não é do root pode ter sido trocado: reinstala sem executar.
+if [ "$(stat -c %U "$APP/node/bin/node" 2>/dev/null)" != root ] ||
+   [ "$("$APP/node/bin/node" --version 2>/dev/null || true)" != "$NODE_VERSION" ]; then
   tmp=$(mktemp -d)
   file="node-$NODE_VERSION-linux-$NODE_ARCH.tar.xz"
   curl -fsSL -o "$tmp/$file" "https://nodejs.org/dist/$NODE_VERSION/$file"
   curl -fsSL -o "$tmp/SHASUMS256.txt" "https://nodejs.org/dist/$NODE_VERSION/SHASUMS256.txt"
   (cd "$tmp" && grep " $file\$" SHASUMS256.txt | sha256sum -c -)
   rm -rf "$APP/node" && mkdir -p "$APP/node"
-  tar -xJf "$tmp/$file" -C "$APP/node" --strip-components=1
+  tar --no-same-owner -xJf "$tmp/$file" -C "$APP/node" --strip-components=1
   rm -rf "$tmp"
 fi
 
@@ -106,7 +111,8 @@ if [ "$ENABLE_MUSIC" = 1 ]; then
   install -m 755 "$STAGE/telinha-music-publisher" "$APP/bin/telinha-music-publisher"
   install -m 755 "$STAGE/yt-dlp" "$APP/bin/yt-dlp"
   "$APP/bin/yt-dlp" --version
-  if ! "$APP/bin/wireproxy" -v 2>/dev/null | grep -q "$WIREPROXY_VERSION"; then
+  if [ "$(stat -c %U "$APP/bin/wireproxy" 2>/dev/null)" != root ] ||
+     ! "$APP/bin/wireproxy" -v 2>/dev/null | grep -q "$WIREPROXY_VERSION"; then
     tmp=$(mktemp -d)
     file="wireproxy_linux_${CADDY_ARCH}.tar.gz"
     base="https://github.com/whyvl/wireproxy/releases/download/v$WIREPROXY_VERSION"
@@ -117,6 +123,8 @@ if [ "$ENABLE_MUSIC" = 1 ]; then
     install -m 755 "$tmp/wireproxy" "$APP/bin/wireproxy"
     rm -rf "$tmp"
   fi
+  # data/ é do telinha: um atalho ali faria o root ler ou escrever fora da pasta.
+  if [ -L "$APP/data/warp.conf" ]; then rm -f "$APP/data/warp.conf"; fi
   if [ ! -s "$APP/data/warp.conf" ]; then
     log "Registrando cliente WARP local (SOCKS5) para o YouTube na VM"
     "$APP/node/bin/node" - "$APP/data/warp.conf" <<'EOF'
@@ -153,7 +161,8 @@ fetch('https://api.cloudflareclient.com/v0a2158/reg', {
     'BindAddress = 127.0.0.1:40000',
     '',
   ].join('\n');
-  fs.writeFileSync(out, conf, { mode: 0o600 });
+  // wx: falha se algo surgir no caminho (inclusive atalho) em vez de seguir.
+  fs.writeFileSync(out, conf, { mode: 0o600, flag: 'wx' });
 }).catch(err => {
   console.error(err);
   process.exit(1);
@@ -162,7 +171,8 @@ EOF
     chmod 600 "$APP/data/warp.conf"
   else
     # Migra endpoints IPv4 fixos antigos (ex: 162.159.192.8) que pararam de responder handshake
-    sed -i 's/^Endpoint = 162\.159\.192\.[0-9]*:2408$/Endpoint = engage.cloudflareclient.com:2408/' "$APP/data/warp.conf"
+    # Como telinha: o sed -i copiaria o alvo de um atalho pra um arquivo que o telinha lê.
+    runuser -u telinha -- sed -i 's/^Endpoint = 162\.159\.192\.[0-9]*:2408$/Endpoint = engage.cloudflareclient.com:2408/' "$APP/data/warp.conf"
   fi
 fi
 
@@ -172,7 +182,9 @@ rm -rf "$APP/app.new" && mkdir -p "$APP/app.new"
 tar -xzf "$STAGE/app.tar.gz" -C "$APP/app.new"
 rm -rf "$APP/app" && mv "$APP/app.new" "$APP/app"
 install -m 755 "$STAGE/telinha-sfu" "$APP/bin/telinha-sfu"
-chown -R telinha:telinha "$APP"
+# -h: atalho dentro de data/ muda de dono, não o arquivo para onde ele aponta.
+chown -hR root:root "$APP/app" "$APP/bin" "$APP/node"
+chown -hR telinha:telinha "$APP/data" "$APP/.cache"
 
 log "Segredos (gerados uma vez, ficam só na VM)"
 if [ ! -f /etc/telinha/telinha.env ]; then
@@ -190,7 +202,7 @@ if [ -f /etc/telinha/owner-bootstrap.json ]; then
   log "Vinculando o dono à identidade confirmada (serviços parados)"
   chmod 600 /etc/telinha/owner-bootstrap.json
   TELINHA_DATA_DIR="$APP/data" "$APP/node/bin/node" "$APP/app/scripts/configurar-dono.mjs" < /etc/telinha/owner-bootstrap.json
-  chown telinha:telinha "$APP/data/permissions.json"
+  chown -h telinha:telinha "$APP/data/permissions.json"
   rm /etc/telinha/owner-bootstrap.json
 fi
 if [ -n "${DUCKDNS_TOKEN:-}" ]; then

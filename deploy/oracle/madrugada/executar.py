@@ -113,7 +113,8 @@ def implantar():
             novo = area / 'app'
             novo.mkdir()
             rodar('tar', '--no-same-owner', '-xzf', pacote / 'app.tar.gz', '-C', novo)
-            rodar('chown', '-hR', 'telinha:telinha', novo)
+            # Fica do root (tar como root com --no-same-owner): o telinha só lê o app.
+            rodar('chown', '-hR', 'root:root', novo)
             itens = [(novo, APP / 'app')]
             for nome in ['telinha-sfu', 'telinha-music-publisher', 'yt-dlp']:
                 origem = area / nome

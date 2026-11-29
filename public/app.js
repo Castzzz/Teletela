@@ -675,6 +675,8 @@ socket.on('room-password-changed', ({ password, by } = {}) => {
   showToast(password ? `🔒 ${by || 'A moderação'} colocou senha na sala (o seu app já guardou).` : `🔓 ${by || 'A moderação'} tirou a senha da sala.`);
 });
 
+// A conta vale fora da call também (Seu cassino sem estar num canal).
+socket.on('account-state', state => { appState.myUser.accountId = state?.account?.id || null; });
 socket.on('room-info', ({ hasPassword, connectionPing, assetKey } = {}) => {
   if (assetKey) appState.assetKey = assetKey;
   appState.roomHasPassword = Boolean(hasPassword);
@@ -5724,14 +5726,14 @@ function setupPerformanceSelect() {
 }
 
 // Novidades da versão: mostra uma vez só (quem abre o app pela primeira vez vê o perfil, não isso)
-const WHATS_NEW_VERSION = '5.1.2';
+const WHATS_NEW_VERSION = '5.1.3';
 let whatsNewReturnFocus = null;
 
 function openWhatsNew(seen = 0, returnFocus = document.activeElement) {
   closeUserPopover();
   whatsNewReturnFocus = returnFocus;
   const seenParts = String(seen).split('.').map(Number);
-  for (const version of ['5-1-1', '5-1-0', '5-0-1', '5-0-0', '4-9-0', '4-8-0', '4-7-0', '4-6-0', '4-5-1', '4-5-0', '4-4-0', '4-3-3', '4-3-2', '4-3-1', '4-3-0', '4-2-1', '4-2-0', '4-1-0', '4-0-0', '3-9-0', '3-8-0', '3-7-0', '3-6-2', '3-6-0', '3-5-0', '3-4-1', '3-4', '3-3', '3-2', '3-1', '3-0', '2-2', '2-1', '2-0']) {
+  for (const version of ['5-1-2', '5-1-1', '5-1-0', '5-0-1', '5-0-0', '4-9-0', '4-8-0', '4-7-0', '4-6-0', '4-5-1', '4-5-0', '4-4-0', '4-3-3', '4-3-2', '4-3-1', '4-3-0', '4-2-1', '4-2-0', '4-1-0', '4-0-0', '3-9-0', '3-8-0', '3-7-0', '3-6-2', '3-6-0', '3-5-0', '3-4-1', '3-4', '3-3', '3-2', '3-1', '3-0', '2-2', '2-1', '2-0']) {
     const parts = version.split('-').map(Number);
     // Compara também a correção: quem viu 3.4.0 ainda precisa das novidades de 3.4.1.
     const difference = parts.findIndex((part, index) => part !== (seenParts[index] || 0));
@@ -8785,7 +8787,7 @@ function initApp() {
   }, pessoaDaCall);
   configurarPoker({ socket, appState, showToast, pessoaDaCall });
   configurarRoleta({ socket, appState, showToast });
-  // Comilança: pronta no código, mas fora das versões até o dono aprovar o polimento.
+  // Colheita: pronta no código, mas fora das versões até o dono aprovar o polimento.
   // Pra testar, ligue aqui e rode o servidor com TELINHA_COMILANCA=1.
   if (COMILANCA_LIGADA) configurarComilanca({ socket, appState, showToast });
   else document.querySelector('.salao-cartao[data-jogo="comilanca"]')?.closest('li')?.remove();

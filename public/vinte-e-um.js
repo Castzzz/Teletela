@@ -595,6 +595,7 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
   painelRanking.addEventListener('keydown', ev => { if (ev.key === 'Escape') { abrirRanking(false); botaoRanking.focus(); } });
 
   const atividades = document.querySelector('#btn-atividades');
+  const atividadesLateral = document.querySelector('#atividades-open');
   const ampliar = document.querySelector('#ampliar-21');
 
   function recolher() {
@@ -605,14 +606,16 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     feltro.querySelectorAll('.voando-21').forEach(el => el.remove());
     palco.hidden = true;
     atividades.setAttribute('aria-expanded', 'false');
+    atividadesLateral.setAttribute('aria-expanded', 'false');
     restaurarChat?.();
     restaurarChat = null;
     consulta++;
   }
 
   document.querySelector('#voltar-21').onclick = () => {
+    const fora = !canal;
     recolher();
-    const retorno = atividades.offsetWidth ? atividades : document.querySelector('#mobile-call-more');
+    const retorno = fora ? atividadesLateral : atividades.offsetWidth ? atividades : document.querySelector('#mobile-call-more');
     retorno?.focus();
   };
   ampliar.hidden = !document.fullscreenEnabled;
@@ -637,8 +640,9 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
 
   atividades.onclick = () => {
     if (!palco.hidden) { recolher(); return; }
-    canal = appState.currentChannelId;
-    if (!canal) return;
+    // Sem call abre só o salão: o Seu cassino e a Colheita são da conta, não do canal.
+    canal = appState.currentChannelId || null;
+    document.querySelector('#voltar-21').textContent = canal ? 'Voltar à call' : 'Fechar';
     restaurarChat = mostrarSala();
     mesa = null;
     anterior = null;
@@ -653,8 +657,9 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     acoes.replaceChildren(); painel.removeAttribute('data-vez');
     palco.hidden = false;
     atividades.setAttribute('aria-expanded', 'true');
+    atividadesLateral.setAttribute('aria-expanded', 'true');
     titulo.focus();
-    enviar('ver');
+    if (canal) enviar('ver');
   };
   // Fim do resultado: as cartas voltam pro monte e as fichas que ficaram nos círculos
   // vão pra placa de cada um. Depois a mesa é redesenhada vazia.
@@ -693,6 +698,7 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     }
   });
   socket.on('disconnect', recolher);
+  atividadesLateral.onclick = () => atividades.onclick();
   return {
     recolher,
     sincronizar() {

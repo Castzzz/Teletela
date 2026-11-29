@@ -1,4 +1,4 @@
-// Comilança de ponta a ponta: abre pelo salão, mostra o exemplo e gira 3 vezes conferindo a carteira.
+// Colheita de ponta a ponta: abre pelo salão, confere a entrada parada e gira 3 vezes conferindo a carteira.
 // Rodar: env -u DISPLAY WAYLAND_DISPLAY=teletela-teste-sem-monitor /usr/lib/electron42/electron \
 //   --ozone-platform=headless --disable-gpu tests/comilanca-browser.cjs
 // Com PRINTS=/alguma/pasta, salva prints.
@@ -49,10 +49,14 @@ app.whenReady().then(async () => {
   const a = await open('Cast');
   await print(a, '0-salao');
   await click(a, '.salao-cartao[data-jogo="comilanca"]');
-  await until(a, '!document.querySelector("#jogo-comilanca").hidden && document.querySelector("#titulo-21").textContent === "Comilança"');
-  // A grade de exemplo aparece sozinha, com os 4 amigos.
+  await until(a, '!document.querySelector("#jogo-comilanca").hidden && document.querySelector("#titulo-21").textContent === "Colheita"');
+  // A mesa de entrada fica parada até o primeiro giro.
   await until(a, 'document.querySelectorAll(".comilanca-amigo").length === 4 && !document.querySelector(".comilanca-girar").disabled', 300);
-  await print(a, '1-exemplo');
+  const gradeInicial = () => js(a, 'document.querySelector(".comilanca-grade").innerHTML');
+  const inicial = await gradeInicial();
+  await wait(1200);
+  if (inicial !== await gradeInicial()) throw Error('A grade se moveu antes do primeiro giro.');
+  await print(a, '1-entrada');
   await click(a, '.comilanca-turbo');
   for (let i = 0; i < 3; i++) {
     const antes = await saldo(a);
@@ -74,18 +78,32 @@ app.whenReady().then(async () => {
   await click(a, '.comilanca-girar');
   await until(a, 'document.querySelector(".comilanca-girar").textContent === "Girar" && !document.querySelector(".comilanca-girar").disabled', 5000);
   // Vitória grande (forçada só na tela, pra conferir o desenho).
-  await js(a, 'const v = document.querySelector(".comilanca-vitoria"); v.hidden = false; v.dataset.faixa = "1"; document.querySelector(".comilanca-faixa").textContent = "Mega win"; document.querySelector(".comilanca-contador").textContent = "1.250"; void 0');
+  await js(a, 'const v = document.querySelector(".comilanca-vitoria"); v.hidden = false; v.dataset.faixa = "1"; document.querySelector(".comilanca-faixa").textContent = "Safra recorde"; document.querySelector(".comilanca-contador").textContent = "1.250"; void 0');
   await wait(400);
   await print(a, '2d-vitoria');
   await js(a, 'document.querySelector(".comilanca-vitoria").hidden = true; void 0');
+  // O botão acompanha a aposta. A compra mostra primeiro a entrada com três trevos.
+  for (const custo of ['100', '250', '500', '1.000']) {
+    await until(a, `document.querySelector(".comilanca-comprar").textContent === "Bônus · ${custo} coins"`);
+    if (custo !== '1.000') await click(a, '[data-aposta="1"]');
+  }
+  // Primeiro toque só arma (não gasta); o segundo compra.
+  await click(a, '.comilanca-comprar');
+  await until(a, 'document.querySelector(".comilanca-comprar").textContent === "Confirmar · 1.000 coins"');
+  await click(a, '.comilanca-comprar');
+  await until(a, 'document.querySelectorAll(".comilanca-grade .trevo").length === 3 && document.querySelector(".comilanca-giros").hidden');
+  await until(a, '!document.querySelector(".comilanca-giros").hidden', 6000);
+  await print(a, 'bonus');
   // Sem conta: não gira.
   const c = await open('Caio', 420, 860);
   await click(c, '.salao-cartao[data-jogo="comilanca"]');
   await until(c, '!document.querySelector("#jogo-comilanca").hidden');
   await wait(1500);
   await print(c, '3-celular');
+  // Celular: Girar visível sem rolar (a barra gruda no pé da área do jogo).
+  await until(c, '(() => { const r = document.querySelector(".comilanca-girar").getBoundingClientRect(); return r.height > 0 && r.bottom <= innerHeight; })()');
 
   if (errors.length) throw Error('Erros na interface: ' + errors.join(' | '));
-  console.log('Comilança ok');
+  console.log('Colheita ok');
   app.exit(0);
 }).catch(err => { console.error(err); app.exit(1); });

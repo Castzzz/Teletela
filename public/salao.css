@@ -42,6 +42,8 @@
 .salao-cartao:hover { transform: translateY(-3px); border-color: var(--border-medium); box-shadow: 0 12px 24px -14px rgb(0 0 0 / 55%); }
 .salao-cartao:active { transform: translateY(0) scale(.985); }
 .salao-cartao:focus-visible { outline: 2px solid var(--text-link); outline-offset: 3px; }
+/* Mesa por canal, aberta fora da call: fica visível, mas apagada e sem reagir. */
+.salao-cartao[aria-disabled="true"] { opacity: .5; cursor: default; transform: none; box-shadow: none; }
 .salao-cartao strong { margin: .35rem .4rem 0; color: var(--text-header); font: 750 1.25rem/1.2 var(--fonte-titulo, inherit); }
 .salao-descricao { margin: 0 .4rem; color: var(--text-muted); font-size: .9rem; line-height: 1.4; }
 

@@ -947,6 +947,27 @@ async function runAllChallenges() {
       s.destroy();
     });
 
+    // Pedaços pequenos sem FIN não podem somar além de 1 MB (antes enchiam a memória sem login).
+    await challenge('4.7: Raw WebSocket fragments without FIN are capped at 1MB in total', async () => {
+      const s = new net.Socket();
+      await new Promise((r) => s.connect(TEST_PORT, '127.0.0.1', r));
+      s.write(`GET /ws?sala=geral HTTP/1.1\r\nHost: 127.0.0.1:${TEST_PORT}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${randomBytes(16).toString('base64')}\r\nSec-WebSocket-Version: 13\r\n\r\n`);
+      await new Promise((r) => s.once('data', r));
+      const closePromise = new Promise((resolve) => { s.on('close', () => resolve('closed')); s.on('end', () => resolve('ended')); });
+      s.on('error', () => {});
+      const size = 512 * 1024;
+      for (let i = 0; i < 4 && !s.destroyed; i++) {
+        const head = Buffer.alloc(14);
+        head[0] = i === 0 ? 0x01 : 0x00; // texto/continuação, sem FIN
+        head[1] = 0x80 | 127;
+        head.writeBigUInt64BE(BigInt(size), 2);
+        s.write(Buffer.concat([head, Buffer.alloc(size)])); // máscara zero
+      }
+      const result = await Promise.race([closePromise, sleep(1500).then(() => 'timeout')]);
+      assert.ok(result === 'closed' || result === 'ended', 'Server must terminate socket when fragments exceed 1MB');
+      s.destroy();
+    });
+
   } finally {
     console.log('\n[Teardown] Shutting down isolated test server...');
     await stopServer();

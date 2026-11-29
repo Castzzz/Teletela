@@ -68,12 +68,12 @@ body.friends-open :is(#stage-section, #chat-drawer) { display: none !important; 
 #friends-heading { font-size: clamp(24px, 3vw, 36px); line-height: 1.15; color: var(--text-header); }
 #friends-status { color: var(--text-muted); margin: 8px 0 20px; }
 .friends-filters { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border-subtle); margin-bottom: 24px; padding-bottom: 8px; }
-.friends-filters button, #friends-open { background: transparent; color: var(--text-muted); padding: 9px 12px; border: 0; border-radius: 6px; font: inherit; cursor: pointer; }
-.friends-filters button[aria-pressed=true], #friends-open[aria-current] { background: var(--accent-soft); color: var(--text-header); }
-.friends-filters button:hover, #friends-open:hover { background: var(--bg-hover); color: var(--text-header); }
+.friends-filters button, #friends-open, #atividades-open { background: transparent; color: var(--text-muted); padding: 9px 12px; border: 0; border-radius: 6px; font: inherit; cursor: pointer; }
+.friends-filters button[aria-pressed=true], #friends-open[aria-current], #atividades-open[aria-expanded=true] { background: var(--accent-soft); color: var(--text-header); }
+.friends-filters button:hover, #friends-open:hover, #atividades-open:hover { background: var(--bg-hover); color: var(--text-header); }
 #friends-page h2 { font-size: 16px; color: var(--text-header); }
 #friends-page [hidden], #private-dialog [hidden] { display: none !important; }
-#friends-open { display: flex; align-items: center; gap: 8px; margin: 4px 8px; width: calc(100% - 16px); }
+#friends-open, #atividades-open { display: flex; align-items: center; gap: 8px; margin: 4px 8px; width: calc(100% - 16px); }
 #friends-page .friend-row { justify-content: flex-start; }
 #friends-page .friend-initials { flex: 0 0 40px; height: 40px; border-radius: 50%; background: var(--accent-soft); }
 #friends-page .friend-actions { flex: 0 0 auto; margin-left: auto; }

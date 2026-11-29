@@ -31,7 +31,7 @@ async function print(win, nome) {
 app.whenReady().then(async () => {
   const backend = await import('../server.js');
   const server = await backend.startServer(0, '127.0.0.1'); handleAppProtocol();
-  async function open(name, largura = 1440, altura = 960, tema = null) {
+  async function open(name, largura = 1440, altura = 960, tema = null, semCall = false) {
     const win = new BrowserWindow({ width: largura, height: altura, show: false, webPreferences: { partition: `cassino-${name}`, offscreen: true, backgroundThrottling: false } });
     handleAppProtocol(win.webContents.session);
     win.webContents.on('console-message', event => { if (event.level === 'error') { errors.push(event.message); console.error('[Interface]', event.sourceId, event.lineNumber, event.message); } });
@@ -41,9 +41,12 @@ app.whenReady().then(async () => {
     await js(win, `document.querySelector('#input-profile-name').value=${JSON.stringify(name)};document.querySelector('#form-profile').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));document.querySelectorAll('.modal-backdrop').forEach(el=>el.classList.add('hidden'));void 0`);
     await require('./conta-atividades.cjs')(win, name, { click, js, until });
     if (tema) await js(win, `document.documentElement.dataset.theme=${JSON.stringify(tema)};void 0`);
-    await click(win, '#channel-geral .channel-row');
-    await until(win, 'appState.currentChannelId === "geral"');
-    await click(win, '#btn-atividades');
+    if (semCall) await click(win, '#atividades-open');
+    else {
+      await click(win, '#channel-geral .channel-row');
+      await until(win, 'appState.currentChannelId === "geral"');
+      await click(win, '#btn-atividades');
+    }
     await until(win, '!document.querySelector("#salao-jogos").hidden');
     return win;
   }
@@ -134,6 +137,21 @@ app.whenReady().then(async () => {
   await print(b, '6-celular-claro');
   await click(b, '[data-cena-aba="amigos"]');
   await until(b, 'document.querySelectorAll(".cassino-amigo").length === 5');
+
+  // Sem call: a barra lateral abre o salão; as mesas ficam apagadas e o Seu cassino funciona.
+  const d = await open('Dora', 1440, 960, null, true);
+  await until(d, '!appState.currentChannelId && document.querySelector("#voltar-21").textContent === "Fechar"');
+  await until(d, '["21", "poker", "roleta", "apostas"].every(j => document.querySelector(`.salao-cartao[data-jogo="${j}"]`).getAttribute("aria-disabled") === "true")');
+  await print(d, '7-sem-call');
+  await click(d, '.salao-cartao[data-jogo="21"]');
+  await new Promise(r => setTimeout(r, 300));
+  if (await js(d, '!document.querySelector("#jogo-21").hidden')) throw Error('A mesa de 21 abriu fora da call.');
+  await click(d, '.salao-cartao[data-jogo="cassino"]');
+  await until(d, '!document.querySelector("#jogo-cassino").hidden && !document.querySelector(".cassino-jogo").hidden');
+  await click(d, '[data-tipo="maquina"][data-id="caca"]');
+  await until(d, 'document.querySelectorAll(".cassino-slot:not(.grande)").length === 1');
+  await click(d, '#voltar-21');
+  await until(d, 'document.querySelector("#mesa-21").hidden && document.querySelector("#atividades-open").getAttribute("aria-expanded") === "false"');
 
   if (errors.length) throw Error('Erros na interface: ' + errors.join(' | '));
   console.log('Cassino ok');

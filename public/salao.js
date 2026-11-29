@@ -63,6 +63,9 @@ export function configurarSalao({ socket, appState }) {
     // Quem fala por leitor de tela ouve o jogo e o status juntos.
     for (const nome of ['21', 'poker', 'roleta', 'apostas']) {
       const c = cartao(nome);
+      // Fora da call as mesas não existem (são por canal); só os jogos da conta abrem.
+      c.setAttribute('aria-disabled', String(!canal));
+      if (!canal) marcar(nome, 'Entre numa call pra jogar');
       c.setAttribute('aria-label', c.querySelector('strong').textContent + '. ' + statusEl(nome).textContent);
     }
   }
@@ -90,7 +93,7 @@ export function configurarSalao({ socket, appState }) {
 
   salao.addEventListener('click', ev => {
     const el = ev.target.closest('.salao-cartao');
-    if (!el) return;
+    if (!el || el.getAttribute('aria-disabled') === 'true') return;
     // As apostas abrem no painel lateral, por cima do salão.
     if (el.dataset.jogo === 'apostas') document.querySelector('#apostas-21-botao').click();
     else escolher(el.dataset.jogo, true);

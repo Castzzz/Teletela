@@ -52,7 +52,7 @@ scp -q -i "$SSH_KEY" -o BatchMode=yes "$file" "$VM:/tmp/teletela-restore.tar.gz"
     fi
   fi
   sudo rm -rf /opt/telinha/data.restaurando /tmp/teletela-restore.tar.gz
-  sudo chown -R telinha:telinha /opt/telinha/data
+  sudo chown -hR telinha:telinha /opt/telinha/data
   sudo systemctl start telinha-server telinha-sfu
 RESTORE
 echo "✅ Dados restaurados e servidor no ar."

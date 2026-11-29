@@ -141,6 +141,7 @@ function wsAccept(req, socket, onText) {
 
   let buf = Buffer.alloc(0);
   let fragments = [];
+  let fragmentsBytes = 0;
   socket.on('data', (chunk) => {
     buf = Buffer.concat([buf, chunk]);
     while (buf.length >= 2) {
@@ -169,10 +170,14 @@ function wsAccept(req, socket, onText) {
       if (opcode === 0x8) return socket.end(wsFrame(0x8)); // close
       if (opcode === 0x9) socket.write(wsFrame(0xa, payload)); // ping -> pong
       else if (opcode === 0x1 || opcode === 0x0) {
+        // O limite vale pra mensagem inteira: sem ele, pedaços sem FIN enchem a memória sem login.
+        fragmentsBytes += payload.length;
+        if (fragmentsBytes > 1 << 20) return socket.destroy();
         fragments.push(payload);
         if (fin) {
           const text = Buffer.concat(fragments).toString();
           fragments = [];
+          fragmentsBytes = 0;
           if (onText) onText(text);
         }
       }
@@ -1786,7 +1791,7 @@ const mesas21 = criarMesas21({ io, channels, fichas });
 const mesasPoker = criarMesasPoker({ io, channels, fichas });
 // Roleta europeia na call; também usa a mesma carteira
 const mesasRoleta = criarMesasRoleta({ io, channels, fichas });
-// Comilança: slot de coleta solo de cada conta, mesma carteira. Desligada nas versões até
+// Colheita: slot de coleta solo de cada conta, mesma carteira. Desligada nas versões até
 // ficar pronta; TELINHA_COMILANCA=1 liga pra testar (o app também tem a chave em app.js).
 const COMILANCA_LIGADA = process.env.TELINHA_COMILANCA === '1';
 const comilanca = criarComilanca({ fichas, aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); } });

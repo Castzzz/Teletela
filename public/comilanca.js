@@ -1,51 +1,61 @@
-// Comilança no palco das Atividades (salão → cartão "Comilança"). O servidor (comilanca.js)
+// Colheita no palco das Atividades (salão → cartão "Colheita"). O servidor (comilanca.js)
 // sorteia a jogada inteira e já acerta a carteira; aqui a gente só anima os eventos do
 // motor (public/comilanca-motor.js): amigos andando e comendo, avalanche, níveis, bomba.
 import { criarSons } from './sons-mesa.js';
-import { VALOR_BASE, CORES, criarMotor } from './comilanca-motor.js';
+import { VALOR_BASE, CORES, ESCALA, MOEDAS, precoBonus } from './comilanca-motor.js';
 
 const COR_HEX = { vermelho: '#e5322d', azul: '#2f7fe8', verde: '#22b45a', roxo: '#9a48e0' };
 // Nome de cada cor: as fotos e os nomes dos amigos entram depois (fora do git, como no cassino).
 const TURMA = { vermelho: 'Amigo 1', azul: 'Amigo 2', verde: 'Amigo 3', roxo: 'Amigo 4' };
 const APOSTAS = [5, 10, 25, 50, 100];
-const ESCALA = 0.252; // mesma do motor
 // Faixas de comemoração, em vezes a aposta.
-const FAIXAS = [[10, 'Big win'], [25, 'Mega win'], [60, 'Ultra win']];
+// Faixas de comemoração em múltiplos do que a jogada custou. No bônus (10× a aposta) a
+// régua é outra: 1× é só devolver o preço, então a festa começa no dobro.
+const FAIXAS = [[10, 'Boa colheita'], [25, 'Colheitão'], [60, 'Safra recorde']];
+const FAIXAS_COMPRA = [[2, 'Boa colheita'], [5, 'Colheitão'], [20, 'Safra recorde']];
 // Ritmo (ms) de cada passo; o turbo multiplica por TURBO.
 const RITMO = { entrada: 560, comer: 300, avalanche: 780, destaque: 950, entreGiros: 800 };
 const TURBO = .38;
-const fmt = v => (Math.round(v * 10) / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+const fmt = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const inteiro = v => Math.round(v).toLocaleString('pt-BR');
 
-// ---------- Pedras: um corte só (octógono), só a cor muda. Três tons chapados: facetas
-// de cima/esquerda claras, de baixo/direita escuras, mesa no meio. Sem brilho. ----------
+// A cor identifica o coletor. A lapidação indica o nível nas quatro paletas.
 const JOIAS = {
   vermelho: ['#ff8576', '#e0362e', '#9c1d18'],
   azul: ['#7cb8ff', '#2f74e0', '#1b438f'],
   verde: ['#6fdc8c', '#22a854', '#12683a'],
   roxo: ['#c48af5', '#8c42d6', '#55208f'],
 };
-const CORTE = [[21, 7], [43, 7], [57, 21], [57, 43], [43, 57], [21, 57], [7, 43], [7, 21]];
-const MESA = CORTE.map(([x, y]) => [32 + (x - 32) * .58, 32 + (y - 32) * .58]);
+const CORTES = [
+  [[32, 8], [54, 32], [32, 56], [10, 32]],
+  [[18, 10], [46, 10], [57, 27], [32, 57], [7, 27]],
+  [[32, 4], [54, 18], [54, 46], [32, 60], [10, 46], [10, 18]],
+  [[18, 7], [46, 7], [57, 18], [57, 46], [46, 57], [18, 57], [7, 46], [7, 18]],
+  [[32, 3], [47, 17], [58, 35], [51, 50], [32, 60], [13, 50], [6, 35], [17, 17]],
+  [[4, 15], [20, 23], [32, 5], [44, 23], [60, 15], [54, 43], [32, 58], [10, 43]],
+  [[32, 2], [40, 18], [55, 9], [50, 27], [62, 32], [47, 41], [48, 55], [32, 49], [16, 55], [17, 41], [2, 32], [14, 27], [9, 9], [24, 18]],
+];
 function misturar(a, b, t) {
   const c = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const [x, y] = [c(a), c(b)];
   return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
 }
 const pts = l => l.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ');
-function simboloJoia(cor) {
+function simboloJoia(cor, nivel) {
   const [claro, meio, escuro] = JOIAS[cor];
-  const facetas = CORTE.map((a, i) => {
-    const b = CORTE[(i + 1) % CORTE.length];
+  const corte = CORTES[nivel];
+  const mesa = corte.map(([x, y]) => [32 + (x - 32) * .55, 28 + (y - 32) * .52]);
+  const facetas = corte.map((a, i) => {
+    const b = corte[(i + 1) % corte.length];
     // Normal da aresta contra a luz de cima à esquerda, em três tons.
     const nx = (a[0] + b[0]) / 2 - 32, ny = (a[1] + b[1]) / 2 - 32, m = Math.hypot(nx, ny);
     const d = (nx * -.6 + ny * -.8) / m;
     const fill = d > .3 ? claro : d < -.3 ? escuro : meio;
-    return `<polygon points="${pts([a, b, MESA[(i + 1) % CORTE.length], MESA[i]])}" fill="${fill}"/>`;
+    return `<polygon points="${pts([a, b, mesa[(i + 1) % corte.length], mesa[i]])}" fill="${fill}"/>`;
   }).join('');
-  return `<symbol id="cml-${cor}" viewBox="0 0 64 64">${facetas}`
-    + `<polygon points="${pts(MESA)}" fill="${misturar(meio, claro, .3)}"/>`
-    + `<polygon points="${pts(CORTE)}" fill="none" stroke="${escuro}" stroke-width="2.5" stroke-linejoin="round"/></symbol>`;
+  return `<symbol id="cml-${cor}${nivel || ''}" viewBox="0 0 64 64">${facetas}`
+    + `<polygon points="${pts(mesa)}" fill="${misturar(meio, claro, .3)}"/>`
+    + `<polygon points="${pts(corte)}" fill="none" stroke="${escuro}" stroke-width="2.5" stroke-linejoin="round"/></symbol>`;
 }
 // Quadrantes do curinga nas cores da turma.
 const quarto = (k, r) => {
@@ -59,6 +69,9 @@ const ESPECIAIS = {
   curinga: '<symbol id="cml-curinga" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#f0bf4f" stroke="#8a5a16" stroke-width="2.5"/>'
     + Object.values(JOIAS).map(([, meio], k) => `<path d="${quarto(k, 21)}" fill="${meio}"/>`).join('')
     + '<path d="M32 15l4 13 13 4-13 4-4 13-4-13-13-4 13-4z" fill="#fff" stroke="#2a1236" stroke-width="1.5" stroke-linejoin="round"/></symbol>',
+  prisma: '<symbol id="cml-prisma" viewBox="0 0 64 64"><path d="m32 3 27 23-8 24-19 12-19-12-8-24z" fill="#241936" stroke="#f8dfa0" stroke-width="3"/>'
+    + ['#ff7163','#82c6ff','#67db95','#c887ff'].map((c, i) => `<path transform="rotate(${i * 90} 32 32)" d="m32 9 10 12-10 9-10-9z" fill="${c}"/>`).join('')
+    + '<path d="m32 20 9 12-9 12-9-12z" fill="#fff4ce"/></symbol>',
   // Medalha: duas divisas pra cima, centradas no círculo (sobe o nível).
   nivel: '<symbol id="cml-nivel" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#f0bf4f" stroke="#8a5a16" stroke-width="2.5"/><circle cx="32" cy="32" r="20" fill="#d99a2b"/>'
     + '<path d="M21 31 32 20 43 31M21 43 32 32 43 43" fill="none" stroke="#6b4210" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>'
@@ -74,17 +87,26 @@ const ESPECIAIS = {
   troca: '<symbol id="cml-troca" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#f0bf4f" stroke="#8a5a16" stroke-width="2.5"/>'
     + '<path d="M18 26h26m-7-7 7 7-7 7M46 38H20m7-7-7 7 7 7" fill="none" stroke="#3a1f00" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>',
 };
+function simboloMoeda([multiplicador]) {
+  const tamanho = multiplicador >= 100 ? 17 : multiplicador >= 10 ? 21 : 26;
+  return `<symbol id="cml-moeda-${multiplicador}" viewBox="0 0 64 64"><circle cx="32" cy="33" r="27" fill="#965514" stroke="#4b2a12" stroke-width="2"/>
+    <circle cx="32" cy="30" r="25" fill="#f4c765" stroke="#ffe6a1" stroke-width="3"/><circle cx="32" cy="30" r="21" fill="none" stroke="#a56826" stroke-width="2"/>
+    <text x="32" y="31" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="${tamanho}" font-weight="900" fill="#45280d">${multiplicador}×</text></symbol>`;
+}
 function instalarDesenhos() {
   if (document.querySelector('#cml-desenhos')) return;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.id = 'cml-desenhos';
   svg.setAttribute('aria-hidden', 'true');
   svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
-  svg.innerHTML = '<defs>' + Object.keys(JOIAS).map(simboloJoia).join('') + Object.values(ESPECIAIS).join('') + '</defs>';
+  svg.innerHTML = '<defs>' + CORES.flatMap(cor => CORTES.map((_, nivel) => simboloJoia(cor, nivel))).join('') + Object.values(ESPECIAIS).join('') + MOEDAS.map(simboloMoeda).join('') + '</defs>';
   document.body.prepend(svg);
 }
 const usar = (id, classe = '') => `<svg class="cml-svg ${classe}" viewBox="0 0 64 64" aria-hidden="true"><use href="#cml-${id}"/></svg>`;
-const desenho = s => usar(s.t === 'gema' ? s.cor : s.t);
+function desenho(s) {
+  if (s.t === 'moeda') return usar('moeda-' + s.multiplicador);
+  return usar(s.t === 'gema' ? s.cor : s.t);
+}
 // Sem foto: um bonequinho na cor do amigo.
 const rosto = cor => `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#1a0b22"/><circle cx="20" cy="16" r="8" fill="${COR_HEX[cor]}"/><path d="M5 40c2-10 8-14 15-14s13 4 15 14Z" fill="${COR_HEX[cor]}"/><circle cx="17" cy="15" r="1.4" fill="#1a0b22"/><circle cx="23" cy="15" r="1.4" fill="#1a0b22"/><path d="M17 19q3 2 6 0" stroke="#1a0b22" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`;
 
@@ -100,7 +122,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
     + `<span class="arte-amigo" style="--cor:${COR_HEX.roxo}">${rosto('roxo')}</span>` + usar('verde', 'arte-joia') + usar('azul', 'arte-joia');
 
   let aba = palco.dataset.jogo;
-  let carteira = null, iAposta = 1, turbo = false, rodando = false, exemploRodando = false, auto = 0, pular = null;
+  let carteira = null, iAposta = 1, turbo = false, rodando = false, auto = 0, pular = null;
+  let fator = 1; // reajuste das pedras no bônus comprado
+  let armado = null; // timer do primeiro toque no Bônus (confirmação)
   let niveis = Object.fromEntries(CORES.map(c => [c, 0]));
   const historico = [];
   const ativo = () => !palco.hidden && aba === 'comilanca';
@@ -126,10 +150,10 @@ export function configurarComilanca({ socket, appState, showToast }) {
   window.addEventListener('teletela-aba-jogo', ev => {
     aba = ev.detail.jogo;
     if (!ativo()) { auto = 0; fecharAuto(); return; }
-    titulo.textContent = 'Comilança';
+    titulo.textContent = 'Colheita';
     if (comConta()) socket.timeout(6000).emit('comilanca', { acao: 'ver' }, (erro, r) => { if (!erro && r?.carteira) novaCarteira(r.carteira); desenharControles(); });
     desenharControles();
-    if (!pecas.size) exemplo();
+    if (!amigosEl.length && !rodando) montarMesaInicial();
   });
 
   // ---------- Turma e legenda ----------
@@ -138,16 +162,18 @@ export function configurarComilanca({ socket, appState, showToast }) {
       const n = niveis[cor];
       return `<li data-cor="${cor}" style="--cor:${COR_HEX[cor]}"><span class="foto">${rosto(cor)}</span>`
         + `<span class="dados"><b>${TURMA[cor]}</b><span class="pips" role="img" aria-label="Nível ${n + 1} de ${VALOR_BASE.length}">${VALOR_BASE.map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`
-        + `<small>${fmt(VALOR_BASE[n] * ESCALA * aposta())} por pedra</small></span></li>`;
+        + `<small>${fmt(VALOR_BASE[n] * ESCALA * aposta() * fator)} por pedra</small></span></li>`;
     }).join('');
   }
   $('.comilanca-legenda').innerHTML = [
-    [usar('vermelho') + usar('azul'), '<b>Pedras</b>: cada uma é de um amigo, e só ele come.'],
+    [usar('vermelho') + usar('azul'), '<b>Pedras</b>: cada amigo segue as pedras da sua cor até o caminho acabar. As pegadas mostram por onde ele passou.'],
+    [usar('moeda-5'), '<b>Moeda</b> paga o multiplicador gravado sobre a aposta do giro quando qualquer amigo a recolhe.'],
     [usar('curinga'), '<b>Curinga</b>: qualquer um come, vale como pedra da cor dele.'],
-    [usar('nivel'), '<b>Medalha</b>: quem comer sobe um nível, e as pedras da cor dele passam a valer mais.'],
+    [usar('nivel'), '<b>Medalha</b>: quem comer sobe um nível, e as pedras da cor dele mudam de corte e passam a valer mais.'],
+    [usar('prisma'), '<b>Prisma da turma</b> eleva as quatro cores em um nível.'],
     [usar('bomba'), '<b>Bomba</b>: a grade cresce uma casa, até 8×8.'],
     [usar('troca'), '<b>Troca</b>: se ninguém mais tem o que comer, dois amigos encostados trocam de lugar quando isso deixa um deles continuar.'],
-    [usar('trevo'), '<b>Trevo</b>: 3 ou mais no fim dão 6 giros grátis, que guardam o tamanho e os níveis.'],
+    [usar('trevo'), '<b>Trevo</b>: a turma precisa recolher 3 no mesmo giro para ganhar 6 giros grátis. Durante o bônus, recolher 3 dá mais 3 giros.'],
   ].map(([s, t]) => `<li><span class="icones">${s}</span><span>${t}</span></li>`).join('');
 
   function desenharControles() {
@@ -158,9 +184,12 @@ export function configurarComilanca({ socket, appState, showToast }) {
     $('[data-aposta="1"]').disabled = rodando || auto > 0 || iAposta === APOSTAS.length - 1;
     const girar = $('.comilanca-girar');
     girar.classList.toggle('parar', auto > 0);
-    girar.disabled = auto > 0 ? false : rodando || exemploRodando || !comConta() || semCoins;
+    girar.disabled = auto > 0 ? false : rodando || !comConta() || semCoins;
     girar.textContent = auto > 0 ? `Parar · ${auto}` : semCoins && !rodando ? 'Sem coins' : 'Girar';
-    $('.comilanca-auto-botao').disabled = auto > 0 || rodando || exemploRodando || !comConta() || semCoins;
+    $('.comilanca-comprar').textContent = `${armado ? 'Confirmar' : 'Bônus'} · ${inteiro(precoBonus(aposta()))} coins`;
+    $('.comilanca-comprar').classList.toggle('armado', !!armado);
+    $('.comilanca-comprar').disabled = auto > 0 || rodando || !comConta() || !(saldo >= precoBonus(aposta()));
+    $('.comilanca-auto-botao').disabled = auto > 0 || rodando || !comConta() || semCoins;
     $('.comilanca-aviso-conta').textContent = comConta() ? '' : 'Entre na sua conta pra jogar valendo coins.';
   }
 
@@ -170,13 +199,49 @@ export function configurarComilanca({ socket, appState, showToast }) {
   const tempo = ms => (turbo ? ms * TURBO : ms);
   const espera = ms => new Promise(r => setTimeout(r, tempo(ms)));
   const posicionar = (el, x, y) => { el.style.setProperty('--x', x); el.style.setProperty('--y', y); };
+  // A gravação acompanha a pedra, inclusive na queda e nos giros grátis.
+  function gravarNivel(el, nivel) {
+    el.querySelector('use').setAttribute('href', '#cml-' + el.dataset.cor + (nivel || ''));
+    el.title = `Nível ${nivel + 1}`;
+    if (!nivel) return;
+    let marca = el.querySelector('.cml-gravacao');
+    if (!marca) {
+      marca = document.createElement('b');
+      marca.className = 'cml-gravacao';
+      el.append(marca);
+    }
+    marca.textContent = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][nivel];
+  }
+
+  function limparTrilha() {
+    grade.querySelectorAll('.cml-pegadas').forEach(el => el.remove());
+    $('.comilanca-turma .na-vez')?.classList.remove('na-vez');
+  }
+
+  function marcarPasso(ev, cor) {
+    const [x, y] = ev.de;
+    const marca = document.createElement('div');
+    marca.className = 'cml-pegadas';
+    marca.setAttribute('aria-hidden', 'true');
+    marca.style.setProperty('--cor', COR_HEX[cor]);
+    const angulo = Math.atan2(ev.para[1] - y, ev.para[0] - x);
+    marca.style.setProperty('--rumo', angulo + 'rad');
+    posicionar(marca, x, y);
+    grade.prepend(marca);
+    $(`.comilanca-turma [data-cor="${cor}"]`).classList.add('na-vez');
+  }
   function criarPeca(s, x, y, deCima) {
     const el = document.createElement('div');
     el.className = 'comilanca-peca ' + s.t;
     el.innerHTML = desenho(s);
-    posicionar(el, x, deCima);
+    if (s.t === 'moeda') el.title = `Moeda de ${s.multiplicador}× a aposta`;
+    if (s.t === 'gema') {
+      el.dataset.cor = s.cor;
+      gravarNivel(el, niveis[s.cor]);
+    }
+    posicionar(el, x, deCima ?? y);
     grade.append(el);
-    requestAnimationFrame(() => requestAnimationFrame(() => posicionar(el, x, y)));
+    if (deCima != null) requestAnimationFrame(() => requestAnimationFrame(() => posicionar(el, x, y)));
     return el;
   }
   // Grade inteira. Na avalanche ("novas"), as peças que sobraram descem na ordem da
@@ -262,9 +327,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
   }
 
   // ---------- Animar uma rodada do motor ----------
-  async function tocarRodada(r, acumulado, comSom = true) {
-    let corrente = 0, total = 0;
-    const som = (...a) => { if (comSom) tocar.tom(...a); };
+  async function tocarRodada(r, acumulado) {
+    let trevos = 0, corrente = 0, total = 0, ultimoAmigo = null;
+    limparTrilha();
     for (const ev of r.eventos) {
       if (ev.t === 'inicio') {
         mudarLado(ev.lado); niveis = { ...ev.niveis }; desenharTurma();
@@ -272,19 +337,20 @@ export function configurarComilanca({ socket, appState, showToast }) {
         desenharGrade(ev.grade);
         await espera(RITMO.entrada);
         amigosEl = ev.amigos.map((a, i) => {
-          const el = document.createElement('div');
-          el.className = 'comilanca-amigo';
-          el.style.setProperty('--cor', COR_HEX[a.cor]);
-          el.innerHTML = `<div class="rosto">${rosto(a.cor)}</div>`;
-          posicionar(el, a.x, a.y);
-          grade.append(el);
+          const el = criarAmigo(a);
           animar(el.firstElementChild, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 320, delay: tempo(i * 70), easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'backwards' });
           return el;
         });
-        som([[523, 0], [659, .07], [784, .14]], { dura: .14, volume: .05 });
+        tocar.tom([[523, 0], [659, .07], [784, .14]], { dura: .14, volume: .05 });
         await espera(RITMO.entrada * .8);
+      } else if (ev.t === 'voltar') {
+        posicionar(amigosEl[ev.amigo], ...ev.para);
+        await espera(RITMO.comer);
       } else if (ev.t === 'comer') {
         const el = amigosEl[ev.amigo], cor = COR_HEX[r.eventos[0].amigos[ev.amigo].cor];
+        if (ev.amigo !== ultimoAmigo) limparTrilha();
+        ultimoAmigo = ev.amigo;
+        marcarPasso(ev, r.eventos[0].amigos[ev.amigo].cor);
         posicionar(el, ...ev.para);
         el.classList.remove('comendo'); void el.offsetWidth; el.classList.add('comendo');
         const chave = ev.para.join(','), p = pecas.get(chave);
@@ -294,10 +360,12 @@ export function configurarComilanca({ socket, appState, showToast }) {
           total = ev.total;
           voar('+' + fmt(ev.valor), ...ev.para);
           $('.comilanca-ganho').textContent = fmt(acumulado + ev.total);
-          som([[392 * 2 ** (Math.min(corrente, 24) / 12), 0]], { onda: 'sine', dura: .12, volume: .08 });
+          tocar.tom([[392 * 2 ** (Math.min(corrente, 24) / 12), 0]], { onda: 'sine', dura: .12, volume: .08 });
         }
-        if (['nivel', 'bomba', 'curinga'].includes(ev.simbolo.t)) {
-          som([[523, 0], [784, .08], [1047, .16]], { onda: 'triangle', dura: .3, volume: .08 });
+        if (['nivel', 'prisma', 'bomba', 'curinga', 'trevo', 'moeda'].includes(ev.simbolo.t)) {
+          tocar.tom([[523, 0], [784, .08], [1047, .16]], { onda: 'triangle', dura: .3, volume: .08 });
+          if (ev.simbolo.t === 'moeda') etiqueta(`Moeda ${ev.simbolo.multiplicador}×`, '#f4c765');
+          if (ev.simbolo.t === 'trevo') etiqueta(`Trevos · ${++trevos}/3`, cor);
           if (ev.simbolo.t === 'curinga') etiqueta('Curinga!', cor);
           await destacar(p, ...ev.para, cor);
           continue;
@@ -308,53 +376,60 @@ export function configurarComilanca({ socket, appState, showToast }) {
         }
         faiscas(...ev.para, cor);
         await espera(RITMO.comer);
-      } else if (ev.t === 'nivel') {
-        niveis[ev.cor] = ev.nivel; desenharTurma();
-        const li = $(`.comilanca-turma li[data-cor="${ev.cor}"]`);
-        li?.classList.add('subiu'); setTimeout(() => li?.classList.remove('subiu'), tempo(1200));
-        if (li) animar(li, [{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(0.77, 0, 0.175, 1)' });
-        etiqueta(`${TURMA[ev.cor]} no nível ${ev.nivel + 1}`, COR_HEX[ev.cor]);
-        som([[660, 0], [880, .08], [1175, .16], [1568, .26]], { onda: 'sine', dura: .22, volume: .07 });
+      } else if (ev.t === 'nivel' || ev.t === 'prisma') {
+        const mudancas = ev.niveis ?? { [ev.cor]: ev.nivel };
+        const subiram = Object.keys(mudancas).filter(cor => mudancas[cor] > niveis[cor]);
+        Object.assign(niveis, mudancas);
+        desenharTurma();
+        for (const pedra of pecas.values()) {
+          if (subiram.includes(pedra.dataset.cor)) gravarNivel(pedra, niveis[pedra.dataset.cor]);
+        }
+        for (const cor of subiram) {
+          const li = $(`.comilanca-turma li[data-cor="${cor}"]`);
+          li.classList.add('subiu');
+          setTimeout(() => li.classList.remove('subiu'), tempo(1200));
+        }
+        if (ev.t === 'prisma') etiqueta(subiram.length ? 'Prisma da turma!' : 'Turma no nível máximo!');
+        else etiqueta(`${TURMA[ev.cor]} no nível ${ev.nivel + 1}`, COR_HEX[ev.cor]);
+        tocar.tom([[660, 0], [880, .08], [1175, .16], [1568, .26]], { onda: 'sine', dura: .22, volume: .07 });
         await espera(RITMO.destaque * .6);
       } else if (ev.t === 'crescer') {
-        if (comSom) tocar('bater', 0, .55);
+        tocar('bater', 0, .55);
         animar(caixa, [{ transform: 'translate(0, 0)' }, { transform: 'translate(-6px, 3px)' }, { transform: 'translate(5px, -4px)' }, { transform: 'translate(-3px, 2px)' }, { transform: 'translate(0, 0)' }], { duration: 380, easing: 'ease-out' });
         grade.classList.add('clarao'); setTimeout(() => grade.classList.remove('clarao'), 260);
         mudarLado(ev.lado);
         etiqueta(`Grade ${ev.lado}×${ev.lado}`);
         await espera(RITMO.destaque * .8);
       } else if (ev.t === 'trocar') {
+        limparTrilha();
         // Os dois trocam devagar, por cima das pedras, e a comilança continua.
         const [i, j] = ev.amigos.map(k => amigosEl[k]);
         for (const el of [i, j]) el.classList.add('trocando');
         posicionar(i, ...ev.posicoes[0]); posicionar(j, ...ev.posicoes[1]);
         etiqueta('Troca!');
-        som([[587, 0], [440, .1], [587, .2]], { onda: 'triangle', dura: .16, volume: .07 });
+        tocar.tom([[587, 0], [440, .1], [587, .2]], { onda: 'triangle', dura: .16, volume: .07 });
         await espera(RITMO.destaque * .8);
         for (const el of [i, j]) el.classList.remove('trocando');
       } else if (ev.t === 'avalanche') {
+        limparTrilha();
         corrente = 0;
         desenharGrade(ev.grade, ev.novas);
-        som([[196, 0], [175, .06]], { onda: 'sine', dura: .12, volume: .06 });
+        tocar.tom([[196, 0], [175, .06]], { onda: 'sine', dura: .12, volume: .06 });
         await espera(RITMO.avalanche);
-      } else if (ev.t === 'fim' && ev.trevos >= 3 && comSom) {
-        // Os trevos acendem antes do aviso, pra ficar claro de onde vieram os giros.
-        for (const el of pecas.values()) if (el.classList.contains('trevo')) {
-          el.classList.add('aceso');
-          animar(el, [{ scale: 1 }, { scale: 1.3 }, { scale: 1 }], { duration: 700, iterations: 2, easing: 'cubic-bezier(0.77, 0, 0.175, 1)' });
-        }
-        som([[523, 0], [659, .1], [784, .2], [1047, .3], [1319, .42]], { dura: .32, volume: .08 });
+      } else if (ev.t === 'fim' && ev.trevos >= 3) {
+        tocar.tom([[523, 0], [659, .1], [784, .2], [1047, .3], [1319, .42]], { dura: .32, volume: .08 });
         await espera(1300);
-        await mostrarAviso(ev.giros + ' giros grátis', ev.trevos + ' trevos na grade', 1800);
+        await mostrarAviso(ev.giros + ' giros grátis', ev.trevos + ' trevos recolhidos', 1800);
       }
     }
+    limparTrilha();
     return total;
   }
 
   // ---------- Big win / Mega win / Ultra win ----------
   // O contador sobe e a faixa troca quando passa de cada marca; tocar ou espaço pula pro fim.
-  function celebrar(premio) {
-    const alcance = FAIXAS.filter(([m]) => premio / aposta() >= m);
+  function celebrar(premio, custo, compra) {
+    const alcance = (compra ? FAIXAS_COMPRA : FAIXAS).filter(([m]) => premio / custo >= m);
     if (!alcance.length) return Promise.resolve();
     const painel = $('.comilanca-vitoria'), faixa = $('.comilanca-faixa'), contador = $('.comilanca-contador');
     const duracao = [0, 3000, 4800, 6800][alcance.length] * (turbo ? .5 : 1) * (auto > 0 ? .6 : 1);
@@ -393,7 +468,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         const t = Math.min(1, (performance.now() - inicio) / duracao);
         const v = premio * (1 - (1 - t) ** 3);
         contador.textContent = inteiro(v);
-        const k = alcance.findLastIndex(([m]) => v / aposta() >= m);
+        const k = alcance.findLastIndex(([m]) => v / custo >= m);
         if (k > mostrada) trocar(k);
         if (performance.now() - ultimoTique > 110) { ultimoTique = performance.now(); tocar.tom([[600 + 500 * t, 0]], { onda: 'square', dura: .04, volume: .025 }); }
         if (t >= 1) fim();
@@ -413,24 +488,36 @@ export function configurarComilanca({ socket, appState, showToast }) {
   }
   $('.comilanca-vitoria').addEventListener('click', () => pular?.());
 
-  // Abre com uma grade de exemplo (sem tocar nada nem valer coins), pra mostrar o jogo.
-  async function exemplo() {
-    exemploRodando = true;
-    desenharControles();
-    const turboAntes = turbo; turbo = true;
-    await tocarRodada(criarMotor().rodada(aposta()), 0, false);
-    turbo = turboAntes;
-    $('.comilanca-ganho').textContent = '0';
-    exemploRodando = false;
-    desenharControles();
+  function criarAmigo(a) {
+    const el = document.createElement('div');
+    el.className = 'comilanca-amigo';
+    el.style.setProperty('--cor', COR_HEX[a.cor]);
+    el.innerHTML = `<div class="rosto">${rosto(a.cor)}</div>`;
+    posicionar(el, a.x, a.y);
+    grade.append(el);
+    return el;
+  }
+
+  function montarMesaInicial() {
+    // Composição fixa: entrar na atividade não sorteia nem reproduz eventos.
+    const mesa = ['001230', '2A03B1', '3102M2', '13P103', '2C32D0', '031201'];
+    const especiais = { P: { t: 'prisma' }, M: { t: 'moeda', multiplicador: 5 } };
+    mesa.forEach((linha, y) => [...linha].forEach((casa, x) => {
+      const i = 'ABCD'.indexOf(casa);
+      if (i >= 0) amigosEl[i] = criarAmigo({ x, y, cor: CORES[i] });
+      else {
+        const simbolo = especiais[casa] ?? { t: 'gema', cor: CORES[Number(casa)] };
+        pecas.set(x + ',' + y, criarPeca(simbolo, x, y));
+      }
+    }));
   }
 
   // Um giro pago. Devolve true se deu certo (o auto continua) e false se parou.
-  async function girar() {
-    if (rodando || exemploRodando || !comConta()) return false;
+  async function girar(compra = false) {
+    if (rodando || !comConta()) return false;
     rodando = true; desenharControles();
     tocar.precarregar();
-    const r = await new Promise(resolve => socket.timeout(8000).emit('comilanca', { acao: 'girar', aposta: aposta() },
+    const r = await new Promise(resolve => socket.timeout(8000).emit('comilanca', { acao: compra ? 'comprar-bonus' : 'girar', aposta: aposta() },
       (erro, x) => resolve(erro ? { erro: 'O servidor não respondeu.' } : x || {})));
     if (r.erro) {
       showToast(r.erro, 'error'); tocar('bater', 0, .25);
@@ -441,6 +528,8 @@ export function configurarComilanca({ socket, appState, showToast }) {
     // A aposta já saiu: mostra o saldo sem o prêmio enquanto a turma come.
     novaCarteira({ ...r.carteira, saldo: r.carteira.saldo - r.premio });
     $('.comilanca-ganho').textContent = '0';
+    // No bônus comprado as pedras valem o reajuste do servidor (ver comprarBonus no motor).
+    fator = r.jogada.fator || 1;
     let total = await tocarRodada(r.jogada.base, 0);
     const giros = $('.comilanca-giros');
     for (const [i, rodada] of r.jogada.bonus.entries()) {
@@ -450,21 +539,23 @@ export function configurarComilanca({ socket, appState, showToast }) {
     }
     giros.hidden = true;
     $('.comilanca-ganho').textContent = inteiro(r.premio);
-    if (r.premio / aposta() >= FAIXAS[0][0]) await celebrar(r.premio);
-    else if (r.premio >= aposta()) {
+    const custo = compra ? precoBonus(aposta()) : aposta();
+    if (r.premio / custo >= (compra ? FAIXAS_COMPRA : FAIXAS)[0][0]) await celebrar(r.premio, custo, compra);
+    else if (r.premio >= custo) {
       tocar('fichas', 0, .4);
       animar($('.comilanca-placar'), [{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
     }
     novaCarteira(r.carteira);
-    historico.unshift(r.premio);
+    historico.unshift({ premio: r.premio, custo });
     $('.comilanca-historico').innerHTML = historico.slice(0, 14)
-      .map(v => `<span class="${v >= aposta() ? 'bom' : ''}">${v ? '+' + inteiro(v) : '0'}</span>`).join('');
-    rodando = false; desenharControles();
+      .map(({ premio: v, custo }) => `<span class="${v >= custo ? 'bom' : ''}">${v ? '+' + inteiro(v) : '0'}</span>`).join('');
+    fator = 1;
+    rodando = false; desenharControles(); desenharTurma();
     return true;
   }
 
   // Giros automáticos: gira N vezes seguidas, gastando da carteira; para sem coins,
-  // com erro, saindo da Comilança ou no botão Parar.
+  // com erro, saindo da Colheita ou no botão Parar.
   const menuAuto = $('.comilanca-auto-menu'), botaoAuto = $('.comilanca-auto-botao');
   function fecharAuto() { menuAuto.hidden = true; botaoAuto.setAttribute('aria-expanded', 'false'); }
   async function girarAuto(n) {
@@ -489,6 +580,13 @@ export function configurarComilanca({ socket, appState, showToast }) {
   jogo.addEventListener('keydown', e => { if (e.key === 'Escape' && !menuAuto.hidden) { fecharAuto(); botaoAuto.focus(); } });
 
   // ---------- Botões ----------
+  // O bônus custa 10 apostas: o primeiro toque arma, o segundo (em até 3 s) compra.
+  // Sai o foco do botão pra o Espaço (girar) não acionar outra compra.
+  const desarmar = () => { clearTimeout(armado); armado = null; desenharControles(); };
+  $('.comilanca-comprar').addEventListener('click', e => {
+    if (!armado) { armado = setTimeout(desarmar, 3000); desenharControles(); return; }
+    desarmar(); e.currentTarget.blur(); girar(true);
+  });
   $('.comilanca-girar').addEventListener('click', () => {
     if (auto > 0) { auto = 0; desenharControles(); return; }
     girar();

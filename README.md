@@ -13,7 +13,7 @@ mais pra consulta do que pra contribuição.
 - 🖥️ Transmissão de tela com o som do PC separado do microfone (dá pra mandar só o som de um app)
 - 🧠 Cancelamento de ruído (RNNoise) e volume de cada amigo só pra você
 - 🎵 K7, o bot de música da call (YouTube e Spotify, com fila compartilhada)
-- 🎲 Atividades: 21, Poker, Roleta, Apostas da call e o Seu cassino, com Colheita Coins
+- 🎲 Atividades: 21, Poker, Roleta, Apostas da call e o Seu cassino, com Colheita Coins (o Seu cassino também abre fora da call, pelo botão Atividades da barra lateral)
 - 💬 Amigos, mensagens privadas, ligações, clipes de voz e soundboard
 - 🔄 Atualização automática no Windows e no Linux
 
@@ -113,3 +113,4 @@ vídeo em Go), `public/` (interface), `electron/` (app desktop), `native/win-aud
 (captura do som de um app só no Windows), `android/` (APK).
 </details>
 
+Na prévia local da **Colheita**, cada amigo segue as pedras da sua cor e volta pelas pegadas para explorar bifurcações. O corte das gemas muda a cada nível. Qualquer amigo pode recolher moedas de 2×, 5×, 10×, 25×, 50×, 100× ou 500× o valor da aposta. Recolha três trevos no mesmo giro para ganhar seis giros grátis ou compre a entrada pelo botão Bônus por dez vezes a aposta. O bônus comprado quase sempre devolve perto do preço, às vezes quase nada, e muito raramente chega a 1.000× a aposta.

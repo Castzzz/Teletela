@@ -1,11 +1,11 @@
-/* Comilança (comilanca.js). A grade é uma caixa de joias: veludo cor de berinjela com
+/* Comilança (comilanca.js). A grade é uma caixa de joias: veludo azul-petróleo com
    moldura dourada, pra não parecer mais uma mesa de feltro. Cores da caixa, das pedras e
    dos amigos são fixas (são o próprio jogo); o painel ao lado usa os tokens do app, então
    funciona nos 3 temas. Números e faixas de vitória usam a Bricolage, que já vem no app. */
 #jogo-comilanca, .salao-arte-comilanca {
-  --cml-veludo: #2b1236;
-  --cml-fundo: #160a1d;
-  --cml-poco: #1d0c26;
+  --cml-veludo: #203645;
+  --cml-fundo: #101b24;
+  --cml-poco: #192a37;
   --cml-ouro: #f0bf4f;
   --cml-bronze: #8a5a16;
   --cml-creme: #fff2d4;
@@ -14,7 +14,7 @@
 }
 
 /* Cartão do salão: as joias e um amigo no veludo */
-.salao-arte.salao-arte-comilanca { gap: 6px; align-items: center; padding-bottom: 0; background: radial-gradient(ellipse at 50% 45%, #4a1f5c, var(--cml-veludo) 55%, var(--cml-fundo)); }
+.salao-arte.salao-arte-comilanca { gap: 6px; align-items: center; padding-bottom: 0; background: radial-gradient(ellipse at 50% 45%, #355361, var(--cml-veludo) 55%, var(--cml-fundo)); }
 .salao-arte-comilanca .arte-joia { width: 40px; height: 40px; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 50%)); }
 .salao-arte-comilanca .arte-amigo { display: block; width: 60px; height: 60px; border-radius: 50%; overflow: hidden; border: 3px solid var(--cor); box-shadow: 0 0 14px color-mix(in srgb, var(--cor) 60%, transparent); transition: transform .2s var(--cml-saida); }
 .salao-arte-comilanca .arte-amigo svg { display: block; width: 100%; height: 100%; }
@@ -51,13 +51,13 @@
 
 /* A caixa: moldura dourada, veludo e a grade de poços */
 .comilanca-caixa {
-  position: relative; padding: 9px; border-radius: 26px;
+  position: relative; padding: 4px; border-radius: 19px;
   background: linear-gradient(160deg, #fff0b0, var(--cml-ouro) 22%, var(--cml-bronze) 55%, #d9a43c 80%, #6b4210);
   box-shadow: 0 1px 0 #fff6 inset, 0 18px 36px -12px rgb(0 0 0 / 65%);
 }
 .comilanca-veludo {
-  position: relative; display: grid; gap: .6rem; padding: clamp(.6rem, 2.2cqw, 1rem); border-radius: 18px;
-  background: radial-gradient(ellipse 80% 70% at 50% 40%, #4a1f5c, var(--cml-veludo) 55%, var(--cml-fundo));
+  position: relative; display: grid; gap: .6rem; padding: clamp(.6rem, 2.2cqw, 1rem); border-radius: 15px;
+  background: radial-gradient(ellipse 80% 70% at 50% 40%, #355361, var(--cml-veludo) 55%, var(--cml-fundo));
   box-shadow: inset 0 3px 10px rgb(0 0 0 / 70%);
 }
 .comilanca-placa { display: flex; justify-content: space-between; align-items: center; gap: .6rem; min-height: 2.2rem; }
@@ -67,26 +67,39 @@
 .comilanca-giros { padding: .3rem .8rem; border-radius: 999px; background: #3a6b2a; color: #eaffd9; font-size: .85rem; font-weight: 800; box-shadow: 0 0 0 1px #8fd46c inset; }
 .comilanca-giros[hidden] { display: none; }
 
-/* A grade: cada peça vai pra --x/--y (em casas) e desliza quando muda. Os poços são um
-   SVG repetido no tamanho de uma casa, então acompanham a grade quando ela cresce. */
+/* Cada peça desliza entre as casas. As divisórias acompanham a expansão da grade. */
 .comilanca-grade {
   --n: 6; position: relative; width: min(100%, 62vh); margin: 0 auto; aspect-ratio: 1; overflow: hidden; border-radius: 10px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect x='1' y='1' width='18' height='18' rx='4.5' fill='%23150819'/%3E%3Crect x='1' y='1.6' width='18' height='17.4' rx='4.5' fill='%231f0d29'/%3E%3C/svg%3E") 0 0 / calc(100% / var(--n)) calc(100% / var(--n));
+  background-color: var(--cml-fundo);
+  background-image: linear-gradient(90deg, #98c5cf26 1px, transparent 1px), linear-gradient(#98c5cf26 1px, transparent 1px);
+  background-size: calc(100% / var(--n)) calc(100% / var(--n));
+  box-shadow: inset 0 0 0 1px #98c5cf26;
   transition: background-size .38s var(--cml-saida);
 }
 .comilanca-grade::after { content: ''; position: absolute; inset: 0; z-index: 2; background: rgb(10 3 14 / 62%); opacity: 0; pointer-events: none; transition: opacity .25s ease-out; }
 .comilanca-grade.foco::after { opacity: 1; }
 .comilanca-grade.clarao::after { background: #fff6dc; opacity: .5; transition-duration: .06s; }
-.comilanca-peca, .comilanca-amigo {
+.comilanca-peca, .comilanca-amigo, .cml-pegadas {
   position: absolute; left: 0; top: 0; width: calc(100% / var(--n)); height: calc(100% / var(--n));
   transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100%)); display: grid; place-items: center;
+}
+.cml-pegadas { pointer-events: none; }
+.cml-pegadas::before {
+  content: ''; width: 45%; height: 34%; transform: rotate(var(--rumo));
+  background: radial-gradient(ellipse 24% 19% at 28% 28%, var(--cor) 90%, transparent),
+              radial-gradient(ellipse 24% 19% at 72% 72%, var(--cor) 90%, transparent);
+  opacity: .75;
+}
+.comilanca-turma li.na-vez { box-shadow: inset 0 -3px var(--cor); }
+.cml-gravacao {
+  position: absolute; pointer-events: none; color: #fff8e4; font: bold clamp(11px, 1.5vw, 19px) Georgia, serif;
+  text-shadow: 0 1px 2px #29172e, 0 0 3px #29172e;
 }
 /* Queda com um quique curto no fim, como pedra caindo no poço */
 .comilanca-peca { transition: transform .5s cubic-bezier(.34, 1.3, .64, 1), width .38s var(--cml-saida), height .38s var(--cml-saida); }
 .comilanca-peca .cml-svg { width: 78%; height: 78%; filter: drop-shadow(0 2px 1px rgb(0 0 0 / 45%)); }
-.comilanca-peca:is(.curinga, .nivel, .bomba, .trevo) .cml-svg { width: 84%; height: 84%; }
+.comilanca-peca:is(.curinga, .nivel, .prisma, .bomba, .trevo) .cml-svg { width: 84%; height: 84%; }
 .comilanca-peca.em-foco { z-index: 4; }
-.comilanca-peca.trevo.aceso .cml-svg { filter: drop-shadow(0 0 10px #8fff9e) drop-shadow(0 3px 2px rgb(0 0 0 / 55%)); }
 .cml-faisca { animation: cml-pavio .5s steps(2, end) infinite; transform-origin: 57px 9px; }
 @keyframes cml-pavio { 50% { transform: scale(.7) rotate(25deg); } }
 .comilanca-amigo { z-index: 3; transition: transform .26s var(--cml-saida), width .38s var(--cml-saida), height .38s var(--cml-saida); }
@@ -144,9 +157,15 @@
 .comilanca-girar:disabled { filter: grayscale(.7) brightness(.75); cursor: default; }
 .comilanca-girar.parar { background: linear-gradient(180deg, #ffb3a6, #e5503d 45%, #a5261b); color: #fff; box-shadow: 0 5px 0 #6e140c, 0 12px 22px rgb(0 0 0 / 35%); }
 .comilanca-auto { position: relative; }
-.comilanca-auto-botao, .comilanca-turbo { min-height: 2.6rem; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--border-medium); background: var(--bg-tertiary); color: var(--text-header); font-weight: 700; cursor: pointer; }
-.comilanca-auto-botao:disabled { opacity: .45; cursor: default; }
+.comilanca-comprar, .comilanca-auto-botao, .comilanca-turbo { min-height: 2.6rem; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--border-medium); background: var(--bg-tertiary); color: var(--text-header); font-weight: 700; cursor: pointer; }
+.comilanca-comprar:disabled, .comilanca-auto-botao:disabled { opacity: .45; cursor: default; }
 .comilanca-auto-botao[aria-expanded="true"], .comilanca-turbo[aria-pressed="true"] { border-color: var(--cml-ouro); color: var(--cml-ouro); }
+/* Primeiro toque no Bônus: cheio de ouro pra ficar claro que o próximo toque gasta. */
+.comilanca-comprar.armado { border-color: var(--cml-ouro); background: var(--cml-ouro); color: #2a1a05; }
+/* Celular: a barra gruda no pé da área do jogo pra Girar nunca ficar abaixo da dobra. */
+@container comilanca (max-width: 520px) {
+  .comilanca-controles { position: sticky; bottom: .4rem; z-index: 10; padding: .5rem; border: 1px solid var(--border-subtle); border-radius: 14px; background: var(--bg-secondary); box-shadow: 0 6px 18px rgb(0 0 0 / 28%); }
+}
 .comilanca-auto-menu { position: absolute; bottom: calc(100% + .5rem); left: 50%; z-index: 10; display: flex; gap: .3rem; padding: .35rem; border-radius: 14px; border: 1px solid var(--border-medium); background: var(--bg-floating, var(--bg-secondary)); box-shadow: 0 10px 24px rgb(0 0 0 / 35%); transform: translateX(-50%); transform-origin: 50% 100%; }
 .comilanca-auto-menu[hidden] { display: none; }
 @starting-style { .comilanca-auto-menu { opacity: 0; transform: translateX(-50%) scale(.95); } }

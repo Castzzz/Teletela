@@ -188,6 +188,8 @@
       <nav class="channels-scroller" aria-label="Canais de voz">
         <div class="mobile-only mobile-room-status"><span class="mobile-status-dot" aria-hidden="true"></span><span id="mobile-room-summary">A sala está aberta. Chega mais!</span></div>
         <button type="button" id="friends-open" aria-controls="friends-page"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 7 0 0 1 14 0v1M17 5a3.5 3.5 0 0 1 0 6m1 3a6 6 0 0 1 4 6"/></svg><span>Amigos</span><i class="friends-unread-dot" aria-hidden="true" hidden></i></button>
+        <!-- Atividades sem estar em call: abre o salão; os jogos de mesa pedem uma call (vinte-e-um.js, salao.js) -->
+        <button type="button" id="atividades-open" aria-controls="mesa-21" aria-expanded="false"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="13" height="17" rx="2"/><path d="m4 6-1 14q0 2 2 2h10m-2-15 3 4-3 4-3-4z"/></svg><span>Atividades</span></button>
         <div class="category-header" id="category-voice" role="button" tabindex="0" aria-expanded="true" title="Recolher/mostrar os canais de voz">
           <span class="category-caret">▼</span>
           <span class="category-title">Canais de Voz</span>
@@ -462,7 +464,7 @@
             </button></li>
             <li><button type="button" class="salao-cartao" data-jogo="comilanca">
               <span class="salao-arte salao-arte-comilanca" aria-hidden="true"></span>
-              <strong>Comilança</strong>
+              <strong>Colheita</strong>
               <span class="salao-descricao">A turma anda pela grade comendo as pedras da própria cor. Avalanche, níveis e giros grátis.</span>
               <span class="salao-status"></span>
             </button></li>
@@ -542,7 +544,7 @@
             </footer>
           </div>
         </div>
-        <!-- Comilança (comilanca.js): slot de coleta solo; o servidor sorteia, aqui só anima -->
+        <!-- Colheita (comilanca.js): slot de coleta solo; o servidor sorteia, aqui só anima -->
         <div id="jogo-comilanca" class="jogo-mesa" aria-labelledby="titulo-21" hidden>
           <div class="comilanca">
             <section class="comilanca-centro" aria-label="Grade">
@@ -569,6 +571,7 @@
                     <button type="button" data-auto="10">10</button><button type="button" data-auto="25">25</button><button type="button" data-auto="50">50</button><button type="button" data-auto="100">100</button>
                   </div>
                 </div>
+                <button type="button" class="comilanca-comprar">Bônus</button>
                 <button type="button" class="comilanca-turbo" aria-pressed="false">Turbo</button>
               </div>
               <p class="comilanca-aviso-conta" role="status"></p>
@@ -576,7 +579,7 @@
             <aside class="comilanca-lado">
               <section><h3>Últimos giros</h3><p class="comilanca-historico">Nenhum ainda.</p></section>
               <details class="comilanca-regras" open><summary>Como funciona</summary>
-                <p>Cada amigo come as pedras da cor dele que estiverem encostadas (em cima, embaixo ou do lado) e vai andando. Quando ninguém tem mais o que comer, o resto cai e entram pedras novas.</p>
+                <p>Cada amigo come as pedras da cor dele que estiverem encostadas (em cima, embaixo ou do lado) e volta pelas pegadas para explorar as bifurcações. Quando ninguém tem mais o que comer, o resto cai e entram pedras novas.</p>
                 <ul class="comilanca-legenda"></ul>
               </details>
             </aside>
@@ -1144,10 +1147,17 @@
 
       <div class="modal-body">
         <ul class="whats-new-list">
+          <li><strong>Atividades sem estar em call.</strong> O botão Atividades agora fica também na barra lateral, junto de Amigos. Dá pra cuidar do Seu cassino a qualquer hora; o 21, o poker, a roleta e as apostas continuam sendo da call.</li>
+          <li><strong>Sala mais protegida.</strong> Corrigimos uma brecha que deixava alguém de fora derrubar a sala.</li>
+        </ul>
+        <div id="whats-new-5-1-2" class="whats-new-older hidden">
+          <h4>E o que chegou na 5.1.2</h4>
+        <ul class="whats-new-list">
           <li><strong>Inauguração em dobro.</strong> O Seu cassino rende o dobro nos 3 primeiros dias. Quem já tem cassino ganha agora, de sábado a segunda; quem começar depois, ou na próxima temporada, ganha nos 3 primeiros dias. Fica um ×2 do lado da renda enquanto durar.</li>
           <li><strong>Canteiros bem mais baratos.</strong> Do 4º ao 20º, o preço sobe aos poucos: o último custa 7.100 (era 115.000).</li>
           <li><strong>Irrigação não para mais.</strong> Com o celeiro cheio, o que não cabe é vendido sozinho e vai pro cofre.</li>
         </ul>
+        </div>
         <div id="whats-new-5-1-1" class="whats-new-older hidden">
           <h4>E o que chegou na 5.1.1</h4>
         <ul class="whats-new-list">
