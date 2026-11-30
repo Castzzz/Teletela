@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarMesasPoker, melhorMao, comparar, montarPotes, PRAZO_VEZ } from '../poker.js';
-import { FichasStore } from '../fichas-store.js';
+import { criarMesasPoker, melhorMao, comparar, montarPotes, PRAZO_VEZ } from '../server/jogos/poker.js';
+import { FichasStore } from '../server/jogos/fichas-store.js';
 
 const mao = s => melhorMao(s.split(' '));
 

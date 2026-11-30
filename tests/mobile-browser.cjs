@@ -14,7 +14,7 @@ app.setPath('userData', profile);
 let server, io;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 app.whenReady().then(async () => {
-  const backend = await import('../server.js');
+  const backend = await import('../server/server.js');
   server = await backend.startServer(0, '127.0.0.1'); io = backend.io;
   handleAppProtocol();
   let win = new BrowserWindow({ width: 390, height: 844, show: false, webPreferences: { offscreen: true, backgroundThrottling: false } });

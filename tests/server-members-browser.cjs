@@ -14,7 +14,7 @@ const timeout = setTimeout(() => { console.error('Tempo esgotado'); app.exit(1);
 app.whenReady().then(async () => {
   ipcMain.handle('prefs-get', () => prefs); ipcMain.handle('prefs-set', (_event, patch) => { Object.assign(prefs, patch); return true; });
   ipcMain.handle('get-game-activity', () => ({ activity: { id: 'cs2', name: 'Counter-Strike 2', startedAt: Date.now() - 60000 } })); ipcMain.handle('set-global-hotkeys', () => ({})); ipcMain.handle('autostart-get', () => ({ supported: false })); ipcMain.handle('system-idle-seconds', () => 0);
-  backend = await import('../server.js'); const server = await backend.startServer(0, '127.0.0.1'); const url = `http://127.0.0.1:${server.address().port}`;
+  backend = await import('../server/server.js'); const server = await backend.startServer(0, '127.0.0.1'); const url = `http://127.0.0.1:${server.address().port}`;
   async function connect(auth = {}) { const socket = io(url, { transports: ['websocket'], auth }); clients.push(socket); await new Promise(resolve => socket.once('connect', resolve)); return socket; }
   const emit = (socket, event, payload = {}) => socket.timeout(5000).emitWithAck(event, payload);
   const owner = await connect(); await emit(owner, 'update-profile', { profileId: 'perfil-neves-membros-ui', name: 'Neves', bio: 'Perfil de teste' }); await emit(owner, 'owner-claim', { key: 'membros-ui-teste' });

@@ -1,4 +1,4 @@
-import { validServerIcon } from './public/server-branding.js';
+import { validServerIcon } from '../public/server-branding.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';

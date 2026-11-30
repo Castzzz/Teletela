@@ -19,7 +19,7 @@ const until = async (win, expression) => {
 };
 const click = (win, selector) => js(win, `document.querySelector(${JSON.stringify(selector)}).click();void 0`);
 app.whenReady().then(async () => {
-  const backend = await import('../server.js'); io = backend.io;
+  const backend = await import('../server/server.js'); io = backend.io;
   const server = await backend.startServer(0, '127.0.0.1'); handleAppProtocol();
   async function open(name) {
     const win = new BrowserWindow({ width: 1280, height: 900, show: false, webPreferences: { partition: `mesa-${name}`, offscreen: true, backgroundThrottling: false } });

@@ -12,7 +12,7 @@
 import { io as ioClient } from 'socket.io-client';
 import http from 'node:http';
 import assert from 'node:assert/strict';
-import { app, server, io, channels, getChannelsSummary } from '../server.js';
+import { app, server, io, channels, getChannelsSummary } from '../server/server.js';
 
 const TEST_PORT = 19777;
 const BASE_URL = `http://127.0.0.1:${TEST_PORT}`;

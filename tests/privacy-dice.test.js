@@ -6,8 +6,8 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { io } from 'socket.io-client';
-import { DiceStore, parseDice } from '../dice-store.js';
-import { PermissionStore } from '../permission-store.js';
+import { DiceStore, parseDice } from '../server/dice-store.js';
+import { PermissionStore } from '../server/permission-store.js';
 
 test('dados personalizados, limites, resultados e histórico persistente de 30 rolagens', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-dados-'));
@@ -69,7 +69,7 @@ test('propriedade e nomes iguais não contornam regras privadas', () => {
 
 test('servidor protege canais privados e compartilha rolagens no histórico geral sem expor o canal', { timeout: 20000 }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-privacidade-'));
-  const launch = () => spawn(process.execPath, ['server.js'], { cwd: path.resolve(import.meta.dirname, '..'), stdio: 'ignore',
+  const launch = () => spawn(process.execPath, ['server/server.js'], { cwd: path.resolve(import.meta.dirname, '..'), stdio: 'ignore',
     env: { ...process.env, PORT: '19226', TELINHA_DATA_DIR: dir, OWNER_KEY: 'dono-local', TELINHA_MUSIC: '0', SFU_SECRET: 'sfu-local' } });
   let backend = launch();
   const base = 'http://127.0.0.1:19226', clients = [];

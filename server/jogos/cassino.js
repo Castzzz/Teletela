@@ -5,7 +5,7 @@
 // sem passar pelas regras.
 import fs from 'node:fs';
 import path from 'node:path';
-import * as R from './public/cassino-regras.js';
+import * as R from '../../public/cassino-regras.js';
 
 const texto = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
 

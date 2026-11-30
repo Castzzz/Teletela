@@ -28,7 +28,7 @@ test('cargos e canais invisíveis sem conta, com servidor real', { timeout: 4500
   });
   await new Promise(resolve => revoked.listen(0, '127.0.0.1', resolve));
   async function start() {
-    process = spawn('node', ['server.js'], { cwd: path.resolve(import.meta.dirname, '..'), stdio: 'ignore', env: { ...globalThis.process.env,
+    process = spawn('node', ['server/server.js'], { cwd: path.resolve(import.meta.dirname, '..'), stdio: 'ignore', env: { ...globalThis.process.env,
       PORT: '19115', TELINHA_DATA_DIR: directory, ADMIN_KEY: 'admin-permissoes-teste', OWNER_KEY: 'dono-permissoes-teste', SFU_SECRET: 'sfu-permissoes-teste', SFU_INTERNAL_URL: `http://127.0.0.1:${revoked.address().port}` } });
     for (let i = 0; i < 100; i++) {
       try { if ((await fetch(base + '/api/health')).ok) return; } catch {}

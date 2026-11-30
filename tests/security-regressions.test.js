@@ -20,7 +20,7 @@ test('segurança: identidade, privadas, arquivos e moderação com servidor loca
   await new Promise(resolve => revoker.listen(0, '127.0.0.1', resolve));
   Object.assign(process.env, { TELINHA_DATA_DIR: directory, OWNER_KEY: 'dono-seguranca-ficticio', ADMIN_KEY: '',
     SFU_SECRET: 'sfu-seguranca-ficticio', TELINHA_MUSIC: '0', SFU_INTERNAL_URL: `http://127.0.0.1:${revoker.address().port}` });
-  const backend = await import('../server.js');
+  const backend = await import('../server/server.js');
   const server = await backend.startServer(0, '127.0.0.1');
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {

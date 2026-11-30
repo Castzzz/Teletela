@@ -18,7 +18,7 @@ const timeout = setTimeout(() => { console.error('Tempo esgotado'); finish(1); }
 app.whenReady().then(async () => {
   ipcMain.handle('prefs-get', () => prefs); ipcMain.handle('prefs-set', (_event, patch) => { Object.assign(prefs, patch); return true; });
   ipcMain.handle('get-game-activity', () => ({ activity: null })); ipcMain.handle('set-global-hotkeys', () => ({})); ipcMain.handle('autostart-get', () => ({ supported: false })); ipcMain.handle('system-idle-seconds', () => 0);
-  backend = await import('../server.js'); const server = await backend.startServer(0, '127.0.0.1'), base = `http://127.0.0.1:${server.address().port}`;
+  backend = await import('../server/server.js'); const server = await backend.startServer(0, '127.0.0.1'), base = `http://127.0.0.1:${server.address().port}`;
   const sender = io(base, { transports: ['websocket'] }); clients.push(sender); await new Promise(r => sender.once('connect', r));
   const emit = (event, value = {}) => sender.timeout(5000).emitWithAck(event, value);
   await emit('update-profile', { profileId: randomUUID(), name: 'Amiga', color: '#7c3aed' }); await emit('owner-claim', { key: 'ajustes-ui' });

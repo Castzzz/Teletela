@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { criarApostas } from '../apostas.js';
-import { FichasStore } from '../fichas-store.js';
+import { criarApostas } from '../server/jogos/apostas.js';
+import { FichasStore } from '../server/jogos/fichas-store.js';
 
 function montar({ diretorio = '', agora = () => 1000, dono = 'Dono' } = {}) {
   const users = new Map(), sockets = new Map();

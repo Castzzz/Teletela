@@ -26,7 +26,7 @@ export function watchExtensionZip() {
   const local = [], central = [];
   let offset = 0;
   for (const name of names) {
-    const data = readFileSync(new URL(`./public/watch-extension/${name}`, import.meta.url));
+    const data = readFileSync(new URL(`../public/watch-extension/${name}`, import.meta.url));
     const filename = Buffer.from(`Teletela-Assistir-Juntos/${name}`);
     let crc = 0xffffffff;
     for (const byte of data) {

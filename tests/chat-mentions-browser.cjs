@@ -11,7 +11,7 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
 let backend, win; const clients = [];
 const deadline = setTimeout(() => { console.error('Tempo esgotado'); app.exit(1); }, 30000);
 app.whenReady().then(async () => {
-  backend = await import('../server.js'); const server = await backend.startServer(0, '127.0.0.1');
+  backend = await import('../server/server.js'); const server = await backend.startServer(0, '127.0.0.1');
   const url = `http://127.0.0.1:${server.address().port}`;
   const emit = (s, event, payload) => s.timeout(2000).emitWithAck(event, payload);
   async function connect(color) {

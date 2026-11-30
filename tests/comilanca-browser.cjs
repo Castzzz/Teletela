@@ -29,7 +29,7 @@ async function print(win, nome) {
 const saldo = win => js(win, 'Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, ""))');
 
 app.whenReady().then(async () => {
-  const backend = await import('../server.js');
+  const backend = await import('../server/server.js');
   const server = await backend.startServer(0, '127.0.0.1'); handleAppProtocol();
   async function open(name, largura = 1440, altura = 960) {
     const win = new BrowserWindow({ width: largura, height: altura, show: false, webPreferences: { partition: `comilanca-${name}`, offscreen: true, backgroundThrottling: false } });

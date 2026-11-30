@@ -6,7 +6,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { io } from 'socket.io-client';
 import { once } from 'node:events';
-import { AccountStore } from '../account-store.js';
+import { AccountStore } from '../server/account-store.js';
 
 test('amizades persistem, exigem aceite do destinatário e preservam dados após falha de escrita', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-amizades-'));
@@ -49,7 +49,7 @@ test('amizades persistem, exigem aceite do destinatário e preservam dados após
 test('servidor autentica amigos, sincroniza aparelhos e só anuncia presença a amizades aceitas', { timeout: 30000 }, async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-amigos-servidor-'));
   process.env.TELINHA_DATA_DIR = dir; process.env.TELINHA_MUSIC = '0'; process.env.SFU_SECRET = '';
-  const backend = await import('../server.js');
+  const backend = await import('../server/server.js');
   const server = await backend.startServer(0, '127.0.0.1'), url = `http://127.0.0.1:${server.address().port}`;
   const clients = [];
   t.after(async () => { clients.forEach(socket => socket.disconnect()); await new Promise(resolve => backend.io.close(resolve)); fs.rmSync(dir, { recursive: true, force: true }); });

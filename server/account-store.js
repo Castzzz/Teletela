@@ -3,7 +3,7 @@ import path from 'node:path';
 import { randomBytes, randomUUID, createHash, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { isIP } from 'node:net';
-import { normalizeImageCrop } from './public/image-crop.js';
+import { normalizeImageCrop } from '../public/image-crop.js';
 
 const derive = promisify(scrypt);
 const SCRYPT = { N: 65536, r: 8, p: 1, maxmem: 128 * 1024 * 1024 };

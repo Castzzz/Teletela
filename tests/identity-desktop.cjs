@@ -22,7 +22,7 @@ require(path.join(installedRoot, 'electron/main.cjs'));
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const timeout = setTimeout(() => { console.error('Teste da identidade desktop excedeu o tempo.'); app.exit(1); }, 30000);
 app.whenReady().then(async () => {
-  const backend = await import(path.join(root, 'server.js'));
+  const backend = await import(path.join(root, 'server', 'server.js'));
   const port = stage < 2 ? 19118 : 19119;
   await backend.startServer(port, '127.0.0.1');
   await pause(300);

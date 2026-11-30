@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
-const SERVER_SCRIPT = path.join(ROOT_DIR, 'server.js');
+const SERVER_SCRIPT = path.join(ROOT_DIR, 'server', 'server.js');
 const FUZZ_PORT = 19333;
 const IN_PROCESS_PORT = 19334;
 
@@ -271,7 +271,7 @@ async function runExtendedFuzzing() {
 
   console.log('\n--- PHASE 4: In-Process Extreme Adversarial Fuzzing (Circular Objects & Throwing Getters) ---');
   // Import server module components directly
-  const { server: inProcServer, io, startServer, safeHandler, isPlainObject, safeObject } = await import('../server.js');
+  const { server: inProcServer, io, startServer, safeHandler, isPlainObject, safeObject } = await import('../server/server.js');
   
   await startServer(IN_PROCESS_PORT, '127.0.0.1');
   const directClient = ioClient(`http://127.0.0.1:${IN_PROCESS_PORT}`, { transports: ['websocket'], reconnection: false });

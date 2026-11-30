@@ -32,7 +32,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('prefs-get', event => preferences.get(event.sender.id) || {});
   ipcMain.handle('prefs-set', (event, patch) => { if (failPrefs) return false; preferences.set(event.sender.id, { ...preferences.get(event.sender.id), ...patch }); return true; });
   ipcMain.handle('get-game-activity', () => ({ activity: null })); ipcMain.handle('set-global-hotkeys', () => ({}));
-  backend = await import('../server.js'); const server = await backend.startServer(0, '127.0.0.1');
+  backend = await import('../server/server.js'); const server = await backend.startServer(0, '127.0.0.1');
   async function open(name) {
     const win = new BrowserWindow({ width: 1280, height: 900, show: false, webPreferences: { partition: 'tools-' + name, preload: path.join(__dirname, '../electron/preload.cjs'), offscreen: true, backgroundThrottling: false } });
     windows.push(win); preferences.set(win.webContents.id, { visual: process.env.TEST_PERSONALIZATION === '1' && name === 'Cast' ? 'violeta' : 'classico', profile: { id: 'tools-profile-' + name, name, color: '#5865f2' }, seenWhatsNew: '99', micOn: false, textLastSeen: { arquivo: messages[210].timestamp } });

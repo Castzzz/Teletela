@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
-const SERVER_SCRIPT = path.join(ROOT_DIR, 'server.js');
+const SERVER_SCRIPT = path.join(ROOT_DIR, 'server', 'server.js');
 const TEST_PORT = 19444;
 const BASE_URL = `http://127.0.0.1:${TEST_PORT}`;
 

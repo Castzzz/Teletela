@@ -1,6 +1,6 @@
 // Convites duram 30 s. Cada conta participa em um único aparelho após o aceite.
 // Dá pra ligar e receber estando num canal; quem atende sai do canal na hora (leave).
-import { effectivePresence } from './public/presence.js';
+import { effectivePresence } from '../public/presence.js';
 import { randomUUID, randomBytes, createHmac } from 'node:crypto';
 
 export function createPrivateCalls({ io, accounts, secret, path, revoke, limit, leave = () => {}, moderated = () => false }) {

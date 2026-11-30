@@ -34,7 +34,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('prefs-set', (e, patch) => { prefs.set(e.sender.id, { ...prefs.get(e.sender.id), ...patch }); return true; });
   ipcMain.handle('get-game-activity', () => ({ activity: null })); ipcMain.handle('set-global-hotkeys', () => ({}));
   ipcMain.handle('autostart-get', () => ({ supported: false })); ipcMain.handle('autostart-set', () => ({ supported: false }));
-  const backend = await import('../server.js'); const server = await backend.startServer(0, '127.0.0.1');
+  const backend = await import('../server/server.js'); const server = await backend.startServer(0, '127.0.0.1');
   async function open(name, color) {
     const win = new BrowserWindow({ width: 1440, height: 900, show: false, webPreferences: { partition: 'visual-' + name, preload: path.join(__dirname, '../electron/preload.cjs'), offscreen: true, backgroundThrottling: false } });
     prefs.set(win.webContents.id, { visual, profile: { id: 'visual-' + name, name, color }, seenWhatsNew: '99', micOn: false });

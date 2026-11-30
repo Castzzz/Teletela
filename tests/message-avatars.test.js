@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { io } from 'socket.io-client';
-import { MemberAvatarStore } from '../member-avatar-store.js';
+import { MemberAvatarStore } from '../server/member-avatar-store.js';
 
 const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
 test('arquivo conserva GIF e recorte, não substitui após falha e registra remoção', t => {
@@ -31,7 +31,7 @@ test('histórico usa identidade estável e foto do visitante offline, inclusive 
   const pause = ms => new Promise(r => setTimeout(r, ms));
   async function until(check) { for (let i = 0; i < 150; i++) { if (check()) return; await pause(20); } assert.ok(check()); }
   async function start() {
-    child = spawn('node', ['server.js'], { cwd: path.resolve(import.meta.dirname, '..'), env: { ...process.env, PORT: String(port), TELINHA_DATA_DIR: dir, OWNER_KEY: 'dono-fotos', TELINHA_MUSIC: '0', SFU_SECRET: '' }, stdio: 'ignore' });
+    child = spawn('node', ['server/server.js'], { cwd: path.resolve(import.meta.dirname, '..'), env: { ...process.env, PORT: String(port), TELINHA_DATA_DIR: dir, OWNER_KEY: 'dono-fotos', TELINHA_MUSIC: '0', SFU_SECRET: '' }, stdio: 'ignore' });
     for (let i = 0; i < 100; i++) { try { if ((await fetch(url + '/api/health')).ok) return; } catch {} await pause(30); } throw new Error('Servidor não iniciou');
   }
   async function stop() { clients.forEach(s => s.disconnect()); if (child?.exitCode === null) { const closed = once(child, 'exit'); child.kill(); await closed; } }

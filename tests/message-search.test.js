@@ -17,7 +17,7 @@ test('busca no disco além do cache, pagina, aplica edições/exclusões e bloqu
     { op: 'edit', id: 'm-0', text: 'Texto corrigido' }, { op: 'delete', id: 'm-1' }
   ].map(m => JSON.stringify(m)).join('\n') + '\n');
   fs.writeFileSync(path.join(data, 'text', 'cofre.jsonl'), JSON.stringify({ ...messages[0], text: 'Segredo' }) + '\n');
-  const backend = await import('../server.js');
+  const backend = await import('../server/server.js');
   const server = await backend.startServer(0, '127.0.0.1');
   const socket = client('http://127.0.0.1:' + server.address().port, { transports: ['websocket'], reconnection: false });
   t.after(async () => { socket.disconnect(); await new Promise(resolve => backend.io.close(resolve)); fs.rmSync(data, { recursive: true, force: true }); });

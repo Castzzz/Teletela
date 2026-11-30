@@ -18,19 +18,19 @@ import os from 'node:os';
 import { execSync } from 'node:child_process';
 import { randomUUID, createHash, createHmac, timingSafeEqual, scryptSync, randomBytes, createPublicKey, verify } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { normalizeImageCrop } from './public/image-crop.js';
+import { normalizeImageCrop } from '../public/image-crop.js';
 import { PermissionStore, PERMISSIONS } from './permission-store.js';
 import { DiceStore, installDice } from './dice-store.js';
-import { criarMesas21 } from './vinte-e-um.js';
-import { FichasStore } from './fichas-store.js';
-import { criarApostas } from './apostas.js';
-import { criarMesasPoker } from './poker.js';
-import { criarMesasRoleta } from './roleta.js';
-import { criarComilanca } from './comilanca.js';
-import { criarCassino } from './cassino.js';
+import { criarMesas21 } from './jogos/vinte-e-um.js';
+import { FichasStore } from './jogos/fichas-store.js';
+import { criarApostas } from './jogos/apostas.js';
+import { criarMesasPoker } from './jogos/poker.js';
+import { criarMesasRoleta } from './jogos/roleta.js';
+import { criarComilanca } from './jogos/comilanca.js';
+import { criarCassino } from './jogos/cassino.js';
 import { installWatchTogether } from './watch-together.js';
-import { normalizePresence, effectivePresence, presencePriority, PRESENCE_IDLE_MS } from './public/presence.js';
-import { SERVER_NAME, MAX_SERVER_ICON_BYTES, SERVER_ICON_RE, validServerIcon } from './public/server-branding.js';
+import { normalizePresence, effectivePresence, presencePriority, PRESENCE_IDLE_MS } from '../public/presence.js';
+import { SERVER_NAME, MAX_SERVER_ICON_BYTES, SERVER_ICON_RE, validServerIcon } from '../public/server-branding.js';
 import { MemberAvatarStore } from './member-avatar-store.js';
 import { AccountStore, createAccountLimiter, accountClientAddress } from './account-store.js';
 import { installAccountHandlers, installAccountHttp, sendAccountState } from './accounts-protocol.js';
@@ -49,7 +49,7 @@ const PORT = Number(process.env.PORT) || 8080;
 // (atrás do mesmo endereço, em /sfu/): quem transmite manda o vídeo uma vez só.
 const SFU_SECRET = process.env.SFU_SECRET || '';
 const SFU_PATH = process.env.SFU_PATH || '/sfu/ws';
-const PUBLIC_DIR = path.join(import.meta.dirname, 'public');
+const PUBLIC_DIR = path.join(import.meta.dirname, '..', 'public');
 // Pasta onde os canais criados ficam salvos (sobrevivem a reinício e deploy). Sem ela, só na memória.
 const DATA_DIR = process.env.TELINHA_DATA_DIR || '';
 const CHANNELS_FILE = DATA_DIR ? path.join(DATA_DIR, 'channels.json') : '';
@@ -1836,7 +1836,7 @@ io.use((socket, next) => {
 
 // Música central: habilitada pelo serviço da Oracle e opcional nas salas locais.
 const music = process.env.TELINHA_MUSIC === '1'
-  ? (await import('./music/integration.mjs')).installMusic({ io, channels, permissions, sfuSecret: SFU_SECRET,
+  ? (await import('../music/integration.mjs')).installMusic({ io, channels, permissions, sfuSecret: SFU_SECRET,
     sfuInternalUrl: process.env.SFU_INTERNAL_URL || 'http://127.0.0.1:8081' }) : null;
 
 io.on('connection', (socket) => {

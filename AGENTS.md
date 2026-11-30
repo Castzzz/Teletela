@@ -1,7 +1,7 @@
 # Guia pra agentes de IA (Claude Code, Antigravity, etc.)
 
 Teletela (antigo Telinha): app de voz e transmissão de tela entre amigos. Electron + interface
-em JS puro (`public/`), servidor Node/Socket.IO (`server.js`) e SFU em Go (`sfu/`), rodando numa
+em JS puro (`public/`), servidor Node/Socket.IO (`server/`) e SFU em Go (`sfu/`), rodando numa
 VM da Oracle em https://colheitafartus.duckdns.org.
 
 **Documentação completa: [docs/PROJETO.md](docs/PROJETO.md).** VM apagada/quebrada:
@@ -33,7 +33,7 @@ o que está local ou em produção, os testes realizados e o que ainda depende d
   antes de publicar ou reiniciar. Com gente em call ou ocupação desconhecida, tente de novo
   a cada 10 minutos. Às 04h, adie o que estiver pendente para a próxima madrugada. Veja §6.
 - Mudou `public/`? Precisa de **release** (a interface vem instalada no app). Mudou só
-  `server.js` ou `sfu/`? Só **deploy**. Tabela completa em docs/PROJETO.md §6.
+  `server/` ou `sfu/`? Só **deploy**. Tabela completa em docs/PROJETO.md §6.
 - Antes de release: aumentar `version` no `package.json` e atualizar o popup de novidades
   (`WHATS_NEW_VERSION` em `app.js` + `#modal-whats-new` no `index.html`).
 - **Nunca rode `dnf` na VM antiga** (Oracle Linux, 1 GB de RAM, trava; IP em `notas/MIGRACAO-2026-10-22.md`). A nova usa Ubuntu.
@@ -49,7 +49,7 @@ o que está local ou em produção, os testes realizados e o que ainda depende d
 ```bash
 npm run app                 # app desktop (Electron do SISTEMA; não use npx electron)
 npm start                   # servidor em http://localhost:8080
-PORT=3999 OWNER_KEY=segredo-dono TELINHA_DATA_DIR=/tmp/teletela-data node server.js   # servidor de teste completo
+PORT=3999 OWNER_KEY=segredo-dono TELINHA_DATA_DIR=/tmp/teletela-data node server/server.js   # servidor de teste completo
 npm test                    # 62 testes (todos passam)
 node --test tests/m1-*.test.js tests/m2-*.test.js tests/m3-*.test.js   # todos passam
 node tests/m4-channels-admin.test.js                                   # integração do servidor

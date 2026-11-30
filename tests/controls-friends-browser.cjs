@@ -22,7 +22,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('prefs-set', (event, patch) => { if (failPrefs) return false; prefs.set(event.sender.id, { ...prefs.get(event.sender.id), ...patch }); return true; });
   ipcMain.handle('get-game-activity', () => ({ activity: null })); ipcMain.handle('set-global-hotkeys', () => ({}));
   ipcMain.handle('autostart-get', () => ({ supported: false })); ipcMain.handle('system-idle-seconds', () => 0);
-  backend = await import('../server.js'); const server = await backend.startServer(0, '127.0.0.1');
+  backend = await import('../server/server.js'); const server = await backend.startServer(0, '127.0.0.1');
   const url = `http://127.0.0.1:${server.address().port}`;
   async function open(name) {
     const win = new BrowserWindow({ width: 1180, height: 900, show: false, webPreferences: { partition: 'amigos-' + name, preload: path.join(__dirname, '../electron/preload.cjs'), offscreen: true, backgroundThrottling: false } });

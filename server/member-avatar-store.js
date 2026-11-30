@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { normalizeImageCrop } from './public/image-crop.js';
+import { normalizeImageCrop } from '../public/image-crop.js';
 
 const ID = /^[a-f0-9-]{36}$/;
 const MIME = /^image\/(png|jpeg|webp|gif)$/;

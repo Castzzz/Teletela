@@ -321,8 +321,13 @@ nos 36) passaram. Ver `tests/stream-start-bitrate.test.js`,
 ## 3. Organização das pastas
 
 ```
-server.js                  Servidor da sala (Express + Socket.IO).
-permission-store.js        Identidade persistente, propriedade, cargos e regras dos canais sem conta.
+server/                    Servidor da sala (Node). Vai só pra VM, não entra no instalador do app.
+  server.js                Express + Socket.IO: canais, sinalização e chat; liga os outros módulos
+  permission-store.js      Identidade persistente, propriedade, cargos e regras dos canais sem conta
+  account-store.js, accounts-protocol.js  Contas, amigos e login
+  *-store.js, direct-messages.js, private-calls.js, watch-together.js...  Dados e recursos da sala
+  jogos/                   Atividades: 21, poker, roleta, apostas, cassino e a que está em teste (comilanca.js)
+    fichas-store.js        Carteira de coins que todos os jogos usam
 sfu/main.go                SFU em Go (Pion). Compilado no deploy.
 go.mod, go.sum             Dependências do SFU.
 
@@ -361,6 +366,7 @@ native/win-audio/          Auxiliar do Windows que captura o som de UM programa 
 android/                  APK Android (WebView local, permissões e serviço da call)
 scripts/build-android.sh  Gera somente o APK de teste, sem publicar nem alterar a VM
 build/                     Ícone do app pro electron-builder (icon.svg é a fonte; png/ico gerados)
+  telinha.desktop          Atalho de menu pro Linux
 deploy/oracle/
   deploy.sh                Roda no SEU PC: backup, compila, empacota, manda pra VM e chama o install
   config.sh                IP da VM, domínio e chave SSH (os outros scripts leem daqui)
@@ -379,7 +385,6 @@ LEIA-ME-AMIGOS.txt         Guia curtinho pros amigos
 docs/PROJETO.md            Este arquivo
 docs/RECUPERAR-SERVIDOR.md Passo a passo pra recriar a sala se a VM sumir
 AGENTS.md / CLAUDE.md      Guia rápido pra agentes de IA
-telinha.desktop            Atalho de menu pro Linux
 ```
 
 ## 4. Rodar no seu PC
@@ -413,7 +418,7 @@ Variáveis de ambiente do `server.js`:
 Exemplo de servidor local completo pra testar admin e dados salvos:
 
 ```bash
-PORT=3999 OWNER_KEY=segredo-dono TELINHA_DATA_DIR=/tmp/teletela-data node server.js
+PORT=3999 OWNER_KEY=segredo-dono TELINHA_DATA_DIR=/tmp/teletela-data node server/server.js
 ```
 
 Sem `SFU_SECRET` a transmissão vai P2P, o que é ótimo pra testar no mesmo PC.
@@ -790,7 +795,7 @@ Serviços (systemd):
 
 | Serviço | O quê | Porta | Limite de RAM |
 |---|---|---|---|
-| `telinha-server` | `node server.js` | 8080 | 3 GB (`--max-old-space-size=2048`) |
+| `telinha-server` | `node server/server.js` | 8080 | 3 GB (`--max-old-space-size=2048`) |
 | `telinha-sfu` | `/opt/telinha/bin/telinha-sfu` | 8081 + mídia 50000 UDP/TCP | 2 GB |
 | `telinha-warp` | `/opt/telinha/bin/wireproxy -c /opt/telinha/data/warp.conf` (proxy SOCKS5 local pro `yt-dlp`) | `127.0.0.1:40000` | 64 MB |
 | `caddy` | HTTPS, `/sfu/*` → 8081, resto → 8080 | 80/443 | 150 MB |
@@ -1562,6 +1567,12 @@ Mudar qualquer um destes quebra a atualização automática ou faz a galera perd
   apontam pra eles).
 - Na VM: serviços `telinha-*`, `/opt/telinha`, `/etc/telinha`. Dá pra mudar, mas exige
   migrar na mão.
+
+**Servidor em `server/` (29/11/2026):** os módulos do servidor saíram da raiz pra `server/` e
+`server/jogos/`. O serviço novo roda `node server/server.js`, mas o deploy da madrugada só troca
+`app/` e mantém o serviço que já está na VM. Por isso o `deploy.sh` põe no pacote um `server.js`
+de uma linha que importa `./server/server.js`. Não tire esse arquivo enquanto a VM tiver um
+serviço instalado antes dessa mudança.
 
 ## 14. Checklist pra uma mudança
 

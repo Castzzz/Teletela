@@ -5,9 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import express from 'express';
-import { AccountStore, createAccountLimiter, accountClientAddress } from '../account-store.js';
-import { PermissionStore } from '../permission-store.js';
-import { installAccountHandlers, installAccountHttp } from '../accounts-protocol.js';
+import { AccountStore, createAccountLimiter, accountClientAddress } from '../server/account-store.js';
+import { PermissionStore } from '../server/permission-store.js';
+import { installAccountHandlers, installAccountHttp } from '../server/accounts-protocol.js';
 import { accountSession, initialAccountProfile, accountProfileSnapshot } from '../public/accounts.js';
 
 const profile = id => ({ id: id || randomUUID(), name: 'Apelido dos amigos', color: '#5865F2', bio: 'Meu perfil' });

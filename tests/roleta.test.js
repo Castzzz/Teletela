@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarMesasRoleta, multiplicador, alvoValido, RODA, TEMPO_APOSTAS, TEMPO_GIRO, PAUSA_RESULTADO } from '../roleta.js';
-import { FichasStore } from '../fichas-store.js';
+import { criarMesasRoleta, multiplicador, alvoValido, RODA, TEMPO_APOSTAS, TEMPO_GIRO, PAUSA_RESULTADO } from '../server/jogos/roleta.js';
+import { FichasStore } from '../server/jogos/fichas-store.js';
 
 // Relógio de mentira: os timers só rodam quando o teste manda o tempo andar.
 function montar(numero = 17) {

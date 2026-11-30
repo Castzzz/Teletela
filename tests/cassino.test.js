@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { criarCassino } from '../cassino.js';
-import { FichasStore } from '../fichas-store.js';
+import { criarCassino } from '../server/jogos/cassino.js';
+import { FichasStore } from '../server/jogos/fichas-store.js';
 import * as R from '../public/cassino-regras.js';
 
 function montar({ diretorio = '', teste = false } = {}) {

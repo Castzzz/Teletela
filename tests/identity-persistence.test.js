@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { PermissionStore } from '../permission-store.js';
+import { PermissionStore } from '../server/permission-store.js';
 import { profileIdentity } from '../public/profile-identity.js';
 import { configureOwner } from '../scripts/configurar-dono.mjs';
 const { createPreferences } = createRequire(import.meta.url)('../electron/preferences.cjs');

@@ -6,13 +6,13 @@ import path from 'node:path';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { io } from 'socket.io-client';
-import { ChannelExtras } from '../channel-extras.js';
+import { ChannelExtras } from '../server/channel-extras.js';
 import previewModule from '../electron/launcher-preview.cjs';
 
 test('imagem do servidor exige permissão, persiste, preserva após falha e chega ao início sem conta', { timeout: 20000 }, async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-marca-'));
   process.env.TELINHA_DATA_DIR = dir; process.env.OWNER_KEY = 'dono-marca'; process.env.TELINHA_MUSIC = '0'; process.env.SFU_SECRET = '';
-  const backend = await import('../server.js');
+  const backend = await import('../server/server.js');
   const server = await backend.startServer(0, '127.0.0.1'), url = `http://127.0.0.1:${server.address().port}`, clients = [];
   t.after(async () => { clients.forEach(s => s.disconnect()); await new Promise(resolve => backend.io.close(resolve)); fs.rmSync(dir, { recursive: true, force: true }); });
   async function connect() {

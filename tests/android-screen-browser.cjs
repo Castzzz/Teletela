@@ -102,7 +102,7 @@ app.whenReady().then(async () => {
     sfu.stderr.on('data', chunk => fs.appendFileSync('/tmp/teletela-android-sfu.log', chunk));
     await until(async () => { try { return (await fetch(process.env.SFU_INTERNAL_URL + '/health')).ok; } catch { return false; } }, 'SFU local não iniciou');
   }
-  backend = await import('../server.js'); const server = await backend.startServer(0, '0.0.0.0');
+  backend = await import('../server/server.js'); const server = await backend.startServer(0, '0.0.0.0');
   const port = server.address().port;
   adb('shell', 'am', 'force-stop', 'com.castzin.teletela.mobile');
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');

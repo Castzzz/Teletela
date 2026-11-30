@@ -81,7 +81,7 @@ describe('CF-1: Startup & Availability', () => {
     const pkg = JSON.parse(pkgRaw);
     assert.ok(pkg.scripts, 'package.json must contain scripts block');
     assert.ok(pkg.scripts.start, 'package.json must contain start script');
-    assert.match(pkg.scripts.start, /node\s+server\.js/i, 'start script must invoke server.js');
+    assert.match(pkg.scripts.start, /node\s+server\/server\.js/i, 'start script must invoke server.js');
     assert.ok(pkg.scripts.test, 'package.json must contain test script');
   });
 

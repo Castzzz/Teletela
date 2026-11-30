@@ -13,7 +13,7 @@ app.setPath('userData', profile);
 app.on('window-all-closed', () => {});
 let io, visitante;
 app.whenReady().then(async () => {
-  const backend = await import('../server.js'); io = backend.io;
+  const backend = await import('../server/server.js'); io = backend.io;
   const server = await backend.startServer(0, '127.0.0.1'); handleAppProtocol();
   const win = new BrowserWindow({ width: 1280, height: 900, show: false, webPreferences: { offscreen: true, backgroundThrottling: false } });
   const errors = [];

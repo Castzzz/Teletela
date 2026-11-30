@@ -20,7 +20,7 @@ async function until(code) {
 }
 const click = selector => js(`document.querySelector(${JSON.stringify(selector)}).click();void 0`);
 app.whenReady().then(async () => {
-  backend = await import('../server.js');
+  backend = await import('../server/server.js');
   const server = await backend.startServer(0, '127.0.0.1');
   const url = 'http://127.0.0.1:' + server.address().port;
   client = io(url, { autoConnect: false });

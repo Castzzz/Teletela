@@ -11,7 +11,7 @@ const click=(win,selector)=>js(win,`document.querySelector(${JSON.stringify(sele
 async function until(win,code){for(let i=0;i<160;i++){if(await js(win,code))return;await pause(75);}throw new Error('Estado não chegou: '+code);}
 let backend;const timeout=setTimeout(()=>{console.error('Teste excedeu 70 s');app.exit(1);},70000);
 app.whenReady().then(async()=>{
- backend=await import('../server.js');const server=await backend.startServer(0,'127.0.0.1');
+ backend=await import('../server/server.js');const server=await backend.startServer(0,'127.0.0.1');
  async function open(name){
   const win=new BrowserWindow({width:1280,height:900,show:false,webPreferences:{partition:'extras-'+name,offscreen:true,backgroundThrottling:false}});windows.push(win);handleAppProtocol(win.webContents.session);
   win.webContents.on('console-message',event=>{if(event.level==='error'){errors.push(event.message);console.error('[Interface]',event.message);}});

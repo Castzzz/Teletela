@@ -64,7 +64,7 @@ export async function startMusicCall({ port = 3999, sfu = false } = {}) {
       process.env.SFU_INTERNAL_URL = base;
       process.env.SFU_PATH = base.replace(/^http/, 'ws') + '/ws';
     }
-    backend = await import('../server.js');
+    backend = await import('../server/server.js');
     await backend.startServer(port, '127.0.0.1');
     return { backend, url: `http://127.0.0.1:${backend.server.address().port}`, close };
   } catch (error) { await close(); throw error; }

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { criarMesas21, tempoDoResultado } from '../vinte-e-um.js';
-import { FichasStore } from '../fichas-store.js';
+import { criarMesas21, tempoDoResultado } from '../server/jogos/vinte-e-um.js';
+import { FichasStore } from '../server/jogos/fichas-store.js';
 
 function montar(cartas, fichas = new FichasStore(), relogio) {
   const users = new Map(), sockets = new Map();

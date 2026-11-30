@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPrivateCalls } from '../private-calls.js';
+import { createPrivateCalls } from '../server/private-calls.js';
 
 test('ligação reserva a dupla, vincula a mídia ao aparelho que atendeu e revoga ao remover amizade', () => {
   let accepted = true;

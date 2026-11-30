@@ -16,7 +16,7 @@ test('membros da sala e exclusão persistente do Geral, incluindo falha de grava
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   async function until(check) { for (let i = 0; i < 150; i++) { if (check()) return; await pause(25); } assert.ok(check()); }
   async function start() {
-    child = spawn('node', ['server.js'], { cwd: path.resolve(import.meta.dirname, '..'), env: { ...process.env, PORT: String(port), TELINHA_DATA_DIR: dir, OWNER_KEY: 'membros-teste', SFU_SECRET: '', TELINHA_MUSIC: '0' }, stdio: 'ignore' });
+    child = spawn('node', ['server/server.js'], { cwd: path.resolve(import.meta.dirname, '..'), env: { ...process.env, PORT: String(port), TELINHA_DATA_DIR: dir, OWNER_KEY: 'membros-teste', SFU_SECRET: '', TELINHA_MUSIC: '0' }, stdio: 'ignore' });
     for (let i = 0; i < 100; i++) { try { if ((await fetch(base + '/api/health')).ok) return; } catch {} await pause(40); }
     throw new Error('Servidor não iniciou');
   }

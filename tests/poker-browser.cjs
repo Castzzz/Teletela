@@ -30,7 +30,7 @@ async function print(win, nome) {
 }
 
 app.whenReady().then(async () => {
-  const backend = await import('../server.js'); io = backend.io;
+  const backend = await import('../server/server.js'); io = backend.io;
   const server = await backend.startServer(0, '127.0.0.1'); handleAppProtocol();
   async function open(name, largura = 1440, altura = 960, visitante = false) {
     const win = new BrowserWindow({ width: largura, height: altura, show: false, webPreferences: { partition: `poker-${name}`, offscreen: true, backgroundThrottling: false } });

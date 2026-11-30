@@ -8,7 +8,7 @@ import {io as client} from 'socket.io-client';
 test('servidor mantém o tempo ao trocar, sair, reconectar e virar o dia, sem divulgar calls privadas', {timeout:15000}, async t=>{
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'teletela-tempo-servidor-'));
  process.env.TELINHA_DATA_DIR=directory;process.env.OWNER_KEY='dono-tempo-diario';process.env.TELINHA_MUSIC='0';process.env.SFU_SECRET='';
- const backend=await import('../server.js'),server=await backend.startServer(0,'127.0.0.1'),sockets=[];
+ const backend=await import('../server/server.js'),server=await backend.startServer(0,'127.0.0.1'),sockets=[];
  t.after(async()=>{for(const socket of sockets)socket.disconnect();await new Promise(resolve=>backend.io.close(resolve));fs.rmSync(directory,{recursive:true,force:true});});
  let now=Date.parse('2026-10-30T12:00:00Z');backend.dailyCalls.now=()=>now;
  const once=(socket,event)=>new Promise(resolve=>socket.once(event,resolve));

@@ -32,7 +32,7 @@ test('contas no servidor real preservam identidade e revogam acesso entre aparel
   const base = `http://127.0.0.1:${port}`;
   let process, serverError = '';
   async function start() {
-    process = spawn('node', ['server.js'], { cwd: path.resolve(import.meta.dirname, '..'), stdio: ['ignore', 'ignore', 'pipe'], env: { ...globalThis.process.env,
+    process = spawn('node', ['server/server.js'], { cwd: path.resolve(import.meta.dirname, '..'), stdio: ['ignore', 'ignore', 'pipe'], env: { ...globalThis.process.env,
       PORT: String(port), TELINHA_DATA_DIR: directory, OWNER_KEY: 'dono-contas-teste', ADMIN_KEY: '', TELINHA_MUSIC: '',
       SFU_SECRET: 'sfu-contas-teste', SFU_INTERNAL_URL: `http://127.0.0.1:${revoked.address().port}` } });
     process.stderr.on('data', chunk => { serverError += String(chunk); });

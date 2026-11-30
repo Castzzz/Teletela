@@ -170,7 +170,7 @@ test('eventos reais exigem presença, respeitam acesso e encerram canal vazio', 
   process.env.SFU_SECRET = '';
   process.env.OWNER_KEY = 'dono-musica-teste';
   process.env.TELINHA_DATA_DIR = '';
-  const backend = await import('../server.js');
+  const backend = await import('../server/server.js');
   const { io } = await import('socket.io-client');
   await backend.startServer(0, '127.0.0.1');
   const transports = [];

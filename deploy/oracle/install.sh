@@ -243,7 +243,7 @@ Environment=TELINHA_MUSIC=$ENABLE_MUSIC
 Environment=MUSIC_PUBLISHER=$APP/bin/telinha-music-publisher
 Environment=MUSIC_YTDLP=$APP/bin/yt-dlp
 Environment=MUSIC_PROXY=socks5://127.0.0.1:40000
-ExecStart=$APP/node/bin/node $NODE_MEM_LIMIT server.js
+ExecStart=$APP/node/bin/node $NODE_MEM_LIMIT server/server.js
 Restart=always
 RestartSec=2
 MemoryMax=$APP_MEM_MAX

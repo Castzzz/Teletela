@@ -24,7 +24,7 @@ app.whenReady().then(async () => {
   await new Promise(resolve => revoker.listen(0, '127.0.0.1', resolve));
   Object.assign(process.env, { TELINHA_DATA_DIR: path.join(directory, 'data'), TELINHA_MUSIC: '0',
     OWNER_KEY: 'dono-ui-ficticio', ADMIN_KEY: '', SFU_SECRET: 'sfu-ui-ficticio', SFU_INTERNAL_URL: `http://127.0.0.1:${revoker.address().port}` });
-  backend = await import('../server.js');
+  backend = await import('../server/server.js');
   const server = await backend.startServer(0, '127.0.0.1'), base = `http://127.0.0.1:${server.address().port}`;
   const owner = io(base, { autoConnect: false, reconnection: false, transports: ['websocket'] }); clients.push(owner);
   const connected = new Promise(resolve => owner.once('connect', resolve)); owner.connect(); await connected;

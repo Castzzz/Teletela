@@ -10,7 +10,7 @@ import { io } from 'socket.io-client';
 test('privadas distinguem nomes iguais e preservam isolamento após editar, reagir e responder', { timeout: 15000 }, async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-mencoes-'));
   process.env.TELINHA_DATA_DIR = dir; process.env.TELINHA_MUSIC = '0'; process.env.SFU_SECRET = '';
-  const backend = await import('../server.js');
+  const backend = await import('../server/server.js');
   const server = await backend.startServer(0, '127.0.0.1');
   const clients = [];
   t.after(async () => { clients.forEach(s => s.disconnect()); await new Promise(r => backend.io.close(r)); fs.rmSync(dir, { recursive: true, force: true }); });

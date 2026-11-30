@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { DailyCallStore } from '../daily-call-store.js';
+import { DailyCallStore } from '../server/daily-call-store.js';
 import { callDay, dailyCallElapsed, createDailyCallClocks, formatCallDuration } from '../public/call-time.js';
 const at = value => Date.parse(value);
 

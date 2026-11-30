@@ -17,7 +17,7 @@ const FALTAS_PRA_AUSENTE = 2;
 
 // ---------- Avaliação das mãos ----------
 // Fica em public/poker-maos.js porque a mesa no app usa a mesma conta.
-import { comparar, nomeDaMao, melhorMao } from './public/poker-maos.js';
+import { comparar, nomeDaMao, melhorMao } from '../../public/poker-maos.js';
 export { comparar, nomeDaMao, melhorMao };
 
 function embaralhar() {

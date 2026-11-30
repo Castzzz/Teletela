@@ -3,7 +3,7 @@
 // public/comilanca-motor.js, acerta a carteira de uma vez e manda os eventos pro app animar.
 import { randomInt } from 'node:crypto';
 import { FichasStore } from './fichas-store.js';
-import { criarMotor, precoCompra, COMPRAS } from './public/comilanca-motor.js';
+import { criarMotor, precoCompra, COMPRAS } from '../../public/comilanca-motor.js';
 
 export const APOSTAS = [5, 10, 25, 50, 100];
 export const INTERVALO = 250; // ms entre giros da mesma conta (o giro mais curto, no turbo, anima ~0,4 s)

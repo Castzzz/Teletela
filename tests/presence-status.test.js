@@ -19,7 +19,7 @@ test('a escolha manual tem prioridade sobre ausência automática e migra o invi
 test('presença automática retorna ao ativar; ausente manual e não perturbe ficam, inclusive em AFK', { timeout: 20000 }, async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-status-'));
   process.env.TELINHA_DATA_DIR = dir; process.env.OWNER_KEY = 'dono-status'; process.env.TELINHA_MUSIC = '0'; process.env.SFU_SECRET = '';
-  const backend = await import('../server.js');
+  const backend = await import('../server/server.js');
   const server = await backend.startServer(0, '127.0.0.1'), url = `http://127.0.0.1:${server.address().port}`, clients = [];
   t.after(async () => { clients.forEach(s => s.disconnect()); await new Promise(resolve => backend.io.close(resolve)); fs.rmSync(dir, { recursive: true, force: true }); });
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));

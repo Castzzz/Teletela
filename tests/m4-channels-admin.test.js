@@ -43,7 +43,7 @@ async function join(client, channelId, profileId, password) {
 }
 
 async function startServer() {
-  const proc = spawn('node', ['server.js'], {
+  const proc = spawn('node', ['server/server.js'], {
     cwd: ROOT_DIR,
     env: { ...process.env, PORT: String(TEST_PORT), ADMIN_KEY, OWNER_KEY, TELINHA_DATA_DIR: DATA_DIR, SFU_SECRET: 'sfu-teste' },
     stdio: 'ignore'

@@ -101,14 +101,14 @@ npm run backup         # baixa os dados da sala pra ~/Teletela-backups
 ```
 
 - Mudou `public/`: precisa de **release** (a interface vem instalada no app) e de deploy.
-- Mudou só `server.js` ou `sfu/`: só **deploy**.
+- Mudou só `server/` ou `sfu/`: só **deploy**.
 - Antes de lançar: subir o `version` no `package.json` e atualizar as novidades
   (`WHATS_NEW_VERSION` em `public/app.js` e `#modal-whats-new` no `index.html`).
 - `public/sounds/` nunca vai pro git: `git add -A -- . ':!public/sounds'`.
 - Servidor sumiu: [docs/RECUPERAR-SERVIDOR.md](docs/RECUPERAR-SERVIDOR.md).
   Trocar de VM: [docs/MIGRAR-SERVIDOR.md](docs/MIGRAR-SERVIDOR.md).
 
-**Estrutura:** `server.js` (sinalização e canais, Socket.IO), `sfu/` (repasse de voz e
+**Estrutura:** `server/` (sinalização, canais e jogos, Socket.IO), `sfu/` (repasse de voz e
 vídeo em Go), `public/` (interface), `electron/` (app desktop), `native/win-audio/`
 (captura do som de um app só no Windows), `android/` (APK).
 </details>

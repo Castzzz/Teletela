@@ -29,7 +29,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('set-global-hotkeys', () => ({}));
   ipcMain.handle('system-idle-seconds', () => 0);
   ipcMain.handle('autostart-get', () => ({ supported: false, enabled: false }));
-  backend = await import('../server.js');
+  backend = await import('../server/server.js');
   const server = await backend.startServer(0, '127.0.0.1');
   const origin = `http://127.0.0.1:${server.address().port}`;
 

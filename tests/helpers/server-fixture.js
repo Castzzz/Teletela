@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '../..');
-const SERVER_SCRIPT = path.join(ROOT_DIR, 'server.js');
+const SERVER_SCRIPT = path.join(ROOT_DIR, 'server', 'server.js');
 
 let testServerProcess = null;
 let testServerPort = 18080;

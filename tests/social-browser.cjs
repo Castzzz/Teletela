@@ -22,7 +22,7 @@ async function until(win, code) {
   throw new Error('A interface não chegou ao estado esperado: ' + code);
 }
 app.whenReady().then(async () => {
-  backend = await import('../server.js');
+  backend = await import('../server/server.js');
   await backend.startServer(0, '127.0.0.1');
   const base = `http://127.0.0.1:${backend.server.address().port}`;
   const serverUser = async win => backend.io.sockets.sockets.get(await js(win, 'appState.myId'));

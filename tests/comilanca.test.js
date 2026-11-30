@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarComilanca, INTERVALO } from '../comilanca.js';
+import { criarComilanca, INTERVALO } from '../server/jogos/comilanca.js';
 import { criarMotor, TETO, COMPRAS, MEDIDOR, MAX_LADO, PAGA, GIROS_BONUS } from '../public/comilanca-motor.js';
-import { FichasStore } from '../fichas-store.js';
+import { FichasStore } from '../server/jogos/fichas-store.js';
 
 // Sorteio repetível (mulberry32), pra simulação e o teste não variarem.
 function semente(n) {

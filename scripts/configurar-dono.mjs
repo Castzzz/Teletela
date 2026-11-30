@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { PermissionStore } from '../permission-store.js';
+import { PermissionStore } from '../server/permission-store.js';
 
 // Ferramenta do operador: a identidade é comprovada pela credencial, nunca pelo nome/UUID.
 export function configureOwner(directory, token) {

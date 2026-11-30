@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {ChannelExtras} from '../channel-extras.js';
+import {ChannelExtras} from '../server/channel-extras.js';
 test('falha de gravação reverte categorias e apelidos em memória',t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'teletela-extras-falha-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
  const blocked=path.join(dir,'arquivo');fs.writeFileSync(blocked,'x');const store=new ChannelExtras(blocked);

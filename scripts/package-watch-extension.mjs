@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { watchExtensionZip } from '../watch-together.js';
+import { watchExtensionZip } from '../server/watch-together.js';
 
 const directory = new URL('../dist/', import.meta.url);
 await mkdir(directory, { recursive: true });

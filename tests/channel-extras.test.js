@@ -4,13 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { io as client } from 'socket.io-client';
-import { ChannelExtras } from '../channel-extras.js';
+import { ChannelExtras } from '../server/channel-extras.js';
 const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
 
 test('categorias, ordem, apelidos, imagens privadas e ausência usam servidor real e dados persistentes', { timeout: 15000 }, async t => {
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'teletela-extras-'));
   process.env.TELINHA_DATA_DIR=data;process.env.OWNER_KEY='propriedade-extras-teste';process.env.SFU_SECRET='segredo-sfu-extras-teste';process.env.TELINHA_MUSIC='0';
-  const backend=await import('../server.js'),server=await backend.startServer(0,'127.0.0.1'),clients=[];
+  const backend=await import('../server/server.js'),server=await backend.startServer(0,'127.0.0.1'),clients=[];
   t.after(async()=>{for(const socket of clients)socket.disconnect();await new Promise(resolve=>backend.io.close(resolve));fs.rmSync(data,{recursive:true,force:true});});
   async function connect(){const socket=client('http://127.0.0.1:'+server.address().port,{transports:['websocket'],reconnection:false});clients.push(socket);await new Promise(resolve=>socket.once('connect',resolve));return socket;}
   const owner=await connect(),guest=await connect(),outsider=await connect();

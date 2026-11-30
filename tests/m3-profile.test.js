@@ -5,7 +5,7 @@
  */
 
 import { io as ioClient } from 'socket.io-client';
-import { server } from '../server.js';
+import { server } from '../server/server.js';
 import assert from 'node:assert/strict';
 
 const TEST_PORT = 19093;

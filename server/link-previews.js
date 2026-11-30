@@ -4,7 +4,7 @@ import { lookup } from 'node:dns';
 import { isIP } from 'node:net';
 import ipaddr from 'ipaddr.js';
 import { Parser } from 'htmlparser2';
-import { youtubeVideoId } from './public/chat-links.js';
+import { youtubeVideoId } from '../public/chat-links.js';
 
 const CACHE_MS = 15 * 60_000;
 const MAX_IMAGE = 256 * 1024;

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { callDay, CALL_TIME_ZONE } from './public/call-time.js';
+import { callDay, CALL_TIME_ZONE } from '../public/call-time.js';
 
 export class DailyCallStore {
   constructor(directory = '', now = () => Date.now()) {
