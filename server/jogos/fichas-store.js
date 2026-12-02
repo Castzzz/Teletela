@@ -7,7 +7,7 @@ import path from 'node:path';
 // Saldo de uma carteira nova. O servidor passa 5.000 (o começo de temporada do Seu
 // cassino, em `inicial`); os testes antigos das mesas contam a partir de 1.000.
 export const FICHAS_INICIAIS = 1000;
-export const VALORES_FICHA = [5, 10, 25, 50, 100];
+export const VALORES_FICHA = [5, 10, 25, 50, 100, 1000, 5000, 10000, 100000];
 export const MENOR_FICHA = VALORES_FICHA[0];
 
 export class FichasStore {

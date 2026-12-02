@@ -1,16 +1,35 @@
 // Peças das mesas (21 e poker): carta com frente e verso, fichas empilhadas, rosto
 // de quem está na call e fichas voando de um ponto a outro do feltro.
-export const FICHAS = [[100, 'preta'], [50, 'verde'], [25, 'roxa'], [10, 'azul'], [5, 'vermelha']];
+export const FICHAS = [[100000, 'branca'], [10000, 'laranja'], [5000, 'rosa'], [1000, 'amarela'],
+  [100, 'preta'], [50, 'verde'], [25, 'roxa'], [10, 'azul'], [5, 'vermelha']];
 export const COR_FICHA = Object.fromEntries(FICHAS);
 export const soma = lista => lista.reduce((a, b) => a + b, 0);
 export const numero = n => n.toLocaleString('pt-BR');
 export const semMovimento = matchMedia('(prefers-reduced-motion: reduce)');
+// Uma pilha é uma lista de [valor da ficha, quantas], na ordem em que foram postas.
+// Contar em vez de listar ficha por ficha: um all-in de 2 bilhões virava 20 milhões de
+// itens, a mensagem passava do limite do Socket.IO e o servidor derrubava a conexão.
+export const totalPilha = pilha => pilha.reduce((a, [valor, n]) => a + valor * n, 0);
 // Troca um valor pelo menor número de fichas, da maior pra menor.
 export function decompor(valor) {
   const pecas = [];
   let resto = valor;
-  for (const [quanto] of FICHAS) while (resto >= quanto) { pecas.push(quanto); resto -= quanto; }
+  for (const [quanto] of FICHAS) {
+    const n = Math.floor(resto / quanto);
+    if (n) { pecas.push([quanto, n]); resto -= quanto * n; }
+  }
   return pecas;
+}
+// Põe uma ficha no topo: soma na última leva se for do mesmo valor.
+export function porFicha(pilha, valor) {
+  const ultima = pilha.at(-1);
+  return ultima?.[0] === valor ? [...pilha.slice(0, -1), [valor, ultima[1] + 1]] : [...pilha, [valor, 1]];
+}
+// Tira a ficha do topo.
+export function tirarFicha(pilha) {
+  const ultima = pilha.at(-1);
+  if (!ultima) return pilha;
+  return ultima[1] > 1 ? [...pilha.slice(0, -1), [ultima[0], ultima[1] - 1]] : pilha.slice(0, -1);
 }
 
 const naipes = {
@@ -68,7 +87,7 @@ export function pilha(valor, rotulo, ordem) {
   const fichas = ordem?.length ? ordem : decompor(valor);
   const colunas = [];
   for (const [quanto, cor] of FICHAS) {
-    let n = fichas.filter(v => v === quanto).length;
+    let n = fichas.reduce((a, [v, q]) => v === quanto ? a + q : a, 0);
     while (n > 0 && colunas.length < 8) { colunas.push(colunaDeFichas(cor, Math.min(10, n))); n -= 10; }
   }
   // Vaga de cada coluna no montinho do círculo de aposta (o CSS só usa lá).

@@ -6,9 +6,9 @@ import path from 'node:path';
 import { criarMesas21, tempoDoResultado } from '../server/jogos/vinte-e-um.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
 
-function montar(cartas, fichas = new FichasStore(), relogio) {
+function montar(cartas, fichas = new FichasStore(), relogio, aoApostar) {
   const users = new Map(), sockets = new Map();
-  const mesas = criarMesas21({ channels: new Map([['geral', { users }]]), io: { sockets: { sockets } }, novoBaralho: () => cartas.slice(), fichas, relogio });
+  const mesas = criarMesas21({ channels: new Map([['geral', { users }]]), io: { sockets: { sockets } }, novoBaralho: () => cartas.slice(), fichas, relogio, aoApostar });
   function conectar(id, accountId = id, accessId = id) {
     const ouvintes = {};
     let estado;
@@ -38,6 +38,39 @@ test('aposta montada com fichas, validada contra o saldo', () => {
   assert.deepEqual(saldos(a.mesa), [810]);
   a.jogar('parar');
   assert.deepEqual(saldos(a.mesa), [1190], 'vitória paga o dobro');
+});
+
+test('all-in de bilhões vai contado por ficha e cabe na mensagem', () => {
+  const fichas = new FichasStore('', Date.now, () => null, { inicial: 2065585235 });
+  const a = montar(['10♣','K♦','10♠','8♥'], fichas)('Ana');
+  a.jogar('criar', { modo: 'banca' });
+  // O app manda [valor, quantas]: 20.655 fichas de 100k + o resto, em poucas linhas.
+  const pilha = [[100000, 20655], [10000, 8], [5000, 1], [100, 2], [25, 1], [10, 1]];
+  assert.ok(JSON.stringify(pilha).length < 200);
+  assert.ok(a.jogar('iniciar', { pilha: [[100000, 20656]] }).erro, 'mais que o saldo');
+  assert.ok(a.jogar('iniciar', { pilha: [[100000, 0]] }).erro, 'quantidade zero');
+  assert.ok(a.jogar('iniciar', { pilha: [[100000, 1.5]] }).erro, 'quantidade quebrada');
+  assert.ok(a.jogar('iniciar', { pilha: [[7, 1]] }).erro, 'ficha inexistente');
+  a.jogar('iniciar', { pilha });
+  assert.equal(a.mesa.fase, 'jogando');
+  assert.equal(a.mesa.pessoas[0].aposta, 2065585235);
+  assert.deepEqual(saldos(a.mesa), [0]);
+  a.jogar('parar');
+  assert.deepEqual(saldos(a.mesa), [2 * 2065585235]);
+});
+
+test('confirmou e gastou os coins em outro jogo antes das cartas: perde a confirmação', () => {
+  const fichas = new FichasStore();
+  const conectar = montar(['10♣','K♦','10♠','8♥','9♣','9♦'], fichas);
+  const ana = conectar('Ana'), bia = conectar('Bia');
+  ana.jogar('criar', { modo: 'banca' });
+  bia.jogar('entrar');
+  ana.jogar('iniciar', { pilha: [[100, 10]] });
+  fichas.mover('Ana', -950); // gastou quase tudo na roleta enquanto a Bia montava
+  bia.jogar('iniciar', { pilha: [[100, 1]] });
+  assert.equal(bia.mesa.fase, 'espera', 'não dá as cartas com aposta sem coins');
+  assert.equal(bia.mesa.pessoas.find(p => p.id === 'Ana').confirmou, false);
+  assert.ok(ana.jogar('iniciar', { pilha: [[100, 10]] }).erro);
 });
 
 test('banca devolve empate, recolhe derrota uma vez e aceita tudo numa mão', () => {
@@ -216,4 +249,86 @@ test('entre amigos não tem dobrar', () => {
   b.jogar('iniciar', { pilha: [100] });
   assert.equal(a.mesa.fase, 'jogando');
   assert.ok(a.jogar('dobrar').erro);
+});
+
+test('fama do 21: só a aposta contra a banca conta', () => {
+  const avisos = [];
+  const a = montar(['10♣','K♦','10♠','8♥'], new FichasStore(), undefined, (...x) => avisos.push(x))('Ana');
+  a.jogar('criar', { modo: 'banca' });
+  a.jogar('iniciar', { pilha: [100, 25] });
+  assert.deepEqual(avisos, [['Ana', 'vinte', 125]]);
+  const conectar = montar(['10♣','K♦','10♠','8♥','2♣','3♦'], new FichasStore(), undefined, (...x) => avisos.push(x));
+  const b = conectar('Bia'), c = conectar('Caio');
+  b.jogar('criar', { modo: 'amigos' }); c.jogar('entrar');
+  b.jogar('iniciar', { pilha: [50] }); c.jogar('iniciar', { pilha: [50] });
+  assert.equal(avisos.length, 1, 'entre amigos não conta');
+});
+
+test('várias mesas na mesma call: quem fica parado numa não trava a outra', () => {
+  const conectar = montar(['10♣','K♦','10♠','8♥','9♣','7♦','2♠','3♥']);
+  const ana = conectar('Ana'), bia = conectar('Bia'), caio = conectar('Caio');
+  ana.jogar('criar', { modo: 'banca' });
+  bia.jogar('entrar');
+  assert.equal(bia.mesa.numero, 1);
+  bia.jogar('iniciar', { pilha: [5] }); // Ana fica parada sem apostar
+  // Caio vê a mesa 1 e abre a 2 pela tela de mesa nova.
+  assert.equal(caio.jogar('ver').numero, 1);
+  assert.equal(caio.jogar('ver', { mesa: 0 }).mesa, null);
+  caio.jogar('criar', { modo: 'banca', mesa: 0 });
+  assert.equal(caio.mesa.numero, 2);
+  assert.deepEqual(caio.jogar('ver').mesas.map(m => [m.numero, m.pessoas, m.voce]), [[1, 2, false], [2, 1, true]]);
+  // Bia não senta em duas: sai da 1 e entra na 2.
+  assert.match(bia.jogar('entrar', { mesa: 2 }).erro, /mesa 1/);
+  bia.jogar('sair', { mesa: 1 });
+  bia.jogar('entrar', { mesa: 2, rodada: caio.mesa.rodada });
+  assert.equal(bia.mesa.pessoas.length, 2);
+  bia.jogar('iniciar', { pilha: [5] });
+  caio.jogar('iniciar', { pilha: [5] });
+  assert.equal(caio.mesa.fase, 'jogando', 'a mesa 2 joga sem esperar a Ana');
+  assert.equal(ana.jogar('ver').mesa.fase, 'espera');
+  // Quinta mesa não abre.
+  const outros = ['Davi', 'Eva', 'Fabi'].map(n => conectar(n));
+  outros[0].jogar('criar', { modo: 'banca', mesa: 0 });
+  outros[1].jogar('criar', { modo: 'amigos', mesa: 0 });
+  assert.match(outros[2].jogar('criar', { modo: 'banca', mesa: 0 }).erro, /4 mesas/);
+  // A mesa vazia some e o número volta a ficar livre.
+  ana.jogar('sair', { mesa: 1 });
+  assert.deepEqual(outros[2].jogar('ver', { mesa: 0 }).mesas.map(m => m.numero), [2, 3, 4]);
+  outros[2].jogar('criar', { modo: 'banca', mesa: 0 });
+  assert.equal(outros[2].mesa.numero, 1);
+});
+
+test('dividir par contra a banca: duas mãos, dobrar depois de dividir', () => {
+  // Do fim pro começo: banca 10♠ 7♥ (17), Ana 8♣ 8♦; depois saem 3♠ (2ª mão), K♣ (1ª) e 10♥ (dobrar).
+  const a = montar(['10♥', 'K♣', '3♠', '8♣', '8♦', '10♠', '7♥'])('Ana');
+  a.jogar('criar', { modo: 'banca' });
+  a.jogar('iniciar', { pilha: [100] });
+  assert.ok(montar(['2♣', '3♦', '8♣', '9♦', '10♠', '7♥'])('Bia').jogar('dividir', { quantidade: 2 }).erro);
+  a.jogar('dividir', { quantidade: 2 });
+  const eu = () => a.mesa.pessoas[0];
+  assert.deepEqual(eu().cartas, ['8♣', 'K♣']);
+  assert.deepEqual(eu().segunda.cartas, ['8♦', '3♠']);
+  assert.equal(eu().saldo, 800, 'a segunda mão paga a mesma aposta');
+  assert.ok(a.jogar('dividir', { quantidade: 2 }).erro, 'uma divisão só');
+  a.jogar('parar', { quantidade: 2 });
+  assert.equal(eu().naSegunda, true);
+  a.jogar('dobrar', { quantidade: 2 });
+  assert.equal(a.mesa.fase, 'resultado');
+  assert.equal(eu().segunda.pontos, 21);
+  assert.equal(eu().resultado, 'Ganhou');
+  assert.equal(eu().aposta, 300);
+  assert.equal(eu().ganho, 600, '18 contra 17 paga 200; a 2ª dobrada com 21 paga 400');
+  assert.equal(eu().saldo, 1300);
+});
+
+test('par de ases dividido: uma carta cada e 21 paga 1:1', () => {
+  const a = montar(['K♦', 'Q♣', 'A♣', 'A♦', '10♠', '7♥'])('Ana');
+  a.jogar('criar', { modo: 'banca' });
+  a.jogar('iniciar', { pilha: [100] });
+  a.jogar('dividir', { quantidade: 2 });
+  assert.equal(a.mesa.fase, 'resultado', 'as duas mãos param sozinhas');
+  const eu = a.mesa.pessoas[0];
+  assert.deepEqual([eu.pontos, eu.segunda.pontos], [21, 21]);
+  assert.equal(eu.ganho, 400, 'não é 21 de cara: 200 por mão');
+  assert.equal(eu.saldo, 1200);
 });

@@ -52,6 +52,15 @@ app.whenReady().then(async () => {
   await until(a, '!document.querySelector("#jogo-comilanca").hidden && document.querySelector("#titulo-21").textContent === "Colheita"');
   // A mesa de entrada fica parada até o primeiro giro.
   await until(a, 'document.querySelectorAll(".comilanca-amigo").length === 4 && !document.querySelector(".comilanca-girar").disabled', 300);
+  // As quatro cores têm 7 níveis de gemas pixel art distintos.
+  const gemasOk = await js(a, `Array.from({ length: 7 }, (_, nivel) =>
+    ['vermelho', 'azul', 'verde', 'roxo'].map(cor => {
+      const joia = document.getElementById('cml-' + cor + (nivel || ''));
+      const img = joia?.querySelector('image');
+      return img ? img.getAttribute('href') : '';
+    }))`);
+  if (gemasOk.some(cores => cores.some(h => !h)) || new Set(gemasOk.map(cores => cores[0])).size !== 7)
+    throw Error('As gemas precisam de 7 níveis distintos para todas as cores.');
   const gradeInicial = () => js(a, 'document.querySelector(".comilanca-grade").innerHTML');
   const inicial = await gradeInicial();
   await wait(1200);

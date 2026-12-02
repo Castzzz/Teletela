@@ -119,6 +119,14 @@ export function configurarPoker({ socket, appState, showToast, pessoaDaCall = ()
     receber({ canal, ...r });
   }
 
+  // Valor curto pra mesa: 8.991, 1,5 mi, 2,07 bi (o número inteiro vai no title).
+  function curto(v) {
+    const [div, sufixo] = v >= 1e9 ? [1e9, ' bi'] : v >= 1e6 ? [1e6, ' mi'] : [1, ''];
+    if (div === 1) return numero(v);
+    const x = v / div;
+    return (Math.floor(x * (x < 10 ? 100 : x < 100 ? 10 : 1)) / (x < 10 ? 100 : x < 100 ? 10 : 1)).toLocaleString('pt-BR') + sufixo;
+  }
+
   // ---------- Desenho ----------
   // Você sempre embaixo; os outros lugares giram a partir do seu.
   function angulo(lugar) {
@@ -136,7 +144,8 @@ export function configurarPoker({ socket, appState, showToast, pessoaDaCall = ()
     else if (j.allin && mesa.fase === 'jogando') partes.push('All-in');
     else if (j.acao) partes.push(j.acao);
     else if (mesa.fase === 'jogando' && !j.cartas.length) partes.push('Fora dessa mão');
-    partes.push(numero(j.pilha) + (j.pilha === 1 ? ' coin' : ' coins'));
+    // Amigo com milhões vira "1,49 bi": o número inteiro empurrava a placa pra cima das cartas.
+    partes.push((j.id === socket.id ? numero(j.pilha) : curto(j.pilha)) + (j.pilha === 1 ? ' coin' : ' coins'));
     return partes.join(' · ');
   }
 
@@ -159,6 +168,8 @@ export function configurarPoker({ socket, appState, showToast, pessoaDaCall = ()
     const rad = angulo(j.lugar) * Math.PI / 180;
     bloco.style.setProperty('--cos', Math.cos(rad).toFixed(3));
     bloco.style.setProperty('--sin', Math.sin(rad).toFixed(3));
+    // Nas diagonais as fichas saem pelo canto do lugar, então vão mais longe.
+    bloco.style.setProperty('--longe', Math.abs(Math.cos(rad) * Math.sin(rad)) > .3 ? '4.8rem' : '3.2rem');
     if (Math.sin(rad) < -.2) bloco.classList.add('em-cima');
     // Cartas do lado do nome, viradas pro centro (poker.css): quem está à esquerda tem o nome por fora
     if (Math.cos(rad) < -.2) bloco.classList.add('a-esquerda');
@@ -171,7 +182,8 @@ export function configurarPoker({ socket, appState, showToast, pessoaDaCall = ()
     if (j.naRua) {
       aposta.append(pilha(j.naRua, 'Apostou ' + numero(j.naRua)));
       const r = document.createElement('small');
-      r.textContent = numero(j.naRua);
+      r.textContent = curto(j.naRua);
+      r.title = numero(j.naRua);
       aposta.append(r);
     }
     const leque = document.createElement('div');
@@ -182,7 +194,7 @@ export function configurarPoker({ socket, appState, showToast, pessoaDaCall = ()
       if (destaque.has(c)) el.classList.add('destaque-poker');
       leque.append(el);
     }
-    jogoEl.append(aposta, leque);
+    jogoEl.append(leque);
 
     const placa = document.createElement('div');
     placa.className = 'placa-21';
@@ -230,7 +242,8 @@ export function configurarPoker({ socket, appState, showToast, pessoaDaCall = ()
       barra.style.animationDuration = resta + 'ms';
       placa.append(barra);
     }
-    bloco.append(jogoEl, placa);
+    // A aposta fica solta, entre o lugar e o meio da mesa (poker.css), fora da fila de cartas e nome.
+    bloco.append(jogoEl, placa, aposta);
     return bloco;
   }
 
@@ -319,6 +332,8 @@ export function configurarPoker({ socket, appState, showToast, pessoaDaCall = ()
     }
 
     for (const j of sentados()) lugaresEl.append(assento(j));
+    // Mesa cheia: o monte (só enfeite) some, senão as apostas das diagonais caem em cima dele.
+    lugaresEl.toggleAttribute('data-cheia', sentados().length >= 6);
 
     // Mão nova: duas voltas a partir de quem senta depois do dealer.
     let fimDaDistribuicao = 0;
@@ -576,10 +591,13 @@ export function configurarPoker({ socket, appState, showToast, pessoaDaCall = ()
   // Campo de valor: sentar, pôr mais fichas ou aumentar. Faixa, número, − / + e os
   // valores prontos andam juntos, sempre de 5 em 5 (só o all-in vale o que sobrou).
   let passo = 5;
+  // Valores prontos pra sentar ou repor; os que passam do saldo somem.
+  const ATALHOS_FICHA = [100, 1000, 10000, 100000, 1000000].map(v => [numero(v), v]);
   function mostrarValor(modo, min, max, sugestao, rotulo, atalhos, passoDoModo = 5) {
     if (modoValor !== modo || valor == null) valor = sugestao;
     modoValor = modo;
-    passo = passoDoModo;
+    // Com muito coin o −/+ de 50 não anda: o passo cresce com o máximo (1% dele, em potência de 10).
+    passo = Math.max(passoDoModo, 10 ** Math.max(1, Math.floor(Math.log10(Math.max(1, max))) - 2));
     formValor.hidden = false;
     formValor.dataset.modo = modo;
     rotuloValor.textContent = rotulo;
@@ -672,7 +690,7 @@ export function configurarPoker({ socket, appState, showToast, pessoaDaCall = ()
           aviso.textContent = mesa ? 'Você precisa de pelo menos 10 coins pra sentar nesta mesa.' : 'Você precisa de pelo menos 10 coins. Dá pra abrir uma mesa só por diversão.';
           return;
         } else {
-          mostrarValor('sentar', 10, saldo, Math.min(saldo, 500), 'Levar pra mesa', [['100', 100], ['500', 500], ['1.000', 1000], ['Tudo', saldo]], 50);
+          mostrarValor('sentar', 10, saldo, Math.min(saldo, 500), 'Levar pra mesa', [...ATALHOS_FICHA, ['Tudo', saldo]], 50);
           principalComValor('Sentar com # coins', 'sentar');
           return;
         }
@@ -723,7 +741,7 @@ export function configurarPoker({ socket, appState, showToast, pessoaDaCall = ()
     const teto = mesa.fichas ? saldo : 1000;
     if (!naMao && teto > meu.pilha) {
       if (repondo || !meu.pilha) {
-        mostrarValor('repor', 5, teto - meu.pilha, Math.min(teto - meu.pilha, 500), 'Pôr na mesa', [['100', 100], ['500', 500], ['Tudo', teto - meu.pilha]], 50);
+        mostrarValor('repor', 5, teto - meu.pilha, Math.min(teto - meu.pilha, 500), 'Pôr na mesa', [...ATALHOS_FICHA, ['Tudo', teto - meu.pilha]], 50);
         principalComValor('Pôr # coins', 'repor');
         if (meu.pilha) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-secondary'; b.textContent = 'Cancelar'; b.onclick = () => { repondo = false; desenharPainel(); }; acoes.append(b); }
       } else {

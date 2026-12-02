@@ -86,11 +86,15 @@ app.whenReady().then(async () => {
   await until(a, '!document.querySelector(".cassino-sementes").hidden');
   await click(a, '.cassino-sementes [data-semente="milho"][data-modo="vazios"]');
   await until(a, '!document.querySelector(".faz-canteiro.vazio")');
+  // o fazendeiro colhe e replanta sozinho: 1 h = 12 pipocas por canteiro
+  await until(a, 'document.querySelectorAll(".cassino-encomendas [data-entregar]").length === 3');
   await click(a, '[data-pular="3600000"]');
-  await until(a, 'document.querySelectorAll(".faz-canteiro.pronto").length === 3');
+  await until(a, 'document.querySelector(".cassino-celeiro").textContent.includes("36 de 60") && !document.querySelector(".faz-canteiro.vazio")');
   await print(a, '3-roca-pronta');
-  await click(a, '[data-roca="colher"]');
-  await until(a, 'document.querySelector(".cassino-celeiro").textContent.includes("3 de 60")');
+  // encomenda: com 36 pipocas no celeiro, o primeiro pedido (de milho) dá pra entregar
+  await until(a, '!document.querySelector(".cassino-encomendas [data-entregar=\\"0\\"]").disabled');
+  await click(a, '.cassino-encomendas [data-entregar="0"]');
+  await until(a, 'document.querySelector(".cassino-encomendas li").textContent.includes("Novo pedido em")');
 
   // Loja: equipe e sementes.
   await click(a, '[data-cena-aba="cassino"]');
@@ -103,6 +107,7 @@ app.whenReady().then(async () => {
   await print(a, '4-amigos');
   await click(a, '[data-visitar="demo-gg"]');
   await until(a, '!document.querySelector(".cassino-visitando").hidden && document.querySelectorAll(".obj-poker").length === 2');
+  if (await js(a, '!document.querySelector(".cassino-encomendas").hidden')) throw Error('Encomendas aparecem na visita');
   const antesAjuda = await saldo();
   await click(a, '.cassino-ajudar');
   await until(a, 'document.querySelector(".cassino-ajudar").disabled');

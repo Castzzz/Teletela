@@ -46,7 +46,7 @@ export function montarPotes(jogadores) {
   return potes;
 }
 
-export function criarMesasPoker({ io, channels, fichas = new FichasStore(), novoBaralho = embaralhar, agora = Date.now, relogio = globalThis }) {
+export function criarMesasPoker({ io, channels, fichas = new FichasStore(), novoBaralho = embaralhar, agora = Date.now, relogio = globalThis, aoApostar = () => {} }) {
   const mesas = new Map();    // canal -> mesa
   const usuarios = new Map(); // socket.id -> { chave, nome }
 
@@ -66,6 +66,10 @@ export function criarMesasPoker({ io, channels, fichas = new FichasStore(), novo
   }
 
   function por(mesa, j, quanto) {
+    // A pilha só sai da carteira quando vai pro pote: se no meio da mão a pessoa gastou
+    // coins em outro jogo, só põe o que a carteira ainda tem (antes a carteira ia a zero e
+    // a aposta inteira valia no pote).
+    if (mesa.fichas) j.pilha = Math.min(j.pilha, saldo(j));
     const x = Math.max(0, Math.min(quanto, j.pilha));
     j.pilha -= x; j.naRua += x; j.total += x;
     if (mesa.fichas && x) fichas.mover(j.chave, -x);
@@ -113,6 +117,8 @@ export function criarMesasPoker({ io, channels, fichas = new FichasStore(), novo
     mesa.mao = randomUUID();
     mesa.passo++;
     mesa.numero++;
+    // fama do poker no Seu cassino: 1 mão pra cada um, só valendo coins
+    if (mesa.fichas) for (const j of jogam) aoApostar(j.chave, 'poker', 1);
     mesa.baralho = novoBaralho();
     const dealer = proximo(mesa, mesa.dealer ?? -1, podeJogar);
     mesa.dealer = dealer.lugar;

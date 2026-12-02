@@ -33,7 +33,7 @@ test('potes paralelos: quem largou paga, sobra sem cobertura volta', () => {
 // dealer, queima, flop, queima, turn, queima, river.
 const baralho = s => () => s.split(' ').reverse();
 
-function montar(cartas, fichas = new FichasStore()) {
+function montar(cartas, fichas = new FichasStore(), aoApostar) {
   const users = new Map(), sockets = new Map();
   const pendentes = [];
   const relogio = {
@@ -41,7 +41,7 @@ function montar(cartas, fichas = new FichasStore()) {
     clearTimeout(t) { const i = pendentes.indexOf(t); if (i >= 0) pendentes.splice(i, 1); }
   };
   const mesas = criarMesasPoker({ io: { sockets: { sockets } }, channels: new Map([['geral', { users }]]),
-    novoBaralho: Array.isArray(cartas) ? () => cartas.shift()() : cartas, fichas, relogio });
+    novoBaralho: Array.isArray(cartas) ? () => cartas.shift()() : cartas, fichas, relogio, aoApostar });
   function conectar(id, accountId = id) {
     const ouvintes = {};
     let estado;
@@ -197,6 +197,21 @@ test('quem sai no meio da mão larga, e o que pôs fica no pote', () => {
   assert.equal(ana.mesa, null);
 });
 
+test('gastou a carteira no meio da mão: só põe no pote o que ainda tem', () => {
+  const t = montar(baralho('K♣ A♠ 7♦ A♦ 2♣ A♥ 9♠ 3♣ 4♦ K♦ 5♥ 8♣'));
+  const ana = t.conectar('Ana'), bia = t.conectar('Bia');
+  ana.jogar('sentar', { valor: 1000 });
+  bia.jogar('sentar', { valor: 1000 });
+  ana.jogar('comecar');
+  // Ana (995 na carteira) gasta 900 em outro jogo com a mão rolando.
+  t.fichas.mover('Ana', -900);
+  ana.jogar('tudo');
+  assert.equal(t.fichas.resumo('Ana').saldo, 0);
+  const anaNaMesa = ana.mesa.lugares[0];
+  assert.equal(anaNaMesa.total, 100, 'o all-in vale os 95 que sobraram mais o small blind');
+  assert.ok(anaNaMesa.allin);
+});
+
 test('só diversão não mexe na carteira', () => {
   const t = montar(baralho('K♣ A♠ 7♦ A♦ 2♣ A♥ 9♠ 3♣ 4♦ K♦ 5♥ 8♣'));
   const ana = t.conectar('Ana'), bia = t.conectar('Bia');
@@ -293,4 +308,13 @@ test('visitante só senta no poker por diversão e pode assistir sem carteira', 
   t.conectar('Ana').jogar('sentar', { valor: 10 });
   assert.match(visita.jogar('sentar', { fichas: false }).erro, /conta/);
   assert.deepEqual(t.fichas.lista().map(c => c.nome), ['Ana']);
+});
+
+test('fama do poker: cada mão valendo coins conta 1 pra cada um', () => {
+  const avisos = [];
+  const t = montar(baralho('K♣ A♠ 7♦ A♦ 2♣ A♥ 9♠ 3♣ 4♦ K♦ 5♥ 8♣'), new FichasStore(), (...a) => avisos.push(a));
+  const ana = t.conectar('Ana'), bia = t.conectar('Bia');
+  ana.jogar('sentar', { valor: 500 }); bia.jogar('sentar', { valor: 300 });
+  ana.jogar('comecar');
+  assert.deepEqual(avisos.sort(), [['Ana', 'poker', 1], ['Bia', 'poker', 1]]);
 });

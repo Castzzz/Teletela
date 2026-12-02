@@ -11,9 +11,9 @@ const texto = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
 
 // Amigos de mentira, só no servidor de teste, pra dar pra visitar e ajudar sozinho.
 const DEMOS = {
-  'demo-ll': { nome: 'LL', dias: 24, maq: { caca: 10, roleta: 5, vinte: 3, poker: 1 }, niv: { salao: 4, cofre: 3, canteiros: 5, bar: 1, celeiro: 2, adubo: 1 }, func: { ll: true, neves: true }, culturas: ['milho', 'morango', 'laranja', 'cafe'], estoque: { laranja: 30, cafe: 40, morango: 8 }, ganho: 98000 },
-  'demo-neves': { nome: 'Neves', dias: 9, maq: { caca: 8, roleta: 2 }, niv: { salao: 1, cofre: 1, canteiros: 2, bar: 1, celeiro: 1 }, func: {}, culturas: ['milho', 'morango', 'laranja'], estoque: { morango: 12 }, ganho: 21000 },
-  'demo-gg': { nome: 'GG', dias: 41, maq: { caca: 10, roleta: 8, vinte: 4, poker: 2 }, niv: { salao: 5, cofre: 3, canteiros: 9, bar: 1, celeiro: 3, adubo: 3, irrigacao: 1 }, func: { ll: true, neves: true, gg: true }, culturas: ['milho', 'morango', 'laranja', 'cafe', 'uva', 'abacaxi'], estoque: { laranja: 200, cafe: 300, uva: 400, abacaxi: 300, morango: 90 }, ganho: 412000 },
+  'demo-ll': { nome: 'LL', dias: 24, maq: { caca: 10, roleta: 5, vinte: 3, poker: 1 }, niv: { salao: 4, cofre: 3, canteiros: 5, bar: 1, celeiro: 7, adubo: 1 }, func: { ll: true, neves: true }, culturas: ['milho', 'morango', 'laranja', 'cafe'], estoque: { laranja: 30, cafe: 40, morango: 8 }, ganho: 98000 },
+  'demo-neves': { nome: 'Neves', dias: 9, maq: { caca: 8, roleta: 2 }, niv: { salao: 1, cofre: 1, canteiros: 2, bar: 1, celeiro: 3 }, func: {}, culturas: ['milho', 'morango', 'laranja'], estoque: { morango: 12 }, ganho: 21000 },
+  'demo-gg': { nome: 'GG', dias: 41, maq: { caca: 10, roleta: 8, vinte: 4, poker: 2 }, niv: { salao: 5, cofre: 3, canteiros: 9, bar: 1, celeiro: 10, adubo: 3 }, func: { ll: true, neves: true, gg: true }, culturas: ['milho', 'morango', 'laranja', 'cafe', 'uva', 'abacaxi'], estoque: { laranja: 200, cafe: 300, uva: 400, abacaxi: 300, morango: 90 }, ganho: 412000 },
 };
 
 export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, aoMudarFichas = () => {} }) {
@@ -32,6 +32,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     const desde = agora();
     for (const j of jogadores.values()) if (!j.estado.inauguracao) j.estado.inauguracao = R.novaInauguracao(desde);
     for (const j of jogadores.values()) R.migrarSalao(j.estado);
+    // 5.1.6: celeiro de 10 níveis; a irrigação saiu e quem comprou recebe de volta.
+    for (const [chave, j] of jogadores) { const devolve = R.migrarFazenda(j.estado); if (devolve) { fichas.pegar(chave, j.nome); fichas.mover(chave, devolve); } }
     const t = dados.temporada;
     if (Number.isSafeInteger(t?.numero) && Number.isFinite(t.inicio) && Number.isFinite(t.fim)) temporada = t;
   }
@@ -61,6 +63,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         return { cultura: cult, plantado: t - (i / 10) * R.tempoCultura(e, cult) };
       });
       e.estoque = { ...c.estoque };
+      e.encomendas = []; R.garantirEncomendas(e, t); // do tamanho do celeiro do amigo
       e.ultimo = t; e.ganhoTemporada = c.ganho;
       delete e.fichas;
       jogadores.set(chave, { nome: c.nome, estado: e });
@@ -180,6 +183,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       const nome = user.name;
       const j = pegar(chave, nome);
       const t = agora();
+      // o dono passou por aqui: o fazendeiro volta a trabalhar por mais as horas do cofre
+      j.estado.visto = t;
       const rodar = fn => comFichas(chave, nome, j, fn);
       let r = { ok: true };
 
@@ -222,6 +227,12 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = porcoes || venda ? { ok: true, porcoes, venda } : { ok: false, erro: 'Nada pronto ainda.' };
           break;
         }
+        case 'entregar':
+          if (!inteiro(p.i)) return cb({ erro: 'Escolha o pedido.' });
+          r = rodar(e => R.acoes.entregar(e, p.i, t)); break;
+        case 'trocarEncomenda':
+          if (!inteiro(p.i)) return cb({ erro: 'Escolha o pedido.' });
+          r = rodar(e => R.acoes.trocarEncomenda(e, p.i, t)); break;
         case 'vender':
           if (!de(R.CULTURAS, p.cultura)) return cb({ erro: 'Escolha o que vender.' });
           r = rodar(e => R.acoes.vender(e, p.cultura)); break;
@@ -299,5 +310,15 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     });
   }
 
-  return { conectar, gravar, verificarTemporada, temporada: () => ({ ...temporada }), parar: () => clearInterval(relogio) };
+  // Fama das mesas: os jogos avisam o que a conta apostou (ou 1 mão de poker). Quem ainda
+  // não abriu o cassino ganha um na hora, pra fama não se perder.
+  function fama(chave, tipo, quanto) {
+    if (typeof chave !== 'string' || !chave || !Object.hasOwn(R.FAMA, tipo)) return;
+    const j = pegar(chave);
+    const nivel = R.registrarFama(j.estado, tipo, quanto, agora());
+    salvar();
+    if (nivel) for (const s of conectados.get(chave) || []) s.emit('cassino-fama', { tipo, nivel });
+  }
+
+  return { conectar, gravar, fama, verificarTemporada, temporada: () => ({ ...temporada }), parar: () => clearInterval(relogio) };
 }

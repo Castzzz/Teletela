@@ -7,3 +7,5 @@ Modificações: a folha de cartas foi recortada em arquivos separados (uma carta
 por arquivo, verso vermelho em verso.png). As fichas viraram pilhas de 1 a 10 de
 cada cor (public/fichas/<cor>-<n>.png): as de 1, 2, 4 e 8 são as do pacote, e as
 outras repetem ou cortam a faixa lateral da pilha de 8. O desenho não foi alterado.
+As cores amarela, rosa, laranja e branca (fichas de 1k, 5k, 10k e 100k) são a
+ficha vermelha com a paleta trocada (01/12/2026).

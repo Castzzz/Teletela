@@ -6,118 +6,57 @@ import { criarSons } from './sons-mesa.js';
 import { PAGA, NIVEIS, CORES, ESCALA, MOEDAS, MEDIDOR, MAX_BAUS, COMPRAS, precoCompra } from './comilanca-motor.js';
 
 const COR_HEX = { vermelho: '#e5322d', azul: '#2f7fe8', verde: '#22b45a', roxo: '#9a48e0' };
-// Nome de cada cor: as fotos e os nomes dos amigos entram depois (fora do git, como no cassino).
-const TURMA = { vermelho: 'Amigo 1', azul: 'Amigo 2', verde: 'Amigo 3', roxo: 'Amigo 4' };
+const COR_CLARA = { vermelho: '#ff9b8f', azul: '#8cc9ff', verde: '#86f0a6', roxo: '#d6a6ff' };
+// Identificação provisória até entrar a turma do cassino.
+const TURMA = { vermelho: 'Rubi', azul: 'Safira', verde: 'Esmeralda', roxo: 'Ametista' };
 const APOSTAS = [5, 10, 25, 50, 100];
-// Faixas de comemoração em múltiplos do que a jogada custou. Nas compras a régua é outra:
-// 1× é só devolver o preço, então a festa começa no dobro.
-const FAIXAS = [[10, 'Boa colheita'], [25, 'Colheitão'], [60, 'Safra recorde']];
-const FAIXAS_COMPRA = [[2, 'Boa colheita'], [5, 'Colheitão'], [20, 'Safra recorde']];
-// Ritmo (ms) de cada passo; o turbo multiplica por TURBO.
-const RITMO = { entrada: 560, comer: 300, avalanche: 780, destaque: 950, entreGiros: 800 };
-const TURBO = .38;
+// Faixas de vitória sempre em múltiplos da APOSTA (inclusive em compras/bônus: na aposta de 10,
+// 10× = 100 coins já dispara Big Win). Comemora a cada coleta grande de um pássaro na hora!
+const FAIXAS = [[10, 'Big Win'], [30, 'Super Win'], [80, 'COLHEITA!']];
+// Memes + músicas dos amigos pro painel de vitória (fora do git, em cassino-local/colheita/memes/).
+// Cada entrada: { img: 'cassino-local/colheita/memes/foto1.png', som: 'cassino-local/colheita/memes/som1.mp3' }
+const MEMES_VITORIA = [];
+// Arte de cada faixa (Big Win, Super Win, COLHEITA!), quando o dono mandar as imagens:
+// ex. ['cassino-local/colheita/vitoria/big-win.png', …]. Sem arte, vai o texto.
+const ARTE_FAIXA = [];
+// Ritmo (ms) cronometrado do Pirots 3 (no modo normal tem respiro e leitura; no Turbo multiplica por TURBO).
+const RITMO = { entrada: 820, comer: 330, entreAmigos: 440, avalanche: 920, destaque: 920, entreGiros: 950 };
+const TURBO = .35;
+// Escala pentatônica maior (Hz) pra cada pedra comida em combo soar musical e viciante.
+const PENTATONICA = [392, 440, 494, 587, 659, 784, 880, 988, 1175, 1319, 1568, 1760];
 const fmt = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const inteiro = v => Math.round(v).toLocaleString('pt-BR');
 
-// A cor identifica o coletor. A lapidação indica o nível nas quatro paletas.
-const JOIAS = {
-  vermelho: ['#ff8576', '#e0362e', '#9c1d18'],
-  azul: ['#7cb8ff', '#2f74e0', '#1b438f'],
-  verde: ['#6fdc8c', '#22a854', '#12683a'],
-  roxo: ['#c48af5', '#8c42d6', '#55208f'],
-};
-const CORTES = [
-  [[32, 8], [54, 32], [32, 56], [10, 32]],
-  [[18, 10], [46, 10], [57, 27], [32, 57], [7, 27]],
-  [[32, 4], [54, 18], [54, 46], [32, 60], [10, 46], [10, 18]],
-  [[18, 7], [46, 7], [57, 18], [57, 46], [46, 57], [18, 57], [7, 46], [7, 18]],
-  [[32, 3], [47, 17], [58, 35], [51, 50], [32, 60], [13, 50], [6, 35], [17, 17]],
-  [[4, 15], [20, 23], [32, 5], [44, 23], [60, 15], [54, 43], [32, 58], [10, 43]],
-  [[32, 2], [40, 18], [55, 9], [50, 27], [62, 32], [47, 41], [48, 55], [32, 49], [16, 55], [17, 41], [2, 32], [14, 27], [9, 9], [24, 18]],
+const BASE_ARTE = 'cassino-local/colheita';
+const NOMES_ESPECIAIS = [
+  'curinga', 'prisma', 'nivel', 'bomba', 'trevo', 'troca',
+  'cogumelo', 'pipoca', 'ponte', 'espantalho', 'bau', 'bau-aberto', 'briga',
 ];
-function misturar(a, b, t) {
-  const c = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const [x, y] = [c(a), c(b)];
-  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
-}
-const pts = l => l.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ');
+const NOMES_FX = [
+  'vermelho', 'azul', 'verde', 'roxo',
+  'explosao', 'fogo', 'magia', 'cogumelo', 'poeira', 'vento', 'brilho',
+];
+
 function simboloJoia(cor, nivel) {
-  const [claro, meio, escuro] = JOIAS[cor];
-  const corte = CORTES[nivel];
-  const mesa = corte.map(([x, y]) => [32 + (x - 32) * .55, 28 + (y - 32) * .52]);
-  const facetas = corte.map((a, i) => {
-    const b = corte[(i + 1) % corte.length];
-    // Normal da aresta contra a luz de cima à esquerda, em três tons.
-    const nx = (a[0] + b[0]) / 2 - 32, ny = (a[1] + b[1]) / 2 - 32, m = Math.hypot(nx, ny);
-    const d = (nx * -.6 + ny * -.8) / m;
-    const fill = d > .3 ? claro : d < -.3 ? escuro : meio;
-    return `<polygon points="${pts([a, b, mesa[(i + 1) % corte.length], mesa[i]])}" fill="${fill}"/>`;
-  }).join('');
-  return `<symbol id="cml-${cor}${nivel || ''}" viewBox="0 0 64 64">${facetas}`
-    + `<polygon points="${pts(mesa)}" fill="${misturar(meio, claro, .3)}"/>`
-    + `<polygon points="${pts(corte)}" fill="none" stroke="${escuro}" stroke-width="2.5" stroke-linejoin="round"/></symbol>`;
+  return `<symbol id="cml-${cor}${nivel || ''}" data-nivel="${nivel}" viewBox="0 0 64 64">`
+    + `<image href="${BASE_ARTE}/gemas/${cor}-${nivel}.png" width="64" height="64" style="image-rendering:pixelated"/>`
+    + `</symbol>`;
 }
-// Quadrantes do curinga nas cores da turma.
-const quarto = (k, r) => {
-  const a0 = (k * 90 - 90) * Math.PI / 180, a1 = a0 + Math.PI / 2;
-  return `M32 32L${(32 + r * Math.cos(a0)).toFixed(2)} ${(32 + r * Math.sin(a0)).toFixed(2)}A${r} ${r} 0 0 1 ${(32 + r * Math.cos(a1)).toFixed(2)} ${(32 + r * Math.sin(a1)).toFixed(2)}Z`;
-};
-// Folha em coração com a ponta no centro; o trevo gira ela quatro vezes.
-const folha = giro => `<path transform="rotate(${giro} 32 32)" d="M32 31C25 26 22 18 26 15c3-2 6 0 6 3 0-3 3-5 6-3 4 3 1 11-6 16z" fill="#3cbf62" stroke="#0b4020" stroke-width="1.5" stroke-linejoin="round"/>`;
-const ESPECIAIS = {
-  // Curinga: as quatro cores da turma num círculo, com uma estrela branca no meio.
-  curinga: '<symbol id="cml-curinga" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#f0bf4f" stroke="#8a5a16" stroke-width="2.5"/>'
-    + Object.values(JOIAS).map(([, meio], k) => `<path d="${quarto(k, 21)}" fill="${meio}"/>`).join('')
-    + '<path d="M32 15l4 13 13 4-13 4-4 13-4-13-13-4 13-4z" fill="#fff" stroke="#2a1236" stroke-width="1.5" stroke-linejoin="round"/></symbol>',
-  prisma: '<symbol id="cml-prisma" viewBox="0 0 64 64"><path d="m32 3 27 23-8 24-19 12-19-12-8-24z" fill="#241936" stroke="#f8dfa0" stroke-width="3"/>'
-    + ['#ff7163','#82c6ff','#67db95','#c887ff'].map((c, i) => `<path transform="rotate(${i * 90} 32 32)" d="m32 9 10 12-10 9-10-9z" fill="${c}"/>`).join('')
-    + '<path d="m32 20 9 12-9 12-9-12z" fill="#fff4ce"/></symbol>',
-  // Medalha: duas divisas pra cima, centradas no círculo (sobe o nível).
-  nivel: '<symbol id="cml-nivel" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#f0bf4f" stroke="#8a5a16" stroke-width="2.5"/><circle cx="32" cy="32" r="20" fill="#d99a2b"/>'
-    + '<path d="M21 31 32 20 43 31M21 43 32 32 43 43" fill="none" stroke="#6b4210" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>'
-    + '<path d="M21 31 32 20 43 31M21 43 32 32 43 43" fill="none" stroke="#fff6d8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>',
-  // Bomba: esfera de ferro com o pavio aceso (a faísca pisca pelo CSS).
-  bomba: '<symbol id="cml-bomba" viewBox="0 0 64 64"><circle cx="30" cy="36" r="21" fill="#2e313a" stroke="#0b0c10" stroke-width="2.5"/><circle cx="23" cy="29" r="5" fill="#4b4f5b"/>'
-    + '<rect x="36" y="12" width="12" height="9" rx="2" fill="#7d8596" stroke="#0b0c10" stroke-width="2" transform="rotate(40 42 16)"/><path d="M46 12c3-6 8-7 11-4" fill="none" stroke="#c99a5c" stroke-width="3" stroke-linecap="round"/>'
-    + '<g class="cml-faisca"><path d="M57 2l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffc83d"/></g></symbol>',
-  // Trevo: quatro folhas numa moeda.
-  trevo: '<symbol id="cml-trevo" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#f0bf4f" stroke="#8a5a16" stroke-width="2.5"/><circle cx="32" cy="32" r="21" fill="#173f27"/>'
-    + [0, 90, 180, 270].map(folha).join('') + '<circle cx="32" cy="32" r="2.5" fill="#0b4020"/></symbol>',
-  // Troca (só na legenda e na etiqueta): duas setas trocando de lugar.
-  troca: '<symbol id="cml-troca" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#f0bf4f" stroke="#8a5a16" stroke-width="2.5"/>'
-    + '<path d="M18 26h26m-7-7 7 7-7 7M46 38H20m7-7-7 7 7 7" fill="none" stroke="#3a1f00" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>',
-  // Cogumelo: chapéu vermelho de bolinhas (transforma o grupo de pedras na cor de quem pegou).
-  cogumelo: '<symbol id="cml-cogumelo" viewBox="0 0 64 64"><path d="M25 36h14l3 20H22z" fill="#f6ead2" stroke="#5a3a1c" stroke-width="2.5" stroke-linejoin="round"/>'
-    + '<path d="M6 36C6 18 18 8 32 8s26 10 26 28z" fill="#e0362e" stroke="#6b1410" stroke-width="2.5" stroke-linejoin="round"/>'
-    + '<circle cx="20" cy="24" r="4.5" fill="#fff4e0"/><circle cx="34" cy="17" r="3.5" fill="#fff4e0"/><circle cx="45" cy="27" r="5" fill="#fff4e0"/><circle cx="30" cy="30" r="2.5" fill="#fff4e0"/></symbol>',
-  // Pipoca: balde listrado (enche os vazios de pipoca, que a turma atravessa).
-  pipoca: '<symbol id="cml-pipoca" viewBox="0 0 64 64"><g fill="#fff6dc" stroke="#c9a24a" stroke-width="1.5"><circle cx="20" cy="20" r="8"/><circle cx="32" cy="14" r="9"/><circle cx="44" cy="20" r="8"/><circle cx="26" cy="24" r="7"/><circle cx="38" cy="25" r="7"/></g>'
-    + '<path d="M12 26h40l-6 32H18z" fill="#fff" stroke="#7a1d14" stroke-width="2.5" stroke-linejoin="round"/><path d="M21 26l2 32M32 26v32M43 26l-2 32" stroke="#e0362e" stroke-width="5"/></symbol>',
-  // Pipoca solta no vazio: a ponte que um amigo pode atravessar uma vez.
-  ponte: '<symbol id="cml-ponte" viewBox="0 0 64 64"><g fill="#fff6dc" stroke="#c9a24a" stroke-width="1.5"><circle cx="22" cy="30" r="7"/><circle cx="34" cy="26" r="8"/><circle cx="42" cy="36" r="7"/><circle cx="28" cy="40" r="6"/></g></symbol>',
-  // Espantalho: chapéu de palha e braços abertos (espanta a turma pra lugares novos).
-  espantalho: '<symbol id="cml-espantalho" viewBox="0 0 64 64"><path d="M32 30v30" stroke="#7a4f22" stroke-width="5" stroke-linecap="round"/><path d="M8 34h48" stroke="#7a4f22" stroke-width="5" stroke-linecap="round"/>'
-    + '<path d="M20 32h24l-3 16H23z" fill="#4f7fbf" stroke="#1d3558" stroke-width="2" stroke-linejoin="round"/><circle cx="32" cy="22" r="9" fill="#f0d39a" stroke="#6b4a1c" stroke-width="2"/>'
-    + '<path d="M14 16h36l-6-4H20z" fill="#e3b54d" stroke="#6b4a1c" stroke-width="2" stroke-linejoin="round"/><path d="M24 12c0-8 16-8 16 0" fill="#e3b54d" stroke="#6b4a1c" stroke-width="2"/>'
-    + '<path d="M28 21h1M35 21h1M29 26q3 2 6 0" stroke="#3a2410" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M6 31l3 4M58 31l-3 4" stroke="#e3b54d" stroke-width="3" stroke-linecap="round"/></symbol>',
-  // Baú do medidor (só no placar e na legenda).
-  bau: '<symbol id="cml-bau" viewBox="0 0 64 64"><path d="M8 28h48v26H8z" fill="#9a5a22" stroke="#3a1f0a" stroke-width="2.5"/><path d="M8 28c0-12 8-18 24-18s24 6 24 18z" fill="#b8702c" stroke="#3a1f0a" stroke-width="2.5"/>'
-    + '<path d="M8 28h48M20 10v44M44 10v44" stroke="#f0bf4f" stroke-width="3"/><rect x="27" y="30" width="10" height="10" rx="2" fill="#f0bf4f" stroke="#3a1f0a" stroke-width="2"/></symbol>',
-  // Briga (só na legenda): nuvem de poeira com estrelinhas.
-  briga: '<symbol id="cml-briga" viewBox="0 0 64 64"><path d="M14 44c-8 0-9-12-1-13 0-9 11-12 15-6 3-8 16-8 17 1 9-2 13 9 6 13 4 6-3 12-9 9-4 6-15 6-18 0-4 3-11 1-10-4z" fill="#e8dcc4" stroke="#6b5a3c" stroke-width="2.5" stroke-linejoin="round"/>'
-    + '<path d="M24 30l2 4 4 1-4 1-2 4-2-4-4-1 4-1zM42 34l1.5 3 3 1-3 1-1.5 3-1.5-3-3-1 3-1z" fill="#f0bf4f"/></symbol>',
-};
+function simboloEspecial(nome) {
+  return `<symbol id="cml-${nome}" viewBox="0 0 64 64">`
+    + `<image href="${BASE_ARTE}/especiais/${nome}.png" width="64" height="64" style="image-rendering:pixelated"/>`
+    + `</symbol>`;
+}
 function simboloMoeda([multiplicador]) {
   if (multiplicador === 'max') {
-    // Moeda do teto: paga o que falta pros 10.000× (a mais rara).
-    return `<symbol id="cml-moeda-max" viewBox="0 0 64 64"><circle cx="32" cy="33" r="27" fill="#5c1a6b" stroke="#2a0b30" stroke-width="2"/>
-    <circle cx="32" cy="30" r="25" fill="#e0362e" stroke="#ffe6a1" stroke-width="3"/><circle cx="32" cy="30" r="21" fill="none" stroke="#f4c765" stroke-width="2"/>
-    <text x="32" y="31" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="15" font-weight="900" fill="#fff6d8">MAX</text></symbol>`;
+    return `<symbol id="cml-moeda-max" viewBox="0 0 64 64">`
+      + `<image href="${BASE_ARTE}/especiais/moeda-max.png" width="64" height="64" style="image-rendering:pixelated"/>`
+      + `<text x="32" y="33" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="16" font-weight="900" fill="#fff6d8" stroke="#300a28" stroke-width="4" paint-order="stroke">MAX</text></symbol>`;
   }
-  const tamanho = multiplicador >= 100 ? 17 : multiplicador >= 10 ? 21 : 26;
-  return `<symbol id="cml-moeda-${multiplicador}" viewBox="0 0 64 64"><circle cx="32" cy="33" r="27" fill="#965514" stroke="#4b2a12" stroke-width="2"/>
-    <circle cx="32" cy="30" r="25" fill="#f4c765" stroke="#ffe6a1" stroke-width="3"/><circle cx="32" cy="30" r="21" fill="none" stroke="#a56826" stroke-width="2"/>
-    <text x="32" y="31" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="${tamanho}" font-weight="900" fill="#45280d">${multiplicador}×</text></symbol>`;
+  const tamanho = multiplicador >= 100 ? 17 : multiplicador >= 10 ? 20 : 24;
+  return `<symbol id="cml-moeda-${multiplicador}" viewBox="0 0 64 64">`
+    + `<image href="${BASE_ARTE}/especiais/moeda.png" width="64" height="64" style="image-rendering:pixelated"/>`
+    + `<text x="32" y="33" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="${tamanho}" font-weight="900" fill="#fff8de" stroke="#4a2204" stroke-width="5" paint-order="stroke">${multiplicador}×</text></symbol>`;
 }
 function instalarDesenhos() {
   if (document.querySelector('#cml-desenhos')) return;
@@ -125,16 +64,22 @@ function instalarDesenhos() {
   svg.id = 'cml-desenhos';
   svg.setAttribute('aria-hidden', 'true');
   svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
-  svg.innerHTML = '<defs>' + CORES.flatMap(cor => CORTES.map((_, nivel) => simboloJoia(cor, nivel))).join('') + Object.values(ESPECIAIS).join('') + MOEDAS.map(simboloMoeda).join('') + '</defs>';
+  svg.innerHTML = '<defs>'
+    + CORES.flatMap(cor => Array.from({ length: NIVEIS }, (_, nivel) => simboloJoia(cor, nivel))).join('')
+    + NOMES_ESPECIAIS.map(simboloEspecial).join('')
+    + MOEDAS.map(simboloMoeda).join('')
+    + '</defs>';
   document.body.prepend(svg);
+  // Pré-carrega os spritesheets de efeito pra não piscar na primeira animação.
+  for (const nome of NOMES_FX) { const img = new Image(); img.src = `${BASE_ARTE}/fx/${nome}.png`; }
 }
 const usar = (id, classe = '') => `<svg class="cml-svg ${classe}" viewBox="0 0 64 64" aria-hidden="true"><use href="#cml-${id}"/></svg>`;
 function desenho(s) {
   if (s.t === 'moeda') return usar('moeda-' + s.multiplicador);
   return usar(s.t === 'gema' ? s.cor : s.t);
 }
-// Sem foto: um bonequinho na cor do amigo.
-const rosto = cor => `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#1a0b22"/><circle cx="20" cy="16" r="8" fill="${COR_HEX[cor]}"/><path d="M5 40c2-10 8-14 15-14s13 4 15 14Z" fill="${COR_HEX[cor]}"/><circle cx="17" cy="15" r="1.4" fill="#1a0b22"/><circle cx="23" cy="15" r="1.4" fill="#1a0b22"/><path d="M17 19q3 2 6 0" stroke="#1a0b22" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`;
+// O mesmo retrato aparece na casa, no marcador de nível e no cartão do salão.
+const rosto = cor => `<img src="colheita/${cor}.png" alt="" draggable="false">`;
 
 export function configurarComilanca({ socket, appState, showToast }) {
   instalarDesenhos();
@@ -144,12 +89,12 @@ export function configurarComilanca({ socket, appState, showToast }) {
   const $ = s => jogo.querySelector(s);
   const grade = $('.comilanca-grade'), aviso = $('.comilanca-aviso'), caixa = $('.comilanca-caixa');
   const status = document.querySelector('.salao-cartao[data-jogo="comilanca"] .salao-status');
-  document.querySelector('.salao-arte-comilanca').innerHTML = usar('vermelho', 'arte-joia') + usar('curinga', 'arte-joia')
-    + `<span class="arte-amigo" style="--cor:${COR_HEX.roxo}">${rosto('roxo')}</span>` + usar('verde', 'arte-joia') + usar('azul', 'arte-joia');
+  document.querySelector('.salao-arte-comilanca').innerHTML = usar('vermelho2', 'arte-joia') + usar('curinga', 'arte-joia')
+    + `<span class="arte-amigo" style="--cor:${COR_HEX.roxo}">${rosto('roxo')}</span>` + usar('verde2', 'arte-joia') + usar('azul2', 'arte-joia');
 
   let aba = palco.dataset.jogo;
   let carteira = null, iAposta = 1, turbo = false, rodando = false, auto = 0, pular = null;
-  let fator = 1; // nas compras as pedras valem mais (escala de cada compra no motor)
+  let fator = 1; // a escala das pedras depende do modo de compra
   let armado = null; // { modo, timer }: primeiro toque numa compra (confirmação)
   let niveis = Object.fromEntries(CORES.map(c => [c, 0]));
   const historico = [];
@@ -187,12 +132,13 @@ export function configurarComilanca({ socket, appState, showToast }) {
     $('.comilanca-turma').innerHTML = CORES.map(cor => {
       const n = niveis[cor];
       return `<li data-cor="${cor}" style="--cor:${COR_HEX[cor]}"><span class="foto">${rosto(cor)}</span>`
-        + `<span class="dados"><b>${TURMA[cor]}</b><span class="pips" role="img" aria-label="Nível ${n + 1} de ${NIVEIS}">${PAGA[cor].map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`
+        + `<span class="dados"><span class="topo-nome"><b>${TURMA[cor]}</b>${usar(cor + (n || ''), 'gema-mini')}</span>`
+        + `<span class="pips" role="img" aria-label="Nível ${n + 1} de ${NIVEIS}">${PAGA[cor].map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`
         + `<small>${fmt(PAGA[cor][n] * ESCALA * aposta() * fator)} por pedra</small></span></li>`;
     }).join('');
   }
   $('.comilanca-legenda').innerHTML = [
-    [usar('vermelho') + usar('azul'), '<b>Pedras</b>: cada amigo segue as pedras da sua cor até o caminho acabar. O vermelho paga mais, depois roxo, verde e azul; quem paga mais anda primeiro.'],
+    [usar('vermelho2') + usar('azul2'), '<b>Pedras</b>: cada amigo segue as pedras da sua cor até o caminho acabar. O vermelho paga mais, depois roxo, verde e azul; quem paga mais anda primeiro.'],
     [usar('bau'), `<b>Medidor</b>: cada pedra recolhida enche a barra. A cada ${MEDIDOR}, ganha um baú (até ${MAX_BAUS}). Quando a turma trava, cada baú vira 3 pedras em especiais.`],
     [usar('moeda-5') + usar('moeda-max'), '<b>Moeda</b> paga o valor gravado vezes a aposta. A MAX paga o que falta pro teto de 10.000×.'],
     [usar('curinga'), '<b>Curinga</b>: qualquer um come, vale como pedra da cor dele.'],
@@ -202,9 +148,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
     [usar('pipoca'), '<b>Pipoca</b> enche os buracos de pipoca: cada amigo pode atravessar um buraco pra alcançar mais pedras.'],
     [usar('espantalho'), '<b>Espantalho</b>: quando a turma trava, ele espanta todo mundo pra lugares novos.'],
     [usar('bomba'), '<b>Bomba</b>: quando a turma trava, explode as pedras em volta e a grade cresce uma casa, até 8×8.'],
-    [usar('briga'), '<b>Briga</b>: três ou mais amigos grudados brigam. A poeira recolhe trevos, moedas, espantalhos e bombas e tira as pedras do caminho.'],
+    [usar('briga'), '<b>Briga</b>: quando amigos ficam grudados sem o que comer (sempre com 3+, às vezes em dupla), saem brigando pelo mapa, limpam as pedras do caminho e recolhem trevos, moedas, espantalhos e bombas.'],
     [usar('troca'), '<b>Troca</b>: se ninguém mais tem o que comer, dois amigos encostados trocam de lugar quando isso deixa um deles continuar.'],
-    [usar('trevo'), '<b>Trevo</b>: 3 no mesmo giro dão 5 giros grátis, que guardam a grade, os níveis e o medidor. No bônus, mais 3 trevos dão mais 5 giros.'],
+    [usar('trevo'), '<b>Trevo</b>: 3 no mesmo giro dão 5 giros grátis, que guardam a grade, os níveis e o medidor. Dentro do bônus, cada trevo dá +1 giro grátis.'],
   ].map(([s, t]) => `<li><span class="icones">${s}</span><span>${t}</span></li>`).join('');
 
   function desenharControles() {
@@ -229,42 +175,120 @@ export function configurarComilanca({ socket, appState, showToast }) {
     $('.comilanca-aviso-conta').textContent = comConta() ? '' : 'Entre na sua conta pra jogar valendo coins.';
   }
 
-  // ---------- A grade ----------
+  // ---------- A grade e efeitos pixel art 32×32 ----------
   const pecas = new Map(); // "x,y" -> elemento
   let amigosEl = [], lado = 6;
   const tempo = ms => (turbo ? ms * TURBO : ms);
   const espera = ms => new Promise(r => setTimeout(r, tempo(ms)));
   const posicionar = (el, x, y) => { el.style.setProperty('--x', x); el.style.setProperty('--y', y); };
-  // A gravação acompanha a pedra, inclusive na queda e nos giros grátis.
-  function gravarNivel(el, nivel) {
+  const mudarLado = n => { lado = n; grade.style.setProperty('--n', n); };
+  const centro = (x, y) => [((x + .5) / lado * 100) + '%', ((y + .5) / lado * 100) + '%'];
+
+  // Spritesheet 192×64 (6×2 = 12 quadros de 32×32). Usa setInterval pra não congelar em segundo plano.
+  function tocarFx(nome, x, y, { escala = 1.65, quadroMs = 38, destino = grade, pct = null, classe = 'cml-fx' } = {}) {
+    if (reduzido()) return;
+    const el = document.createElement('div');
+    el.className = classe;
+    el.setAttribute('aria-hidden', 'true');
+    el.style.backgroundImage = `url("${BASE_ARTE}/fx/${nome}.png")`;
+    if (escala != null) el.style.setProperty('--escala', escala);
+    const [l, t] = pct ?? centro(x, y);
+    el.style.left = l; el.style.top = t;
+    destino.append(el);
+    let quadro = 0;
+    const id = setInterval(() => {
+      quadro++;
+      if (quadro >= 12) { clearInterval(id); el.remove(); return; }
+      const col = quadro % 6, row = Math.floor(quadro / 6);
+      el.style.backgroundPosition = `${col * 20}% ${row * 100}%`;
+    }, Math.max(18, Math.round(tempo(quadroMs))));
+  }
+
+  function gravarNivel(el, nivel, animarTroca = false) {
     el.querySelector('use').setAttribute('href', '#cml-' + el.dataset.cor + (nivel || ''));
+    el.classList.toggle('nivel-alto', nivel >= 3);
     el.title = `Nível ${nivel + 1}`;
-    if (!nivel) return;
-    let marca = el.querySelector('.cml-gravacao');
-    if (!marca) {
-      marca = document.createElement('b');
-      marca.className = 'cml-gravacao';
-      el.append(marca);
+    if (animarTroca) {
+      animar(el, [{ scale: 1 }, { scale: 1.24, offset: .45 }, { scale: 1 }], { duration: tempo(280), easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
     }
-    marca.textContent = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][nivel];
   }
 
   function limparTrilha() {
-    grade.querySelectorAll('.cml-pegadas').forEach(el => el.remove());
     $('.comilanca-turma .na-vez')?.classList.remove('na-vez');
   }
 
-  function marcarPasso(ev, cor) {
-    const [x, y] = ev.de;
-    const marca = document.createElement('div');
-    marca.className = 'cml-pegadas';
-    marca.setAttribute('aria-hidden', 'true');
-    marca.style.setProperty('--cor', COR_HEX[cor]);
-    const angulo = Math.atan2(ev.para[1] - y, ev.para[0] - x);
-    marca.style.setProperty('--rumo', angulo + 'rad');
-    posicionar(marca, x, y);
-    grade.prepend(marca);
-    $(`.comilanca-turma [data-cor="${cor}"]`).classList.add('na-vez');
+  function marcarPasso(cor) {
+    $(`.comilanca-turma [data-cor="${cor}"]`)?.classList.add('na-vez');
+  }
+
+  // Balãozinho de quadrinho (⇄ na troca, ? / !#%?! antes da briga), igual ao Pirots 3.
+  function mostrarBalao(x, y, texto, ms = 360) {
+    if (reduzido()) return Promise.resolve();
+    const b = document.createElement('div');
+    b.className = 'cml-balao';
+    b.setAttribute('aria-hidden', 'true');
+    b.textContent = texto;
+    const [l, t] = centro(x, y);
+    b.style.left = l; b.style.top = t;
+    grade.append(b);
+    animar(b, [
+      { transform: 'translate(-50%, -100%) scale(.4)', opacity: 0 },
+      { transform: 'translate(-50%, -130%) scale(1.08)', opacity: 1, offset: .35 },
+      { transform: 'translate(-50%, -125%) scale(1)', opacity: 1 },
+    ], { duration: tempo(180), easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    return espera(ms).then(() => b.remove());
+  }
+
+  // Saída por gravidade das peças e pássaros antigos antes de cair a grade nova.
+  async function esvaziarGrade() {
+    if (!pecas.size && !amigosEl.length) return;
+    if (reduzido()) {
+      for (const el of pecas.values()) el.remove();
+      pecas.clear();
+      for (const el of amigosEl) el.remove();
+      amigosEl = [];
+      return;
+    }
+    const saindo = [...pecas.values()];
+    const amigosSaindo = [...amigosEl];
+    pecas.clear();
+    amigosEl = [];
+    for (const el of saindo) {
+      const gx = Number(el.style.getPropertyValue('--x')) || 0;
+      const gy = Number(el.style.getPropertyValue('--y')) || 0;
+      el.classList.add('saindo');
+      el.style.transitionDelay = Math.round(tempo(gx * 42 + (lado - gy) * 18)) + 'ms';
+      posicionar(el, gx, lado + 1.8);
+    }
+    for (const el of amigosSaindo) {
+      const gx = Number(el.style.getPropertyValue('--x')) || 0;
+      el.style.transitionDelay = Math.round(tempo(gx * 36)) + 'ms';
+      posicionar(el, gx, lado + 1.8);
+      el.style.opacity = '0';
+    }
+    // Espera as peças caírem + um respiro curto de grade vazia (igual ao vídeo do Pirots 3).
+    await espera(680);
+    for (const el of saindo) el.remove();
+    for (const el of amigosSaindo) el.remove();
+  }
+
+  // Raio colorido voando do pássaro até cada gema que vai subir de nível (Medalha / Prisma).
+  function voarRaioNivel(ox, oy, gx, gy, cor) {
+    if (reduzido()) return Promise.resolve();
+    const [x0, y0] = casaNoVeludo(ox, oy);
+    const [x1, y1] = casaNoVeludo(gx, gy);
+    const r = document.createElement('i');
+    r.className = 'cml-raio-nivel';
+    r.style.setProperty('--cor', cor);
+    veludo.append(r);
+    const mx = (x0 + x1) / 2 + (gy < oy ? -22 : 22);
+    const my = Math.min(y0, y1) - 26;
+    const a = r.animate([
+      { left: x0 + 'px', top: y0 + 'px', transform: 'scale(.7)', opacity: 1 },
+      { left: mx + 'px', top: my + 'px', transform: 'scale(1.2)', opacity: 1, offset: .5 },
+      { left: x1 + 'px', top: y1 + 'px', transform: 'scale(.65)', opacity: .95 },
+    ], { duration: tempo(460), easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    return new Promise(res => { a.onfinish = () => { r.remove(); res(); }; });
   }
   function criarPeca(s, x, y, deCima) {
     const el = document.createElement('div');
@@ -272,7 +296,6 @@ export function configurarComilanca({ socket, appState, showToast }) {
     el.innerHTML = desenho(s);
     if (s.t === 'moeda') el.title = s.multiplicador === 'max' ? 'Moeda MAX: paga o que falta pro teto' : `Moeda de ${s.multiplicador}× a aposta`;
     if (s.passos) {
-      // Medalha e prisma mostram quantos níveis sobem.
       const marca = document.createElement('b');
       marca.className = 'cml-passos'; marca.textContent = '+' + s.passos;
       el.append(marca);
@@ -302,7 +325,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         if (!s) continue;
         let el;
         if (novas && !novasSet.has(x + ',' + y) && k < velhas.length) { el = velhas[k++][1]; posicionar(el, x, y); }
-        else el = criarPeca(s, x, y, novas ? topo++ : -1 - (lado - y) - x * .3);
+        else el = criarPeca(s, x, y, novas ? topo++ - x * .26 : -1 - (lado - y) - x * .52);
         nova.set(x + ',' + y, el);
       }
       for (; k < velhas.length; k++) velhas[k][1].remove();
@@ -310,272 +333,687 @@ export function configurarComilanca({ socket, appState, showToast }) {
     pecas.clear();
     for (const [k, el] of nova) pecas.set(k, el);
   }
-  const mudarLado = n => { lado = n; grade.style.setProperty('--n', n); };
-  const centro = (x, y) => [((x + .5) / lado * 100) + '%', ((y + .5) / lado * 100) + '%'];
-  function voar(texto, x, y) {
+
+  function voar(texto, x, y, corTexto = null) {
     const v = document.createElement('div');
     v.className = 'comilanca-voa'; v.textContent = texto;
+    if (corTexto) v.style.setProperty('--cor-voa', corTexto);
     [v.style.left, v.style.top] = centro(x, y);
     grade.append(v);
-    const a = animar(v, [{ transform: 'translate(-50%, -50%) scale(.8)', opacity: 0 }, { transform: 'translate(-50%, -80%) scale(1.05)', opacity: 1, offset: .2 }, { transform: 'translate(-50%, -210%) scale(1)', opacity: 0 }], { duration: tempo(900), easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' });
-    setTimeout(() => v.remove(), a ? tempo(950) : 700);
+    const a = animar(v, [
+      { transform: 'translate(-50%, -40%) scale(.7)', opacity: 0 },
+      { transform: 'translate(-50%, -95%) scale(1.15)', opacity: 1, offset: .22 },
+      { transform: 'translate(-50%, -220%) scale(.98)', opacity: 0 },
+    ], { duration: tempo(920), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+    setTimeout(() => v.remove(), a ? tempo(960) : 700);
   }
-  // Faíscas da cor da pedra comida, pra cada mordida ter peso.
-  function faiscas(x, y, cor, n = 6) {
+  function faiscas(x, y, cor, n = 5) {
     if (reduzido()) return;
     const [l, t] = centro(x, y);
     for (let i = 0; i < n; i++) {
       const f = document.createElement('i');
       f.className = 'comilanca-faisca'; f.style.left = l; f.style.top = t; f.style.background = cor;
       grade.append(f);
-      const a = (i / n) * Math.PI * 2 + Math.random() * .6, d = 180 + Math.random() * 220;
+      const a = (i / n) * Math.PI * 2 + Math.random() * .6, d = 170 + Math.random() * 210;
       f.animate([{ transform: 'translate(-50%, -50%) rotate(45deg) scale(1)', opacity: 1 },
-        { transform: `translate(calc(-50% + ${Math.cos(a) * d}%), calc(-50% + ${Math.sin(a) * d}%)) rotate(45deg) scale(0)`, opacity: .2 }],
-      { duration: tempo(520), easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }).onfinish = () => f.remove();
+        { transform: `translate(calc(-50% + ${Math.cos(a) * d}%), calc(-50% + ${Math.sin(a) * d}%)) rotate(45deg) scale(0)`, opacity: .15 }],
+      { duration: tempo(480), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }).onfinish = () => f.remove();
     }
   }
   function mostrarAviso(forte, texto, ms) {
     aviso.querySelector('strong').textContent = forte;
     aviso.querySelector('span').textContent = texto;
     aviso.hidden = false;
-    animar(aviso.firstElementChild, [{ transform: 'scale(.85)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+    animar(aviso.firstElementChild, [{ transform: 'scale(.82)', opacity: 0 }, { transform: 'scale(1.04)', opacity: 1, offset: .65 }, { transform: 'scale(1)', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     return espera(ms).then(() => { aviso.hidden = true; });
   }
-  // Etiqueta curta em cima da grade (nível, curinga, grade maior).
-  function etiqueta(texto, cor = '#f0bf4f') {
+  function etiqueta(texto, cor = '#f5c34b') {
     const e = document.createElement('div');
     e.className = 'comilanca-etiqueta'; e.textContent = texto; e.style.setProperty('--cor', cor);
     caixa.append(e);
-    const dura = tempo(RITMO.destaque * 1.5);
-    animar(e, [{ transform: 'translate(-50%, 30%) scale(.9)', opacity: 0 }, { transform: 'translate(-50%, 0) scale(1)', opacity: 1, offset: .15 }, { transform: 'translate(-50%, 0) scale(1)', opacity: 1, offset: .8 }, { transform: 'translate(-50%, -40%) scale(.98)', opacity: 0 }], { duration: dura, easing: 'ease-out', fill: 'forwards' });
+    const dura = tempo(RITMO.destaque * 1.45);
+    animar(e, [
+      { transform: 'translate(-50%, 30%) scale(.88)', opacity: 0 },
+      { transform: 'translate(-50%, 0) scale(1.04)', opacity: 1, offset: .14 },
+      { transform: 'translate(-50%, 0) scale(1)', opacity: 1, offset: .8 },
+      { transform: 'translate(-50%, -40%) scale(.96)', opacity: 0 },
+    ], { duration: dura, easing: 'ease-out', fill: 'forwards' });
     setTimeout(() => e.remove(), dura);
   }
-  // Especial comido: escurece a grade, a peça cresce com um anel de luz e o jogo respira.
-  async function destacar(peca, x, y, cor) {
-    grade.classList.add('foco');
+  // Especial no fluxo (sem escurecer a tela nos comuns; pausa mais longa só nos fortes).
+  async function destacar(peca, x, y, cor, fxNome = 'magia', forte = false) {
+    if (forte) grade.classList.add('foco');
+    const dura = forte ? RITMO.destaque : 540;
     if (peca) {
       peca.classList.add('em-foco');
-      animar(peca, [{ scale: 1 }, { scale: 1.6, offset: .4 }, { scale: 1.45, opacity: 1, offset: .75 }, { scale: 1.9, opacity: 0 }], { duration: tempo(RITMO.destaque), easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' });
+      animar(peca, [{ scale: 1, opacity: 1 }, { scale: 1.42, opacity: 1, offset: .45 }, { scale: 1.65, opacity: 0 }], { duration: tempo(dura), easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' });
     }
+    tocarFx(fxNome, x, y, { escala: forte ? 2.15 : 1.55, quadroMs: forte ? 40 : 32 });
     const anel = document.createElement('i');
     anel.className = 'comilanca-anel'; anel.style.setProperty('--cor', cor);
     [anel.style.left, anel.style.top] = centro(x, y);
     grade.append(anel);
-    const a = animar(anel, [{ transform: 'translate(-50%, -50%) scale(.4)', opacity: 1 }, { transform: 'translate(-50%, -50%) scale(2.6)', opacity: 0 }], { duration: tempo(RITMO.destaque * .8), easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+    const a = animar(anel, [{ transform: 'translate(-50%, -50%) scale(.4)', opacity: 1 }, { transform: 'translate(-50%, -50%) scale(2.2)', opacity: 0 }], { duration: tempo(dura * .85), easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
     if (a) a.onfinish = () => anel.remove(); else anel.remove();
-    faiscas(x, y, cor, 10);
-    await espera(RITMO.destaque);
-    grade.classList.remove('foco');
+    await espera(dura);
+    if (forte) grade.classList.remove('foco');
     peca?.remove();
   }
 
-  // Troca o símbolo de uma casa (baú, cogumelo, pipoca) com um pulinho.
   function trocarPeca(x, y, simbolo) {
     const k = x + ',' + y;
     pecas.get(k)?.remove();
     const el = criarPeca(simbolo, x, y);
     pecas.set(k, el);
-    animar(el, [{ scale: .3, opacity: 0 }, { scale: 1.2, opacity: 1, offset: .6 }, { scale: 1 }], { duration: tempo(380), easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+    animar(el, [{ scale: .25, opacity: 0 }, { scale: 1.24, opacity: 1, offset: .58 }, { scale: 1 }], { duration: tempo(360), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
   }
   function tirarPeca(x, y) {
     const k = x + ',' + y, p = pecas.get(k);
     if (!p) return;
     pecas.delete(k);
-    const a = animar(p, [{ scale: 1, opacity: 1 }, { scale: .4, opacity: 0 }], { duration: tempo(260), easing: 'ease-in', fill: 'forwards' });
-    setTimeout(() => p.remove(), a ? tempo(270) : 0);
+    const a = animar(p, [{ scale: 1, opacity: 1 }, { scale: .35, opacity: 0 }], { duration: tempo(240), easing: 'ease-in', fill: 'forwards' });
+    setTimeout(() => p.remove(), a ? tempo(250) : 0);
   }
-  // A turma sai da grade e cai nas casas novas (onde cai, a pedra some).
-  async function realocar(posicoes) {
-    for (const el of amigosEl) animar(el, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: .5 }], { duration: tempo(220), fill: 'forwards' });
-    await espera(240);
-    posicoes.forEach(([x, y], i) => {
+  // A turma (ou só os participantes da briga) sai da grade e cai nas casas novas um por um.
+  async function realocar(posicoes, fxSaida = 'poeira', indices = null, jaSumidos = false) {
+    const alvos = indices ?? amigosEl.map((_, i) => i);
+    if (!jaSumidos) {
+      for (const i of alvos) {
+        const el = amigosEl[i];
+        const x = Number(el.style.getPropertyValue('--x')), y = Number(el.style.getPropertyValue('--y'));
+        tocarFx(fxSaida, x, y, { escala: 1.25, quadroMs: 32 });
+        animar(el, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: .5 }], { duration: tempo(260), fill: 'forwards' });
+      }
+      await espera(290);
+    }
+    alvos.forEach((i, ordem) => {
+      const [x, y] = posicoes[i];
       tirarPeca(x, y);
       const el = amigosEl[i];
+      el.getAnimations().forEach(a => a.cancel());
+      el.style.opacity = '';
       el.classList.add('sem-transicao'); posicionar(el, x, y); void el.offsetWidth; el.classList.remove('sem-transicao');
-      animar(el, [{ opacity: 0, transform: `translate(calc(${x} * 100%), calc(${y} * 100% - 60%))` }, { opacity: 1, transform: `translate(calc(${x} * 100%), calc(${y} * 100%))` }], { duration: tempo(360), delay: tempo(i * 60), easing: 'cubic-bezier(0.34, 1.3, 0.64, 1)', fill: 'backwards' });
+      animar(el, [
+        { opacity: 0, transform: `translate(calc(${x} * 100%), calc(${y} * 100% - 65%)) scale(.9, 1.1)` },
+        { opacity: 1, transform: `translate(calc(${x} * 100%), calc(${y} * 100%)) scale(1.06, .94)`, offset: .78 },
+        { opacity: 1, transform: `translate(calc(${x} * 100%), calc(${y} * 100%)) scale(1, 1)` },
+      ], { duration: tempo(420), delay: tempo(ordem * 115), easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' });
+      setTimeout(() => tocarFx('poeira', x, y, { escala: 1.15, quadroMs: 30 }), tempo(ordem * 115 + 290));
     });
-    await espera(420);
-    for (const el of amigosEl) el.getAnimations().forEach(a => a.cancel());
+    await espera(Math.max(460, 420 + (alvos.length - 1) * 115 + 90));
+    for (const i of alvos) amigosEl[i]?.getAnimations().forEach(a => a.cancel());
   }
-  // Barra do medidor e os baús esperando (null mantém o valor da barra).
+
+  // Barra do medidor e os 3 baús (abertos = número de baús abrindo agora).
   let medidorAtual = 0;
-  function mostrarMedidor(valor, baus) {
+  function mostrarMedidor(valor, baus, abertos = 0) {
     if (valor != null) medidorAtual = valor;
     const m = $('.comilanca-medidor');
     m.querySelector('i').style.width = (medidorAtual / MEDIDOR * 100) + '%';
-    m.querySelector('.comilanca-baus').innerHTML = Array.from({ length: MAX_BAUS }, (_, i) => usar('bau', i < baus ? 'cheio' : '')).join('');
+    m.querySelector('.comilanca-baus').innerHTML = Array.from({ length: MAX_BAUS }, (_, i) => {
+      if (i < abertos) return usar('bau-aberto', 'abrindo');
+      return usar('bau', i < baus ? 'cheio' : '');
+    }).join('');
     m.setAttribute('aria-label', `Medidor ${medidorAtual} de ${MEDIDOR}, ${baus} ${baus === 1 ? 'baú' : 'baús'}`);
   }
 
+  // Mostra os especiais armados na rodada (trevos 1/3..2/3, bombas e espantalhos esperando).
+  function mostrarArmados({ trevos = 0, bombas = 0, espantalhos = 0 } = {}) {
+    const el = $('.comilanca-armados');
+    const partes = [];
+    if (trevos > 0) partes.push(`<span class="cml-armado trevos ${trevos === 2 ? 'quase' : ''}">${usar('trevo')}${Math.min(trevos, 3)}/3</span>`);
+    if (bombas > 0) partes.push(`<span class="cml-armado bomba-armada">${usar('bomba')}${bombas > 1 ? '×' + bombas : ''}</span>`);
+    if (espantalhos > 0) partes.push(`<span class="cml-armado espantalho-armado">${usar('espantalho')}${espantalhos > 1 ? '×' + espantalhos : ''}</span>`);
+    el.innerHTML = partes.join('');
+    caixa.classList.toggle('suspense', trevos === 2);
+  }
+
+  // Coordenada relativa ao .comilanca-veludo pra voar entre a grade e o medidor no topo.
+  const veludo = $('.comilanca-veludo');
+  function pontoNoVeludo(el) {
+    const rv = veludo.getBoundingClientRect(), r = el.getBoundingClientRect();
+    return [r.left - rv.left + r.width / 2, r.top - rv.top + r.height / 2];
+  }
+  function casaNoVeludo(x, y) {
+    const rv = veludo.getBoundingClientRect(), rg = grade.getBoundingClientRect();
+    return [rg.left - rv.left + ((x + .5) / lado) * rg.width, rg.top - rv.top + ((y + .5) / lado) * rg.height];
+  }
+  // Bolinha luminosa que voa da pedra comida direto pro medidor no topo (juice do Pirots).
+  function voarProMedidor(x, y, cor) {
+    if (reduzido()) return;
+    const barra = $('.comilanca-barra');
+    const [x0, y0] = casaNoVeludo(x, y);
+    const rv = veludo.getBoundingClientRect(), rb = barra.getBoundingClientRect();
+    const pct = Math.min(1, medidorAtual / MEDIDOR);
+    const x1 = rb.left - rv.left + Math.max(8, pct * rb.width);
+    const y1 = rb.top - rv.top + rb.height / 2;
+    const orbe = document.createElement('i');
+    orbe.className = 'cml-orbe';
+    orbe.style.setProperty('--cor', cor);
+    veludo.append(orbe);
+    const mx = (x0 + x1) / 2 + (x0 < x1 ? -26 : 26), my = Math.min(y0, y1) - 18;
+    const a = orbe.animate([
+      { left: x0 + 'px', top: y0 + 'px', transform: 'scale(1.2)', opacity: 1 },
+      { left: mx + 'px', top: my + 'px', transform: 'scale(.95)', opacity: 1, offset: .5 },
+      { left: x1 + 'px', top: y1 + 'px', transform: 'scale(.4)', opacity: .4 },
+    ], { duration: tempo(340), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    a.onfinish = () => {
+      orbe.remove();
+      barra.classList.add('pulso');
+      setTimeout(() => barra.classList.remove('pulso'), 120);
+    };
+  }
+  // Projétil dourado voando do baú no topo até a casa que vai virar especial.
+  function voarDoBau(x, y) {
+    if (reduzido()) return Promise.resolve();
+    const iconeBau = $('.comilanca-baus .cml-svg.abrindo') || $('.comilanca-baus');
+    const [x0, y0] = pontoNoVeludo(iconeBau);
+    const [x1, y1] = casaNoVeludo(x, y);
+    const p = document.createElement('i');
+    p.className = 'cml-projetil-bau';
+    veludo.append(p);
+    const mx = (x0 + x1) / 2 + (x1 < x0 ? -24 : 24), my = (y0 + y1) / 2 - 22;
+    const dura = tempo(460);
+    const a = p.animate([
+      { left: x0 + 'px', top: y0 + 'px', transform: 'scale(.6)', opacity: 1 },
+      { left: mx + 'px', top: my + 'px', transform: 'scale(1.25)', opacity: 1, offset: .5 },
+      { left: x1 + 'px', top: y1 + 'px', transform: 'scale(.8)', opacity: 1 },
+    ], { duration: dura, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    return new Promise(res => { a.onfinish = () => { p.remove(); res(); }; });
+  }
+  // Som curto de pedras caindo em cascata por coluna.
+  function somQueda(colunas = lado) {
+    const notas = Array.from({ length: Math.min(colunas, 6) }, (_, i) => [170 + i * 24, i * .055]);
+    tocar.tom(notas, { onda: 'triangle', dura: .075, volume: .045 });
+  }
+
+  // Rola o valor do GANHO suavemente (estilo slot) sem travar o passo da rodada.
+  let ganhoExibido = 0, timerGanho = null;
+  function definirGanho(valor, instantaneo = false) {
+    clearInterval(timerGanho);
+    const placar = $('.comilanca-placar');
+    const campo = $('.comilanca-ganho');
+    placar.classList.toggle('ativo', valor > 0);
+    if (instantaneo || reduzido() || Math.abs(valor - ganhoExibido) < 0.05) {
+      ganhoExibido = valor;
+      campo.textContent = valor === Math.floor(valor) ? inteiro(valor) : fmt(valor);
+      return;
+    }
+    const de = ganhoExibido, inicio = performance.now(), dura = Math.max(90, tempo(180));
+    timerGanho = setInterval(() => {
+      const k = Math.min(1, (performance.now() - inicio) / dura);
+      const v = de + (valor - de) * (1 - (1 - k) ** 2);
+      campo.textContent = fmt(v);
+      if (k >= 1) { clearInterval(timerGanho); ganhoExibido = valor; campo.textContent = fmt(valor); }
+    }, 24);
+  }
+  function pulsarGanho(valor = null) {
+    const placar = $('.comilanca-placar');
+    if (valor != null) definirGanho(valor);
+    animar(placar, [{ transform: 'scale(1)' }, { transform: 'scale(1.09)', offset: .35 }, { transform: 'scale(1)' }], { duration: tempo(180), easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+  }
+
+  // Quanto o pássaro está pegando NESTA coleta (some quando ele para de coletar e zera pra próxima).
+  function mostrarGanhoAmigo(i, valor) {
+    const el = amigosEl[i];
+    if (!el) return;
+    let tag = el.querySelector('.cml-ganho-amigo');
+    if (!tag) { tag = document.createElement('span'); tag.className = 'cml-ganho-amigo'; el.append(tag); }
+    tag.textContent = fmt(valor);
+    tag.hidden = !valor;
+    if (valor) animar(tag, [{ scale: 1 }, { scale: 1.28, offset: .4 }, { scale: 1 }], { duration: tempo(210), easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+  }
+  function esconderGanhoAmigo(i) {
+    const tag = amigosEl[i]?.querySelector('.cml-ganho-amigo');
+    if (!tag) return;
+    tag.hidden = true;
+    tag.textContent = '';
+  }
+  function esconderTodosGanhosAmigos() {
+    for (let i = 0; i < amigosEl.length; i++) esconderGanhoAmigo(i);
+  }
+
+  // Estado da jogada em andamento: base pra Big/Super/COLHEITA! é sempre a aposta (nunca o preço do bônus).
+  let jogada = null; // { aposta, custo, compra }
+
   // ---------- Animar uma rodada do motor ----------
-  async function tocarRodada(r, acumulado) {
-    let trevos = 0, corrente = 0, total = 0, ultimoAmigo = null;
+  async function tocarRodada(r, acumulado, { emBonus = false, aoGanharGiro = null } = {}) {
+    let trevos = 0, bombasArmadas = 0, espantalhosArmados = 0, corrente = 0, total = 0;
+    let amigoColetando = null, ganhoPegada = 0;
+    let ultimaPos = [Math.floor(lado / 2), Math.floor(lado / 2)];
     limparTrilha();
+    mostrarArmados();
+
+    // Quando o pássaro termina a coleta atual: comemora se bateu 10×+ da aposta e some o número embaixo dele.
+    async function encerrarPegada() {
+      if (amigoColetando === null) return false;
+      const idx = amigoColetando, valorPegada = ganhoPegada;
+      amigoColetando = null;
+      ganhoPegada = 0;
+      let celebrou = false;
+      if (jogada && valorPegada / jogada.aposta >= FAIXAS[0][0]) {
+        celebrou = true;
+        await celebrar(valorPegada, jogada.aposta, { meio: true });
+      }
+      esconderGanhoAmigo(idx);
+      return celebrou;
+    }
+
     for (const ev of r.eventos) {
       if (ev.t === 'inicio') {
+        amigoColetando = null; ganhoPegada = 0;
+        await esvaziarGrade();
         mudarLado(ev.lado); niveis = { ...ev.niveis }; desenharTurma(); mostrarMedidor(ev.medidor, ev.baus);
-        for (const el of amigosEl) el.remove();
         desenharGrade(ev.grade);
+        somQueda(ev.lado);
         await espera(RITMO.entrada);
+        // Os 4 pássaros pousam um de cada vez (igual ao vídeo do Pirots 3!), e depois a mesa respira.
         amigosEl = ev.amigos.map((a, i) => {
-          const el = criarAmigo(a);
-          animar(el.firstElementChild, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 320, delay: tempo(i * 70), easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'backwards' });
+          const el = criarAmigo(a, i);
+          animar(el.querySelector('.rosto'), [
+            { transform: 'translateY(-75%) scale(.68)', opacity: 0 },
+            { transform: 'translateY(5%) scale(1.1, .9)', opacity: 1, offset: .76 },
+            { transform: 'translateY(0) scale(1)', opacity: 1 },
+          ], { duration: tempo(420), delay: tempo(i * 210), easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' });
+          setTimeout(() => {
+            tocarFx('poeira', a.x, a.y, { escala: 1.1, quadroMs: 28 });
+            tocar.tom([[330 + i * 55, 0]], { onda: 'triangle', dura: .07, volume: .035 });
+          }, tempo(i * 210 + 270));
           return el;
         });
-        tocar.tom([[523, 0], [659, .07], [784, .14]], { dura: .14, volume: .05 });
         if (ev.super && !acumulado) etiqueta('Super bônus: toda medalha sobe as 4 cores');
-        await espera(RITMO.entrada * .8);
+        await espera(r.eventos.length <= 2 ? 1220 : 1480);
       } else if (ev.t === 'voltar') {
-        posicionar(amigosEl[ev.amigo], ...ev.para);
-        await espera(RITMO.comer);
+        if (amigoColetando !== null && ev.amigo !== amigoColetando) await encerrarPegada();
+        andar(amigosEl[ev.amigo], ev, true);
+        await espera(RITMO.comer * .68);
       } else if (ev.t === 'comer') {
-        const el = amigosEl[ev.amigo], cor = COR_HEX[r.eventos[0].amigos[ev.amigo].cor];
-        if (ev.amigo !== ultimoAmigo) limparTrilha();
-        ultimoAmigo = ev.amigo;
-        marcarPasso(ev, r.eventos[0].amigos[ev.amigo].cor);
-        posicionar(el, ...ev.para);
+        const corNome = r.eventos[0].amigos[ev.amigo].cor;
+        const el = amigosEl[ev.amigo], cor = COR_HEX[corNome];
+        if (ev.amigo !== amigoColetando) {
+          // Pássaro anterior terminou a pegada dele: comemora se deu 10×+, esconde o número e dá pausa!
+          if (amigoColetando !== null) {
+            const celebrou = await encerrarPegada();
+            if (!celebrou) await espera(RITMO.entreAmigos);
+          }
+          limparTrilha();
+          corrente = 0;
+        }
+        amigoColetando = ev.amigo;
+        ultimaPos = ev.para;
+        marcarPasso(corNome);
+        andar(el, ev, false);
         el.classList.remove('comendo'); void el.offsetWidth; el.classList.add('comendo');
         const chave = ev.para.join(','), p = pecas.get(chave);
         pecas.delete(chave);
         corrente++;
         mostrarMedidor(ev.medidor, ev.baus);
+        if (ev.simbolo.t === 'gema' || ev.simbolo.t === 'curinga') voarProMedidor(...ev.para, cor);
         if (ev.valor) {
           total = ev.total;
-          voar('+' + fmt(ev.valor), ...ev.para);
-          $('.comilanca-ganho').textContent = fmt(acumulado + ev.total);
-          tocar.tom([[392 * 2 ** (Math.min(corrente, 24) / 12), 0]], { onda: 'sine', dura: .12, volume: .08 });
+          voar('+' + fmt(ev.valor), ...ev.para, ev.simbolo.t === 'moeda' ? '#fff0a8' : COR_CLARA[corNome]);
+          pulsarGanho(acumulado + ev.total);
+          ganhoPegada = Math.round((ganhoPegada + ev.valor) * 100) / 100;
+          mostrarGanhoAmigo(ev.amigo, ganhoPegada);
+          const freq = PENTATONICA[Math.min(corrente - 1, PENTATONICA.length - 1)];
+          tocar.tom([[freq, 0]], { onda: 'sine', dura: .14, volume: .08 });
         }
         if (ev.simbolo.t !== 'gema') {
-          tocar.tom([[523, 0], [784, .08], [1047, .16]], { onda: 'triangle', dura: .3, volume: .08 });
-          if (ev.simbolo.t === 'moeda') etiqueta(ev.simbolo.multiplicador === 'max' ? 'Moeda MAX!' : `Moeda ${ev.simbolo.multiplicador}×`, '#f4c765');
-          if (ev.simbolo.t === 'espantalho') etiqueta('Espantalho: quando travar, espanta a turma', cor);
-          if (ev.simbolo.t === 'bomba') etiqueta('Bomba: explode quando travar', cor);
-          if (ev.simbolo.t === 'cogumelo') etiqueta('Cogumelo!', cor);
-          if (ev.simbolo.t === 'pipoca') etiqueta('Pipoca!', cor);
-          if (ev.simbolo.t === 'trevo') etiqueta(`Trevos · ${++trevos}/3`, cor);
-          if (ev.simbolo.t === 'curinga') etiqueta('Curinga!', cor);
-          await destacar(p, ...ev.para, cor);
+          tocar.tom([[523, 0], [784, .08], [1047, .16]], { onda: 'triangle', dura: .28, volume: .075 });
+          let fxEsp = 'magia', forte = false;
+          if (ev.simbolo.t === 'moeda') {
+            forte = ev.simbolo.multiplicador === 'max' || ev.simbolo.multiplicador >= 25;
+            if (forte) etiqueta(ev.simbolo.multiplicador === 'max' ? 'Moeda MAX!' : `Moeda ${ev.simbolo.multiplicador}×`, '#f5c34b');
+            fxEsp = 'brilho';
+          }
+          if (ev.simbolo.t === 'espantalho') { espantalhosArmados++; mostrarArmados({ trevos, bombas: bombasArmadas, espantalhos: espantalhosArmados }); etiqueta('Espantalho armado!', cor); fxEsp = 'vento'; }
+          if (ev.simbolo.t === 'bomba') { bombasArmadas++; mostrarArmados({ trevos, bombas: bombasArmadas, espantalhos: espantalhosArmados }); etiqueta('Bomba armada!', '#ff8040'); fxEsp = 'explosao'; }
+          if (ev.simbolo.t === 'cogumelo') { etiqueta('Cogumelo!', cor); fxEsp = 'cogumelo'; }
+          if (ev.simbolo.t === 'pipoca') { etiqueta('Pipoca!', cor); fxEsp = 'brilho'; }
+          if (ev.simbolo.t === 'trevo') {
+            trevos++;
+            if (emBonus) {
+              etiqueta('+1 giro grátis!', '#6ee67c');
+              aoGanharGiro?.(1);
+              tocarFx('brilho', ...ev.para, { escala: 1.9, quadroMs: 34 });
+              tocar.tom([[587, 0], [784, .07], [1047, .14]], { onda: 'triangle', dura: .2, volume: .08 });
+            } else {
+              mostrarArmados({ trevos, bombas: bombasArmadas, espantalhos: espantalhosArmados });
+              forte = trevos >= 2;
+              etiqueta(trevos === 2 ? '2/3 Trevos · Falta 1!' : `Trevos · ${trevos}/3`, '#6ee67c');
+              if (trevos === 2) tocar.tom([[440, 0], [554, .1], [659, .2], [880, .3]], { onda: 'triangle', dura: .24, volume: .08 });
+            }
+            fxEsp = 'verde';
+          }
+          if (ev.simbolo.t === 'curinga') fxEsp = 'magia';
+          await destacar(p, ...ev.para, cor, fxEsp, forte);
           continue;
         }
         if (p) {
-          const a = animar(p, [{ scale: 1, opacity: 1 }, { scale: 1.35, opacity: 0 }], { duration: tempo(240), easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' });
-          setTimeout(() => p.remove(), a ? tempo(250) : 0);
+          const a = animar(p, [{ scale: 1, opacity: 1 }, { scale: .18, opacity: 0 }], { duration: tempo(210), easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' });
+          setTimeout(() => p.remove(), a ? tempo(220) : 0);
         }
-        faiscas(...ev.para, cor);
-        await espera(RITMO.comer);
+        tocarFx(corNome, ...ev.para, { escala: 0.84, quadroMs: 26 });
+        const passoMs = Math.max(225, RITMO.comer - Math.max(0, corrente - 3) * 14);
+        await espera(passoMs);
       } else if (ev.t === 'nivel' || ev.t === 'prisma') {
         const mudancas = ev.niveis ?? { [ev.cor]: ev.nivel };
         const subiram = Object.keys(mudancas).filter(cor => mudancas[cor] > niveis[cor]);
         Object.assign(niveis, mudancas);
         desenharTurma();
-        for (const pedra of pecas.values()) {
-          if (subiram.includes(pedra.dataset.cor)) gravarNivel(pedra, niveis[pedra.dataset.cor]);
-        }
-        for (const cor of subiram) {
-          const li = $(`.comilanca-turma li[data-cor="${cor}"]`);
-          li.classList.add('subiu');
-          setTimeout(() => li.classList.remove('subiu'), tempo(1200));
-        }
+        const [ox, oy] = ultimaPos;
+        tocarFx('magia', ox, oy, { escala: 2.0, quadroMs: 36 });
         if (ev.t === 'prisma') etiqueta(subiram.length ? `Turma toda +${ev.passos}!` : 'Turma no nível máximo!');
         else etiqueta(`${TURMA[ev.cor]} +${ev.passos} · nível ${ev.nivel + 1}`, COR_HEX[ev.cor]);
-        tocar.tom([[660, 0], [880, .08], [1175, .16], [1568, .26]], { onda: 'sine', dura: .22, volume: .07 });
-        await espera(RITMO.destaque * .6);
+        tocar.tom([[660, 0], [880, .08], [1175, .16], [1568, .26]], { onda: 'sine', dura: .25, volume: .08 });
+        // Pequena antecipação antes dos raios saírem voando até cada gema (igual ao vídeo 0:59!)
+        await espera(300);
+        const alvos = [...pecas.entries()].filter(([, pedra]) => subiram.includes(pedra.dataset.cor));
+        alvos.sort((a, b) => {
+          const [ax, ay] = a[0].split(',').map(Number), [bx, by] = b[0].split(',').map(Number);
+          return Math.hypot(ax - ox, ay - oy) - Math.hypot(bx - ox, by - oy);
+        });
+        alvos.forEach(([k, pedra], idx) => {
+          const [gx, gy] = k.split(',').map(Number);
+          const corAlvo = COR_HEX[pedra.dataset.cor];
+          setTimeout(() => {
+            if (!pedra.isConnected) return;
+            voarRaioNivel(ox, oy, gx, gy, corAlvo).then(() => {
+              if (!pedra.isConnected) return;
+              gravarNivel(pedra, niveis[pedra.dataset.cor], true);
+              tocarFx('brilho', gx, gy, { escala: 1.25, quadroMs: 28 });
+            });
+          }, tempo(idx * 65));
+        });
+        await espera(Math.min(1350, 560 + alvos.length * 65));
       } else if (ev.t === 'bau') {
         mostrarMedidor(0, ev.baus);
-        etiqueta(`Baú ${ev.baus}/${MAX_BAUS}!`, '#f0bf4f');
-        tocar('fichas', 0, .35);
-      } else if (ev.t === 'abrir' || ev.t === 'transformar') {
-        // Baú aberto ou cogumelo: as casas trocam de símbolo com um brilho.
+        const icone = $(`.comilanca-baus .cml-svg:nth-child(${ev.baus})`);
+        if (icone) animar(icone, [{ scale: 1 }, { scale: 1.45, offset: .45 }, { scale: 1.08 }], { duration: tempo(440), easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+        etiqueta(`Baú ${ev.baus}/${MAX_BAUS} pronto!`, '#f5c34b');
+        tocar.tom([[587, 0], [784, .08], [1175, .16]], { onda: 'triangle', dura: .22, volume: .08 });
+        await espera(340);
+      } else if (ev.t === 'abrir') {
+        // Baú abre no topo e dispara projéteis dourados um por um até cada casa da grade!
+        await encerrarPegada();
         limparTrilha();
-        if (ev.t === 'abrir') { mostrarMedidor(null, 0); etiqueta(ev.baus > 1 ? `${ev.baus} baús abertos!` : 'Baú aberto!', '#f0bf4f'); }
-        tocar.tom([[784, 0], [988, .06], [1319, .12]], { onda: 'triangle', dura: .2, volume: .07 });
-        for (const [x, y, simbolo] of ev.casas) { trocarPeca(x, y, simbolo); faiscas(x, y, simbolo.cor ? COR_HEX[simbolo.cor] : '#f0bf4f', 5); }
-        await espera(RITMO.destaque * .8);
+        mostrarMedidor(null, 0, ev.baus || 1);
+        etiqueta(ev.baus > 1 ? `${ev.baus} baús abertos!` : 'Baú aberto!', '#f5c34b');
+        tocar.tom([[523, 0], [659, .07], [784, .14], [1047, .22]], { onda: 'triangle', dura: .26, volume: .08 });
+        await espera(420);
+        for (const [idx, [x, y, simbolo]] of ev.casas.entries()) {
+          tocar.tom([[659 + idx * 90, 0]], { onda: 'sine', dura: .12, volume: .055 });
+          voarDoBau(x, y).then(() => {
+            trocarPeca(x, y, simbolo);
+            tocarFx('magia', x, y, { escala: 1.9, quadroMs: 36 });
+          });
+          await espera(300);
+        }
+        await espera(720);
+        mostrarMedidor(null, 0, 0);
+      } else if (ev.t === 'transformar') {
+        // Cogumelo: onda verde/mágica pintando casa por casa por distância com calma legível.
+        limparTrilha();
+        const [ox, oy] = ultimaPos;
+        tocarFx('cogumelo', ox, oy, { escala: 2.3, quadroMs: 42 });
+        await espera(280);
+        const ordenadas = [...ev.casas].sort((a, b) => Math.hypot(a[0] - ox, a[1] - oy) - Math.hypot(b[0] - ox, b[1] - oy));
+        ordenadas.forEach(([x, y, simbolo], idx) => {
+          setTimeout(() => {
+            trocarPeca(x, y, simbolo);
+            tocarFx(simbolo.cor || 'cogumelo', x, y, { escala: 1.45, quadroMs: 34 });
+            const f = PENTATONICA[Math.min(idx, PENTATONICA.length - 1)];
+            tocar.tom([[f, 0]], { onda: 'triangle', dura: .08, volume: .05 });
+          }, tempo(idx * 95));
+        });
+        await espera(720 + ordenadas.length * 90);
       } else if (ev.t === 'pipoca') {
-        for (const [x, y] of ev.casas) trocarPeca(x, y, { t: 'ponte' });
-        tocar.tom([[880, 0], [990, .04], [880, .08], [1046, .12]], { onda: 'square', dura: .05, volume: .03 });
-        await espera(RITMO.destaque * .6);
+        await espera(200);
+        ev.casas.forEach(([x, y], idx) => {
+          setTimeout(() => {
+            trocarPeca(x, y, { t: 'ponte' });
+            tocarFx('brilho', x, y, { escala: 1.2, quadroMs: 30 });
+            if (idx % 2 === 0) tocar.tom([[780 + (idx % 6) * 55, 0]], { onda: 'square', dura: .04, volume: .025 });
+          }, tempo(idx * 50));
+        });
+        await espera(580 + ev.casas.length * 46);
       } else if (ev.t === 'atravessar') {
-        // Pisa na pipoca (não paga): ela some e o amigo segue.
-        posicionar(amigosEl[ev.amigo], ...ev.para);
+        if (amigoColetando !== null && ev.amigo !== amigoColetando) await encerrarPegada();
+        andar(amigosEl[ev.amigo], ev, true);
         tirarPeca(ev.para[0], ev.para[1]);
-        await espera(RITMO.comer);
+        tocarFx('brilho', ...ev.para, { escala: 1.25, quadroMs: 30 });
+        tocar.tom([[660, 0], [880, .06]], { onda: 'sine', dura: .08, volume: .04 });
+        await espera(RITMO.comer * .88);
       } else if (ev.t === 'espantar') {
+        await encerrarPegada();
         limparTrilha();
-        etiqueta('Espantalho! A turma voou');
+        espantalhosArmados = Math.max(0, espantalhosArmados - 1);
+        mostrarArmados({ trevos, bombas: bombasArmadas, espantalhos: espantalhosArmados });
+        etiqueta('Espantalho! A turma voou', '#f5c34b');
         tocar.tom([[440, 0], [330, .08], [262, .16]], { onda: 'triangle', dura: .2, volume: .07 });
-        await realocar(ev.amigos);
+        await realocar(ev.amigos, 'vento');
       } else if (ev.t === 'explodir') {
+        await encerrarPegada();
         limparTrilha();
-        tocar('bater', 0, .55);
-        animar(caixa, [{ transform: 'translate(0, 0)' }, { transform: 'translate(-6px, 3px)' }, { transform: 'translate(5px, -4px)' }, { transform: 'translate(-3px, 2px)' }, { transform: 'translate(0, 0)' }], { duration: 380, easing: 'ease-out' });
-        grade.classList.add('clarao'); setTimeout(() => grade.classList.remove('clarao'), 260);
-        for (const [x, y] of ev.removidas) { faiscas(x, y, '#ff9a3d', 5); tirarPeca(x, y); }
-        if (ev.lado !== lado) { mudarLado(ev.lado); etiqueta(`Bomba! Grade ${ev.lado}×${ev.lado}`); } else etiqueta('Bomba!');
-        await espera(RITMO.destaque * .5);
-        await realocar(ev.amigos);
+        bombasArmadas = Math.max(0, bombasArmadas - 1);
+        mostrarArmados({ trevos, bombas: bombasArmadas, espantalhos: espantalhosArmados });
+        const [cx, cy] = ev.centro ?? ultimaPos;
+        // Antecipação: bomba aparece no ponto e pulsa 2× antes do BOOOM!
+        if (!reduzido()) {
+          const av = document.createElement('div');
+          av.className = 'cml-bomba-aviso';
+          [av.style.left, av.style.top] = centro(cx, cy);
+          av.innerHTML = usar('bomba');
+          grade.append(av);
+          tocar.tom([[520, 0], [680, .14]], { onda: 'square', dura: .08, volume: .04 });
+          animar(av, [
+            { transform: 'translate(-50%, -50%) scale(.75)' },
+            { transform: 'translate(-50%, -50%) scale(1.3)', offset: .45 },
+            { transform: 'translate(-50%, -50%) scale(1.05)', offset: .7 },
+            { transform: 'translate(-50%, -50%) scale(1.55)' },
+          ], { duration: tempo(360), easing: 'ease-in' });
+          await espera(360);
+          av.remove();
+        }
+        tocar('bater', 0, .6);
+        animar(caixa, [
+          { transform: 'translate(0, 0)' },
+          { transform: 'translate(-10px, 6px) rotate(-.8deg)' },
+          { transform: 'translate(9px, -7px) rotate(.8deg)' },
+          { transform: 'translate(-7px, 5px)' },
+          { transform: 'translate(5px, -4px)' },
+          { transform: 'translate(0, 0)' },
+        ], { duration: 450, easing: 'ease-out' });
+        grade.classList.add('clarao'); setTimeout(() => grade.classList.remove('clarao'), 240);
+        tocarFx('explosao', cx, cy, { escala: 3.3, quadroMs: 42 });
+        tocarFx('fogo', cx, cy, { escala: 2.5, quadroMs: 46 });
+        for (const [x, y] of ev.removidas) {
+          tocarFx('poeira', x, y, { escala: 1.45, quadroMs: 36 });
+          tirarPeca(x, y);
+        }
+        if (ev.lado !== lado) { mudarLado(ev.lado); etiqueta(`Bomba! Grade ${ev.lado}×${ev.lado}`, '#ff9442'); } else etiqueta('Bomba!', '#ff9442');
+        await espera(RITMO.destaque * .65);
+        await realocar(ev.amigos, 'poeira');
       } else if (ev.t === 'briga') {
-        // A poeira passa pela área: recolhe os especiais que contam e tira as pedras.
+        await encerrarPegada();
         limparTrilha();
+        const participantes = ev.participantes ?? amigosEl.map((_, i) => i);
+        const origem = ev.origem ?? participantes.map(i => [
+          Number(amigosEl[i]?.style.getPropertyValue('--x')) || 0,
+          Number(amigosEl[i]?.style.getPropertyValue('--y')) || 0,
+        ]);
+        const caminho = ev.caminho?.length ? ev.caminho : (ev.area?.length ? ev.area : origem);
+        const cxB = origem.reduce((s, [x]) => s + x, 0) / origem.length;
+        const cyB = origem.reduce((s, [, y]) => s + y, 0) / origem.length;
+        // Balões aparecem exatamente em cima dos pássaros grudados, nunca no meio das gemas!
+        tocar.tom([[440, 0]], { onda: 'triangle', dura: .1, volume: .05 });
+        await mostrarBalao(cxB, cyB, '?', 340);
+        tocar.tom([[330, 0], [294, .09]], { onda: 'triangle', dura: .11, volume: .055 });
+        await mostrarBalao(cxB, cyB, '!#%?!', 420);
         etiqueta('Briga!', '#e8dcc4');
-        tocar.tom([[220, 0], [196, .05], [247, .1], [196, .15]], { onda: 'square', dura: .06, volume: .04 });
-        const poeira = document.createElement('div');
-        poeira.className = 'comilanca-poeira';
-        const xs = ev.area.map(c => c[0]), ys = ev.area.map(c => c[1]);
-        const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
-        Object.assign(poeira.style, { left: x0 / lado * 100 + '%', top: y0 / lado * 100 + '%', width: (Math.max(...xs) - x0 + 1) / lado * 100 + '%', height: (Math.max(...ys) - y0 + 1) / lado * 100 + '%' });
-        grade.append(poeira);
-        const recolhidas = new Set(ev.coletados.map(c => c.para.join(',')));
-        for (const [x, y] of ev.area) {
-          const el = pecas.get(x + ',' + y);
-          if (el && (el.classList.contains('gema') || el.classList.contains('ponte') || recolhidas.has(x + ',' + y))) tirarPeca(x, y);
+        tocar.tom([[220, 0], [196, .06], [247, .12], [196, .18]], { onda: 'square', dura: .07, volume: .04 });
+        const [sx, sy] = caminho[0];
+        for (const i of participantes) {
+          const el = amigosEl[i];
+          if (!el) continue;
+          posicionar(el, sx, sy);
+          animar(el, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: .45 }], { duration: tempo(200), fill: 'forwards' });
         }
-        for (const c of ev.coletados) {
-          if (c.valor) voar('+' + fmt(c.valor), ...c.para);
-          if (c.simbolo.t === 'trevo') etiqueta(`Trevos · ${++trevos}/3`);
+        await espera(200);
+        const nuvem = document.createElement('div');
+        nuvem.className = 'cml-nuvem-briga';
+        nuvem.setAttribute('aria-hidden', 'true');
+        nuvem.innerHTML = `<span class="cml-nuvem-halo"></span>${usar('briga', 'cml-nuvem-icone')}`;
+        posicionar(nuvem, sx, sy);
+        grade.append(nuvem);
+        const coletadosPorPasso = new Map();
+        const coletadosRestantes = [];
+        for (const c of ev.coletados || []) {
+          if (c.passo != null) {
+            if (!coletadosPorPasso.has(c.passo)) coletadosPorPasso.set(c.passo, []);
+            coletadosPorPasso.get(c.passo).push(c);
+          } else coletadosRestantes.push(c);
         }
-        if (ev.coletados.length) { total = ev.total; $('.comilanca-ganho').textContent = fmt(acumulado + ev.total); }
-        await espera(RITMO.destaque);
-        poeira.remove();
-        await realocar(ev.amigos);
+        let ganhoBriga = 0;
+        const recolherNaBriga = c => {
+          tirarPeca(...c.para);
+          tocarFx('brilho', ...c.para, { escala: 1.65, quadroMs: 30 });
+          if (c.valor) {
+            ganhoBriga = Math.round((ganhoBriga + c.valor) * 100) / 100;
+            total = c.total;
+            voar('+' + fmt(c.valor), ...c.para, '#fff0a8');
+            pulsarGanho(acumulado + c.total);
+            tocar('fichas', 0, .4);
+          }
+          if (c.simbolo.t === 'trevo') {
+            trevos++;
+            if (emBonus) {
+              etiqueta('+1 giro grátis!', '#6ee67c');
+              aoGanharGiro?.(1);
+            } else {
+              mostrarArmados({ trevos, bombas: bombasArmadas, espantalhos: espantalhosArmados });
+              etiqueta(`Trevos · ${trevos}/3`, '#6ee67c');
+            }
+          }
+          if (c.simbolo.t === 'bomba') { bombasArmadas++; mostrarArmados({ trevos, bombas: bombasArmadas, espantalhos: espantalhosArmados }); etiqueta('Bomba armada!', '#ff8040'); }
+          if (c.simbolo.t === 'espantalho') { espantalhosArmados++; mostrarArmados({ trevos, bombas: bombasArmadas, espantalhos: espantalhosArmados }); etiqueta('Espantalho armado!', '#f5c34b'); }
+        };
+        for (let idx = 0; idx < caminho.length; idx++) {
+          const [px, py] = caminho[idx];
+          posicionar(nuvem, px, py);
+          tocarFx('poeira', px, py, { escala: 1.75, quadroMs: 28 });
+          if (idx % 2 === 0) tocar.tom([[190 + (idx % 3) * 35, 0]], { onda: 'square', dura: .055, volume: .035 });
+          const elPeca = pecas.get(`${px},${py}`);
+          if (elPeca && (elPeca.classList.contains('gema') || elPeca.classList.contains('ponte'))) tirarPeca(px, py);
+          for (const c of coletadosPorPasso.get(idx) || []) recolherNaBriga(c);
+          await espera(165);
+        }
+        for (const c of coletadosRestantes) recolherNaBriga(c);
+        if (ev.coletados?.length) { total = ev.total; pulsarGanho(acumulado + ev.total); }
+        const [fxEnd, fyEnd] = caminho.at(-1);
+        tocarFx('poeira', fxEnd, fyEnd, { escala: 2.2, quadroMs: 32 });
+        nuvem.remove();
+        await realocar(ev.amigos, 'poeira', participantes, true);
+        if (jogada && ganhoBriga / jogada.aposta >= FAIXAS[0][0]) {
+          await celebrar(ganhoBriga, jogada.aposta, { meio: true });
+        }
       } else if (ev.t === 'trocar') {
+        await encerrarPegada();
         limparTrilha();
-        // Os dois trocam devagar, por cima das pedras, e a comilança continua.
         const [i, j] = ev.amigos.map(k => amigosEl[k]);
-        for (const el of [i, j]) el.classList.add('trocando');
-        posicionar(i, ...ev.posicoes[0]); posicionar(j, ...ev.posicoes[1]);
-        etiqueta('Troca!');
-        tocar.tom([[587, 0], [440, .1], [587, .2]], { onda: 'triangle', dura: .16, volume: .07 });
-        await espera(RITMO.destaque * .8);
-        for (const el of [i, j]) el.classList.remove('trocando');
+        const [p0, p1] = ev.posicoes;
+        const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2;
+        tocar.tom([[587, 0], [440, .1], [659, .2]], { onda: 'triangle', dura: .15, volume: .065 });
+        await mostrarBalao(mx, my, '⇄', 480);
+        const pularArco = (el, de, para, arcoY) => {
+          el.classList.add('trocando', 'sem-transicao');
+          posicionar(el, ...para);
+          if (reduzido()) return;
+          const midX = (de[0] + para[0]) / 2, midY = (de[1] + para[1]) / 2 + arcoY;
+          animar(el, [
+            { transform: `translate(calc(${de[0]} * 100%), calc(${de[1]} * 100%)) scale(1)` },
+            { transform: `translate(calc(${midX} * 100%), calc(${midY} * 100%)) scale(1.14)`, offset: .5 },
+            { transform: `translate(calc(${para[0]} * 100%), calc(${para[1]} * 100%)) scale(1)` },
+          ], { duration: tempo(520), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+        };
+        pularArco(i, p1, p0, -0.46);
+        pularArco(j, p0, p1, 0.32);
+        tocarFx('brilho', ...p0, { escala: 1.25, quadroMs: 30 });
+        tocarFx('brilho', ...p1, { escala: 1.25, quadroMs: 30 });
+        await espera(760);
+        for (const el of [i, j]) el.classList.remove('trocando', 'sem-transicao');
       } else if (ev.t === 'avalanche') {
+        await encerrarPegada();
         limparTrilha();
         corrente = 0;
         desenharGrade(ev.grade, ev.novas);
-        tocar.tom([[196, 0], [175, .06]], { onda: 'sine', dura: .12, volume: .06 });
+        somQueda(ev.novas.length);
         await espera(RITMO.avalanche);
-      } else if (ev.t === 'fim' && ev.trevos >= 3) {
-        tocar.tom([[523, 0], [659, .1], [784, .2], [1047, .3], [1319, .42]], { dura: .32, volume: .08 });
-        await espera(1300);
-        await mostrarAviso(ev.giros + ' giros grátis', ev.trevos + ' trevos recolhidos', 1800);
+      } else if (ev.t === 'fim') {
+        await encerrarPegada();
+        if (!emBonus && ev.trevos >= 3) {
+          caixa.classList.remove('suspense');
+          tocar.tom([[523, 0], [659, .1], [784, .2], [1047, .3], [1319, .42]], { dura: .32, volume: .08 });
+          tocarFx('magia', lado / 2 - .5, lado / 2 - .5, { escala: 3.4, quadroMs: 44 });
+          setTimeout(() => tocarFx('brilho', lado * .25, lado * .3, { escala: 2.2, quadroMs: 40 }), tempo(160));
+          setTimeout(() => tocarFx('brilho', lado * .75, lado * .7, { escala: 2.2, quadroMs: 40 }), tempo(280));
+          await espera(1100);
+          total = ev.ganho;
+          $('.comilanca-ganho').textContent = fmt(acumulado + total);
+          await mostrarAviso(ev.giros + ' giros grátis', ev.trevos + ' trevos recolhidos', 1800);
+        }
       }
     }
+    await encerrarPegada();
+    esconderTodosGanhosAmigos();
     limparTrilha();
+    mostrarArmados();
     return total;
   }
 
-  // ---------- Big win / Mega win / Ultra win ----------
-  // O contador sobe e a faixa troca quando passa de cada marca; tocar ou espaço pula pro fim.
-  function celebrar(premio, custo, compra) {
-    const alcance = (compra ? FAIXAS_COMPRA : FAIXAS).filter(([m]) => premio / custo >= m);
+  // ---------- Big Win / Super Win / COLHEITA! ----------
+  // Sempre baseado na aposta (nunca no custo da compra do bônus). Dispara por coleta de pássaro!
+  function celebrar(premio, baseAposta, { de = 0, meio = false } = {}) {
+    const alcance = FAIXAS.filter(([m]) => premio / baseAposta >= m);
     if (!alcance.length) return Promise.resolve();
+    const valorTexto = v => (meio ? fmt(v) : inteiro(v));
+    const nomeFaixa = k => {
+      faixa.dataset.nivel = String(k);
+      if (ARTE_FAIXA[k]) {
+        const img = document.createElement('img');
+        img.src = ARTE_FAIXA[k]; img.alt = alcance[k][1]; img.className = 'comilanca-faixa-arte'; img.draggable = false;
+        faixa.replaceChildren(img);
+      } else faixa.textContent = alcance[k][1];
+    };
     const painel = $('.comilanca-vitoria'), faixa = $('.comilanca-faixa'), contador = $('.comilanca-contador');
-    const duracao = [0, 3000, 4800, 6800][alcance.length] * (turbo ? .5 : 1) * (auto > 0 ? .6 : 1);
+    const memeBox = $('.comilanca-vitoria-meme'), memeImg = memeBox?.querySelector('img');
+    const turmaFesta = $('.cml-vitoria-turma');
+    const duracao = (meio ? [0, 1750, 2900, 4100][alcance.length] : [0, 2900, 4600, 6500][alcance.length]) * (turbo ? .5 : 1) * (auto > 0 ? .6 : 1);
     painel.hidden = false;
     painel.dataset.faixa = '0';
-    faixa.textContent = alcance[0][1];
-    contador.textContent = '0';
-    animar(painel.lastElementChild, [{ transform: 'scale(.9)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+    nomeFaixa(0);
+    contador.textContent = valorTexto(de);
+    // Quando tiver memes dos amigos cadastrados, sorteia uma foto + música aleatória;
+    // senão mostra os 4 pássaros comemorando saltando (estilo Big Win do Pirots 3!).
+    let audioMeme = null;
+    if (MEMES_VITORIA.length && memeBox && memeImg) {
+      const m = MEMES_VITORIA[Math.floor(Math.random() * MEMES_VITORIA.length)];
+      if (m.img) { memeImg.src = m.img; memeBox.hidden = false; }
+      if (turmaFesta) turmaFesta.hidden = true;
+      if (m.som && !appState.isMuted && !appState.isDeafened) {
+        audioMeme = new Audio(m.som);
+        audioMeme.volume = 0.6;
+        audioMeme.play().catch(() => {});
+      }
+    } else {
+      if (memeBox) memeBox.hidden = true;
+      if (turmaFesta) {
+        turmaFesta.innerHTML = CORES.map(c => rosto(c)).join('');
+        turmaFesta.hidden = false;
+      }
+    }
+    animar(painel.lastElementChild, [{ transform: 'scale(.75)', opacity: 0 }, { transform: 'scale(1.06)', opacity: 1, offset: .65 }, { transform: 'scale(1)', opacity: 1 }], { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    tocarFx('magia', 0, 0, { destino: painel, pct: ['50%', '48%'], classe: 'cml-fx-vitoria', quadroMs: 40 });
     tocar('pote', 0, .6);
     return new Promise(resolve => {
       const inicio = performance.now();
@@ -583,32 +1021,51 @@ export function configurarComilanca({ socket, appState, showToast }) {
       const trocar = k => {
         mostrada = k;
         painel.dataset.faixa = String(k);
-        faixa.textContent = alcance[k][1];
-        animar(faixa, [{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
-        tocar.tom([[523, 0], [659, .08], [784, .16], [1047, .24]], { dura: .3, volume: .09 });
+        nomeFaixa(k);
+        animar(faixa, [{ transform: 'scale(1.85) rotate(-6deg)', opacity: 0 }, { transform: 'scale(.94) rotate(2deg)', opacity: 1, offset: .68 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+        animar(caixa, [
+          { transform: 'translate(0, 0)' },
+          { transform: `translate(${k === 2 ? -10 : -6}px, 5px)` },
+          { transform: `translate(${k === 2 ? 10 : 6}px, -5px)` },
+          { transform: 'translate(0, 0)' },
+        ], { duration: 360, easing: 'ease-out' });
+        tocarFx(k === 2 ? 'fogo' : 'explosao', 0, 0, { destino: painel, pct: ['50%', '48%'], classe: 'cml-fx-vitoria', quadroMs: 42 });
+        tocarFx('magia', 0, 0, { destino: painel, pct: ['30%', '40%'], classe: 'cml-fx-vitoria', quadroMs: 40 });
+        tocarFx('magia', 0, 0, { destino: painel, pct: ['70%', '56%'], classe: 'cml-fx-vitoria', quadroMs: 40 });
+        tocar.tom([[523, 0], [659, .08], [784, .16], [1047, .24], ...(k === 2 ? [[1319, .32], [1568, .4]] : [])], { dura: .32, volume: .09 });
       };
       const fim = () => {
         if (acabou) return;
         acabou = true;
-        clearInterval(passo); clearInterval(chuva);
-        contador.textContent = inteiro(premio);
+        clearInterval(passo); clearInterval(chuva); clearInterval(fogos);
+        contador.textContent = valorTexto(premio);
         if (mostrada < alcance.length - 1) trocar(alcance.length - 1);
         tocar.tom([[784, 0], [988, .1], [1175, .2], [1568, .32]], { dura: .5, volume: .09 });
         pular = null;
         setTimeout(() => {
+          if (audioMeme) { audioMeme.pause(); audioMeme.currentTime = 0; }
           const a = animar(painel, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
           setTimeout(() => { painel.hidden = true; resolve(); }, a ? 260 : 0);
-        }, tempo(1600));
+        }, tempo(meio ? 850 : 1500));
       };
-      const chuva = setInterval(() => moeda(painel), 110);
+      const chuva = setInterval(() => moeda(painel), 90);
+      const fogos = setInterval(() => {
+        const fx = mostrada === 2 ? (Math.random() < .4 ? 'fogo' : 'magia') : (Math.random() < .5 ? 'brilho' : 'magia');
+        tocarFx(fx, 0, 0, {
+          destino: painel,
+          pct: [`${14 + Math.random() * 72}%`, `${14 + Math.random() * 72}%`],
+          classe: 'cml-fx-vitoria',
+          quadroMs: 38,
+        });
+      }, 240);
       // setInterval e não requestAnimationFrame: em segundo plano o rAF para e o giro travaria.
       const passo = setInterval(() => {
         const t = Math.min(1, (performance.now() - inicio) / duracao);
-        const v = premio * (1 - (1 - t) ** 3);
-        contador.textContent = inteiro(v);
-        const k = alcance.findLastIndex(([m]) => v / custo >= m);
+        const v = de + (premio - de) * (1 - (1 - t) ** 3);
+        contador.textContent = valorTexto(v);
+        const k = alcance.findLastIndex(([m]) => v / baseAposta >= m);
         if (k > mostrada) trocar(k);
-        if (performance.now() - ultimoTique > 110) { ultimoTique = performance.now(); tocar.tom([[600 + 500 * t, 0]], { onda: 'square', dura: .04, volume: .025 }); }
+        if (performance.now() - ultimoTique > 105) { ultimoTique = performance.now(); tocar.tom([[600 + 560 * t, 0]], { onda: 'square', dura: .04, volume: .025 }); }
         if (t >= 1) fim();
       }, 40);
       pular = fim;
@@ -620,29 +1077,38 @@ export function configurarComilanca({ socket, appState, showToast }) {
     m.className = 'comilanca-moeda';
     m.style.left = (5 + Math.random() * 90) + '%';
     painel.append(m);
-    const giro = (Math.random() - .5) * 720, queda = 900 + Math.random() * 300;
+    const giro = (Math.random() - .5) * 720, queda = 950 + Math.random() * 320;
     m.animate([{ transform: 'translateY(0) rotate(0deg)', opacity: 1 }, { transform: `translateY(${queda * .85}%) rotate(${giro * .85}deg)`, opacity: 1, offset: .85 }, { transform: `translateY(${queda}%) rotate(${giro}deg)`, opacity: 0 }],
-      { duration: 1500 + Math.random() * 700, easing: 'cubic-bezier(.45, 0, .9, .55)' }).onfinish = () => m.remove();
+      { duration: 1450 + Math.random() * 700, easing: 'cubic-bezier(.45, 0, .9, .55)' }).onfinish = () => m.remove();
   }
   $('.comilanca-vitoria').addEventListener('click', () => pular?.());
 
-  function criarAmigo(a) {
+  function andar(el, ev, pulo = true) {
+    if (ev.de && ev.para[0] !== ev.de[0]) el.classList.toggle('para-esquerda', ev.para[0] < ev.de[0]);
+    if (pulo) {
+      el.classList.remove('pulando'); void el.offsetWidth; el.classList.add('pulando');
+    }
+    posicionar(el, ...ev.para);
+  }
+
+  function criarAmigo(a, idx = 0) {
     const el = document.createElement('div');
     el.className = 'comilanca-amigo';
     el.style.setProperty('--cor', COR_HEX[a.cor]);
-    el.innerHTML = `<div class="rosto">${rosto(a.cor)}</div>`;
+    el.innerHTML = `<span class="cml-sombra" aria-hidden="true"></span><div class="rosto" style="animation-delay:${(-idx * .55).toFixed(2)}s">${rosto(a.cor)}</div>`;
     posicionar(el, a.x, a.y);
     grade.append(el);
     return el;
   }
 
   function montarMesaInicial() {
+    mostrarMedidor(0, 0);
     // Composição fixa: entrar na atividade não sorteia nem reproduz eventos.
     const mesa = ['001230', '2A03B1', '3102M2', '13P103', '2C32D0', '031201'];
     const especiais = { P: { t: 'prisma' }, M: { t: 'moeda', multiplicador: 5 } };
     mesa.forEach((linha, y) => [...linha].forEach((casa, x) => {
       const i = 'ABCD'.indexOf(casa);
-      if (i >= 0) amigosEl[i] = criarAmigo({ x, y, cor: CORES[i] });
+      if (i >= 0) amigosEl[i] = criarAmigo({ x, y, cor: CORES[i] }, i);
       else {
         const simbolo = especiais[casa] ?? { t: 'gema', cor: CORES[Number(casa)] };
         pecas.set(x + ',' + y, criarPeca(simbolo, x, y));
@@ -666,26 +1132,41 @@ export function configurarComilanca({ socket, appState, showToast }) {
       rodando = false; desenharControles();
       return false;
     }
+    const ap = aposta();
+    const custoJogada = compra ? precoCompra(modo, ap) : ap;
+    jogada = { aposta: ap, custo: custoJogada, compra };
     // A aposta já saiu: mostra o saldo sem o prêmio enquanto a turma come.
     novaCarteira({ ...r.carteira, saldo: r.carteira.saldo - r.premio });
-    $('.comilanca-ganho').textContent = '0';
-    // Nas compras as pedras valem mais (ESCALAS no motor); o "por pedra" da turma acompanha.
+    definirGanho(0, true);
+    // O valor por pedra da turma acompanha a escala da compra.
     fator = r.jogada.fator || 1;
     desenharTurma();
     let total = await tocarRodada(r.jogada.base, 0);
     const giros = $('.comilanca-giros');
+    let totalGirosVisivel = r.jogada.base.giros || r.jogada.bonus.length;
     for (const [i, rodada] of r.jogada.bonus.entries()) {
-      giros.hidden = false; giros.textContent = `Giro grátis ${i + 1} de ${r.jogada.bonus.length}`;
+      giros.hidden = false;
+      giros.textContent = `Giro grátis ${i + 1} de ${totalGirosVisivel}`;
       await espera(RITMO.entreGiros);
-      total += await tocarRodada(rodada, total);
+      total += await tocarRodada(rodada, total, {
+        emBonus: true,
+        aoGanharGiro: qtd => {
+          totalGirosVisivel = Math.min(r.jogada.bonus.length, totalGirosVisivel + qtd);
+          giros.textContent = `Giro grátis ${i + 1} de ${totalGirosVisivel}`;
+          animar(giros, [{ scale: 1 }, { scale: 1.22, offset: .45 }, { scale: 1 }], { duration: tempo(320), easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+        },
+      });
     }
     giros.hidden = true;
-    $('.comilanca-ganho').textContent = inteiro(r.premio);
-    const custo = compra ? precoCompra(modo, aposta()) : aposta();
-    if (r.premio / custo >= (compra ? FAIXAS_COMPRA : FAIXAS)[0][0]) await celebrar(r.premio, custo, compra);
-    else if (r.premio >= custo) {
+    definirGanho(r.premio, true);
+    const custo = custoJogada;
+    jogada = null;
+    if (r.jogada.bonus.length > 0) {
+      if (r.premio >= custo) { tocar('fichas', 0, .4); pulsarGanho(); }
+      await mostrarAviso(inteiro(r.premio) + ' coins', `Fim do bônus · ${r.jogada.bonus.length} giros grátis`, 1800);
+    } else if (r.premio >= custo) {
       tocar('fichas', 0, .4);
-      animar($('.comilanca-placar'), [{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+      pulsarGanho();
     }
     novaCarteira(r.carteira);
     historico.unshift({ premio: r.premio, custo });
@@ -774,4 +1255,6 @@ export function configurarComilanca({ socket, appState, showToast }) {
   });
 
   desenharTurma(); desenharControles();
+  const turmaVitoria = $('.cml-vitoria-turma');
+  if (turmaVitoria) turmaVitoria.innerHTML = CORES.map(c => rosto(c)).join('');
 }

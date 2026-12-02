@@ -4,7 +4,7 @@ import { criarMesasRoleta, multiplicador, alvoValido, RODA, TEMPO_APOSTAS, TEMPO
 import { FichasStore } from '../server/jogos/fichas-store.js';
 
 // Relógio de mentira: os timers só rodam quando o teste manda o tempo andar.
-function montar(numero = 17) {
+function montar(numero = 17, aoApostar) {
   let agora = 1e12;
   const timers = new Set();
   const relogio = {
@@ -18,7 +18,7 @@ function montar(numero = 17) {
   const users = new Map(), sockets = new Map();
   const fichas = new FichasStore();
   const sorteio = { numero };
-  const mesas = criarMesasRoleta({ channels: new Map([['geral', { users }]]), io: { sockets: { sockets } }, fichas, relogio, agora: () => agora, sortear: () => sorteio.numero });
+  const mesas = criarMesasRoleta({ channels: new Map([['geral', { users }]]), io: { sockets: { sockets } }, fichas, relogio, agora: () => agora, sortear: () => sorteio.numero, aoApostar });
   function conectar(id, accountId = id) {
     const ouvintes = {};
     let estado;
@@ -120,4 +120,16 @@ test('visitante assiste, mas não aposta; saldo não deixa passar', () => {
   for (let i = 0; i < 10; i++) ana.jogar('apostar', { alvo: 'n1', valor: 100 });
   assert.equal(ana.saldo, 0);
   assert.ok(ana.jogar('apostar', { alvo: 'n1', valor: 5 }).erro, 'sem saldo');
+});
+
+test('fama da roleta: avisa o que ficou na mesa na hora do giro', () => {
+  const avisos = [];
+  const { conectar, passar } = montar(17, (...a) => avisos.push(a));
+  const ana = conectar('Ana');
+  ana.jogar('apostar', { alvo: 'n17', valor: 10 });
+  ana.jogar('apostar', { alvo: 'preto', valor: 5 });
+  ana.jogar('desfazer');
+  assert.deepEqual(avisos, [], 'só conta no giro');
+  passar(TEMPO_APOSTAS);
+  assert.deepEqual(avisos, [['Ana', 'roleta', 10]]);
 });

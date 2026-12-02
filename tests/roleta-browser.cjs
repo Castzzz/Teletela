@@ -94,7 +94,7 @@ app.whenReady().then(async () => {
   const topo = (((angulo + RODA.indexOf(n) * 360 / 37) % 360) + 360) % 360;
   if (Math.min(topo, 360 - topo) > .5) throw Error(`A roda parou fora do número ${n} (${topo}°)`);
 
-  // Salão com 5 cartões em várias telas: nada se sobrepõe, todos do mesmo tamanho, a fileira
+  // Salão com 6 cartões (7 com a Colheita ligada) em várias telas: nada se sobrepõe, todos do mesmo tamanho, a fileira
   // de baixo centralizada e, de 1600x900 pra cima, sem rolar (em 1366x768 rola um pouco).
   for (const [w, h] of [[1920, 1080], [1745, 980], [1600, 900], [1366, 768], [1100, 800]]) {
     const t = await open('Tela' + w, w, h);
@@ -111,7 +111,7 @@ app.whenReady().then(async () => {
       const mi = document.querySelector("#salao-jogos .salao-miolo"); const quem = []; for (let e = document.querySelector("#salao-jogos"); e; e = e.parentElement) if (/(auto|scroll)/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1) quem.push((e.id || e.className) + ":" + e.scrollHeight + "/" + e.clientHeight); return { sobre, larg, centro, rola, n: cs.length, mi: Math.round(mi.getBoundingClientRect().width), miw: getComputedStyle(mi).width, quem, vh: innerHeight };
     })()`);
     await print(t, '5-salao-' + w);
-    if (m.n !== 5 || m.sobre || m.larg > 2 || m.centro > 2 || (w >= 1600 && m.rola > 1)) throw Error('Salão torto em ' + w + 'x' + h + ': ' + JSON.stringify(m));
+    if (m.n < 6 || m.sobre || m.larg > 2 || m.centro > 2 || (w >= 1600 && m.rola > 1)) throw Error('Salão torto em ' + w + 'x' + h + ': ' + JSON.stringify(m));
     t.destroy();
   }
 

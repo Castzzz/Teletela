@@ -1,7 +1,7 @@
 // Mesa de 21 no palco da call. O servidor manda a mesa inteira a cada mudança;
 // aqui a gente compara com a anterior pra saber o que animar e qual som tocar.
 import { criarSons, somLigado, ligarSom, somDeCarta, somDeFicha } from './sons-mesa.js';
-import { soma, numero, decompor, semMovimento, cartaVisual, pilha, voarFichas as voarPecas, rosto as rostoPeca, COR_FICHA, cairFicha, virarRetro, brilhar, embaralharMonte } from './mesa-pecas.js';
+import { numero, decompor, totalPilha, porFicha, tirarFicha, semMovimento, cartaVisual, pilha, voarFichas as voarPecas, rosto as rostoPeca, COR_FICHA, cairFicha, virarRetro, brilhar, embaralharMonte } from './mesa-pecas.js';
 const MENOR_FICHA = 5;
 
 export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = () => null) {
@@ -24,6 +24,9 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
   const painelRanking = document.querySelector('#ranking-21');
   const botaoRanking = document.querySelector('#ranking-21-botao');
   const botaoSom = document.querySelector('#som-21');
+  const abas = document.querySelector('#abas-21');
+  // Mesa aberta nas abas (0 = tela de abrir uma nova; null = o servidor escolhe) e o resumo das mesas da call.
+  let numeroMesa = null, listaMesas = [];
   let canal, mesa, anterior, ocupado, restaurarChat, consulta = 0, revelacao, resultadoVisto, carteira, limpando, embaralhado;
   // A pilha que você está montando. Zera quando a mesa é limpa: cada rodada se monta de novo.
   let montando = [];
@@ -72,6 +75,34 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     return el;
   }
 
+  // Abas das mesas da call: alguém parado numa mesa não trava quem quer jogar.
+  function desenharAbas() {
+    abas.replaceChildren();
+    abas.hidden = !canal || !listaMesas.length;
+    if (abas.hidden) return;
+    const aba = (n, texto, detalhe, voce) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'aba-21';
+      el.dataset.mesa = n;
+      if (voce) el.dataset.voce = '1';
+      el.setAttribute('aria-pressed', String(n === (numeroMesa ?? 0)));
+      el.textContent = texto;
+      if (detalhe) { const d = document.createElement('small'); d.textContent = detalhe; el.append(d); }
+      abas.append(el);
+    };
+    for (const m of listaMesas) aba(m.numero, 'Mesa ' + m.numero, (m.modo === 'banca' ? 'banca' : 'amigos') + ' · ' + (m.voce ? 'você' : m.pessoas + '/8'), m.voce);
+    if (listaMesas.length < 4) aba(0, '+ Nova mesa');
+  }
+  abas.addEventListener('click', ev => {
+    const el = ev.target.closest('[data-mesa]');
+    if (!el || ocupado || Number(el.dataset.mesa) === numeroMesa) return;
+    numeroMesa = Number(el.dataset.mesa);
+    montando = [];
+    tocar(ficha(), 0, .3);
+    enviar('ver');
+  });
+
   // O círculo de aposta impresso no feltro, na frente de cada lugar.
   function encher(roda, valor, ordem) {
     roda.replaceChildren();
@@ -87,10 +118,17 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
 
   const ESTADOS = { Ganhou: 'ganhou', 'Ganhou por desistência': 'ganhou', Perdeu: 'perdeu', Estourou: 'estourou', Empatou: 'empatou' };
 
+  // Mão da vez (a segunda, depois de terminar a primeira) e se dá pra dividir: par do
+  // mesmo valor (K e Q contam), uma vez só, contra a banca e com coins pra outra aposta.
+  const maoDaVez = eu => (eu.naSegunda ? { ...eu.segunda } : { cartas: eu.cartas, aposta: eu.maoAposta ?? eu.aposta });
+  const valorCarta = c => c?.startsWith('A') ? 11 : /^[JQK]/.test(c || '') ? 10 : parseInt(c, 10);
+  const podeDividir = eu => mesa.modo === 'banca' && !eu.segunda && eu.cartas.length === 2
+    && valorCarta(eu.cartas[0]) === valorCarta(eu.cartas[1]) && (!mesa.fichas || eu.saldo >= eu.maoAposta);
+
   // ---------- Assentos ----------
   // angulo: onde a pessoa senta na borda (90° é embaixo, no meio).
   // agenda: quando cada carta nova sai do monte (ms), por assento e índice.
-  function assento({ id, nome, cartas, pontos, lugar, estado, linha, aposta, ordem, ganhoRodada, angulo }, agenda, onde = maos) {
+  function assento({ id, nome, cartas, pontos, segunda, ativa, lugar, estado, linha, aposta, ordem, ganhoRodada, angulo }, agenda, onde = maos) {
     const bloco = document.createElement('section');
     bloco.className = 'lugar-21 ' + lugar;
     if (id) bloco.dataset.id = id;
@@ -110,15 +148,19 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
       encher(roda, aposta, ordem);
       jogo.append(roda);
     }
+    const novas = [];
+    // Uma fileira de cartas com o total; quem dividiu tem duas (a segunda com a chave ":s").
+    const fileira = (cartas, pontos, chave) => {
     const leque = document.createElement('div');
     leque.className = 'leque-21';
-    const novas = [];
+    const novasAqui = [];
     for (const [i, valor] of cartas.entries()) {
       const el = cartaVisual(valor);
       leque.append(el);
-      const quando = agenda?.get(id + ':' + i);
-      if (quando != null) novas.push([el, quando]);
+      const quando = agenda?.get(chave + ':' + i);
+      if (quando != null) novasAqui.push([el, quando]);
     }
+    novas.push(...novasAqui);
     if (pontos != null && cartas.length) {
       const marca = document.createElement('span');
       marca.className = 'pontos-21';
@@ -127,13 +169,24 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
       else if (pontos === 21) marca.classList.add('vinte-e-um');
       leque.append(marca);
       // O total só aparece quando a última carta pousa, pra não entregar a carta no ar.
-      const ultima = Math.max(-1, ...novas.map(([, t]) => t));
+      const ultima = Math.max(-1, ...novasAqui.map(([, t]) => t));
       if (ultima >= 0 && !semMovimento.matches) {
         marca.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1)' }],
           { duration: 260, delay: ultima + 340, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' });
       }
     }
-    jogo.append(leque);
+    return leque;
+    };
+    const primeira = fileira(cartas, pontos, id);
+    jogo.append(primeira);
+    if (segunda) {
+      const outra = fileira(segunda.cartas, segunda.pontos, id + ':s');
+      outra.classList.add('segunda-21');
+      jogo.append(outra);
+      jogo.classList.add('dividida-21');
+      // A mão da vez fica acesa; a outra, apagada.
+      if (ativa) (ativa === 2 ? outra : primeira).classList.add('ativa-21');
+    }
     bloco.append(jogo);
     if (nome) {
       const placa = document.createElement('div');
@@ -167,12 +220,31 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
   function angulos() {
     const n = mesa.pessoas.length;
     const meu = Math.max(0, mesa.pessoas.findIndex(p => p.id === socket.id));
-    const amigos = mesa.modo === 'amigos';
-    const passo = amigos ? 360 / n : Math.min(70, 120 / Math.max(1, Math.ceil((n - 1) / 2)));
+    if (mesa.modo === 'amigos') return new Map(mesa.pessoas.map((p, i) => [p.id, 90 + ((i - meu + n) % n) * 360 / n]));
+    // Contra a banca, todo mundo no arco de baixo, de frente pra banca. Com passo fixo em
+    // graus os lados empilhavam (perto de 0° e 180° a elipse sobe quase reto), então os
+    // lugares vão espaçados pelo comprimento da borda; o seu, no meio, ocupa mais.
+    const m = Math.ceil((n - 1) / 2);
+    const pesos = Array.from({ length: 2 * m + 1 }, (_, s) => s === m ? 2.2 : 1);
+    const a = maos.clientWidth || 4, b = maos.clientHeight || 3;
+    // Com a mesa cheia o arco sobe pelos lados, até a altura do nome do cassino.
+    const de = n >= 8 ? -38 : n >= 6 ? -30 : n >= 5 ? -22 : 5, ate = 180 - de;
+    const borda = [0];
+    for (let g = de + 1; g <= ate; g++) {
+      const r0 = (g - 1) * Math.PI / 180, r1 = g * Math.PI / 180;
+      borda.push(borda.at(-1) + Math.hypot(a * (Math.cos(r1) - Math.cos(r0)), b * (Math.sin(r1) - Math.sin(r0))));
+    }
+    const total = pesos.reduce((x, y) => x + y, 0);
+    let antes = 0;
+    const angulo = pesos.map(peso => {
+      const alvo = (antes + peso / 2) / total * borda.at(-1);
+      antes += peso;
+      return de + borda.findIndex(d => d >= alvo);
+    });
+    angulo[m] = 90;
     return new Map(mesa.pessoas.map((p, i) => {
       const k = (i - meu + n) % n;
-      const o = amigos || k <= (n - 1) / 2 ? k : k - n;
-      return [p.id, 90 + o * passo];
+      return [p.id, angulo[m + (k <= (n - 1) / 2 ? k : k - n)]];
     }));
   }
 
@@ -203,8 +275,12 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     if (novaRodada) return [agendaDaRodada(), true];
     if (anterior?.rodada !== mesa.rodada) return [agenda, false];
     for (const p of mesa.pessoas) {
-      const antes = anterior.pessoas.find(a => a.id === p.id)?.cartas.length ?? p.cartas.length;
+      const velho = anterior.pessoas.find(a => a.id === p.id);
+      const antes = velho?.cartas.length ?? p.cartas.length;
       for (let i = antes; i < p.cartas.length; i++) agenda.set(p.id + ':' + i, 0);
+      // Acabou de dividir: a carta nova de cada mão sai do monte (a de baixo só muda de lugar).
+      if (p.segunda && !velho?.segunda) { agenda.set(p.id + ':1', 0); agenda.set(p.id + ':s:1', 160); }
+      else if (p.segunda) for (let i = velho.segunda.cartas.length; i < p.segunda.cartas.length; i++) agenda.set(p.id + ':s:' + i, 0);
     }
     // A banca compra uma por vez, com pausa, depois de virar a carta escondida.
     const antesBanca = anterior.banca.length;
@@ -235,13 +311,20 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     maos.replaceChildren();
     acoes.replaceChildren(); painel.removeAttribute('data-vez');
     placar.hidden = true;
-    mostrarTitulo(!mesa ? 'Jogar 21' : mesa.modo === 'banca' ? '21 contra a banca' : '21 entre amigos');
+    mostrarTitulo(!mesa ? 'Jogar 21' : (mesa.modo === 'banca' ? '21 contra a banca' : '21 entre amigos') + (listaMesas.length > 1 ? ' · mesa ' + mesa.numero : ''));
+    desenharAbas();
+    // Sentado em outra mesa da call: dá pra olhar esta, mas não sentar nela.
+    const outra = listaMesas.find(m => m.voce && m.numero !== mesa?.numero);
     palco.dataset.fase = mesa?.fase || 'abertura';
     palco.dataset.modo = mesa?.modo || '';
     const outros = mesa?.pessoas.filter(p => p.id !== socket.id).length || 1;
     maos.style.setProperty('--lugares', Math.min(4, outros));
     maos.style.setProperty('--lugares-movel', Math.min(2, outros));
-    entrada.hidden = Boolean(mesa);
+    // Mesa cheia: os amigos viram assento compacto pra caber todo mundo no arco.
+    const cheia = mesa?.modo === 'banca' && outros >= 4;
+    if (cheia) maos.dataset.cheia = outros >= 5 ? 'lotada' : '';
+    else delete maos.dataset.cheia;
+    entrada.hidden = Boolean(mesa || outra);
     entrada.querySelector('[value="1"]').disabled = !appState.myUser.accountId;
     if (!appState.myUser.accountId) entrada.querySelector('[value="0"]').checked = true;
     montar.hidden = true;
@@ -256,6 +339,7 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
       centro.append(arco);
       aviso.textContent = !appState.myUser.accountId ? 'Jogue só por diversão ou entre na sua conta pra apostar coins.' : semFichas() ? 'Seus coins acabaram. ' + quandoVolta() + ' Dá pra jogar só por diversão.' : 'Chegue perto de 21 sem passar. Escolha se vale coins e o jeito de jogar.';
       fichas.hidden = true;
+      if (outra) { aviso.textContent = `Você está na mesa ${outra.numero}. Saia dela pra abrir outra.`; return; }
       botao('Contra a banca', 'criar', 'banca');
       botao('Entre amigos', 'criar', 'amigos', true);
       return;
@@ -274,12 +358,13 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
 
     // Esperando a rodada não precisa de explicação, só entre amigos sozinho na mesa.
     if (espera) aviso.textContent = mesa.modo === 'amigos' && mesa.pessoas.length < 2 ? 'Precisa de pelo menos duas pessoas.' : '';
-    else if (jogando) aviso.textContent = !eu ? 'Rodada em andamento. Você entra na próxima.' : eu.parou ? (eu.pontos > 21 ? 'Passou de 21. Aguardando a mesa.' : 'Sua mão está fechada. Aguardando a mesa.') : 'Peça carta ou pare. O ás vale 1 ou 11.';
+    else if (jogando) aviso.textContent = !eu ? 'Rodada em andamento. Você entra na próxima.'
+      : eu.segunda && !eu.parou ? `Jogando a ${eu.naSegunda ? 'segunda' : 'primeira'} mão. Peça carta ou pare.` : eu.parou ? (eu.pontos > 21 ? 'Passou de 21. Aguardando a mesa.' : 'Sua mão está fechada. Aguardando a mesa.') : 'Peça carta ou pare. O ás vale 1 ou 11.';
     else aviso.textContent = 'Rodada encerrada. ' + (eu?.resultado ? eu.resultado + '.' : 'Confira as mãos.') + ' A mesa já vai ser limpa.';
     // Pode montar a aposta: está sentado, a mesa vale fichas e a rodada ainda não começou.
     // Só com a mesa limpa: durante o resultado as fichas da rodada ainda estão nela.
     const podeApostar = Boolean(eu && mesa.fichas && espera && !eu.confirmou && eu.saldo >= MENOR_FICHA);
-    if (eu) while (soma(montando) > eu.saldo) montando.pop();
+    if (eu) while (totalPilha(montando) > eu.saldo) montando = tirarFicha(montando);
     fichas.hidden = !mesa.fichas;
     if (mesa.fichas) {
       fichas.textContent = mesa.modo === 'amigos' && !espera && mesa.pote ? 'Pote de ' + numero(mesa.pote) + ' coins' : '';
@@ -288,7 +373,7 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
       if (eu && !jogando && eu.saldo < MENOR_FICHA) aviso.textContent += ' Seus coins acabaram. ' + quandoVolta();
     }
     montar.hidden = !podeApostar;
-    if (podeApostar) for (const el of montar.querySelectorAll('[data-ficha]')) el.disabled = soma(montando) + Number(el.dataset.ficha) > eu.saldo;
+    if (podeApostar) for (const el of montar.querySelectorAll('[data-ficha]')) el.disabled = totalPilha(montando) + Number(el.dataset.ficha) > eu.saldo;
 
     const novas = [];
     const lugares = angulos();
@@ -326,15 +411,16 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
       const meu = p.id === socket.id;
       const estado = resultado ? ESTADOS[p.resultado] : jogando ? (p.parou ? (p.pontos > 21 ? 'estourou' : 'parou') : 'vez') : p.confirmou ? 'pronto' : '';
       const linha = [
-        resultado ? p.resultado : jogando ? (p.dobrou ? 'Dobrou' : p.parou ? 'Parou' : 'Jogando…') : p.confirmou ? 'Apostou' : '',
-        mesa.fichas && numero(p.saldo) + ' coins'
+        resultado ? p.resultado : jogando ? (p.segunda ? 'Dividiu' : p.dobrou ? 'Dobrou' : p.parou ? 'Parou' : 'Jogando…') : p.confirmou ? 'Apostou' : '',
+        mesa.fichas && (meu || !cheia) && numero(p.saldo) + ' coins'
       ].filter(Boolean).join(' · ');
       // O que está no círculo: a aposta da vez; entre amigos, ela vai pro pote ao distribuir.
       // Você montando vê a pilha crescer no seu círculo.
       const ordem = meu && podeApostar ? montando : p.confirmou || (mesa.modo === 'banca' && p.aposta && (jogando || resultado)) ? p.pilha : null;
       const naRoda = !mesa.fichas ? undefined
-        : ordem ? soma(ordem) : mesa.modo === 'banca' && (jogando || (resultado && p.cartas.length)) ? p.aposta : 0;
+        : ordem ? totalPilha(ordem) : mesa.modo === 'banca' && (jogando || (resultado && p.cartas.length)) ? p.aposta : 0;
       novas.push(...assento({ id: p.id, nome: p.nome + (meu ? ' (você)' : ''), cartas: p.cartas, pontos: p.cartas.length ? p.pontos : null,
+        segunda: p.segunda, ativa: jogando && p.segunda && !p.parou ? (p.naSegunda ? 2 : 1) : null,
         lugar: meu ? 'minha-mao' : 'amigo-21', estado, linha, aposta: naRoda, ordem, angulo: lugares.get(p.id),
         ganhoRodada: mesa.fichas && resultado && p.resultado ? p.ganho - p.aposta : null }, agenda));
     }
@@ -364,7 +450,10 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
       for (const [i, p] of mesa.pessoas.entries()) voarFichas(rodaDe(p.id), destino, p.aposta, i * 70);
       tocar('fichas', .2, .45);
     }
-    if (mesa.pessoas.some(p => p.dobrou && !anterior?.pessoas.find(a => a.id === p.id)?.dobrou && anterior?.rodada === mesa.rodada)) tocar(ficha());
+    if (anterior?.rodada === mesa.rodada && mesa.pessoas.some(p => {
+      const antes = anterior.pessoas.find(a => a.id === p.id);
+      return (p.dobrou && !antes?.dobrou) || (p.segunda && !antes?.segunda);
+    })) tocar(ficha());
     if (bancaVirou && mesa.modo === 'banca') tocar('virar', 80);
     if (eu && jogando && anterior?.rodada === mesa.rodada) {
       const antes = anterior.pessoas.find(a => a.id === eu.id);
@@ -389,12 +478,13 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     anterior = mesa;
 
     if (!eu && mesa.fichas && !appState.myUser.accountId) aviso.textContent = 'Entre na sua conta pra jogar valendo coins.';
+    else if (!eu && outra) aviso.textContent = `Você está na mesa ${outra.numero}. Esta aqui dá só pra olhar.`;
     else if (!eu && !jogando && mesa.pessoas.length < 8) botao('Entrar na mesa', 'entrar');
     const comFichas = mesa.pessoas.filter(p => !mesa.fichas || p.saldo >= MENOR_FICHA).length;
     if (eu && espera && comFichas >= minimo && (!mesa.fichas || eu.saldo >= MENOR_FICHA)) {
       if (eu.confirmou) botao('Cancelar aposta', 'cancelar', undefined, true);
       else if (mesa.fichas) {
-        const total = soma(montando);
+        const total = totalPilha(montando);
         const el = botao(total ? 'Apostar ' + numero(total) + ' coins' : 'Monte a aposta', 'iniciar');
         el.dataset.vazio = total ? '' : '1';
         el.disabled = !total || ocupado;
@@ -406,10 +496,16 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     if (vez) {
       botao('Parar', 'parar', undefined, true, 'vermelho');
       botao('Pedir carta', 'pedir', undefined, false, 'verde');
-      // Dobrar: só contra a banca, nas duas primeiras cartas e com fichas pra cobrir
-      if (mesa.modo === 'banca' && eu.cartas.length === 2 && (!mesa.fichas || eu.saldo >= eu.aposta)) {
+      // Dobrar: só contra a banca, nas duas primeiras cartas da mão da vez e com fichas pra cobrir
+      const atual = maoDaVez(eu);
+      if (mesa.modo === 'banca' && atual.cartas.length === 2 && (!mesa.fichas || eu.saldo >= atual.aposta)) {
         const el = botao('Dobrar', 'dobrar', undefined, true, 'amarelo');
-        if (mesa.fichas) { const q = document.createElement('small'); q.textContent = '+' + numero(eu.aposta) + ' coins'; el.append(q); }
+        if (mesa.fichas) { const q = document.createElement('small'); q.textContent = '+' + numero(atual.aposta) + ' coins'; el.append(q); }
+      }
+      // Dividir: par do mesmo valor nas duas primeiras cartas, uma vez só
+      if (podeDividir(eu)) {
+        const el = botao('Dividir', 'dividir', undefined, true, 'azul');
+        if (mesa.fichas) { const q = document.createElement('small'); q.textContent = '+' + numero(eu.maoAposta) + ' coins'; el.append(q); }
       }
     }
     if (eu) botao('Sair da mesa', 'sair', undefined, true);
@@ -444,11 +540,13 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     const fichasTexto = n => numero(Math.abs(n)) + (Math.abs(n) === 1 ? ' coin' : ' coins');
     if (eu) {
       const r = eu.resultado;
-      if (r.startsWith('Ganhou')) { grande = r === 'Ganhou' ? (mesa.modo === 'banca' && eu.cartas.length === 2 && eu.pontos === 21 ? '21 de cara!' : eu.pontos === 21 ? 'Vinte e um!' : 'Você ganhou') : 'Ganhou por W.O.'; tom = 'ganhou'; }
+      if (r.startsWith('Ganhou')) { grande = r === 'Ganhou' ? (mesa.modo === 'banca' && !eu.segunda && eu.cartas.length === 2 && eu.pontos === 21 ? '21 de cara!' : eu.pontos === 21 ? 'Vinte e um!' : 'Você ganhou') : 'Ganhou por W.O.'; tom = 'ganhou'; }
       else if (r === 'Empatou') { grande = 'Empate'; tom = 'empatou'; pequeno = mesa.fichas && eu.aposta ? 'Aposta devolvida' : ''; }
       else if (r === 'Estourou') { grande = 'Estourou'; tom = 'perdeu'; }
       else { grande = mesa.modo === 'banca' ? 'A banca levou' : 'Não foi dessa vez'; tom = 'perdeu'; }
       if (mesa.fichas && delta) pequeno = (delta > 0 ? '+' : '−') + fichasTexto(delta);
+      // Dividiu: conta como foi cada mão.
+      if (eu.segunda?.resultado) pequeno = [`1ª mão: ${eu.segunda.primeira.toLowerCase()}`, `2ª: ${eu.segunda.resultado.toLowerCase()}`, pequeno].filter(Boolean).join(' · ');
     } else {
       const vencedores = mesa.pessoas.filter(p => p.resultado.startsWith('Ganhou')).map(p => p.nome);
       if (!vencedores.length) return;
@@ -481,7 +579,7 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     const vez = ++consulta;
     const eu = mesa?.pessoas.find(p => p.id === socket.id);
     tocar.precarregar();
-    socket.timeout(5000).emit('jogar-21', { canal, acao, modo, fichas: entrada.querySelector(':checked').value === '1', pilha: montando, rodada: mesa?.rodada, quantidade: eu?.cartas.length }, (erro, resposta) => {
+    socket.timeout(5000).emit('jogar-21', { canal, acao, modo, fichas: entrada.querySelector(':checked').value === '1', mesa: numeroMesa ?? undefined, pilha: montando, rodada: mesa?.rodada, quantidade: eu ? maoDaVez(eu).cartas.length : undefined }, (erro, resposta) => {
       if (vez !== consulta || canal !== appState.currentChannelId || palco.hidden) return;
       ocupado = false;
       if (erro) {
@@ -493,6 +591,8 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
       if (resposta?.carteira) novaCarteira(resposta.carteira);
       if (acao === 'ver') {
         mesa = resposta?.mesa;
+        numeroMesa = resposta?.numero ?? null;
+        listaMesas = resposta?.mesas || [];
         anterior = mesa;
         resultadoVisto = mesa?.fase === 'resultado' ? mesa.rodada : resultadoVisto;
         desenhar(foco);
@@ -538,8 +638,8 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     if (!el || !eu) return;
     if (el.dataset.ficha) {
       const v = Number(el.dataset.ficha);
-      if (soma(montando) + v > eu.saldo) return;
-      montando.push(v);
+      if (totalPilha(montando) + v > eu.saldo) return;
+      montando = porFicha(montando, v);
     } else if (el.dataset.montar === 'tudo') montando = decompor(eu.saldo).reverse();
     else montando = [];
     tocar(montando.length ? ficha() : 'bater', 0, montando.length ? .55 : .35);
@@ -645,6 +745,9 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     document.querySelector('#voltar-21').textContent = canal ? 'Voltar à call' : 'Fechar';
     restaurarChat = mostrarSala();
     mesa = null;
+    numeroMesa = null;
+    listaMesas = [];
+    abas.hidden = true;
     anterior = null;
     ocupado = false;
     mostrarTitulo('Jogar 21');
@@ -682,7 +785,12 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
   }
   socket.on('mesa-21', dados => {
     if (!palco.hidden && dados.canal === canal && canal === appState.currentChannelId) {
-      const limpou = mesa?.fase === 'resultado' && dados.mesa?.fase === 'espera' && dados.mesa.rodada === mesa.rodada;
+      // Outra mesa na frente: desenha sem animar o que já estava nela.
+      const trocou = (dados.numero ?? null) !== numeroMesa;
+      numeroMesa = dados.numero ?? null;
+      listaMesas = dados.mesas || [];
+      if (trocou) { anterior = dados.mesa; montando = []; }
+      const limpou = !trocou && mesa?.fase === 'resultado' && dados.mesa?.fase === 'espera' && dados.mesa.rodada === mesa.rodada;
       clearTimeout(limpando);
       mesa = dados.mesa;
       if (dados.carteira) novaCarteira(dados.carteira);

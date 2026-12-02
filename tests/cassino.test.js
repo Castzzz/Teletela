@@ -41,26 +41,26 @@ test('comprar desconta da carteira e o cofre só vira ficha ao coletar, até o l
   assert.equal(r.estado.maquinas.caca, 1);
   assert.equal(a.saldo, inicial - R.MAQUINAS.caca.custo);
   passar(2 * R.HORA);
-  assert.equal(a.saldo, inicial - 150, 'produção fica no cofre');
+  assert.equal(a.saldo, inicial - 200, 'produção fica no cofre');
   const c = a.pedir('coletar');
-  assert.equal(c.resultado.valor, 40, 'inauguração: 2 h a 10/h em dobro');
-  assert.equal(a.saldo, inicial - 150 + 40);
+  assert.equal(c.resultado.valor, 80, 'inauguração: 2 h a 20/h em dobro');
+  assert.equal(a.saldo, inicial - 200 + 80);
   // Uma semana fora: o cofre para nas 6 h (de produção em dobro, enquanto durou a inauguração).
   passar(7 * R.DIA);
-  assert.equal(a.pedir('coletar').resultado.valor, 120);
+  assert.equal(a.pedir('coletar').resultado.valor, 240);
   assert.equal(a.pedir('coletar').erro, 'O cofre está vazio.');
   // Passada a inauguração, volta pro normal.
   passar(2 * R.HORA);
-  assert.equal(a.pedir('coletar').resultado.valor, 20);
+  assert.equal(a.pedir('coletar').resultado.valor, 40);
 });
 
 test('inauguração: ×2 só nas 72 h, e save antigo ganha as 72 h a partir de quando o servidor sobe', () => {
   const e = R.novoEstado(0);
   e.maquinas.caca = 1;
-  assert.equal(R.taxaHora(e, 0), 20);
-  assert.equal(R.taxaHora(e, R.INAUGURACAO - 1), 20);
-  assert.equal(R.taxaHora(e, R.INAUGURACAO), 10);
-  assert.equal(R.taxaHora(e), 10, 'sem horário não conta');
+  assert.equal(R.taxaHora(e, 0), 40);
+  assert.equal(R.taxaHora(e, R.INAUGURACAO - 1), 40);
+  assert.equal(R.taxaHora(e, R.INAUGURACAO), 20);
+  assert.equal(R.taxaHora(e), 20, 'sem horário não conta');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cassino-inaug-'));
   const antigo = R.novoEstado(0); delete antigo.inauguracao;
   fs.writeFileSync(path.join(dir, 'cassino.json'), JSON.stringify({ version: 1, temporada: { numero: 1, inicio: 0, fim: Date.UTC(2027, 0, 1) }, jogadores: { Ana: { nome: 'Ana', estado: antigo } } }));
@@ -71,16 +71,31 @@ test('inauguração: ×2 só nas 72 h, e save antigo ganha as 72 h a partir de q
   fs.rmSync(dir, { recursive: true });
 });
 
-test('irrigação com o celeiro cheio vende a sobra pro cofre', () => {
+test('fazendeiro com o celeiro cheio vende a sobra na feira pro cofre', () => {
   const e = R.novoEstado(0);
-  e.maquinas.caca = 1; e.niveis.irrigacao = 1; delete e.inauguracao;
+  e.maquinas.caca = 1; delete e.inauguracao;
   e.estoque.milho = R.capacidadeCeleiro(e); // celeiro cheio
   e.canteiros[0] = { cultura: 'milho', plantado: 0 };
   R.avancar(e, R.HORA);
   assert.equal(e.estoque.milho, R.capacidadeCeleiro(e));
-  // 1 h: 10 do caça-níquel + 12 pipocas × 0,8
-  assert.ok(Math.abs(e.cofre - (10 + 12 * 0.8)) < 1e-6, String(e.cofre));
+  // 1 h: 20 do caça-níquel + 12 pipocas na feira a 1 (metade dos 2 do bar)
+  assert.ok(Math.abs(e.cofre - (20 + 12 * 1)) < 1e-6, String(e.cofre));
   assert.equal(e.canteiros[0].plantado, R.HORA);
+});
+
+test('fazendeiro trabalha as horas dele depois da última visita, até sem máquina', () => {
+  const e = R.novoEstado(0); // nenhuma máquina: o cofre das máquinas fica em 0
+  e.niveis.cofre = 3; e.funcionarios.gg = true; // o cofre não muda as horas do fazendeiro
+  e.canteiros[0] = { cultura: 'milho', plantado: 0 };
+  R.avancar(e, 10 * R.HORA);
+  // 6 h: colheu até 6 h depois da visita (72 pipocas, celeiro de 60, 12 na feira)
+  assert.equal(e.estoque.milho, 60);
+  assert.ok(Math.abs(e.cofre - 12) < 1e-6, String(e.cofre));
+  assert.equal(e.canteiros[0].plantado, 6 * R.HORA, 'parou pronto, esperando');
+  // com a melhoria no máximo (12 h) e uma visita às 10 h, vai até as 22 h
+  e.niveis.fazendeiro = 3; e.visto = 10 * R.HORA;
+  R.avancar(e, 30 * R.HORA);
+  assert.equal(e.canteiros[0].plantado, 22 * R.HORA);
 });
 
 test('vender máquina devolve 70% da última comprada, sem contar como ganho', () => {
@@ -88,15 +103,15 @@ test('vender máquina devolve 70% da última comprada, sem contar como ganho', (
   const a = conectar('Ana');
   const inicial = a.saldo;
   a.pedir('maquina', { id: 'caca' });
-  a.pedir('maquina', { id: 'caca' }); // a 2ª custa 172,5 → 175
-  assert.equal(a.saldo, inicial - 150 - 175);
+  a.pedir('maquina', { id: 'caca' }); // a 2ª custa 20% a mais: 240
+  assert.equal(a.saldo, inicial - 200 - 240);
   const r = a.pedir('venderMaquina', { id: 'caca' });
-  assert.equal(r.resultado.valor, 120); // 70% de 175 = 122,5 → 120
+  assert.equal(r.resultado.valor, 170); // 70% de 240 = 168 → 170
   assert.equal(r.estado.maquinas.caca, 1);
   assert.equal(r.estado.layout.caca.length, 1);
   assert.equal(r.estado.ganhoTemporada, 0);
-  assert.equal(a.saldo, inicial - 150 - 175 + 120);
-  assert.equal(a.pedir('venderMaquina', { id: 'caca' }).resultado.valor, 105);
+  assert.equal(a.saldo, inicial - 200 - 240 + 170);
+  assert.equal(a.pedir('venderMaquina', { id: 'caca' }).resultado.valor, 140);
   assert.equal(a.pedir('venderMaquina', { id: 'caca' }).erro, 'Você não tem essa máquina.');
   assert.ok(a.pedir('venderMaquina', { id: 'constructor' }).erro);
 });
@@ -108,15 +123,17 @@ test('roça: planta, espera, colhe pro celeiro e vende barato', () => {
   assert.equal(a.pedir('plantarVazios', { cultura: 'milho' }).resultado.plantados, 3);
   assert.equal(a.pedir('colher', { i: 0 }).erro, 'Ainda não está pronto.');
   passar(5 * R.MIN);
-  assert.equal(a.pedir('colherTudo').resultado.porcoes, 3);
+  // o fazendeiro colheu e replantou sozinho
+  let r = a.pedir('ver');
+  assert.equal(r.estado.estoque.milho, 3);
+  assert.equal(r.estado.canteiros.filter(c => c?.cultura === 'milho').length, 3);
+  assert.equal(a.pedir('colherTudo').erro, 'Nada pronto ainda.');
   const antes = a.saldo;
-  // 3 pipocas valem 2,4: paga 2 agora e a fração (0,4) fica guardada pra próxima venda
-  assert.equal(a.pedir('vender', { cultura: 'milho' }).resultado.valor, 2);
-  a.pedir('plantarVazios', { cultura: 'milho' });
+  // 3 pipocas a 1 (metade do bar); 1 pipoca + 1,5 de fração viram 2 na próxima
+  assert.equal(a.pedir('vender', { cultura: 'milho' }).resultado.valor, 3);
   passar(5 * R.MIN);
-  a.pedir('colherTudo');
-  assert.equal(a.pedir('vender', { cultura: 'milho' }).resultado.valor, 2); // 2,4 + 0,4
-  assert.equal(a.saldo, antes + 4);
+  assert.equal(a.pedir('vender', { cultura: 'milho' }).resultado.valor, 3);
+  assert.equal(a.saldo, antes + 6);
 });
 
 test('alavanca tem limite por segundo e por dia', () => {
@@ -155,7 +172,7 @@ test('servidor de teste: amigos de mentira, pular o tempo e encerrar a temporada
   assert.equal(a.pedir('amigos').amigos.length, 3);
   a.pedir('maquina', { id: 'caca' });
   a.pedir('pular', { ms: R.HORA });
-  assert.equal(Math.round(a.pedir('ver').estado.cofre), 10);
+  assert.equal(Math.round(a.pedir('ver').estado.cofre), 20);
   const fim = a.pedir('encerrarTemporada');
   assert.equal(fim.estado.temporada, 2);
   assert.deepEqual(fim.estado.culturas, { milho: true });
@@ -166,17 +183,18 @@ test('lojinha das estrelas: paga em estrelas e o que comprou passa pelo reset', 
   const agora = Date.UTC(2026, 10, 25, 15);
   const e = R.novoEstado(agora, 4);
   e.culturas.uva = true;
-  assert.equal(R.acoes.legado(e, 'irrigacao').ok, true);
-  assert.equal(e.niveis.irrigacao, 1, 'vale na hora');
+  assert.equal(R.acoes.legado(e, 'celeiro').ok, true);
+  assert.equal(R.acoes.legado(e, 'celeiro').ok, true);
+  assert.equal(e.niveis.celeiro, 4, 'vale na hora');
   assert.equal(R.acoes.legado(e, 'fama').ok, true);
   assert.equal(R.acoes.legado(e, 'canteiros').ok, true);
   assert.equal(e.canteiros.length, 5);
-  assert.equal(e.estrelas, 4 - 2 - 1 - 1);
+  assert.equal(e.estrelas, 4 - 1 - 1 - 1 - 1);
   assert.equal(R.acoes.legado(e, 'sementes').erro, 'Estrelas insuficientes.');
-  assert.equal(R.acoes.legado(e, 'irrigacao').erro, 'Já está no máximo.');
+  assert.equal(R.acoes.legado(e, 'celeiro').erro, 'Já está no máximo.');
   assert.ok(Math.abs(R.multiplicadorGeral(e) - 1.1) < 1e-9);
   const { estado } = R.fimTemporada(e, agora + R.DIA);
-  assert.equal(estado.niveis.irrigacao, 1);
+  assert.equal(estado.niveis.celeiro, 4);
   assert.equal(estado.canteiros.length, 5);
   assert.deepEqual(estado.culturas, { milho: true }, 'sem o banco de sementes a fazenda zera');
   assert.equal(estado.legado.fama, 1);
@@ -244,12 +262,11 @@ test('estado antigo sem layout ganha um ao carregar', () => {
   assert.equal(e.layout.bar.length, 1);
 });
 
-test('irrigação: dá pra escolher a próxima cultura e arrancar', () => {
+test('fazendeiro: dá pra escolher a próxima cultura e arrancar', () => {
   const { conectar, fichas, passar } = montar();
   const a = conectar('Ana');
   a.pedir('ver');
   fichas.ajustar('Ana', 1_000_000);
-  a.pedir('melhorar', { id: 'irrigacao' });
   a.pedir('liberar', { cultura: 'morango' });
   a.pedir('plantar', { i: 0, cultura: 'milho' });
   a.pedir('plantar', { i: 1, cultura: 'milho' });
@@ -257,7 +274,7 @@ test('irrigação: dá pra escolher a próxima cultura e arrancar', () => {
   assert.ok(a.pedir('proxima', { i: 2, cultura: 'morango' }).erro, 'canteiro vazio');
   let r = a.pedir('proxima', { i: 0, cultura: 'morango' });
   assert.equal(r.estado.canteiros[0].proxima, 'morango');
-  // passa a colheita do milho: a irrigação colhe e replanta morango no 0 e milho no 1
+  // passa a colheita do milho: o fazendeiro colhe e replanta morango no 0 e milho no 1
   passar(R.CULTURAS.milho.tempo + 1000);
   r = a.pedir('ver');
   assert.equal(r.estado.canteiros[0].cultura, 'morango');
@@ -343,4 +360,90 @@ test('qualquer combinação de máquinas cabe na sala, comprando uma de cada vez
       for (const q of rs) assert.ok(R.cabe(e, q.tipo, q.x, q.y, { tipo: q.tipo, i: q.i }));
     }
   }
+});
+
+test('fazenda de antes da 5.1.6: celeiro sobe pro degrau novo e a irrigação volta em coins', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-fazenda2-'));
+  const t = Date.UTC(2026, 10, 25, 15);
+  const velho = celeiro => { const e = R.novoEstado(t); delete e.fazenda2; delete e.encomendas; delete e.visto; e.niveis.celeiro = celeiro; return e; };
+  assert.deepEqual([0, 1, 2, 3].map(n => { const e = velho(n); R.migrarFazenda(e); return R.capacidadeCeleiro(e); }), [60, 200, 750, 1500]);
+  const comIrrigacao = velho(1); comIrrigacao.niveis.irrigacao = 1;
+  fs.writeFileSync(path.join(dir, 'cassino.json'), JSON.stringify({ version: 1, jogadores: { Ana: { nome: 'Ana', estado: comIrrigacao }, Bia: { nome: 'Bia', estado: velho(2) } } }));
+  const { conectar } = montar({ diretorio: dir });
+  const a = conectar('Ana'), b = conectar('Bia');
+  const r = a.pedir('ver');
+  assert.equal(r.estado.niveis.irrigacao, undefined);
+  assert.equal(r.estado.encomendas.length, 3);
+  assert.equal(a.saldo - b.saldo, 6000, 'só quem tinha irrigação recebe');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('encomendas: entregar paga 1,75× o bar, trocar espera meia hora, e o pedido é o mesmo no app', () => {
+  const { conectar, passar } = montar();
+  const a = conectar('Ana');
+  let r = a.pedir('ver');
+  assert.equal(r.estado.encomendas.length, 3);
+  // o app sorteia igual ao servidor
+  const copia = structuredClone(r.estado);
+  copia.encomendas = []; copia.encomendasN = 0; R.garantirEncomendas(copia, r.agora);
+  assert.deepEqual(copia.encomendas, r.estado.encomendas);
+  const enc = r.estado.encomendas[0];
+  assert.deepEqual(Object.keys(enc.itens), ['milho']);
+  assert.equal(enc.paga, Math.round(enc.itens.milho * 2 * 1.75 / 5) * 5);
+  assert.equal(a.pedir('entregar', { i: 0 }).erro, 'Falta coisa no celeiro.');
+  a.pedir('plantarVazios', { cultura: 'milho' });
+  passar(20 * R.MIN); a.pedir('ver'); // 3 canteiros × 4 colheitas = 12 pipocas
+  const antes = a.saldo;
+  r = a.pedir('entregar', { i: 0 });
+  assert.equal(r.resultado.valor, enc.paga);
+  assert.equal(a.saldo, antes + enc.paga);
+  assert.equal(r.estado.estoque.milho, 12 - enc.itens.milho);
+  assert.ok(r.estado.encomendas[0].volta > r.agora);
+  assert.ok(a.pedir('entregar', { i: 0 }).erro);
+  r = a.pedir('trocarEncomenda', { i: 1 });
+  assert.equal(r.estado.encomendas[1].volta, r.agora + R.ENCOMENDAS.troca);
+  passar(R.ENCOMENDAS.troca);
+  r = a.pedir('ver');
+  assert.ok(r.estado.encomendas[1].itens, 'chegou outro');
+  assert.ok(!r.estado.encomendas[0].itens, 'o entregue ainda espera');
+  passar(R.ENCOMENDAS.espera);
+  assert.ok(a.pedir('ver').estado.encomendas[0].itens);
+  assert.ok(a.pedir('entregar', { i: 'x' }).erro);
+});
+
+test('fama das mesas: apostar sobe o nível, +5% por nível só naquele tipo, poker até 100 mãos por dia, zera na temporada', () => {
+  const { conectar, cassino, fichas } = montar();
+  const a = conectar('Ana');
+  a.pedir('ver'); fichas.ajustar('Ana', 10000);
+  a.pedir('maquina', { id: 'caca' }); a.pedir('maquina', { id: 'roleta' });
+  const taxa = () => R.taxaBase(a.pedir('ver').estado);
+  assert.equal(taxa(), 60);
+  cassino.fama('Ana', 'roleta', 9999);
+  assert.equal(taxa(), 60);
+  assert.deepEqual(a.avisos, []);
+  cassino.fama('Ana', 'roleta', 1);
+  assert.deepEqual(a.avisos.at(-1), ['cassino-fama', { tipo: 'roleta', nivel: 1 }]);
+  assert.ok(Math.abs(taxa() - (20 + 40 * 1.05)) < 1e-9);
+  cassino.fama('Ana', 'roleta', 2e6);
+  assert.equal(R.nivelFama(a.pedir('ver').estado, 'roleta'), 5);
+  assert.ok(Math.abs(taxa() - (20 + 40 * 1.25)) < 1e-9);
+  // poker conta mãos, com teto por dia
+  for (let i = 0; i < 150; i++) cassino.fama('Ana', 'poker', 1);
+  let e = a.pedir('ver').estado;
+  assert.equal(e.fama.poker, 100);
+  assert.equal(R.nivelFama(e, 'poker'), 2);
+  // tipo estranho e conta sem chave são ignorados
+  cassino.fama('Ana', 'constructor', 1e9); cassino.fama('', 'caca', 1e9);
+  assert.equal(R.nivelFama(a.pedir('ver').estado, 'caca'), 0);
+  const { estado } = R.fimTemporada(a.pedir('ver').estado, Date.UTC(2026, 11, 30));
+  assert.deepEqual(estado.fama, {});
+});
+
+test('fama do poker: o teto de 100 mãos volta no dia seguinte', () => {
+  const e = R.novoEstado(Date.UTC(2026, 10, 25, 15));
+  const t = Date.UTC(2026, 10, 25, 15);
+  assert.equal(R.registrarFama(e, 'poker', 120, t), 2);
+  assert.equal(e.fama.poker, 100);
+  R.registrarFama(e, 'poker', 50, t + R.DIA);
+  assert.equal(e.fama.poker, 150);
 });

@@ -41,6 +41,24 @@
   .salao-cartoes:has(> li:nth-child(6)) { grid-template-columns: repeat(6, 1fr); }
   .salao-cartoes:has(> li:nth-child(6)) > li:nth-child(n) { grid-column: auto; }
 }
+/* 7 jogos (com a Colheita ligada): a partir de 1000 px, 4 em cima e 3 centralizados embaixo
+   (grade de 8 trilhas, 2 por cartão, o 5º começa na trilha 2). Abaixo disso, 3 + 3 + 1 com o
+   último no meio. */
+@container salao (min-width: 601px) {
+  .salao-cartoes > li:nth-child(7):last-child { grid-column: 3 / span 2; }
+}
+@container salao (min-width: 1000px) {
+  .salao-cartoes:has(> li:nth-child(7)) { grid-template-columns: repeat(8, 1fr); }
+  .salao-cartoes:has(> li:nth-child(7)) > li:nth-child(n) { grid-column: span 2; }
+  .salao-cartoes:has(> li:nth-child(7)) > li:nth-child(5) { grid-column: 2 / span 2; }
+  .salao-miolo:has(> .salao-cartoes > li:nth-child(7)) { padding-bottom: 0; }
+}
+@media (max-height: 1000px) {
+  @container salao (min-width: 1000px) {
+    .salao-cartoes:has(> li:nth-child(7)) .salao-arte { height: 120px; padding-bottom: 12px; }
+    .salao-miolo:has(> .salao-cartoes > li:nth-child(7)) { gap: .75rem; }
+  }
+}
 
 /* ---------- Mesa ---------- */
 #jogo-roleta { display: flex; flex-direction: column; flex: 1 0 auto; container: roleta / inline-size; }
@@ -121,6 +139,12 @@
 .marca-roleta[data-cor="azul"] { background-image: url(fichas/azul-1.png); }
 .marca-roleta[data-cor="verde"] { background-image: url(fichas/verde-1.png); }
 .marca-roleta[data-cor="preta"] { background-image: url(fichas/preta-1.png); }
+.marca-roleta[data-cor="amarela"] { background-image: url(fichas/amarela-1.png); }
+.marca-roleta[data-cor="rosa"] { background-image: url(fichas/rosa-1.png); }
+.marca-roleta[data-cor="laranja"] { background-image: url(fichas/laranja-1.png); }
+.marca-roleta[data-cor="branca"] { background-image: url(fichas/branca-1.png); }
+/* Ficha branca (100k): número escuro pra ler. */
+#fichas-roleta .ficha-botao-21.branca, .marca-roleta[data-cor="branca"] { color: #2a1520; text-shadow: none; }
 .marca-roleta.minha { outline: 2px solid var(--ouro); outline-offset: 0; border-radius: 50%; }
 
 /* Placar por cima do pano */

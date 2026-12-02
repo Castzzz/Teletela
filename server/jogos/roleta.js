@@ -31,7 +31,7 @@ export function multiplicador(alvo, n) {
 const relogioReal = { setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; }, clearTimeout };
 const soma = lista => lista.reduce((a, [, v]) => a + v, 0);
 
-export function criarMesasRoleta({ io, channels, fichas = new FichasStore(), relogio = relogioReal, agora = Date.now, sortear = () => randomInt(37) }) {
+export function criarMesasRoleta({ io, channels, fichas = new FichasStore(), relogio = relogioReal, agora = Date.now, sortear = () => randomInt(37), aoApostar = () => {} }) {
   const mesas = new Map();
   const usuarios = new Map(); // socket.id -> { chave, nome }
 
@@ -51,6 +51,8 @@ export function criarMesasRoleta({ io, channels, fichas = new FichasStore(), rel
     for (const [id, a] of mesa.apostas) if (!a.fichas.length) mesa.apostas.delete(id);
     if (!mesa.apostas.size) return voltarPraEspera(mesa);
     mesa.fase = 'girando';
+    // fama da roleta no Seu cassino: conta o que ficou na mesa na hora do giro (desfazer não conta)
+    for (const a of mesa.apostas.values()) aoApostar(a.chave, 'roleta', soma(a.fichas));
     mesa.numero = sortear();
     agendar(mesa, TEMPO_GIRO, () => pagar(mesa));
     atualizar(mesa.canal);

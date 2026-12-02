@@ -99,6 +99,34 @@
   width: max-content;
 }
 .meio-21 { display: flex; align-items: center; gap: 1.4rem; }
+/* Contra a banca os amigos dividem o arco de baixo: assento estreito, com as cartas
+   por cima da aposta (de frente pra banca) e o valor do lado do círculo. */
+[data-modo="banca"] .amigo-21 .jogo-21 { flex-direction: column; gap: .25rem; }
+[data-modo="banca"] .amigo-21 .aposta-21 { width: clamp(2.6rem, 3.8cqw, 4.4rem); }
+[data-modo="banca"] .amigo-21 .aposta-21 small { bottom: auto; left: calc(100% + .35rem); }
+[data-modo="banca"] .amigo-21 { gap: .15rem; }
+/* Mesa cheia (5+ pessoas): cartas em cima e, embaixo, a ficha do lado de um crachá deitado. */
+#maos-21[data-cheia] .amigo-21 { display: grid; grid-template-areas: "cartas cartas" "aposta placa"; justify-items: center; align-items: center; gap: .2rem .3rem; }
+#maos-21[data-cheia] .amigo-21 .jogo-21 { display: contents; }
+#maos-21[data-cheia] .amigo-21 .leque-21 { grid-area: cartas; }
+#maos-21[data-cheia] .amigo-21 .aposta-21 { grid-area: aposta; width: 2.5rem; }
+#maos-21[data-cheia] .amigo-21 .aposta-21 small { left: auto; right: calc(100% + .2rem); font-size: .8rem; }
+#maos-21[data-cheia] .amigo-21 .placa-21 { grid-area: placa; justify-self: start; flex-direction: row; gap: .35rem; padding: .2rem .55rem .2rem .2rem; border-radius: 2rem; background: rgb(5 24 19 / 50%); border: 1px solid rgb(251 245 230 / 12%); max-width: 9rem; }
+#maos-21[data-cheia] .amigo-21 .rosto-21 { width: 1.7rem; height: 1.7rem; margin: 0; font-size: .65rem; }
+#maos-21[data-cheia] .amigo-21 .textos-21 { padding: 0; border: 0; background: none; text-align: left; justify-items: start; }
+#maos-21[data-cheia] .amigo-21 h3 { font-size: .8rem; }
+#maos-21[data-cheia] .amigo-21 small { font-size: .68rem; }
+#maos-21[data-cheia] .amigo-21 .leque-21 .carta-21 + .carta-21 { margin-left: calc(var(--largura) * -.62); }
+/* 6+ pessoas: as cartas dos amigos em 1× (ficam viradas até o fim e o total vem no selo). */
+#maos-21[data-cheia="lotada"] .amigo-21 { --largura: 48px; }
+@container (min-width: 1500px) {
+  #maos-21[data-cheia="lotada"] .amigo-21 { --largura: 72px; }
+  #maos-21[data-cheia] .amigo-21 .aposta-21 { width: 3.4rem; }
+  #maos-21[data-cheia] .amigo-21 .rosto-21 { width: 2.4rem; height: 2.4rem; font-size: .8rem; }
+  #maos-21[data-cheia] .amigo-21 .placa-21 { max-width: 12rem; }
+  #maos-21[data-cheia] .amigo-21 h3 { font-size: 1rem; }
+  #maos-21[data-cheia] .amigo-21 small { font-size: .82rem; }
+}
 
 /* A frase impressa em arco entre a banca e os jogadores */
 #faixa-21 { width: clamp(18rem, 42cqw, 62rem); max-width: 100%; height: auto; overflow: visible; }
@@ -243,6 +271,10 @@
 :is(.ficha-botao-21, #bandeja-21 span).vermelha { --cor: #c43b32; }
 :is(.ficha-botao-21, #bandeja-21 span).verde { --cor: #2f8f55; }
 :is(.ficha-botao-21, #bandeja-21 span).preta { --cor: #2a2a30; }
+:is(.ficha-botao-21, #bandeja-21 span).amarela { --cor: #be8c2b; }
+:is(.ficha-botao-21, #bandeja-21 span).rosa { --cor: #be4b7d; }
+:is(.ficha-botao-21, #bandeja-21 span).laranja { --cor: #c85a28; }
+:is(.ficha-botao-21, #bandeja-21 span).branca { --cor: #cdd2ce; }
 
 /* Círculo de aposta impresso no feltro */
 .aposta-21 {
@@ -297,6 +329,22 @@
 /* ---------- Painel embaixo da mesa ---------- */
 .painel-21 { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.2rem; margin-top: 1rem; }
 .estado-21 { flex: 1 1 18rem; min-width: 0; }
+/* Abas das mesas da call: linha inteira em cima do painel, a aberta acesa. */
+#abas-21:not([hidden]) { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: .4rem; }
+.aba-21 {
+  display: inline-flex; align-items: baseline; gap: .4rem;
+  min-height: 36px; padding: .3rem .75rem;
+  border-radius: 8px; border: 1px solid var(--border-medium);
+  background: var(--bg-tertiary); color: var(--text-normal);
+  font-family: inherit; font-weight: 700; font-size: .86rem; line-height: 1.15; font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color .15s, border-color .15s, transform .1s;
+}
+.aba-21 small { color: var(--text-muted); font-size: .74rem; font-weight: 600; }
+.aba-21[data-voce] small { color: var(--accent-green); }
+.aba-21:hover { border-color: color-mix(in srgb, var(--text-header) 40%, var(--border-medium)); }
+.aba-21:active { transform: scale(.96); }
+.aba-21[aria-pressed="true"] { color: var(--text-header); border-color: var(--accent-brand); background: color-mix(in srgb, var(--accent-brand) 18%, var(--bg-tertiary)); }
 /* Sem aviso (montando a aposta), as fichas e o botão de apostar ficam na mesma linha. */
 #jogo-21 .estado-21:has(#aviso-21:empty):not(:has(#fichas-na-mesa:not([hidden], :empty))) { display: none; }
 /* Montando a aposta: fichas e botões centralizados embaixo da mesa, não presos no canto. */
@@ -322,6 +370,12 @@
 }
 .jogada-mesa[data-cor="vermelho"] { --cor: var(--accent-red); }
 .jogada-mesa[data-cor="amarelo"] { --cor: var(--accent-yellow); }
+.jogada-mesa[data-cor="azul"] { --cor: var(--accent-brand); }
+/* Mão dividida: as duas fileiras lado a lado; a da vez acesa, a outra apagada. */
+.jogo-21.dividida-21 { gap: .9rem; }
+.dividida-21 .leque-21 { transition: opacity .2s, filter .2s; }
+.dividida-21:has(.ativa-21) .leque-21:not(.ativa-21) { opacity: .5; filter: saturate(.6); }
+.leque-21.ativa-21 { outline: 2px solid var(--ouro); outline-offset: 5px; border-radius: 8px; }
 .jogada-mesa:hover:not(:disabled) { background: color-mix(in srgb, var(--cor) 30%, var(--bg-secondary)); }
 .jogada-mesa:active:not(:disabled) { transform: scale(.97); }
 .jogada-mesa:disabled { opacity: .55; cursor: default; }
@@ -397,6 +451,8 @@
 .ficha-botao-21:hover:not(:disabled) { transform: translateY(-3px); }
 .ficha-botao-21:active:not(:disabled) { transform: translateY(1px) scale(.94); box-shadow: 0 1px 0 color-mix(in srgb, var(--cor) 55%, #000); }
 .ficha-botao-21:disabled { opacity: .35; cursor: not-allowed; }
+/* Ficha branca: número escuro pra ler. */
+.ficha-botao-21.branca { color: #2a1520; text-shadow: none; }
 .ficha-botao-21:focus-visible { outline: 2px solid var(--text-link); outline-offset: 3px; }
 
 /* Carteira no topo */

@@ -210,7 +210,7 @@ export function configurarCassino({ socket, appState, showToast }) {
   const ESTRELA_SVG = img(`'data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#f5c542" stroke="#8a5a00" stroke-width="1.2" d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>')}'`);
   const ICONE_LEGADO = {
     fama: ESTRELA_SVG, bar: img('cassino-local/balcao.png'), canteiros: img('cassino/terra.png'), cofre: img('cassino-local/saco.png'),
-    sementes: iconePlanta('morango', 2.5), irrigacao: folha('cassino/fazenda.png', 0, 7, 16, 192, 176, 2.5),
+    sementes: iconePlanta('morango', 2.5), celeiro: img('cassino-local/fazenda/celeiro.png'),
   };
   function itemLegado(id) {
     const l = R.LEGADO[id], n = R.legado(e, id), preco = R.custoLegado(e, id), varios = l.custo.length > 1;
@@ -222,6 +222,15 @@ export function configurarCassino({ socket, appState, showToast }) {
     return `<li class="cassino-item"><span class="cassino-icone" style="${ICONE_LEGADO[id]}"></span><div><strong>${l.nome}${varios ? ` <small>${n}/${l.custo.length}</small>` : ''}</strong><span>${texto}</span></div>${botao}</li>`;
   }
   const ICONE_MAQ = { caca: img('cassino-local/slot.png'), roleta: img('cassino-local/roleta.png'), vinte: img('cassino-local/blackjack.png'), poker: img('cassino-local/poker-duplo.png') };
+  // Fama: estrelas, bônus e quanto falta pro próximo nível (em coins apostados ou mãos).
+  const fmtCurto = v => v >= 1e6 ? `${String(+(v / 1e6).toFixed(1)).replace('.', ',')} mi` : v >= 1e4 ? `${fmt(v / 1e3)} mil` : fmt(v);
+  function textoFama(id) {
+    const f = R.FAMA[id], n = R.nivelFama(e, id), feito = e.fama?.[id] || 0;
+    const dica = `Fama: ${f.maos ? 'jogue poker valendo coins' : `aposte ${f.jogo}`} pra subir de nível. Cada nível dá +${R.FAMA_BONUS * 100}% nesta máquina. Zera na temporada.`;
+    const falta = n >= f.metas.length ? ' · máximo'
+      : f.maos ? ` · ${fmt(feito)}/${fmt(f.metas[n])} mãos` : ` · ${fmtCurto(feito)}/${fmtCurto(f.metas[n])} ${f.jogo}`;
+    return `<br><span class="cassino-fama" title="${dica}" aria-label="${dica}">${'★'.repeat(n)}<i>${'★'.repeat(f.metas.length - n)}</i></span>${n ? ` +${n * R.FAMA_BONUS * 100}%` : ''}${falta}`;
+  }
   function desenharLoja() {
     // A loja segue a aba: cassino (com a equipe, que trabalha lá) ou fazenda.
     const fazenda = cena === 'roca';
@@ -232,13 +241,13 @@ export function configurarCassino({ socket, appState, showToast }) {
       h += `<li class="cassino-secao">Máquinas · ${R.usados(e)} de ${R.lugares(e)} lugares</li>`;
       for (const [id, m] of Object.entries(R.MAQUINAS)) {
         const n = e.maquinas[id];
-        h += item({ icone: ICONE_MAQ[id], nome: `${m.nome} <small>${n}/${m.max}</small>`, texto: `+${m.taxa} coins/h${m.mesa && e.funcionarios.ll ? ' (+20% com o crupiê)' : ''}`,
+        h += item({ icone: ICONE_MAQ[id], nome: `${m.nome} <small>${n}/${m.max}</small>`, texto: `+${m.taxa} coins/h${m.mesa && e.funcionarios.ll ? ' (+20% com o crupiê)' : ''}${textoFama(id)}`,
           preco: R.custoMaquina(e, id), tipo: 'maquina', id, feito: n >= m.max ? 'Máximo' : cheio ? 'Sem lugar' : null, venda: R.valorVendaMaquina(e, id) });
       }
       h += '<li class="cassino-secao">Prédio</li>';
       h += melhoria('salao', img('cassino-local/mesinha.png'), v => `${v} lugares`);
       h += melhoria('cofre', img('cassino-local/saco.png'), v => `Guarda ${v} h de produção`);
-      h += melhoria('bar', img('cassino-local/balcao.png'), () => `Vende o que a fazenda colhe e dá +${e.funcionarios.neves ? 8 : 5}% por produto`, 'Abrir');
+      h += melhoria('bar', img('cassino-local/balcao.png'), () => `Vende o que a fazenda colhe e dá +${Math.round((e.funcionarios.neves ? R.BONUS_BARMAN : R.BONUS_BAR) * 100)}% por produto`, 'Abrir');
       h += '<li class="cassino-secao">Equipe</li>';
       for (const [id, f] of Object.entries(R.FUNCIONARIOS)) {
         h += item({ icone: iconeCorpo(f.corpo), nome: f.cargo, texto: f.efeito,
@@ -256,10 +265,10 @@ export function configurarCassino({ socket, appState, showToast }) {
           preco: c.desbloqueio, tipo: 'cultura', id, feito: e.culturas[id] ? 'Liberada' : null, rotulo: 'Liberar' });
       }
       h += '<li class="cassino-secao">Fazenda</li>';
+      h += melhoria('fazendeiro', folha('cassino-local/fazenda/fazendeiro-andar.png', 1, 0, 32, 96, 128, 1.25), v => `Colhe e replanta até ${v} h depois que você sai`);
       h += melhoria('canteiros', img('cassino/terra.png'), v => `${v} canteiros`);
-      h += melhoria('adubo', folha('cassino/fazenda.png', 2, 6, 16, 192, 176, 2.5), v => `Plantas ${v}% mais rápidas`);
-      h += melhoria('celeiro', img('cassino/celeiro.png'), v => `Guarda ${v} porções`);
-      h += melhoria('irrigacao', folha('cassino/fazenda.png', 0, 7, 16, 192, 176, 2.5), () => 'Colhe e replanta sozinho, até com o app fechado', 'Instalar');
+      h += melhoria('adubo', img('cassino-local/fazenda/caixote.png'), v => `Plantas ${v}% mais rápidas`);
+      h += melhoria('celeiro', img('cassino-local/fazenda/celeiro.png'), v => `Guarda ${v} porções`);
     }
     por($('.cassino-loja-lista'), h);
   }
@@ -531,22 +540,26 @@ export function configurarCassino({ socket, appState, showToast }) {
   });
 
   // ---------- Fazenda ----------
-  // Cena fixa de 22×13 tiles de 16 px (Kenney Tiny Farm/Town), na mesma escala que
-  // cabe na tela do salão: campo de terra com 20 lugares de canteiro (os que você
-  // ainda não comprou aparecem apagados), celeiro, poço, feno, fazendeiro e bichos.
-  const FAZ = { w: 352, h: 208 };
-  const CANT = i => ({ x: 27 + (i % 10) * 26, y: 50 + Math.floor(i / 10) * 40 }); // canteiro de 24×24, 10 por fileira
+  // Cena fixa de 26×13 tiles de 16 px, na mesma escala que cabe na tela do salão: campo
+  // de terra com 20 lugares de canteiro (os que você ainda não comprou aparecem apagados),
+  // celeiro, poço, feno, fazendeiro e bichos. Plantação, cercas e ferramentas são da
+  // Kenney (CC0); celeiro, árvores, grama e bichos são do pacote da VectoRaith, que fica
+  // em cassino-local/fazenda (ver LICENCA.txt lá). A folha da cidade tem a grama repintada.
+  const FAZ = { w: 388, h: 208 }; // 388 cabe em 1,5× na coluna da tela de 1440 (canteiro de 36 px)
+  const CANT = i => ({ x: 11 + (i % 10) * 26, y: 50 + Math.floor(i / 10) * 40 }); // canteiro de 24×24, 10 por fileira
   let kFaz = 3, assinaturaFaz = '';
   const fazEl = () => $('.cassino-fazenda');
   // tile de uma folha 192×176: coluna, linha, posição e tamanho em pixel da arte
   const tile = (folhaUrl, col, lin, x, y, cls = '') => `<span class="faz-tile ${cls}" style="--fx:${x};--fy:${y};--tx:${col};--ty:${lin};background-image:url(${folhaUrl})"></span>`;
-  const FZ = 'cassino/fazenda.png', CD = 'cassino/cidade.png';
+  const FZ = 'cassino/fazenda.png', CD = 'cassino-local/fazenda/cidade.png', VA = 'cassino-local/fazenda/';
+  const TAM_FLOR = { 'flor-amarela': [11, 11], 'flor-branca': [13, 9], 'flor-rosa': [11, 14], 'flor-vermelha': [12, 12], tufo: [16, 16] };
+  const imgFaz = (nome, x, y, w, h) => `<img class="faz-img" src="${VA}${nome}.png" alt="" style="--fx:${x};--fy:${y};--fw:${w};--fh:${h}">`;
   // folha das galinhas (128×128): galinheiro, ninho, comedouro e pintinhos
   const GA = 'cassino/galinhas.png';
   const tileG = (col, lin, x, y) => tile(GA, col, lin, x, y).replace('style="', 'style="--sw:128;--sh:128;');
   // Áreas dos bichos (canto de cima da caixa de 16×16, em pixel da arte)
-  const GALINHEIRO = { x: 8, y: 160, w: 7 }, CURRAL = { x: 146, y: 160, w: 7 };
-  const GALINHAS = [46, 168, 96, 180], PASTO = [156, 168, 190, 178];
+  const GALINHEIRO = { x: 8, y: 160, w: 7 }, CURRAL = { x: 146, y: 160, w: 7 }; // cercado de 112×47
+  const GALINHAS = [16, 168, 96, 180], PASTO = [156, 168, 190, 178];
   const FRENTE = 134; // linha onde o fazendeiro anda e capina, de frente pros canteiros
 
   function medirFazenda() {
@@ -561,60 +574,49 @@ export function configurarCassino({ socket, appState, showToast }) {
 
   function fundoFazenda(x) {
     let h = '';
-    // mata no fundo: miolo e borda de baixo da floresta (9 fatias da folha da cidade)
-    for (let fx = 0; fx < FAZ.w; fx += 16) h += tile(CD, 7, 1, fx, -6, 'chao') + tile(CD, 7, 2, fx, 10, 'chao');
-    // árvores altas (2 tiles) nas laterais
-    for (const [ax, ay, col] of [[0, 40, 4], [2, 96, 3], [338, 96, 4], [336, 150, 3]]) h += tile(CD, col, 0, ax, ay) + tile(CD, col, 1, ax, ay + 16);
+    // pinheiros no fundo (a copa sai pra cima da cena) e uma árvore no canto
+    for (let fx = -10; fx < FAZ.w; fx += 22) h += imgFaz('pinheiro', fx, -24 + (fx % 3) * 2, 32, 47);
+    h += imgFaz('arvore-laranja', 356, 162, 40, 47);
     // campo: remendo de terra (9 fatias da folha da cidade) sob os canteiros
-    const cx = 20, cy = 36, cw = 17, ch = 6; // em tiles
+    const cx = 4, cy = 36, cw = 17, ch = 6; // em tiles
     for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
       const col = i === 0 ? 0 : i === cw - 1 ? 2 : 1, lin = j === 0 ? 1 : j === ch - 1 ? 3 : 2;
       h += tile(CD, col, lin, cx + i * 16, cy + j * 16, 'chao');
     }
-    // celeiro (cresce de enfeite com o nível), poço, feno, ferramentas
-    h += `<img class="faz-img" src="cassino/celeiro.png" alt="" style="--fx:296;--fy:20;--fw:48;--fh:64">`;
-    h += tile(FZ, 0, 6, 300, 100);                 // poço
-    h += tile(FZ, 0, 8, 294, 150) + tile(FZ, 1, 8, 310, 150);   // feno
-    if (x.niveis.celeiro >= 2) h += tile(FZ, 0, 8, 302, 136);
-    if (x.niveis.irrigacao) h += tile(FZ, 0, 7, 272, 138);      // regador
-    if (x.niveis.adubo) for (let i = 0; i < x.niveis.adubo; i++) h += tile(FZ, 9, 4 + (i % 2), 296 + i * 11, 84); // sacos de adubo
-    h += tile(FZ, 2, 7, 296, 186) + tile(FZ, 4, 7, 310, 188);   // pá e foice encostadas
-    // galinheiro e curral: cercas de 3 fileiras com porteira embaixo
-    for (const c of [GALINHEIRO, CURRAL]) h += cerca(c.x, c.y, c.w);
+    // celeiro com o feno de um lado e a caixa de venda do outro (é pra ela que o fazendeiro
+    // leva a colheita); mais feno com o celeiro 2, cocho d'água, um caixote por adubo
+    h += imgFaz('celeiro', 276, 2, 112, 128);
+    h += imgFaz('feno', 280, 132, 32, 30) + imgFaz('feno-pequeno', 262, 148, 16, 16);
+    if (x.niveis.celeiro >= 2) h += imgFaz('feno-pequeno', 268, 164, 16, 16);
+    h += imgFaz('caixa-venda', 336, 134, 26, 25);
+    h += imgFaz('cocho-agua', 300, 168, 44, 14);
+    if (x.niveis.adubo) for (let i = 0; i < x.niveis.adubo; i++) h += imgFaz('caixote', 312 + i * 17, 190, 16, 16);
+    h += imgFaz('lenha', 286, 190, 16, 15);
+    // galinheiro e curral: a cerca de trás fica no chão e a da frente (com a porteira) por cima
+    // dos bichos, pra eles passarem atrás dela
+    for (const c of [GALINHEIRO, CURRAL]) h += imgFaz('cerca-fundo', c.x, c.y, 112, 47) + imgFaz('cerca-frente', c.x, c.y, 112, 47).replace('class="faz-img"', 'class="faz-img faz-frente"');
     const { x: gx, y: gy } = GALINHEIRO;
-    h += tileG(4, 4, gx + 4, gy - 6) + tileG(5, 4, gx + 20, gy - 6) + tileG(4, 5, gx + 4, gy + 10) + tileG(5, 5, gx + 20, gy + 10);
-    h += tileG(2, 4, gx + 86, gy + 12) + tileG(3, 3, gx + 42, gy + 26) + tileG(4, 3, gx + 62, gy + 26);
-    h += tile(CD, 11, 6, gx + GALINHEIRO.w * 16 + 2, gy + 20);   // placa
+    h += tileG(2, 4, gx + 86, gy + 10) + tileG(3, 3, gx + 42, gy + 16) + tileG(4, 3, gx + 62, gy + 16);
+    h += imgFaz('feno-pequeno', gx + 10, gy + 10, 16, 16);
+    h += imgFaz('placa-galinha', gx + GALINHEIRO.w * 16 + 2, gy + 20, 16, 15);
     // cocho d'água no curral; a vaca só chega com o celeiro 1
-    h += tile(FZ, 2, 9, CURRAL.x + 70, CURRAL.y + 24) + tile(FZ, 3, 9, CURRAL.x + 86, CURRAL.y + 24);
-    // flores no gramado da frente
-    for (const [fx, fy] of [[278, 168], [126, 196], [268, 196], [110, 140]]) h += tile(CD, 2, 0, fx, fy, 'flor');
-    return h;
-  }
-
-  // cerca de w×3 tiles (folha da cidade): cantos, laterais e porteira no meio de baixo
-  function cerca(x, y, w) {
-    let h = '';
-    const porteira = Math.floor(w / 2);
-    for (let i = 0; i < w; i++) {
-      const ponta = i === 0 ? 8 : i === w - 1 ? 10 : null;
-      h += tile(CD, ponta ?? 9, 3, x + i * 16, y);
-      if (ponta) h += tile(CD, ponta, 4, x + i * 16, y + 16);
-      h += tile(CD, ponta ?? 9, ponta || i === porteira ? 5 : 6, x + i * 16, y + 32);
-    }
+    h += imgFaz('cocho-agua', CURRAL.x + 60, CURRAL.y + 18, 44, 14);
+    h += imgFaz('placa-vaca', CURRAL.x + CURRAL.w * 16 + 2, CURRAL.y + 20, 16, 15);
+    // flores e tufos no gramado da frente
+    for (const [nome, fx, fy] of [['flor-amarela', 256, 170], ['flor-branca', 126, 196], ['flor-rosa', 236, 142], ['flor-vermelha', 110, 140], ['tufo', 200, 140], ['tufo', 40, 142]]) h += imgFaz(nome, fx, fy, ...TAM_FLOR[nome]);
     return h;
   }
 
   function desenharRoca() {
     const x = vendo(), t = agora();
-    const nova = `${visitando?.chave}|${x.canteiros.length}|${x.niveis.irrigacao}|${x.niveis.adubo}|${x.niveis.celeiro}`;
+    const nova = `${visitando?.chave}|${x.canteiros.length}|${x.niveis.adubo}|${x.niveis.celeiro}`;
     if (nova !== assinaturaFaz) {
       assinaturaFaz = nova;
       $('.cassino-fazenda-fundo').innerHTML = fundoFazenda(x);
       montarBichos(x);
       medirFazenda();
     }
-    // colheita (à mão ou pela irrigação): o canteiro mudou de plantio desde o último desenho
+    // colheita (à mão ou pelo fazendeiro): o canteiro mudou de plantio desde o último desenho
     const chave = visitando?.chave ?? 'eu';
     if (plantios.chave !== chave) plantios = { chave, de: [] };
     x.canteiros.forEach((c, i) => {
@@ -637,8 +639,9 @@ export function configurarCassino({ socket, appState, showToast }) {
     }
     por($('.cassino-fazenda-canteiros'), h);
     $('.cassino-acoes-fazenda').hidden = Boolean(visitando);
-    $('.cassino-acoes-fazenda [data-roca="plantar"]').textContent = x.canteiros.some(c => !c) || !x.niveis.irrigacao ? 'Plantar nos vazios…' : 'Trocar todos…';
+    $('.cassino-acoes-fazenda [data-roca="plantar"]').textContent = x.canteiros.some(c => !c) ? 'Plantar nos vazios…' : 'Trocar todos…';
     desenharCeleiro(x);
+    desenharEncomendas(x, t);
   }
 
   // Celeiro na coluna da direita, enquanto a aba Fazenda está aberta.
@@ -646,45 +649,62 @@ export function configurarCassino({ socket, appState, showToast }) {
     const cap = R.capacidadeCeleiro(x), total = R.totalEstoque(x);
     let h = `<div class="cassino-cartao-topo"><h3>Celeiro</h3><span>${fmt(total)} de ${fmt(cap)} porções</span></div>`
       + `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div>`
-      + `<p>${x.niveis.bar ? `O bar vende ${R.consumoBar(x).toFixed(1).replace('.', ',')} porções/h de cada produto (${fmt(R.rendaBar(x))} coins/h).` : 'Sem bar, a colheita só serve pra vender barato.'}</p><ul>`;
+      + `<p>O fazendeiro colhe e replanta sozinho até ${R.nivel(x, 'fazendeiro')} h depois que você sai.</p>`
+      + `<p>${x.niveis.bar ? `O bar vende ${R.consumoBar(x).toFixed(1).replace('.', ',')} porções/h de cada produto (${fmt(R.rendaBar(x))} coins/h).` : 'Sem bar, a colheita vai pras encomendas ou pra feira.'}</p><ul>`;
     for (const [c, cu] of Object.entries(R.CULTURAS)) {
       if (!x.culturas[c]) continue;
       const q = x.estoque[c] || 0, valor = Math.floor(Math.floor(q) * R.precoVenda(c) + (x.troco || 0) + 1e-6);
       h += `<li><span class="mini" style="${iconePlanta(c, 1.5)}"></span><span>${cu.nome}</span><b>${fmt(q)}</b>`
         + (visitando ? '<span></span>' : `<button type="button" class="cassino-botao pequeno" data-vender="${c}" ${valor >= 1 ? '' : 'disabled'}>Vender ${fmt(valor)}</button>`) + '</li>';
     }
-    if (x.niveis.irrigacao && total >= cap - 0.01)
-      h = h.replace('<ul>', '<p class="cassino-aviso">Celeiro cheio: a irrigação vende o que não cabe e manda pro cofre.</p><ul>');
+    if (total >= cap - 0.01) h = h.replace('<ul>', '<p class="cassino-aviso">Celeiro cheio: o que não cabe vai pra feira, pela metade do preço, e cai no cofre.</p><ul>');
     por($('.cassino-celeiro'), h + '</ul>');
   }
 
+  // Quadro de encomendas: pedidos que pagam mais que o bar, com o que está no celeiro.
+  function desenharEncomendas(x, t) {
+    const el = $('.cassino-encomendas');
+    el.hidden = Boolean(visitando);
+    if (visitando) return;
+    let h = `<div class="cassino-cartao-topo"><h3>Encomendas</h3><span>pagam ${String(R.ENCOMENDAS.premio).replace('.', ',')}× o bar</span></div><ul>`;
+    (x.encomendas || []).forEach((enc, i) => {
+      if (!enc.itens) { h += `<li class="esperando">Novo pedido em ${fmtTempo(Math.max(0, enc.volta - t))}</li>`; return; }
+      const itens = Object.entries(enc.itens).map(([c, q]) => {
+        const tem = Math.floor(x.estoque[c] || 0);
+        return `<span class="pedido${tem >= q ? ' ok' : ''}" title="${R.CULTURAS[c].nome}: tem ${fmt(tem)} de ${fmt(q)}"><span class="mini" style="${iconePlanta(c, 1.5)}"></span>${fmt(Math.min(tem, q))}/${fmt(q)}</span>`;
+      }).join('');
+      const pode = R.podeEntregar(x, enc);
+      h += `<li><span class="itens">${itens}</span><button type="button" class="cassino-botao pequeno verde" data-entregar="${i}" ${pode ? '' : 'disabled'}>Entregar ${fmt(enc.paga)}</button>`
+        + `<button type="button" class="cassino-botao pequeno" data-trocar-encomenda="${i}" title="Descartar; outro chega em ${fmtTempo(R.ENCOMENDAS.troca)}" aria-label="Trocar pedido">Trocar</button></li>`;
+    });
+    por(el, h + '</ul>');
+  }
+
   // Fazendeiro passeia entre os canteiros, o poço e o celeiro; galinhas e vaca ciscam na
-  // frente. Sprites animados CC0 (ver public/cassino/LICENCA.txt): cada animação é uma
-  // lista de quadros [coluna, linha] da folha. O fazendeiro tem uma linha por direção
-  // (cima, direita, baixo, esquerda); galinha e vaca olham pra direita e viram com scaleX.
+  // frente. Cada animação é uma lista de quadros da folha.
+  // Bichos da VectoRaith: folha de 3 quadros por 4 direções (baixo, esquerda, direita,
+  // cima). Andar = 0-1-2-1; parado = o do meio; ciscar/ruminar = andar no lugar.
+  const DIRECAO_VA = { baixo: 0, esquerda: 1, direita: 2, cima: 3 };
+  const bichoVA = (papel, arquivo, q, area, vel) => ({ [papel]: {
+    w: q, h: q, pe: [q / 2, q - 1], direcoes: DIRECAO_VA, area, vel,
+    andar: { url: `${VA}${arquivo}.png`, folha: [q * 3, q * 4], q: [0, 1, 2, 1], ms: 150 },
+    parado: { url: `${VA}${arquivo}.png`, folha: [q * 3, q * 4], q: [1], ms: 400 },
+    gesto: { url: `${VA}${arquivo}.png`, folha: [q * 3, q * 4], q: [1, 0, 1, 2], ms: 200, vezes: 2 },
+  } });
   const SPRITE = {
-    // o fazendeiro (11 px de altura) vai em 2× e a vaca em 1,5×, pra ficarem na proporção das
-    // galinhas, dos canteiros e do celeiro
+    // fazendeiro da VectoRaith: o andar (16×32) foi centrado em quadros de 32×32 com os pés
+    // na mesma linha do capinar, pra trocar de animação sem pular
     fazendeiro: {
-      w: 21, h: 17, pe: [10, 16], esc: 2, direcoes: true,
-      andar: { url: 'cassino/fazendeiro-andar.png', folha: [168, 68], q: [0, 1, 2, 3, 4, 5, 6, 7], ms: 95 },
-      parado: { url: 'cassino/fazendeiro-parado.png', folha: [84, 68], q: [0, 1, 2, 3], ms: 260 },
-      gesto: { url: 'cassino/fazendeiro-enxada.png', folha: [84, 68], q: [0, 1, 2, 3], ms: 150, vezes: 4 },
+      w: 32, h: 32, pe: [16, 25], direcoes: DIRECAO_VA,
+      andar: { url: `${VA}fazendeiro-andar.png`, folha: [96, 128], q: [0, 1, 2, 1], ms: 140 },
+      parado: { url: `${VA}fazendeiro-andar.png`, folha: [96, 128], q: [1], ms: 400 },
+      gesto: { url: `${VA}fazendeiro-enxada.png`, folha: [96, 128], q: [0, 1, 2], ms: 160, vezes: 3 },
     },
-    galinha: {
-      w: 16, h: 16, pe: [8, 15],
-      andar: { url: 'cassino/galinhas.png', folha: [128, 128], q: [[0, 0], [1, 0], [2, 0], [3, 0]], ms: 110 },
-      parado: { url: 'cassino/galinhas.png', folha: [128, 128], q: [[0, 2], [0, 2], [0, 2], [1, 2], [2, 2], [0, 0]], ms: 380 },
-      gesto: { url: 'cassino/galinhas.png', folha: [128, 128], q: [[0, 1], [1, 1]], ms: 170, vezes: 4 },
-    },
-    vaca: {
-      w: 20, h: 13, pe: [10, 13], esc: 1.5,
-      andar: { url: 'cassino/vaca.png', folha: [240, 13], q: [6, 7, 8, 9, 10, 11], ms: 140 },
-      parado: { url: 'cassino/vaca.png', folha: [240, 13], q: [0, 1, 2, 3, 4, 5], ms: 220 },
-      gesto: { url: 'cassino/vaca.png', folha: [240, 13], q: [0, 1, 2, 3, 4, 5], ms: 220, vezes: 2 },
-    },
+    ...bichoVA('galinha', 'galinha', 16, 'galinheiro', 12),
+    ...bichoVA('pintinho', 'pintinho', 16, 'galinheiro', 10),
+    ...bichoVA('vaca', 'vaca', 24, 'pasto', 7),
+    ...bichoVA('vaca-marrom', 'vaca-marrom', 24, 'pasto', 7),
   };
-  const DIRECAO = { cima: 0, direita: 1, baixo: 2, esquerda: 3 };
   const semMovimento = matchMedia('(prefers-reduced-motion: reduce)');
   let bichos = [], filaColheita = [], plantios = { chave: null, de: [] };
   function montarBichos(x) {
@@ -702,9 +722,10 @@ export function configurarCassino({ socket, appState, showToast }) {
     };
     novo('fazendeiro', 150, FRENTE);
     novo('galinha', 50, 170);
-    novo('galinha', 84, 176, 4);
+    novo('pintinho', 84, 176);
     if (x.canteiros.length > 6) novo('galinha', 66, 172);
     if (x.niveis.celeiro >= 1) novo('vaca', 170, 172);
+    if (x.niveis.celeiro >= 3) novo('vaca-marrom', 184, 176);
   }
   function animacao(b, nome, t) {
     if (b.anim === nome) return;
@@ -723,7 +744,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     if (i === b.quadro && b.dirDesenhada === b.dir) return false;
     b.quadro = i; b.dirDesenhada = b.dir;
     const q = a.q[i];
-    const [col, lin] = Array.isArray(q) ? [q[0] + b.cor, q[1]] : [q, b.sp.direcoes ? DIRECAO[b.dir] : 0];
+    const [col, lin] = Array.isArray(q) ? [q[0] + b.cor, q[1]] : [q, b.sp.direcoes ? b.sp.direcoes[b.dir] : 0];
     b.el.style.setProperty('--qx', col); b.el.style.setProperty('--qy', lin);
     return false;
   }
@@ -735,11 +756,11 @@ export function configurarCassino({ socket, appState, showToast }) {
     b.el.style.zIndex = Math.round(b.fy);
   }
   function alvoBicho(b) {
-    const area = b.papel === 'galinha' ? GALINHAS : b.papel === 'vaca' ? PASTO : null;
+    const area = b.sp.area === 'galinheiro' ? GALINHAS : b.sp.area === 'pasto' ? PASTO : null;
     if (area) return [area[0] + Math.random() * (area[2] - area[0]), area[1] + Math.random() * (area[3] - area[1])];
     const x = vendo(), n = x.canteiros.length;
-    // na frente dos canteiros (sem pisar neles), o poço, o celeiro e a porteira do galinheiro
-    const opcoes = [[300, 116], [302, 84], [GALINHEIRO.x + 48, FRENTE], ...Array.from({ length: Math.min(10, n) }, (_, i) => [CANT(i).x + 4, FRENTE])];
+    // na frente dos canteiros (sem pisar neles), a caixa de venda, a porta do celeiro e a porteira do galinheiro
+    const opcoes = [[342, 150], [318, 132], [GALINHEIRO.x + 48, FRENTE], ...Array.from({ length: Math.min(10, n) }, (_, i) => [CANT(i).x + 4, FRENTE])];
     return sorteio(opcoes);
   }
   function animarFazenda(t, dt) {
@@ -758,7 +779,7 @@ export function configurarCassino({ socket, appState, showToast }) {
         animacao(b, 'andar', t);
       }
       const [ax, ay] = b.alvo, dx = ax - b.fx, dy = ay - b.fy, d = Math.hypot(dx, dy);
-      const passo = (b.papel === 'fazendeiro' ? 22 : b.papel === 'vaca' ? 7 : 12) * dt;
+      const passo = (b.papel === 'fazendeiro' ? 22 : b.sp.vel ?? 12) * dt;
       if (Math.abs(dx) > 0.5) b.esquerda = dx < 0;
       b.dir = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'esquerda' : 'direita') : (dy < 0 ? 'cima' : 'baixo');
       if (d <= passo) {
@@ -781,7 +802,7 @@ export function configurarCassino({ socket, appState, showToast }) {
   }
 
   // Escolher semente. modo: 'plantar' (canteiro vazio), 'proxima' (o que entra depois da
-  // colheita, com irrigação), 'vazios' (todos os vazios) ou 'todos' (próxima de todos).
+  // colheita), 'vazios' (todos os vazios) ou 'todos' (próxima de todos).
   function abrirSementes(modo, i, alvo) {
     const pop = $('.cassino-sementes');
     const cant = i != null ? e.canteiros[i] : null;
@@ -848,6 +869,12 @@ export function configurarCassino({ socket, appState, showToast }) {
     if (listaAmigos) { const a = listaAmigos.find(x => x.chave === chave); if (a) a.ajudouHoje = true; }
     atualizarAjudar(); desenhar();
   }
+  // Subiu a fama de um tipo de máquina apostando no jogo dele.
+  socket.on('cassino-fama', d => {
+    if (!R.MAQUINAS[d.tipo]) return;
+    showToast(`Fama ${'★'.repeat(d.nivel)}: seus ${R.MAQUINAS[d.tipo].nome.toLowerCase()}s rendem +${d.nivel * R.FAMA_BONUS * 100}% no Seu cassino.`, 'success', 5000);
+    ver();
+  });
   socket.on('cassino-ajuda', d => {
     showToast(`${d.nome} ajudou seu cassino: +${fmt(d.valor)} coins.`, 'success', 5000);
     tocar('fichas', 0, .5);
@@ -861,6 +888,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     $('.cassino-editar').hidden = nova !== 'cassino' || Boolean(visitando);
     $('.cassino-acoes-fazenda').hidden = nova !== 'roca' || Boolean(visitando);
     $('.cassino-celeiro').hidden = nova !== 'roca';
+    $('.cassino-encomendas').hidden = nova !== 'roca' || Boolean(visitando);
     raiz.querySelectorAll('[data-cena-aba]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.cenaAba === nova)));
     raiz.querySelectorAll('.cassino-cena').forEach(c => { c.hidden = c.dataset.cena !== nova; });
     if (nova === 'amigos') { if (visitando) sairDaVisita(); carregarAmigos(); }
@@ -903,7 +931,7 @@ export function configurarCassino({ socket, appState, showToast }) {
       const i = Number(d.canteiro), c = e.canteiros[i];
       if (!c) return abrirSementes('plantar', i, b);
       const falta = c.plantado + R.tempoCultura(e, c.cultura) - agora();
-      if (falta > 0) return abrirSementes(e.niveis.irrigacao ? 'proxima' : 'arrancar', i, b);
+      if (falta > 0) return abrirSementes('proxima', i, b);
       const r = await acao('colher', { i }, ev, x => `+${x.porcoes} ${R.CULTURAS[c.cultura].nome}`);
       if (r?.venda) showToast(`Celeiro cheio: o resto foi vendido por ${fmt(r.venda)}.`);
       return;
@@ -925,7 +953,13 @@ export function configurarCassino({ socket, appState, showToast }) {
       if (r?.venda) showToast(`Celeiro cheio: o resto foi vendido por ${fmt(r.venda)}.`);
       return;
     }
-    if (d.roca === 'plantar') return abrirSementes(e.canteiros.some(c => !c) || !e.niveis.irrigacao ? 'vazios' : 'todos', null, b);
+    if (d.roca === 'plantar') return abrirSementes(e.canteiros.some(c => !c) ? 'vazios' : 'todos', null, b);
+    if (d.entregar != null) {
+      const r = await acao('entregar', { i: Number(d.entregar) }, ev, x => `+${fmt(x.valor)}`);
+      if (r) showToast(`Encomenda entregue: +${fmt(r.valor)} coins.`, 'success', 1800);
+      return;
+    }
+    if (d.trocarEncomenda != null) return acao('trocarEncomenda', { i: Number(d.trocarEncomenda) });
     if (d.vender) return acao('vender', { cultura: d.vender }, ev, x => `+${fmt(x.valor)}`);
     if (d.visitar) return visitar(d.visitar);
     if (d.ajudar) return ajudar(d.ajudar, ev);

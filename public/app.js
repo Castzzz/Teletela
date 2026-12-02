@@ -53,8 +53,9 @@ import { configurarFichasAdmin } from './fichas-admin.js';
 import { configurarApostas } from './apostas.js';
 import { configurarPoker } from './poker.js';
 import { configurarRoleta } from './roleta.js';
+import { configurarAviaozinho } from './aviaozinho.js';
 import { configurarComilanca } from './comilanca.js';
-const COMILANCA_LIGADA = false;
+const COMILANCA_LIGADA = true;
 import { configurarSalao } from './salao.js';
 import { configurarCassino } from './cassino.js';
 import { setupDice } from './dice.js';
@@ -8041,7 +8042,9 @@ async function captureScreen({ isCurrent, onEnded }) {
         selfBrowserSurface: 'exclude'
       });
     } catch (innerErr) {
-      if (innerErr.name === 'NotAllowedError') throw innerErr;
+      // Wayland: cada nova tentativa abre o seletor do sistema de novo (o amigo via a
+      // janela de escolher aparecer duas vezes). Lá o erro vai direto pra pessoa.
+      if (innerErr.name === 'NotAllowedError' || window.electronAPI?.isWayland) throw innerErr;
       console.warn('[WebRTC] getDisplayMedia with constraints failed, retrying plain:', innerErr);
       // Tentativa simples: ainda passa pelo handler do Electron (Windows = loopback com som do PC)
       try {
@@ -8765,10 +8768,18 @@ function initApp() {
   configurarApostas({ socket, appState, showToast });
   // O salão é a entrada das Atividades: escolhe qual jogo aparece no palco.
   configurarSalao({ socket, appState });
-  // Rosto de quem está na call, pros assentos do 21 e do poker.
+  // Rosto de quem está na call, pros assentos do 21, do poker e pros paraquedistas do aviãozinho.
   const pessoaDaCall = (id) => {
     const u = id === appState.myId ? { ...appState.myUser, id } : findUser(id);
-    return u && { html: avatarInnerHtml(u), cor: safeColor(u.color) };
+    if (!u) return null;
+    const profile = u.id === appState.myId ? myProfile : u;
+    return {
+      html: avatarInnerHtml(u),
+      cor: safeColor(u.color),
+      src: u.memberAvatarUrl || avatarSrc(u.id, u.avatarV) || null,
+      iniciais: avatarInitials(u.name),
+      crop: profile?.avatarCrop || null,
+    };
   };
   mesa21UI = configurarMesa21(socket, appState, () => {
     if (isStageFullscreen()) exitStageFullscreen();
@@ -8787,6 +8798,7 @@ function initApp() {
   }, pessoaDaCall);
   configurarPoker({ socket, appState, showToast, pessoaDaCall });
   configurarRoleta({ socket, appState, showToast });
+  configurarAviaozinho({ socket, appState, showToast, pessoaDaCall });
   // Colheita: pronta no código, mas fora das versões até o dono aprovar o polimento.
   // Pra testar, ligue aqui e rode o servidor com TELINHA_COMILANCA=1.
   if (COMILANCA_LIGADA) configurarComilanca({ socket, appState, showToast });

@@ -26,6 +26,7 @@ import { FichasStore } from './jogos/fichas-store.js';
 import { criarApostas } from './jogos/apostas.js';
 import { criarMesasPoker } from './jogos/poker.js';
 import { criarMesasRoleta } from './jogos/roleta.js';
+import { criarAviaozinho } from './jogos/aviaozinho.js';
 import { criarComilanca } from './jogos/comilanca.js';
 import { criarCassino } from './jogos/cassino.js';
 import { installWatchTogether } from './watch-together.js';
@@ -1786,23 +1787,28 @@ const setupDiceSocket = installDice({ io, store: dice });
 // Fichas de cada pessoa, valem pra todas as atividades (fichas.json)
 // Conta nova começa com 5.000, o mesmo começo de temporada do Seu cassino.
 const fichas = new FichasStore(DATA_DIR, Date.now, () => accounts.referencedAccessIds(), { inicial: 5000 });
-const mesas21 = criarMesas21({ io, channels, fichas });
+// Apostar no jogo de verdade dá fama às máquinas do Seu cassino (o cassino é criado lá embaixo;
+// a primeira aposta só chega depois que tudo subiu).
+const aoApostar = (chave, tipo, quanto) => cassino.fama(chave, tipo, quanto);
+const mesas21 = criarMesas21({ io, channels, fichas, aoApostar });
 // Poker (Texas Hold'em) na call, ao lado do 21; usa a mesma carteira
-const mesasPoker = criarMesasPoker({ io, channels, fichas });
+const mesasPoker = criarMesasPoker({ io, channels, fichas, aoApostar });
 // Roleta europeia na call; também usa a mesma carteira
-const mesasRoleta = criarMesasRoleta({ io, channels, fichas });
+const mesasRoleta = criarMesasRoleta({ io, channels, fichas, aoApostar });
+// Aviãozinho na call (sobe o multiplicador até voar pra longe); mesma carteira
+const aviaozinho = criarAviaozinho({ io, channels, fichas });
 // Colheita: slot de coleta solo de cada conta, mesma carteira. Desligada nas versões até
 // ficar pronta; TELINHA_COMILANCA=1 liga pra testar (o app também tem a chave em app.js).
 const COMILANCA_LIGADA = process.env.TELINHA_COMILANCA === '1';
-const comilanca = criarComilanca({ fichas, aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); } });
+const comilanca = criarComilanca({ fichas, aoApostar, aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); } });
 // Apostas estilo Twitch nos canais de voz (apostas.json)
 const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.isOwner(u), diretorio: DATA_DIR,
   // Saldo mudou na aposta: as mesas de 21 abertas mostram o valor novo nos assentos.
-  aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); } });
+  aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); } });
 // Cassino e roça de cada conta (atividade idle, cassino.json). TELINHA_CASSINO_TESTE=1
 // liga os botões de pular o tempo e os amigos de mentira (só em servidor local).
 const cassino = criarCassino({ io, fichas, diretorio: DATA_DIR, teste: process.env.TELINHA_CASSINO_TESTE === '1',
-  aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); apostas.atualizarTodas(); } });
+  aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); apostas.atualizarTodas(); } });
 server.on('close', () => cassino.gravar());
 const watchTogether = installWatchTogether({ app, io, channels, server });
 
@@ -1910,6 +1916,7 @@ io.on('connection', (socket) => {
   mesas21.conectar(socket, user);
   mesasPoker.conectar(socket, user);
   mesasRoleta.conectar(socket, user);
+  aviaozinho.conectar(socket, user);
   if (COMILANCA_LIGADA) comilanca.conectar(socket, user);
   apostas.conectar(socket, user);
   cassino.conectar(socket, user);
@@ -1974,6 +1981,7 @@ io.on('connection', (socket) => {
     mesas21.atualizarTodas();
     mesasPoker.atualizarTodas();
     mesasRoleta.atualizarTodas();
+    aviaozinho.atualizarTodas();
     apostas.atualizarTodas();
     cb({ success: true, quantos, lista: fichas.lista() });
   }));
@@ -1988,6 +1996,7 @@ io.on('connection', (socket) => {
     mesas21.atualizarTodas();
     mesasPoker.atualizarTodas();
     mesasRoleta.atualizarTodas();
+    aviaozinho.atualizarTodas();
     apostas.atualizarTodas();
     cb({ success: true, saldo, lista: fichas.lista() });
   }));
@@ -3528,6 +3537,7 @@ function leaveCurrentChannel(socket) {
   mesas21.sair(user.channelId, socket.id);
   mesasPoker.sair(user.channelId, socket.id);
   mesasRoleta.sair(user.channelId, socket.id);
+  aviaozinho.sair(user.channelId, socket.id);
   watchTogether.leave(socket.id);
   if (SFU_SECRET) for (const id of [user.mediaId, user.voiceHostId, user.voiceViewerId]) revokeSfuMedia(id);
 

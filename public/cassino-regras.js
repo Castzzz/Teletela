@@ -14,16 +14,18 @@ export const CULTURAS = {
   uva:     { nome: 'Uva',     tempo: 4 * HORA, porcoes: 48, preco: 8, produto: 'Vinho',             icone: 'drink_wine',          desbloqueio: 15000,  folha: [5, 1] },
   abacaxi: { nome: 'Abacaxi', tempo: 8 * HORA, porcoes: 96, preco: 10, produto: 'Piña colada',       icone: 'drink_pinacolada',    desbloqueio: 35000, folha: [4, 0] },
 };
-export const VENDA_DIRETA = 0.4; // vender direto paga 40% do preço do bar
+export const VENDA_DIRETA = 0.5; // a feira (vender direto) paga metade do preço do bar (40% até a 5.1.6)
 export const precoVenda = c => CULTURAS[c].preco * VENDA_DIRETA;
 
 export const MAQUINAS = {
-  caca:   { nome: 'Caça-níquel',   taxa: 10, custo: 150,   max: 11, mesa: false }, // 11 + 8 + 4 + 2 = 25, o salão cheio
-  roleta: { nome: 'Roleta',        taxa: 30, custo: 1200,  max: 8,  mesa: false },
-  vinte:  { nome: 'Mesa de 21',    taxa: 100, custo: 4000,  max: 4,  mesa: true },
-  poker:  { nome: 'Mesa de poker', taxa: 190, custo: 12000, max: 2,  mesa: true },
+  caca:   { nome: 'Caça-níquel',   taxa: 20, custo: 200,   max: 11, mesa: false }, // 11 + 8 + 4 + 2 = 25, o salão cheio
+  roleta: { nome: 'Roleta',        taxa: 40, custo: 1000,  max: 8,  mesa: false },
+  vinte:  { nome: 'Mesa de 21',    taxa: 110, custo: 4000,  max: 4,  mesa: true },
+  poker:  { nome: 'Mesa de poker', taxa: 250, custo: 10000, max: 2,  mesa: true },
 };
-export const CRESCE = 1.15; // cada máquina igual custa 15% a mais que a anterior
+// 5.1.6: a máquina barata se paga mais rápido e a cara rende mais por lugar; cada tipo
+// cheio rende parecido (220 a 500/h), pra fama de qualquer jogo valer.
+export const CRESCE = 1.20; // cada máquina igual custa 20% a mais que a anterior (15% até a 5.1.6)
 export const DEVOLVE = 0.7;  // vender devolve 70% do que a última custou
 
 // Melhorias com níveis: custo[n] é o preço pra ir do nível n pro n+1.
@@ -31,18 +33,51 @@ export const MELHORIAS = {
   salao:     { nome: 'Ampliar o salão',   valores: [6, 10, 14, 18, 21, 25],    custo: [800, 1800, 7000, 10000, 15000], unidade: 'lugares' }, // 5.1.5: mais degraus, começo mais leve
   cofre:     { nome: 'Cofre maior',       valores: [6, 8, 10, 12],             custo: [800, 4000, 15000],           unidade: 'h' },
   canteiros: { nome: 'Mais canteiros',    valores: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], custo: [200, 250, 315, 390, 490, 610, 765, 955, 1200, 1500, 1850, 2350, 2900, 3650, 4550, 5700, 7100], unidade: 'canteiros' }, // +25% por canteiro
-  adubo:     { nome: 'Adubo',             valores: [0, 10, 20, 30, 40],        custo: [1500, 5000, 12000, 30000],   unidade: '% mais rápido' },
-  celeiro:   { nome: 'Celeiro',           valores: [60, 200, 600, 1500],       custo: [1200, 6000, 20000],          unidade: 'porções' },
+  // 5.1.6: com tudo vendendo (feira), o adubo vai até 20% (era 40%) e o celeiro sobe em
+  // degraus menores (eram 4 níveis: 60, 200, 600 e 1.500). A irrigação saiu: o fazendeiro
+  // colhe e replanta sozinho desde o começo, por tantas horas depois que você sai.
+  fazendeiro: { nome: 'Fazendeiro',       valores: [6, 8, 10, 12],             custo: [800, 4000, 15000],           unidade: 'h' },
+  adubo:     { nome: 'Adubo',             valores: [0, 5, 10, 15, 20],         custo: [1500, 5000, 12000, 30000],   unidade: '% mais rápido' },
+  celeiro:   { nome: 'Celeiro',           valores: [60, 100, 150, 200, 300, 400, 550, 750, 1000, 1250, 1500], custo: [300, 500, 800, 1200, 1700, 2400, 3300, 4500, 6000, 8000], unidade: 'porções' },
   bar:       { nome: 'Abrir o bar',       valores: [0, 1],                     custo: [1500],                       unidade: '' },
-  irrigacao: { nome: 'Irrigação automática', valores: [0, 1],                  custo: [6000],                       unidade: '' },
 };
 
-export const BONUS_BAR = 0.05; // por produto diferente no bar
+// Fama das mesas (5.1.6): apostar no jogo de verdade dá fama ao tipo de máquina daquele
+// jogo, +5% por nível na renda dela. Conta o apostado (Colheita → caça-níquel, roleta,
+// 21 contra a banca) ou, no poker, as mãos jogadas valendo coins (até 100 por dia). As
+// apostas da call e o 21 entre amigos não contam. Zera a cada temporada.
+export const FAMA = {
+  caca:   { jogo: 'na Colheita',          metas: [10e3, 50e3, 150e3, 400e3, 1e6] },
+  roleta: { jogo: 'na roleta',            metas: [10e3, 50e3, 150e3, 400e3, 1e6] },
+  vinte:  { jogo: 'no 21 (banca)',       metas: [10e3, 50e3, 150e3, 400e3, 1e6] },
+  poker:  { jogo: 'mãos de poker',        metas: [30, 100, 250, 500, 1000], maos: true, porDia: 100 },
+};
+export const FAMA_BONUS = 0.05;
+export const nivelFama = (e, id) => FAMA[id].metas.filter(m => (e.fama?.[id] || 0) >= m).length;
+// Soma o que foi apostado (ou 1 mão). Devolve o nível novo quando subiu, senão 0.
+export function registrarFama(e, id, quanto, agora) {
+  const f = FAMA[id];
+  if (!f || !(quanto > 0)) return 0;
+  virarDia(e, agora);
+  e.fama ??= {};
+  if (f.porDia) {
+    e.famaHoje ??= {};
+    quanto = Math.min(quanto, f.porDia - (e.famaHoje[id] || 0));
+    if (quanto <= 0) return 0;
+    e.famaHoje[id] = (e.famaHoje[id] || 0) + quanto;
+  }
+  const antes = nivelFama(e, id);
+  e.fama[id] = (e.fama[id] || 0) + quanto;
+  const depois = nivelFama(e, id);
+  return depois > antes ? depois : 0;
+}
+
+export const BONUS_BAR = 0.05, BONUS_BARMAN = 0.07; // por produto diferente no bar, sem e com o Barman
 
 // Equipe contratável (corpo = boneco de cassino/corpo0N.png). Só o cargo aparece;
 // as chaves antigas (neves, ll…) ficam porque estão nos saves.
 export const FUNCIONARIOS = {
-  neves:   { cargo: 'Barman',    custo: 5000,  corpo: 1, efeito: 'Cada produto no bar dá +10% em vez de +5%' },
+  neves:   { cargo: 'Barman',    custo: 5000,  corpo: 1, efeito: 'Cada produto no bar dá +7% em vez de +5%' },
   ll:      { cargo: 'Crupiê',    custo: 15000, corpo: 2, efeito: '+20% nas mesas de 21 e poker' },
   gg:      { cargo: 'Segurança', custo: 25000, corpo: 3, efeito: 'Cofre guarda +4 h' },
   cast:    { cargo: 'Gerente',   custo: 50000, corpo: 1, efeito: '+10% em tudo' },
@@ -56,14 +91,14 @@ export const LEGADO = {
   canteiros: { nome: 'Terra boa',         custo: [1, 1],          efeito: n => `Começa com +${n * 2} canteiros` },
   cofre:     { nome: 'Cofre reforçado',   custo: [1, 1],          efeito: n => `Cofre guarda +${n * 2} h` },
   sementes:  { nome: 'Banco de sementes', custo: [1],             efeito: () => 'As sementes liberadas continuam no reset' },
-  irrigacao: { nome: 'Irrigação pra sempre', custo: [2],          efeito: () => 'Começa com a irrigação automática' },
+  celeiro:   { nome: 'Celeiro de família', custo: [1, 1],         efeito: n => `Começa com o celeiro no nível ${n * 2 + 1}` },
 };
 export const legado = (e, id) => e.legado?.[id] || 0;
 export const custoLegado = (e, id) => LEGADO[id].custo[legado(e, id)] ?? null;
-// Aplica o que vale desde o 1º dia (bar, canteiros, irrigação). Roda no estado novo e ao comprar.
+// Aplica o que vale desde o 1º dia (bar, canteiros, celeiro). Roda no estado novo e ao comprar.
 function aplicarLegado(e) {
   if (legado(e, 'bar')) e.niveis.bar = Math.max(e.niveis.bar, 1);
-  if (legado(e, 'irrigacao')) e.niveis.irrigacao = Math.max(e.niveis.irrigacao, 1);
+  e.niveis.celeiro = Math.max(e.niveis.celeiro, legado(e, 'celeiro') * 2);
   while (e.niveis.canteiros < legado(e, 'canteiros') * 2) { e.niveis.canteiros++; e.canteiros.push(null); }
   return e;
 }
@@ -85,18 +120,20 @@ export function diaDe(ms) { return Math.floor((ms + BRASILIA) / DIA); }
 
 // legado: o que foi comprado na lojinha das estrelas; culturas só passam com o Banco de sementes.
 export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, culturas = { milho: true }) {
-  return garantirLayout(aplicarLegado({
-    versao: 1, salao2: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, inauguracao: novaInauguracao(agora),
+  return garantirEncomendas(garantirLayout(aplicarLegado({
+    versao: 1, salao2: true, fazenda2: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, visto: agora, inauguracao: novaInauguracao(agora),
     fichas: FICHAS_TEMPORADA, cofre: 0, ganhoTemporada: 0,
     maquinas: { caca: 0, roleta: 0, vinte: 0, poker: 0 },
-    niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: 0, irrigacao: 0 },
+    niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: 0, fazendeiro: 0 },
     culturas: { ...culturas, milho: true },
     canteiros: [null, null, null], // { cultura, plantado }
     estoque: {},                    // porções por cultura (fração conta)
     funcionarios: {},
     dia: diaDe(agora), cliquesHoje: 0, visitasHoje: 0, ajudasHoje: {},
     cliquesRecentes: [],
-  }));
+    encomendas: [], encomendasN: 0,
+    fama: {}, famaHoje: {},
+  })), agora);
 }
 
 export const nivel = (e, id) => MELHORIAS[id].valores[e.niveis[id]];
@@ -191,6 +228,58 @@ export function migrarSalao(e) {
   e.salao2 = true;
   return e;
 }
+// 5.1.6: a fazenda nova. O celeiro de 4 níveis vira o de 10 sem perder espaço (200 → 200,
+// 600 → 750, 1.500 → 1.500), e quem pagou a irrigação, que saiu, recebe os 6.000 de volta.
+// Devolve quanto volta pra carteira (o servidor é quem mexe nela).
+const CELEIRO_ANTIGO = [0, 3, 7, 10];
+export function migrarFazenda(e) {
+  if (e.fazenda2) return 0;
+  e.niveis.celeiro = CELEIRO_ANTIGO[e.niveis.celeiro] ?? 10;
+  const devolve = e.niveis.irrigacao ? 6000 : 0;
+  delete e.niveis.irrigacao;
+  if (e.legado) delete e.legado.irrigacao;
+  e.encomendas ??= []; e.encomendasN ??= 0; e.visto ??= e.ultimo; e.niveis.fazendeiro ??= 0;
+  e.fazenda2 = true;
+  garantirEncomendas(e, e.ultimo);
+  return devolve;
+}
+
+// ---- Encomendas ----
+// Quadro com 3 pedidos que pagam 1,75× o preço do bar. Entregou ou trocou, a vaga
+// espera um pouco e chega outro. O tamanho acompanha o celeiro (10% a 20% dele por
+// pedido), pra valer no começo e no fim. Pensadas pra somar uns 5% da renda de quem
+// entrega 3 a 5 por dia. O sorteio é fixo pela conta e pelo número do pedido, então o
+// app e o servidor mostram o mesmo pedido sem combinar.
+export const ENCOMENDAS = { vagas: 3, premio: 1.75, espera: 3 * HORA, troca: 30 * MIN };
+function sorteador(semente) {
+  let a = semente >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function novaEncomenda(e) {
+  const n = e.encomendasN++;
+  const rnd = sorteador(Math.floor(e.inicio / 1000) ^ Math.imul(n + 1, 2654435761));
+  const liberadas = Object.keys(CULTURAS).filter(c => e.culturas[c]);
+  const tipos = liberadas.length > 1 && rnd() < 0.5 ? 2 : 1;
+  const itens = {};
+  let valor = 0;
+  for (let k = 0; k < tipos; k++) {
+    const opcoes = liberadas.filter(c => !itens[c]);
+    const c = opcoes[Math.floor(rnd() * opcoes.length)];
+    const q = Math.max(5, Math.round(capacidadeCeleiro(e) * (0.10 + rnd() * 0.10) / tipos / 5) * 5);
+    itens[c] = q; valor += q * CULTURAS[c].preco;
+  }
+  return { itens, paga: Math.max(5, Math.round(valor * ENCOMENDAS.premio * multiplicadorGeral(e) / 5) * 5) };
+}
+export function garantirEncomendas(e, agora) {
+  e.encomendas ??= []; e.encomendasN ??= 0;
+  for (let i = 0; i < ENCOMENDAS.vagas; i++) {
+    const v = e.encomendas[i];
+    if (!v || (v.volta != null && v.volta <= agora)) e.encomendas[i] = novaEncomenda(e);
+  }
+  return e;
+}
+export const podeEntregar = (e, enc) => Boolean(enc?.itens) && Object.entries(enc.itens).every(([c, q]) => (e.estoque[c] || 0) >= q - 1e-9);
+
 export const usados = e => Object.values(e.maquinas).reduce((a, b) => a + b, 0);
 // Preço redondo: de 5 em 5 até 1.000, de 50 em 50 até 10.000, depois de 100 em 100.
 const redondo = v => { const p = v < 1000 ? 5 : v < 10000 ? 50 : 100; return Math.round(v / p) * p; };
@@ -200,6 +289,9 @@ export const valorVendaMaquina = (e, id) => e.maquinas[id] ? redondo(MAQUINAS[id
 export const custoMelhoria = (e, id) => MELHORIAS[id].custo[e.niveis[id]] ?? null;
 export const cofreHoras = e => nivel(e, 'cofre') + (e.funcionarios.gg ? 4 : 0) + legado(e, 'cofre') * 2;
 export const capacidadeCeleiro = e => nivel(e, 'celeiro');
+// Até quando o fazendeiro trabalha sozinho: as horas dele (melhoria própria, separada do
+// cofre) depois da última vez que você abriu o cassino.
+export const fazendeiroAte = e => (e.visto ?? e.ultimo) + nivel(e, 'fazendeiro') * HORA;
 export const totalEstoque = e => Object.values(e.estoque).reduce((a, b) => a + b, 0);
 export const tempoCultura = (e, c) => CULTURAS[c].tempo * (1 - nivel(e, 'adubo') / 100);
 
@@ -213,12 +305,12 @@ export function produtosNoBar(e) {
   return Object.keys(e.estoque).filter(c => e.estoque[c] >= 0.01);
 }
 export function bonusBar(e) {
-  return produtosNoBar(e).length * (e.funcionarios.neves ? 0.10 : BONUS_BAR);
+  return produtosNoBar(e).length * (e.funcionarios.neves ? BONUS_BARMAN : BONUS_BAR);
 }
 export function taxaBase(e) {
   let t = 0;
   for (const [id, m] of Object.entries(MAQUINAS)) {
-    t += e.maquinas[id] * m.taxa * (m.mesa && e.funcionarios.ll ? 1.2 : 1);
+    t += e.maquinas[id] * m.taxa * (m.mesa && e.funcionarios.ll ? 1.2 : 1) * (1 + nivelFama(e, id) * FAMA_BONUS);
   }
   return t;
 }
@@ -226,7 +318,8 @@ export function taxaBase(e) {
 // faz o bar valer a pena já no começo, cada canteiro traz mais freguês (quem joga
 // pela fazenda vende mais) e o resto cresce com o movimento do cassino.
 // 5.1.4: a renda dobrou; o /120 mantém o gasto do celeiro igual ao de antes.
-export function consumoBar(e) { return 4 + e.canteiros.length * 0.5 + taxaBase(e) / 120; }
+// 5.1.6: cada canteiro traz 1 porção/h de pedido (era 0,5), pra os canteiros caros valerem.
+export function consumoBar(e) { return 4 + e.canteiros.length + taxaBase(e) / 120; }
 // Fichas por hora que o bar fatura vendendo o que tem no celeiro.
 export function rendaBar(e) {
   const pedido = consumoBar(e);
@@ -241,10 +334,10 @@ export function taxaHora(e, agora) {
 
 function virarDia(e, agora) {
   const d = diaDe(agora);
-  if (d !== e.dia) { e.dia = d; e.cliquesHoje = 0; e.visitasHoje = 0; e.ajudasHoje = {}; }
+  if (d !== e.dia) { e.dia = d; e.cliquesHoje = 0; e.visitasHoje = 0; e.ajudasHoje = {}; e.famaHoje = {}; }
 }
 
-// Com irrigação o canteiro replanta sozinho: a "próxima" escolhida pelo jogador, ou a mesma.
+// Na colheita o canteiro é replantado: a "próxima" escolhida pelo jogador, ou a mesma.
 function replantar(cant) {
   if (cant.proxima) { cant.cultura = cant.proxima; delete cant.proxima; }
   return cant;
@@ -285,14 +378,15 @@ export function avancar(e, agora) {
       for (const c of produtosNoBar(e)) e.estoque[c] = Math.max(0, e.estoque[c] - gasto);
     }
     t += passo;
-    // Irrigação: o que ficou pronto é colhido e replantado sozinho. O que não cabe no
-    // celeiro é vendido a preço de venda direta e vai pro cofre (com o cofre cheio, perde).
-    if (e.niveis.irrigacao) {
+    // Fazendeiro: colhe e replanta o que ficou pronto até as horas dele depois da sua
+    // última visita (e.visto); depois disso a colheita espera você. O que não cabe no
+    // celeiro vai pra feira e o dinheiro cai no cofre, mesmo acima do limite das máquinas.
+    if (t <= fazendeiroAte(e)) {
       e.canteiros.forEach(cant => {
         if (!cant) return;
         while (cant.plantado + tempoCultura(e, cant.cultura) <= t) {
           const sobra = guardarColheita(e, cant.cultura, CULTURAS[cant.cultura].porcoes);
-          if (sobra) e.cofre = Math.min(Math.max(e.cofre, limite), e.cofre + sobra * precoVenda(cant.cultura));
+          if (sobra) e.cofre += sobra * precoVenda(cant.cultura);
           cant.plantado += tempoCultura(e, cant.cultura);
           replantar(cant);
         }
@@ -301,7 +395,7 @@ export function avancar(e, agora) {
   }
   e.ultimo = agora;
   virarDia(e, agora);
-  return e;
+  return garantirEncomendas(e, agora);
 }
 
 function ganhar(e, valor) {
@@ -330,7 +424,7 @@ export const acoes = {
     const sobra = guardarColheita(e, cant.cultura, CULTURAS[cant.cultura].porcoes);
     // O que não coube no celeiro é vendido na hora, barato.
     const venda = sobra ? venderPorcoes(e, cant.cultura, sobra) : 0;
-    e.canteiros[i] = e.niveis.irrigacao ? replantar({ ...cant, plantado: agora }) : null;
+    e.canteiros[i] = replantar({ ...cant, plantado: agora });
     return { ok: true, porcoes: CULTURAS[cant.cultura].porcoes - sobra, venda };
   },
   // Escolhe o que entra no lugar quando este canteiro for colhido (null volta pra mesma).
@@ -345,6 +439,22 @@ export const acoes = {
   arrancar(e, i) {
     if (!e.canteiros[i]) return { ok: false, erro: 'Canteiro já está vazio.' };
     e.canteiros[i] = null;
+    return { ok: true };
+  },
+  // Entrega uma encomenda com o que tem no celeiro.
+  entregar(e, i, agora) {
+    const enc = e.encomendas?.[i];
+    if (!enc?.itens) return { ok: false, erro: 'Esse pedido ainda não chegou.' };
+    if (!podeEntregar(e, enc)) return { ok: false, erro: 'Falta coisa no celeiro.' };
+    for (const [c, q] of Object.entries(enc.itens)) e.estoque[c] -= q;
+    ganhar(e, enc.paga);
+    e.encomendas[i] = { volta: agora + ENCOMENDAS.espera };
+    return { ok: true, valor: enc.paga };
+  },
+  // Descarta o pedido; outro chega em meia hora.
+  trocarEncomenda(e, i, agora) {
+    if (!e.encomendas?.[i]?.itens) return { ok: false, erro: 'Esse pedido ainda não chegou.' };
+    e.encomendas[i] = { volta: agora + ENCOMENDAS.troca };
     return { ok: true };
   },
   vender(e, cultura) {
@@ -472,6 +582,7 @@ export function receberAjuda(e) {
 
 // Só no servidor de teste: faz o tempo "ter passado" recuando todas as marcas.
 export function recuarTempo(e, ms) {
-  e.inicio -= ms; e.ultimo -= ms;
+  e.inicio -= ms; e.ultimo -= ms; if (e.visto != null) e.visto -= ms;
   for (const c of e.canteiros) if (c) c.plantado -= ms;
+  for (const v of e.encomendas || []) if (v.volta != null) v.volta -= ms;
 }

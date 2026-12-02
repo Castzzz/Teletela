@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="salao.css" />
   <link rel="stylesheet" href="cassino.css" />
   <link rel="stylesheet" href="roleta.css" />
+  <link rel="stylesheet" href="aviaozinho.css" />
   <link rel="stylesheet" href="comilanca.css" />
   <link rel="stylesheet" href="mesa-pixel.css" />
   <link rel="stylesheet" href="dice.css" />
@@ -462,6 +463,12 @@
               <span class="salao-descricao">Ponha fichas nos números ou nas cores. A roda gira e o número certo paga 35 pra 1.</span>
               <span class="salao-status"></span>
             </button></li>
+            <li><button type="button" class="salao-cartao" data-jogo="aviaozinho">
+              <span class="salao-arte salao-arte-aviao" aria-hidden="true"><svg class="salao-rastro" viewBox="0 0 100 60" preserveAspectRatio="none"><path d="M4 54Q54 50 92 10"/></svg><img class="salao-aviao" src="cassino-local/aviaozinho/aviao.png" alt="" draggable="false"><img class="salao-pilha" src="fichas/verde-5.png" alt=""><img class="salao-pilha" src="fichas/azul-3.png" alt=""></span>
+              <strong>Aviãozinho</strong>
+              <span class="salao-descricao">O avião decola e o multiplicador sobe. Saque antes que ele voe pra longe.</span>
+              <span class="salao-status"></span>
+            </button></li>
             <li><button type="button" class="salao-cartao" data-jogo="comilanca">
               <span class="salao-arte salao-arte-comilanca" aria-hidden="true"></span>
               <strong>Colheita</strong>
@@ -494,6 +501,7 @@
           <div id="placar-21" hidden><strong></strong><span></span></div>
         </div></div>
         <div class="painel-21">
+          <div id="abas-21" role="group" aria-label="Mesas desta call" hidden></div>
           <div class="estado-21">
             <div id="fichas-na-mesa" hidden></div>
             <p id="aviso-21" role="status"></p>
@@ -509,6 +517,10 @@
             <button type="button" class="ficha-botao-21 roxa" data-ficha="25" aria-label="Pôr ficha de 25">25</button>
             <button type="button" class="ficha-botao-21 verde" data-ficha="50" aria-label="Pôr ficha de 50">50</button>
             <button type="button" class="ficha-botao-21 preta" data-ficha="100" aria-label="Pôr ficha de 100">100</button>
+            <button type="button" class="ficha-botao-21 amarela" data-ficha="1000" aria-label="Pôr ficha de 1.000">1k</button>
+            <button type="button" class="ficha-botao-21 rosa" data-ficha="5000" aria-label="Pôr ficha de 5.000">5k</button>
+            <button type="button" class="ficha-botao-21 laranja" data-ficha="10000" aria-label="Pôr ficha de 10.000">10k</button>
+            <button type="button" class="ficha-botao-21 branca" data-ficha="100000" aria-label="Pôr ficha de 100.000">100k</button>
             <button type="button" class="atalho-mesa" data-montar="tudo">All-in</button>
             <button type="button" class="atalho-mesa" data-montar="limpar">Limpar</button>
           </div>
@@ -536,6 +548,10 @@
               <button type="button" class="ficha-botao-21 roxa" data-valor="25" aria-pressed="false" aria-label="Ficha de 25">25</button>
               <button type="button" class="ficha-botao-21 verde" data-valor="50" aria-pressed="false" aria-label="Ficha de 50">50</button>
               <button type="button" class="ficha-botao-21 preta" data-valor="100" aria-pressed="false" aria-label="Ficha de 100">100</button>
+              <button type="button" class="ficha-botao-21 amarela" data-valor="1000" aria-pressed="false" aria-label="Ficha de 1.000">1k</button>
+              <button type="button" class="ficha-botao-21 rosa" data-valor="5000" aria-pressed="false" aria-label="Ficha de 5.000">5k</button>
+              <button type="button" class="ficha-botao-21 laranja" data-valor="10000" aria-pressed="false" aria-label="Ficha de 10.000">10k</button>
+              <button type="button" class="ficha-botao-21 branca" data-valor="100000" aria-pressed="false" aria-label="Ficha de 100.000">100k</button>
             </div>
             <footer id="acoes-roleta">
               <button type="button" class="atalho-mesa" data-acao="desfazer">Desfazer</button>
@@ -544,22 +560,145 @@
             </footer>
           </div>
         </div>
+        <!-- Aviãozinho (aviaozinho.js): todo mundo aposta, o avião decola e cada um saca quando quiser -->
+        <!-- Avião clássico de aventura, de frente pra direita (cartão do salão e palco do voo) -->
+        <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="aviao-simbolo" viewBox="0 0 92 50">
+          <!-- Trem de pouso clássico -->
+          <path d="M47 32l4 10M56 32l-2 10M21 29l-3 7" stroke="#4a3126" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="53" cy="43" r="4.2" fill="#231c1a" stroke="#6d5648" stroke-width="1.4"/>
+          <circle cx="53" cy="43" r="1.5" fill="#d9c6a3"/>
+          <circle cx="17.5" cy="37" r="2.3" fill="#231c1a" stroke="#6d5648" stroke-width="1"/>
+          <!-- Cauda e leme -->
+          <path d="M7 9q3-2 9-1l11 13H12z" fill="#b72d26" stroke="#6e1b17" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M12 10h4l7 9h-4z" fill="#fbf5e6" opacity=".9"/>
+          <!-- Estabilizador traseiro -->
+          <path d="M9 22h16l-4 4H11z" fill="#9a231d"/>
+          <!-- Fuselagem principal -->
+          <path d="M9 24q3-8 18-8h36q13 0 17 8.5-3.5 8.5-17 8.5H26Q12 33 9 24z" fill="#e2453b" stroke="#7d1f1a" stroke-width="1.3"/>
+          <!-- Brilho superior da fuselagem -->
+          <path d="M24 18h37q8 0 12 3.5H20q2-3.5 4-3.5z" fill="#f36c5b" opacity=".55"/>
+          <!-- Sombra inferior da fuselagem -->
+          <path d="M14 28q8 4 50 3.5 6-.5 11-3.5-5 5-15 5H26q-9 0-12-5z" fill="#9e241e"/>
+          <!-- Faixa creme esportiva -->
+          <path d="M24 16.5h6l-2 16h-6z" fill="#fbf5e6"/>
+          <path d="M32 23.5h36v2.5H31.5z" fill="#fbf5e6" opacity=".9"/>
+          <!-- Cabine e para-brisa com reflexo -->
+          <path d="M44 16.5q4-9 14-8l5 8z" fill="#9ad8f8" stroke="#5a3c2c" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M48 15q3-5.5 9-5l1.5 5z" fill="#e6f7ff" opacity=".65"/>
+          <!-- Capacete e óculos do piloto -->
+          <circle cx="52" cy="14" r="2.7" fill="#6b442d"/>
+          <rect x="53" y="12.6" width="2.4" height="1.6" rx=".6" fill="#f4c95d"/>
+          <!-- Cano de escape metálico -->
+          <path d="M64 27h8l-2 2.4h-6z" fill="#54443c"/>
+          <!-- Asa principal dourada -->
+          <path d="M36 25.5h23l-9 13.5H37z" fill="#f4c95d" stroke="#996a18" stroke-width="1.3" stroke-linejoin="round"/>
+          <path d="M39 27h16l-2.5 3.6H39z" fill="#fff2b5" opacity=".7"/>
+          <!-- Bico / spinner metálico -->
+          <path d="M77 19.5q5 .5 6.5 5-1.5 4.5-6.5 5z" fill="#e9c15a" stroke="#7d5814" stroke-width="1.1"/>
+          <!-- Disco da hélice girando -->
+          <ellipse cx="85.5" cy="24.5" rx="2.1" ry="15" fill="#fbf5e6" opacity=".32"/>
+          <ellipse cx="85.5" cy="24.5" rx="1.6" ry="13.5" fill="#fffaf0" opacity=".82"><animate attributeName="ry" values="13.5;3;13.5" dur=".09s" repeatCount="indefinite"/></ellipse>
+          <circle cx="84.5" cy="24.5" r="2.2" fill="#5e4130"/>
+        </symbol></svg>
+        <div id="jogo-aviaozinho" class="jogo-mesa" aria-labelledby="titulo-21" hidden>
+          <div class="moldura-aviao">
+            <div class="ceu-aviao">
+              <canvas class="cena-aviao" aria-hidden="true"></canvas>
+              <div class="topo-ceu">
+                <ol class="historico-aviao" aria-label="Últimos voos"></ol>
+                <span class="faixa-altitude" aria-hidden="true">Na pista</span>
+              </div>
+              <div class="saques-aviao" aria-hidden="true"></div>
+              <img class="aviao" src="cassino-local/aviaozinho/aviao.png" alt="" draggable="false">
+              <div class="mult-aviao">
+                <strong>1,00×</strong>
+                <span></span>
+                <div class="barra-embarque" aria-hidden="true"><i></i></div>
+              </div>
+              <div class="banner-saque-aviao" hidden aria-live="polite"></div>
+            </div>
+          </div>
+          <div class="painel-21 painel-aviao">
+            <div class="estado-aviao">
+              <p id="aviso-aviao" role="status"></p>
+              <div id="apostadores-aviao" aria-label="Passageiros no voo"></div>
+            </div>
+            <div class="controles-aviao">
+              <div id="montar-aviao" role="group" aria-label="Montar a aposta">
+                <div class="linha-valor-aviao">
+                  <label class="campo-valor-aviao">
+                    <span>Aposta</span>
+                    <input type="number" id="valor-aviao-input" min="5" max="1000000000000" step="5" value="10" inputmode="numeric" aria-label="Valor da aposta em coins">
+                  </label>
+                  <div class="atalhos-valor-aviao">
+                    <button type="button" class="atalho-mesa" data-ajuste="metade" aria-label="Metade da aposta">½</button>
+                    <button type="button" class="atalho-mesa" data-ajuste="dobro" aria-label="Dobrar aposta">2×</button>
+                    <button type="button" class="atalho-mesa" data-ajuste="max" aria-label="Aposta máxima">Máx</button>
+                    <button type="button" class="atalho-mesa" data-montar="limpar">Limpar</button>
+                  </div>
+                </div>
+                <div class="linha-fichas-aviao">
+                  <button type="button" class="ficha-botao-21 vermelha" data-ficha="5" aria-label="Somar 5">5</button>
+                  <button type="button" class="ficha-botao-21 azul" data-ficha="10" aria-label="Somar 10">10</button>
+                  <button type="button" class="ficha-botao-21 roxa" data-ficha="25" aria-label="Somar 25">25</button>
+                  <button type="button" class="ficha-botao-21 verde" data-ficha="50" aria-label="Somar 50">50</button>
+                  <button type="button" class="ficha-botao-21 preta" data-ficha="100" aria-label="Somar 100">100</button>
+                  <button type="button" class="ficha-botao-21 amarela" data-ficha="1000" aria-label="Somar 1.000">1k</button>
+                  <button type="button" class="ficha-botao-21 rosa" data-ficha="5000" aria-label="Somar 5.000">5k</button>
+                  <button type="button" class="ficha-botao-21 laranja" data-ficha="10000" aria-label="Somar 10.000">10k</button>
+                  <button type="button" class="ficha-botao-21 branca" data-ficha="100000" aria-label="Somar 100.000">100k</button>
+                </div>
+                <div class="linha-auto-aviao">
+                  <label class="auto-aviao">
+                    <input type="checkbox" id="auto-aviao-ligado">
+                    <span>Sacar sozinho em</span>
+                    <input type="number" id="auto-aviao-valor" min="1.01" max="1000" step="0.01" value="2.00" inputmode="decimal" aria-label="Multiplicador do saque automático">
+                    <span aria-hidden="true">×</span>
+                  </label>
+                  <div class="presets-auto-aviao" role="group" aria-label="Atalhos de saque automático">
+                    <button type="button" class="preset-auto" data-auto-preset="1.5">1,5×</button>
+                    <button type="button" class="preset-auto" data-auto-preset="2">2×</button>
+                    <button type="button" class="preset-auto" data-auto-preset="5">5×</button>
+                    <button type="button" class="preset-auto" data-auto-preset="10">10×</button>
+                  </div>
+                </div>
+              </div>
+              <footer id="acoes-aviao">
+                <button type="button" class="jogada-mesa apostar-aviao" data-acao="apostar">Apostar<small></small></button>
+                <button type="button" class="jogada-mesa pronto-aviao" data-cor="amarelo" data-acao="pronto">Pronto<small>decola quando todos estiverem</small></button>
+                <button type="button" class="atalho-mesa cancelar-aviao" data-acao="cancelar">Cancelar</button>
+                <button type="button" class="jogada-mesa sacar-aviao" data-acao="sacar">Sacar<small></small><kbd class="tecla-sacar" aria-hidden="true">Espaço</kbd></button>
+              </footer>
+            </div>
+          </div>
+        </div>
         <!-- Colheita (comilanca.js): slot de coleta solo; o servidor sorteia, aqui só anima -->
         <div id="jogo-comilanca" class="jogo-mesa" aria-labelledby="titulo-21" hidden>
           <div class="comilanca">
             <section class="comilanca-centro" aria-label="Grade">
-              <ul class="comilanca-turma" aria-label="A turma"></ul>
-              <div class="comilanca-caixa"><div class="comilanca-veludo">
-                <div class="comilanca-placa">
-                  <p class="comilanca-placar"><span>Ganho</span> <strong class="comilanca-ganho">0</strong></p>
-                  <div class="comilanca-medidor" role="img" aria-label="Medidor vazio"><span class="comilanca-barra"><i></i></span><span class="comilanca-baus"></span></div>
-                  <span class="comilanca-giros" hidden></span>
-                </div>
-                <div class="comilanca-grade"></div>
-                <div class="comilanca-aviso" hidden><div><strong></strong><span></span></div></div>
-                <div class="comilanca-vitoria" hidden><div class="comilanca-raios" aria-hidden="true"></div><div class="comilanca-vitoria-miolo" role="status"><strong class="comilanca-faixa"></strong><span class="comilanca-contador"></span><small>Toque pra pular</small></div></div>
-              </div></div>
+              <div class="comilanca-paisagem">
+                <div class="comilanca-caixa"><div class="comilanca-veludo">
+                  <div class="comilanca-topo-hud">
+                    <div class="comilanca-medidor" role="img" aria-label="Medidor vazio">
+                      <span class="comilanca-barra"><i></i></span>
+                      <span class="comilanca-baus"></span>
+                    </div>
+                    <div class="comilanca-placa">
+                      <div class="comilanca-armados" aria-live="polite"></div>
+                      <p class="comilanca-placar"><span>Ganho</span> <strong class="comilanca-ganho">0</strong></p>
+                      <span class="comilanca-giros" hidden></span>
+                    </div>
+                  </div>
+                  <div class="comilanca-grade"></div>
+                  <div class="comilanca-aviso" hidden><div><strong></strong><span></span></div></div>
+                  <div class="comilanca-vitoria" hidden><div class="comilanca-raios" aria-hidden="true"></div><div class="comilanca-vitoria-miolo" role="status"><div class="comilanca-vitoria-meme" hidden><img alt="" draggable="false"></div><div class="cml-vitoria-turma" aria-hidden="true"></div><strong class="comilanca-faixa"></strong><span class="comilanca-contador"></span><small>Toque pra pular</small></div></div>
+                </div></div>
+              </div>
               <div class="comilanca-controles">
+                <div class="comilanca-compras">
+                  <button type="button" class="comilanca-comprar" aria-expanded="false" aria-controls="comilanca-compras-menu">Comprar</button>
+                  <div class="comilanca-compras-menu" id="comilanca-compras-menu" role="group" aria-label="Compras" hidden></div>
+                </div>
                 <div class="comilanca-aposta" role="group" aria-label="Aposta">
                   <button type="button" data-aposta="-1" aria-label="Diminuir aposta">−</button>
                   <output><small>Aposta</small><b>10</b></output>
@@ -572,18 +711,15 @@
                     <button type="button" data-auto="10">10</button><button type="button" data-auto="25">25</button><button type="button" data-auto="50">50</button><button type="button" data-auto="100">100</button>
                   </div>
                 </div>
-                <div class="comilanca-compras">
-                  <button type="button" class="comilanca-comprar" aria-expanded="false" aria-controls="comilanca-compras-menu">Comprar</button>
-                  <div class="comilanca-compras-menu" id="comilanca-compras-menu" role="group" aria-label="Compras" hidden></div>
-                </div>
                 <button type="button" class="comilanca-turbo" aria-pressed="false">Turbo</button>
               </div>
               <p class="comilanca-aviso-conta" role="status"></p>
             </section>
             <aside class="comilanca-lado">
-              <section><h3>Últimos giros</h3><p class="comilanca-historico">Nenhum ainda.</p></section>
-              <details class="comilanca-regras" open><summary>Como funciona</summary>
+              <section class="comilanca-bloco-hist"><h3>Últimos giros</h3><p class="comilanca-historico">Nenhum ainda.</p></section>
+              <details class="comilanca-regras"><summary>Como funciona e valores</summary>
                 <p>Cada amigo come as pedras da cor dele e todos os especiais que estiverem encostados (em cima, embaixo ou do lado) e volta pelas pegadas para explorar as bifurcações. Quando ninguém tem mais o que comer, o resto cai e entram pedras novas. O giro pode pagar até 10.000× a aposta.</p>
+                <ul class="comilanca-turma" aria-label="Coletores e valores por pedra"></ul>
                 <ul class="comilanca-legenda"></ul>
               </details>
             </aside>
@@ -615,6 +751,7 @@
                 <p class="cassino-cofre-dica"></p>
               </div>
               <div class="cassino-cartao cassino-celeiro" hidden></div>
+              <div class="cassino-cartao cassino-encomendas" hidden></div>
               <div class="cassino-cartao cassino-loja">
                 <h3 class="cassino-loja-titulo">Loja do cassino</h3>
                 <ul class="cassino-loja-lista"></ul>

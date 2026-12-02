@@ -165,7 +165,7 @@ export function configurarRoleta({ socket, appState, showToast }) {
         // A ficha mostrada é a maior que cabe no total, com o total escrito nela.
         const cor = (FICHAS.find(([v]) => v <= total) || FICHAS.at(-1))[1];
         marca.dataset.cor = cor;
-        marca.textContent = total >= 1000 ? Math.floor(total / 1000) + 'k' : total;
+        marca.textContent = curto(total);
         marca.classList.toggle('minha', meus.has(alvo));
       }
       casa.classList.toggle('ganhou', venceu != null && ganha(alvo, venceu));
@@ -230,6 +230,8 @@ export function configurarRoleta({ socket, appState, showToast }) {
     aviso.textContent = texto();
     if (fase === 'apostando') contagem = setInterval(() => { if (ativo()) aviso.textContent = texto(); }, 500);
   }
+  // Total escrito na ficha do pano, que é pequena: 1.500 → 1k, 2.500.000 → 2mi.
+  const curto = v => v >= 1e9 ? Math.floor(v / 1e9) + 'bi' : v >= 1e6 ? Math.floor(v / 1e6) + 'mi' : v >= 1000 ? Math.floor(v / 1000) + 'k' : String(v);
   const escapar = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ---------- Cliques ----------

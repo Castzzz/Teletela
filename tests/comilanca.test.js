@@ -9,10 +9,10 @@ function semente(n) {
   return () => { n |= 0; n = n + 0x6D2B79F5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
 
-function montar() {
+function montar(aoApostar) {
   let agora = 1e12;
   const fichas = new FichasStore();
-  const c = criarComilanca({ fichas, aleatorio: semente(7), agora: () => agora });
+  const c = criarComilanca({ fichas, aleatorio: semente(7), agora: () => agora, aoApostar });
   function conectar(nome, accountId = nome) {
     const ouvintes = {};
     c.conectar({ on(ev, fn) { ouvintes[ev] = fn; } }, { name: nome, accessId: nome, accountId });
@@ -156,4 +156,127 @@ test('moeda MAX paga o que falta pro teto da jogada', () => {
   assert.equal(j.total, TETO * 10);
   const comidas = j.base.eventos.filter(ev => ev.t === 'comer');
   assert.equal(comidas.at(-1).total, TETO * 10);
+});
+
+test('bônus normal paga tudo dentro das jogadas (sem prêmio nos trevos) com retorno ~94%', () => {
+  const motor = criarMotor({ aleatorio: semente(171) });
+  const aposta = 10, custo = COMPRAS.bonus.preco * aposta;
+  let soma = 0;
+  const N = 2000;
+  for (let i = 0; i < N; i++) {
+    const jogada = motor.jogar(aposta, 'bonus');
+    let total = 0;
+    for (const rodada of [jogada.base, ...jogada.bonus]) {
+      const fim = rodada.eventos.at(-1);
+      assert.equal(fim.premioTrevos, undefined);
+      const coletas = rodada.eventos.filter(e => e.t === 'comer' || e.t === 'briga');
+      const ganho = coletas.at(-1)?.total || 0;
+      assert.equal(Math.round(ganho * 100), Math.round(rodada.ganho * 100));
+      total = Math.round((total + rodada.ganho) * 100) / 100;
+    }
+    assert.equal(Math.round(jogada.total), Math.round(total));
+    soma += jogada.total;
+  }
+  const rtp = soma / (N * custo);
+  assert.ok(rtp > 0.8 && rtp < 1.1, 'retorno do bônus ' + rtp.toFixed(3));
+});
+
+test('fama dos caça-níqueis: cada giro avisa o custo', () => {
+  const avisos = [];
+  const { conectar } = montar((...a) => avisos.push(a));
+  assert.ok(!conectar('Ana')({ acao: 'girar', aposta: 10 }).erro);
+  assert.deepEqual(avisos, [['Ana', 'caca', 10]]);
+});
+
+test('paytable fixa (fator 1) em todos os modos, igual Pirots 2', () => {
+  const motor = criarMotor({ aleatorio: semente(321) });
+  for (const modo of ['girar', 'caca', 'pipoca', 'grade', 'bonus', 'super']) {
+    const j = motor.jogar(10, modo);
+    assert.equal(j.fator, 1, 'modo ' + modo + ' mudou a escala das pedras');
+  }
+});
+
+test('dentro do bônus, cada trevo coletado dá +1 giro grátis', () => {
+  const motor = criarMotor({ aleatorio: semente(99) });
+  let viuExtra = false;
+  for (let i = 0; i < 400 && !viuExtra; i++) {
+    const j = motor.jogar(10, 'bonus');
+    let extras = 0;
+    for (const r of j.bonus) {
+      const fim = r.eventos.at(-1);
+      assert.equal(fim.giros, fim.trevos, 'no bônus cada trevo deve dar +1 giro');
+      extras += fim.giros;
+    }
+    if (extras > 0) {
+      assert.equal(j.bonus.length, Math.min(60, GIROS_BONUS + extras));
+      viuExtra = true;
+    }
+  }
+  assert.ok(viuExtra, 'nenhum trevo apareceu no bônus');
+});
+
+test('giros secos não deixam espaços vazios na grade fora dos 4 amigos', () => {
+  const motor = criarMotor({ aleatorio: semente(42) });
+  for (let i = 0; i < 500; i++) {
+    const j = motor.jogar(10, 'girar');
+    const inicio = j.base.eventos[0];
+    const posAmigos = new Set(inicio.amigos.map(a => `${a.x},${a.y}`));
+    assert.equal(posAmigos.size, 4, 'devem existir 4 amigos em casas distintas');
+    for (let y = 0; y < inicio.lado; y++) {
+      for (let x = 0; x < inicio.lado; x++) {
+        const celula = inicio.grade[y][x];
+        if (posAmigos.has(`${x},${y}`)) assert.equal(celula, null);
+        else assert.ok(celula !== null, `espaço vazio em (${x},${y}) no giro ${i}`);
+      }
+    }
+  }
+});
+
+test('briga só ocorre entre amigos grudados, percorre caminho contínuo e não move quem ficou de fora', () => {
+  const motor = criarMotor({ aleatorio: semente(123) });
+  let viuDupla = 0, viuTrio = 0;
+  for (let i = 0; i < 600; i++) {
+    const j = motor.jogar(10, 'bonus');
+    for (const r of [j.base, ...j.bonus]) {
+      const pos = r.eventos[0].amigos.map(a => [a.x, a.y]);
+      for (const ev of r.eventos) {
+        if (ev.t === 'comer' || ev.t === 'voltar' || ev.t === 'atravessar') pos[ev.amigo] = ev.para;
+        else if (ev.t === 'trocar') { pos[ev.amigos[0]] = ev.posicoes[0]; pos[ev.amigos[1]] = ev.posicoes[1]; }
+        else if (ev.t === 'espantar' || ev.t === 'explodir') ev.amigos.forEach((p, idx) => { pos[idx] = p; });
+        else if (ev.t === 'briga') {
+          assert.ok(ev.participantes.length >= 2, 'briga precisa de ao menos 2 amigos');
+          if (ev.participantes.length === 2) viuDupla++; else viuTrio++;
+          // Origem deve bater com a posição real dos participantes e formar grupo conexo.
+          ev.participantes.forEach((idx, k) => assert.deepEqual(ev.origem[k], pos[idx], 'origem diferente da posição real'));
+          const visit = new Set([0]), fila = [0];
+          while (fila.length) {
+            const u = fila.shift();
+            for (let v = 0; v < ev.origem.length; v++) {
+              if (!visit.has(v) && Math.abs(ev.origem[u][0] - ev.origem[v][0]) + Math.abs(ev.origem[u][1] - ev.origem[v][1]) === 1) {
+                visit.add(v); fila.push(v);
+              }
+            }
+          }
+          assert.equal(visit.size, ev.origem.length, 'participantes da briga não estão grudados');
+          // Caminho contínuo começando no grupo, sem atropelar amigos de fora.
+          assert.deepEqual(ev.caminho[0], ev.origem[0], 'caminho deve começar no grupo');
+          const foraPos = new Set(pos.map((p, idx) => (ev.participantes.includes(idx) ? null : p.join(','))).filter(Boolean));
+          for (let k = 0; k < ev.caminho.length; k++) {
+            assert.ok(!foraPos.has(ev.caminho[k].join(',')), 'briga atropelou amigo de fora');
+            if (k > 0) {
+              const d = Math.abs(ev.caminho[k][0] - ev.caminho[k - 1][0]) + Math.abs(ev.caminho[k][1] - ev.caminho[k - 1][1]);
+              assert.equal(d, 1, 'briga deve andar de casa em casa');
+            }
+          }
+          // Quem não participou continua exatamente na mesma casa.
+          for (let idx = 0; idx < 4; idx++) {
+            if (!ev.participantes.includes(idx)) assert.deepEqual(ev.amigos[idx], pos[idx], 'amigo de fora não deve mudar de lugar');
+            pos[idx] = ev.amigos[idx];
+          }
+        }
+      }
+    }
+  }
+  assert.ok(viuDupla > 0, 'nenhuma briga em dupla apareceu');
+  assert.ok(viuTrio > 0, 'nenhuma briga de 3+ apareceu');
 });

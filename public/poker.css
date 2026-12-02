@@ -17,6 +17,7 @@
 #jogo-poker .centro-poker > .monte-poker { position: absolute; left: calc(50% - 2.5 * var(--largura) - 2 * var(--vao) - var(--largura) - 1.4rem); top: .2rem; margin: 0; width: var(--largura); }
 /* Só a fase do poker: o palco também recebe data-fase do 21 (abertura quando não há mesa de 21). */
 #jogo-poker[data-fase="abertura"] .monte-poker { display: none; }
+#lugares-poker[data-cheia] .monte-poker { visibility: hidden; }
 #mesa-cartas-poker { display: flex; gap: var(--vao); }
 #mesa-cartas-poker .carta-21 + .carta-21 { margin-left: 0; }
 .vaga-poker {
@@ -42,9 +43,13 @@
    pra não borrar; a mesa e a sua mão crescem junto com o palco. */
 .lugar-poker.amigo-21 { --largura: 72px; }
 .lugar-poker.minha-mao { --largura: 96px; }
+/* As cartas de 2K só com altura de 2K: em Full HD sem a lista de membros o palco passa de
+   1500 px de largura, mas 144 px de carta não cabem em 1080 de altura (print do dono). */
 @container (min-width: 1500px) {
-  .centro-poker, .lugar-poker.minha-mao { --largura: 144px; }
-  .lugar-poker.amigo-21 { --largura: 96px; }
+  @media (min-height: 1200px) {
+    .centro-poker, .lugar-poker.minha-mao { --largura: 144px; }
+    .lugar-poker.amigo-21 { --largura: 96px; }
+  }
 }
 @container (min-width: 601px) and (max-width: 900px) {
   .centro-poker, .lugar-poker.minha-mao { --largura: 72px; }
@@ -55,13 +60,31 @@
    da mesa e as mãos encostavam nas cartas do meio. */
 .lugar-21.lugar-poker.ao-redor { flex-direction: row; align-items: center; gap: .5rem; }
 .lugar-21.lugar-poker.ao-redor.a-esquerda { flex-direction: row-reverse; }
+/* Amigos: cartas em cima da placa, sem avançar pro meio da mesa. */
+.lugar-21.lugar-poker.ao-redor.amigo-21 { flex-direction: column; gap: .3rem; }
+/* As cartas entram atrás da placa até a metade: o lugar fica baixo e não chega no meio. */
+.lugar-poker.ao-redor.amigo-21 { gap: 0; }
+.lugar-poker.ao-redor.amigo-21 .jogo-21 { position: relative; z-index: 0; }
+.lugar-poker.ao-redor.amigo-21 .placa-21 { z-index: 1; }
+.lugar-poker.ao-redor.amigo-21 .leque-21 { margin-bottom: calc(var(--largura) * -.62); }
 .lugar-poker .leque-21:empty { display: none; }
 .aposta-poker {
-  position: relative; flex: none;
-  min-width: clamp(2rem, 3cqw, 3.6rem); min-height: clamp(2rem, 3cqw, 3.6rem);
-  display: grid; place-items: center;
+  /* Solta do lugar: logo depois da borda dele, na direção do meio da mesa (--cos/--sin do lugar). */
+  position: absolute; z-index: 3;
+  left: calc(50% - var(--cos) * (50% + var(--longe, 3.2rem)));
+  top: calc(50% - var(--sin) * (50% + var(--longe, 3.2rem) + 1rem));
+  translate: -50% -50%;
+  display: grid; justify-items: center; gap: .15rem;
+  pointer-events: none;
 }
-.aposta-poker small { position: absolute; bottom: -1.3rem; color: var(--tinta-feltro); font: 750 clamp(.8rem, .95cqw, 1.1rem) var(--fonte-titulo, inherit); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.aposta-poker:empty { display: none; }
+/* Aposta gigante: no máximo 4 colunas no montinho, o valor fala o resto. */
+.aposta-poker .pilhas-21 > :nth-child(n+5) { display: none; }
+.aposta-poker small {
+  padding: .05rem .45rem; border-radius: 999px;
+  background: rgb(0 0 0 / 45%); color: var(--tinta-feltro);
+  font: 750 clamp(.78rem, .9cqw, 1rem) var(--fonte-titulo, inherit); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
 
 /* Botão do dealer, como o disco branco da mesa de verdade */
 .dealer-poker {
@@ -194,7 +217,10 @@
   .centro-poker > .monte-poker { display: none; }
   .lugar-poker.minha-mao { grid-column: 1 / -1; order: 1; }
   .lugar-21.lugar-poker.ao-redor { flex-direction: column; }
+  .lugar-poker.ao-redor.amigo-21 .leque-21 { margin: 0; }
   .lugar-poker { justify-self: center; }
+  /* No celular os lugares viram grade: a aposta volta pra dentro do lugar, embaixo do nome. */
+  .aposta-poker { position: static; translate: none; order: 3; }
   #mesa-cartas-poker { --largura: clamp(2.6rem, 15cqw, 4.2rem); }
   .lugar-poker.minha-mao { --largura: 72px; }
   .lugar-poker.amigo-21 { --largura: 48px; }
