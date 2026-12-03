@@ -646,6 +646,7 @@ export function avancar(e, agora) {
     // última visita (e.visto); depois disso a colheita espera você. O que não cabe no
     // celeiro vai pra feira e o dinheiro cai no cofre, mesmo acima do limite das máquinas.
     if (t <= fazendeiroAte(e)) {
+      const retomou = e.visto ?? e.ultimo;
       if (e.niveis.tratador) tratar(e, t);
       e.canteiros.forEach(cant => {
         if (!cant) return;
@@ -653,7 +654,11 @@ export function avancar(e, agora) {
           const { sobra, saiu } = guardarColheita(e, cant.cultura, CULTURAS[cant.cultura].porcoes);
           if (sobra) e.cofre += sobra * precoVenda(cant.cultura);
           for (const [k, q] of Object.entries(saiu)) e.cofre += q * precoVenda(k);
-          cant.plantado += tempoCultura(e, cant.cultura);
+          // Ficou pronto antes da sua visita (esperando você): é uma colheita só, e o
+          // replantio conta da visita. Senão ele colhia de uma vez todas as horas em que
+          // esteve parado, e aparecia uma segunda coleta logo depois da primeira.
+          const pronto = cant.plantado + tempoCultura(e, cant.cultura);
+          cant.plantado = pronto < retomou ? retomou : pronto;
           replantar(cant);
         }
       });
@@ -894,20 +899,33 @@ export const acoes = {
   },
 };
 
-// Estrelas da temporada: fixas. Quem deixou tudo no máximo (máquinas, melhorias,
-// equipe e sementes) ganha 3; o resto ganha 1.
-export const ESTRELAS_MAXIMO = 3, ESTRELAS_BASE = 1;
-export function faltamProMaximo(e) {
-  let falta = 0;
-  for (const [id, m] of Object.entries(MAQUINAS)) falta += m.max - e.maquinas[id];
-  for (const [id, m] of Object.entries(MELHORIAS)) falta += m.valores.length - 1 - e.niveis[id];
-  for (const id of Object.keys(FUNCIONARIOS)) if (!e.funcionarios[id]) falta++;
-  for (const id of Object.keys(CULTURAS)) if (!e.culturas[id]) falta++;
-  for (const [id, b] of Object.entries(BICHOS)) falta += b.max - (e.bichos?.[id]?.length || 0);
-  for (const id of Object.keys(FABRICAS)) if (!e.fabricas?.[id]) falta++;
-  return falta;
+// Estrelas da temporada: 1 pra todo mundo, 2 com um dos lados no máximo (cassino ou
+// fazenda) e 3 com os dois. Os lados custam parecido (~230 mil e ~255 mil), então
+// especializar vale tanto num quanto no outro.
+export const ESTRELAS_MAXIMO = 3, ESTRELAS_LADO = 2, ESTRELAS_BASE = 1;
+// Melhorias que ficam no salão; o resto é da fazenda.
+const MELHORIAS_CASSINO = new Set(['salao', 'cofre', 'bar']);
+export function faltamPorLado(e) {
+  let cassino = 0, fazenda = 0;
+  for (const [id, m] of Object.entries(MAQUINAS)) cassino += m.max - e.maquinas[id];
+  for (const id of Object.keys(FUNCIONARIOS)) if (!e.funcionarios[id]) cassino++;
+  for (const [id, m] of Object.entries(MELHORIAS)) {
+    const f = m.valores.length - 1 - e.niveis[id];
+    if (MELHORIAS_CASSINO.has(id)) cassino += f; else fazenda += f;
+  }
+  for (const id of Object.keys(CULTURAS)) if (!e.culturas[id]) fazenda++;
+  for (const [id, b] of Object.entries(BICHOS)) fazenda += b.max - (e.bichos?.[id]?.length || 0);
+  for (const id of Object.keys(FABRICAS)) if (!e.fabricas?.[id]) fazenda++;
+  return { cassino, fazenda };
 }
-export const estrelasGanhas = e => faltamProMaximo(e) ? ESTRELAS_BASE : ESTRELAS_MAXIMO;
+export function faltamProMaximo(e) {
+  const f = faltamPorLado(e);
+  return f.cassino + f.fazenda;
+}
+export function estrelasGanhas(e) {
+  const f = faltamPorLado(e);
+  return ESTRELAS_BASE + (f.cassino === 0) + (f.fazenda === 0);
+}
 export function fimTemporada(e, agora) {
   const novas = estrelasGanhas(e);
   const culturas = legado(e, 'sementes') ? e.culturas : undefined;

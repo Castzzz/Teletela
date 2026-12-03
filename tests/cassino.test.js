@@ -98,6 +98,21 @@ test('fazendeiro trabalha as horas dele depois da última visita, até sem máqu
   assert.equal(e.canteiros[0].plantado, 22 * R.HORA);
 });
 
+test('ao voltar, o fazendeiro colhe só o que esperava e não as horas em que ficou parado', () => {
+  // Caso do teste do Codex: 3 canteiros de milho, 24 h fora, celeiro cheio (tudo vai pra feira).
+  const e = R.novoEstado(0);
+  for (let i = 0; i < 3; i++) e.canteiros[i] = { cultura: 'milho', plantado: 0 };
+  e.estoque.milho = R.capacidadeCeleiro(e);
+  R.avancar(e, 24 * R.HORA);
+  const primeira = e.cofre;
+  // você entrou: o fazendeiro volta, e no minuto seguinte não pode surgir uma segunda coleta
+  e.visto = 24 * R.HORA;
+  R.avancar(e, 24 * R.HORA + R.MIN);
+  const umaColheita = 3 * R.CULTURAS.milho.porcoes * R.precoVenda('milho');
+  assert.ok(e.cofre - primeira <= umaColheita + 1e-6, `veio ${e.cofre - primeira} de uma vez`);
+  for (const c of e.canteiros.slice(0, 3)) assert.equal(c.plantado, 24 * R.HORA, 'replantou na volta');
+});
+
 test('vender máquina devolve 70% da última comprada, sem contar como ganho', () => {
   const { conectar } = montar();
   const a = conectar('Ana');
@@ -199,11 +214,23 @@ test('lojinha das estrelas: paga em estrelas e o que comprou passa pelo reset', 
   assert.deepEqual(estado.culturas, { milho: true }, 'sem o banco de sementes a fazenda zera');
   assert.equal(estado.legado.fama, 1);
   assert.equal(estado.estrelas, R.ESTRELAS_BASE, 'sem tudo no máximo ganha 1');
-  // Tudo no máximo: 3 estrelas.
+  // Só o cassino no máximo: 2 estrelas.
   const m = R.novoEstado(agora);
   for (const [id, x] of Object.entries(R.MAQUINAS)) m.maquinas[id] = x.max;
-  for (const [id, x] of Object.entries(R.MELHORIAS)) m.niveis[id] = x.valores.length - 1;
+  for (const id of ['salao', 'cofre', 'bar']) m.niveis[id] = R.MELHORIAS[id].valores.length - 1;
   for (const id of Object.keys(R.FUNCIONARIOS)) m.funcionarios[id] = true;
+  assert.equal(R.faltamPorLado(m).cassino, 0);
+  assert.equal(R.fimTemporada(m, agora).novas, R.ESTRELAS_LADO, 'só o cassino no máximo ganha 2');
+  // Só a fazenda no máximo também ganha 2.
+  const f = R.novoEstado(agora);
+  for (const [id, x] of Object.entries(R.MELHORIAS)) if (!['salao', 'cofre', 'bar'].includes(id)) f.niveis[id] = x.valores.length - 1;
+  for (const [id, b] of Object.entries(R.BICHOS)) f.bichos[id] = Array.from({ length: b.max }, () => ({ comeu: null }));
+  for (const id of Object.keys(R.FABRICAS)) f.fabricas[id] = { fila: [] };
+  for (const id of Object.keys(R.CULTURAS)) f.culturas[id] = true;
+  assert.equal(R.faltamPorLado(f).fazenda, 0);
+  assert.equal(R.estrelasGanhas(f), R.ESTRELAS_LADO, 'só a fazenda no máximo ganha 2');
+  // Tudo no máximo: 3 estrelas.
+  for (const [id, x] of Object.entries(R.MELHORIAS)) m.niveis[id] = x.valores.length - 1;
   // 5.2: bichos e fábricas da fazenda também contam
   for (const [id, b] of Object.entries(R.BICHOS)) m.bichos[id] = Array.from({ length: b.max }, () => ({ comeu: null }));
   for (const id of Object.keys(R.FABRICAS)) m.fabricas[id] = { fila: [] };

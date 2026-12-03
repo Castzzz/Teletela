@@ -447,8 +447,9 @@ export function configurarCassino({ socket, appState, showToast }) {
           });
         }
       } else if (abaAtiva === 'estrelas') {
-        const falta = R.faltamProMaximo(e);
-        faixa = `<span>Fica pra sempre, mesmo após o reset. Fim da temporada: <b>★ ${R.ESTRELAS_MAXIMO}</b> no máximo, senão ★ ${R.ESTRELAS_BASE}. ${falta ? `Faltam ${falta} compra(s) pro máximo.` : 'Tudo no máximo!'}</span>`;
+        const f = R.faltamPorLado(e);
+        const lado = (nome, n) => n ? `${nome}: faltam ${n}` : `${nome}: no máximo!`;
+        faixa = `<span>Fica pra sempre, mesmo após o reset. Fim da temporada: ★ ${R.ESTRELAS_BASE}, <b>★ ${R.ESTRELAS_LADO}</b> com o cassino ou a fazenda no máximo, <b>★ ${R.ESTRELAS_MAXIMO}</b> com os dois. ${lado('Cassino', f.cassino)} · ${lado('Fazenda', f.fazenda)}. Agora: <b>★ ${R.estrelasGanhas(e)}</b>.</span>`;
         for (const id of Object.keys(R.LEGADO)) h += itemLegado(id);
       }
     } else {
