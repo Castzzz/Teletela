@@ -33,6 +33,7 @@ app.whenReady().then(async () => {
   const server = await backend.startServer(0, '127.0.0.1'); handleAppProtocol();
   async function open(name, largura = 1440, altura = 960, tema = null, semCall = false) {
     const win = new BrowserWindow({ width: largura, height: altura, show: false, webPreferences: { partition: `cassino-${name}`, offscreen: true, backgroundThrottling: false } });
+    win.webContents.setAudioMuted(true);
     handleAppProtocol(win.webContents.session);
     win.webContents.on('console-message', event => { if (event.level === 'error') { errors.push(event.message); console.error('[Interface]', event.sourceId, event.lineNumber, event.message); } });
     await win.loadURL(roomUrl(`http://127.0.0.1:${server.address().port}`));
@@ -75,8 +76,8 @@ app.whenReady().then(async () => {
   // Fazenda: planta milho no primeiro canteiro e nos vazios, pula 1 hora e colhe tudo.
   await click(a, '[data-cena-aba="roca"]');
   await until(a, 'document.querySelectorAll(".faz-canteiro:not(.bloqueado)").length === 3 && document.querySelectorAll(".faz-canteiro.bloqueado").length === 17');
-  // a cena do cassino some e os canteiros têm o estilo da fazenda
-  await until(a, '!document.querySelector(".cassino-sala").offsetWidth && document.querySelector(".faz-canteiro").offsetWidth >= 32 && !document.querySelector(".cassino-celeiro").hidden && document.querySelector(".cassino-loja-titulo").textContent === "Loja da fazenda"');
+  // a cena do cassino some e os canteiros têm o estilo da fazenda; começa sem construções
+  await until(a, '!document.querySelector(".cassino-sala").offsetWidth && document.querySelector(".faz-canteiro").offsetWidth >= 24 && !document.querySelector(".cassino-celeiro").hidden && document.querySelector(".cassino-loja-titulo").textContent === "Loja da fazenda" && document.querySelectorAll(".faz-obj").length === 0');
   await click(a, '.faz-canteiro[data-canteiro="0"]');
   await until(a, '!document.querySelector(".cassino-sementes").hidden');
   await print(a, '2-sementes');
@@ -96,6 +97,27 @@ app.whenReady().then(async () => {
   await click(a, '.cassino-encomendas [data-entregar="0"]');
   await until(a, 'document.querySelector(".cassino-encomendas li").textContent.includes("Novo pedido em")');
 
+  // Construções na fazenda: comprar moinho e galinheiro, abrir painel e mover no modo Editar fazenda.
+  await click(a, '[data-tipo="fabrica"][data-id="moinho"]');
+  await until(a, 'document.querySelectorAll(".obj-moinho").length === 1');
+  await click(a, '[data-tipo="bicho"][data-id="galinha"]');
+  await until(a, 'document.querySelectorAll(".obj-galinheiro").length === 1');
+  // Clicar no moinho abre o painel dele e deixa produzir ração.
+  await click(a, '.obj-moinho');
+  await until(a, '!document.querySelector(".cassino-painel-faz").hidden && document.querySelector(".cassino-painel-faz").textContent.includes("Moinho")');
+  await click(a, '.cassino-painel-faz [data-produzir="racao"]');
+  await until(a, 'document.querySelectorAll(".cassino-painel-faz .slot:not(.vazio)").length === 1');
+  await click(a, '[data-fechar-painel-faz]');
+  await until(a, 'document.querySelector(".cassino-painel-faz").hidden');
+  // Editar fazenda: seta pra baixo move o moinho uma célula e o servidor guarda.
+  await click(a, '.cassino-editar-faz');
+  await until(a, 'document.querySelector(".cassino-fazenda").classList.contains("editando")');
+  const yFazAntes = Number(await js(a, 'document.querySelector(".obj-moinho[data-faz-i=\\"0\\"]").style.getPropertyValue("--y")'));
+  await js(a, '{ const o = document.querySelector(".obj-moinho[data-faz-i=\\"0\\"]"); o.focus(); o.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); } void 0');
+  await until(a, `document.querySelector(".obj-moinho[data-faz-i=\\"0\\"]").style.getPropertyValue("--y") === "${yFazAntes + 1}"`);
+  await click(a, '.cassino-editar-faz');
+  await until(a, '!document.querySelector(".cassino-fazenda").classList.contains("editando")');
+
   // Loja: equipe e sementes.
   await click(a, '[data-cena-aba="cassino"]');
   await until(a, 'document.querySelector(".cassino-celeiro").hidden && document.querySelector(".cassino-loja-titulo").textContent === "Loja do cassino"');
@@ -113,6 +135,9 @@ app.whenReady().then(async () => {
   await until(a, 'document.querySelector(".cassino-ajudar").disabled');
   await until(a, `Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, "")) > ${antesAjuda}`);
   await print(a, '5-visita-gg');
+  // Na visita, a aba Fazenda mostra as construções do amigo sem permitir editar.
+  await click(a, '[data-cena-aba="roca"]');
+  await until(a, 'document.querySelectorAll(".faz-obj").length === 5 && document.querySelector(".cassino-editar-faz").hidden');
   await click(a, '.cassino-voltar');
   await until(a, 'document.querySelector(".cassino-visitando").hidden');
 
