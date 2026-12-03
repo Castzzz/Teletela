@@ -806,8 +806,11 @@
                 <button type="button" role="tab" data-cena-aba="cassino" aria-selected="true">Cassino</button>
                 <button type="button" role="tab" data-cena-aba="roca" aria-selected="false">Fazenda</button>
                 <button type="button" role="tab" data-cena-aba="amigos" aria-selected="false">Amigos</button>
-                <button type="button" class="cassino-botao pequeno cassino-editar">Editar salão</button>
-                <span class="cassino-acoes-fazenda" hidden><button type="button" class="cassino-botao pequeno verde" data-roca="colher">Colher tudo</button><button type="button" class="cassino-botao pequeno" data-roca="plantar">Plantar nos vazios</button><button type="button" class="cassino-botao pequeno cassino-editar-faz">Editar fazenda</button></span>
+                <div class="cassino-abas-acoes">
+                  <span class="cassino-acoes-fazenda" hidden><button type="button" class="cassino-botao pequeno verde" data-roca="colher">Colher tudo</button><button type="button" class="cassino-botao pequeno" data-roca="plantar">Plantar nos vazios</button><button type="button" class="cassino-botao pequeno cassino-editar-faz">Editar fazenda</button></span>
+                  <button type="button" class="cassino-botao pequeno cassino-editar">Editar salão</button>
+                  <button type="button" class="cassino-botao pequeno ouro cassino-abrir-loja" data-abrir-loja aria-haspopup="dialog"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/></svg><span>Loja</span></button>
+                </div>
               </div>
               <div class="cassino-visitando" hidden><span></span><button type="button" class="cassino-botao ouro cassino-ajudar">Ajudar</button><button type="button" class="cassino-botao cassino-voltar">Voltar pro meu</button></div>
               <div class="cassino-cena" data-cena="cassino"><p class="cassino-dica-edicao" hidden>Arraste as peças (ou foque e use as setas). Verde cabe, vermelho não. A porta fica livre.</p><div class="cassino-sala"><div class="cassino-pecas"></div><div class="cassino-gorjetas"></div></div></div>
@@ -822,22 +825,36 @@
                 <div class="cassino-cofre-linha"><b class="cassino-cofre-valor">0</b><button type="button" class="cassino-botao ouro cassino-coletar">Coletar</button></div>
                 <p class="cassino-cofre-dica"></p>
               </div>
-              <!-- Fazenda 5.2: pedidos rápidos, fábricas, o que os bichos e as fábricas dão e a barraquinha -->
+              <!-- Fazenda 5.2: pedidos rápidos, celeiro, barraquinha, encomendas e resumo compacto da despensa -->
               <div class="cassino-cartao cassino-balcao" hidden></div>
-              <div class="cassino-cartao cassino-producao" hidden></div>
-              <div class="cassino-cartao cassino-despensa" hidden></div>
               <div class="cassino-cartao cassino-celeiro" hidden></div>
+              <div class="cassino-cartao cassino-despensa" hidden></div>
               <div class="cassino-cartao cassino-barraca" hidden></div>
               <div class="cassino-cartao cassino-encomendas" hidden></div>
-              <div class="cassino-cartao cassino-loja">
-                <h3 class="cassino-loja-titulo">Loja do cassino</h3>
-                <ul class="cassino-loja-lista"></ul>
-              </div>
               <div class="cassino-cartao cassino-teste" hidden>
                 <h3>Servidor de teste</h3>
                 <div class="cassino-fileira"><button type="button" class="cassino-botao" data-pular="3600000">+1 hora</button><button type="button" class="cassino-botao" data-pular="86400000">+1 dia</button><button type="button" class="cassino-botao cassino-encerrar">Encerrar temporada</button></div>
               </div>
             </aside>
+            <div class="cassino-loja-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cassino-loja-titulo">
+              <div class="cassino-loja-caixa">
+                <header class="cassino-loja-cabeca">
+                  <div class="cassino-loja-cabeca-esq">
+                    <h3 id="cassino-loja-titulo" class="cassino-loja-titulo">Loja do cassino</h3>
+                    <span class="cassino-loja-sub"></span>
+                  </div>
+                  <div class="cassino-loja-cabeca-dir">
+                    <span class="cassino-loja-saldo" aria-label="Seu saldo"></span>
+                    <button type="button" class="cassino-loja-fechar" data-fechar-loja aria-label="Fechar loja"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                  </div>
+                </header>
+                <div class="cassino-loja-abas" role="tablist" aria-label="Categorias da loja"></div>
+                <div class="cassino-loja-corpo">
+                  <div class="cassino-loja-faixa" hidden></div>
+                  <ul class="cassino-loja-lista"></ul>
+                </div>
+              </div>
+            </div>
             <div class="cassino-sementes" hidden></div>
             <div class="cassino-painel-faz" hidden role="dialog" aria-label="Construção da fazenda"></div>
           </div>
