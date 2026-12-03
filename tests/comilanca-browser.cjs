@@ -111,6 +111,13 @@ app.whenReady().then(async () => {
   await until(a, 'document.querySelector(".comilanca-compras-menu").hidden && document.querySelectorAll(".comilanca-grade .trevo").length === 3 && document.querySelector(".comilanca-giros").hidden');
   await until(a, '!document.querySelector(".comilanca-giros").hidden', 6000);
   await print(a, 'bonus');
+  // Caminho brilhante: enquanto um pássaro come, o que ele ainda vai comer acende.
+  await until(a, 'document.querySelectorAll(".comilanca-peca.no-caminho").length >= 2', 600);
+  if (PRINTS) {
+    // Pro print: acende à mão um caminho de 4 casas (a pegada de verdade passa rápido demais pra foto).
+    await js(a, `{ const ps = [...document.querySelectorAll('.comilanca-peca:not(.saindo)')].slice(0, 4); for (const p of ps) { p.style.setProperty('--caminho', '#e5322d'); p.classList.add('no-caminho'); } } void 0`);
+    await print(a, 'caminho');
+  }
   // Sem conta: não gira.
   const c = await open('Caio', 420, 860);
   await click(c, '.salao-cartao[data-jogo="comilanca"]');

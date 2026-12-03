@@ -217,6 +217,28 @@ export function configurarComilanca({ socket, appState, showToast }) {
     $('.comilanca-turma .na-vez')?.classList.remove('na-vez');
   }
 
+  // Caminho brilhante (igual ao Pirots): as pedras e especiais que o pássaro ainda vai comer
+  // nesta pegada brilham na cor dele. Olha os próximos eventos até outro pássaro entrar ou a
+  // grade mudar (cogumelo, bomba…); no passo seguinte recalcula, então o que surgiu também acende.
+  const acesas = new Set();
+  function apagarCaminho() {
+    for (const p of acesas) p.classList.remove('no-caminho');
+    acesas.clear();
+  }
+  function acenderCaminho(eventos, desde, amigo, cor) {
+    apagarCaminho();
+    for (let k = desde; k < eventos.length; k++) {
+      const e = eventos[k];
+      if (e.t === 'bau' || e.t === 'nivel' || e.t === 'prisma') continue;
+      if ((e.t !== 'comer' && e.t !== 'voltar' && e.t !== 'atravessar') || e.amigo !== amigo) break;
+      const p = e.t === 'comer' && pecas.get(e.para.join(','));
+      if (!p) continue;
+      p.style.setProperty('--caminho', cor);
+      p.classList.add('no-caminho');
+      acesas.add(p);
+    }
+  }
+
   function marcarPasso(cor) {
     $(`.comilanca-turma [data-cor="${cor}"]`)?.classList.add('na-vez');
   }
@@ -590,6 +612,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
       const idx = amigoColetando, valorPegada = ganhoPegada;
       amigoColetando = null;
       ganhoPegada = 0;
+      apagarCaminho();
       let celebrou = false;
       if (jogada && valorPegada / jogada.aposta >= FAIXAS[0][0]) {
         celebrou = true;
@@ -599,8 +622,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
       return celebrou;
     }
 
-    for (const ev of r.eventos) {
+    for (const [iEv, ev] of r.eventos.entries()) {
       if (ev.t === 'inicio') {
+        apagarCaminho();
         amigoColetando = null; ganhoPegada = 0;
         await esvaziarGrade();
         mudarLado(ev.lado); niveis = { ...ev.niveis }; desenharTurma(); mostrarMedidor(ev.medidor, ev.baus);
@@ -642,6 +666,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         amigoColetando = ev.amigo;
         ultimaPos = ev.para;
         marcarPasso(corNome);
+        acenderCaminho(r.eventos, iEv + 1, ev.amigo, cor);
         andar(el, ev, false);
         el.classList.remove('comendo'); void el.offsetWidth; el.classList.add('comendo');
         const chave = ev.para.join(','), p = pecas.get(chave);
