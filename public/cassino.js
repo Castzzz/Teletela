@@ -369,7 +369,9 @@ export function configurarCassino({ socket, appState, showToast }) {
     if (!pecas.length) return por(camada, '');
     por(camada, R.gorjetasEm(x, agora()).map(g => {
       const [t, [px, py]] = pecas[Math.floor(g.lugar * pecas.length)];
-      return `<button type="button" class="cassino-gorjeta${g.vip ? ' vip' : ''}" data-gorjeta="${g.id}" style="--x:${px + R.PECAS[t].w / 2};--y:${py}" aria-label="${g.vip ? 'Cliente VIP: pegar a gorjeta' : 'Pegar a gorjeta'}">${g.vip ? 'VIP' : '+'}</button>`;
+      return `<button type="button" class="cassino-gorjeta${g.vip ? ' vip' : ''}" data-gorjeta="${g.id}" style="--x:${px + R.PECAS[t].w / 2};--y:${py}" aria-label="${g.vip ? 'Cliente VIP: pegar a gorjeta' : 'Pegar a gorjeta'}">`
+        + `<img src="cassino-local/${g.vip ? 'gorjeta-vip' : 'gorjeta-moeda'}.png" alt="" draggable="false">`
+        + (g.vip ? '<span class="gorjeta-selo">VIP</span>' : '') + '</button>';
     }).join(''));
   }
 

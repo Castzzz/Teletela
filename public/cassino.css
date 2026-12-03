@@ -460,20 +460,32 @@ button.faz-cercado:focus-visible { outline: 3px solid #fff; outline-offset: 2px;
 }
 .barraca-form .faixa { color: var(--text-muted); font-size: .7rem; }
 
-/* Gorjetas no salão: moeda em cima da máquina; VIP maior e roxo */
+/* Gorjetas no salão: sprite de moeda em cima da máquina; VIP usa o saco dourado com brilho roxo */
 .cassino-gorjetas { position: absolute; inset: 0; z-index: 5000; pointer-events: none; }
 .cassino-gorjeta {
   position: absolute; left: calc(var(--x) * var(--c)); top: calc(var(--y) * var(--c)); transform: translate(-50%, -85%);
-  display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 3px solid #8a5a00; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff3b0, var(--px-ouro) 55%, #b07d12); color: #5a3a00;
-  font: 900 .85rem/1 inherit; cursor: pointer; pointer-events: auto;
-  box-shadow: 0 3px 0 rgb(0 0 0 / 35%), 0 0 12px rgb(245 195 75 / 70%);
+  display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%;
+  background: radial-gradient(circle, rgb(245 195 75 / 45%), transparent 72%);
+  cursor: pointer; pointer-events: auto;
   animation: cassino-gorjeta .55s ease-in-out infinite alternate;
 }
+.cassino-gorjeta img {
+  width: 28px; height: 26px; object-fit: contain; image-rendering: pixelated; pointer-events: none;
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 55%)) drop-shadow(0 0 6px rgb(245 195 75 / 85%));
+}
 .cassino-gorjeta.vip {
-  width: 40px; height: 40px; border-color: #4d1282; font-size: .7rem; color: #fff;
-  background: radial-gradient(circle at 35% 30%, #f3d7ff, #a86bff 55%, #5b1b9a);
-  box-shadow: 0 3px 0 rgb(0 0 0 / 35%), 0 0 18px #a86bff, 0 0 30px rgb(245 195 75 / 60%);
+  width: 44px; height: 48px;
+  background: radial-gradient(circle, rgb(168 107 255 / 55%), rgb(245 195 75 / 22%) 55%, transparent 74%);
+}
+.cassino-gorjeta.vip img {
+  width: 34px; height: 38px;
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 60%)) drop-shadow(0 0 8px #a86bff) drop-shadow(0 0 12px rgb(245 195 75 / 80%));
+}
+.cassino-gorjeta .gorjeta-selo {
+  position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%);
+  padding: 0 .28rem; border: 1px solid #f5c542; border-radius: 999px;
+  background: #5b1b9a; color: #fff; font: 900 .58rem/1.3 inherit; letter-spacing: .05em; pointer-events: none;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 55%);
 }
 .cassino-gorjeta:hover { filter: brightness(1.12); }
 .cassino-gorjeta:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
