@@ -372,3 +372,123 @@
 .cassino-encomendas .pedido { display: inline-flex; align-items: center; gap: .15rem; font-variant-numeric: tabular-nums; color: var(--text-muted); }
 .cassino-encomendas .pedido.ok { color: var(--text-header); font-weight: 650; }
 .cassino-encomendas .mini { width: 24px; height: 24px; image-rendering: pixelated; }
+
+/* ---- Fazenda 5.2: bichos, fábricas, balcão, despensa e barraquinha ---- */
+/* Placa em cima do galinheiro e do curral com o que dá pra fazer agora */
+.cassino-fazenda-cercados { position: absolute; inset: 0; z-index: 400; pointer-events: none; }
+.faz-cercado {
+  position: absolute; left: calc(var(--fx) * var(--k) * 1px); top: calc(var(--fy) * var(--k) * 1px); transform: translate(-50%, -100%);
+  display: inline-flex; align-items: center; gap: .25rem; padding: .12rem .45rem .12rem .25rem; border: 2px solid rgb(0 0 0 / 35%); border-radius: 999px;
+  background: rgb(20 14 8 / 82%); color: #fff; font: 700 .7rem/1.2 inherit; white-space: nowrap; pointer-events: auto;
+}
+.faz-cercado .mini { width: 18px; height: 18px; image-rendering: pixelated; flex: none; }
+button.faz-cercado { cursor: pointer; }
+button.faz-cercado:hover { filter: brightness(1.15); }
+button.faz-cercado:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.faz-cercado.pronto { background: var(--px-ouro); color: #2a1d00; animation: faz-pula .7s ease-in-out infinite alternate; }
+.faz-cercado.fome { background: #3ba55d; border-color: #2d8049; }
+.faz-cercado.sem { background: rgb(120 30 20 / 85%); }
+.faz-cercado.vazio { opacity: .75; font-weight: 600; }
+@keyframes faz-pula { to { transform: translate(-50%, calc(-100% - 3px)); } }
+
+/* Balão em cima de cada bicho: o que ele deu (pronto) ou uma pena de fome */
+.faz-bicho.pronto::after, .faz-bicho.fome::after {
+  content: ''; position: absolute; left: 50%; bottom: 100%; width: calc(var(--k) * 9px); height: calc(var(--k) * 9px); transform: translateX(-50%);
+  border-radius: calc(var(--k) * 3px); background: #fff center / 80% no-repeat; image-rendering: pixelated;
+  box-shadow: 0 0 0 calc(var(--k) * .5px) rgb(0 0 0 / 40%);
+}
+.faz-bicho.pronto::after { background-image: var(--balao-pronto); animation: faz-balao .8s ease-in-out infinite alternate; }
+.faz-bicho.fome::after { background-image: url(cassino-local/fazenda/feno-pequeno.png); opacity: .85; }
+@keyframes faz-balao { to { translate: 0 calc(var(--k) * -2px); } }
+
+/* Cartões da coluna da direita */
+.cassino-lado .mini { width: 24px; height: 24px; image-rendering: pixelated; flex: none; }
+.cassino-balcao ul, .cassino-despensa ul, .cassino-barraca ul { display: grid; gap: .35rem; margin: .4rem 0 0; padding: 0; list-style: none; }
+.cassino-balcao li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto; align-items: center; gap: .4rem; font-size: .82rem; color: var(--text-normal); }
+.cassino-balcao .meio { display: grid; gap: .1rem; min-width: 0; }
+.cassino-balcao li.esperando { display: block; color: var(--text-muted); font-style: italic; }
+.cassino-balcao .vizinho {
+  width: 32px; height: 40px; flex: none; border-radius: 6px; image-rendering: pixelated;
+  background-color: color-mix(in srgb, var(--bg-tertiary) 80%, transparent);
+  background-size: 128px 192px !important; background-position: 0 -4px !important;
+}
+.cassino-balcao .itens { display: flex; flex-wrap: wrap; gap: .4rem; min-width: 0; }
+.cassino-balcao .pedido { display: inline-flex; align-items: center; gap: .15rem; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.cassino-balcao .pedido.ok { color: var(--text-header); font-weight: 650; }
+.cassino-balcao .sai { color: var(--text-muted); font-size: .72rem; font-variant-numeric: tabular-nums; }
+.cassino-balcao .sai.logo { color: var(--accent-red); font-weight: 650; }
+.cassino-botao.so-icone { padding: .1rem .3rem; }
+.cassino-botao.so-icone .icon-svg { width: 14px; height: 14px; }
+
+.cassino-producao .fabrica { display: grid; gap: .35rem; margin-top: .5rem; padding-top: .45rem; border-top: 1px solid var(--border-subtle, color-mix(in srgb, var(--text-muted) 20%, transparent)); }
+.cassino-producao .fabrica-topo { display: flex; align-items: center; gap: .4rem; font-size: .85rem; color: var(--text-header); }
+.cassino-producao .fila { display: flex; gap: .2rem; margin-left: auto; }
+.cassino-producao .slot {
+  position: relative; display: grid; place-items: center; width: 28px; height: 28px; overflow: hidden; border-radius: 6px;
+  background: color-mix(in srgb, var(--bg-tertiary) 85%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-muted) 25%, transparent);
+}
+.cassino-producao .slot .mini { width: 20px; height: 20px; }
+.cassino-producao .slot i { position: absolute; left: 0; bottom: 0; height: 3px; width: calc(var(--p) * 100%); background: var(--px-ouro); }
+.cassino-producao .slot.pronto { box-shadow: inset 0 0 0 2px var(--px-ouro); }
+.cassino-producao .slot.vazio { opacity: .5; }
+.cassino-producao .receitas { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .3rem; }
+.cassino-producao .receita {
+  display: grid; grid-template-columns: 24px 1fr; grid-template-rows: auto auto; column-gap: .35rem; align-items: center; text-align: left;
+  padding: .3rem .4rem; border: 1px solid color-mix(in srgb, var(--text-muted) 25%, transparent); border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-tertiary) 70%, transparent); color: var(--text-normal); font: inherit; cursor: pointer;
+}
+.cassino-producao .receita .mini { grid-row: span 2; }
+.cassino-producao .receita b { font-size: .78rem; color: var(--text-header); }
+.cassino-producao .receita small { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; color: var(--text-muted); font-size: .68rem; }
+.cassino-producao .receita .ing { display: inline-flex; align-items: center; gap: .05rem; }
+.cassino-producao .receita .ing .mini { width: 14px; height: 14px; grid-row: auto; }
+.cassino-producao .receita .ing.falta { color: var(--accent-red); }
+.cassino-producao .receita:hover:not(:disabled) { border-color: var(--px-ouro); }
+.cassino-producao .receita:disabled { opacity: .55; cursor: default; }
+.cassino-producao .receita:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
+
+.cassino-despensa li, .cassino-barraca li { display: grid; grid-template-columns: 24px 1fr auto auto; gap: .45rem; align-items: center; color: var(--text-normal); font-size: .86rem; }
+.cassino-despensa li b, .cassino-barraca li b { color: var(--text-header); font-variant-numeric: tabular-nums; }
+.cassino-despensa li.vazio, .cassino-barraca li.vazio { display: block; color: var(--text-muted); font-size: .8rem; font-style: italic; }
+.cassino-barraca .por-a-venda { grid-column: 1 / -1; justify-self: start; }
+
+/* Formulário de pôr à venda (no balão das sementes) */
+.barraca-form { display: grid; gap: .4rem; padding: .2rem; min-width: 14rem; }
+.barraca-form label { display: grid; gap: .15rem; color: var(--text-muted); font-size: .75rem; }
+.barraca-form select, .barraca-form input {
+  padding: .3rem .4rem; border: 1px solid color-mix(in srgb, var(--text-muted) 35%, transparent); border-radius: 6px;
+  background: var(--bg-tertiary); color: var(--text-normal); font: inherit; font-size: .85rem;
+}
+.barraca-form .faixa { color: var(--text-muted); font-size: .7rem; }
+
+/* Gorjetas no salão: moeda em cima da máquina; VIP maior e roxo */
+.cassino-gorjetas { position: absolute; inset: 0; z-index: 5000; pointer-events: none; }
+.cassino-gorjeta {
+  position: absolute; left: calc(var(--x) * var(--c)); top: calc(var(--y) * var(--c)); transform: translate(-50%, -85%);
+  display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 3px solid #8a5a00; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3b0, var(--px-ouro) 55%, #b07d12); color: #5a3a00;
+  font: 900 .85rem/1 inherit; cursor: pointer; pointer-events: auto;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 35%), 0 0 12px rgb(245 195 75 / 70%);
+  animation: cassino-gorjeta .55s ease-in-out infinite alternate;
+}
+.cassino-gorjeta.vip {
+  width: 40px; height: 40px; border-color: #4d1282; font-size: .7rem; color: #fff;
+  background: radial-gradient(circle at 35% 30%, #f3d7ff, #a86bff 55%, #5b1b9a);
+  box-shadow: 0 3px 0 rgb(0 0 0 / 35%), 0 0 18px #a86bff, 0 0 30px rgb(245 195 75 / 60%);
+}
+.cassino-gorjeta:hover { filter: brightness(1.12); }
+.cassino-gorjeta:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.cassino-gorjeta:disabled { opacity: .4; }
+@keyframes cassino-gorjeta { to { transform: translate(-50%, calc(-85% - 5px)); } }
+@media (prefers-reduced-motion: reduce) {
+  .faz-cercado.pronto, .faz-bicho.pronto::after, .cassino-gorjeta { animation: none; }
+}
+.barraca-form .cassino-botao { white-space: nowrap; justify-self: stretch; }
+.cassino-barraca .cassino-cartao-topo { flex-wrap: wrap; gap: .2rem .6rem; }
+.cassino-barraca ul:has(.por-a-venda) { grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); }
+.cassino-barraca li:has(.por-a-venda) { display: block; }
+.cassino-barraca .por-a-venda { width: 100%; }
+@container cassino (max-width: 640px) {
+  .faz-cercado { padding: 0 .3rem 0 .15rem; border-width: 1px; font-size: .58rem; }
+  .faz-cercado .mini { width: 12px; height: 12px; }
+}

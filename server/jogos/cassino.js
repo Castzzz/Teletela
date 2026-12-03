@@ -265,6 +265,54 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           break;
         }
         case 'alavanca': r = rodar(e => R.acoes.clicar(e, t)); break;
+        // ---- Fazenda 5.2: bichos, fábricas, balcão, barraquinha e gorjetas ----
+        case 'comprarBicho':
+          if (!de(R.BICHOS, p.tipo)) return cb({ erro: 'Escolha o bicho.' });
+          r = rodar(e => R.acoes.comprarBicho(e, p.tipo)); break;
+        case 'alimentar': case 'recolher':
+          if (!de(R.BICHOS, p.tipo) || (p.i != null && !inteiro(p.i))) return cb({ erro: 'Escolha o bicho.' });
+          r = rodar(e => R.acoes[p.acao](e, p.tipo, p.i ?? null, t)); break;
+        case 'construir':
+          if (!de(R.FABRICAS, p.id)) return cb({ erro: 'Escolha a fábrica.' });
+          r = rodar(e => R.acoes.construir(e, p.id)); break;
+        case 'produzir':
+          if (!de(R.RECEITAS, p.receita)) return cb({ erro: 'Escolha a receita.' });
+          r = rodar(e => R.acoes.produzir(e, p.receita, t)); break;
+        case 'recolherFabrica':
+          if (!de(R.FABRICAS, p.id)) return cb({ erro: 'Escolha a fábrica.' });
+          r = rodar(e => R.acoes.recolherFabrica(e, p.id, t)); break;
+        case 'venderItem':
+          if (!de(R.ITENS, p.item) || (p.n != null && !(Number.isSafeInteger(p.n) && p.n > 0))) return cb({ erro: 'Escolha o que vender.' });
+          r = rodar(e => R.acoes.venderItem(e, p.item, p.n ?? null)); break;
+        case 'atender': case 'dispensar':
+          if (!inteiro(p.i)) return cb({ erro: 'Escolha o pedido.' });
+          r = rodar(e => R.acoes[p.acao](e, p.i, t)); break;
+        case 'porNaBarraca':
+          if (!inteiro(p.vaga) || !(de(R.ITENS, p.item) || de(R.CULTURAS, p.item))) return cb({ erro: 'Escolha o que vender.' });
+          r = rodar(e => R.acoes.porNaBarraca(e, p.vaga, p.item, p.qtd, p.preco)); break;
+        case 'tirarDaBarraca':
+          if (!inteiro(p.vaga)) return cb({ erro: 'Escolha a vaga.' });
+          r = rodar(e => R.acoes.tirarDaBarraca(e, p.vaga)); break;
+        case 'comprarBarraca': {
+          // Compra na barraquinha de um amigo: só vale a oferta que a pessoa viu.
+          const outro = typeof p.chave === 'string' && p.chave !== chave ? jogadores.get(p.chave) : null;
+          if (!outro || !inteiro(p.vaga)) return cb({ erro: 'Essa barraquinha não existe.' });
+          R.avancar(outro.estado, t);
+          const oferta = outro.estado.barraca?.[p.vaga];
+          if (!oferta || oferta.item !== p.item || oferta.qtd !== p.qtd || oferta.preco !== p.preco) return cb({ erro: 'Alguém comprou antes (ou o preço mudou).' });
+          // transferência entre amigos: não conta como renda no ranking (senão dá pra inflar trocando)
+          r = rodar(e => R.acoes.comprarDaBarraca(e, oferta), { renda: false });
+          if (r.ok) {
+            const nomeOutro = outro.nome;
+            comFichas(p.chave, nomeOutro, pegar(p.chave, nomeOutro), e => R.venderDaBarraca(e, p.vaga), { renda: false });
+            for (const s of conectados.get(p.chave) || []) s.emit('cassino-barraca', { nome: nome || 'Alguém', item: oferta.item, qtd: oferta.qtd, preco: oferta.preco });
+            r = { ok: true, valor: oferta.preco, amigo: { chave: p.chave, nome: nomeOutro, estado: visao(outro) } };
+          }
+          break;
+        }
+        case 'gorjeta':
+          if (!Number.isSafeInteger(p.id)) return cb({ erro: 'O cliente já foi.' });
+          r = rodar(e => R.acoes.gorjeta(e, p.id, t)); break;
         case 'visita': r = rodar(e => R.acoes.visita(e, t)); break;
         case 'amigos': return cb({ amigos: amigos(chave) });
         case 'visitar': {

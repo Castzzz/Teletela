@@ -13,9 +13,9 @@ const APOSTAS = [5, 10, 25, 50, 100];
 // Faixas de vitória sempre em múltiplos da APOSTA (inclusive em compras/bônus: na aposta de 10,
 // 10× = 100 coins já dispara Big Win). Comemora a cada coleta grande de um pássaro na hora!
 const FAIXAS = [[10, 'Big Win'], [30, 'Super Win'], [80, 'COLHEITA!']];
-// Memes + músicas dos amigos pro painel de vitória (fora do git, em cassino-local/colheita/memes/).
-// Cada entrada: { img: 'cassino-local/colheita/memes/foto1.png', som: 'cassino-local/colheita/memes/som1.mp3' }
-const MEMES_VITORIA = [];
+// Arte de vitória de cada amigo, pela cor do pássaro que fez o prêmio (fotos dos amigos: fora do
+// git, em cassino-local/colheita/memes/, vão no instalador). A música de cada um entra depois em `som`.
+const MEME_COR = Object.fromEntries(['vermelho', 'azul', 'verde', 'roxo'].map(cor => [cor, { img: `cassino-local/colheita/memes/${cor}.webp` }]));
 // Arte de cada faixa (Big Win, Super Win, COLHEITA!), quando o dono mandar as imagens:
 // ex. ['cassino-local/colheita/vitoria/big-win.png', …]. Sem arte, vai o texto.
 const ARTE_FAIXA = [];
@@ -593,7 +593,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
       let celebrou = false;
       if (jogada && valorPegada / jogada.aposta >= FAIXAS[0][0]) {
         celebrou = true;
-        await celebrar(valorPegada, jogada.aposta, { meio: true });
+        await celebrar(valorPegada, jogada.aposta, { meio: true, cor: CORES[idx] });
       }
       esconderGanhoAmigo(idx);
       return celebrou;
@@ -915,7 +915,8 @@ export function configurarComilanca({ socket, appState, showToast }) {
         nuvem.remove();
         await realocar(ev.amigos, 'poeira', participantes, true);
         if (jogada && ganhoBriga / jogada.aposta >= FAIXAS[0][0]) {
-          await celebrar(ganhoBriga, jogada.aposta, { meio: true });
+          // Na briga o prêmio é de todos: a arte é de um dos participantes, sorteado.
+          await celebrar(ganhoBriga, jogada.aposta, { meio: true, cor: CORES[participantes[Math.floor(Math.random() * participantes.length)]] });
         }
       } else if (ev.t === 'trocar') {
         await encerrarPegada();
@@ -973,7 +974,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
 
   // ---------- Big Win / Super Win / COLHEITA! ----------
   // Sempre baseado na aposta (nunca no custo da compra do bônus). Dispara por coleta de pássaro!
-  function celebrar(premio, baseAposta, { de = 0, meio = false } = {}) {
+  function celebrar(premio, baseAposta, { de = 0, meio = false, cor = null } = {}) {
     const alcance = FAIXAS.filter(([m]) => premio / baseAposta >= m);
     if (!alcance.length) return Promise.resolve();
     const valorTexto = v => (meio ? fmt(v) : inteiro(v));
@@ -993,13 +994,18 @@ export function configurarComilanca({ socket, appState, showToast }) {
     painel.dataset.faixa = '0';
     nomeFaixa(0);
     contador.textContent = valorTexto(de);
-    // Quando tiver memes dos amigos cadastrados, sorteia uma foto + música aleatória;
-    // senão mostra os 4 pássaros comemorando saltando (estilo Big Win do Pirots 3!).
+    // Com a cor do pássaro, entra a arte do amigo dele (e a música, quando tiver);
+    // sem cor ou sem a arte no disco, os 4 pássaros comemoram pulando (estilo Big Win do Pirots 3!).
     let audioMeme = null;
-    if (MEMES_VITORIA.length && memeBox && memeImg) {
-      const m = MEMES_VITORIA[Math.floor(Math.random() * MEMES_VITORIA.length)];
-      if (m.img) { memeImg.src = m.img; memeBox.hidden = false; }
-      if (turmaFesta) turmaFesta.hidden = true;
+    const m = cor && MEME_COR[cor];
+    painel.classList.toggle('com-meme', Boolean(m?.img && memeBox && memeImg));
+    if (m?.img && memeBox && memeImg) {
+      memeBox.style.setProperty('--cor', COR_HEX[cor]);
+      memeImg.onerror = () => { memeBox.hidden = true; painel.classList.remove('com-meme'); if (turmaFesta) turmaFesta.hidden = false; };
+      memeImg.src = m.img;
+      memeBox.hidden = false;
+      animar(memeBox, [{ transform: 'scale(.2) rotate(-14deg)', opacity: 0 }, { transform: 'scale(1.08) rotate(3deg)', opacity: 1, offset: .7 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      if (turmaFesta) { turmaFesta.innerHTML = CORES.map(c => rosto(c)).join(''); turmaFesta.hidden = true; }
       if (m.som && !appState.isMuted && !appState.isDeafened) {
         audioMeme = new Audio(m.som);
         audioMeme.volume = 0.6;
@@ -1029,6 +1035,8 @@ export function configurarComilanca({ socket, appState, showToast }) {
           { transform: `translate(${k === 2 ? 10 : 6}px, -5px)` },
           { transform: 'translate(0, 0)' },
         ], { duration: 360, easing: 'ease-out' });
+        // A arte do amigo dá um tranco a cada faixa nova.
+        if (!memeBox?.hidden) animar(memeBox, [{ transform: 'scale(1)' }, { transform: `scale(${1.08 + k * .04}) rotate(${k % 2 ? 3 : -3}deg)` }, { transform: 'scale(1)' }], { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
         tocarFx(k === 2 ? 'fogo' : 'explosao', 0, 0, { destino: painel, pct: ['50%', '48%'], classe: 'cml-fx-vitoria', quadroMs: 42 });
         tocarFx('magia', 0, 0, { destino: painel, pct: ['30%', '40%'], classe: 'cml-fx-vitoria', quadroMs: 40 });
         tocarFx('magia', 0, 0, { destino: painel, pct: ['70%', '56%'], classe: 'cml-fx-vitoria', quadroMs: 40 });

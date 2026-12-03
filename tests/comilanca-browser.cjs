@@ -34,6 +34,7 @@ app.whenReady().then(async () => {
   async function open(name, largura = 1440, altura = 960) {
     const win = new BrowserWindow({ width: largura, height: altura, show: false, webPreferences: { partition: `comilanca-${name}`, offscreen: true, backgroundThrottling: false } });
     handleAppProtocol(win.webContents.session);
+    win.webContents.setAudioMuted(true); // teste nunca toca som no PC de quem roda
     win.webContents.on('console-message', event => { if (event.level === 'error') { errors.push(event.message); console.error('[Interface]', event.sourceId, event.lineNumber, event.message); } });
     await win.loadURL(roomUrl(`http://127.0.0.1:${server.address().port}`));
     win.setSize(largura + 1, altura); await wait(100); win.setSize(largura, altura);
@@ -90,6 +91,12 @@ app.whenReady().then(async () => {
   await js(a, 'const v = document.querySelector(".comilanca-vitoria"); v.hidden = false; v.dataset.faixa = "1"; document.querySelector(".comilanca-faixa").textContent = "Safra recorde"; document.querySelector(".comilanca-contador").textContent = "1.250"; void 0');
   await wait(400);
   await print(a, '2d-vitoria');
+  // Com a arte do amigo (a do pássaro verde), o quadro grande aparece e a imagem carrega.
+  await js(a, '{ const v = document.querySelector(".comilanca-vitoria"); v.classList.add("com-meme"); const m = document.querySelector(".comilanca-vitoria-meme"); m.style.setProperty("--cor", "#22b45a"); m.querySelector("img").src = "cassino-local/colheita/memes/verde.webp"; m.hidden = false; document.querySelector(".cml-vitoria-turma").hidden = true; } void 0');
+  await until(a, 'document.querySelector(".comilanca-vitoria-meme img").complete');
+  await wait(700);
+  await print(a, '2d2-vitoria-amigo');
+  await js(a, 'document.querySelector(".comilanca-vitoria").classList.remove("com-meme"); document.querySelector(".comilanca-vitoria-meme").hidden = true; document.querySelector(".cml-vitoria-turma").hidden = false; void 0');
   await js(a, 'document.querySelector(".comilanca-vitoria").hidden = true; void 0');
   // O menu de compras mostra as 5 com o preço da aposta (10 coins). O primeiro toque só
   // arma (não gasta); o segundo compra. O bônus começa com três trevos na grade.

@@ -522,6 +522,29 @@
   from { transform: rotate(-4deg) scale(.97); }
   to { transform: rotate(4deg) scale(1.05); }
 }
+/* Arte do amigo do pássaro que fez o prêmio: quadro grande, com a borda na cor dele,
+   zoom lento, brilho passando e o título por cima da parte de baixo. */
+.com-meme .comilanca-vitoria-miolo { gap: 0; padding: .6rem; }
+.com-meme .comilanca-vitoria-meme {
+  position: relative; width: min(72cqw, 62cqh, 440px); border-radius: 18px;
+  border: 4px solid color-mix(in srgb, var(--cor, #f5c34b) 55%, #fff4c2);
+  box-shadow: 0 0 0 3px rgb(0 0 0 / 35%), 0 0 42px color-mix(in srgb, var(--cor, #f5c34b) 70%, transparent), 0 14px 34px rgb(0 0 0 / 65%);
+  animation: cml-meme-flutua 2.4s ease-in-out infinite alternate;
+}
+.com-meme .comilanca-vitoria-meme img { animation: cml-meme-zoom 6s ease-out both; }
+.com-meme .comilanca-vitoria-meme::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 55%) 48%, transparent 58%);
+  translate: -120% 0; animation: cml-meme-brilho 2.2s ease-in-out .5s infinite;
+}
+.com-meme .comilanca-faixa { margin-top: -1.6rem; position: relative; z-index: 1; font-size: clamp(1.8rem, 8cqw, 3.4rem); }
+.com-meme .comilanca-contador { position: relative; z-index: 1; }
+@keyframes cml-meme-flutua {
+  from { transform: translateY(3px) rotate(-1.2deg); }
+  to { transform: translateY(-5px) rotate(1.2deg); }
+}
+@keyframes cml-meme-zoom { from { scale: 1; } to { scale: 1.09; } }
+@keyframes cml-meme-brilho { 0% { translate: -120% 0; } 45%, 100% { translate: 120% 0; } }
 .comilanca-faixa {
   font: 900 clamp(2.2rem, 10cqw, 4.5rem)/.94 var(--cml-titulo); letter-spacing: -.01em; text-transform: uppercase;
   color: var(--cml-ouro-claro);
@@ -678,6 +701,7 @@
 @media (prefers-reduced-motion: reduce) {
   .comilanca-peca, .comilanca-amigo { transition-duration: .01s !important; }
   .comilanca-amigo .rosto, .comilanca-raios, .comilanca-poeira { animation: none !important; }
+  .comilanca-vitoria-meme, .comilanca-vitoria-meme img, .comilanca-vitoria-meme::after { animation: none !important; }
 }
 
 /* Responsividade */
