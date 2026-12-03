@@ -307,6 +307,8 @@
 .cassino-fazenda.editando .faz-obj.nao-cabe::after { border-color: #ed4245; background: rgb(237 66 69 / 32%); }
 .cassino-fazenda.visitando .faz-obj { cursor: default; }
 .cassino-fazenda.visitando .faz-obj:hover { filter: none; }
+.cassino-fazenda.visitando .faz-obj.obj-barraquinha { cursor: pointer; }
+.cassino-fazenda.visitando .faz-obj.obj-barraquinha:hover { filter: brightness(1.06); }
 /* Bichos e fazendeiro: sprite animado quadro a quadro pelo JS (--qx/--qy), na escala
    da cena; a posição e o virar ficam no transform. */
 .faz-bicho {
@@ -621,9 +623,9 @@
 .cassino-botao.verde { border-color: #2d8049; background: #3ba55d; color: #fff; }
 .cassino-botao.pequeno { min-height: 24px; padding: .1rem .45rem; font-size: .72rem; }
 
-/* Escolher semente */
+/* Escolher semente e formulário da barraquinha (acima do painel flutuante) */
 .cassino-sementes {
-  position: fixed; z-index: 1000; display: grid; min-width: 15rem; padding: .4rem;
+  position: fixed; z-index: 1010; display: grid; min-width: 15rem; padding: .4rem;
   border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-floating, var(--bg-secondary)); box-shadow: 0 14px 32px rgb(0 0 0 / 45%);
 }
 .cassino-sementes[hidden] { display: none; }
@@ -715,18 +717,59 @@
 .faz-balao.fome::after { border-top-color: #1f6435; }
 .faz-balao.sem { --balao-bg: #fde3df; background: var(--balao-bg); border-color: #8f221b; color: #8f221b; }
 .faz-balao.sem::after { border-top-color: #8f221b; }
+.faz-balao.espera { --balao-bg: #fff9e6; background: var(--balao-bg); border-color: #5c4529; color: #2b2116; }
+.faz-balao.espera::after { border-top-color: #5c4529; }
 .faz-balao .alerta {
   font: 900 .72rem/1 inherit; color: #c52820; margin-left: -1px;
 }
+.faz-balao .vizinho-mini {
+  width: 18px; height: 18px; flex: none; image-rendering: pixelated;
+  background-size: 64px 96px; background-position: 1px -2px; background-repeat: no-repeat;
+}
+.faz-baloes-grupo {
+  position: absolute; left: calc(var(--bx) * var(--c)); top: calc(var(--by) * var(--c));
+  transform: translate(-50%, -100%);
+  display: inline-flex; align-items: flex-end; gap: 4px; pointer-events: none;
+}
+.faz-baloes-grupo .faz-balao { position: relative; left: auto; top: auto; transform: none; }
+.faz-baloes-grupo .faz-balao.pronto { animation-name: faz-pula-grupo; }
 @keyframes faz-pula { to { transform: translate(-50%, calc(-100% - 4px)); } }
+@keyframes faz-pula-grupo { to { transform: translateY(-4px); } }
 
-/* Painel flutuante ao clicar numa construção da fazenda */
+/* Painel flutuante ao clicar numa construção da fazenda (inclui a barraquinha com abas) */
 .cassino-painel-faz {
   position: fixed; z-index: 1000; display: grid; gap: .55rem; width: min(21rem, calc(100vw - 16px));
+  max-height: calc(100vh - 16px); overflow-y: auto;
   padding: .75rem .85rem; border: 1px solid var(--border-subtle); border-radius: 13px;
   background: var(--bg-floating, var(--bg-secondary)); color: var(--text-normal);
   box-shadow: 0 16px 36px rgb(0 0 0 / 50%);
 }
+.cassino-painel-faz.painel-barraquinha { width: min(24.5rem, calc(100vw - 16px)); }
+.painel-faz-abas {
+  display: flex; gap: .25rem; padding: .22rem; border-radius: 10px;
+  background: var(--bg-tertiary); border: 1px solid var(--border-subtle);
+}
+.painel-faz-abas button {
+  flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: .3rem;
+  min-height: 30px; padding: .22rem .45rem; border: 0; border-radius: 7px;
+  background: transparent; color: var(--text-muted); font: 700 .78rem/1 var(--fonte-titulo, inherit);
+  cursor: pointer; white-space: nowrap; transition: background-color .14s, color .14s;
+}
+.painel-faz-abas button:hover { color: var(--text-header); }
+.painel-faz-abas button[aria-selected="true"] {
+  background: var(--bg-floating, var(--bg-secondary)); color: var(--text-header);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+}
+.painel-faz-abas button:focus-visible { outline: 2px solid var(--text-link); outline-offset: 1px; }
+.painel-faz-abas .aba-badge {
+  display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 999px; background: color-mix(in srgb, var(--text-muted) 22%, transparent);
+  color: var(--text-header); font-size: .68rem; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.painel-faz-abas .aba-badge.pronto { background: var(--px-ouro); color: #241700; }
+.painel-aba-corpo { display: grid; gap: .4rem; }
+.painel-aba-corpo ul { margin: 0; }
+.painel-aba-corpo .mini { width: 24px; height: 24px; }
 .cassino-painel-faz[hidden] { display: none; }
 .cassino-painel-faz-topo {
   display: flex; align-items: center; gap: .5rem; padding-bottom: .45rem;
@@ -877,7 +920,8 @@
 .cassino-barraca .por-a-venda { width: 100%; }
 @container cassino (max-width: 640px) {
   .faz-balao { min-width: 22px; height: 22px; padding: 1px 3px; }
-  .faz-balao .mini { width: 14px; height: 14px; }
+  .faz-balao .mini, .faz-balao .vizinho-mini { width: 14px; height: 14px; }
+  .faz-balao .vizinho-mini { background-size: 52px 78px; background-position: 0 -2px; }
   .cassino-abas-acoes { width: 100%; margin-left: 0; padding-top: .25rem; border-top: 1px solid var(--border-subtle); }
   .cassino-abas-acoes .cassino-abrir-loja { margin-left: auto; }
 }
