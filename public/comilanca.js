@@ -138,7 +138,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     }).join('');
   }
   $('.comilanca-legenda').innerHTML = [
-    [usar('vermelho2') + usar('azul2'), '<b>Pedras</b>: cada amigo segue as pedras da sua cor até o caminho acabar. O vermelho paga mais, depois roxo, verde e azul; quem paga mais anda primeiro.'],
+    [usar('vermelho2') + usar('azul2'), '<b>Pedras</b>: cada amigo segue as pedras da sua cor até o caminho acabar, indo primeiro nos especiais encostados nele. Todas as cores pagam igual; quem está em nível mais alto anda primeiro.'],
     [usar('bau'), `<b>Medidor</b>: cada pedra recolhida enche a barra. A cada ${MEDIDOR}, ganha um baú (até ${MAX_BAUS}). Quando a turma trava, cada baú vira 3 pedras em especiais.`],
     [usar('moeda-5') + usar('moeda-max'), '<b>Moeda</b> paga o valor gravado vezes a aposta. A MAX paga o que falta pro teto de 10.000×.'],
     [usar('curinga'), '<b>Curinga</b>: qualquer um come, vale como pedra da cor dele.'],
