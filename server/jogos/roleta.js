@@ -3,6 +3,7 @@
 // gira e paga. As fichas saem da carteira na hora em que vão pra mesa (como no 21), e
 // quem sai da call com as apostas abertas recebe de volta.
 import { randomInt, randomUUID } from 'node:crypto';
+import { BancaStore } from './banca-store.js';
 import { FichasStore, VALORES_FICHA } from './fichas-store.js';
 
 // Ordem dos números na roda europeia, a partir do 0, no sentido horário.
@@ -31,7 +32,7 @@ export function multiplicador(alvo, n) {
 const relogioReal = { setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; }, clearTimeout };
 const soma = lista => lista.reduce((a, [, v]) => a + v, 0);
 
-export function criarMesasRoleta({ io, channels, fichas = new FichasStore(), relogio = relogioReal, agora = Date.now, sortear = () => randomInt(37), aoApostar = () => {} }) {
+export function criarMesasRoleta({ io, channels, fichas = new FichasStore(), lucroBanca = new BancaStore(), relogio = relogioReal, agora = Date.now, sortear = () => randomInt(37), aoApostar = () => {} }) {
   const mesas = new Map();
   const usuarios = new Map(); // socket.id -> { chave, nome }
 
@@ -60,10 +61,13 @@ export function criarMesasRoleta({ io, channels, fichas = new FichasStore(), rel
   function pagar(mesa) {
     if (mesa.fase !== 'girando') return;
     mesa.fase = 'resultado';
+    let lucro = 0;
     for (const a of mesa.apostas.values()) {
       a.ganho = a.fichas.reduce((t, [alvo, v]) => t + v * multiplicador(alvo, mesa.numero), 0);
+      lucro += soma(a.fichas) - a.ganho;
       if (a.ganho) fichas.mover(a.chave, a.ganho);
     }
+    lucroBanca.registrar('roleta', lucro);
     mesa.historico = [mesa.numero, ...mesa.historico].slice(0, 12);
     agendar(mesa, PAUSA_RESULTADO, () => limpar(mesa));
     atualizar(mesa.canal);
@@ -97,10 +101,11 @@ export function criarMesasRoleta({ io, channels, fichas = new FichasStore(), rel
   function estado(mesa, id) {
     const eu = usuarios.get(id);
     const carteira = eu?.chave ? fichas.resumo(eu.chave, eu.nome) : null;
-    if (!mesa) return { mesa: null, carteira };
+    const resumoBanca = lucroBanca.resumo('roleta');
+    if (!mesa) return { mesa: null, carteira, lucroBanca: resumoBanca };
     const revelar = mesa.fase === 'girando' || mesa.fase === 'resultado';
     return {
-      carteira,
+      carteira, lucroBanca: resumoBanca,
       mesa: {
         fase: mesa.fase, rodada: mesa.rodada, restante: mesa.fim ? Math.max(0, mesa.fim - agora()) : null,
         numero: revelar ? mesa.numero : null, historico: mesa.historico,

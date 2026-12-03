@@ -19,6 +19,7 @@ mais pra consulta do que pra contribuição.
   - Cada call pode ter até 4 mesas de 21 ao mesmo tempo: se alguém fica parado numa, os outros abrem outra nas abas embaixo da mesa.
   - No 21 contra a banca, ás + carta de valor 10 na mão inicial paga 3:2 quando vence. Se sobrar meio coin, a carteira guarda até juntar um coin inteiro.
   - No 21, na roleta e no Aviãozinho tem fichas de 5 a 100 mil (1k, 5k, 10k e 100k pra quem tem muito coin), e o All-in do 21 funciona com qualquer saldo. No poker, os valores prontos vão até 1 milhão e o − / + anda em passos maiores com muito coin.
+  - O 21 contra a banca e a roleta mostram quanto a casa ganhou ou perdeu hoje (horário de Brasília) e no total, separado por jogo.
   - Apostar no 21 contra a banca, na roleta, no poker ou na Colheita dá fama às máquinas daquele jogo no Seu cassino: cada nível rende +5%.
   - Na fazenda do Seu cassino, o fazendeiro colhe e replanta sozinho, o que não cabe no celeiro vai pra feira, e um quadro de encomendas paga mais que o bar.
   - Em teste local, a Colheita tem um tabuleiro de pedras na fazenda e quatro coletores em pixel art. Cada nível tem uma lapidação igual para as quatro cores. No bônus comprado normal, os três trevos pagam um prêmio de entrada. Somando os giros grátis, cerca de 73% das compras devolvem entre 85% e 115% do preço.

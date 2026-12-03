@@ -2,7 +2,7 @@
 // guarda as apostas e sorteia; aqui a gente desenha o pano, gira a roda até o número
 // que veio e toca os sons. A roda é public/roleta/roda.svg, com o 0 no topo.
 import { criarSons, somDeFicha } from './sons-mesa.js';
-import { FICHAS, numero, semMovimento, brilhar } from './mesa-pecas.js';
+import { mostrarLucroBanca, FICHAS, numero, semMovimento, brilhar } from './mesa-pecas.js';
 
 const RODA = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
 const VERMELHOS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
@@ -22,6 +22,7 @@ const nomeAlvo = alvo => alvo[0] === 'n' ? 'Número ' + alvo.slice(1) : NOME_ALV
 
 export function configurarRoleta({ socket, appState, showToast }) {
   const palco = document.querySelector('#mesa-21');
+  const linhaBanca = document.querySelector('#jogo-roleta .lucro-banca');
   const titulo = document.querySelector('#titulo-21');
   const jogo = document.querySelector('#jogo-roleta');
   const roda = jogo.querySelector('.roda-img');
@@ -76,6 +77,7 @@ export function configurarRoleta({ socket, appState, showToast }) {
   }
   function receber(dados) {
     if (!dados || dados.canal !== canal) return;
+    mostrarLucroBanca(linhaBanca, dados.lucroBanca);
     mesa = dados.mesa;
     recebidoEm = performance.now();
     if (dados.carteira) novaCarteira(dados.carteira);
@@ -94,6 +96,7 @@ export function configurarRoleta({ socket, appState, showToast }) {
 
   function entrarNoCanal() {
     canal = appState.currentChannelId || null;
+    linhaBanca.hidden = true;
     mesa = null;
     if (canal) pedir('ver').then(r => { if (r.mesa !== undefined) receber({ canal, ...r }); });
   }

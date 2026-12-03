@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { criarMesasRoleta, multiplicador, alvoValido, RODA, TEMPO_APOSTAS, TEMPO_GIRO, PAUSA_RESULTADO } from '../server/jogos/roleta.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { BancaStore } from '../server/jogos/banca-store.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
 
 // Relógio de mentira: os timers só rodam quando o teste manda o tempo andar.
-function montar(numero = 17, aoApostar) {
+function montar(numero = 17, aoApostar, lucroBanca) {
   let agora = 1e12;
   const timers = new Set();
   const relogio = {
@@ -18,7 +22,7 @@ function montar(numero = 17, aoApostar) {
   const users = new Map(), sockets = new Map();
   const fichas = new FichasStore();
   const sorteio = { numero };
-  const mesas = criarMesasRoleta({ channels: new Map([['geral', { users }]]), io: { sockets: { sockets } }, fichas, relogio, agora: () => agora, sortear: () => sorteio.numero, aoApostar });
+  const mesas = criarMesasRoleta({ channels: new Map([['geral', { users }]]), io: { sockets: { sockets } }, fichas, lucroBanca, relogio, agora: () => agora, sortear: () => sorteio.numero, aoApostar });
   function conectar(id, accountId = id) {
     const ouvintes = {};
     let estado;
@@ -71,6 +75,7 @@ test('aposta, gira sozinha no fim do tempo e paga', () => {
   assert.equal(ana.saldo, 990 + 360);
   assert.equal(bia.saldo, 1000 - 150 + 150, 'perdeu no vermelho, a dúzia pagou 3x');
   assert.deepEqual(ana.mesa.historico, [17]);
+  assert.deepEqual(ana.jogar('ver').lucroBanca, { hoje: -350, total: -350 });
   passar(PAUSA_RESULTADO);
   assert.equal(ana.mesa.fase, 'espera');
   assert.equal(ana.mesa.apostas.length, 0);
@@ -132,4 +137,29 @@ test('fama da roleta: avisa o que ficou na mesa na hora do giro', () => {
   assert.deepEqual(avisos, [], 'só conta no giro');
   passar(TEMPO_APOSTAS);
   assert.deepEqual(avisos, [['Ana', 'roleta', 10]]);
+});
+
+test('lucro persiste por jogo e o dia da roleta vira à meia-noite de Brasília', t => {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'banca-'));
+  t.after(() => fs.rmSync(pasta, { recursive: true, force: true }));
+  let agora = Date.parse('2026-12-03T02:59:59Z');
+  const abrir = () => new BancaStore(pasta, () => agora);
+  const banca = abrir();
+  banca.registrar('vinte', 80);
+  const { conectar, passar } = montar(0, undefined, banca);
+  const ana = conectar('Ana');
+  ana.jogar('apostar', { alvo: 'preto', valor: 50 });
+  ana.jogar('pronto');
+  assert.deepEqual(ana.jogar('ver').lucroBanca, { hoje: 0, total: 0 });
+  passar(TEMPO_GIRO);
+  assert.deepEqual(abrir().resumo('roleta'), { hoje: 50, total: 50 });
+  agora += 1000;
+  const reaberta = montar(0, undefined, abrir());
+  const bia = reaberta.conectar('Bia');
+  assert.deepEqual(bia.jogar('ver').lucroBanca, { hoje: 0, total: 50 });
+  bia.jogar('apostar', { alvo: 'n0', valor: 5 });
+  bia.jogar('pronto');
+  reaberta.passar(TEMPO_GIRO);
+  assert.deepEqual(abrir().resumo('roleta'), { hoje: -175, total: -125 });
+  assert.deepEqual(abrir().resumo('vinte'), { hoje: 0, total: 80 });
 });

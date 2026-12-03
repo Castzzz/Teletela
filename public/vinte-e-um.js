@@ -1,11 +1,12 @@
 // Mesa de 21 no palco da call. O servidor manda a mesa inteira a cada mudança;
 // aqui a gente compara com a anterior pra saber o que animar e qual som tocar.
 import { criarSons, somLigado, ligarSom, somDeCarta, somDeFicha } from './sons-mesa.js';
-import { numero, decompor, totalPilha, porFicha, tirarFicha, semMovimento, cartaVisual, pilha, voarFichas as voarPecas, rosto as rostoPeca, COR_FICHA, cairFicha, virarRetro, brilhar, embaralharMonte } from './mesa-pecas.js';
+import { mostrarLucroBanca, numero, decompor, totalPilha, porFicha, tirarFicha, semMovimento, cartaVisual, pilha, voarFichas as voarPecas, rosto as rostoPeca, COR_FICHA, cairFicha, virarRetro, brilhar, embaralharMonte } from './mesa-pecas.js';
 const MENOR_FICHA = 5;
 
 export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = () => null) {
   const palco = document.querySelector('#mesa-21');
+  const linhaBanca = document.querySelector('#jogo-21 .lucro-banca');
   const titulo = document.querySelector('#titulo-21');
   const aviso = document.querySelector('#aviso-21');
   const maos = document.querySelector('#maos-21');
@@ -312,6 +313,7 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     acoes.replaceChildren(); painel.removeAttribute('data-vez');
     placar.hidden = true;
     mostrarTitulo(!mesa ? 'Jogar 21' : (mesa.modo === 'banca' ? '21 contra a banca' : '21 entre amigos') + (listaMesas.length > 1 ? ' · mesa ' + mesa.numero : ''));
+    mostrarLucroBanca(linhaBanca, mesa?.lucroBanca);
     desenharAbas();
     // Sentado em outra mesa da call: dá pra olhar esta, mas não sentar nela.
     const outra = listaMesas.find(m => m.voce && m.numero !== mesa?.numero);

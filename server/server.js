@@ -22,6 +22,7 @@ import { normalizeImageCrop } from '../public/image-crop.js';
 import { PermissionStore, PERMISSIONS } from './permission-store.js';
 import { DiceStore, installDice } from './dice-store.js';
 import { criarMesas21 } from './jogos/vinte-e-um.js';
+import { BancaStore } from './jogos/banca-store.js';
 import { FichasStore } from './jogos/fichas-store.js';
 import { criarApostas } from './jogos/apostas.js';
 import { criarMesasPoker } from './jogos/poker.js';
@@ -1786,15 +1787,16 @@ const dice = new DiceStore(DATA_DIR);
 const setupDiceSocket = installDice({ io, store: dice });
 // Fichas de cada pessoa, valem pra todas as atividades (fichas.json)
 // Conta nova começa com 5.000, o mesmo começo de temporada do Seu cassino.
+const lucroBanca = new BancaStore(DATA_DIR);
 const fichas = new FichasStore(DATA_DIR, Date.now, () => accounts.referencedAccessIds(), { inicial: 5000 });
 // Apostar no jogo de verdade dá fama às máquinas do Seu cassino (o cassino é criado lá embaixo;
 // a primeira aposta só chega depois que tudo subiu).
 const aoApostar = (chave, tipo, quanto) => cassino.fama(chave, tipo, quanto);
-const mesas21 = criarMesas21({ io, channels, fichas, aoApostar });
+const mesas21 = criarMesas21({ io, channels, fichas, lucroBanca, aoApostar });
 // Poker (Texas Hold'em) na call, ao lado do 21; usa a mesma carteira
 const mesasPoker = criarMesasPoker({ io, channels, fichas, aoApostar });
 // Roleta europeia na call; também usa a mesma carteira
-const mesasRoleta = criarMesasRoleta({ io, channels, fichas, aoApostar });
+const mesasRoleta = criarMesasRoleta({ io, channels, fichas, lucroBanca, aoApostar });
 // Aviãozinho na call (sobe o multiplicador até voar pra longe); mesma carteira
 const aviaozinho = criarAviaozinho({ io, channels, fichas });
 // Colheita: slot de coleta solo de cada conta, mesma carteira. Desligada nas versões até

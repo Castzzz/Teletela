@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
+import { BancaStore } from './banca-store.js';
 import { FichasStore, VALORES_FICHA, MENOR_FICHA } from './fichas-store.js';
 
 // 21 de cara: ás + carta de 10 nas duas primeiras cartas.
@@ -54,7 +55,7 @@ export function tempoDoResultado(mesa) {
 }
 const relogioReal = { setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; }, clearTimeout };
 
-export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = new FichasStore(), relogio = relogioReal, aoApostar = () => {} }) {
+export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = new FichasStore(), lucroBanca = new BancaStore(), relogio = relogioReal, aoApostar = () => {} }) {
   // Até MAX_MESAS mesas por canal (alguém parado numa não trava o jogo dos outros).
   // Chave "canal#número"; cada pessoa senta em uma só e vê a que escolheu nas abas.
   const mesas = new Map();
@@ -137,7 +138,13 @@ export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = 
       }
       for (let i = 0; pago < mesa.pote; i = (i + 1) % vencedores.length) { const d = mesa.pote - pago >= 5 ? 5 : 1; vencedores[i].ganho += d; pago += d; }
     }
-    for (const p of pessoas) fichas.mover(p.chave, p.ganho + (p.segunda?.ganho || 0));
+    let pago = 0;
+    for (const p of pessoas) {
+      const ganho = p.ganho + (p.segunda?.ganho || 0);
+      fichas.mover(p.chave, ganho);
+      pago += ganho;
+    }
+    if (banca) lucroBanca.registrar('vinte', mesa.pote - pago);
     relogio.clearTimeout(mesa.limpeza);
     mesa.limpeza = relogio.setTimeout(() => limpar(mesa), tempoDoResultado(mesa));
   }
@@ -165,6 +172,7 @@ export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = 
       carteira, numero, mesas: lista,
       mesa: {
         numero, fichas: mesa.fichas, pote: mesa.pote, modo: mesa.modo, fase: mesa.fase, rodada: mesa.rodada,
+        lucroBanca: mesa.modo === 'banca' ? lucroBanca.resumo('vinte') : null,
         pontosBanca: revelar && mesa.banca.length ? pontos(mesa.banca) : null,
         banca: mesa.banca.map((c, i) => i === 0 || revelar ? c : null),
         pessoas: [...mesa.pessoas.values()].map(p => {
@@ -195,7 +203,12 @@ export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = 
   function levantar(mesa, id) {
     if (!mesa?.pessoas.delete(id)) return;
     if (mesa.fase !== 'jogando') for (const p of mesa.pessoas.values()) p.confirmou = false;
-    if (!mesa.pessoas.size) { relogio.clearTimeout(mesa.limpeza); mesas.delete(mesa.chave); }
+    if (!mesa.pessoas.size) {
+      // O último jogador saiu durante a rodada e deixou o pote inteiro na mesa.
+      if (mesa.modo === 'banca' && mesa.fase === 'jogando') lucroBanca.registrar('vinte', mesa.pote);
+      relogio.clearTimeout(mesa.limpeza);
+      mesas.delete(mesa.chave);
+    }
     else concluir(mesa);
     atualizar(mesa.canal);
   }

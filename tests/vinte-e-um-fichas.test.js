@@ -212,6 +212,7 @@ test('21 de cara paga 3:2 e ganha de outro 21; o da banca leva o 21 comum', () =
     for (const acao of acoes) a.jogar(acao);
     assert.equal(a.mesa.fase, 'resultado');
     assert.deepEqual(saldos(a.mesa), [saldo], baralho.join(' '));
+    assert.deepEqual(a.mesa.lucroBanca, { hoje: 1000 - saldo, total: 1000 - saldo });
   }
 });
 
@@ -319,6 +320,7 @@ test('dividir par contra a banca: duas mãos, dobrar depois de dividir', () => {
   assert.equal(eu().aposta, 300);
   assert.equal(eu().ganho, 600, '18 contra 17 paga 200; a 2ª dobrada com 21 paga 400');
   assert.equal(eu().saldo, 1300);
+  assert.deepEqual(a.mesa.lucroBanca, { hoje: -300, total: -300 });
 });
 
 test('par de ases dividido: uma carta cada e 21 paga 1:1', () => {
@@ -331,4 +333,23 @@ test('par de ases dividido: uma carta cada e 21 paga 1:1', () => {
   assert.deepEqual([eu.pontos, eu.segunda.pontos], [21, 21]);
   assert.equal(eu.ganho, 400, 'não é 21 de cara: 200 por mão');
   assert.equal(eu.saldo, 1200);
+});
+
+test('a banca recolhe a aposta abandonada uma vez e ignora o pote entre amigos', () => {
+  const conectar = montar(['K♣','Q♦','10♣','9♦','10♠','8♥']);
+  const ana = conectar('Ana'), bia = conectar('Bia');
+  ana.jogar('criar', { modo: 'banca' });
+  ana.jogar('iniciar', { pilha: [50] });
+  ana.jogar('sair');
+  ana.jogar('criar', { modo: 'amigos' });
+  bia.jogar('entrar');
+  ana.jogar('iniciar', { pilha: [100] });
+  bia.jogar('iniciar', { pilha: [100] });
+  ana.jogar('pedir');
+  bia.jogar('pedir');
+  assert.equal(ana.mesa.fase, 'resultado');
+  assert.equal(ana.mesa.lucroBanca, null);
+  ana.jogar('sair');
+  ana.jogar('criar', { modo: 'banca', mesa: 0 });
+  assert.deepEqual(ana.mesa.lucroBanca, { hoje: 50, total: 50 });
 });

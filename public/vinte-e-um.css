@@ -517,3 +517,12 @@
   .lugar-21[data-estado="vez"] .rosto-21 { animation: none; }
   .ficha-botao-21 { transition: none; }
 }
+
+.lucro-banca {
+  margin: 0 0 .35rem;
+  color: var(--text-muted);
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.lucro-banca .negativo { color: var(--text-danger); }

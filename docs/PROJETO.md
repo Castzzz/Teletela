@@ -845,6 +845,7 @@ trocar: apague a linha `OWNER_KEY` desse arquivo e rode o deploy. **Ela nunca va
 | `member-avatars/<memberId>.json` | última foto/GIF, recorte, perfil público e versão por identidade; arquivo atômico, até 15 MB por arquivo/256 MB no conjunto; entra no backup |
 | `conversas/anexos/` | mídia das DMs. Até 15 MB por imagem e 20 MB por arquivo. A cota compartilhada de 5 GB recusa novos anexos quando cheia e preserva os anteriores. |
 | `accounts.json` | contas opcionais, accessId original, perfil completo, scrypt e hashes dos códigos/tokens; arquivo atômico 0600, falha fechada se ilegível |
+| `banca.json` | lucro líquido por jogo (21 contra a banca e roleta), com total acumulado, data em Brasília e saldo desse dia |
 | `fichas.json` | carteira de fichas virtuais por `accessId` (nome, saldo inteiro e `meioCoin` booleano para acumular frações do prêmio do 21, falso em carteiras antigas; o campo antigo `semana` é ignorado); vale pra todas as atividades; arquivo atômico 0600 |
 | `cassino.json` | Seu cassino: `temporada` global (`numero`, `inicio`, `fim`) e o estado de cada conta em `jogadores` (com `fimTemporada` da última que acabou); arquivo atômico 0600 |
 | (poker) | nada em disco: mesas em memória; as fichas já estão na carteira, só o pote da mão em andamento some num reinício |

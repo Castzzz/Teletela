@@ -5,6 +5,15 @@ export const FICHAS = [[100000, 'branca'], [10000, 'laranja'], [5000, 'rosa'], [
 export const COR_FICHA = Object.fromEntries(FICHAS);
 export const soma = lista => lista.reduce((a, b) => a + b, 0);
 export const numero = n => n.toLocaleString('pt-BR');
+const numeroComSinal = new Intl.NumberFormat('pt-BR', { signDisplay: 'exceptZero' });
+export function mostrarLucroBanca(linha, resumo) {
+  linha.hidden = !resumo;
+  if (!resumo) return;
+  for (const [campo, valor] of [[linha.firstElementChild, resumo.hoje], [linha.lastElementChild, resumo.total]]) {
+    campo.textContent = numeroComSinal.format(valor);
+    campo.classList.toggle('negativo', valor < 0);
+  }
+}
 export const semMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 // Uma pilha é uma lista de [valor da ficha, quantas], na ordem em que foram postas.
 // Contar em vez de listar ficha por ficha: um all-in de 2 bilhões virava 20 milhões de
