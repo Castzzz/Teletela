@@ -491,7 +491,7 @@ export function configurarCassino({ socket, appState, showToast }) {
       } else if (abaAtiva === 'melhorias') {
         h += melhoria('fazendeiro', arteFolha('cassino-local/fazenda/fazendeiro-andar.png', 1, 0, 32, 96, 128, 3), v => `Colhe e replanta até ${v} h depois que você sai`, null, 'vitrine-fazenda');
         h += melhoria('tratador', arteFolha('cassino-local/fazenda/tratador-andar.png', 1, 0, 32, 96, 128, 3), () => `Dá ração e recolhe ovo e leite sozinho, nas mesmas horas do fazendeiro`, 'Contratar', 'vitrine-fazenda');
-        if (e.fabricas?.moinho) h += melhoria('moinho', ARTE_FABRICA.moinho, v => `Fila de ${v} receitas no moinho`, null, 'vitrine-fazenda');
+        if (e.fabricas?.moinho) h += melhoria('moinho', ARTE_FABRICA.moinho, v => `Fila de ${v} receitas e ${3 + R.MELHORIAS.moinho.valores.indexOf(v)} rações por receita`, 'Melhorar', 'vitrine-fazenda');
         h += melhoria('canteiros', arteImg('cassino/terra.png', 64, 64), v => `${v} canteiros`, null, 'vitrine-fazenda');
         h += melhoria('adubo', arteImg('cassino-local/fazenda/caixote.png', 64, 64), v => `Plantas ${v}% mais rápidas`, null, 'vitrine-fazenda');
         h += melhoria('celeiro', arteImg('cassino-local/fazenda/celeiro.png', 84, 96), v => `Guarda ${v} porções`, null, 'vitrine-fazenda');
@@ -1088,7 +1088,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     const f = R.FABRICAS[tipo], fab = x.fabricas?.[tipo];
     if (!f || !fab) return { hover: '', balao: null };
     const prontosLista = R.prontosFabrica(fab, t);
-    const prontos = prontosLista.reduce((n, p) => n + R.RECEITAS[p.receita].faz, 0);
+    const prontos = prontosLista.reduce((n, p) => n + R.fazDe(x, p.receita), 0);
     const rodando = fab.fila.find(p => p.fim > t);
     let hover = f.nome;
     if (prontos) hover += ` · ${prontos} pronto(s) pra recolher`;
@@ -1185,7 +1185,7 @@ export function configurarCassino({ socket, appState, showToast }) {
       }
     } else {
       const f = R.FABRICAS[tipo], fab = x.fabricas?.[tipo];
-      const prontos = R.prontosFabrica(fab, t).reduce((n, it) => n + R.RECEITAS[it.receita].faz, 0);
+      const prontos = R.prontosFabrica(fab, t).reduce((n, it) => n + R.fazDe(x, it.receita), 0);
       const rodando = fab.fila.find(it => it.fim > t);
       let fila = fab.fila.map(it => {
         const r = R.RECEITAS[it.receita], feito = it.fim <= t;
@@ -1197,7 +1197,7 @@ export function configurarCassino({ socket, appState, showToast }) {
         const pode = Object.entries(r.pede).every(([c, q]) => R.quanto(x, c) >= q - 1e-9) && fab.fila.length < R.filaDe(x, tipo);
         const pede = Object.entries(r.pede).map(([c, q]) => `<span class="ing${R.quanto(x, c) >= q - 1e-9 ? '' : ' falta'}"><span class="mini" style="${iconeItem(c, 1)}"></span>${q}</span>`).join('');
         return `<button type="button" class="receita" data-produzir="${k}" ${pode ? '' : 'disabled'} aria-label="Fazer ${R.ITENS[k].nome} com ${listaItens(r.pede)}, ${fmtTempo(r.tempo)}">`
-          + `<span class="mini" style="${iconeItem(k)}"></span><b>${R.ITENS[k].nome}${r.faz > 1 ? ` ×${r.faz}` : ''}</b><small>${pede} · ${fmtTempo(r.tempo)}</small></button>`;
+          + `<span class="mini" style="${iconeItem(k)}"></span><b>${R.ITENS[k].nome}${R.fazDe(x, k) > 1 ? ` ×${R.fazDe(x, k)}` : ''}</b><small>${pede} · ${fmtTempo(r.tempo)}</small></button>`;
       }).join('');
       h += `<div class="cassino-painel-faz-topo"><span class="icone" style="${ICONE_CONSTRUCAO[tipo]}"></span><div><h4>${f.nome}</h4><small>Fila de até ${R.filaDe(x, tipo)} receitas</small></div>`
         + `<button type="button" class="cassino-botao pequeno so-icone" data-fechar-painel-faz aria-label="Fechar">${ICONE_FECHAR}</button></div>`;

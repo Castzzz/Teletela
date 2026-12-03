@@ -975,6 +975,8 @@ test('tratador dá ração e recolhe sozinho nas horas do fazendeiro; moinho mai
   assert.ok(R.acoes.melhorar(e, 'moinho').ok);
   assert.equal(R.filaDe(e, 'moinho'), 6);
   assert.equal(R.filaDe(e, 'padaria'), R.FILA);
+  assert.equal(R.fazDe(e, 'racao'), 4, 'nível 2 do moinho: 4 rações por receita');
+  assert.equal(R.fazDe(e, 'pao'), 1);
   e.despensa.racao = 10;
   // sem tratador a galinha não come sozinha
   R.avancar(e, H);

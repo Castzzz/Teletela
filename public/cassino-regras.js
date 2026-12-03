@@ -880,6 +880,8 @@ export const RECEITAS = {
 };
 export const FILA = 3; // receitas na fila de cada fábrica
 export const filaDe = (e, id) => id === 'moinho' ? nivel(e, 'moinho') : FILA; // o moinho cresce com a melhoria
+// ...e cada receita de ração rende mais: 3/4/5/6 (no máximo, 90 rações por visita em vez de 9)
+export const fazDe = (e, receita) => RECEITAS[receita].faz + (receita === 'racao' ? e.niveis.moinho || 0 : 0);
 // Fazenda construída (5.2, 03/12): só o celeiro e os canteiros vêm de padrão;
 // galinheiro, curral, moinho, padaria e laticínio são construídos pelo jogador.
 const CERCADO_DE = { galinha: 'galinheiro', vaca: 'curral' };
@@ -1079,8 +1081,9 @@ Object.assign(acoes, {
     while (f.fila[0]?.fim <= agora) {
       const r = RECEITAS[f.fila[0].receita];
       const espaco = capacidadeDespensa(e) - totalDespensa(e);
-      if (espaco < r.faz) { cheia = true; break; }
-      guardar(e, f.fila[0].receita, r.faz); f.fila.shift(); n += r.faz;
+      const faz = fazDe(e, f.fila[0].receita);
+      if (espaco < faz) { cheia = true; break; }
+      guardar(e, f.fila[0].receita, faz); f.fila.shift(); n += faz;
     }
     return n ? { ok: true, recolhidos: n, cheia } : { ok: false, erro: cheia ? 'Despensa cheia.' : 'Nada pronto ainda.' };
   },
