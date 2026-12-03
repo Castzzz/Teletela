@@ -108,11 +108,13 @@ app.whenReady().then(async () => {
   await click(a, '.faz-balao[data-abrir-construcao="barraquinha"][data-abrir-aba="encomendas"]');
   await until(a, '!document.querySelector(".cassino-painel-faz").hidden && document.querySelectorAll(".cassino-painel-faz .cassino-encomendas [data-entregar]").length === 3');
   await until(a, '!document.querySelector(".cassino-painel-faz [data-entregar=\\"0\\"]").disabled');
+  await print(a, 'barraca-encomendas');
   await click(a, '.cassino-painel-faz [data-entregar="0"]');
   await until(a, 'document.querySelector(".cassino-painel-faz .cassino-encomendas li").textContent.includes("Novo pedido em")');
   // aba Balcão: vizinhos esperando e dispensar/atender funcionam
   await click(a, '.cassino-painel-faz [data-barraca-aba="balcao"]');
   await until(a, 'document.querySelectorAll(".cassino-painel-faz .cassino-balcao [data-dispensar]").length === 3');
+  await print(a, 'barraca-balcao');
   await click(a, '.cassino-painel-faz [data-dispensar="0"]');
   await until(a, 'document.querySelector(".cassino-painel-faz .cassino-balcao li").textContent.includes("Próximo vizinho em")');
   // aba Barraquinha: pôr item à venda pelo formulário e tirar
@@ -120,8 +122,10 @@ app.whenReady().then(async () => {
   await until(a, 'Boolean(document.querySelector(".cassino-painel-faz [data-barraca-vaga=\\"0\\"]"))');
   await click(a, '.cassino-painel-faz [data-barraca-vaga="0"]');
   await until(a, '!document.querySelector(".cassino-sementes").hidden && Boolean(document.querySelector(".cassino-sementes .barraca-form"))');
+  await print(a, 'barraca-por-a-venda');
   await click(a, '.cassino-sementes [data-por-barraca="0"]');
   await until(a, 'document.querySelector(".cassino-sementes").hidden && Boolean(document.querySelector(".cassino-painel-faz [data-tirar-barraca=\\"0\\"]"))');
+  await print(a, 'barraca-vendendo');
   await click(a, '.cassino-painel-faz [data-tirar-barraca="0"]');
   await until(a, 'Boolean(document.querySelector(".cassino-painel-faz [data-barraca-vaga=\\"0\\"]"))');
   await click(a, '[data-fechar-painel-faz]');
@@ -188,6 +192,7 @@ app.whenReady().then(async () => {
   await wait(800); await print(a, '5-visita-gg-fazenda');
   await click(a, '.obj-barraquinha');
   await until(a, '!document.querySelector(".cassino-painel-faz").hidden && document.querySelector(".cassino-painel-faz").textContent.includes("Barraquinha de GG") && !document.querySelector(".cassino-painel-faz [data-barraca-aba]")');
+  await print(a, 'barraca-visita');
   const saldoAntesCompra = await saldo();
   await click(a, '.cassino-painel-faz [data-comprar-vaga="0"]');
   await until(a, `Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, "")) < ${saldoAntesCompra}`);
