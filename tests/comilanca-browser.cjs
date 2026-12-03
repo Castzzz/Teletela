@@ -95,6 +95,19 @@ app.whenReady().then(async () => {
   await click(a, '.comilanca-auto-botao');
   await until(a, '!document.querySelector(".comilanca-auto-menu").hidden');
   await print(a, '2b-menu-auto');
+  // Volume: o painel abre, o controle guarda no aparelho e zerar os dois mostra o alto-falante mudo.
+  await click(a, '.comilanca-som-botao');
+  await until(a, '!document.querySelector(".comilanca-som-menu").hidden && !document.querySelector(".comilanca-auto-menu").hidden === false');
+  await js(a, '{ const i = document.querySelector("[data-volume=musica]"); i.value = "40"; i.dispatchEvent(new Event("input", { bubbles: true })); } void 0');
+  await until(a, 'localStorage.getItem("teletela-colheita-musica") === "0.4" && document.querySelector("[data-volume-valor=musica]").textContent === "40%"');
+  await print(a, '2b2-volume');
+  await js(a, '{ for (const i of document.querySelectorAll("[data-volume]")) { i.value = "0"; i.dispatchEvent(new Event("input", { bubbles: true })); } } void 0');
+  await until(a, 'document.querySelector(".comilanca-som").classList.contains("mudo")');
+  await js(a, '{ for (const i of document.querySelectorAll("[data-volume]")) { i.value = "100"; i.dispatchEvent(new Event("input", { bubbles: true })); } } void 0');
+  await click(a, '.comilanca-som-botao');
+  await until(a, 'document.querySelector(".comilanca-som-menu").hidden');
+  await click(a, '.comilanca-auto-botao');
+  await until(a, '!document.querySelector(".comilanca-auto-menu").hidden');
   await click(a, '[data-auto="10"]');
   await until(a, 'document.querySelector(".comilanca-girar").textContent.startsWith("Parar")');
   await wait(2500);

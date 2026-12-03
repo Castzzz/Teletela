@@ -7,14 +7,15 @@ const buffers = new Map();
 export const somLigado = () => localStorage.getItem(CHAVE_SOM) !== '0';
 export function ligarSom(ligado) { localStorage.setItem(CHAVE_SOM, ligado ? '1' : '0'); }
 
-export function criarSons(appState, podeTocar = () => true) {
+// fatorVolume: multiplicador do volume (a Colheita tem o próprio controle, de 0 a 1)
+export function criarSons(appState, podeTocar = () => true, fatorVolume = () => 1) {
   function saidaDeAudio() {
     const mixer = appState.mixerManager;
     return mixer?.audioContext && mixer.masterDeafenGain ? [mixer.audioContext, mixer.masterDeafenGain] : [];
   }
   function carregar(ctx, nome) {
     if (!buffers.has(nome)) {
-      buffers.set(nome, fetch('./mesa-sons/' + nome + '.ogg').then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).catch(() => null));
+      buffers.set(nome, fetch(nome.includes('/') ? './' + nome : './mesa-sons/' + nome + '.ogg').then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).catch(() => null));
     }
     return buffers.get(nome);
   }
@@ -29,7 +30,7 @@ export function criarSons(appState, podeTocar = () => true) {
       fonte.buffer = buffer;
       // Um tiquinho de variação pra carta seguida não soar como metralhadora.
       fonte.playbackRate.value = .94 + Math.random() * .12;
-      ganho.gain.value = volume;
+      ganho.gain.value = volume * fatorVolume();
       fonte.connect(ganho).connect(saida);
       fonte.start(ctx.currentTime + atraso / 1000);
     });
@@ -65,7 +66,8 @@ export function criarSons(appState, podeTocar = () => true) {
   tocar.tom = (notas, { onda = 'triangle', dura = .18, volume = .12, atraso = 0 } = {}) => {
     if (!somLigado() || !podeTocar() || appState.myUser?.isDeafened) return;
     const [ctx, saida] = saidaDeAudio();
-    if (!ctx) return;
+    volume *= fatorVolume();
+    if (!ctx || volume <= 0) return;
     const inicio = ctx.currentTime + atraso / 1000;
     for (const [nota, quando] of notas) {
       const t = inicio + quando;
@@ -80,6 +82,34 @@ export function criarSons(appState, podeTocar = () => true) {
       osc.start(t);
       osc.stop(t + dura + .02);
     }
+  };
+  // Música (arquivo inteiro, decodificado uma vez) pelo mesmo caminho da call. Devolve
+  // parar(fadeMs) pra ela sumir aos poucos em vez de cortar seco.
+  tocar.musica = (url, volume = .6) => {
+    if (!somLigado() || !podeTocar() || appState.myUser?.isDeafened || volume <= 0) return null;
+    const [ctx, saida] = saidaDeAudio();
+    if (!ctx) return null;
+    const ganho = ctx.createGain();
+    ganho.gain.value = volume;
+    ganho.connect(saida);
+    let fonte = null, parada = false;
+    carregar(ctx, url).then(buffer => {
+      if (!buffer || parada) return;
+      fonte = ctx.createBufferSource();
+      fonte.buffer = buffer;
+      fonte.connect(ganho);
+      fonte.start();
+    });
+    return {
+      parar(fadeMs = 600) {
+        if (parada) return;
+        parada = true;
+        const t = ctx.currentTime;
+        ganho.gain.setValueAtTime(ganho.gain.value, t);
+        ganho.gain.linearRampToValueAtTime(0, t + fadeMs / 1000);
+        setTimeout(() => { try { fonte?.stop(); } catch {} ganho.disconnect(); }, fadeMs + 50);
+      },
+    };
   };
   // Carregar no primeiro clique deixa o primeiro som sem atraso.
   tocar.precarregar = () => {

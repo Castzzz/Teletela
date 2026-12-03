@@ -14,8 +14,12 @@ const APOSTAS = [5, 10, 25, 50, 100];
 // 10× = 100 coins já dispara Big Win). Comemora a cada coleta grande de um pássaro na hora!
 const FAIXAS = [[10, 'Big Win'], [30, 'Super Win'], [80, 'COLHEITA!']];
 // Arte de vitória de cada amigo, pela cor do pássaro que fez o prêmio (fotos dos amigos: fora do
-// git, em cassino-local/colheita/memes/, vão no instalador). A música de cada um entra depois em `som`.
-const MEME_COR = Object.fromEntries(['vermelho', 'azul', 'verde', 'roxo'].map(cor => [cor, { img: `cassino-local/colheita/memes/${cor}.webp` }]));
+// git, em cassino-local/colheita/memes/, vão no instalador). A música é um trecho de 14 s de cada uma
+// (scripts/musicas-colheita.py corta e normaliza o volume).
+const MEME_COR = Object.fromEntries(['vermelho', 'azul', 'verde', 'roxo'].map(cor => [cor, { img: `cassino-local/colheita/memes/${cor}.webp`, som: `cassino-local/colheita/memes/${cor}.ogg` }]));
+// Volume da Colheita (0 a 1), separado em efeitos e música dos amigos; fica no aparelho.
+const VOLUME = { efeitos: 'teletela-colheita-efeitos', musica: 'teletela-colheita-musica' };
+const lerVolume = tipo => { const v = localStorage.getItem(VOLUME[tipo]); return v == null ? 1 : Math.min(1, Math.max(0, Number(v) || 0)); };
 // Arte de cada faixa (Big Win, Super Win, COLHEITA!), quando o dono mandar as imagens:
 // ex. ['cassino-local/colheita/vitoria/big-win.png', …]. Sem arte, vai o texto.
 const ARTE_FAIXA = [];
@@ -99,7 +103,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
   let niveis = Object.fromEntries(CORES.map(c => [c, 0]));
   const historico = [];
   const ativo = () => !palco.hidden && aba === 'comilanca';
-  const tocar = criarSons(appState, ativo);
+  const tocar = criarSons(appState, ativo, () => lerVolume('efeitos'));
   const aposta = () => APOSTAS[iAposta];
   const comConta = () => Boolean(appState.myUser?.accountId);
   const reduzido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1014,7 +1018,8 @@ export function configurarComilanca({ socket, appState, showToast }) {
     const painel = $('.comilanca-vitoria'), faixa = $('.comilanca-faixa'), contador = $('.comilanca-contador');
     const memeBox = $('.comilanca-vitoria-meme'), memeImg = memeBox?.querySelector('img');
     const turmaFesta = $('.cml-vitoria-turma');
-    const duracao = (meio ? [0, 1750, 2900, 4100][alcance.length] : [0, 2900, 4600, 6500][alcance.length]) * (turbo ? .5 : 1) * (auto > 0 ? .6 : 1);
+    // 5.2: mais lento, começando devagar e acelerando (o dono achou corrido)
+    const duracao = (meio ? [0, 2600, 4200, 5800][alcance.length] : [0, 4000, 6200, 8500][alcance.length]) * (turbo ? .5 : 1) * (auto > 0 ? .6 : 1);
     painel.hidden = false;
     painel.dataset.faixa = '0';
     nomeFaixa(0);
@@ -1031,11 +1036,8 @@ export function configurarComilanca({ socket, appState, showToast }) {
       memeBox.hidden = false;
       animar(memeBox, [{ transform: 'scale(.2) rotate(-14deg)', opacity: 0 }, { transform: 'scale(1.08) rotate(3deg)', opacity: 1, offset: .7 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
       if (turmaFesta) { turmaFesta.innerHTML = CORES.map(c => rosto(c)).join(''); turmaFesta.hidden = true; }
-      if (m.som && !appState.isMuted && !appState.isDeafened) {
-        audioMeme = new Audio(m.som);
-        audioMeme.volume = 0.6;
-        audioMeme.play().catch(() => {});
-      }
+      // pelo mesmo caminho da call: o botão de som da mesa, ensurdecer e o volume da Colheita valem
+      if (m.som) audioMeme = tocar.musica(m.som, .6 * lerVolume('musica'));
     } else {
       if (memeBox) memeBox.hidden = true;
       if (turmaFesta) {
@@ -1067,19 +1069,31 @@ export function configurarComilanca({ socket, appState, showToast }) {
         tocarFx('magia', 0, 0, { destino: painel, pct: ['70%', '56%'], classe: 'cml-fx-vitoria', quadroMs: 40 });
         tocar.tom([[523, 0], [659, .08], [784, .16], [1047, .24], ...(k === 2 ? [[1319, .32], [1568, .4]] : [])], { dura: .32, volume: .09 });
       };
+      // Terminou de contar: o valor fica na tela até um toque ou alguns segundos.
+      const dica = painel.querySelector('small');
+      let fechou = false;
+      const fechar = () => {
+        if (fechou) return;
+        fechou = true;
+        clearTimeout(esperaFechar); clearInterval(chuva);
+        pular = null;
+        audioMeme?.parar(700);
+        const a = animar(painel, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
+        setTimeout(() => { painel.hidden = true; if (dica) dica.textContent = 'Toque pra pular'; resolve(); }, a ? 260 : 0);
+      };
+      let esperaFechar = null;
       const fim = () => {
         if (acabou) return;
         acabou = true;
-        clearInterval(passo); clearInterval(chuva); clearInterval(fogos);
+        clearInterval(passo); clearInterval(fogos);
         contador.textContent = valorTexto(premio);
         if (mostrada < alcance.length - 1) trocar(alcance.length - 1);
         tocar.tom([[784, 0], [988, .1], [1175, .2], [1568, .32]], { dura: .5, volume: .09 });
-        pular = null;
-        setTimeout(() => {
-          if (audioMeme) { audioMeme.pause(); audioMeme.currentTime = 0; }
-          const a = animar(painel, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
-          setTimeout(() => { painel.hidden = true; resolve(); }, a ? 260 : 0);
-        }, tempo(meio ? 850 : 1500));
+        animar(contador, [{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+        if (dica) dica.textContent = 'Toque pra continuar';
+        pular = fechar;
+        // no giro automático fecha mais rápido, pra não travar a sequência
+        esperaFechar = setTimeout(fechar, auto > 0 ? 1800 : tempo(meio ? 3000 : 4000));
       };
       const chuva = setInterval(() => moeda(painel), 90);
       const fogos = setInterval(() => {
@@ -1094,7 +1108,8 @@ export function configurarComilanca({ socket, appState, showToast }) {
       // setInterval e não requestAnimationFrame: em segundo plano o rAF para e o giro travaria.
       const passo = setInterval(() => {
         const t = Math.min(1, (performance.now() - inicio) / duracao);
-        const v = de + (premio - de) * (1 - (1 - t) ** 3);
+        // começa a 1/4 da velocidade média e termina acelerado
+        const v = de + (premio - de) * (.25 * t + .75 * t ** 3);
         contador.textContent = valorTexto(v);
         const k = alcance.findLastIndex(([m]) => v / baseAposta >= m);
         if (k > mostrada) trocar(k);
@@ -1234,6 +1249,36 @@ export function configurarComilanca({ socket, appState, showToast }) {
   menuAuto.addEventListener('click', e => { const b = e.target.closest('[data-auto]'); if (b) girarAuto(Number(b.dataset.auto)); });
   document.addEventListener('click', e => { if (!menuAuto.hidden && !e.target.closest('.comilanca-auto')) fecharAuto(); });
   jogo.addEventListener('keydown', e => { if (e.key === 'Escape' && !menuAuto.hidden) { fecharAuto(); botaoAuto.focus(); } });
+
+  // Volume da Colheita: efeitos e música dos amigos, de 0 a 100% (o botão de som da mesa
+  // e ensurdecer continuam calando tudo).
+  const caixaSom = $('.comilanca-som'), botaoSom = $('.comilanca-som-botao'), menuSom = $('.comilanca-som-menu');
+  function desenharSom() {
+    for (const input of menuSom.querySelectorAll('[data-volume]')) {
+      const v = Math.round(lerVolume(input.dataset.volume) * 100);
+      input.value = String(v);
+      input.style.setProperty('--valor', `${v}%`);
+      menuSom.querySelector(`[data-volume-valor="${input.dataset.volume}"]`).textContent = `${v}%`;
+    }
+    caixaSom.classList.toggle('mudo', lerVolume('efeitos') === 0 && lerVolume('musica') === 0);
+  }
+  function fecharSom() { menuSom.hidden = true; botaoSom.setAttribute('aria-expanded', 'false'); }
+  botaoSom.addEventListener('click', () => {
+    const abrir = menuSom.hidden;
+    menuSom.hidden = !abrir; botaoSom.setAttribute('aria-expanded', String(abrir));
+    if (abrir) menuSom.querySelector('input')?.focus();
+  });
+  menuSom.addEventListener('input', e => {
+    const input = e.target.closest('[data-volume]');
+    if (!input) return;
+    localStorage.setItem(VOLUME[input.dataset.volume], String(Number(input.value) / 100));
+    desenharSom();
+  });
+  // soltou o controle dos efeitos: um tique pra ouvir o volume novo
+  menuSom.addEventListener('change', e => { if (e.target.dataset.volume === 'efeitos') tocar('ficha-1', 0, .5); });
+  document.addEventListener('click', e => { if (!menuSom.hidden && !e.target.closest('.comilanca-som')) fecharSom(); });
+  jogo.addEventListener('keydown', e => { if (e.key === 'Escape' && !menuSom.hidden) { fecharSom(); botaoSom.focus(); } });
+  desenharSom();
 
   // ---------- Botões ----------
   // Compras: o botão abre o menu; numa compra, o primeiro toque arma e o segundo (em até
