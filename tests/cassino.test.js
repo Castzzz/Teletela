@@ -556,7 +556,7 @@ test('barraquinha (regras): faixa de preço, compra entre contas e devolução',
   const vend = R.novoEstado(0), comp = R.novoEstado(0);
   vend.despensa.ovo = 5;
   const [min, max] = R.faixaPreco('ovo', 3);
-  assert.deepEqual([min, max], [12, 48]);
+  assert.deepEqual([min, max], [18, 72]);
   assert.match(R.acoes.porNaBarraca(vend, 0, 'ovo', 3, max + 1).erro, /preço/);
   assert.ok(R.acoes.porNaBarraca(vend, 0, 'ovo', 3, 30).ok);
   assert.equal(vend.despensa.ovo, 2);
@@ -934,7 +934,7 @@ test('cozinha do bar: vende os pratos da despensa até a reserva e o bônus cont
   // queijo, ovo e leite estão acima da reserva; pão (2) fica guardado pro balcão
   assert.deepEqual(R.pratosNoBar(e).sort(), ['leite', 'ovo', 'queijo']);
   assert.equal(R.bonusBar(e), R.BONUS_BAR, 'três pratos valem um bônus só');
-  const esperado = R.porHoraCozinha(e) * (80 + 8 + 20) * R.COZINHA_PRECO;
+  const esperado = R.porHoraCozinha(e) * (R.ITENS.queijo.valor + R.ITENS.ovo.valor + R.ITENS.leite.valor) * R.COZINHA_PRECO;
   assert.ok(Math.abs(R.rendaCozinha(e) - esperado) < 1e-9);
   const porHora = R.porHoraCozinha(e);
   R.avancar(e, R.INAUGURACAO + H / 6); // 10 min de cozinha

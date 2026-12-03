@@ -853,12 +853,12 @@ export function recuarTempo(e, ms) {
 // Ovo, leite e produtos ficam na despensa; a colheita continua no celeiro (e no bar).
 export const ITENS = {
   racao:     { nome: 'Ração',             valor: 1,  icone: 'feno' },
-  ovo:       { nome: 'Ovo',               valor: 8,  icone: 'eggs_brown' },
-  leite:     { nome: 'Leite',             valor: 20, icone: 'coffee_milkjug' },
-  pao:       { nome: 'Pão de milho',      valor: 22, icone: 'pastry_bread' },
-  iogurte:   { nome: 'Iogurte de morango', valor: 45, icone: 'soymilk_strawberry' },
-  croissant: { nome: 'Croissant',         valor: 60, icone: 'pastry_croissant' },
-  queijo:    { nome: 'Queijo',            valor: 80, icone: 'cheese_gouda' },
+  ovo:       { nome: 'Ovo',               valor: 12, icone: 'eggs_brown' }, // 5.2: ovo e leite 1,5× (e o que leva eles, mantendo a margem),
+  leite:     { nome: 'Leite',             valor: 30, icone: 'coffee_milkjug' },
+  pao:       { nome: 'Pão de milho',      valor: 28, icone: 'pastry_bread' },
+  iogurte:   { nome: 'Iogurte de morango', valor: 60, icone: 'soymilk_strawberry' },
+  croissant: { nome: 'Croissant',         valor: 85, icone: 'pastry_croissant' },
+  queijo:    { nome: 'Queijo',            valor: 120, icone: 'cheese_gouda' },
 };
 // come: ração por refeição; tempo: da comida até o produto ficar pronto.
 export const BICHOS = {
