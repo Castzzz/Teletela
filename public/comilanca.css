@@ -286,6 +286,20 @@
 }
 .comilanca-peca.ponte .cml-svg { width: 84%; height: 84%; filter: drop-shadow(0 2px 1px rgb(0 0 0 / 45%)); opacity: .94; }
 .comilanca-peca.em-foco { z-index: 4; }
+/* Caminho que o pássaro ainda vai fazer nesta pegada: brilha na cor dele. */
+.comilanca-peca.no-caminho { isolation: isolate; }
+.comilanca-peca.no-caminho::before {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  z-index: -1;
+  border-radius: 24%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--caminho) 80%, white 20%) 0%, color-mix(in srgb, var(--caminho) 45%, transparent) 52%, transparent 74%);
+  box-shadow: 0 0 16px 3px color-mix(in srgb, var(--caminho) 60%, transparent), inset 0 0 0 2px color-mix(in srgb, var(--caminho) 55%, white 25%);
+  animation: cml-caminho .75s ease-in-out infinite alternate;
+}
+.comilanca-peca.no-caminho .cml-svg { filter: brightness(1.3) drop-shadow(0 0 7px var(--caminho)) drop-shadow(0 3px 2px rgb(0 0 0 / 55%)); }
+@keyframes cml-caminho { from { opacity: .7; scale: .94; } to { opacity: 1; scale: 1.04; } }
 .comilanca-peca.em-foco .cml-svg { filter: drop-shadow(0 0 12px var(--cml-ouro)); }
 
 /* Badge +1/+2/+3 da medalha e prisma */
@@ -701,6 +715,7 @@
 @media (prefers-reduced-motion: reduce) {
   .comilanca-peca, .comilanca-amigo { transition-duration: .01s !important; }
   .comilanca-amigo .rosto, .comilanca-raios, .comilanca-poeira { animation: none !important; }
+  .comilanca-peca.no-caminho::before { animation: none !important; }
   .comilanca-vitoria-meme, .comilanca-vitoria-meme img, .comilanca-vitoria-meme::after { animation: none !important; }
 }
 
