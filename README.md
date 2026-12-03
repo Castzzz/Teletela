@@ -21,6 +21,7 @@ mais pra consulta do que pra contribuição.
   - No 21, na roleta e no Aviãozinho tem fichas de 5 a 100 mil (1k, 5k, 10k e 100k pra quem tem muito coin), e o All-in do 21 funciona com qualquer saldo. No poker, os valores prontos vão até 1 milhão e o − / + anda em passos maiores com muito coin.
   - Apostar no 21 contra a banca, na roleta, no poker ou na Colheita dá fama às máquinas daquele jogo no Seu cassino: cada nível rende +5%.
   - Na fazenda do Seu cassino, o fazendeiro colhe e replanta sozinho, o que não cabe no celeiro vai pra feira, e um quadro de encomendas paga mais que o bar.
+  - A fazenda tem galinhas e vacas que comem ração do moinho e dão ovo e leite, padaria e laticínio pra transformar em pão, croissant, iogurte e queijo, um balcão de vizinhos com pedidos rápidos e uma barraquinha onde os amigos compram o que você pôs à venda. No salão, clientes deixam gorjetas em cima das máquinas (às vezes um VIP).
   - Em teste local, a Colheita tem um tabuleiro de pedras na fazenda e quatro coletores em pixel art. Cada nível tem uma lapidação igual para as quatro cores. No bônus comprado normal, os três trevos pagam um prêmio de entrada. Somando os giros grátis, cerca de 73% das compras devolvem entre 85% e 115% do preço.
 - 💬 Amigos, mensagens privadas, ligações, clipes de voz e soundboard
 - 🔄 Atualização automática no Windows e no Linux

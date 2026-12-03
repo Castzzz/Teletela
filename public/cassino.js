@@ -28,6 +28,10 @@ const folha = (src, col, lin, q, w, h, k) =>
   `background-image:url(${src});background-size:${w * k}px ${h * k}px;background-position:-${col * q * k}px -${lin * q * k}px;background-repeat:no-repeat`;
 const iconePlanta = (c, k = 2) => { const [lin, lado] = R.CULTURAS[c].folha; return folha('cassino/plantas.png', lado * 6, lin, 16, 192, 160, k); };
 const img = src => `background-image:url(${src})`;
+// Ícone de qualquer coisa da fazenda: planta (colheita), feno (ração) ou comida (despensa).
+const iconeItem = (k, esc = 1.5) => R.ehCultura(k) ? iconePlanta(k, esc)
+  : `${img(k === 'racao' ? 'cassino-local/fazenda/feno-pequeno.png' : `cassino/${R.ITENS[k].icone}.png`)};background-size:contain;background-repeat:no-repeat;background-position:center`;
+const ICONE_FECHAR = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
 export function configurarCassino({ socket, appState, showToast }) {
   const palco = document.querySelector('#mesa-21');
@@ -63,6 +67,12 @@ export function configurarCassino({ socket, appState, showToast }) {
     vender: () => tocar(somDeFicha(), 0, .5), venderMaquina: () => tocar(somDeFicha(), 0, .5), ajudar: () => tocar('fichas', 0, .5),
   };
   Object.assign(SOM, { plantarVazios: SOM.plantar, colherTudo: SOM.colher, proximaTodos: SOM.proxima });
+  Object.assign(SOM, {
+    alimentar: SOM.plantar, recolher: SOM.colher, recolherFabrica: SOM.colher, produzir: SOM.proxima,
+    comprarBicho: SOM.maquina, construir: SOM.maquina, venderItem: SOM.vender, atender: SOM.coletar, comprarBarraca: SOM.vender,
+    porNaBarraca: SOM.proxima, tirarDaBarraca: SOM.proxima,
+    gorjeta: () => { tocar(somDeFicha(), 0, .45); tocar.tom([[1319, 0], [1760, .06]], { atraso: 60, volume: .06 }); },
+  });
 
   // ---------- Conversa com o servidor ----------
   function pedir(acao, extra = {}) {
@@ -221,6 +231,8 @@ export function configurarCassino({ socket, appState, showToast }) {
       : `<button type="button" class="cassino-preco estrela${pode ? ' pode' : ''}" data-legado="${id}" aria-label="Comprar por ${preco} estrela(s)" ${pode ? '' : 'aria-disabled="true"'}>★ ${preco}</button>`;
     return `<li class="cassino-item"><span class="cassino-icone" style="${ICONE_LEGADO[id]}"></span><div><strong>${l.nome}${varios ? ` <small>${n}/${l.custo.length}</small>` : ''}</strong><span>${texto}</span></div>${botao}</li>`;
   }
+  const ICONE_BICHO = { galinha: folha('cassino-local/fazenda/galinha.png', 1, 0, 16, 48, 64, 2.5), vaca: folha('cassino-local/fazenda/vaca.png', 1, 0, 24, 72, 96, 1.6) };
+  const ICONE_FABRICA = { moinho: iconeItem('racao'), padaria: iconeItem('pao'), laticinio: iconeItem('queijo') };
   const ICONE_MAQ = { caca: img('cassino-local/slot.png'), roleta: img('cassino-local/roleta.png'), vinte: img('cassino-local/blackjack.png'), poker: img('cassino-local/poker-duplo.png') };
   // Fama: estrelas, bônus e quanto falta pro próximo nível (em coins apostados ou mãos).
   const fmtCurto = v => v >= 1e6 ? `${String(+(v / 1e6).toFixed(1)).replace('.', ',')} mi` : v >= 1e4 ? `${fmt(v / 1e3)} mil` : fmt(v);
@@ -269,6 +281,18 @@ export function configurarCassino({ socket, appState, showToast }) {
       h += melhoria('canteiros', img('cassino/terra.png'), v => `${v} canteiros`);
       h += melhoria('adubo', img('cassino-local/fazenda/caixote.png'), v => `Plantas ${v}% mais rápidas`);
       h += melhoria('celeiro', img('cassino-local/fazenda/celeiro.png'), v => `Guarda ${v} porções`);
+      h += melhoria('despensa', iconeItem('queijo'), v => `Guarda ${v} itens (ovo, leite, ração e o que as fábricas fazem)`);
+      h += '<li class="cassino-secao">Bichos</li>';
+      for (const [id, b] of Object.entries(R.BICHOS)) {
+        const n = e.bichos[id].length;
+        h += item({ icone: ICONE_BICHO[id], nome: `${b.nome} <small>${n}/${b.max}</small>`, texto: `Come ${b.come} de ração e dá ${R.ITENS[b.da].nome.toLowerCase()} em ${fmtTempo(b.tempo)}`,
+          preco: R.custoBicho(e, id), tipo: 'bicho', id, feito: n >= b.max ? 'Máximo' : null });
+      }
+      h += '<li class="cassino-secao">Fábricas</li>';
+      for (const [id, f] of Object.entries(R.FABRICAS)) {
+        const faz = Object.entries(R.RECEITAS).filter(([, r]) => r.fabrica === id).map(([k]) => R.ITENS[k].nome).join(', ');
+        h += item({ icone: ICONE_FABRICA[id], nome: f.nome, texto: `Faz ${faz}`, preco: f.custo, tipo: 'fabrica', id, feito: e.fabricas[id] ? 'Construída' : null, rotulo: 'Construir' });
+      }
     }
     por($('.cassino-loja-lista'), h);
   }
@@ -332,6 +356,20 @@ export function configurarCassino({ socket, appState, showToast }) {
       `<img src="cassino/${cu.icone}.png" class="${(x.estoque[c] || 0) >= 0.01 ? '' : 'vazio'}" title="${cu.produto}: ${fmt(x.estoque[c] || 0)} porções" alt="${cu.produto}">`).join('')
       + `</span><span class="cassino-aviso">+${Math.round(R.bonusBar(x) * 100)}% · ${fmt(R.rendaBar(x))}/h</span>`);
     atualizarGente(x);
+    desenharGorjetas(x);
+  }
+
+  // Gorjetas: um cliente chama com uma moeda em cima de uma máquina; clicar pega.
+  // O sorteio é o mesmo das regras (app e servidor veem a mesma), então só aparece aqui.
+  function desenharGorjetas(x) {
+    const camada = $('.cassino-gorjetas');
+    if (visitando || editando) return por(camada, '');
+    const pecas = Object.entries(x.layout || {}).filter(([t]) => R.MAQUINAS[t]).flatMap(([t, l]) => l.map(p => [t, p]));
+    if (!pecas.length) return por(camada, '');
+    por(camada, R.gorjetasEm(x, agora()).map(g => {
+      const [t, [px, py]] = pecas[Math.floor(g.lugar * pecas.length)];
+      return `<button type="button" class="cassino-gorjeta${g.vip ? ' vip' : ''}" data-gorjeta="${g.id}" style="--x:${px + R.PECAS[t].w / 2};--y:${py}" aria-label="${g.vip ? 'Cliente VIP: pegar a gorjeta' : 'Pegar a gorjeta'}">${g.vip ? 'VIP' : '+'}</button>`;
+    }).join(''));
   }
 
   // ---------- Onde dá pra andar ----------
@@ -609,7 +647,7 @@ export function configurarCassino({ socket, appState, showToast }) {
 
   function desenharRoca() {
     const x = vendo(), t = agora();
-    const nova = `${visitando?.chave}|${x.canteiros.length}|${x.niveis.adubo}|${x.niveis.celeiro}`;
+    const nova = `${visitando?.chave}|${x.canteiros.length}|${x.niveis.adubo}|${x.niveis.celeiro}|${x.bichos?.galinha.length}|${x.bichos?.vaca.length}`;
     if (nova !== assinaturaFaz) {
       assinaturaFaz = nova;
       $('.cassino-fazenda-fundo').innerHTML = fundoFazenda(x);
@@ -642,6 +680,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     $('.cassino-acoes-fazenda [data-roca="plantar"]').textContent = x.canteiros.some(c => !c) ? 'Plantar nos vazios…' : 'Trocar todos…';
     desenharCeleiro(x);
     desenharEncomendas(x, t);
+    desenharCercados(x, t); desenharBalcao(x, t); desenharProducao(x, t); desenharDespensa(x); desenharBarraca(x);
   }
 
   // Celeiro na coluna da direita, enquanto a aba Fazenda está aberta.
@@ -680,6 +719,153 @@ export function configurarCassino({ socket, appState, showToast }) {
     por(el, h + '</ul>');
   }
 
+  // ---------- Fazenda 5.2: bichos, fábricas, balcão, despensa e barraquinha ----------
+  // Em cima do galinheiro e do curral, o que dá pra fazer agora (recolher, dar ração ou
+  // quanto falta). Os bichos do cenário ganham o balão de fome ou de pronto.
+  function desenharCercados(x, t) {
+    let h = '';
+    for (const [tipo, c] of [['galinha', GALINHEIRO], ['vaca', CURRAL]]) {
+      const lista = x.bichos?.[tipo] || [], b = R.BICHOS[tipo], pos = `style="--fx:${c.x + 56};--fy:${c.y - 4}"`;
+      if (!lista.length) { if (!visitando) h += `<span class="faz-cercado vazio" ${pos}>${tipo === 'vaca' ? 'Vaca na loja' : 'Galinhas na loja'}</span>`; continue; }
+      const prontos = lista.filter(a => R.bichoPronto(a, tipo, t)).length, fome = lista.filter(a => a.comeu == null).length;
+      const comendo = lista.filter(a => a.comeu != null && !R.bichoPronto(a, tipo, t)).map(a => a.comeu + b.tempo - t);
+      let texto, acaoB = '', classe = '', icone = b.da;
+      if (prontos) { texto = `Recolher ${prontos}`; acaoB = 'recolher'; classe = ' pronto'; }
+      else if (fome && R.quanto(x, 'racao') >= b.come) { texto = `Dar ração (${fome})`; acaoB = 'alimentar'; classe = ' fome'; icone = 'racao'; }
+      else if (fome) { texto = comendo.length ? `Sem ração · ${fmtTempo(Math.min(...comendo))}` : 'Sem ração: faça no moinho'; classe = ' sem'; icone = 'racao'; }
+      else texto = `${R.ITENS[b.da].nome} em ${fmtTempo(Math.min(...comendo))}`;
+      const conteudo = `<span class="mini" style="${iconeItem(icone, 1)}"></span>${texto}`;
+      h += acaoB && !visitando
+        ? `<button type="button" class="faz-cercado${classe}" data-bicho="${tipo}" data-bicho-acao="${acaoB}" ${pos}>${conteudo}</button>`
+        : `<span class="faz-cercado${classe}" ${pos}>${conteudo}</span>`;
+    }
+    por($('.cassino-fazenda-cercados'), h);
+    for (const bi of bichos) {
+      if (!bi.dono) continue;
+      const a = x.bichos?.[bi.dono[0]]?.[bi.dono[1]];
+      bi.el.classList.toggle('pronto', Boolean(a && R.bichoPronto(a, bi.dono[0], t)));
+      bi.el.classList.toggle('fome', Boolean(a && a.comeu == null));
+    }
+  }
+
+  const listaItens = itens => Object.entries(itens).map(([k, q]) => `${q} ${R.nomeDe(k)}`).join(' + ');
+  // Vizinhos com pedidos rápidos: atender no prazo paga mais que o bar.
+  function desenharBalcao(x, t) {
+    if (visitando || !x.balcao) return;
+    let h = `<div class="cassino-cartao-topo"><h3>Balcão</h3><span>pagam ${String(R.BALCAO.premio).replace('.', ',')}× · esperam ${fmtTempo(R.BALCAO.prazo)}</span></div><ul>`;
+    x.balcao.forEach((p, i) => {
+      if (!p.itens) { h += `<li class="esperando">Próximo vizinho em ${fmtTempo(Math.max(0, p.volta - t))}</li>`; return; }
+      const itens = Object.entries(p.itens).map(([k, q]) => {
+        const tem = Math.floor(R.quanto(x, k));
+        return `<span class="pedido${tem >= q ? ' ok' : ''}" title="${R.nomeDe(k)}: tem ${fmt(tem)} de ${fmt(q)}"><span class="mini" style="${iconeItem(k)}"></span>${fmt(Math.min(tem, q))}/${fmt(q)}</span>`;
+      }).join('');
+      const pode = R.podeAtender(x, p), falta = p.ate - t;
+      h += `<li><span class="vizinho" style="${iconeCorpo(1 + i % 3)}" aria-hidden="true"></span><span class="meio"><span class="itens">${itens}</span>`
+        + `<small class="sai${falta < 2 * R.MIN ? ' logo' : ''}">sai em ${fmtTempo(falta)}</small></span>`
+        + `<button type="button" class="cassino-botao pequeno verde" data-atender="${i}" ${pode ? '' : 'disabled'} aria-label="Atender: ${listaItens(p.itens)} por ${fmt(p.paga)} coins">+${fmt(p.paga)}</button>`
+        + `<button type="button" class="cassino-botao pequeno so-icone" data-dispensar="${i}" aria-label="Dispensar o vizinho" title="Dispensar (outro chega logo)">${ICONE_FECHAR}</button></li>`;
+    });
+    por($('.cassino-balcao'), h + '</ul>');
+  }
+
+  // Fábricas: fila de até R.FILA receitas, uma de cada vez; o pronto espera ser recolhido.
+  function desenharProducao(x, t) {
+    if (visitando || !x.fabricas) return;
+    let h = `<div class="cassino-cartao-topo"><h3>Produção</h3><span>fila de ${R.FILA} por fábrica</span></div>`;
+    for (const [id, f] of Object.entries(R.FABRICAS)) {
+      const fab = x.fabricas[id];
+      if (!fab) continue;
+      const prontos = R.prontosFabrica(fab, t).reduce((n, p) => n + R.RECEITAS[p.receita].faz, 0);
+      const rodando = fab.fila.find(p => p.fim > t);
+      let fila = fab.fila.map(p => {
+        const r = R.RECEITAS[p.receita], feito = p.fim <= t;
+        const prog = p === rodando ? Math.min(1, Math.max(0, 1 - (p.fim - t) / r.tempo)) : feito ? 1 : 0;
+        return `<span class="slot${feito ? ' pronto' : ''}" title="${R.ITENS[p.receita].nome}: ${feito ? 'pronto' : fmtTempo(p.fim - t)}"><span class="mini" style="${iconeItem(p.receita)}"></span><i style="--p:${prog}"></i></span>`;
+      }).join('');
+      for (let j = fab.fila.length; j < R.FILA; j++) fila += '<span class="slot vazio"></span>';
+      const receitas = Object.entries(R.RECEITAS).filter(([, r]) => r.fabrica === id).map(([k, r]) => {
+        const pode = Object.entries(r.pede).every(([c, q]) => R.quanto(x, c) >= q - 1e-9) && fab.fila.length < R.FILA;
+        const pede = Object.entries(r.pede).map(([c, q]) => `<span class="ing${R.quanto(x, c) >= q - 1e-9 ? '' : ' falta'}"><span class="mini" style="${iconeItem(c, 1)}"></span>${q}</span>`).join('');
+        return `<button type="button" class="receita" data-produzir="${k}" ${pode ? '' : 'disabled'} aria-label="Fazer ${R.ITENS[k].nome} com ${listaItens(r.pede)}, ${fmtTempo(r.tempo)}">`
+          + `<span class="mini" style="${iconeItem(k)}"></span><b>${R.ITENS[k].nome}${r.faz > 1 ? ` ×${r.faz}` : ''}</b><small>${pede} · ${fmtTempo(r.tempo)}</small></button>`;
+      }).join('');
+      h += `<section class="fabrica"><div class="fabrica-topo"><span class="mini" style="${ICONE_FABRICA[id]}"></span><strong>${f.nome}</strong><span class="fila">${fila}</span>`
+        + (prontos ? `<button type="button" class="cassino-botao pequeno verde" data-recolher-fabrica="${id}">Recolher ${prontos}</button>` : '') + `</div><div class="receitas">${receitas}</div></section>`;
+    }
+    por($('.cassino-producao'), h);
+  }
+
+  function desenharDespensa(x) {
+    if (visitando || !x.despensa) return;
+    const cap = R.capacidadeDespensa(x), total = R.totalDespensa(x);
+    let h = `<div class="cassino-cartao-topo"><h3>Despensa</h3><span>${fmt(total)} de ${fmt(cap)} itens</span></div>`
+      + `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div><ul>`;
+    let algum = false;
+    for (const [k, it] of Object.entries(R.ITENS)) {
+      const q = Math.floor(x.despensa[k] || 0);
+      if (!q) continue;
+      algum = true;
+      const valor = Math.max(1, Math.floor(q * it.valor * R.VENDA_DIRETA));
+      h += `<li><span class="mini" style="${iconeItem(k)}"></span><span>${it.nome}</span><b>${fmt(q)}</b><button type="button" class="cassino-botao pequeno" data-vender-item="${k}" aria-label="Vender ${q} ${it.nome} na feira por ${fmt(valor)}">Vender ${fmt(valor)}</button></li>`;
+    }
+    if (!algum) h += '<li class="vazio">Vazia. Dê ração às galinhas e recolha os ovos.</li>';
+    if (total >= cap) h = h.replace('<ul>', '<p class="cassino-aviso">Despensa cheia: o que fica pronto espera no bicho ou na fábrica.</p><ul>');
+    por($('.cassino-despensa'), h + '</ul>');
+  }
+
+  // Barraquinha: a sua (pôr e tirar) ou a do amigo que você está visitando (comprar).
+  function desenharBarraca(x) {
+    if (!x.barraca) return;
+    const dono = visitando ? visitando.nome : null;
+    let h = `<div class="cassino-cartao-topo"><h3>${dono ? `Barraquinha de ${esc(dono)}` : 'Sua barraquinha'}</h3><span>${dono ? 'compre o que precisar' : 'os amigos compram quando visitam'}</span></div><ul>`;
+    x.barraca.forEach((o, vaga) => {
+      if (!o) {
+        h += dono ? '<li class="vazio">Vaga vazia</li>'
+          : `<li><button type="button" class="cassino-botao pequeno por-a-venda" data-barraca-vaga="${vaga}">Pôr à venda…</button></li>`;
+        return;
+      }
+      const pode = dono && saldo != null && saldo >= o.preco;
+      h += `<li><span class="mini" style="${iconeItem(o.item)}"></span><span>${fmt(o.qtd)} ${R.nomeDe(o.item)}</span><b>${fmt(o.preco)}</b>`
+        + (dono ? `<button type="button" class="cassino-botao pequeno verde" data-comprar-vaga="${vaga}" ${pode ? '' : 'disabled'}>Comprar</button>`
+          : `<button type="button" class="cassino-botao pequeno" data-tirar-barraca="${vaga}">Tirar</button>`) + '</li>';
+    });
+    por($('.cassino-barraca'), h + '</ul>');
+  }
+  // Formulário de pôr à venda, no mesmo balão das sementes.
+  function abrirBarraca(vaga, alvo) {
+    const pop = $('.cassino-sementes');
+    const opcoes = [...Object.keys(R.CULTURAS), ...Object.keys(R.ITENS)].filter(k => Math.floor(R.quanto(e, k)) >= 1);
+    if (!opcoes.length) return showToast('Nada pra vender ainda: colha ou recolha alguma coisa.');
+    pop.innerHTML = `<p class="pop-titulo">Pôr à venda</p><form class="barraca-form" data-vaga="${vaga}">`
+      + `<label>O quê <select data-campo="item">${opcoes.map(k => `<option value="${k}">${R.nomeDe(k)} (tem ${fmt(Math.floor(R.quanto(e, k)))})</option>`).join('')}</select></label>`
+      + `<label>Quantos <input data-campo="qtd" type="number" min="1" step="1" value="1"></label>`
+      + `<label>Preço <input data-campo="preco" type="number" min="1" step="1"></label><small class="faixa"></small>`
+      + `<button type="button" class="cassino-botao verde" data-por-barraca="${vaga}">Pôr na barraquinha</button></form>`;
+    ajustarBarraca(pop, true);
+    pop.hidden = false;
+    const r = alvo.getBoundingClientRect();
+    pop.style.left = `${Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, r.left - pop.offsetWidth - 8))}px`;
+    pop.style.top = `${Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, r.top))}px`;
+    pop.querySelector('select').focus();
+  }
+  // Mantém quantidade e preço dentro do que dá (e sugere o valor justo ao trocar o item).
+  function ajustarBarraca(pop, sugerir) {
+    const item = pop.querySelector('[data-campo="item"]').value, qtdEl = pop.querySelector('[data-campo="qtd"]'), precoEl = pop.querySelector('[data-campo="preco"]');
+    const max = Math.min(R.BARRACA.maxQtd, Math.floor(R.quanto(e, item)));
+    qtdEl.max = max;
+    const qtd = Math.max(1, Math.min(max, Math.floor(Number(qtdEl.value) || 1)));
+    if (Number(qtdEl.value) !== qtd) qtdEl.value = qtd;
+    const [min, maxP] = R.faixaPreco(item, qtd);
+    precoEl.min = min; precoEl.max = maxP;
+    if (sugerir || !precoEl.value) precoEl.value = Math.max(min, Math.round(R.valorDe(item) * qtd));
+    pop.querySelector('.faixa').textContent = `De ${fmt(min)} a ${fmt(maxP)} coins (valor justo: ${fmt(Math.round(R.valorDe(item) * qtd))}).`;
+  }
+  $('.cassino-sementes').addEventListener('input', ev => {
+    const pop = $('.cassino-sementes');
+    if (pop.querySelector('.barraca-form')) ajustarBarraca(pop, ev.target.dataset.campo !== 'preco');
+  });
+  $('.cassino-sementes').addEventListener('submit', ev => ev.preventDefault());
+
   // Fazendeiro passeia entre os canteiros, o poço e o celeiro; galinhas e vaca ciscam na
   // frente. Cada animação é uma lista de quadros da folha.
   // Bichos da VectoRaith: folha de 3 quadros por 4 direções (baixo, esquerda, direita,
@@ -711,21 +897,23 @@ export function configurarCassino({ socket, appState, showToast }) {
     const camada = $('.cassino-fazenda-bichos');
     camada.innerHTML = ''; bichos = [];
     // cor: coluna inicial na folha das galinhas (0 marrom, 4 branca)
-    const novo = (papel, fx, fy, cor = 0) => {
+    const novo = (papel, fx, fy, cor = 0, dono = null) => {
       const sp = SPRITE[papel], el = document.createElement('span');
+      if (dono) el.style.setProperty('--balao-pronto', `url(cassino/${R.ITENS[R.BICHOS[dono[0]].da].icone}.png)`);
       el.className = `faz-bicho faz-${papel}`;
       el.style.setProperty('--w', sp.w); el.style.setProperty('--h', sp.h); el.style.setProperty('--e', sp.esc || 1);
       camada.append(el);
-      const b = { el, papel, sp, cor, fx, fy, alvo: null, dir: 'baixo', anim: null, t0: 0, espera: performance.now() + Math.random() * 3000 };
+      const b = { el, papel, sp, cor, fx, fy, dono, alvo: null, dir: 'baixo', anim: null, t0: 0, espera: performance.now() + Math.random() * 3000 };
       animacao(b, 'parado', performance.now() - Math.random() * 2000);
       colocarBicho(b); bichos.push(b);
     };
     novo('fazendeiro', 150, FRENTE);
-    novo('galinha', 50, 170);
+    // 5.2: um sprite por bicho comprado (galinhas no galinheiro, vacas no curral), com o
+    // balão de fome ou de pronto em cima
+    const galinhas = Math.min(6, x.bichos?.galinha.length || 0), vacas = Math.min(4, x.bichos?.vaca.length || 0);
+    for (let i = 0; i < galinhas; i++) novo('galinha', 20 + i * 13, 168 + (i % 2) * 8, 0, ['galinha', i]);
     novo('pintinho', 84, 176);
-    if (x.canteiros.length > 6) novo('galinha', 66, 172);
-    if (x.niveis.celeiro >= 1) novo('vaca', 170, 172);
-    if (x.niveis.celeiro >= 3) novo('vaca-marrom', 184, 176);
+    for (let i = 0; i < vacas; i++) novo(i % 2 ? 'vaca-marrom' : 'vaca', 156 + i * 10, 170 + (i % 2) * 6, 0, ['vaca', i]);
   }
   function animacao(b, nome, t) {
     if (b.anim === nome) return;
@@ -875,6 +1063,11 @@ export function configurarCassino({ socket, appState, showToast }) {
     showToast(`Fama ${'★'.repeat(d.nivel)}: seus ${R.MAQUINAS[d.tipo].nome.toLowerCase()}s rendem +${d.nivel * R.FAMA_BONUS * 100}% no Seu cassino.`, 'success', 5000);
     ver();
   });
+  socket.on('cassino-barraca', d => {
+    showToast(`${d.nome} comprou ${d.qtd} ${R.nomeDe(d.item)} na sua barraquinha: +${fmt(d.preco)} coins.`, 'success', 5000);
+    tocar('fichas', 0, .5);
+    ver();
+  });
   socket.on('cassino-ajuda', d => {
     showToast(`${d.nome} ajudou seu cassino: +${fmt(d.valor)} coins.`, 'success', 5000);
     tocar('fichas', 0, .5);
@@ -889,6 +1082,8 @@ export function configurarCassino({ socket, appState, showToast }) {
     $('.cassino-acoes-fazenda').hidden = nova !== 'roca' || Boolean(visitando);
     $('.cassino-celeiro').hidden = nova !== 'roca';
     $('.cassino-encomendas').hidden = nova !== 'roca' || Boolean(visitando);
+    for (const c of ['balcao', 'producao', 'despensa']) $(`.cassino-${c}`).hidden = nova !== 'roca' || Boolean(visitando);
+    $('.cassino-barraca').hidden = nova !== 'roca';
     raiz.querySelectorAll('[data-cena-aba]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.cenaAba === nova)));
     raiz.querySelectorAll('.cassino-cena').forEach(c => { c.hidden = c.dataset.cena !== nova; });
     if (nova === 'amigos') { if (visitando) sairDaVisita(); carregarAmigos(); }
@@ -920,10 +1115,10 @@ export function configurarCassino({ socket, appState, showToast }) {
     }
     if (d.tipo) {
       if (b.getAttribute('aria-disabled') === 'true') return showToast('Coins insuficientes.', 'error');
-      const nomes = { maquina: 'maquina', melhoria: 'melhorar', func: 'contratar', cultura: 'liberar' };
-      const extra = d.tipo === 'cultura' ? { cultura: d.id } : { id: d.id };
+      const nomes = { maquina: 'maquina', melhoria: 'melhorar', func: 'contratar', cultura: 'liberar', bicho: 'comprarBicho', fabrica: 'construir' };
+      const extra = d.tipo === 'cultura' ? { cultura: d.id } : d.tipo === 'bicho' ? { tipo: d.id } : { id: d.id };
       const r = await acao(nomes[d.tipo], extra);
-      if (r) showToast(d.tipo === 'func' ? `${R.FUNCIONARIOS[d.id].cargo} começou a trabalhar!` : 'Comprado!', 'success', 1800);
+      if (r) showToast(d.tipo === 'func' ? `${R.FUNCIONARIOS[d.id].cargo} começou a trabalhar!` : d.tipo === 'fabrica' ? `${R.FABRICAS[d.id].nome} construído!` : 'Comprado!', 'success', 1800);
       return;
     }
     if (d.canteiro != null) {
@@ -960,6 +1155,48 @@ export function configurarCassino({ socket, appState, showToast }) {
       return;
     }
     if (d.trocarEncomenda != null) return acao('trocarEncomenda', { i: Number(d.trocarEncomenda) });
+    // ---- Fazenda 5.2 ----
+    if (d.bicho) {
+      const b2 = R.BICHOS[d.bicho];
+      const r = await acao(d.bichoAcao, { tipo: d.bicho }, ev, x => x.recolhidos ? `+${x.recolhidos} ${R.ITENS[b2.da].nome.toLowerCase()}` : `${x.alimentados} comeram`);
+      if (r?.faltou) showToast('A ração acabou antes de todo mundo comer.');
+      if (r?.cheia) showToast('Despensa cheia: amplie na loja ou venda alguma coisa.');
+      return;
+    }
+    if (d.produzir) return acao('produzir', { receita: d.produzir });
+    if (d.recolherFabrica) {
+      const r = await acao('recolherFabrica', { id: d.recolherFabrica }, ev, x => `+${x.recolhidos}`);
+      if (r?.cheia) showToast('Despensa cheia: o resto espera na fábrica.');
+      return;
+    }
+    if (d.venderItem) return acao('venderItem', { item: d.venderItem }, ev, x => `+${fmt(x.valor)}`);
+    if (d.atender != null) {
+      const r = await acao('atender', { i: Number(d.atender) }, ev, x => `+${fmt(x.valor)}`);
+      if (r) showToast(`Vizinho atendido: +${fmt(r.valor)} coins.`, 'success', 1800);
+      return;
+    }
+    if (d.dispensar != null) return acao('dispensar', { i: Number(d.dispensar) });
+    if (d.barracaVaga != null) return abrirBarraca(Number(d.barracaVaga), b);
+    if (d.porBarraca != null) {
+      const campo = n => Number(pop.querySelector(`[data-campo="${n}"]`)?.value);
+      const r = await acao('porNaBarraca', { vaga: Number(d.porBarraca), item: pop.querySelector('[data-campo="item"]').value, qtd: campo('qtd'), preco: campo('preco') });
+      if (r) { pop.hidden = true; showToast('Na barraquinha! Quando um amigo comprar, o dinheiro cai na hora.', 'success', 2600); }
+      return;
+    }
+    if (d.tirarBarraca != null) return acao('tirarDaBarraca', { vaga: Number(d.tirarBarraca) });
+    if (d.comprarVaga != null && visitando) {
+      const o = visitando.estado.barraca[Number(d.comprarVaga)];
+      const r = await acao('comprarBarraca', { chave: visitando.chave, vaga: Number(d.comprarVaga), item: o.item, qtd: o.qtd, preco: o.preco }, ev, x => `-${fmt(x.valor)}`);
+      if (r?.amigo) { visitando.estado = r.amigo.estado; showToast(`Comprou ${o.qtd} ${R.nomeDe(o.item)} de ${visitando.nome}.`, 'success', 2200); desenhar(); }
+      else if (!r) await visitar(visitando.chave);
+      return;
+    }
+    if (d.gorjeta) {
+      b.disabled = true;
+      const r = await acao('gorjeta', { id: Number(d.gorjeta) }, ev, x => `+${fmt(x.valor)}`);
+      if (r?.vip) showToast(`Cliente VIP: +${fmt(r.valor)} coins de gorjeta!`, 'success', 2600);
+      return;
+    }
     if (d.vender) return acao('vender', { cultura: d.vender }, ev, x => `+${fmt(x.valor)}`);
     if (d.visitar) return visitar(d.visitar);
     if (d.ajudar) return ajudar(d.ajudar, ev);

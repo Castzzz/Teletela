@@ -204,6 +204,9 @@ test('lojinha das estrelas: paga em estrelas e o que comprou passa pelo reset', 
   for (const [id, x] of Object.entries(R.MAQUINAS)) m.maquinas[id] = x.max;
   for (const [id, x] of Object.entries(R.MELHORIAS)) m.niveis[id] = x.valores.length - 1;
   for (const id of Object.keys(R.FUNCIONARIOS)) m.funcionarios[id] = true;
+  // 5.2: bichos e fábricas da fazenda também contam
+  for (const [id, b] of Object.entries(R.BICHOS)) m.bichos[id] = Array.from({ length: b.max }, () => ({ comeu: null }));
+  for (const id of Object.keys(R.FABRICAS)) m.fabricas[id] = { fila: [] };
   assert.equal(R.faltamProMaximo(m), Object.keys(R.CULTURAS).length - 1);
   for (const id of Object.keys(R.CULTURAS)) m.culturas[id] = true;
   assert.equal(R.fimTemporada(m, agora).novas, R.ESTRELAS_MAXIMO);
@@ -446,4 +449,170 @@ test('fama do poker: o teto de 100 mãos volta no dia seguinte', () => {
   assert.equal(e.fama.poker, 100);
   R.registrarFama(e, 'poker', 50, t + R.DIA);
   assert.equal(e.fama.poker, 150);
+});
+
+test('fazenda 5.2: ração no moinho, galinha come e bota ovo, padaria faz pão e a despensa tem limite', () => {
+  const { conectar, passar } = montar({ teste: true }); // começa com 5.000
+  const ana = conectar('Ana');
+  let r = ana.pedir('ver');
+  assert.equal(r.estado.bichos.galinha.length, 2, 'começa com 2 galinhas');
+  assert.ok(r.estado.fabricas.moinho, 'e com o moinho');
+  assert.match(ana.pedir('alimentar', { tipo: 'galinha' }).erro, /ração/);
+  // colhe milho pra fazer ração
+  ana.pedir('plantarVazios', { cultura: 'milho' });
+  passar(R.CULTURAS.milho.tempo);
+  ana.pedir('colherTudo');
+  assert.equal(ana.pedir('ver').estado.estoque.milho, 3);
+  ana.pedir('produzir', { receita: 'racao' });
+  assert.match(ana.pedir('recolherFabrica', { id: 'moinho' }).erro, /pronto/);
+  passar(R.RECEITAS.racao.tempo);
+  assert.equal(ana.pedir('recolherFabrica', { id: 'moinho' }).resultado.recolhidos, 3);
+  r = ana.pedir('alimentar', { tipo: 'galinha' });
+  assert.equal(r.resultado.alimentados, 2);
+  assert.equal(r.estado.despensa.racao, 1);
+  assert.match(ana.pedir('recolher', { tipo: 'galinha' }).erro, /pronto/);
+  passar(R.BICHOS.galinha.tempo);
+  r = ana.pedir('recolher', { tipo: 'galinha' });
+  assert.equal(r.resultado.recolhidos, 2);
+  assert.equal(r.estado.despensa.ovo, 2);
+  assert.ok(r.estado.bichos.galinha.every(b => b.comeu === null), 'voltam a ter fome');
+  // padaria: precisa construir e ter os ingredientes
+  assert.match(ana.pedir('produzir', { receita: 'pao' }).erro, /padaria/i);
+  const antes = ana.saldo;
+  ana.pedir('construir', { id: 'padaria' });
+  assert.equal(ana.saldo, antes - R.FABRICAS.padaria.custo);
+  // o fazendeiro colheu milho enquanto as galinhas comiam: dá pro pão (3 milho + 1 ovo)
+  r = ana.pedir('produzir', { receita: 'pao' });
+  assert.equal(r.estado.despensa.ovo, 1);
+  assert.equal(r.estado.fabricas.padaria.fila[0].receita, 'pao');
+  // vender na feira paga metade do valor
+  const s = ana.saldo;
+  assert.equal(ana.pedir('venderItem', { item: 'ovo', n: 1 }).resultado.valor, R.ITENS.ovo.valor / 2);
+  assert.equal(ana.saldo, s + R.ITENS.ovo.valor / 2);
+});
+
+test('fazenda 5.2: a fila da fábrica anda uma receita de cada vez e trava em 3', () => {
+  const e = R.novoEstado(0);
+  e.estoque.milho = 20;
+  for (let i = 0; i < 3; i++) assert.ok(R.acoes.produzir(e, 'racao', 0).ok);
+  assert.match(R.acoes.produzir(e, 'racao', 0).erro, /fila/);
+  assert.deepEqual(e.fabricas.moinho.fila.map(p => p.fim), [1, 2, 3].map(n => n * R.RECEITAS.racao.tempo));
+  assert.equal(R.acoes.recolherFabrica(e, 'moinho', 2 * R.RECEITAS.racao.tempo).recolhidos, 6);
+  // despensa cheia: o que não cabe espera na fábrica
+  e.despensa.ovo = R.capacidadeDespensa(e) - R.totalDespensa(e) - 1;
+  assert.match(R.acoes.recolherFabrica(e, 'moinho', 9 * R.MIN).erro, /cheia/);
+  assert.equal(e.fabricas.moinho.fila.length, 1);
+});
+
+test('balcão: atender paga no prazo, quem espera demais vai embora e o pedido é o mesmo no app', () => {
+  const { conectar, passar } = montar();
+  const ana = conectar('Ana');
+  let r = ana.pedir('ver');
+  assert.equal(r.estado.balcao.length, R.BALCAO.vagas);
+  // o app, com as mesmas regras, chega no mesmo pedido
+  const copia = structuredClone(r.estado);
+  assert.deepEqual(R.avancar(copia, r.agora).balcao, r.estado.balcao);
+  const i = 0, p = r.estado.balcao[i];
+  const antes = ana.saldo;
+  // sem os itens, recusa
+  assert.match(ana.pedir('atender', { i }).erro, /Falta/);
+  // depois do prazo, o vizinho foi embora e outro chega
+  passar(R.BALCAO.prazo + R.BALCAO.espera);
+  r = ana.pedir('ver');
+  assert.ok(r.estado.balcao[i].itens, 'chegou outro');
+  assert.notDeepEqual(r.estado.balcao[i], p);
+  assert.equal(ana.saldo, antes);
+});
+
+test('balcão: atender tira da despensa e do celeiro e paga 1,6× o valor', () => {
+  const e = R.novoEstado(0);
+  e.balcao[0] = { itens: { ovo: 2, milho: 3 }, paga: 42, ate: R.MIN };
+  e.despensa.ovo = 2; e.estoque.milho = 3;
+  e.fichas = 0;
+  assert.equal(R.acoes.atender(e, 0, 0).valor, 42);
+  assert.equal(e.fichas, 42);
+  assert.equal(e.despensa.ovo, 0);
+  assert.equal(e.estoque.milho, 0);
+  assert.match(R.acoes.atender(e, 0, 0).erro, /embora/);
+});
+
+test('barraquinha (regras): faixa de preço, compra entre contas e devolução', () => {
+  const vend = R.novoEstado(0), comp = R.novoEstado(0);
+  vend.despensa.ovo = 5;
+  const [min, max] = R.faixaPreco('ovo', 3);
+  assert.deepEqual([min, max], [12, 48]);
+  assert.match(R.acoes.porNaBarraca(vend, 0, 'ovo', 3, max + 1).erro, /preço/);
+  assert.ok(R.acoes.porNaBarraca(vend, 0, 'ovo', 3, 30).ok);
+  assert.equal(vend.despensa.ovo, 2);
+  comp.fichas = 10;
+  assert.match(R.acoes.comprarDaBarraca(comp, vend.barraca[0]).erro, /Coins/);
+  comp.fichas = 100;
+  assert.ok(R.acoes.comprarDaBarraca(comp, vend.barraca[0]).ok);
+  assert.equal(comp.fichas, 70);
+  assert.equal(comp.despensa.ovo, 3);
+  vend.fichas = 0;
+  R.venderDaBarraca(vend, 0);
+  assert.equal(vend.fichas, 30);
+  assert.equal(vend.ganhoTemporada, 30);
+  assert.equal(vend.barraca[0], null);
+  // tirar da barraca devolve
+  assert.ok(R.acoes.porNaBarraca(vend, 1, 'ovo', 2, 16).ok);
+  assert.ok(R.acoes.tirarDaBarraca(vend, 1).ok);
+  assert.equal(vend.despensa.ovo, 2);
+});
+
+test('barraquinha pelo servidor: compra de amigo avisa o dono e recusa oferta trocada', () => {
+  const { conectar, passar } = montar();
+  const ana = conectar('Ana'), bia = conectar('Bia');
+  ana.pedir('ver'); bia.pedir('ver');
+  assert.match(ana.pedir('porNaBarraca', { vaga: 0, item: 'ovo', qtd: 1, preco: 8 }).erro, /não tem/);
+  // Ana colhe milho e põe 3 porções à venda
+  ana.pedir('plantarVazios', { cultura: 'milho' });
+  passar(R.CULTURAS.milho.tempo);
+  ana.pedir('colherTudo');
+  assert.ok(!ana.pedir('porNaBarraca', { vaga: 0, item: 'milho', qtd: 3, preco: 10 }).erro);
+  // oferta diferente da que está lá (preço trocado) é recusada
+  assert.match(bia.pedir('comprarBarraca', { chave: 'Ana', vaga: 0, item: 'milho', qtd: 3, preco: 6 }).erro, /comprou antes/);
+  const sa = ana.saldo, sb = bia.saldo;
+  const r = bia.pedir('comprarBarraca', { chave: 'Ana', vaga: 0, item: 'milho', qtd: 3, preco: 10 });
+  assert.equal(r.resultado.valor, 10);
+  assert.equal(bia.saldo, sb - 10);
+  assert.equal(ana.saldo, sa + 10);
+  assert.equal(r.estado.estoque.milho, 3, 'o milho foi pro celeiro da Bia');
+  assert.deepEqual(ana.avisos.at(-1), ['cassino-barraca', { nome: 'Bia', item: 'milho', qtd: 3, preco: 10 }]);
+  assert.match(bia.pedir('comprarBarraca', { chave: 'Ana', vaga: 0, item: 'milho', qtd: 3, preco: 10 }).erro, /comprou antes/, 'não compra duas vezes');
+});
+
+test('gorjetas: só com máquina, cada uma uma vez, VIP paga mais e tem limite por dia', () => {
+  const e = R.novoEstado(Date.UTC(2026, 11, 2, 15));
+  const t = e.inicio + 60e3;
+  assert.deepEqual(R.gorjetasEm(e, t), [], 'sem máquina, sem cliente');
+  e.maquinas.caca = 3;
+  // acha uma gorjeta aparecendo
+  let g = null, quando = t;
+  for (; !g; quando += R.GORJETA.intervalo) g = R.gorjetasEm(e, quando)[0];
+  quando -= R.GORJETA.intervalo;
+  e.fichas = 0;
+  const r = R.acoes.gorjeta(e, g.id, quando);
+  assert.ok(r.ok && r.valor >= 2);
+  assert.equal(e.fichas, r.valor);
+  assert.match(R.acoes.gorjeta(e, g.id, quando).erro, /já foi/, 'não pega duas vezes');
+  assert.ok(!R.gorjetasEm(e, quando).some(x => x.id === g.id), 'some da tela');
+  // id inventado (sem gorjeta sorteada) ou fora da hora é recusado
+  assert.match(R.acoes.gorjeta(e, g.id + 1e6, quando).erro, /já foi/);
+  // VIP vale bem mais que a comum
+  assert.ok(R.valorGorjeta(e, true, quando) > R.valorGorjeta(e, false, quando) * 5);
+  e.gorjetasHoje = R.GORJETA.porDia;
+  assert.deepEqual(R.gorjetasEm(e, quando), []);
+});
+
+test('save de antes da 5.2 ganha a fazenda nova (2 galinhas, moinho, despensa) ao carregar', () => {
+  const e = R.novoEstado(0);
+  for (const k of ['fazenda3', 'bichos', 'fabricas', 'despensa', 'balcao', 'barraca', 'balcaoN', 'gorjetasPegas', 'gorjetasHoje']) delete e[k];
+  delete e.niveis.despensa;
+  R.avancar(e, R.HORA);
+  assert.equal(e.bichos.galinha.length, 2);
+  assert.ok(e.fabricas.moinho);
+  assert.equal(R.capacidadeDespensa(e), R.MELHORIAS.despensa.valores[0]);
+  assert.equal(e.balcao.filter(v => v.itens).length, R.BALCAO.vagas);
 });

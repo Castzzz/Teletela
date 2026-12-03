@@ -40,6 +40,8 @@ export const MELHORIAS = {
   adubo:     { nome: 'Adubo',             valores: [0, 5, 10, 15, 20],         custo: [1500, 5000, 12000, 30000],   unidade: '% mais rápido' },
   celeiro:   { nome: 'Celeiro',           valores: [60, 100, 150, 200, 300, 400, 550, 750, 1000, 1250, 1500], custo: [300, 500, 800, 1200, 1700, 2400, 3300, 4500, 6000, 8000], unidade: 'porções' },
   bar:       { nome: 'Abrir o bar',       valores: [0, 1],                     custo: [1500],                       unidade: '' },
+  // 5.2: a despensa guarda o que vem dos bichos e das fábricas (o celeiro segue só pra colheita).
+  despensa:  { nome: 'Despensa',          valores: [30, 50, 80, 120, 170, 230, 300], custo: [400, 900, 1800, 3500, 6000, 10000], unidade: 'itens' },
 };
 
 // Fama das mesas (5.1.6): apostar no jogo de verdade dá fama ao tipo de máquina daquele
@@ -120,11 +122,11 @@ export function diaDe(ms) { return Math.floor((ms + BRASILIA) / DIA); }
 
 // legado: o que foi comprado na lojinha das estrelas; culturas só passam com o Banco de sementes.
 export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, culturas = { milho: true }) {
-  return garantirEncomendas(garantirLayout(aplicarLegado({
+  return garantirEncomendas(garantirFazenda(garantirLayout(aplicarLegado({
     versao: 1, salao2: true, fazenda2: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, visto: agora, inauguracao: novaInauguracao(agora),
     fichas: FICHAS_TEMPORADA, cofre: 0, ganhoTemporada: 0,
     maquinas: { caca: 0, roleta: 0, vinte: 0, poker: 0 },
-    niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: 0, fazendeiro: 0 },
+    niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: 0, fazendeiro: 0, despensa: 0 },
     culturas: { ...culturas, milho: true },
     canteiros: [null, null, null], // { cultura, plantado }
     estoque: {},                    // porções por cultura (fração conta)
@@ -133,7 +135,7 @@ export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, cult
     cliquesRecentes: [],
     encomendas: [], encomendasN: 0,
     fama: {}, famaHoje: {},
-  })), agora);
+  })), agora), agora);
 }
 
 export const nivel = (e, id) => MELHORIAS[id].valores[e.niveis[id]];
@@ -334,7 +336,7 @@ export function taxaHora(e, agora) {
 
 function virarDia(e, agora) {
   const d = diaDe(agora);
-  if (d !== e.dia) { e.dia = d; e.cliquesHoje = 0; e.visitasHoje = 0; e.ajudasHoje = {}; e.famaHoje = {}; }
+  if (d !== e.dia) { e.dia = d; e.cliquesHoje = 0; e.visitasHoje = 0; e.ajudasHoje = {}; e.famaHoje = {}; e.gorjetasHoje = 0; }
 }
 
 // Na colheita o canteiro é replantado: a "próxima" escolhida pelo jogador, ou a mesma.
@@ -360,7 +362,7 @@ function guardarColheita(e, c, porcoes) {
 // Avança o tempo de "e.ultimo" até "agora", de minuto em minuto. Máximo 14 dias
 // de uma vez (o cofre enche muito antes disso).
 export function avancar(e, agora) {
-  garantirLayout(e);
+  garantirLayout(e); garantirFazenda(e, agora);
   if (agora <= e.ultimo) return e;
   let t = e.ultimo;
   const fim = Math.min(agora, t + 14 * DIA);
@@ -395,6 +397,7 @@ export function avancar(e, agora) {
   }
   e.ultimo = agora;
   virarDia(e, agora);
+  garantirBalcao(e, agora);
   return garantirEncomendas(e, agora);
 }
 
@@ -563,6 +566,8 @@ export function faltamProMaximo(e) {
   for (const [id, m] of Object.entries(MELHORIAS)) falta += m.valores.length - 1 - e.niveis[id];
   for (const id of Object.keys(FUNCIONARIOS)) if (!e.funcionarios[id]) falta++;
   for (const id of Object.keys(CULTURAS)) if (!e.culturas[id]) falta++;
+  for (const [id, b] of Object.entries(BICHOS)) falta += b.max - (e.bichos?.[id]?.length || 0);
+  for (const id of Object.keys(FABRICAS)) if (!e.fabricas?.[id]) falta++;
   return falta;
 }
 export const estrelasGanhas = e => faltamProMaximo(e) ? ESTRELAS_BASE : ESTRELAS_MAXIMO;
@@ -585,4 +590,285 @@ export function recuarTempo(e, ms) {
   e.inicio -= ms; e.ultimo -= ms; if (e.visto != null) e.visto -= ms;
   for (const c of e.canteiros) if (c) c.plantado -= ms;
   for (const v of e.encomendas || []) if (v.volta != null) v.volta -= ms;
+  for (const lista of Object.values(e.bichos || {})) for (const b of lista) if (b.comeu != null) b.comeu -= ms;
+  for (const f of Object.values(e.fabricas || {})) for (const p of f.fila) p.fim -= ms;
+  for (const v of e.balcao || []) { if (v.ate != null) v.ate -= ms; if (v.volta != null) v.volta -= ms; }
+}
+
+// ==== Fazenda de verdade (5.2): bichos, fábricas, balcão e barraquinha ====
+// Inspirada nas fazendas de celular: a colheita vira ração, a ração alimenta os bichos,
+// os bichos dão ovo e leite e as fábricas transformam tudo em produto que vale mais.
+// É a parte "ativa" da fazenda: os canteiros continuam rendendo sozinhos (fazendeiro),
+// mas bicho só produz se alguém der comida, e o que fica pronto espera você recolher.
+// Ovo, leite e produtos ficam na despensa; a colheita continua no celeiro (e no bar).
+export const ITENS = {
+  racao:     { nome: 'Ração',             valor: 1,  icone: 'feno' },
+  ovo:       { nome: 'Ovo',               valor: 8,  icone: 'eggs_brown' },
+  leite:     { nome: 'Leite',             valor: 20, icone: 'coffee_milkjug' },
+  pao:       { nome: 'Pão de milho',      valor: 22, icone: 'pastry_bread' },
+  iogurte:   { nome: 'Iogurte de morango', valor: 45, icone: 'soymilk_strawberry' },
+  croissant: { nome: 'Croissant',         valor: 60, icone: 'pastry_croissant' },
+  queijo:    { nome: 'Queijo',            valor: 80, icone: 'cheese_gouda' },
+};
+// come: ração por refeição; tempo: da comida até o produto ficar pronto.
+export const BICHOS = {
+  galinha: { nome: 'Galinha', come: 1, tempo: 15 * MIN, da: 'ovo',   custo: [250, 400, 600, 850, 1200, 1700], max: 6 },
+  vaca:    { nome: 'Vaca',    come: 2, tempo: 40 * MIN, da: 'leite', custo: [1800, 2600, 3600, 5000],         max: 4 },
+};
+export const FABRICAS = {
+  moinho:    { nome: 'Moinho de ração', custo: 300 },
+  padaria:   { nome: 'Padaria',          custo: 1500 },
+  laticinio: { nome: 'Laticínio',        custo: 4000 },
+};
+// pede: da colheita (celeiro) ou da despensa; faz: quantos saem de uma vez.
+export const RECEITAS = {
+  racao:     { fabrica: 'moinho',    tempo: 2 * MIN,  faz: 3, pede: { milho: 2 } },
+  pao:       { fabrica: 'padaria',   tempo: 5 * MIN,  faz: 1, pede: { milho: 3, ovo: 1 } },
+  croissant: { fabrica: 'padaria',   tempo: 15 * MIN, faz: 1, pede: { milho: 2, leite: 2 } },
+  iogurte:   { fabrica: 'laticinio', tempo: 10 * MIN, faz: 1, pede: { morango: 4, leite: 1 } },
+  queijo:    { fabrica: 'laticinio', tempo: 15 * MIN, faz: 1, pede: { leite: 3 } },
+};
+export const FILA = 3; // receitas na fila de cada fábrica
+// Quem começa (ou tem um save de antes) já ganha o moinho e 2 galinhas, pra ter o que fazer na hora.
+const BICHOS_INICIAIS = 2;
+
+export const ehCultura = k => Object.hasOwn(CULTURAS, k);
+export const ehItem = k => Object.hasOwn(ITENS, k);
+export const valorDe = k => ehCultura(k) ? CULTURAS[k].preco : ITENS[k].valor;
+export const nomeDe = k => ehCultura(k) ? CULTURAS[k].nome : ITENS[k].nome;
+export const capacidadeDespensa = e => nivel(e, 'despensa');
+export const totalDespensa = e => Object.values(e.despensa || {}).reduce((a, b) => a + b, 0);
+export const quanto = (e, k) => ehCultura(k) ? (e.estoque[k] || 0) : (e.despensa?.[k] || 0);
+function tirar(e, k, q) { if (ehCultura(k)) e.estoque[k] -= q; else e.despensa[k] -= q; }
+// Guarda na despensa (itens) ou no celeiro (colheita); devolve quanto coube.
+function guardar(e, k, q) {
+  const livre = ehCultura(k) ? capacidadeCeleiro(e) - totalEstoque(e) : capacidadeDespensa(e) - totalDespensa(e);
+  const cabe = Math.max(0, Math.min(q, Math.floor(livre + 1e-9)));
+  if (ehCultura(k)) e.estoque[k] = (e.estoque[k] || 0) + cabe; else e.despensa[k] = (e.despensa[k] || 0) + cabe;
+  return cabe;
+}
+const temTudo = (e, pede, vezes = 1) => Object.entries(pede).every(([k, q]) => quanto(e, k) >= q * vezes - 1e-9);
+
+export function garantirFazenda(e, agora = e.ultimo) {
+  if (e.fazenda3) return e;
+  e.niveis.despensa ??= 0;
+  e.despensa ??= {};
+  e.bichos ??= { galinha: Array.from({ length: BICHOS_INICIAIS }, () => ({ comeu: null })), vaca: [] };
+  e.fabricas ??= { moinho: { fila: [] } };
+  e.balcao ??= []; e.balcaoN ??= 0;
+  e.barraca ??= [null, null, null, null];
+  e.gorjetasHoje ??= 0; e.gorjetasPegas ??= [];
+  e.fazenda3 = true;
+  return garantirBalcao(e, agora);
+}
+
+// Bicho pronto: comeu e já passou o tempo. Com fome: comeu === null.
+export const bichoPronto = (b, tipo, agora) => b.comeu != null && b.comeu + BICHOS[tipo].tempo <= agora;
+export const custoBicho = (e, tipo) => BICHOS[tipo].custo[e.bichos[tipo].length] ?? null;
+// Fila da fábrica: cada receita começa quando a anterior acaba.
+export const prontosFabrica = (f, agora) => f.fila.filter(p => p.fim <= agora);
+
+// ---- Balcão: vizinhos chegam com pedidos rápidos e esperam um pouco ----
+// Paga 1,6× o valor, mas só no prazo; quando um vai embora (ou é atendido), outro chega
+// logo. Os pedidos usam só o que você já consegue fazer. Sorteio fixo pela conta e pelo
+// número do pedido (como as encomendas), então o app mostra o mesmo que o servidor.
+export const BALCAO = { vagas: 3, prazo: 10 * MIN, espera: 90e3, premio: 1.6 };
+function possiveis(e) {
+  const l = Object.keys(CULTURAS).filter(c => e.culturas[c]);
+  const vacas = e.bichos.vaca.length, galinhas = e.bichos.galinha.length, f = e.fabricas;
+  if (f.moinho) l.push('racao');
+  if (galinhas) l.push('ovo');
+  if (vacas) l.push('leite');
+  if (f.padaria && galinhas) l.push('pao');
+  if (f.padaria && vacas) l.push('croissant');
+  if (f.laticinio && vacas) l.push('queijo');
+  if (f.laticinio && vacas && e.culturas.morango) l.push('iogurte');
+  return l;
+}
+function novoPedido(e, chega) {
+  const n = e.balcaoN++;
+  const rnd = sorteador(Math.floor(e.inicio / 1000) ^ Math.imul(n + 7, 2246822519));
+  const opcoes = possiveis(e);
+  const tipos = opcoes.length > 2 && rnd() < 0.45 ? 2 : 1;
+  const itens = {};
+  let valor = 0;
+  for (let k = 0; k < tipos; k++) {
+    const livres = opcoes.filter(c => !itens[c]);
+    const c = livres[Math.floor(rnd() * livres.length)];
+    // colheita e ração em porções maiores; produto de 1 a 3
+    const q = ehCultura(c) || c === 'racao' ? 3 + Math.floor(rnd() * 6) : 1 + Math.floor(rnd() * 3);
+    itens[c] = q; valor += q * valorDe(c);
+  }
+  return { itens, paga: Math.max(5, Math.round(valor * BALCAO.premio * multiplicadorGeral(e))), ate: chega + BALCAO.prazo };
+}
+export function garantirBalcao(e, agora) {
+  if (!e.bichos) return e;
+  for (let i = 0; i < BALCAO.vagas; i++) {
+    let v = e.balcao[i];
+    // foi embora sem ser atendido: a vaga espera um pouco
+    if (v?.ate != null && v.ate <= agora) v = e.balcao[i] = { volta: v.ate + BALCAO.espera };
+    // quem chegou enquanto você estava fora já foi embora: o próximo chega agora
+    if (!v || v.volta <= agora) e.balcao[i] = novoPedido(e, v && v.volta + BALCAO.prazo > agora ? v.volta : agora);
+  }
+  return e;
+}
+export const podeAtender = (e, p) => Boolean(p?.itens) && temTudo(e, p.itens);
+
+// ---- Barraquinha: você põe à venda e os amigos que visitam compram ----
+export const BARRACA = { vagas: 4, maxQtd: 20, min: 0.5, max: 2 };
+export const faixaPreco = (k, qtd) => [Math.max(1, Math.ceil(valorDe(k) * qtd * BARRACA.min)), Math.max(1, Math.floor(valorDe(k) * qtd * BARRACA.max))];
+
+// ---- Gorjetas do salão: clientes chamam com uma moeda e quem clica leva ----
+// Pra quem fica com o cassino aberto ter o que fazer. A cada `intervalo` pode aparecer
+// uma (sorteio fixo pela conta e pela hora, igual no app e no servidor), que some em
+// `dura`. Às vezes é um VIP, que paga bem mais. Limite por dia contra autoclicker.
+export const GORJETA = { intervalo: 12e3, dura: 10e3, chance: 0.5, vip: 0.06, porDia: 150, folga: 3e3 };
+function sorteioGorjeta(e, s) {
+  const rnd = sorteador(Math.floor(e.inicio / 1000) ^ Math.imul(s, 2654435761));
+  const r = rnd();
+  return r < GORJETA.chance ? { id: s, vip: r < GORJETA.chance * GORJETA.vip, lugar: rnd(), de: s * GORJETA.intervalo, ate: s * GORJETA.intervalo + GORJETA.dura } : null;
+}
+export function gorjetasEm(e, agora) {
+  if (!usados(e) || (e.gorjetasHoje || 0) >= GORJETA.porDia) return [];
+  const lista = [];
+  for (let s = Math.floor((agora - GORJETA.dura) / GORJETA.intervalo); s <= Math.floor(agora / GORJETA.intervalo); s++) {
+    const g = sorteioGorjeta(e, s);
+    if (g && g.de <= agora && agora < g.ate && !e.gorjetasPegas?.includes(s)) lista.push(g);
+  }
+  return lista;
+}
+export const valorGorjeta = (e, vip, agora) => vip ? Math.max(40, Math.floor(taxaHora(e, agora) / 6)) : Math.max(2, Math.floor(taxaHora(e, agora) / 80));
+
+Object.assign(acoes, {
+  comprarBicho(e, tipo) {
+    const c = custoBicho(e, tipo);
+    if (c == null) return { ok: false, erro: 'Já tem o máximo.' };
+    if (tipo === 'vaca' && !e.fabricas.moinho) return { ok: false, erro: 'Construa o moinho primeiro.' };
+    if (e.fichas < c) return { ok: false, erro: 'Coins insuficientes.' };
+    e.fichas -= c; e.bichos[tipo].push({ comeu: null });
+    return { ok: true };
+  },
+  // Alimenta os bichos com fome daquele tipo (i = um só) com a ração da despensa.
+  alimentar(e, tipo, i, agora) {
+    const b = BICHOS[tipo], lista = i == null ? e.bichos[tipo].map((_, k) => k) : [i];
+    let n = 0;
+    for (const k of lista) {
+      const bicho = e.bichos[tipo][k];
+      if (!bicho || bicho.comeu != null) continue;
+      if (quanto(e, 'racao') < b.come) return n ? { ok: true, alimentados: n, faltou: true } : { ok: false, erro: 'Falta ração. Faça no moinho.' };
+      tirar(e, 'racao', b.come); bicho.comeu = agora; n++;
+    }
+    return n ? { ok: true, alimentados: n } : { ok: false, erro: 'Ninguém com fome agora.' };
+  },
+  // Recolhe ovo/leite dos que estão prontos; eles voltam a ter fome.
+  recolher(e, tipo, i, agora) {
+    const lista = i == null ? e.bichos[tipo].map((_, k) => k) : [i];
+    let n = 0;
+    for (const k of lista) {
+      const bicho = e.bichos[tipo][k];
+      if (!bicho || !bichoPronto(bicho, tipo, agora)) continue;
+      if (!guardar(e, BICHOS[tipo].da, 1)) return n ? { ok: true, recolhidos: n, cheia: true } : { ok: false, erro: 'Despensa cheia.' };
+      bicho.comeu = null; n++;
+    }
+    return n ? { ok: true, recolhidos: n, item: BICHOS[tipo].da } : { ok: false, erro: 'Nada pronto ainda.' };
+  },
+  construir(e, id) {
+    const f = FABRICAS[id];
+    if (e.fabricas[id]) return { ok: false, erro: 'Já construída.' };
+    if (e.fichas < f.custo) return { ok: false, erro: 'Coins insuficientes.' };
+    e.fichas -= f.custo; e.fabricas[id] = { fila: [] };
+    return { ok: true };
+  },
+  produzir(e, receita, agora) {
+    const r = RECEITAS[receita], f = e.fabricas[r.fabrica];
+    if (!f) return { ok: false, erro: `Construa ${FABRICAS[r.fabrica].nome.toLowerCase()} primeiro.` };
+    if (f.fila.length >= FILA) return { ok: false, erro: 'A fila está cheia. Recolha o que ficou pronto.' };
+    if (!temTudo(e, r.pede)) return { ok: false, erro: 'Faltam ingredientes.' };
+    for (const [k, q] of Object.entries(r.pede)) tirar(e, k, q);
+    const inicio = Math.max(agora, f.fila.at(-1)?.fim ?? agora);
+    f.fila.push({ receita, fim: inicio + r.tempo });
+    return { ok: true };
+  },
+  // Tira da fábrica o que ficou pronto (o que não couber fica esperando lá).
+  recolherFabrica(e, id, agora) {
+    const f = e.fabricas[id];
+    if (!f) return { ok: false, erro: 'Fábrica não construída.' };
+    let n = 0, cheia = false;
+    while (f.fila[0]?.fim <= agora) {
+      const r = RECEITAS[f.fila[0].receita];
+      const espaco = capacidadeDespensa(e) - totalDespensa(e);
+      if (espaco < r.faz) { cheia = true; break; }
+      guardar(e, f.fila[0].receita, r.faz); f.fila.shift(); n += r.faz;
+    }
+    return n ? { ok: true, recolhidos: n, cheia } : { ok: false, erro: cheia ? 'Despensa cheia.' : 'Nada pronto ainda.' };
+  },
+  venderItem(e, item, n) {
+    const tem = Math.floor(quanto(e, item));
+    const q = Math.min(tem, n ?? tem);
+    if (!ehItem(item) || q < 1) return { ok: false, erro: 'Nada pra vender.' };
+    tirar(e, item, q);
+    const v = Math.max(1, Math.floor(q * ITENS[item].valor * VENDA_DIRETA));
+    ganhar(e, v);
+    return { ok: true, valor: v };
+  },
+  atender(e, i, agora) {
+    const p = e.balcao[i];
+    if (!p?.itens || p.ate <= agora) return { ok: false, erro: 'Esse vizinho já foi embora.' };
+    if (!podeAtender(e, p)) return { ok: false, erro: 'Falta coisa pra esse pedido.' };
+    for (const [k, q] of Object.entries(p.itens)) tirar(e, k, q);
+    ganhar(e, p.paga);
+    e.balcao[i] = { volta: agora + BALCAO.espera };
+    return { ok: true, valor: p.paga };
+  },
+  dispensar(e, i, agora) {
+    if (!e.balcao[i]?.itens) return { ok: false, erro: 'Não tem ninguém aí.' };
+    e.balcao[i] = { volta: agora + BALCAO.espera };
+    return { ok: true };
+  },
+  porNaBarraca(e, vaga, item, qtd, preco) {
+    if (!(vaga >= 0 && vaga < BARRACA.vagas) || e.barraca[vaga]) return { ok: false, erro: 'Essa vaga está ocupada.' };
+    if (!(ehItem(item) || ehCultura(item)) || !Number.isInteger(qtd) || qtd < 1 || qtd > BARRACA.maxQtd) return { ok: false, erro: 'Escolha o que vender.' };
+    const [min, max] = faixaPreco(item, qtd);
+    if (!Number.isInteger(preco) || preco < min || preco > max) return { ok: false, erro: `O preço vai de ${min} a ${max}.` };
+    if (quanto(e, item) < qtd - 1e-9) return { ok: false, erro: 'Você não tem isso tudo.' };
+    tirar(e, item, qtd);
+    e.barraca[vaga] = { item, qtd, preco };
+    return { ok: true };
+  },
+  tirarDaBarraca(e, vaga) {
+    const o = e.barraca[vaga];
+    if (!o) return { ok: false, erro: 'Vaga vazia.' };
+    if (guardar(e, o.item, 0) === 0 && (ehCultura(o.item) ? capacidadeCeleiro(e) - totalEstoque(e) : capacidadeDespensa(e) - totalDespensa(e)) < o.qtd) return { ok: false, erro: 'Não cabe de volta.' };
+    guardar(e, o.item, o.qtd);
+    e.barraca[vaga] = null;
+    return { ok: true };
+  },
+  // Quem compra: paga e leva pra casa. `oferta` é a que a pessoa viu (protege de troca no meio).
+  comprarDaBarraca(e, oferta) {
+    if (e.fichas < oferta.preco) return { ok: false, erro: 'Coins insuficientes.' };
+    const livre = ehCultura(oferta.item) ? capacidadeCeleiro(e) - totalEstoque(e) : capacidadeDespensa(e) - totalDespensa(e);
+    if (livre < oferta.qtd) return { ok: false, erro: ehCultura(oferta.item) ? 'Seu celeiro não tem espaço.' : 'Sua despensa não tem espaço.' };
+    e.fichas -= oferta.preco;
+    guardar(e, oferta.item, oferta.qtd);
+    return { ok: true };
+  },
+  gorjeta(e, id, agora) {
+    virarDia(e, agora);
+    if (!Number.isSafeInteger(id)) return { ok: false, erro: '?' };
+    if ((e.gorjetasHoje || 0) >= GORJETA.porDia) return { ok: false, erro: 'Os clientes já deram gorjeta demais hoje.' };
+    const g = sorteioGorjeta(e, id);
+    if (!g || e.gorjetasPegas.includes(id) || !usados(e) || agora < g.de - GORJETA.folga || agora > g.ate + GORJETA.folga) return { ok: false, erro: 'O cliente já foi.' };
+    e.gorjetasPegas = [...e.gorjetasPegas.slice(-11), id];
+    e.gorjetasHoje = (e.gorjetasHoje || 0) + 1;
+    const v = valorGorjeta(e, g.vip, agora);
+    ganhar(e, v);
+    return { ok: true, valor: v, vip: g.vip };
+  },
+});
+// Quem vendeu na barraquinha: a vaga esvazia e o dinheiro entra como ganho.
+export function venderDaBarraca(e, vaga) {
+  const o = e.barraca[vaga];
+  e.barraca[vaga] = null;
+  ganhar(e, o.preco);
+  return o;
 }
