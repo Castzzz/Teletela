@@ -455,9 +455,9 @@ test('fazenda 5.2: começa sem construções; constrói moinho e galinheiro, gal
   const { conectar, passar } = montar({ teste: true }); // começa com 5.000
   const ana = conectar('Ana');
   let r = ana.pedir('ver');
-  assert.equal(r.estado.bichos.galinha.length, 0, 'começa só com celeiro e canteiros');
+  assert.equal(r.estado.bichos.galinha.length, 0, 'começa só com celeiro, canteiros e barraquinha');
   assert.equal(r.estado.fabricas.moinho, undefined, 'moinho é comprado na loja');
-  assert.equal(R.retangulosFazenda(r.estado).length, 0);
+  assert.deepEqual(R.retangulosFazenda(r.estado).map(p => p.tipo), ['barraquinha']);
   // constrói moinho e galinheiro (1ª + 2ª galinha)
   const s0 = ana.saldo;
   assert.ok(!ana.pedir('construir', { id: 'moinho' }).erro);
@@ -630,7 +630,7 @@ test('save de antes da 5.2 ganha a estrutura da fazenda nova (despensa, balcão,
   assert.equal(e.bichos.galinha.length, 0, 'só celeiro e canteiros vêm de padrão');
   assert.equal(Object.keys(e.fabricas).length, 0);
   assert.equal(e.fazenda4, true);
-  assert.equal(R.retangulosFazenda(e).length, 0);
+  assert.deepEqual(R.retangulosFazenda(e).map(p => p.tipo), ['barraquinha']);
   assert.equal(R.capacidadeDespensa(e), R.MELHORIAS.despensa.valores[0]);
   assert.equal(e.balcao.filter(v => v.itens).length, R.BALCAO.vagas);
 });
@@ -837,12 +837,12 @@ test('fazenda em grade: comprar construções, validar posição/coins, mover e 
 
   const e = r.estado;
   assert.deepEqual(e.fazendaLayout.moinho, [[33, 5]]);
-  for (const tipo of ['moinho', 'galinheiro', 'curral', 'padaria', 'laticinio']) {
+  for (const tipo of ['moinho', 'galinheiro', 'curral', 'padaria', 'laticinio', 'barraquinha']) {
     assert.equal(e.fazendaLayout[tipo].length, 1, `${tipo} posicionado`);
   }
   // nenhuma peça sobrepõe outra nem os fixos
   const rs = R.retangulosFazenda(e);
-  assert.equal(rs.length, 5);
+  assert.equal(rs.length, 6);
   for (const p of rs) assert.ok(R.cabeFazenda(e, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }), `${p.tipo} em lugar válido`);
 
   // mover na fazenda: aceita lugar livre e recusa sobreposição / fixos / tipo estranho
@@ -867,9 +867,9 @@ test('fazenda em grade: comprar construções, validar posição/coins, mover e 
   const rSem = a.pedir('comprarBicho', { tipo: 'vaca' });
   assert.equal(rSem.erro, 'Coins insuficientes.');
 
-  // reset da temporada zera as construções da fazenda
+  // reset da temporada zera as construções compradas e mantém a barraquinha padrão
   const fim = a.pedir('encerrarTemporada');
-  assert.equal(R.retangulosFazenda(fim.estado).length, 0);
+  assert.deepEqual(R.retangulosFazenda(fim.estado).map(p => p.tipo), ['barraquinha']);
   assert.equal(fim.estado.bichos.galinha.length, 0);
   assert.equal(Object.keys(fim.estado.fabricas).length, 0);
 });
@@ -912,8 +912,8 @@ test('migração fazenda4: save existente com bichos, fábricas, filas, itens e 
     assert.equal(e.fabricas.padaria.fila.length, 2, 'mantém fila da padaria');
     assert.equal(e.fabricas.padaria.fila[1].receita, 'croissant');
     assert.deepEqual(e.despensa, { racao: 7, ovo: 4, leite: 2, pao: 1 }, 'mantém itens da despensa');
-    // todas as 5 construções foram posicionadas automaticamente na grade sem colisão
-    for (const tipo of ['moinho', 'padaria', 'laticinio', 'galinheiro', 'curral']) {
+    // todas as 5 construções + a barraquinha foram posicionadas automaticamente na grade sem colisão
+    for (const tipo of ['moinho', 'padaria', 'laticinio', 'galinheiro', 'curral', 'barraquinha']) {
       assert.equal(e.fazendaLayout[tipo].length, 1, `${tipo} colocado na grade`);
     }
     for (const p of R.retangulosFazenda(e)) {
@@ -921,6 +921,48 @@ test('migração fazenda4: save existente com bichos, fábricas, filas, itens e 
     }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('barraquinha na cena: padrão, móvel, não removível, e migração encaixa num lugar livre sem mexer nas outras peças', () => {
+  const { conectar } = montar({ teste: true });
+  const a = conectar('Ana');
+  const r = a.pedir('ver');
+  assert.equal(r.estado.fazendaLayout.barraquinha.length, 1);
+  const [bx, by] = r.estado.fazendaLayout.barraquinha[0];
+  const terreno = R.terrenoFazenda();
+  const [campo, celeiro] = terreno.fixos;
+
+  // mover barraquinha: aceita lugar livre, recusa fixos, topo, fora do terreno e índice inválido
+  assert.equal(a.pedir('mover', { mapa: 'fazenda', tipo: 'barraquinha', i: 0, x: campo.x, y: campo.y }).erro, 'Não cabe aí.');
+  assert.equal(a.pedir('mover', { mapa: 'fazenda', tipo: 'barraquinha', i: 0, x: celeiro.x, y: celeiro.y }).erro, 'Não cabe aí.');
+  assert.equal(a.pedir('mover', { mapa: 'fazenda', tipo: 'barraquinha', i: 0, x: 20, y: 0 }).erro, 'Não cabe aí.');
+  assert.equal(a.pedir('mover', { mapa: 'fazenda', tipo: 'barraquinha', i: 0, x: terreno.w, y: 20 }).erro, 'Não cabe aí.');
+  assert.ok(a.pedir('mover', { mapa: 'fazenda', tipo: 'barraquinha', i: 1, x: 10, y: 20 }).erro);
+  const mov = a.pedir('mover', { mapa: 'fazenda', tipo: 'barraquinha', i: 0, x: 10, y: 20 });
+  assert.ok(!mov.erro);
+  assert.deepEqual(mov.estado.fazendaLayout.barraquinha[0], [10, 20]);
+
+  // não pode ser vendida, removida nem construída em duplicata
+  assert.ok(a.pedir('venderMaquina', { id: 'barraquinha' }).erro);
+  assert.ok(a.pedir('removerDecoracao', { id: 'barraquinha' }).erro);
+  assert.ok(a.pedir('construir', { id: 'barraquinha' }).erro);
+
+  // amigo de teste (visita) também tem barraquinha no layout
+  const vis = a.pedir('visitar', { chave: 'demo-gg' });
+  assert.equal(vis.amigo.estado.fazendaLayout.barraquinha.length, 1);
+
+  // migração: fazenda que já tinha padaria em cima da posição preferida da barraquinha
+  // ganha a barraquinha num lugar livre sem mover a padaria do jogador
+  const e = R.novoEstado(0);
+  e.fabricas.padaria = { fila: [] };
+  e.fazendaLayout = { padaria: [[bx, by]] };
+  R.garantirFazendaLayout(e);
+  assert.deepEqual(e.fazendaLayout.padaria, [[bx, by]], 'mantém a posição escolhida pelo jogador');
+  assert.equal(e.fazendaLayout.barraquinha.length, 1, 'ganha a barraquinha');
+  assert.notDeepEqual(e.fazendaLayout.barraquinha[0], [bx, by], 'não sobrepõe a padaria');
+  for (const p of R.retangulosFazenda(e)) {
+    assert.ok(R.cabeFazenda(e, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }), `${p.tipo} em lugar válido`);
   }
 });
 
