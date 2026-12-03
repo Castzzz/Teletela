@@ -346,12 +346,12 @@
 #apostadores-aviao .apostador strong { color: var(--text-header); font-weight: 700; }
 #apostadores-aviao .apostador.meu { border-color: color-mix(in srgb, var(--ouro) 60%, var(--border-medium)); }
 #apostadores-aviao .apostador.sacou {
-  border-color: rgb(94 227 154 / 50%);
-  background: color-mix(in srgb, #2e995f 14%, var(--bg-tertiary));
+  border-color: color-mix(in srgb, var(--accent-green) 50%, var(--border-subtle));
+  background: color-mix(in srgb, var(--accent-green) 14%, var(--bg-tertiary));
 }
-#apostadores-aviao .apostador .ganho { color: #4cd987; font-weight: 800; }
+#apostadores-aviao .apostador .ganho { color: var(--accent-green); font-weight: 800; }
 #apostadores-aviao .apostador.perdeu { opacity: .68; }
-#apostadores-aviao .apostador.perdeu .estado-tag { color: #e8776e; font-weight: 650; }
+#apostadores-aviao .apostador.perdeu .estado-tag { color: var(--accent-red); font-weight: 650; }
 #apostadores-aviao .apostador.pronto .estado-tag { color: var(--ouro); font-weight: 700; }
 
 /* Grade unificada de controles + ação principal */
@@ -554,5 +554,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .aviao, .salao-aviao { animation: none !important; transition: none; }
-  #jogo-aviaozinho .aviao.foi { opacity: 0; }
+  #jogo-aviaozinho .aviao.foi { opacity: 0; transition: none; }
 }
