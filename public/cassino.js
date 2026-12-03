@@ -32,6 +32,22 @@ const img = src => `background-image:url(${src})`;
 const iconeItem = (k, esc = 1.5) => R.ehCultura(k) ? iconePlanta(k, esc)
   : `${img(k === 'racao' ? 'cassino-local/fazenda/feno-pequeno.png' : `cassino/${R.ITENS[k].icone}.png`)};background-size:contain;background-repeat:no-repeat;background-position:center`;
 const ICONE_FECHAR = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const ICONE_COIN = '<img class="loja-coin" src="fichas/roxa-1.png" alt="" draggable="false">';
+const ABAS_LOJA = {
+  cassino: [
+    { id: 'maquinas', nome: 'Máquinas' },
+    { id: 'predio', nome: 'Prédio' },
+    { id: 'equipe', nome: 'Equipe' },
+    { id: 'decoracao', nome: 'Decoração' },
+    { id: 'estrelas', nome: 'Estrelas' },
+  ],
+  roca: [
+    { id: 'construcoes', nome: 'Construções' },
+    { id: 'sementes', nome: 'Sementes' },
+    { id: 'bichos', nome: 'Bichos' },
+    { id: 'melhorias', nome: 'Melhorias' },
+  ],
+};
 
 export function configurarCassino({ socket, appState, showToast }) {
   const palco = document.querySelector('#mesa-21');
@@ -50,6 +66,8 @@ export function configurarCassino({ socket, appState, showToast }) {
   let visitando = null;         // { chave, nome, estado, ajudouHoje }
   let listaAmigos = null;
   let ultimaSemente = 'milho';
+  let lojaAberta = false;
+  const abaLoja = { cassino: 'maquinas', roca: 'construcoes' };
   const agora = () => Date.now() + diferenca;
   const ativo = () => !palco.hidden && aba === 'cassino';
   // Sons: os do pacote de cassino (fichas, pote) e notas feitas na hora pra fazenda.
@@ -200,152 +218,286 @@ export function configurarCassino({ socket, appState, showToast }) {
       : `Enche em ${fmtTempo((limite - e.cofre) / taxa * HORA)}.`;
   }
 
-  // ---------- Loja ----------
-  function item({ icone, nome, texto, preco, tipo, id, feito, rotulo, venda }) {
-    const pode = preco != null && saldo != null && saldo >= preco;
-    const botao = feito
-      ? `<button type="button" class="cassino-preco" disabled>${feito}</button>`
-      : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-tipo="${tipo}" data-id="${id}" aria-label="${rotulo || 'Comprar'} por ${fmt(preco)} coins" ${pode ? '' : 'aria-disabled="true"'}>${fmt(preco)}</button>`;
-    // venda: máquina que dá pra devolver (2 cliques: o primeiro só pede confirmação)
-    const vender = venda == null ? '' : `<button type="button" class="cassino-vender" data-vender-maq="${id}" data-valor="${venda}">Vender por ${fmt(venda)}</button>`;
-    return `<li class="cassino-item"><span class="cassino-icone" style="${icone}"></span><div><strong>${nome}</strong><span>${texto}</span>${vender}</div>${botao}</li>`;
+  // ---------- Loja (modal com abas e vitrines pixel art) ----------
+  const modoLoja = () => cena === 'roca' ? 'roca' : 'cassino';
+  const arteImg = (src, w, h, cls = '') => `<img class="loja-sprite${cls ? ' ' + cls : ''}" src="${src}" width="${w}" height="${h}" alt="" draggable="false">`;
+  const arteFolha = (url, col, lin, q, w, h, k) =>
+    `<span class="loja-sprite-folha" style="width:${q * k}px;height:${q * k}px;${folha(url, col, lin, q, w, h, k)}"></span>`;
+  const arteCorpo = n =>
+    `<span class="loja-sprite-folha" style="width:48px;height:72px;background-image:url(${corpo(n)});background-size:192px 288px;background-position:0 0;background-repeat:no-repeat"></span>`;
+  const artePlanta = (c, k = 4) => { const [lin, lado] = R.CULTURAS[c].folha; return arteFolha('cassino/plantas.png', lado * 6, lin, 16, 192, 160, k); };
+
+  const ESTRELA_ARTE = '<svg class="loja-estrela-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#f5c542" stroke="#8a5a00" stroke-width="1.2" d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
+  const ARTE_LEGADO = {
+    fama: ESTRELA_ARTE,
+    bar: arteImg('cassino-local/balcao.png', 144, 44),
+    canteiros: arteImg('cassino/terra.png', 64, 64),
+    cofre: arteImg('cassino-local/saco.png', 36, 90),
+    sementes: artePlanta('morango', 4),
+    celeiro: arteImg('cassino-local/fazenda/celeiro.png', 84, 96),
+  };
+  const ICONE_BICHO = { galinha: folha('cassino-local/fazenda/galinha.png', 1, 0, 16, 48, 64, 2.5), vaca: folha('cassino-local/fazenda/vaca.png', 1, 0, 24, 72, 96, 1.6) };
+  const ICONE_FABRICA = { moinho: img('cassino-local/fazenda/moinho.png'), padaria: img('cassino-local/fazenda/padaria.png'), laticinio: img('cassino-local/fazenda/laticinio.png') };
+  const ICONE_CONSTRUCAO = { ...ICONE_FABRICA, galinheiro: ICONE_BICHO.galinha, curral: ICONE_BICHO.vaca };
+  const ARTE_BICHO = {
+    galinha: arteFolha('cassino-local/fazenda/galinha.png', 1, 0, 16, 48, 64, 4),
+    vaca: arteFolha('cassino-local/fazenda/vaca.png', 1, 0, 24, 72, 96, 3),
+  };
+  const ARTE_FABRICA = {
+    moinho: arteImg('cassino-local/fazenda/moinho.png', 60, 96),
+    padaria: arteImg('cassino-local/fazenda/padaria.png', 78, 93),
+    laticinio: arteImg('cassino-local/fazenda/laticinio.png', 78, 75),
+  };
+  const ARTE_MAQ = {
+    caca: arteImg('cassino-local/slot.png', 64, 96),
+    roleta: arteImg('cassino-local/roleta.png', 160, 73),
+    vinte: arteImg('cassino-local/blackjack.png', 144, 75),
+    poker: arteImg('cassino-local/poker-duplo.png', 110, 83),
+  };
+  const ARTE_DECOR = {
+    banquinho: arteImg('cassino-local/banquinho.png', 48, 60),
+    cadeira: arteImg('cassino-local/cadeira.png', 39, 81),
+    grade: arteImg('cassino-local/grade.png', 128, 32),
+    luz: arteImg('cassino-local/luz.png', 42, 72),
+  };
+  const ARTE_CHAO = {
+    vermelho: '<span class="loja-amostra-chao" style="background:#5b1520 url(cassino-local/tapete.png) 0 0/32px 32px repeat"></span>',
+    azul: '<span class="loja-amostra-chao" style="background:#14224a url(cassino-local/tapete-azul.png) 0 0/32px 32px repeat"></span>',
+  };
+  const ARTE_PAREDE = {
+    preta: '<span class="loja-amostra-parede" style="--pbg:#222229 url(cassino-local/parede-preta.png) 0 0/128px 32px repeat-x"></span>',
+    vermelha: '<span class="loja-amostra-parede" style="--pbg:#7c1f2c url(cassino-local/parede-vermelha.png) 0 0/96px 32px repeat-x"></span>',
+    bege: '<span class="loja-amostra-parede" style="--pbg:#b5aa91 url(cassino-local/parede-bege.png) 0 0/128px 32px repeat-x"></span>',
+  };
+
+  function abrirLoja(abaInicial) {
+    if (visitando || cena === 'amigos') return;
+    if (editando) alternarEdicao(false);
+    if (editandoFaz) alternarEdicaoFaz(false);
+    $('.cassino-sementes').hidden = true;
+    fecharPainelFaz();
+    const modo = modoLoja();
+    if (abaInicial && ABAS_LOJA[modo].some(a => a.id === abaInicial)) abaLoja[modo] = abaInicial;
+    lojaAberta = true;
+    const modal = $('.cassino-loja-modal');
+    modal.hidden = false;
+    desenharLoja();
+    modal.querySelector('.cassino-loja-abas [aria-selected="true"]')?.focus();
   }
-  function melhoria(id, icone, texto, rotulo) {
+  function fecharLoja(retornarFoco = false) {
+    if (!lojaAberta) return;
+    lojaAberta = false;
+    const modal = $('.cassino-loja-modal');
+    if (modal) modal.hidden = true;
+    if (retornarFoco) $('.cassino-abrir-loja')?.focus();
+  }
+
+  function cartaoLoja({ arte, temaVitrine = 'cassino', selo = '', nome, texto, extra = '', preco, tipo, id, feito, semLugar = false, dica = '', rotulo, venda, btnHtml = null, amostra = false }) {
+    const pode = preco != null && saldo != null && saldo >= preco;
+    let botao = btnHtml;
+    if (!botao) {
+      if (feito) {
+        botao = `<button type="button" class="cassino-preco feito" disabled>${feito}</button>`;
+      } else if (semLugar) {
+        botao = `<button type="button" class="cassino-preco sem-lugar" data-tipo="${tipo}" data-id="${id}" disabled aria-label="${rotulo || 'Comprar'} por ${fmt(preco)} coins — amplie o salão">${ICONE_COIN}<span>${fmt(preco)}</span></button>`;
+      } else {
+        botao = `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-tipo="${tipo}" data-id="${id}" aria-label="${rotulo || 'Comprar'} por ${fmt(preco)} coins" ${pode ? '' : 'aria-disabled="true"'}>${ICONE_COIN}<span>${fmt(preco)}</span></button>`;
+      }
+    }
+    const vender = venda == null ? '' : `<button type="button" class="cassino-vender" data-vender-maq="${id}" data-valor="${venda}">Vender por ${fmt(venda)}</button>`;
+    const dicaHtml = semLugar ? `<span class="loja-dica-estado">Amplie o salão</span>` : dica ? `<span class="loja-dica-estado">${dica}</span>` : '';
+    const seloHtml = selo ? `<span class="loja-selo">${selo}</span>` : '';
+    return `<li class="loja-cartao${feito ? ' concluido' : ''}${semLugar ? ' sem-lugar' : ''}">`
+      + `<div class="loja-vitrine ${temaVitrine}${amostra ? ' amostra' : ''}">${arte}${seloHtml}</div>`
+      + `<div class="loja-info"><strong>${nome}</strong><p class="loja-efeito">${texto}</p>${extra}</div>`
+      + `<div class="loja-rodape">${dicaHtml}<div class="loja-acoes">${botao}${vender}</div></div>`
+      + `</li>`;
+  }
+  function melhoria(id, arte, texto, rotulo, temaVitrine = 'cassino') {
     const m = R.MELHORIAS[id], n = e.niveis[id], preco = R.custoMelhoria(e, id);
     const varios = m.valores.length > 2;
     const t = preco == null ? texto(m.valores[n]) : rotulo ? texto(m.valores[n + 1]) : `${texto(m.valores[n])} → ${m.valores[n + 1]}`;
-    return item({ icone, nome: m.nome + (varios ? ` <small>${n + 1}/${m.valores.length}</small>` : ''), texto: t, preco, tipo: 'melhoria', id,
-      feito: preco == null ? (varios ? 'Máximo' : 'Feito') : null, rotulo });
+    return cartaoLoja({
+      arte, temaVitrine, selo: varios ? `Nível ${n + 1}/${m.valores.length}` : (preco == null ? 'Aberto' : ''),
+      nome: m.nome, texto: t, preco, tipo: 'melhoria', id,
+      feito: preco == null ? (varios ? 'Máximo' : 'Feito') : null, rotulo,
+    });
   }
-  // Lojinha das estrelas: igual à loja, mas o preço é em estrelas.
-  const ESTRELA_SVG = img(`'data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#f5c542" stroke="#8a5a00" stroke-width="1.2" d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>')}'`);
-  const ICONE_LEGADO = {
-    fama: ESTRELA_SVG, bar: img('cassino-local/balcao.png'), canteiros: img('cassino/terra.png'), cofre: img('cassino-local/saco.png'),
-    sementes: iconePlanta('morango', 2.5), celeiro: img('cassino-local/fazenda/celeiro.png'),
-  };
   function itemLegado(id) {
     const l = R.LEGADO[id], n = R.legado(e, id), preco = R.custoLegado(e, id), varios = l.custo.length > 1;
     const texto = preco == null ? l.efeito(n) : n && varios ? `${l.efeito(n)} → ${l.efeito(n + 1)}` : l.efeito(n + 1);
     const pode = preco != null && e.estrelas >= preco;
-    const botao = preco == null
-      ? `<button type="button" class="cassino-preco" disabled>${varios ? 'Máximo' : 'Seu'}</button>`
+    const btnHtml = preco == null
+      ? `<button type="button" class="cassino-preco feito" disabled>${varios ? 'Máximo' : 'Seu'}</button>`
       : `<button type="button" class="cassino-preco estrela${pode ? ' pode' : ''}" data-legado="${id}" aria-label="Comprar por ${preco} estrela(s)" ${pode ? '' : 'aria-disabled="true"'}>★ ${preco}</button>`;
-    return `<li class="cassino-item"><span class="cassino-icone" style="${ICONE_LEGADO[id]}"></span><div><strong>${l.nome}${varios ? ` <small>${n}/${l.custo.length}</small>` : ''}</strong><span>${texto}</span></div>${botao}</li>`;
+    return cartaoLoja({
+      arte: ARTE_LEGADO[id], temaVitrine: 'estrelas',
+      selo: varios ? `${n}/${l.custo.length}` : (preco == null ? 'Seu' : ''),
+      nome: l.nome, texto, feito: preco == null ? 'Seu' : null, btnHtml,
+    });
   }
-  const ICONE_BICHO = { galinha: folha('cassino-local/fazenda/galinha.png', 1, 0, 16, 48, 64, 2.5), vaca: folha('cassino-local/fazenda/vaca.png', 1, 0, 24, 72, 96, 1.6) };
-  const ICONE_FABRICA = { moinho: img('cassino-local/fazenda/moinho.png'), padaria: img('cassino-local/fazenda/padaria.png'), laticinio: img('cassino-local/fazenda/laticinio.png') };
-  const ICONE_CONSTRUCAO = { ...ICONE_FABRICA, galinheiro: ICONE_BICHO.galinha, curral: ICONE_BICHO.vaca };
-  const ICONE_MAQ = { caca: img('cassino-local/slot.png'), roleta: img('cassino-local/roleta.png'), vinte: img('cassino-local/blackjack.png'), poker: img('cassino-local/poker-duplo.png') };
-  const ICONE_CHAO = {
-    vermelho: 'background:url(cassino-local/tapete.png) 0 0/32px 32px repeat',
-    azul:     'background:url(cassino-local/tapete-azul.png) 0 0/32px 32px repeat',
-  };
-  const ICONE_PAREDE = {
-    preta:    'background:#222229 url(cassino-local/parede-preta.png) center/64px 16px repeat-x',
-    vermelha: 'background:#7c1f2c url(cassino-local/parede-vermelha.png) center/48px 16px repeat-x',
-    bege:     'background:#b5aa91 url(cassino-local/parede-bege.png) center/64px 16px repeat-x',
-  };
-  const ICONE_DECOR = {
-    banquinho: img('cassino-local/banquinho.png'),
-    cadeira:   img('cassino-local/cadeira.png'),
-    grade:     img('cassino-local/grade.png'),
-    luz:       img('cassino-local/luz.png'),
-  };
-  function itemEstilo(categoria, id, icone, nome, custo, tem, ativoEstilo) {
+  function itemEstilo(categoria, id, arte, nome, custo, tem, ativoEstilo) {
     const pode = saldo != null && saldo >= custo;
-    const botao = ativoEstilo
-      ? '<button type="button" class="cassino-preco" disabled>Em uso</button>'
+    const btnHtml = ativoEstilo
+      ? '<button type="button" class="cassino-preco feito" disabled>Em uso</button>'
       : tem
         ? `<button type="button" class="cassino-preco pode" data-decor-cat="${categoria}" data-decor-id="${id}">Usar</button>`
-        : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-decor-cat="${categoria}" data-decor-id="${id}" aria-label="Comprar ${nome} por ${fmt(custo)} coins" ${pode ? '' : 'aria-disabled="true"'}>${fmt(custo)}</button>`;
-    return `<li class="cassino-item"><span class="cassino-icone" style="${icone}"></span><div><strong>${nome}</strong><span>${ativoEstilo ? 'Equipado no salão' : tem ? 'Liberado nesta temporada' : 'Só visual · zera na temporada'}</span></div>${botao}</li>`;
+        : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-decor-cat="${categoria}" data-decor-id="${id}" aria-label="Comprar ${nome} por ${fmt(custo)} coins" ${pode ? '' : 'aria-disabled="true"'}>${ICONE_COIN}<span>${fmt(custo)}</span></button>`;
+    return cartaoLoja({
+      arte, temaVitrine: 'cassino', amostra: true,
+      selo: ativoEstilo ? 'Em uso' : tem ? 'Liberado' : '',
+      nome, texto: ativoEstilo ? 'Equipado no salão' : tem ? 'Liberado nesta temporada' : 'Só visual · zera na temporada',
+      feito: ativoEstilo ? 'Em uso' : null, btnHtml,
+    });
   }
   // Fama: estrelas, bônus e quanto falta pro próximo nível (em coins apostados ou mãos).
   const fmtCurto = v => v >= 1e6 ? `${String(+(v / 1e6).toFixed(1)).replace('.', ',')} mi` : v >= 1e4 ? `${fmt(v / 1e3)} mil` : fmt(v);
   function textoFama(id) {
     const f = R.FAMA[id], n = R.nivelFama(e, id), feito = e.fama?.[id] || 0;
     const dica = `Fama: ${f.maos ? 'jogue poker valendo coins' : `aposte ${f.jogo}`} pra subir de nível. Cada nível dá +${R.FAMA_BONUS * 100}% nesta máquina. Zera na temporada.`;
-    const falta = n >= f.metas.length ? ' · máximo'
-      : f.maos ? ` · ${fmt(feito)}/${fmt(f.metas[n])} mãos` : ` · ${fmtCurto(feito)}/${fmtCurto(f.metas[n])} ${f.jogo}`;
-    return `<br><span class="cassino-fama" title="${dica}" aria-label="${dica}">${'★'.repeat(n)}<i>${'★'.repeat(f.metas.length - n)}</i></span>${n ? ` +${n * R.FAMA_BONUS * 100}%` : ''}${falta}`;
+    const falta = n >= f.metas.length ? 'máximo'
+      : f.maos ? `${fmt(feito)}/${fmt(f.metas[n])} mãos` : `${fmtCurto(feito)}/${fmtCurto(f.metas[n])} ${f.jogo}`;
+    return `<div class="loja-fama" title="${dica}" aria-label="${dica}"><span class="cassino-fama">${'★'.repeat(n)}<i>${'★'.repeat(f.metas.length - n)}</i></span><span class="loja-fama-meta">${n ? `+${n * R.FAMA_BONUS * 100}% · ` : ''}${falta}</span></div>`;
   }
+
   function desenharLoja() {
-    // A loja segue a aba: cassino (com a equipe, que trabalha lá) ou fazenda.
-    const fazenda = cena === 'roca';
+    if (!e) return;
+    const modo = modoLoja(), fazenda = modo === 'roca';
+    const abaAtiva = abaLoja[modo];
+    const modal = $('.cassino-loja-modal');
+    modal.dataset.lojaModo = modo;
     $('.cassino-loja-titulo').textContent = fazenda ? 'Loja da fazenda' : 'Loja do cassino';
-    let h = '';
+    $('.cassino-loja-sub').textContent = fazenda
+      ? 'Construções, sementes, bichos e melhorias da roça'
+      : 'Máquinas, prédio, equipe, visual e bônus de estrelas';
+    por($('.cassino-loja-saldo'),
+      `<span class="loja-saldo-pilula">${ICONE_COIN}<b>${saldo != null ? fmt(saldo) : '—'}</b></span>`
+      + `<span class="loja-saldo-pilula estrela" title="Estrelas ganhas ao fim das temporadas">★ <b>${e.estrelas}</b></span>`);
+    por($('.cassino-loja-abas'), ABAS_LOJA[modo].map(a =>
+      `<button type="button" role="tab" data-loja-aba="${a.id}" aria-selected="${String(a.id === abaAtiva)}">${a.nome}</button>`).join(''));
+
+    const faixaEl = $('.cassino-loja-faixa');
+    let faixa = '', h = '';
     if (!fazenda) {
-      const cheio = R.usados(e) >= R.lugares(e);
-      h += `<li class="cassino-secao">Máquinas · ${R.usados(e)} de ${R.lugares(e)} lugares</li>`;
-      for (const [id, m] of Object.entries(R.MAQUINAS)) {
-        const n = e.maquinas[id];
-        h += item({ icone: ICONE_MAQ[id], nome: `${m.nome} <small>${n}/${m.max}</small>`, texto: `+${m.taxa} coins/h${m.mesa && e.funcionarios.ll ? ' (+20% com o crupiê)' : ''}${textoFama(id)}`,
-          preco: R.custoMaquina(e, id), tipo: 'maquina', id, feito: n >= m.max ? 'Máximo' : cheio ? 'Sem lugar' : null, venda: R.valorVendaMaquina(e, id) });
+      if (abaAtiva === 'maquinas') {
+        const usados = R.usados(e), lugares = R.lugares(e), cheio = usados >= lugares;
+        const podeAmpliar = R.custoMelhoria(e, 'salao') != null;
+        faixa = `<div class="loja-faixa-info"><span>Salão: <b>${usados} de ${lugares}</b> lugares ocupados</span>`
+          + `<span class="loja-barra-mini"><i style="width:${Math.min(100, usados / lugares * 100)}%"></i></span></div>`
+          + (cheio && podeAmpliar ? '<button type="button" class="cassino-botao pequeno ouro" data-loja-aba="predio">Ampliar salão</button>' : '');
+        for (const [id, m] of Object.entries(R.MAQUINAS)) {
+          const n = e.maquinas[id];
+          h += cartaoLoja({
+            arte: ARTE_MAQ[id], temaVitrine: 'cassino', selo: `${n}/${m.max}`,
+            nome: m.nome,
+            texto: `+${m.taxa} coins/h${m.mesa && e.funcionarios.ll ? ' (+20% com o crupiê)' : ''}`,
+            extra: textoFama(id),
+            preco: R.custoMaquina(e, id), tipo: 'maquina', id,
+            feito: n >= m.max ? 'Máximo' : null,
+            semLugar: n < m.max && cheio,
+            venda: R.valorVendaMaquina(e, id),
+          });
+        }
+      } else if (abaAtiva === 'predio') {
+        h += melhoria('salao', arteImg('cassino-local/mesinha.png', 54, 75), v => `${v} lugares`);
+        h += melhoria('cofre', arteImg('cassino-local/saco.png', 36, 90), v => `Guarda ${v} h de produção`);
+        h += melhoria('bar', arteImg('cassino-local/balcao.png', 144, 44), () => `Vende o que a fazenda colhe e dá +${Math.round((e.funcionarios.neves ? R.BONUS_BARMAN : R.BONUS_BAR) * 100)}% por produto`, 'Abrir');
+      } else if (abaAtiva === 'equipe') {
+        for (const [id, f] of Object.entries(R.FUNCIONARIOS)) {
+          h += cartaoLoja({
+            arte: arteCorpo(f.corpo), temaVitrine: 'cassino',
+            selo: e.funcionarios[id] ? 'Na equipe' : '',
+            nome: f.cargo, texto: f.efeito,
+            preco: f.custo, tipo: 'func', id,
+            feito: e.funcionarios[id] ? 'Contratado' : null, rotulo: 'Contratar',
+          });
+        }
+      } else if (abaAtiva === 'decoracao') {
+        const dec = e.decoracao || R.novaDecoracao();
+        faixa = '<span>Só visual (sem bônus) e zera junto na temporada. Peças soltas podem ser movidas em Editar salão.</span>';
+        h += '<li class="loja-grupo">Chão</li>';
+        for (const [id, c] of Object.entries(R.CHAOS)) {
+          h += itemEstilo('chao', id, ARTE_CHAO[id], c.nome, c.custo, Boolean(dec.chaos?.[id]), dec.chao === id);
+        }
+        h += '<li class="loja-grupo">Paredes</li>';
+        for (const [id, p] of Object.entries(R.PAREDES)) {
+          h += itemEstilo('parede', id, ARTE_PAREDE[id], p.nome, p.custo, Boolean(dec.paredes?.[id]), dec.parede === id);
+        }
+        h += '<li class="loja-grupo">Peças soltas</li>';
+        for (const [id, p] of Object.entries(R.DECOR_PECAS)) {
+          const n = dec.pecas?.[id] || 0;
+          const pode = saldo != null && saldo >= p.custo;
+          const btnHtml = n >= p.max
+            ? '<button type="button" class="cassino-preco feito" disabled>Máximo</button>'
+            : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-decor-cat="peca" data-decor-id="${id}" aria-label="Comprar ${p.nome} por ${fmt(p.custo)} coins" ${pode ? '' : 'aria-disabled="true"'}>${ICONE_COIN}<span>${fmt(p.custo)}</span></button>`;
+          const remover = n > 0 ? `<button type="button" class="cassino-vender" data-remover-decor="${id}">Remover (+${fmt(R.valorRemoverDecoracao(id))})</button>` : '';
+          h += cartaoLoja({
+            arte: ARTE_DECOR[id], temaVitrine: 'cassino', selo: `${n}/${p.max}`,
+            nome: p.nome, texto: 'Peça solta pro salão',
+            feito: n >= p.max ? 'Máximo' : null,
+            btnHtml: btnHtml + remover,
+          });
+        }
+      } else if (abaAtiva === 'estrelas') {
+        const falta = R.faltamProMaximo(e);
+        faixa = `<span>Fica pra sempre, mesmo após o reset. Fim da temporada: <b>★ ${R.ESTRELAS_MAXIMO}</b> no máximo, senão ★ ${R.ESTRELAS_BASE}. ${falta ? `Faltam ${falta} compra(s) pro máximo.` : 'Tudo no máximo!'}</span>`;
+        for (const id of Object.keys(R.LEGADO)) h += itemLegado(id);
       }
-      h += '<li class="cassino-secao">Prédio</li>';
-      h += melhoria('salao', img('cassino-local/mesinha.png'), v => `${v} lugares`);
-      h += melhoria('cofre', img('cassino-local/saco.png'), v => `Guarda ${v} h de produção`);
-      h += melhoria('bar', img('cassino-local/balcao.png'), () => `Vende o que a fazenda colhe e dá +${Math.round((e.funcionarios.neves ? R.BONUS_BARMAN : R.BONUS_BAR) * 100)}% por produto`, 'Abrir');
-      h += '<li class="cassino-secao">Equipe</li>';
-      for (const [id, f] of Object.entries(R.FUNCIONARIOS)) {
-        h += item({ icone: iconeCorpo(f.corpo), nome: f.cargo, texto: f.efeito,
-          preco: f.custo, tipo: 'func', id, feito: e.funcionarios[id] ? 'Contratado' : null, rotulo: 'Contratar' });
-      }
-      const dec = e.decoracao || R.novaDecoracao();
-      h += '<li class="cassino-secao">Decoração do salão</li>';
-      h += '<li class="cassino-dica">Só visual (sem bônus) e zera junto na temporada. Peças soltas podem ser movidas em Editar salão.</li>';
-      for (const [id, c] of Object.entries(R.CHAOS)) {
-        h += itemEstilo('chao', id, ICONE_CHAO[id], c.nome, c.custo, Boolean(dec.chaos?.[id]), dec.chao === id);
-      }
-      for (const [id, p] of Object.entries(R.PAREDES)) {
-        h += itemEstilo('parede', id, ICONE_PAREDE[id], p.nome, p.custo, Boolean(dec.paredes?.[id]), dec.parede === id);
-      }
-      for (const [id, p] of Object.entries(R.DECOR_PECAS)) {
-        const n = dec.pecas?.[id] || 0;
-        const pode = saldo != null && saldo >= p.custo;
-        const botao = n >= p.max
-          ? '<button type="button" class="cassino-preco" disabled>Máximo</button>'
-          : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-decor-cat="peca" data-decor-id="${id}" aria-label="Comprar ${p.nome} por ${fmt(p.custo)} coins" ${pode ? '' : 'aria-disabled="true"'}>${fmt(p.custo)}</button>`;
-        const remover = n > 0 ? `<button type="button" class="cassino-vender" data-remover-decor="${id}">Remover (+${fmt(R.valorRemoverDecoracao(id))})</button>` : '';
-        h += `<li class="cassino-item"><span class="cassino-icone" style="${ICONE_DECOR[id]}"></span><div><strong>${p.nome} <small>${n}/${p.max}</small></strong><span>Peça solta pro salão</span>${remover}</div>${botao}</li>`;
-      }
-      h += `<li class="cassino-secao">Lojinha das estrelas · ★ ${e.estrelas}</li>`;
-      const falta = R.faltamProMaximo(e);
-      h += `<li class="cassino-dica">Fica pra sempre, até depois do reset. No fim da temporada: ★ ${R.ESTRELAS_MAXIMO} com tudo no máximo, senão ★ ${R.ESTRELAS_BASE}. ${falta ? `Faltam ${falta} compra(s) pro máximo.` : 'Tudo no máximo!'}</li>`;
-      for (const id of Object.keys(R.LEGADO)) h += itemLegado(id);
     } else {
-      h += '<li class="cassino-secao">Sementes</li>';
-      for (const [id, c] of Object.entries(R.CULTURAS)) {
-        if (!c.desbloqueio) continue;
-        h += item({ icone: iconePlanta(id, 2.5), nome: c.nome, texto: `${fmtTempo(c.tempo)} · ${c.porcoes} porções · ${c.produto} a ${String(c.preco).replace('.', ',')} no bar`,
-          preco: c.desbloqueio, tipo: 'cultura', id, feito: e.culturas[id] ? 'Liberada' : null, rotulo: 'Liberar' });
+      if (abaAtiva === 'construcoes') {
+        faixa = '<span>Cada construção entra na fazenda e pode ser movida em Editar fazenda. Clique nela pra produzir.</span>';
+        for (const id of ['moinho', 'padaria', 'laticinio']) {
+          const f = R.FABRICAS[id];
+          const faz = Object.entries(R.RECEITAS).filter(([, r]) => r.fabrica === id).map(([k]) => R.ITENS[k].nome).join(', ');
+          h += cartaoLoja({
+            arte: ARTE_FABRICA[id], temaVitrine: 'fazenda',
+            selo: e.fabricas[id] ? 'Construída' : '',
+            nome: f.nome, texto: `Produz ${faz}`,
+            preco: f.custo, tipo: 'fabrica', id,
+            feito: e.fabricas[id] ? 'Construída' : null, rotulo: 'Construir',
+          });
+        }
+      } else if (abaAtiva === 'sementes') {
+        faixa = '<span>Libere novas culturas pra plantar nos canteiros e vender por mais no bar e nas encomendas.</span>';
+        for (const [id, c] of Object.entries(R.CULTURAS)) {
+          if (!c.desbloqueio) continue;
+          h += cartaoLoja({
+            arte: artePlanta(id, 4), temaVitrine: 'fazenda',
+            selo: e.culturas[id] ? 'Liberada' : '',
+            nome: c.nome,
+            texto: `${fmtTempo(c.tempo)} · ${c.porcoes} porções · ${c.produto} a ${String(c.preco).replace('.', ',')} no bar`,
+            preco: c.desbloqueio, tipo: 'cultura', id,
+            feito: e.culturas[id] ? 'Liberada' : null, rotulo: 'Liberar',
+          });
+        }
+      } else if (abaAtiva === 'bichos') {
+        faixa = '<span>O 1º bicho já constrói o cercado na fazenda. Dê ração feita no moinho pra recolher ovos e leite.</span>';
+        for (const [id, nomeCercado] of [['galinha', 'Galinheiro'], ['vaca', 'Curral']]) {
+          const b = R.BICHOS[id], n = e.bichos[id].length;
+          const semMoinho = id === 'vaca' && !e.fabricas.moinho;
+          const nome = n === 0 ? nomeCercado : b.nome;
+          const extraTxt = n === 0 ? `Vem com a 1ª ${b.nome.toLowerCase()} · ` : '';
+          h += cartaoLoja({
+            arte: ARTE_BICHO[id], temaVitrine: 'fazenda',
+            selo: `${n}/${b.max}`,
+            nome,
+            texto: `${extraTxt}Come ${b.come} de ração e dá ${R.ITENS[b.da].nome.toLowerCase()} em ${fmtTempo(b.tempo)}`,
+            dica: semMoinho ? 'Precisa construir o moinho' : '',
+            preco: R.custoBicho(e, id), tipo: 'bicho', id,
+            feito: n >= b.max ? 'Máximo' : null,
+            rotulo: n === 0 ? 'Construir' : 'Comprar',
+          });
+        }
+      } else if (abaAtiva === 'melhorias') {
+        h += melhoria('fazendeiro', arteFolha('cassino-local/fazenda/fazendeiro-andar.png', 1, 0, 32, 96, 128, 3), v => `Colhe e replanta até ${v} h depois que você sai`, null, 'fazenda');
+        h += melhoria('canteiros', arteImg('cassino/terra.png', 64, 64), v => `${v} canteiros`, null, 'fazenda');
+        h += melhoria('adubo', arteImg('cassino-local/fazenda/caixote.png', 64, 64), v => `Plantas ${v}% mais rápidas`, null, 'fazenda');
+        h += melhoria('celeiro', arteImg('cassino-local/fazenda/celeiro.png', 84, 96), v => `Guarda ${v} porções`, null, 'fazenda');
+        h += melhoria('despensa', arteImg('cassino/cheese_gouda.png', 64, 64), v => `Guarda ${v} itens (ovo, leite, ração e o que as fábricas fazem)`, null, 'fazenda');
       }
-      h += '<li class="cassino-secao">Construções e bichos</li>';
-      const itemFab = id => {
-        const f = R.FABRICAS[id];
-        const faz = Object.entries(R.RECEITAS).filter(([, r]) => r.fabrica === id).map(([k]) => R.ITENS[k].nome).join(', ');
-        return item({ icone: ICONE_FABRICA[id], nome: f.nome, texto: `Faz ${faz}`, preco: f.custo, tipo: 'fabrica', id, feito: e.fabricas[id] ? 'Construída' : null, rotulo: 'Construir' });
-      };
-      const itemBicho = (id, nomeCercado) => {
-        const b = R.BICHOS[id], n = e.bichos[id].length;
-        const nome = n === 0 ? nomeCercado : `${b.nome} <small>${n}/${b.max}</small>`;
-        const extra = n === 0 ? `Vem com a 1ª ${b.nome.toLowerCase()} · ` : '';
-        const precisa = id === 'vaca' && !e.fabricas.moinho ? ' · precisa do moinho' : '';
-        return item({ icone: ICONE_BICHO[id], nome, texto: `${extra}Come ${b.come} de ração e dá ${R.ITENS[b.da].nome.toLowerCase()} em ${fmtTempo(b.tempo)}${precisa}`,
-          preco: R.custoBicho(e, id), tipo: 'bicho', id, feito: n >= b.max ? 'Máximo' : null, rotulo: n === 0 ? 'Construir' : 'Comprar' });
-      };
-      h += itemFab('moinho');
-      h += itemBicho('galinha', 'Galinheiro');
-      h += itemFab('padaria');
-      h += itemBicho('vaca', 'Curral');
-      h += itemFab('laticinio');
-      h += '<li class="cassino-secao">Fazenda</li>';
-      h += melhoria('fazendeiro', folha('cassino-local/fazenda/fazendeiro-andar.png', 1, 0, 32, 96, 128, 1.25), v => `Colhe e replanta até ${v} h depois que você sai`);
-      h += melhoria('canteiros', img('cassino/terra.png'), v => `${v} canteiros`);
-      h += melhoria('adubo', img('cassino-local/fazenda/caixote.png'), v => `Plantas ${v}% mais rápidas`);
-      h += melhoria('celeiro', img('cassino-local/fazenda/celeiro.png'), v => `Guarda ${v} porções`);
-      h += melhoria('despensa', iconeItem('queijo'), v => `Guarda ${v} itens (ovo, leite, ração e o que as fábricas fazem)`);
     }
+    faixaEl.hidden = !faixa;
+    if (faixa) por(faixaEl, faixa);
     por($('.cassino-loja-lista'), h);
   }
 
@@ -783,7 +935,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     desenharCeleiro(x);
     desenharEncomendas(x, t);
     desenharBaloesFazenda(x, t); desenharPainelFaz(x, t);
-    desenharBalcao(x, t); desenharProducao(x, t); desenharDespensa(x); desenharBarraca(x);
+    desenharBalcao(x, t); desenharDespensa(x); desenharBarraca(x);
   }
 
   // ---------- Editar a fazenda (mesmo esquema do salão: arrastar ou foco + setas) ----------
@@ -850,10 +1002,12 @@ export function configurarCassino({ socket, appState, showToast }) {
   // Celeiro na coluna da direita, enquanto a aba Fazenda está aberta.
   function desenharCeleiro(x) {
     const cap = R.capacidadeCeleiro(x), total = R.totalEstoque(x);
+    const resumo = x.niveis.bar
+      ? `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Bar vende ${R.consumoBar(x).toFixed(1).replace('.', ',')}/h (${fmt(R.rendaBar(x))} coins/h).`
+      : `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Sem bar, venda nas encomendas ou na feira.`;
     let h = `<div class="cassino-cartao-topo"><h3>Celeiro</h3><span>${fmt(total)} de ${fmt(cap)} porções</span></div>`
       + `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div>`
-      + `<p>O fazendeiro colhe e replanta sozinho até ${R.nivel(x, 'fazendeiro')} h depois que você sai.</p>`
-      + `<p>${x.niveis.bar ? `O bar vende ${R.consumoBar(x).toFixed(1).replace('.', ',')} porções/h de cada produto (${fmt(R.rendaBar(x))} coins/h).` : 'Sem bar, a colheita vai pras encomendas ou pra feira.'}</p><ul>`;
+      + `<p>${resumo}</p><ul>`;
     for (const [c, cu] of Object.entries(R.CULTURAS)) {
       if (!x.culturas[c]) continue;
       const q = x.estoque[c] || 0, valor = Math.floor(Math.floor(q) * R.precoVenda(c) + (x.troco || 0) + 1e-6);
@@ -1049,52 +1203,33 @@ export function configurarCassino({ socket, appState, showToast }) {
     por($('.cassino-balcao'), h + '</ul>');
   }
 
-  // Fábricas: fila de até R.FILA receitas, uma de cada vez; o pronto espera ser recolhido.
-  function desenharProducao(x, t) {
-    const el = $('.cassino-producao');
-    const temAlguma = !visitando && x.fabricas && Object.keys(x.fabricas).length > 0;
-    el.hidden = cena !== 'roca' || !temAlguma;
-    if (!temAlguma) return;
-    let h = `<div class="cassino-cartao-topo"><h3>Produção</h3><span>fila de ${R.FILA} por fábrica</span></div>`;
-    for (const [id, f] of Object.entries(R.FABRICAS)) {
-      const fab = x.fabricas[id];
-      if (!fab) continue;
-      const prontos = R.prontosFabrica(fab, t).reduce((n, p) => n + R.RECEITAS[p.receita].faz, 0);
-      const rodando = fab.fila.find(p => p.fim > t);
-      let fila = fab.fila.map(p => {
-        const r = R.RECEITAS[p.receita], feito = p.fim <= t;
-        const prog = p === rodando ? Math.min(1, Math.max(0, 1 - (p.fim - t) / r.tempo)) : feito ? 1 : 0;
-        return `<span class="slot${feito ? ' pronto' : ''}" title="${R.ITENS[p.receita].nome}: ${feito ? 'pronto' : fmtTempo(p.fim - t)}"><span class="mini" style="${iconeItem(p.receita)}"></span><i style="--p:${prog}"></i></span>`;
-      }).join('');
-      for (let j = fab.fila.length; j < R.FILA; j++) fila += '<span class="slot vazio"></span>';
-      const receitas = Object.entries(R.RECEITAS).filter(([, r]) => r.fabrica === id).map(([k, r]) => {
-        const pode = Object.entries(r.pede).every(([c, q]) => R.quanto(x, c) >= q - 1e-9) && fab.fila.length < R.FILA;
-        const pede = Object.entries(r.pede).map(([c, q]) => `<span class="ing${R.quanto(x, c) >= q - 1e-9 ? '' : ' falta'}"><span class="mini" style="${iconeItem(c, 1)}"></span>${q}</span>`).join('');
-        return `<button type="button" class="receita" data-produzir="${k}" ${pode ? '' : 'disabled'} aria-label="Fazer ${R.ITENS[k].nome} com ${listaItens(r.pede)}, ${fmtTempo(r.tempo)}">`
-          + `<span class="mini" style="${iconeItem(k)}"></span><b>${R.ITENS[k].nome}${r.faz > 1 ? ` ×${r.faz}` : ''}</b><small>${pede} · ${fmtTempo(r.tempo)}</small></button>`;
-      }).join('');
-      h += `<section class="fabrica"><div class="fabrica-topo"><span class="mini" style="${ICONE_FABRICA[id]}"></span><strong>${f.nome}</strong><span class="fila">${fila}</span>`
-        + (prontos ? `<button type="button" class="cassino-botao pequeno verde" data-recolher-fabrica="${id}">Recolher ${prontos}</button>` : '') + `</div><div class="receitas">${receitas}</div></section>`;
-    }
-    por($('.cassino-producao'), h);
-  }
-
+  // Despensa compacta na coluna da direita (as fábricas ficam no painel de cada construção).
+  // Mantém a venda na feira dos itens (data-vender-item) dentro do resumo expansível.
   function desenharDespensa(x) {
     if (visitando || !x.despensa) return;
+    const el = $('.cassino-despensa');
     const cap = R.capacidadeDespensa(x), total = R.totalDespensa(x);
-    let h = `<div class="cassino-cartao-topo"><h3>Despensa</h3><span>${fmt(total)} de ${fmt(cap)} itens</span></div>`
-      + `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div><ul>`;
-    let algum = false;
+    let chips = '', lista = '', algum = false;
     for (const [k, it] of Object.entries(R.ITENS)) {
       const q = Math.floor(x.despensa[k] || 0);
       if (!q) continue;
       algum = true;
+      chips += `<span class="despensa-chip" title="${it.nome}: ${fmt(q)}"><span class="mini" style="${iconeItem(k, 1.1)}"></span><b>${fmt(q)}</b></span>`;
       const valor = Math.floor(q * it.valor * R.VENDA_DIRETA + (x.troco || 0) + 1e-6);
-      h += `<li><span class="mini" style="${iconeItem(k)}"></span><span>${it.nome}</span><b>${fmt(q)}</b><button type="button" class="cassino-botao pequeno" data-vender-item="${k}" aria-label="Vender ${q} ${it.nome} na feira por ${fmt(valor)}">Vender ${fmt(valor)}</button></li>`;
+      lista += `<li><span class="mini" style="${iconeItem(k)}"></span><span>${it.nome}</span><b>${fmt(q)}</b><button type="button" class="cassino-botao pequeno" data-vender-item="${k}" aria-label="Vender ${q} ${it.nome} na feira por ${fmt(valor)}">Vender ${fmt(valor)}</button></li>`;
     }
-    if (!algum) h += '<li class="vazio">Vazia. Dê ração às galinhas e recolha os ovos.</li>';
-    if (total >= cap) h = h.replace('<ul>', '<p class="cassino-aviso">Despensa cheia: o que fica pronto espera no bicho ou na fábrica.</p><ul>');
-    por($('.cassino-despensa'), h + '</ul>');
+    if (!algum) lista = '<li class="vazio">Vazia. Clique no moinho ou cercado na fazenda pra produzir.</li>';
+    const aviso = total >= cap ? '<p class="cassino-aviso">Despensa cheia: o que fica pronto espera no bicho ou na fábrica.</p>' : '';
+    const sumario = `<span class="despensa-titulo"><b>Despensa</b><small>${fmt(total)}/${fmt(cap)}</small></span>`
+      + (chips ? `<span class="despensa-chips">${chips}</span>` : '<span class="despensa-vazio-tag">vazia</span>');
+    const corpo = `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div>${aviso}<ul>${lista}</ul>`;
+    let det = el.querySelector('.cassino-despensa-det');
+    if (!det) {
+      el.innerHTML = `<details class="cassino-despensa-det"><summary></summary><div class="despensa-corpo"></div></details>`;
+      det = el.querySelector('.cassino-despensa-det');
+    }
+    por(det.querySelector('summary'), sumario);
+    por(det.querySelector('.despensa-corpo'), corpo);
   }
 
   // Barraquinha: a sua (pôr e tirar) ou a do amigo que você está visitando (comprar).
@@ -1324,6 +1459,7 @@ export function configurarCassino({ socket, appState, showToast }) {
   async function visitar(chave) {
     const r = await pedir('visitar', { chave });
     if (r.erro) return showToast(r.erro, 'error');
+    fecharLoja();
     visitando = r.amigo;
     $('.cassino-visitando').hidden = false;
     $('.cassino-visitando span').textContent = `Você está no cassino de ${visitando.nome}`;
@@ -1376,12 +1512,13 @@ export function configurarCassino({ socket, appState, showToast }) {
     if (editando) { editando = false; $('.cassino-dica-edicao').hidden = true; }
     if (editandoFaz) { editandoFaz = false; $('.cassino-dica-edicao-faz').hidden = true; }
     fecharPainelFaz();
+    if (nova === 'amigos' || visitando) fecharLoja();
+    $('.cassino-abrir-loja').hidden = nova === 'amigos' || Boolean(visitando);
     $('.cassino-editar').hidden = nova !== 'cassino' || Boolean(visitando);
     $('.cassino-acoes-fazenda').hidden = nova !== 'roca' || Boolean(visitando);
     $('.cassino-celeiro').hidden = nova !== 'roca';
     $('.cassino-encomendas').hidden = nova !== 'roca' || Boolean(visitando);
     for (const c of ['balcao', 'despensa']) $(`.cassino-${c}`).hidden = nova !== 'roca' || Boolean(visitando);
-    $('.cassino-producao').hidden = nova !== 'roca' || Boolean(visitando) || !Object.keys(vendo()?.fabricas || {}).length;
     $('.cassino-barraca').hidden = nova !== 'roca';
     raiz.querySelectorAll('[data-cena-aba]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.cenaAba === nova)));
     raiz.querySelectorAll('.cassino-cena').forEach(c => { c.hidden = c.dataset.cena !== nova; });
@@ -1391,6 +1528,7 @@ export function configurarCassino({ socket, appState, showToast }) {
 
   // ---------- Cliques ----------
   raiz.addEventListener('click', async ev => {
+    if (ev.target === $('.cassino-loja-modal')) return fecharLoja(true);
     const b = ev.target.closest('button');
     const pop = $('.cassino-sementes');
     const painelFaz = $('.cassino-painel-faz');
@@ -1403,6 +1541,17 @@ export function configurarCassino({ socket, appState, showToast }) {
     }
     if (!b) return;
     const d = b.dataset;
+    if (d.abrirLoja != null) return abrirLoja();
+    if (d.fecharLoja != null) return fecharLoja(true);
+    if (d.lojaAba) {
+      const modo = modoLoja();
+      if (ABAS_LOJA[modo].some(a => a.id === d.lojaAba)) {
+        abaLoja[modo] = d.lojaAba;
+        desenharLoja();
+        $('.cassino-loja-corpo')?.scrollTo({ top: 0 });
+      }
+      return;
+    }
     if (d.abrirConstrucao) return abrirPainelFaz(d.abrirConstrucao, raiz.querySelector(`.faz-obj[data-faz-tipo="${d.abrirConstrucao}"]`) || b);
     if (d.fecharPainelFaz != null) return fecharPainelFaz();
     if (b.classList.contains('cassino-editar-faz')) return alternarEdicaoFaz();
@@ -1548,7 +1697,24 @@ export function configurarCassino({ socket, appState, showToast }) {
       if (r) { sairDaVisita(); showToast(`Temporada encerrada: ${fmt(r.ganho)} coins ganhos, ${r.novas} estrela(s) nova(s).`, 'success', 6000); }
     }
   });
-  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { $('.cassino-sementes').hidden = true; fecharPainelFaz(); } });
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') {
+      if (lojaAberta) return fecharLoja(true);
+      $('.cassino-sementes').hidden = true;
+      fecharPainelFaz();
+    }
+  });
+  $('.cassino-loja-abas').addEventListener('keydown', ev => {
+    if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+    const modo = modoLoja(), lista = ABAS_LOJA[modo];
+    const idx = lista.findIndex(a => a.id === abaLoja[modo]);
+    if (idx < 0) return;
+    ev.preventDefault();
+    const prox = lista[(idx + (ev.key === 'ArrowRight' ? 1 : -1) + lista.length) % lista.length].id;
+    abaLoja[modo] = prox;
+    desenharLoja();
+    $(`.cassino-loja-abas [data-loja-aba="${prox}"]`)?.focus();
+  });
 
   window.addEventListener('teletela-aba-jogo', ev => {
     aba = ev.detail.jogo;
@@ -1556,6 +1722,8 @@ export function configurarCassino({ socket, appState, showToast }) {
       titulo.textContent = 'Seu cassino';
       ver();
       if (cena === 'amigos') carregarAmigos();
+    } else {
+      fecharLoja();
     }
   });
 
