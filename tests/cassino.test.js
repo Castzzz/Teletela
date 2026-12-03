@@ -934,14 +934,66 @@ test('cozinha do bar: vende os pratos da despensa até a reserva e o bônus cont
   // queijo, ovo e leite estão acima da reserva; pão (2) fica guardado pro balcão
   assert.deepEqual(R.pratosNoBar(e).sort(), ['leite', 'ovo', 'queijo']);
   assert.equal(R.bonusBar(e), R.BONUS_BAR, 'três pratos valem um bônus só');
-  const esperado = R.COZINHA_POR_HORA * (80 + 8 + 20) * R.COZINHA_PRECO;
+  const esperado = R.porHoraCozinha(e) * (80 + 8 + 20) * R.COZINHA_PRECO;
   assert.ok(Math.abs(R.rendaCozinha(e) - esperado) < 1e-9);
-  R.avancar(e, R.INAUGURACAO + H / 6); // 10 min: 1 de cada prato
-  assert.ok(Math.abs(e.despensa.queijo - (antes.queijo - 1)) < 1e-6);
+  const porHora = R.porHoraCozinha(e);
+  R.avancar(e, R.INAUGURACAO + H / 6); // 10 min de cozinha
+  assert.ok(Math.abs(e.despensa.queijo - (antes.queijo - porHora / 6)) < 1e-6);
   assert.equal(e.despensa.pao, 2);
   assert.ok(e.cofre > cofre);
   R.avancar(e, R.INAUGURACAO + 10 * H);
   for (const k of ['queijo', 'ovo', 'leite']) assert.equal(e.despensa[k], R.COZINHA_RESERVA);
   assert.deepEqual(R.pratosNoBar(e), []);
   assert.equal(R.bonusBar(e), 0);
+});
+
+test('celeiro cheio: a colheita mais cara tira o mais barato, que vai pra feira', () => {
+  const e = R.novoEstado(0);
+  e.niveis.celeiro = 4; // 300 porções
+  e.estoque = { milho: 300 }; e.culturas.abacaxi = true;
+  e.canteiros = [{ cultura: 'abacaxi', plantado: 0 }, null, null];
+  const fichas = e.fichas;
+  const r = R.acoes.colher(e, 0, R.CULTURAS.abacaxi.tempo);
+  assert.ok(r.ok);
+  assert.equal(e.estoque.abacaxi, R.CULTURAS.abacaxi.porcoes, 'o abacaxi entrou todo');
+  assert.equal(e.estoque.milho, 300 - R.CULTURAS.abacaxi.porcoes);
+  assert.ok(e.fichas > fichas && r.venda > 0, 'o milho que saiu foi vendido na feira');
+  // o milho não tira o abacaxi
+  e.estoque = { abacaxi: 300 };
+  e.canteiros[0] = { cultura: 'milho', plantado: 0 };
+  R.acoes.colher(e, 0, R.CULTURAS.milho.tempo);
+  assert.equal(e.estoque.abacaxi, 300);
+});
+
+test('tratador dá ração e recolhe sozinho nas horas do fazendeiro; moinho maior aumenta a fila', () => {
+  const H = 3600e3;
+  const e = R.novoEstado(0);
+  e.fichas = 1e6;
+  assert.ok(R.acoes.comprarBicho(e, 'galinha').ok);
+  assert.equal(R.acoes.melhorar(e, 'moinho').erro, 'Construa o moinho primeiro.');
+  assert.ok(R.acoes.construir(e, 'moinho').ok);
+  assert.ok(R.acoes.melhorar(e, 'moinho').ok);
+  assert.equal(R.filaDe(e, 'moinho'), 6);
+  assert.equal(R.filaDe(e, 'padaria'), R.FILA);
+  e.despensa.racao = 10;
+  // sem tratador a galinha não come sozinha
+  R.avancar(e, H);
+  assert.equal(e.despensa.ovo || 0, 0);
+  assert.ok(R.acoes.melhorar(e, 'tratador').ok);
+  e.visto = H; // você passou agora: o fazendeiro (e o tratador) trabalham 6 h
+  R.avancar(e, 3 * H);
+  assert.equal(e.despensa.ovo, 7, 'come no 1º minuto e dá um ovo a cada 15 min');
+  assert.equal(e.despensa.racao, 2, 'a 8ª refeição já está no papo');
+  R.avancar(e, 12 * H); // passou das 6 h: o que sobrou de ração continua lá
+  assert.equal(e.despensa.racao, 0);
+  assert.equal(e.despensa.ovo, 10);
+});
+
+test('segurança: +30% nos caça-níqueis e roletas, sem mexer no cofre', () => {
+  const e = R.novoEstado(0);
+  e.maquinas.caca = 2; e.maquinas.roleta = 1; e.maquinas.vinte = 1;
+  const antes = R.taxaBase(e), cofre = R.cofreHoras(e);
+  e.funcionarios.gg = true;
+  assert.equal(R.taxaBase(e) - antes, (2 * 20 + 40) * 0.3);
+  assert.equal(R.cofreHoras(e), cofre);
 });

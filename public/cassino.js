@@ -490,6 +490,8 @@ export function configurarCassino({ socket, appState, showToast }) {
         }
       } else if (abaAtiva === 'melhorias') {
         h += melhoria('fazendeiro', arteFolha('cassino-local/fazenda/fazendeiro-andar.png', 1, 0, 32, 96, 128, 3), v => `Colhe e replanta até ${v} h depois que você sai`, null, 'vitrine-fazenda');
+        h += melhoria('tratador', arteFolha('cassino-local/fazenda/tratador-andar.png', 1, 0, 32, 96, 128, 3), () => `Dá ração e recolhe ovo e leite sozinho, nas mesmas horas do fazendeiro`, 'Contratar', 'vitrine-fazenda');
+        if (e.fabricas?.moinho) h += melhoria('moinho', ARTE_FABRICA.moinho, v => `Fila de ${v} receitas no moinho`, null, 'vitrine-fazenda');
         h += melhoria('canteiros', arteImg('cassino/terra.png', 64, 64), v => `${v} canteiros`, null, 'vitrine-fazenda');
         h += melhoria('adubo', arteImg('cassino-local/fazenda/caixote.png', 64, 64), v => `Plantas ${v}% mais rápidas`, null, 'vitrine-fazenda');
         h += melhoria('celeiro', arteImg('cassino-local/fazenda/celeiro.png', 84, 96), v => `Guarda ${v} porções`, null, 'vitrine-fazenda');
@@ -925,7 +927,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     }
     $('.cassino-dica-edicao-faz').hidden = !editandoFaz || Boolean(visitando);
 
-    const nova = `${visitando?.chave}|${x.canteiros.length}|${x.niveis.adubo}|${x.niveis.celeiro}|${x.bichos?.galinha.length}|${x.bichos?.vaca.length}|${JSON.stringify(x.fazendaLayout)}|${editandoFaz}`;
+    const nova = `${visitando?.chave}|${x.canteiros.length}|${x.niveis.adubo}|${x.niveis.celeiro}|${x.bichos?.galinha.length}|${x.bichos?.vaca.length}|${x.niveis.tratador}|${JSON.stringify(x.fazendaLayout)}|${editandoFaz}`;
     if (nova !== assinaturaFaz && !arrastoFaz) {
       assinaturaFaz = nova;
       $('.cassino-fazenda-fundo').innerHTML = fundoFazenda(x);
@@ -1190,14 +1192,14 @@ export function configurarCassino({ socket, appState, showToast }) {
         const prog = it === rodando ? Math.min(1, Math.max(0, 1 - (it.fim - t) / r.tempo)) : feito ? 1 : 0;
         return `<span class="slot${feito ? ' pronto' : ''}" title="${R.ITENS[it.receita].nome}: ${feito ? 'pronto' : fmtTempo(it.fim - t)}"><span class="mini" style="${iconeItem(it.receita)}"></span><i style="--p:${prog}"></i></span>`;
       }).join('');
-      for (let j = fab.fila.length; j < R.FILA; j++) fila += '<span class="slot vazio"></span>';
+      for (let j = fab.fila.length; j < R.filaDe(x, tipo); j++) fila += '<span class="slot vazio"></span>';
       const receitas = Object.entries(R.RECEITAS).filter(([, r]) => r.fabrica === tipo).map(([k, r]) => {
-        const pode = Object.entries(r.pede).every(([c, q]) => R.quanto(x, c) >= q - 1e-9) && fab.fila.length < R.FILA;
+        const pode = Object.entries(r.pede).every(([c, q]) => R.quanto(x, c) >= q - 1e-9) && fab.fila.length < R.filaDe(x, tipo);
         const pede = Object.entries(r.pede).map(([c, q]) => `<span class="ing${R.quanto(x, c) >= q - 1e-9 ? '' : ' falta'}"><span class="mini" style="${iconeItem(c, 1)}"></span>${q}</span>`).join('');
         return `<button type="button" class="receita" data-produzir="${k}" ${pode ? '' : 'disabled'} aria-label="Fazer ${R.ITENS[k].nome} com ${listaItens(r.pede)}, ${fmtTempo(r.tempo)}">`
           + `<span class="mini" style="${iconeItem(k)}"></span><b>${R.ITENS[k].nome}${r.faz > 1 ? ` ×${r.faz}` : ''}</b><small>${pede} · ${fmtTempo(r.tempo)}</small></button>`;
       }).join('');
-      h += `<div class="cassino-painel-faz-topo"><span class="icone" style="${ICONE_CONSTRUCAO[tipo]}"></span><div><h4>${f.nome}</h4><small>Fila de até ${R.FILA} receitas</small></div>`
+      h += `<div class="cassino-painel-faz-topo"><span class="icone" style="${ICONE_CONSTRUCAO[tipo]}"></span><div><h4>${f.nome}</h4><small>Fila de até ${R.filaDe(x, tipo)} receitas</small></div>`
         + `<button type="button" class="cassino-botao pequeno so-icone" data-fechar-painel-faz aria-label="Fechar">${ICONE_FECHAR}</button></div>`;
       h += `<div class="fila-linha"><span class="fila">${fila}</span>`
         + (prontos ? `<button type="button" class="cassino-botao pequeno verde" data-recolher-fabrica="${tipo}">Recolher ${prontos}</button>` : '')
@@ -1331,6 +1333,13 @@ export function configurarCassino({ socket, appState, showToast }) {
       gesto: { url: `${VA}fazendeiro-enxada.png`, folha: [96, 128], q: [0, 1, 2], ms: 160, vezes: 3 },
     },
     ...bichoVA('galinha', 'galinha', 16, 'galinheiro', 12),
+    // tratador (5.2): o fazendeiro com a roupa recolorida (scripts/tratador-sprite.py)
+    tratador: {
+      w: 32, h: 32, pe: [16, 25], direcoes: DIRECAO_VA, vel: 18,
+      andar: { url: `${VA}tratador-andar.png`, folha: [96, 128], q: [0, 1, 2, 1], ms: 140 },
+      parado: { url: `${VA}tratador-andar.png`, folha: [96, 128], q: [1], ms: 400 },
+      gesto: { url: `${VA}tratador-enxada.png`, folha: [96, 128], q: [0, 1, 2], ms: 160, vezes: 3 },
+    },
     ...bichoVA('pintinho', 'pintinho', 16, 'galinheiro', 10),
     ...bichoVA('vaca', 'vaca', 24, 'pasto', 7),
     ...bichoVA('vaca-marrom', 'vaca-marrom', 24, 'pasto', 7),
@@ -1352,6 +1361,8 @@ export function configurarCassino({ socket, appState, showToast }) {
       colocarBicho(b); bichos.push(b);
     };
     novo('fazendeiro', 140, FRENTE);
+    // tratador: anda entre os cercados e as fábricas
+    if (x.niveis.tratador) novo('tratador', 200, FRENTE + 40);
     // 5.2: um sprite por bicho comprado, andando dentro da posição atual do galinheiro/curral
     const galinhas = Math.min(6, x.bichos?.galinha.length || 0), vacas = Math.min(4, x.bichos?.vaca.length || 0);
     const ag = areaCercado(x, 'galinheiro'), ac = areaCercado(x, 'curral');
@@ -1393,6 +1404,11 @@ export function configurarCassino({ socket, appState, showToast }) {
   }
   function alvoBicho(b) {
     const x = vendo();
+    if (b.papel === 'tratador') {
+      const opcoes = ['galinheiro', 'curral', 'moinho', 'padaria', 'laticinio'].map(tipo => x.fazendaLayout?.[tipo]?.[0] && [tipo, x.fazendaLayout[tipo][0]])
+        .filter(Boolean).map(([tipo, [px, py]]) => [px * C + R.PECAS_FAZENDA[tipo].px[0] / 2 - 8, (py + R.PECAS_FAZENDA[tipo].h) * C - 6]);
+      if (opcoes.length) return sorteio(opcoes);
+    }
     const area = b.sp.area === 'galinheiro' ? areaCercado(x, 'galinheiro') : b.sp.area === 'pasto' ? areaCercado(x, 'curral') : null;
     if (area) return [area[0] + Math.random() * (area[2] - area[0]), area[1] + Math.random() * (area[3] - area[1])];
     const n = x.canteiros.length;

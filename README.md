@@ -22,7 +22,7 @@ mais pra consulta do que pra contribuição.
   - O 21 contra a banca e a roleta mostram quanto a casa ganhou ou perdeu hoje (horário de Brasília) e no total, separado por jogo.
   - O Ranking das Atividades tem abas de **Temporada**, **Semana** (zera toda segunda às 00h de Brasília) e **Carteira**, somando lucro nos jogos, 5% do total apostado e renda do Seu cassino.
   - Apostar no 21 contra a banca, na roleta, no poker ou na Colheita dá fama às máquinas daquele jogo no Seu cassino: cada nível rende +5%.
-  - Na fazenda do Seu cassino, o fazendeiro colhe e replanta sozinho, o que não cabe no celeiro vai pra feira, e um quadro de encomendas paga mais que o bar.
+  - Na fazenda do Seu cassino, o fazendeiro colhe e replanta sozinho (o Tratador, contratado, cuida dos bichos), com o celeiro cheio o produto mais barato vai pra feira, e um quadro de encomendas paga mais que o bar.
   - A fazenda tem galinhas e vacas que comem ração do moinho e dão ovo e leite, padaria e laticínio pra transformar em pão, croissant, iogurte e queijo, um balcão de vizinhos com pedidos rápidos e uma barraquinha onde os amigos compram o que você pôs à venda. No salão, clientes deixam gorjetas em cima das máquinas (às vezes um VIP).
   - Em teste local, a Colheita tem um tabuleiro de pedras na fazenda e quatro coletores em pixel art. Cada nível tem uma lapidação igual para as quatro cores. No bônus comprado normal, os três trevos pagam um prêmio de entrada. Somando os giros grátis, cerca de 73% das compras devolvem entre 85% e 115% do preço.
 - 💬 Amigos, mensagens privadas, ligações, clipes de voz e soundboard
