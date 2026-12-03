@@ -40,7 +40,8 @@
 }
 .comilanca-paisagem::before {
   content: ''; position: absolute; inset: 0; z-index: -2; border-radius: inherit;
-  background: url("colheita/campo.png") center / cover no-repeat;
+  /* o de cassino-local tem o celeiro do VectoRaith (fora do git); sem ele, fica o original */
+  background: url("cassino-local/colheita/campo.png") center / cover no-repeat, url("colheita/campo.png") center / cover no-repeat;
   image-rendering: pixelated;
   transition: filter .6s ease;
 }
