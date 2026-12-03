@@ -25,7 +25,9 @@
 .salao-arte-comilanca .arte-amigo img { display: block; width: 100%; image-rendering: pixelated; }
 
 #jogo-comilanca { container: comilanca / inline-size; }
-.comilanca { width: min(100%, 76rem); margin-inline: auto; }
+/* A máquina cresce com a altura da mesa (no 2K ficava pequena com sobra embaixo): a caixa usa
+   a altura que sobra tirando título, console e rodapé, e o palco acompanha na proporção. */
+.comilanca { --cml-altura: max(16rem, calc(97cqh - var(--cml-resto, 19.75rem))); width: min(100%, max(60rem, calc(var(--cml-altura) * 1.75))); margin-inline: auto; }
 .comilanca-centro { position: relative; min-width: 0; }
 
 /* Palco: cenário da fazenda inteiro com a grade centralizada (moinho à esquerda, celeiro à direita) */
@@ -78,7 +80,7 @@
 
 /* Moldura da máquina (madeira + latão dourado centralizada) */
 .comilanca-caixa {
-  position: relative; width: min(100%, 66vh, 38rem); justify-self: center;
+  position: relative; width: min(100%, var(--cml-altura)); justify-self: center;
   box-sizing: border-box; padding: 7px; border-radius: 13px;
   border: 2px solid #24150d;
   background: linear-gradient(145deg, #f3cd80 0%, #bd823b 24%, #7e4b25 52%, #c68f45 80%, #683b1d 100%);
@@ -588,108 +590,145 @@
   filter: drop-shadow(0 2px 3px rgb(0 0 0 / 55%));
 }
 
-/* Console estilo Pirots / ELK: integrado ao palco sem risco brusco nos cantos */
+/* Console de madeira com acabamento de latão, no mesmo material da moldura: tábuas,
+   botões com sombra dura (cara de pixel) e o Girar em latão. */
 .comilanca-controles {
-  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .5rem .75rem;
+  --cml-tabua: #5a3a23; --cml-tabua-escura: #3b2516; --cml-contorno: #1f130b; --cml-latao: #d9a441;
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .5rem .7rem;
   padding: .72rem .9rem;
   border: 2px solid #59412e; border-top: 0; border-radius: 0 0 14px 14px;
-  background: linear-gradient(180deg, #2d1f17 0%, #1e140e 100%);
-  box-shadow: inset 0 1px 0 rgb(245 195 75 / 26%);
+  background:
+    repeating-linear-gradient(180deg, transparent 0 15px, rgb(0 0 0 / 22%) 15px 17px),
+    linear-gradient(180deg, #43291a 0%, #2e1c11 100%);
+  box-shadow: inset 0 3px 0 var(--cml-latao), inset 0 5px 0 #6e4a1c;
 }
+/* Telas largas (2K): a máquina cresce, então o console cresce junto. */
+@container comilanca (min-width: 1500px) { .comilanca-controles { zoom: 1.3; } .comilanca { --cml-resto: 21.25rem; } }
+@container comilanca (min-width: 1200px) and (max-width: 1499.98px) { .comilanca-controles { zoom: 1.12; } .comilanca { --cml-resto: 20.5rem; } }
+
+/* Peças de madeira: aposta, Auto e Turbo */
 .comilanca-aposta {
-  display: flex; align-items: center; gap: .25rem; padding: .24rem;
-  border-radius: 10px; border: 1px solid #8a6745; background: #1d140f;
+  display: flex; align-items: center; gap: .25rem; padding: .22rem;
+  border-radius: 7px; border: 2px solid var(--cml-contorno); background: #1a100a;
+  box-shadow: inset 0 2px 0 rgb(0 0 0 / 55%), 0 1px 0 rgb(255 220 150 / 14%);
 }
-.comilanca-aposta button {
-  width: 36px; height: 36px; border: 1px solid #6e5034; border-radius: 7px;
-  background: linear-gradient(180deg, #523b2b, #3a291e); color: var(--cml-creme);
-  font: 800 1.15rem/1 inherit; cursor: pointer;
-  transition: filter .12s ease, transform .1s ease;
+.comilanca-aposta button, .comilanca-auto-botao, .comilanca-turbo {
+  border: 2px solid var(--cml-contorno); border-radius: 6px; cursor: pointer;
+  color: var(--cml-creme);
+  background:
+    linear-gradient(180deg, rgb(255 225 170 / 16%) 0 2px, transparent 2px),
+    linear-gradient(180deg, #74502f 0%, var(--cml-tabua) 55%, var(--cml-tabua-escura) 100%);
+  box-shadow: 0 3px 0 var(--cml-contorno);
+  transition: filter .12s ease, transform .08s ease, box-shadow .08s ease;
 }
-.comilanca-aposta button:active:not(:disabled) { transform: scale(.94); }
+.comilanca-aposta button { width: 34px; height: 34px; font: 900 1.15rem/1 var(--cml-titulo); box-shadow: 0 2px 0 var(--cml-contorno); }
+.comilanca-aposta button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 0 0 var(--cml-contorno); }
 .comilanca-aposta button:disabled { opacity: .35; cursor: default; }
-.comilanca-aposta output { min-width: 4.3rem; text-align: center; color: var(--cml-creme); font: 800 1.15rem/1.1 var(--cml-titulo); font-variant-numeric: tabular-nums; }
-.comilanca-aposta small { display: block; color: #ccb290; font: 600 .68rem/1.15 var(--font-family, inherit); text-transform: uppercase; letter-spacing: .05em; }
-
-.comilanca-girar {
-  min-width: 9.8rem; min-height: 3.3rem; padding: 0 1.45rem;
-  border: 2px solid #fff2b8; border-radius: 12px; cursor: pointer;
-  color: #2e1702; font: 900 1.32rem/1 var(--cml-titulo); letter-spacing: .01em;
-  background: linear-gradient(180deg, #fff2b0 0%, var(--cml-ouro) 46%, #c47d16 100%);
-  box-shadow: 0 4px 0 #6e3f0b, 0 10px 20px rgb(0 0 0 / 42%);
-  transition: transform .12s var(--cml-saida), box-shadow .12s var(--cml-saida), filter .15s ease;
-}
-.comilanca-girar:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #6e3f0b, 0 4px 10px rgb(0 0 0 / 35%); }
-@media (hover: hover) and (pointer: fine) { .comilanca-girar:hover:not(:disabled) { filter: brightness(1.08); } }
-.comilanca-girar:disabled { filter: grayscale(.7) brightness(.72); border-color: #8a7b66; cursor: default; }
-.comilanca-girar.parar {
-  border-color: #ffc8bf;
-  background: linear-gradient(180deg, #ff9e8f, #df4432 48%, #9c1f14); color: #fff;
-  box-shadow: 0 4px 0 #5e1009, 0 10px 20px rgb(0 0 0 / 42%);
-}
-
-/* Botão Comprar destacado estilo X-iter */
-.comilanca-comprar {
-  min-height: 2.75rem; padding: 0 1.05rem; border-radius: 10px;
-  border: 1.5px solid #e0a943;
-  background: linear-gradient(180deg, #6b3b7c, #442254);
-  color: #ffebb0; font: 800 .92rem/1 var(--cml-titulo); cursor: pointer;
-  box-shadow: 0 3px 0 #261030;
-  transition: filter .14s ease, transform .1s ease;
-}
-.comilanca-comprar:active:not(:disabled) { transform: translateY(2px); }
-@media (hover: hover) and (pointer: fine) { .comilanca-comprar:hover:not(:disabled) { filter: brightness(1.14); } }
+.comilanca-aposta output { min-width: 4.3rem; text-align: center; color: var(--cml-ouro-claro); font: 900 1.15rem/1.1 var(--cml-titulo); font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 #000; }
+.comilanca-aposta small { display: block; color: #c9a878; font: 700 .64rem/1.15 var(--font-family, inherit); text-transform: uppercase; letter-spacing: .08em; text-shadow: none; }
 
 .comilanca-auto-botao, .comilanca-turbo {
-  min-height: 2.75rem; padding: 0 1rem; border-radius: 10px;
-  border: 1px solid #8a6745; background: linear-gradient(180deg, #4b3628, #36261c);
-  color: var(--cml-creme); font-weight: 700; cursor: pointer;
-  box-shadow: 0 3px 0 #1f140d;
-  transition: filter .14s ease, border-color .14s ease, color .14s ease;
+  min-height: 2.75rem; padding: 0 1rem;
+  font: 800 .9rem/1 var(--cml-titulo); letter-spacing: .02em;
+}
+.comilanca-auto-botao:active:not(:disabled), .comilanca-turbo:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 var(--cml-contorno); }
+
+/* Girar: placa de latão grande */
+.comilanca-girar {
+  min-width: 9.8rem; min-height: 3.3rem; padding: 0 1.45rem;
+  border: 2px solid var(--cml-contorno); border-radius: 8px; cursor: pointer;
+  color: #2e1702; font: 900 1.38rem/1 var(--cml-titulo); letter-spacing: .02em;
+  text-shadow: 0 1px 0 rgb(255 246 200 / 70%);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 55%) 0 3px, transparent 3px),
+    linear-gradient(180deg, #fff2b0 0%, var(--cml-ouro) 46%, #c47d16 100%);
+  box-shadow: inset 0 0 0 2px rgb(255 240 170 / 65%), inset 0 -4px 0 #a0610f, 0 5px 0 var(--cml-contorno), 0 10px 18px rgb(0 0 0 / 38%);
+  transition: transform .08s ease, box-shadow .08s ease, filter .15s ease;
+}
+.comilanca-girar:active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 0 0 2px rgb(255 240 170 / 65%), inset 0 -2px 0 #a0610f, 0 1px 0 var(--cml-contorno), 0 4px 10px rgb(0 0 0 / 35%); }
+@media (hover: hover) and (pointer: fine) { .comilanca-girar:hover:not(:disabled) { filter: brightness(1.08); } }
+.comilanca-girar:disabled { filter: grayscale(.7) brightness(.72); cursor: default; }
+.comilanca-girar.parar {
+  color: #fff; text-shadow: 0 2px 0 #5e1009;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 40%) 0 3px, transparent 3px),
+    linear-gradient(180deg, #ff9e8f, #df4432 48%, #9c1f14);
+  box-shadow: inset 0 0 0 2px rgb(255 200 190 / 55%), inset 0 -4px 0 #6e130b, 0 5px 0 var(--cml-contorno), 0 10px 18px rgb(0 0 0 / 38%);
+}
+
+/* Comprar: tábua vermelha de celeiro com borda de latão (a vitrine das compras) */
+.comilanca-comprar {
+  min-height: 2.75rem; padding: 0 1.05rem; border-radius: 6px;
+  border: 2px solid var(--cml-contorno);
+  background:
+    linear-gradient(180deg, rgb(255 210 190 / 22%) 0 2px, transparent 2px),
+    linear-gradient(180deg, #b4402f 0%, #8e2a1f 60%, #6a1d15 100%);
+  color: #ffe9b0; font: 900 .92rem/1 var(--cml-titulo); letter-spacing: .02em; cursor: pointer;
+  text-shadow: 0 2px 0 #3c0e09;
+  box-shadow: inset 0 0 0 2px #d9a44199, 0 3px 0 var(--cml-contorno);
+  transition: filter .12s ease, transform .08s ease, box-shadow .08s ease;
+}
+.comilanca-comprar:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 0 0 2px #d9a44199, 0 0 0 var(--cml-contorno); }
+@media (hover: hover) and (pointer: fine) {
+  :is(.comilanca-comprar, .comilanca-auto-botao, .comilanca-turbo, .comilanca-aposta button):hover:not(:disabled) { filter: brightness(1.16); }
 }
 .comilanca-comprar:disabled, .comilanca-auto-botao:disabled { opacity: .45; cursor: default; }
+/* Ligado (Turbo, Auto/Comprar abertos): latão aceso na borda */
 .comilanca-controles button:is([aria-pressed="true"],[aria-expanded="true"]) {
-  color: #ffe89e; border-color: var(--cml-ouro);
-  box-shadow: 0 3px 0 #1f140d, inset 0 -2px var(--cml-ouro), 0 0 12px rgb(245 195 75 / 25%);
+  color: var(--cml-ouro-claro); border-color: var(--cml-contorno);
+  box-shadow: inset 0 0 0 2px var(--cml-ouro), 0 3px 0 var(--cml-contorno), 0 0 12px rgb(245 195 75 / 35%);
 }
 
+/* Menus (compras e auto): painel de madeira escura com moldura de latão */
 .comilanca-auto, .comilanca-compras { position: relative; }
-.comilanca-compras-menu {
-  position: absolute; bottom: calc(100% + .55rem); left: 50%; z-index: 12;
-  display: grid; gap: .32rem; width: 17.5rem; padding: .45rem; border-radius: 14px;
-  border: 1.5px solid #c99247; background: var(--bg-floating, var(--bg-secondary));
-  box-shadow: 0 12px 28px rgb(0 0 0 / 50%); transform: translateX(-50%); transform-origin: 50% 100%;
+.comilanca-compras-menu, .comilanca-auto-menu {
+  position: absolute; bottom: calc(100% + .6rem); left: 50%; z-index: 12;
+  border: 2px solid var(--cml-contorno); border-radius: 10px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 22px, rgb(0 0 0 / 20%) 22px 24px),
+    linear-gradient(180deg, #3e2717, #2a190e);
+  box-shadow: inset 0 0 0 2px var(--cml-latao), inset 0 0 0 4px #5b3a17, 0 6px 0 var(--cml-contorno), 0 16px 30px rgb(0 0 0 / 55%);
+  transform: translateX(-50%); transform-origin: 50% 100%;
   transition: opacity .15s var(--cml-saida), transform .15s var(--cml-saida);
 }
-.comilanca-compras-menu[hidden] { display: none; }
-@starting-style { .comilanca-compras-menu { opacity: 0; transform: translateX(-50%) scale(.95); } }
+.comilanca-compras-menu { display: grid; gap: .36rem; width: 18.5rem; padding: .6rem; }
+.comilanca-compras-menu[hidden], .comilanca-auto-menu[hidden] { display: none; }
+@starting-style { :is(.comilanca-compras-menu, .comilanca-auto-menu) { opacity: 0; transform: translateX(-50%) scale(.95); } }
 .comilanca-compras-menu button {
-  display: grid; grid-template-columns: 1fr auto; gap: 0 .6rem; align-items: center;
-  padding: .48rem .68rem; border: 1px solid transparent; border-radius: 10px;
-  background: var(--bg-tertiary); color: var(--text-header); text-align: left; cursor: pointer;
+  display: grid; grid-template-columns: 1fr auto; gap: .1rem .6rem; align-items: center;
+  padding: .5rem .6rem .5rem .7rem; border: 2px solid var(--cml-contorno); border-radius: 6px;
+  background:
+    linear-gradient(180deg, rgb(255 225 170 / 12%) 0 2px, transparent 2px),
+    linear-gradient(180deg, #6a462a, #4c311d);
+  box-shadow: 0 2px 0 var(--cml-contorno);
+  color: var(--cml-creme); text-align: left; cursor: pointer;
+  transition: filter .12s ease, transform .08s ease;
 }
-.comilanca-compras-menu button b { font-size: .88rem; }
-.comilanca-compras-menu button small { grid-column: 1; color: var(--text-muted); font-size: .74rem; line-height: 1.25; }
-.comilanca-compras-menu button span { grid-row: 1 / 3; grid-column: 2; color: var(--text-header); font: 800 .9rem/1 var(--cml-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.comilanca-compras-menu button b { font: 800 .9rem/1.1 var(--cml-titulo); color: var(--cml-creme); }
+.comilanca-compras-menu button small { grid-column: 1; color: #d6bb91; font-size: .74rem; line-height: 1.25; }
+/* Preço numa plaquinha de latão */
+.comilanca-compras-menu button span {
+  grid-row: 1 / 3; grid-column: 2; padding: .3rem .5rem; border-radius: 4px;
+  border: 2px solid var(--cml-contorno);
+  background: linear-gradient(180deg, #fff0a8, var(--cml-ouro) 55%, #c4811f);
+  color: #2e1702; font: 900 .84rem/1 var(--cml-titulo); font-variant-numeric: tabular-nums; white-space: nowrap;
+  box-shadow: 0 2px 0 var(--cml-contorno);
+}
 .comilanca-compras-menu button:disabled { opacity: .45; cursor: default; }
-@media (hover: hover) and (pointer: fine) { .comilanca-compras-menu button:hover:not(:disabled) { border-color: var(--cml-ouro); } }
-.comilanca-compras-menu button.armado { border-color: var(--cml-ouro); background: var(--cml-ouro); }
-.comilanca-compras-menu button.armado :is(b, small, span) { color: #2a1a05; }
+.comilanca-compras-menu button:active:not(:disabled) { transform: translateY(2px); }
+@media (hover: hover) and (pointer: fine) { .comilanca-compras-menu button:hover:not(:disabled) { filter: brightness(1.18); } }
+/* Primeiro toque arma: a tábua acende em latão e o preço vira "Confirmar" */
+.comilanca-compras-menu button.armado { background: linear-gradient(180deg, #fff0a8, var(--cml-ouro) 55%, #c4811f); }
+.comilanca-compras-menu button.armado :is(b, small) { color: #2a1a05; }
+.comilanca-compras-menu button.armado span { background: #2a190e; color: var(--cml-ouro-claro); }
 
-.comilanca-auto-menu {
-  position: absolute; bottom: calc(100% + .55rem); left: 50%; z-index: 12;
-  display: flex; gap: .3rem; padding: .35rem; border-radius: 14px;
-  border: 1.5px solid #c99247; background: var(--bg-floating, var(--bg-secondary));
-  box-shadow: 0 12px 28px rgb(0 0 0 / 50%); transform: translateX(-50%); transform-origin: 50% 100%;
-  transition: opacity .15s var(--cml-saida), transform .15s var(--cml-saida);
-}
-.comilanca-auto-menu[hidden] { display: none; }
-@starting-style { .comilanca-auto-menu { opacity: 0; transform: translateX(-50%) scale(.95); } }
+.comilanca-auto-menu { display: flex; gap: .3rem; padding: .45rem; }
 .comilanca-auto-menu button {
-  min-width: 2.8rem; min-height: 2.4rem; border: 0; border-radius: 10px;
-  background: var(--bg-tertiary); color: var(--text-header); font: 800 1rem/1 var(--cml-titulo); cursor: pointer;
+  min-width: 2.8rem; min-height: 2.4rem; border: 2px solid var(--cml-contorno); border-radius: 6px;
+  background: linear-gradient(180deg, #6a462a, #4c311d); box-shadow: 0 2px 0 var(--cml-contorno);
+  color: var(--cml-creme); font: 900 1rem/1 var(--cml-titulo); cursor: pointer;
 }
-@media (hover: hover) and (pointer: fine) { .comilanca-auto-menu button:hover { background: var(--cml-ouro); color: #3a1f00; } }
+@media (hover: hover) and (pointer: fine) { .comilanca-auto-menu button:hover { background: linear-gradient(180deg, #fff0a8, var(--cml-ouro) 55%, #c4811f); color: #2e1702; } }
 
 .comilanca-aviso-conta { margin: .35rem 0 0; color: var(--text-muted); text-align: center; }
 .comilanca-aviso-conta:empty { display: none; }

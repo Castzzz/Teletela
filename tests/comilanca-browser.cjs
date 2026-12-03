@@ -67,6 +67,20 @@ app.whenReady().then(async () => {
   await wait(1200);
   if (inicial !== await gradeInicial()) throw Error('A grade se moveu antes do primeiro giro.');
   await print(a, '1-entrada');
+  if (PRINTS) {
+    // Tamanhos dos amigos (Full HD), do dono (2K) e notebook: a máquina tem que ocupar a altura sem rolar.
+    for (const [w, h] of [[1366, 768], [1920, 1080], [2560, 1440]]) {
+      a.setSize(w, h); await wait(500);
+      const medida = await js(a, `(() => { const m = document.querySelector('#mesa-21'), g = document.querySelector('.comilanca-girar').getBoundingClientRect(), c = document.querySelector('.comilanca-caixa').getBoundingClientRect(); return { rola: m.scrollHeight - m.clientHeight, girar: Math.round(g.bottom), alto: innerHeight, caixa: Math.round(c.width), sobra: Math.round(m.getBoundingClientRect().bottom - document.querySelector('.comilanca-lado').getBoundingClientRect().bottom) }; })()`);
+      if (process.env.MEDIR) console.log(w, h, JSON.stringify(medida));
+      if (medida.rola > 2) throw Error(`A Colheita rola em ${w}×${h}: ${JSON.stringify(medida)}`);
+      await print(a, `1-tela-${w}`);
+      await click(a, '.comilanca-comprar');
+      await print(a, `1-compras-${w}`);
+      await click(a, '.comilanca-comprar');
+    }
+    a.setSize(1440, 960); await wait(400);
+  }
   await click(a, '.comilanca-turbo');
   for (let i = 0; i < 3; i++) {
     const antes = await saldo(a);
