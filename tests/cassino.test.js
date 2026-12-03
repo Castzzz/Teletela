@@ -1053,3 +1053,18 @@ test('cozinha caprichada (bar nível 2): pratos a 3× em vez de 1,2×', () => {
   assert.ok(Math.abs(R.rendaCozinha(e) / antes - R.COZINHA_CAPRICHADA / R.COZINHA_PRECO) < 1e-9);
   assert.equal(R.acoes.melhorar(e, 'bar').erro, 'Já está no máximo.');
 });
+
+test('save que já tinha a fazenda ganha as melhorias novas', () => {
+  const e = R.novoEstado(0);
+  delete e.niveis.moinho; delete e.niveis.tratador;
+  e.fichas = 1e6;
+  R.avancar(e, 60e3);
+  assert.equal(e.niveis.moinho, 0);
+  assert.equal(e.niveis.tratador, 0);
+  assert.ok(R.acoes.melhorar(e, 'tratador').ok);
+  assert.equal(e.niveis.tratador, 1);
+  assert.ok(R.acoes.construir(e, 'moinho').ok);
+  assert.equal(R.filaDe(e, 'moinho'), 3);
+  e.estoque.milho = 10;
+  assert.ok(R.acoes.produzir(e, 'racao', 60e3).ok);
+});

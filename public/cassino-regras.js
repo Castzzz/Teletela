@@ -702,7 +702,7 @@ export const acoes = {
     if (c == null) return { ok: false, erro: 'Já está no máximo.' };
     if (id === 'moinho' && !e.fabricas?.moinho) return { ok: false, erro: 'Construa o moinho primeiro.' };
     if (e.fichas < c) return { ok: false, erro: 'Coins insuficientes.' };
-    e.fichas -= c; e.niveis[id]++;
+    e.fichas -= c; e.niveis[id] = (e.niveis[id] || 0) + 1;
     if (id === 'canteiros') e.canteiros.push(null);
     garantirLayout(e);
     return { ok: true };
@@ -909,6 +909,9 @@ function guardar(e, k, q) {
 const temTudo = (e, pede, vezes = 1) => Object.entries(pede).every(([k, q]) => quanto(e, k) >= q * vezes - 1e-9);
 
 export function garantirFazenda(e, agora = e.ultimo) {
+  // Melhoria nova (moinho, tratador) em save que já tinha passado pela migração: ausente vale 0
+  // (sem isso a fila do moinho ficava sem tamanho e a loja dava a melhoria como já comprada).
+  for (const id of Object.keys(MELHORIAS)) if (!Number.isFinite(e.niveis[id])) e.niveis[id] = 0;
   if (!e.fazenda3) {
     e.niveis.despensa ??= 0; e.niveis.moinho ??= 0; e.niveis.tratador ??= 0;
     e.despensa ??= {};
