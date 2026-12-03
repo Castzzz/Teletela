@@ -65,6 +65,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     arrancar: () => tocar.tom([[262, 0], [175, .05]], { onda: 'sine', dura: .14, volume: .2 }),
     proxima: () => tocar.tom([[659, 0]], { onda: 'sine', dura: .1, volume: .1 }),
     vender: () => tocar(somDeFicha(), 0, .5), venderMaquina: () => tocar(somDeFicha(), 0, .5), ajudar: () => tocar('fichas', 0, .5),
+    decoracao: () => tocar('fichas', 0, .5), removerDecoracao: () => tocar(somDeFicha(), 0, .5),
   };
   Object.assign(SOM, { plantarVazios: SOM.plantar, colherTudo: SOM.colher, proximaTodos: SOM.proxima });
   Object.assign(SOM, {
@@ -234,6 +235,30 @@ export function configurarCassino({ socket, appState, showToast }) {
   const ICONE_BICHO = { galinha: folha('cassino-local/fazenda/galinha.png', 1, 0, 16, 48, 64, 2.5), vaca: folha('cassino-local/fazenda/vaca.png', 1, 0, 24, 72, 96, 1.6) };
   const ICONE_FABRICA = { moinho: iconeItem('racao'), padaria: iconeItem('pao'), laticinio: iconeItem('queijo') };
   const ICONE_MAQ = { caca: img('cassino-local/slot.png'), roleta: img('cassino-local/roleta.png'), vinte: img('cassino-local/blackjack.png'), poker: img('cassino-local/poker-duplo.png') };
+  const ICONE_CHAO = {
+    vermelho: 'background:url(cassino-local/tapete.png) 0 0/32px 32px repeat',
+    azul:     'background:url(cassino-local/tapete-azul.png) 0 0/32px 32px repeat',
+  };
+  const ICONE_PAREDE = {
+    preta:    'background:#222229 url(cassino-local/parede-preta.png) center/64px 16px repeat-x',
+    vermelha: 'background:#7c1f2c url(cassino-local/parede-vermelha.png) center/48px 16px repeat-x',
+    bege:     'background:#b5aa91 url(cassino-local/parede-bege.png) center/64px 16px repeat-x',
+  };
+  const ICONE_DECOR = {
+    banquinho: img('cassino-local/banquinho.png'),
+    cadeira:   img('cassino-local/cadeira.png'),
+    grade:     img('cassino-local/grade.png'),
+    luz:       img('cassino-local/luz.png'),
+  };
+  function itemEstilo(categoria, id, icone, nome, custo, tem, ativoEstilo) {
+    const pode = saldo != null && saldo >= custo;
+    const botao = ativoEstilo
+      ? '<button type="button" class="cassino-preco" disabled>Em uso</button>'
+      : tem
+        ? `<button type="button" class="cassino-preco pode" data-decor-cat="${categoria}" data-decor-id="${id}">Usar</button>`
+        : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-decor-cat="${categoria}" data-decor-id="${id}" aria-label="Comprar ${nome} por ${fmt(custo)} coins" ${pode ? '' : 'aria-disabled="true"'}>${fmt(custo)}</button>`;
+    return `<li class="cassino-item"><span class="cassino-icone" style="${icone}"></span><div><strong>${nome}</strong><span>${ativoEstilo ? 'Equipado no salão' : tem ? 'Liberado nesta temporada' : 'Só visual · zera na temporada'}</span></div>${botao}</li>`;
+  }
   // Fama: estrelas, bônus e quanto falta pro próximo nível (em coins apostados ou mãos).
   const fmtCurto = v => v >= 1e6 ? `${String(+(v / 1e6).toFixed(1)).replace('.', ',')} mi` : v >= 1e4 ? `${fmt(v / 1e3)} mil` : fmt(v);
   function textoFama(id) {
@@ -264,6 +289,24 @@ export function configurarCassino({ socket, appState, showToast }) {
       for (const [id, f] of Object.entries(R.FUNCIONARIOS)) {
         h += item({ icone: iconeCorpo(f.corpo), nome: f.cargo, texto: f.efeito,
           preco: f.custo, tipo: 'func', id, feito: e.funcionarios[id] ? 'Contratado' : null, rotulo: 'Contratar' });
+      }
+      const dec = e.decoracao || R.novaDecoracao();
+      h += '<li class="cassino-secao">Decoração do salão</li>';
+      h += '<li class="cassino-dica">Só visual (sem bônus) e zera junto na temporada. Peças soltas podem ser movidas em Editar salão.</li>';
+      for (const [id, c] of Object.entries(R.CHAOS)) {
+        h += itemEstilo('chao', id, ICONE_CHAO[id], c.nome, c.custo, Boolean(dec.chaos?.[id]), dec.chao === id);
+      }
+      for (const [id, p] of Object.entries(R.PAREDES)) {
+        h += itemEstilo('parede', id, ICONE_PAREDE[id], p.nome, p.custo, Boolean(dec.paredes?.[id]), dec.parede === id);
+      }
+      for (const [id, p] of Object.entries(R.DECOR_PECAS)) {
+        const n = dec.pecas?.[id] || 0;
+        const pode = saldo != null && saldo >= p.custo;
+        const botao = n >= p.max
+          ? '<button type="button" class="cassino-preco" disabled>Máximo</button>'
+          : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-decor-cat="peca" data-decor-id="${id}" aria-label="Comprar ${p.nome} por ${fmt(p.custo)} coins" ${pode ? '' : 'aria-disabled="true"'}>${fmt(p.custo)}</button>`;
+        const remover = n > 0 ? `<button type="button" class="cassino-vender" data-remover-decor="${id}">Remover (+${fmt(R.valorRemoverDecoracao(id))})</button>` : '';
+        h += `<li class="cassino-item"><span class="cassino-icone" style="${ICONE_DECOR[id]}"></span><div><strong>${p.nome} <small>${n}/${p.max}</small></strong><span>Peça solta pro salão</span>${remover}</div>${botao}</li>`;
       }
       h += `<li class="cassino-secao">Lojinha das estrelas · ★ ${e.estrelas}</li>`;
       const falta = R.faltamProMaximo(e);
@@ -309,7 +352,7 @@ export function configurarCassino({ socket, appState, showToast }) {
   function medirEscala() {
     const cenaEl = $('.cassino-cena[data-cena="cassino"]');
     if (!salaAtual || cenaEl.hidden) return false;
-    const larg = cenaEl.clientWidth - 16, alt = cenaEl.clientHeight - 16;
+    const larg = cenaEl.clientWidth, alt = cenaEl.clientHeight;
     if (larg <= 0 || alt <= 0) return false;
     // múltiplo de 1/4: perto do inteiro, sem deixar sobra grande na tela
     const novo = Math.max(0.5, Math.min(4, Math.floor(Math.min(larg / (salaAtual.w * C), alt / (salaAtual.h * C)) * 4) / 4));
@@ -324,9 +367,10 @@ export function configurarCassino({ socket, appState, showToast }) {
     const p = R.PECAS[tipo];
     const fundo = (py + p.h) * C; // linha do pé da peça
     let dentro;
-    if (tipo === 'caca') dentro = `<span class="cassino-slot${i % 2 ? ' outro' : ''}"></span>`;
+    if (tipo === 'caca') dentro = `<span class="cassino-slot" style="animation-delay:${-((i * 0.37) % 2.4).toFixed(2)}s"></span>`;
     else if (tipo === 'bar') dentro = '<img src="cassino-local/balcao.png" alt="">' + (x.niveis.bar ? '<span class="cassino-bar-info"></span>' : '<span class="cassino-placa">Bar fechado</span>');
-    else dentro = `<img src="cassino-local/${{ roleta: 'roleta', vinte: 'blackjack', poker: 'poker-duplo', vaso: 'planta', dados: 'dados' }[tipo]}.png" alt="">`;
+    else if (tipo === 'dados') dentro = `<img src="cassino-local/dado-${i % 2 ? 2 : 1}.png" alt="">`;
+    else dentro = `<img src="cassino-local/${{ roleta: 'roleta', vinte: 'blackjack', poker: 'poker-duplo', vaso: 'planta', banquinho: 'banquinho', cadeira: 'cadeira', grade: 'grade', luz: 'luz' }[tipo]}.png" alt="">`;
     return `<div class="cassino-obj obj-${tipo}${tipo === 'bar' && !x.niveis.bar ? ' fechado' : ''}" data-tipo="${tipo}" data-i="${i}" role="img" aria-label="${p.nome}"`
       + ` style="--x:${px};--y:${py};--w:${p.w};--h:${p.h};--pw:${p.px[0]};--ph:${p.px[1]};z-index:${fundo}">${dentro}</div>`;
   }
@@ -334,7 +378,8 @@ export function configurarCassino({ socket, appState, showToast }) {
   function desenharCassino() {
     const x = vendo();
     const s = R.sala(x);
-    const nova = `${visitando?.chave}|${s.w}|${x.niveis.bar}|${JSON.stringify(x.layout)}|${editando}`;
+    const dec = x.decoracao || R.novaDecoracao();
+    const nova = `${visitando?.chave}|${s.w}|${x.niveis.bar}|${dec.chao}|${dec.parede}|${JSON.stringify(x.layout)}|${editando}`;
     $('.cassino-editar').hidden = Boolean(visitando);
     $('.cassino-editar').textContent = editando ? 'Pronto' : 'Editar salão';
     $('.cassino-editar').classList.toggle('ouro', editando);
@@ -342,6 +387,8 @@ export function configurarCassino({ socket, appState, showToast }) {
       assinaturaSala = nova; salaAtual = s;
       const el = salaEl();
       el.style.setProperty('--sw', s.w); el.style.setProperty('--sh', s.h);
+      el.dataset.chao = dec.chao || 'vermelho';
+      el.dataset.parede = dec.parede || 'preta';
       el.classList.toggle('editando', editando);
       let h = `<div class="cassino-porta" style="--x:${s.porta.x};--y:${s.porta.y};--w:${s.porta.w};--h:${s.porta.h}"></div>`;
       for (const [tipo, lista] of Object.entries(x.layout)) lista.forEach((pos, i) => { h += htmlPeca(x, tipo, i, pos); });
@@ -368,7 +415,9 @@ export function configurarCassino({ socket, appState, showToast }) {
     if (!pecas.length) return por(camada, '');
     por(camada, R.gorjetasEm(x, agora()).map(g => {
       const [t, [px, py]] = pecas[Math.floor(g.lugar * pecas.length)];
-      return `<button type="button" class="cassino-gorjeta${g.vip ? ' vip' : ''}" data-gorjeta="${g.id}" style="--x:${px + R.PECAS[t].w / 2};--y:${py}" aria-label="${g.vip ? 'Cliente VIP: pegar a gorjeta' : 'Pegar a gorjeta'}">${g.vip ? 'VIP' : '+'}</button>`;
+      return `<button type="button" class="cassino-gorjeta${g.vip ? ' vip' : ''}" data-gorjeta="${g.id}" style="--x:${px + R.PECAS[t].w / 2};--y:${py}" aria-label="${g.vip ? 'Cliente VIP: pegar a gorjeta' : 'Pegar a gorjeta'}">`
+        + `<img src="cassino-local/${g.vip ? 'gorjeta-vip' : 'gorjeta-moeda'}.png" alt="" draggable="false">`
+        + (g.vip ? '<span class="gorjeta-selo">VIP</span>' : '') + '</button>';
     }).join(''));
   }
 
@@ -460,7 +509,7 @@ export function configurarCassino({ socket, appState, showToast }) {
       return opcoes;
     }
     if (p.papel === 'crupie') return mesas.flatMap(atras);
-    if (p.papel === 'seguranca' && Math.random() < 0.7) return [[s.porta.x - 2, s.h - 2], [s.porta.x + s.porta.w + 1, s.h - 2]].filter(c => livre(...c));
+    if (p.papel === 'seguranca' && Math.random() < 0.7) return [[s.porta.x - 2, s.h - 2], [s.porta.x + s.porta.w + 1, s.h - 2], [s.porta.x - 4, s.h - 2], [s.porta.x + s.porta.w + 3, s.h - 2]].filter(c => livre(...c));
     return [];
   }
   function proximo(p, comeco = false) {
@@ -1106,6 +1155,17 @@ export function configurarCassino({ socket, appState, showToast }) {
     if (d.legado) {
       if (b.getAttribute('aria-disabled') === 'true') return showToast('Estrelas insuficientes.', 'error');
       if (await acao('legado', { id: d.legado })) showToast(`${R.LEGADO[d.legado].nome}: fica pra sempre!`, 'success', 2200);
+      return;
+    }
+    if (d.decorCat) {
+      if (b.getAttribute('aria-disabled') === 'true') return showToast('Coins insuficientes.', 'error');
+      const r = await acao('decoracao', { categoria: d.decorCat, id: d.decorId });
+      if (r) showToast(d.decorCat === 'peca' ? `${R.DECOR_PECAS[d.decorId].nome} colocado no salão!` : 'Visual do salão atualizado!', 'success', 1800);
+      return;
+    }
+    if (d.removerDecor) {
+      const r = await acao('removerDecoracao', { id: d.removerDecor }, ev, x => `+${fmt(x.valor)}`);
+      if (r) showToast(`${R.DECOR_PECAS[d.removerDecor].nome} removido (+${fmt(r.valor)}).`, 'success', 1800);
       return;
     }
     if (d.venderMaq) {

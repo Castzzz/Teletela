@@ -359,7 +359,7 @@ test('qualquer combinação de máquinas cabe na sala, comprando uma de cada vez
       for (const id of ['caca', 'roleta', 'vinte', 'poker']) while (e.maquinas[id] < quer[id]) { e.maquinas[id]++; R.garantirLayout(e); }
       for (const id of ids) assert.equal(e.layout[id].length, quer[id], `salão ${n}, ${JSON.stringify(quer)}: ${id} sem lugar`);
       const rs = R.retangulos(e);
-      assert.equal(rs.length, R.usados(e) + 4);
+      assert.equal(rs.length, R.usados(e) + 5);
       for (const q of rs) assert.ok(R.cabe(e, q.tipo, q.x, q.y, { tipo: q.tipo, i: q.i }));
     }
   }
@@ -647,4 +647,151 @@ test('ação que mexe em coins grava o cassino na hora (queda logo depois não p
     assert.equal(salvo.jogadores.Ana.estado.barraca[0], null, 'a oferta saiu da barraca da Ana');
     assert.equal(salvo.jogadores.Bia.estado.estoque.milho, 3, 'o milho está no celeiro da Bia');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('caça-níquel estreito cola lado a lado com folga 0 e respeita folga com outras peças', () => {
+  assert.equal(R.PECAS.caca.w, 2);
+  assert.equal(R.PECAS.caca.h, 6);
+  const e = R.novoEstado(0);
+  e.maquinas.caca = 4;
+  R.garantirLayout(e);
+  assert.equal(e.layout.caca.length, 4);
+  // comprados automaticamente ficam colados lado a lado (dx = w = 2, mesmo y)
+  for (let i = 1; i < 4; i++) {
+    assert.equal(e.layout.caca[i][0] - e.layout.caca[i - 1][0], R.PECAS.caca.w);
+    assert.equal(e.layout.caca[i][1], e.layout.caca[0][1]);
+  }
+  const [x0, y0] = e.layout.caca[0];
+  // com folga 2: cabe colado ao lado de outro caça-níquel, mas não colado embaixo nem em uma roleta
+  assert.equal(R.cabe(e, 'caca', x0 + R.PECAS.caca.w * 4, y0, null, 2), true);
+  assert.equal(R.cabe(e, 'caca', x0, y0 + R.PECAS.caca.h, null, 2), false);
+  assert.equal(R.cabe(e, 'roleta', x0 + R.PECAS.caca.w * 4, y0, null, 2), false);
+  // manualmente (folga 0) pode encostar em qualquer direção sem sobrepor
+  assert.equal(R.cabe(e, 'caca', x0, y0 + R.PECAS.caca.h, null, 0), true);
+  assert.equal(R.cabe(e, 'caca', x0 + 1, y0, null, 0), false);
+});
+
+test('migração de save com layout antigo (caça-níquel 4×6) preserva máquinas, fichas e demais peças', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-salao3-'));
+  try {
+    const t = Date.UTC(2026, 10, 25, 15);
+    const antigo = R.novoEstado(t);
+    delete antigo.salao3;
+    antigo.niveis.salao = 2;
+    antigo.maquinas = { caca: 6, roleta: 2, vinte: 1, poker: 0 };
+    // layout antigo com caça-níqueis de largura 4 espaçados de 6 em 6 e roleta em posição escolhida
+    antigo.layout = {
+      bar: [[52, 3]],
+      dados: [[47, 5]],
+      vaso: [[1, 33], [66, 33]],
+      caca: [[1, 3], [7, 3], [13, 3], [19, 3], [25, 3], [31, 3]],
+      roleta: [[2, 14], [20, 14]],
+      vinte: [[40, 14]],
+      poker: [],
+    };
+    const fichasAntes = 12345;
+    fs.writeFileSync(path.join(dir, 'cassino.json'), JSON.stringify({
+      version: 1,
+      temporada: { numero: 1, inicio: t, fim: Date.UTC(2027, 0, 1) },
+      jogadores: { Ana: { nome: 'Ana', estado: antigo } },
+    }));
+    const { conectar, fichas } = montar({ diretorio: dir });
+    fichas.pegar('Ana', 'Ana');
+    fichas.ajustar('Ana', fichasAntes - fichas.resumo('Ana').saldo);
+    const a = conectar('Ana');
+    const r = a.pedir('ver');
+    assert.equal(a.saldo, fichasAntes, 'não perde fichas');
+    assert.deepEqual(r.estado.maquinas, { caca: 6, roleta: 2, vinte: 1, poker: 0 }, 'não perde máquinas');
+    assert.equal(r.estado.layout.caca.length, 6);
+    assert.deepEqual(r.estado.layout.roleta, [[2, 14], [20, 14]], 'preserva peças já arrumadas');
+    assert.deepEqual(r.estado.layout.vinte, [[40, 14]]);
+    // caça-níqueis antigos foram compactados colados lado a lado
+    assert.equal(r.estado.layout.caca[1][0] - r.estado.layout.caca[0][0], R.PECAS.caca.w);
+    assert.equal(r.estado.layout.dados.length, 2, 'dados rosas separados em 2 peças');
+    const s = R.sala(r.estado);
+    assert.ok(r.estado.layout.dados[0][0] < s.porta.x && r.estado.layout.dados[1][0] >= s.porta.x + s.porta.w, 'um dado de cada lado da porta');
+    for (const p of R.retangulos(r.estado)) assert.ok(R.cabe(r.estado, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('dados rosas: 2 peças separadas nos lados da porta e ambas móveis pelo jogador', () => {
+  const { conectar } = montar();
+  const a = conectar('Ana');
+  const r = a.pedir('ver');
+  const s = R.sala(r.estado);
+  assert.equal(r.estado.layout.dados.length, 2);
+  assert.ok(r.estado.layout.dados[0][0] + R.PECAS.dados.w <= s.porta.x);
+  assert.ok(r.estado.layout.dados[1][0] >= s.porta.x + s.porta.w);
+  assert.ok(!a.pedir('mover', { tipo: 'dados', i: 0, x: 10, y: 12 }).erro);
+  const r2 = a.pedir('mover', { tipo: 'dados', i: 1, x: 14, y: 12 });
+  assert.ok(!r2.erro);
+  assert.deepEqual(r2.estado.layout.dados, [[10, 12], [14, 12]]);
+});
+
+test('personalização do salão: chão, parede, peças soltas móveis, remoção e reset na temporada', () => {
+  const { conectar } = montar({ teste: true });
+  const a = conectar('Ana');
+  let r = a.pedir('ver');
+  assert.equal(r.estado.decoracao.chao, 'vermelho');
+  assert.equal(r.estado.decoracao.parede, 'preta');
+  const faltaAntes = R.faltamProMaximo(r.estado);
+  const saldo0 = a.saldo;
+
+  // troca chão pra azul (cobra) e volta pro vermelho e pro azul (grátis depois de comprado)
+  r = a.pedir('decoracao', { categoria: 'chao', id: 'azul' });
+  assert.ok(!r.erro);
+  assert.equal(r.estado.decoracao.chao, 'azul');
+  assert.equal(a.saldo, saldo0 - R.CHAOS.azul.custo);
+  r = a.pedir('decoracao', { categoria: 'chao', id: 'vermelho' });
+  assert.equal(r.estado.decoracao.chao, 'vermelho');
+  assert.equal(a.saldo, saldo0 - R.CHAOS.azul.custo);
+  r = a.pedir('decoracao', { categoria: 'chao', id: 'azul' });
+  assert.equal(r.estado.decoracao.chao, 'azul');
+  assert.equal(a.saldo, saldo0 - R.CHAOS.azul.custo);
+
+  // troca parede pra bege e vermelha
+  r = a.pedir('decoracao', { categoria: 'parede', id: 'bege' });
+  assert.equal(r.estado.decoracao.parede, 'bege');
+  r = a.pedir('decoracao', { categoria: 'parede', id: 'vermelha' });
+  assert.equal(r.estado.decoracao.parede, 'vermelha');
+
+  // compra uma de cada peça solta: entra na grade sem gastar vaga de máquina nem mexer no máximo
+  for (const id of ['banquinho', 'cadeira', 'grade', 'luz']) {
+    r = a.pedir('decoracao', { categoria: 'peca', id });
+    assert.ok(!r.erro, id);
+    assert.equal(r.estado.decoracao.pecas[id], 1);
+    assert.equal(r.estado.layout[id].length, 1);
+  }
+  assert.equal(R.usados(r.estado), 0, 'peças decorativas não ocupam vaga de máquina');
+  assert.equal(R.faltamProMaximo(r.estado), faltaAntes, 'decoração é só cosmético');
+
+  // mover peça decorativa funciona na grade
+  const rMov = a.pedir('mover', { tipo: 'luz', i: 0, x: 20, y: 15 });
+  assert.ok(!rMov.erro);
+  assert.deepEqual(rMov.estado.layout.luz[0], [20, 15]);
+
+  // remover devolve parte dos coins sem contar como ganho da temporada
+  const antesRem = a.saldo;
+  const rRem = a.pedir('removerDecoracao', { id: 'grade' });
+  assert.ok(!rRem.erro);
+  assert.equal(rRem.resultado.valor, R.valorRemoverDecoracao('grade'));
+  assert.equal(a.saldo, antesRem + R.valorRemoverDecoracao('grade'));
+  assert.equal(rRem.estado.decoracao.pecas.grade, 0);
+  assert.equal(rRem.estado.layout.grade.length, 0);
+  assert.equal(rRem.estado.ganhoTemporada, 0);
+
+  // entradas inválidas são recusadas
+  assert.ok(a.pedir('decoracao', { categoria: 'chao', id: 'constructor' }).erro);
+  assert.ok(a.pedir('decoracao', { categoria: 'outra', id: 'azul' }).erro);
+  assert.ok(a.pedir('removerDecoracao', { id: 'grade' }).erro);
+  assert.ok(a.pedir('removerDecoracao', { id: 'constructor' }).erro);
+
+  // zera junto na temporada
+  const fim = a.pedir('encerrarTemporada');
+  assert.equal(fim.estado.decoracao.chao, 'vermelho');
+  assert.equal(fim.estado.decoracao.parede, 'preta');
+  assert.deepEqual(fim.estado.decoracao.pecas, { banquinho: 0, cadeira: 0, grade: 0, luz: 0 });
+  assert.equal(fim.estado.layout.luz.length, 0);
 });

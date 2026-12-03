@@ -6,5 +6,6 @@ Sprites do cassino e da roça (atividade idle):
 - Farming Crops 16x16, de josehzz (CC0) — https://opengameart.org/content/farming-crops-16x16 → plantas.png
 - 100 Free Pixel Art Foods, de Alex Kovacs (CC BY 4.0) — https://alexkovacsart.itch.io/free-pixel-art-foods → ícones de comida e bebida (drink_wine, drink_pinacolada e snack_popcorn foram desenhados pra Teletela no mesmo estilo)
 - Fantasy RPG Character Base (demo), de Franuka (CC BY 4.0) — https://franuka.itch.io/rpg-character-base → corpo01–03.png
+- Kyrise's Free 16x16 RPG Icon Pack V1.3, de Kyrise (CC BY 4.0) — https://kyrise.itch.io/ → gorjeta-moeda.png (em public/cassino-local/)
 O salão do cassino (public/cassino-local/) é do "2D Top Down Pixel Art Tileset Casino", de Jephed / Game Between
 The Lines; fica fora do git até o autor confirmar que pode redistribuir. As fotos dos amigos também ficam fora.
