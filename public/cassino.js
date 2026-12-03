@@ -315,7 +315,7 @@ export function configurarCassino({ socket, appState, showToast }) {
   }
   function melhoria(id, arte, texto, rotulo, temaVitrine = 'vitrine-cassino') {
     const m = R.MELHORIAS[id], n = e.niveis[id], preco = R.custoMelhoria(e, id);
-    const varios = m.valores.length > 2;
+    const varios = m.valores.length > 2 && id !== 'bar'; // o bar tem nível 2, mas ele aparece como outro cartão
     const t = preco == null ? texto(m.valores[n]) : rotulo ? texto(m.valores[n + 1]) : `${texto(m.valores[n])} → ${m.valores[n + 1]}`;
     return cartaoLoja({
       arte, temaVitrine, selo: varios ? `Nível ${n + 1}/${m.valores.length}` : (preco == null ? 'Aberto' : ''),
@@ -401,7 +401,13 @@ export function configurarCassino({ socket, appState, showToast }) {
       } else if (abaAtiva === 'predio') {
         h += melhoria('salao', arteImg('cassino-local/mesinha.png', 54, 75), v => `${v} lugares`);
         h += melhoria('cofre', arteImg('cassino-local/saco.png', 36, 90), v => `Guarda ${v} h de produção`);
-        h += melhoria('bar', arteImg('cassino-local/balcao.png', 144, 44), () => `Vende o que a fazenda colhe e dá +${Math.round((e.funcionarios.neves ? R.BONUS_BARMAN : R.BONUS_BAR) * 100)}% por produto`, 'Abrir');
+        if (!e.niveis.bar) h += melhoria('bar', arteImg('cassino-local/balcao.png', 144, 44), () => `Vende o que a fazenda colhe e dá +${Math.round((e.funcionarios.neves ? R.BONUS_BARMAN : R.BONUS_BAR) * 100)}% por produto`, 'Abrir');
+        // nível 2: a cozinha caprichada (pratos a 3× em vez de 1,2×)
+        else h += cartaoLoja({
+          arte: arteImg('cassino-local/balcao.png', 144, 44), temaVitrine: 'vitrine-cassino', selo: e.niveis.bar >= 2 ? 'Feito' : '',
+          nome: 'Cozinha caprichada', texto: `Os pratos da cozinha saem a ${String(R.COZINHA_CAPRICHADA).replace('.', ',')}× o valor do item (hoje ${String(R.precoCozinha(e)).replace('.', ',')}×)`,
+          preco: R.custoMelhoria(e, 'bar'), tipo: 'melhoria', id: 'bar', feito: e.niveis.bar >= 2 ? 'Feito' : null, rotulo: 'Melhorar',
+        });
       } else if (abaAtiva === 'equipe') {
         for (const [id, f] of Object.entries(R.FUNCIONARIOS)) {
           h += cartaoLoja({

@@ -976,7 +976,7 @@ test('cozinha do bar: vende os pratos da despensa até a reserva e o bônus cont
   // queijo, ovo e leite estão acima da reserva; pão (2) fica guardado pro balcão
   assert.deepEqual(R.pratosNoBar(e).sort(), ['leite', 'ovo', 'queijo']);
   assert.equal(R.bonusBar(e), R.BONUS_BAR, 'três pratos valem um bônus só');
-  const esperado = R.porHoraCozinha(e) * (R.ITENS.queijo.valor + R.ITENS.ovo.valor + R.ITENS.leite.valor) * R.COZINHA_PRECO;
+  const esperado = R.porHoraCozinha(e) * (R.ITENS.queijo.valor + R.ITENS.ovo.valor + R.ITENS.leite.valor) * R.precoCozinha(e);
   assert.ok(Math.abs(R.rendaCozinha(e) - esperado) < 1e-9);
   const porHora = R.porHoraCozinha(e);
   R.avancar(e, R.INAUGURACAO + H / 6); // 10 min de cozinha
@@ -1040,4 +1040,16 @@ test('segurança: +30% nos caça-níqueis e roletas, sem mexer no cofre', () => 
   e.funcionarios.gg = true;
   assert.equal(R.taxaBase(e) - antes, (2 * 20 + 40) * 0.3);
   assert.equal(R.cofreHoras(e), cofre);
+});
+
+test('cozinha caprichada (bar nível 2): pratos a 3× em vez de 1,2×', () => {
+  const e = R.novoEstado(0);
+  e.fichas = 1e6; e.despensa = { queijo: 20 };
+  assert.ok(R.acoes.melhorar(e, 'bar').ok);
+  const antes = R.rendaCozinha(e);
+  assert.equal(R.precoCozinha(e), R.COZINHA_PRECO);
+  assert.ok(R.acoes.melhorar(e, 'bar').ok);
+  assert.equal(e.niveis.bar, 2);
+  assert.ok(Math.abs(R.rendaCozinha(e) / antes - R.COZINHA_CAPRICHADA / R.COZINHA_PRECO) < 1e-9);
+  assert.equal(R.acoes.melhorar(e, 'bar').erro, 'Já está no máximo.');
 });

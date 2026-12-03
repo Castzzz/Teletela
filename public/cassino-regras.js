@@ -39,7 +39,8 @@ export const MELHORIAS = {
   fazendeiro: { nome: 'Fazendeiro',       valores: [6, 8, 10, 12],             custo: [800, 4000, 15000],           unidade: 'h' },
   adubo:     { nome: 'Adubo',             valores: [0, 5, 10, 15, 20],         custo: [1500, 5000, 12000, 30000],   unidade: '% mais rápido' },
   celeiro:   { nome: 'Celeiro',           valores: [60, 100, 150, 200, 300, 400, 550, 750, 1000, 1250, 1500], custo: [300, 500, 800, 1200, 1700, 2400, 3300, 4500, 6000, 8000], unidade: 'porções' },
-  bar:       { nome: 'Abrir o bar',       valores: [0, 1],                     custo: [1500],                       unidade: '' },
+  // 5.2: nível 2 (Cozinha caprichada) sobe os pratos da cozinha de 1,2× pra 3× o valor do item
+  bar:       { nome: 'Abrir o bar',       valores: [0, 1, 2],                  custo: [1500, 20000],                unidade: '' },
   // 5.2: a despensa guarda o que vem dos bichos e das fábricas (o celeiro segue só pra colheita).
   // 5.2: fila maior só no moinho (com o Tratador, a ração vira o gargalo dos bichos)
   moinho:    { nome: 'Moinho maior',      valores: [3, 6, 10, 15],             custo: [1200, 4000, 10000],          unidade: 'receitas na fila' },
@@ -471,7 +472,8 @@ export const COZINHA = {
   croissant: { nome: 'Croissant' },
   queijo:    { nome: 'Porção de queijo' },
 };
-export const COZINHA_PRECO = 1.2, COZINHA_RESERVA = 3;
+export const COZINHA_PRECO = 1.2, COZINHA_CAPRICHADA = 3, COZINHA_RESERVA = 3;
+export const precoCozinha = e => e.niveis.bar >= 2 ? COZINHA_CAPRICHADA : COZINHA_PRECO;
 // pratos de cada tipo por hora: um terço do movimento do bar, no mínimo 4
 export const porHoraCozinha = e => Math.max(4, consumoBar(e) / 3);
 export function pratosNoBar(e) {
@@ -479,7 +481,7 @@ export function pratosNoBar(e) {
   return Object.keys(COZINHA).filter(k => (e.despensa?.[k] || 0) > COZINHA_RESERVA + 0.01);
 }
 export function rendaCozinha(e) {
-  return pratosNoBar(e).reduce((t, k) => t + porHoraCozinha(e) * ITENS[k].valor * COZINHA_PRECO, 0) * multiplicadorGeral(e);
+  return pratosNoBar(e).reduce((t, k) => t + porHoraCozinha(e) * ITENS[k].valor * precoCozinha(e), 0) * multiplicadorGeral(e);
 }
 export function taxaBase(e) {
   let t = 0;
