@@ -70,6 +70,7 @@ app.whenReady().then(async () => {
   }
   // Com o salão cheio, mostra o preço da próxima (desabilitado) com a dica "Amplie o salão".
   await until(a, 'document.querySelector("[data-tipo=maquina][data-id=caca]").disabled && /\\d/.test(document.querySelector("[data-tipo=maquina][data-id=caca]").textContent) && document.querySelector(".cassino-loja-lista").textContent.includes("Amplie o salão")');
+  await print(a, 'loja-cassino');
   await click(a, '[data-fechar-loja]');
   await until(a, 'document.querySelector(".cassino-loja-modal").hidden');
   if (await saldo() >= antes) throw Error('A carteira não desceu');
@@ -106,6 +107,7 @@ app.whenReady().then(async () => {
   // Construções na fazenda: abrir loja da fazenda, comprar moinho e galinheiro, abrir painel e mover no modo Editar fazenda.
   await click(a, '[data-abrir-loja]');
   await until(a, '!document.querySelector(".cassino-loja-modal").hidden && document.querySelector(".cassino-loja-titulo").textContent === "Loja da fazenda"');
+  await print(a, 'loja-fazenda');
   await click(a, '[data-tipo="fabrica"][data-id="moinho"]');
   await until(a, 'document.querySelectorAll(".obj-moinho").length === 1');
   await click(a, '[data-loja-aba="bichos"]');

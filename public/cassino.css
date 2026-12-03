@@ -44,7 +44,8 @@
   --loja-cabeca: color-mix(in srgb, var(--loja-madeira) 26%, var(--bg-tertiary));
   --loja-cartao: color-mix(in srgb, var(--loja-madeira) 7%, var(--bg-card, var(--bg-tertiary)));
   --loja-borda: color-mix(in srgb, #9b7048 34%, var(--border-medium));
-  --loja-borda-forte: color-mix(in srgb, var(--px-ouro) 42%, var(--loja-madeira));
+  /* contorno de destaque neutro: o dourado fica só no que é ação (preço, ampliar) */
+  --loja-borda-forte: color-mix(in srgb, var(--text-muted) 42%, var(--loja-borda));
   --loja-destaque-texto: var(--px-ouro);
   container: cassino / inline-size;
 }
@@ -53,14 +54,14 @@
   --loja-cabeca: #1a130e;
   --loja-cartao: #161311;
   --loja-borda: #342519;
-  --loja-borda-forte: color-mix(in srgb, var(--px-ouro) 46%, #4a311f);
+  --loja-borda-forte: #4d4038;
 }
 :root[data-theme="claro"] #jogo-cassino {
   --loja-superficie: #f8f4ec;
   --loja-cabeca: #ede3d1;
   --loja-cartao: #ffffff;
   --loja-borda: #d6c5a9;
-  --loja-borda-forte: #9e733b;
+  --loja-borda-forte: #b5a283;
   --loja-destaque-texto: #7d5200;
 }
 /* Ocupa a altura que sobra na mesa, sem a página rolar: o salão encolhe pra caber e
@@ -395,9 +396,10 @@
 .cassino-loja-modal[hidden] { display: none; }
 .cassino-loja-caixa {
   display: flex; flex-direction: column; width: min(64rem, calc(100vw - 2rem)); max-height: min(54rem, calc(100vh - 2.2rem));
-  border: 2px solid var(--loja-borda-forte); border-radius: 18px; overflow: hidden;
+  border: 1px solid var(--loja-borda); border-radius: 16px; overflow: hidden;
   background: var(--loja-superficie); color: var(--text-normal);
-  box-shadow: 0 24px 64px rgb(0 0 0 / 55%), inset 0 1px 0 color-mix(in srgb, var(--px-ouro) 30%, transparent);
+  /* sem moldura dourada: a caixa se separa do fundo pela sombra e por um fio claro em cima */
+  box-shadow: 0 30px 70px -18px rgb(0 0 0 / 65%), 0 10px 24px rgb(0 0 0 / 25%), inset 0 1px 0 rgb(255 255 255 / 6%);
   animation: loja-entrar .16s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 @keyframes loja-entrar {
@@ -407,8 +409,7 @@
 .cassino-loja-cabeca {
   display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap;
   padding: .9rem 1.15rem .8rem;
-  background: linear-gradient(180deg, var(--loja-cabeca), color-mix(in srgb, var(--loja-cabeca) 72%, var(--loja-superficie)));
-  border-bottom: 1px solid var(--loja-borda);
+  background: var(--loja-cabeca);
 }
 .cassino-loja-cabeca-esq { min-width: 0; }
 .cassino-loja-titulo {
@@ -438,24 +439,24 @@
 
 /* Abas da loja */
 .cassino-loja-abas {
-  display: flex; align-items: center; gap: .35rem; padding: .55rem 1.15rem;
-  overflow-x: auto; scrollbar-width: none;
-  background: color-mix(in srgb, var(--loja-cabeca) 48%, var(--loja-superficie));
-  border-bottom: 1px solid var(--loja-borda);
+  display: flex; align-items: flex-end; gap: .2rem; padding: .15rem 1.15rem 0;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  background: var(--loja-cabeca);
+  box-shadow: inset 0 -1px 0 var(--loja-borda);
 }
 .cassino-loja-abas::-webkit-scrollbar { display: none; }
 .cassino-loja-abas button {
-  position: relative; flex: none; min-height: 36px; padding: .4rem .95rem;
-  border: 1px solid transparent; border-radius: 10px; background: transparent;
+  position: relative; flex: none; min-height: 38px; padding: .5rem 1rem .55rem;
+  border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; background: transparent;
   color: var(--text-muted); font: 700 .88rem/1 var(--fonte-titulo, inherit); cursor: pointer;
   transition: color .14s, background-color .14s, border-color .14s;
 }
-.cassino-loja-abas button:hover { color: var(--text-header); background: color-mix(in srgb, var(--loja-cartao) 65%, transparent); }
+.cassino-loja-abas button:hover { color: var(--text-header); background: color-mix(in srgb, var(--loja-superficie) 45%, transparent); }
 .cassino-loja-abas button[aria-selected="true"] {
-  background: var(--loja-cartao); color: var(--text-header); border-color: var(--loja-borda-forte);
-  box-shadow: inset 0 -2px 0 var(--px-ouro), 0 2px 6px rgb(0 0 0 / 16%);
+  background: var(--loja-superficie); color: var(--text-header); border-color: var(--loja-borda);
+  box-shadow: 0 -4px 10px -6px rgb(0 0 0 / 35%);
 }
-.cassino-loja-abas button:focus-visible { outline: 2px solid var(--text-link); outline-offset: 1px; }
+.cassino-loja-abas button:focus-visible { outline: 2px solid var(--text-link); outline-offset: -3px; }
 
 /* Corpo rolável e faixa contextual */
 .cassino-loja-corpo {
@@ -496,7 +497,7 @@
   box-shadow: 0 3px 10px rgb(0 0 0 / 14%);
   transition: border-color .15s, box-shadow .15s;
 }
-.loja-cartao:hover { border-color: var(--loja-borda-forte); box-shadow: 0 6px 18px rgb(0 0 0 / 22%); }
+.loja-cartao:hover { border-color: var(--loja-borda-forte); box-shadow: 0 8px 20px -4px rgb(0 0 0 / 28%); }
 .loja-cartao.concluido { opacity: .88; }
 
 /* Palco pixel art no topo de cada cartão */
