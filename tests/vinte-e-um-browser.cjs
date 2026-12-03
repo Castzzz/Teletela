@@ -62,6 +62,8 @@ app.whenReady().then(async () => {
   await until(a, 'document.querySelector("#fichas-na-mesa").textContent.includes("Pote de 20")');
   if (await js(a, 'document.querySelector("#carteira-21").textContent') !== '4.990') throw Error('A carteira não debitou a aposta');
   await click(a, '#ranking-21-botao');
+  // O ranking abre na temporada (5.2); a aba da carteira lista as duas contas.
+  await click(a, '#ranking-21 [data-periodo="carteira"]');
   await until(a, 'document.querySelectorAll("#ranking-21 li").length === 2');
   await click(a, '#fechar-ranking-21');
   await until(b, 'document.querySelectorAll(".carta-21").length === 4');
