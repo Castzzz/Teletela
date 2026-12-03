@@ -826,7 +826,7 @@
   padding-top: .45rem; border-top: 1px solid var(--border-subtle); font-size: .78rem; color: var(--text-muted);
 }
 .cassino-painel-faz .fila-linha { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
-.cassino-painel-faz .fila { display: flex; gap: .25rem; }
+.cassino-painel-faz .fila { display: flex; flex-wrap: wrap; gap: .25rem; min-width: 0; max-width: 100%; } /* moinho maior: até 15 espaços, quebram linha */
 .cassino-painel-faz .slot {
   position: relative; display: grid; place-items: center; width: 32px; height: 32px; overflow: hidden; border-radius: 7px;
   background: color-mix(in srgb, var(--bg-tertiary) 90%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-muted) 25%, transparent);

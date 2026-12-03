@@ -611,10 +611,11 @@ export function configurarCassino({ socket, appState, showToast }) {
     for (let y = 0; y < R.PAREDE; y++) for (let cx = 0; cx < s.w; cx++) grade.b[y * s.w + cx] = 1;
     for (const r of R.retangulos(x)) for (let y = r.y; y < r.y + r.h; y++) for (let cx = r.x; cx < r.x + r.w; cx++) grade.b[y * s.w + cx] = 1;
   }
-  const livre = (cx, cy) => grade && cx >= 0 && cy >= 0 && cx < grade.w && cy < grade.h && !grade.b[cy * grade.w + cx];
+  const livre = (cx, cy, g = grade) => g && cx >= 0 && cy >= 0 && cx < g.w && cy < g.h && !g.b[cy * g.w + cx];
   // Caminho em 8 direções (sem cortar quina de peça). A sala é pequena, então busca em largura basta.
-  function caminho(de, para) {
-    const { w, h } = grade, ini = de[1] * w + de[0], fim = para[1] * w + para[0];
+  // g: a grade (a do salão por padrão; a fazenda passa a dela pro Tratador).
+  function caminho(de, para, g = grade) {
+    const { w, h } = g, ini = de[1] * w + de[0], fim = para[1] * w + para[0];
     const veio = new Int32Array(w * h).fill(-1); veio[ini] = ini;
     const fila = [ini];
     for (let q = 0; q < fila.length; q++) {
@@ -623,8 +624,8 @@ export function configurarCassino({ socket, appState, showToast }) {
       const cx = at % w, cy = (at - cx) / w;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
         const nx = cx + dx, ny = cy + dy, n = ny * w + nx;
-        if (!livre(nx, ny) || veio[n] !== -1) continue;
-        if (dx && dy && (!livre(cx + dx, cy) || !livre(cx, cy + dy))) continue;
+        if (!livre(nx, ny, g) || veio[n] !== -1) continue;
+        if (dx && dy && (!livre(cx + dx, cy, g) || !livre(cx, cy + dy, g))) continue;
         veio[n] = at; fila.push(n);
       }
     }
@@ -1467,7 +1468,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     };
     novo('fazendeiro', 140, FRENTE);
     // tratador: anda entre os cercados e as fábricas
-    if (x.niveis.tratador) novo('tratador', 200, FRENTE + 40);
+    if (x.niveis.tratador) novo('tratador', ...livreMaisPerto(x, [200, FRENTE + 40]));
     // 5.2: um sprite por bicho comprado, andando dentro da posição atual do galinheiro/curral
     const galinhas = Math.min(6, x.bichos?.galinha.length || 0), vacas = Math.min(4, x.bichos?.vaca.length || 0);
     const ag = areaCercado(x, 'galinheiro'), ac = areaCercado(x, 'curral');
@@ -1505,13 +1506,15 @@ export function configurarCassino({ socket, appState, showToast }) {
     const vira = !b.sp.direcoes && b.esquerda;
     const e = b.sp.esc || 1, x = (b.fx + 8 - b.sp.pe[0] * e) * kFaz, y = (b.fy + 16 - b.sp.pe[1] * e) * kFaz;
     b.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)${vira ? ' scaleX(-1)' : ''}`;
-    b.el.style.zIndex = Math.round(b.fy);
+    b.el.style.zIndex = Math.round(b.fy + 16); // pelo pé (base da caixa), como as construções
   }
   function alvoBicho(b) {
     const x = vendo();
     if (b.papel === 'tratador') {
       const opcoes = ['galinheiro', 'curral', 'moinho', 'padaria', 'laticinio'].map(tipo => x.fazendaLayout?.[tipo]?.[0] && [tipo, x.fazendaLayout[tipo][0]])
-        .filter(Boolean).map(([tipo, [px, py]]) => [px * C + R.PECAS_FAZENDA[tipo].px[0] / 2 - 8, (py + R.PECAS_FAZENDA[tipo].h) * C - 6]);
+        // na frente da porta (abaixo da base, pra não passar atrás da casa); se ali não der
+        // (outra peça ou fim do mapa), a célula livre mais perto
+        .filter(Boolean).map(([tipo, [px, py]]) => livreMaisPerto(x, [px * C + R.PECAS_FAZENDA[tipo].px[0] / 2 - 8, (py + R.PECAS_FAZENDA[tipo].h) * C + 7]));
       if (opcoes.length) return sorteio(opcoes);
     }
     const area = b.sp.area === 'galinheiro' ? areaCercado(x, 'galinheiro') : b.sp.area === 'pasto' ? areaCercado(x, 'curral') : null;
@@ -1520,6 +1523,40 @@ export function configurarCassino({ socket, appState, showToast }) {
     // na frente dos canteiros (sem pisar neles), a caixa de venda e a porta do celeiro
     const opcoes = [[430, 166], [404, 170], ...Array.from({ length: Math.min(10, n) }, (_, i) => [CANT(i).x + 3, FRENTE])];
     return sorteio(opcoes);
+  }
+  // Grade da fazenda pro Tratador contornar as construções (e não passar atrás delas):
+  // canteiros, celeiro, cercados e construções bloqueiam; a arte de cada peça cabe na área dela.
+  function gradeFazenda(x) {
+    const ter = R.terrenoFazenda(), g = { w: ter.w, h: ter.h, b: new Uint8Array(ter.w * ter.h) };
+    for (const r of [...ter.fixos, ...R.retangulosFazenda(x)]) {
+      for (let y = r.y; y < r.y + r.h; y++) for (let cx = r.x; cx < r.x + r.w; cx++) if (cx < g.w && y < g.h) g.b[y * g.w + cx] = 1;
+    }
+    return g;
+  }
+  // Célula livre mais perto de onde o pé deve ficar (em anéis). Devolve a posição da caixa de
+  // 16×16 do personagem (fx, fy), que é o que o movimento usa: pé = (fx + 8, fy + 16).
+  function livreMaisPerto(x, pe) { const [px, py] = pePerto(x, pe); return [px - 8, py - 16]; }
+  function pePerto(x, [px, py]) {
+    const g = gradeFazenda(x);
+    const c0 = Math.floor(px / C), r0 = Math.floor(py / C);
+    for (let r = 0; r < Math.max(g.w, g.h); r++) {
+      let melhor = null, dm = Infinity;
+      for (let cy = r0 - r; cy <= r0 + r; cy++) for (let cx = c0 - r; cx <= c0 + r; cx++) {
+        if (Math.max(Math.abs(cx - c0), Math.abs(cy - r0)) !== r || !livre(cx, cy, g)) continue;
+        const d = Math.hypot(cx - c0, cy - r0);
+        if (d < dm) { dm = d; melhor = [cx, cy]; }
+      }
+      if (melhor) return r ? [melhor[0] * C + C / 2, melhor[1] * C + C - 2] : [px, Math.min(py, melhor[1] * C + C - 2)];
+    }
+    return [px, py];
+  }
+  // Pontos (em px da arte) do caminho até o alvo; sem caminho, vai direto.
+  function rotaFazenda(x, b, alvo) {
+    // a grade é do pé; fx/fy e alvo são da caixa (pé - 8, - 16)
+    const g = gradeFazenda(x), cel = ([px, py]) => [Math.max(0, Math.min(g.w - 1, Math.floor((px + 8) / C))), Math.max(0, Math.min(g.h - 1, Math.floor((py + 16) / C)))];
+    const passos = caminho(cel([b.fx, b.fy]), cel(alvo), g);
+    if (!passos?.length) return [alvo];
+    return [...passos.slice(0, -1).map(([cx, cy]) => [cx * C + C / 2 - 8, cy * C + C - 2 - 16]), alvo];
   }
   function animarFazenda(t, dt) {
     if (editandoFaz) return;
@@ -1535,13 +1572,17 @@ export function configurarCassino({ socket, appState, showToast }) {
         quadroBicho(b, t);
         if (t < b.espera) continue;
         b.alvo = alvoBicho(b);
+        if (b.papel === 'tratador') { b.rota = rotaFazenda(vendo(), b, b.alvo); b.alvo = b.rota.shift(); }
         animacao(b, 'andar', t);
       }
       const [ax, ay] = b.alvo, dx = ax - b.fx, dy = ay - b.fy, d = Math.hypot(dx, dy);
       const passo = (b.papel === 'fazendeiro' ? 22 : b.sp.vel ?? 12) * dt;
       if (Math.abs(dx) > 0.5) b.esquerda = dx < 0;
       b.dir = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'esquerda' : 'direita') : (dy < 0 ? 'cima' : 'baixo');
-      if (d <= passo) {
+      if (d <= passo && b.rota?.length) {
+        // ponto do meio do caminho: segue sem parar
+        b.fx = ax; b.fy = ay; b.alvo = b.rota.shift();
+      } else if (d <= passo) {
         b.fx = ax; b.fy = ay; b.alvo = null;
         b.espera = t + (b.papel === 'fazendeiro' ? 2500 + Math.random() * 4000 : 1500 + Math.random() * 5000);
         // o fazendeiro só bate a enxada quando colhe; passeando, olha pros canteiros.
