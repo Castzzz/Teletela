@@ -292,7 +292,7 @@ export const PECAS_FAZENDA = {
   padaria:    { nome: 'Padaria',         w: 10, h: 12, px: [78, 93] },
   laticinio:  { nome: 'Laticínio',       w: 10, h: 10, px: [78, 75] },
   // cercados maiores que a cerca original (112×47): as vacas precisam de espaço pra andar
-  galinheiro: { nome: 'Galinheiro',      w: 16, h: 7,  px: [128, 55] },
+  galinheiro: { nome: 'Galinheiro',      w: 16, h: 8,  px: [128, 63] },
   curral:     { nome: 'Curral',          w: 22, h: 9,  px: [176, 71] },
 };
 // Área da fazenda em células de 8 px (58×40 = 464×320 px da arte). Os fixos protegem
