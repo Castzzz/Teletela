@@ -865,16 +865,6 @@ export function configurarCassino({ socket, appState, showToast }) {
       const col = i === 0 ? 0 : i === cw - 1 ? 2 : 1, lin = j === 0 ? 1 : j === ch - 1 ? 3 : 2;
       h += tile(CD, col, lin, cx + i * 16, cy + j * 16, 'chao');
     }
-    // celeiro fixo no canto superior direito com feno, caixa de venda e adubo
-    h += imgFaz('celeiro', 342, 4, 112, 128, 'faz-celeiro-fixo');
-    // tudo numa fileira só na frente do celeiro, sem um item cobrir o outro
-    // tudo abaixo da base do celeiro (y 132), pra não ficar meio atrás, meio na frente dele
-    h += imgFaz('feno', 336, 136, 32, 30);
-    if (x.niveis.celeiro >= 2) h += imgFaz('feno-pequeno', 352, 150, 16, 16);
-    // caixotes do adubo (até 4) empilhados de 2 em 2
-    for (let i = 0; i < Math.min(4, x.niveis.adubo || 0); i++) h += imgFaz('caixote', 372 + (i % 2) * 16, 150 - Math.floor(i / 2) * 13, 16, 16);
-    h += imgFaz('lenha', 408, 151, 16, 15);
-    h += imgFaz('caixa-venda', 428, 141, 26, 25);
     // flores e tufos sutis no gramado (ficam no chão, sob qualquer construção)
     for (const [nome, fx, fy] of [['flor-amarela', 258, 126], ['flor-branca', 142, 294], ['flor-rosa', 248, 274], ['flor-vermelha', 66, 134], ['tufo', 206, 136], ['tufo', 36, 286], ['tufo', 432, 294]]) {
       h += imgFaz(nome, fx, fy, ...TAM_FLOR[nome]);
@@ -882,7 +872,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     return h;
   }
 
-  function htmlPecaFazenda(tipo, i, [px, py]) {
+  function htmlPecaFazenda(x, tipo, i, [px, py]) {
     const p = R.PECAS_FAZENDA[tipo];
     const ehCercado = tipo === 'galinheiro' || tipo === 'curral';
     const z = ehCercado ? py * C : (py + p.h) * C;
@@ -900,6 +890,14 @@ export function configurarCassino({ socket, appState, showToast }) {
         + imgFaz('cocho-feno', 10, 5, 44, 16)
         + imgFaz('placa-vaca', pw - 18, ph - 17, 14, 13)
         + `<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente-curral.png" alt="">`;
+    } else if (tipo === 'celeiro') {
+      // o telhado sai 20 px acima da área (entra nos pinheiros); feno, caixotes, lenha e caixa
+      // de venda numa fileira abaixo da base do celeiro, sem um item cobrir o outro
+      dentro = imgFaz('celeiro', 6, -20, 112, 128) + imgFaz('feno', 0, 112, 32, 30);
+      if (x.niveis.celeiro >= 2) dentro += imgFaz('feno-pequeno', 16, 126, 16, 16);
+      // caixotes do adubo (até 4) empilhados de 2 em 2
+      for (let k = 0; k < Math.min(4, x.niveis.adubo || 0); k++) dentro += imgFaz('caixote', 36 + (k % 2) * 16, 126 - Math.floor(k / 2) * 13, 16, 16);
+      dentro += imgFaz('lenha', 72, 127, 16, 15) + imgFaz('caixa-venda', 92, 117, 26, 25);
     } else {
       dentro = `<img class="faz-sprite" src="${VA}${tipo}.png" alt="">`;
       // pás do moinho (LPC Farm, 4 quadros de 64×64) girando em cima do silo
@@ -919,7 +917,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     let h = TERRENO.fixos.map(f => `<div class="faz-fixo" style="--x:${f.x};--y:${f.y};--w:${f.w};--h:${f.h}"></div>`).join('');
     for (const [tipo, lista] of Object.entries(x.fazendaLayout || {})) {
       if (!R.PECAS_FAZENDA[tipo] || !Array.isArray(lista)) continue;
-      lista.forEach((pos, i) => { h += htmlPecaFazenda(tipo, i, pos); });
+      lista.forEach((pos, i) => { h += htmlPecaFazenda(x, tipo, i, pos); });
     }
     $('.cassino-fazenda-pecas').innerHTML = h;
   }
@@ -1071,6 +1069,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     return { ofertas, vizinhos: vizinhos.length, vizProntos, encProntas };
   }
   function statusConstrucao(x, tipo, t) {
+    if (tipo === 'celeiro') return { hover: `Celeiro · ${R.totalEstoque(x)} de ${R.capacidadeCeleiro(x)} porções`, balao: null };
     if (tipo === 'barraquinha') {
       const r = resumoBarraca(x, t);
       if (visitando) {
@@ -1207,7 +1206,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     pop.style.top = `${Math.round(top)}px`;
   }
   function abrirPainelFaz(tipo, ancora, abaInicial) {
-    if (editandoFaz || !R.PECAS_FAZENDA[tipo]) return;
+    if (editandoFaz || !R.PECAS_FAZENDA[tipo] || tipo === 'celeiro') return; // o celeiro fica no cartão do lado
     if (visitando && tipo !== 'barraquinha') return;
     construcaoAberta = tipo;
     if (tipo === 'barraquinha' && !visitando && abaInicial && ABAS_BARRACA.some(a => a.id === abaInicial)) abaBarraca = abaInicial;
@@ -1520,8 +1519,10 @@ export function configurarCassino({ socket, appState, showToast }) {
     const area = b.sp.area === 'galinheiro' ? areaCercado(x, 'galinheiro') : b.sp.area === 'pasto' ? areaCercado(x, 'curral') : null;
     if (area) return [area[0] + Math.random() * (area[2] - area[0]), area[1] + Math.random() * (area[3] - area[1])];
     const n = x.canteiros.length;
-    // na frente dos canteiros (sem pisar neles), a caixa de venda e a porta do celeiro
-    const opcoes = [[430, 166], [404, 170], ...Array.from({ length: Math.min(10, n) }, (_, i) => [CANT(i).x + 3, FRENTE])];
+    // na frente dos canteiros (sem pisar neles), a caixa de venda e a lenha do celeiro
+    const cel = x.fazendaLayout?.celeiro?.[0];
+    const doCeleiro = cel ? [[102, 158], [76, 162]].map(([dx, dy]) => livreMaisPerto(x, [cel[0] * C + dx, cel[1] * C + dy])) : [];
+    const opcoes = [...doCeleiro, ...Array.from({ length: Math.min(10, n) }, (_, i) => [CANT(i).x + 3, FRENTE])];
     return sorteio(opcoes);
   }
   // Grade da fazenda pro Tratador contornar as construções (e não passar atrás delas):

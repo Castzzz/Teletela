@@ -289,10 +289,12 @@ function encaixar(e, ordem) {
 }
 
 // ---- Layout da fazenda (mesma grade de 8 px do salão) ----
-// Celeiro e canteiros são fixos; a barraquinha já vem de padrão e pode ser movida;
+// Só os canteiros são fixos; celeiro e barraquinha já vêm de padrão e podem ser movidos;
 // moinho, padaria, laticínio, galinheiro e curral são construções compradas e móveis.
 export const FAZ_TOPO = 3; // linhas dos pinheiros no fundo
 export const PECAS_FAZENDA = {
+  // celeiro com feno, caixotes e caixa de venda na frente; o telhado sai 20 px pra cima (pinheiros)
+  celeiro:    { nome: 'Celeiro',         w: 15, h: 18, px: [120, 144] },
   moinho:     { nome: 'Moinho de ração', w: 8,  h: 12, px: [60, 96] },
   padaria:    { nome: 'Padaria',         w: 10, h: 12, px: [78, 93] },
   laticinio:  { nome: 'Laticínio',       w: 10, h: 10, px: [78, 75] },
@@ -303,16 +305,16 @@ export const PECAS_FAZENDA = {
 };
 // Área da fazenda em células de 8 px (64×44 = 512×352 px da arte; era 58×40 até a 5.2, só cresceu
 // pra direita e pra baixo, então as posições salvas continuam valendo). Os fixos protegem
-// os 20 canteiros (mais 1 linha da etiqueta de tempo) e o celeiro com feno/caixa de venda.
+// os 20 canteiros (mais 1 linha da etiqueta de tempo). O celeiro era fixo até a 5.2.
 const TERRENO_FAZENDA = {
   w: 64, h: 44, topo: FAZ_TOPO,
   fixos: [
     { id: 'campo',   x: 1,  y: 4, w: 30, h: 11 },
-    { id: 'celeiro', x: 42, y: 1, w: 15, h: 20 }, // até o feno e a caixa de venda
   ],
 };
 export const terrenoFazenda = () => TERRENO_FAZENDA;
 const PREF_FAZENDA = {
+  celeiro:    [42, 3], // onde ficava quando era fixo
   moinho:     [33, 5],
   galinheiro: [2, 17],
   curral:     [2, 27],
@@ -321,6 +323,7 @@ const PREF_FAZENDA = {
   barraquinha: [25, 19],
 };
 const quantasPecasFazenda = e => ({
+  celeiro:    1,
   moinho:     e.fabricas?.moinho ? 1 : 0,
   padaria:    e.fabricas?.padaria ? 1 : 0,
   laticinio:  e.fabricas?.laticinio ? 1 : 0,
@@ -1059,6 +1062,7 @@ Object.assign(acoes, {
   },
   construir(e, id, pos = null) {
     const f = FABRICAS[id];
+    if (!f) return { ok: false, erro: 'Escolha a fábrica.' };
     if (e.fabricas[id]) return { ok: false, erro: 'Já construída.' };
     garantirFazendaLayout(e);
     if (pos) {

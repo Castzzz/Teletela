@@ -88,7 +88,7 @@ app.whenReady().then(async () => {
   await click(a, '[data-cena-aba="roca"]');
   await until(a, 'document.querySelectorAll(".faz-canteiro:not(.bloqueado)").length === 3 && document.querySelectorAll(".faz-canteiro.bloqueado").length === 17');
   // a cena do cassino some e os canteiros têm o estilo da fazenda; começa com a barraquinha na cena e coluna enxuta
-  await until(a, '!document.querySelector(".cassino-sala").offsetWidth && document.querySelector(".faz-canteiro").offsetWidth >= 20 && !document.querySelector(".cassino-celeiro").hidden && !document.querySelector(".cassino-lado .cassino-barraca") && !document.querySelector(".cassino-lado .cassino-balcao") && !document.querySelector(".cassino-lado .cassino-encomendas") && document.querySelector(".cassino-loja-titulo").textContent === "Loja da fazenda" && document.querySelectorAll(".faz-obj").length === 1 && document.querySelectorAll(".obj-barraquinha").length === 1');
+  await until(a, '!document.querySelector(".cassino-sala").offsetWidth && document.querySelector(".faz-canteiro").offsetWidth >= 20 && !document.querySelector(".cassino-celeiro").hidden && !document.querySelector(".cassino-lado .cassino-barraca") && !document.querySelector(".cassino-lado .cassino-balcao") && !document.querySelector(".cassino-lado .cassino-encomendas") && document.querySelector(".cassino-loja-titulo").textContent === "Loja da fazenda" && document.querySelectorAll(".faz-obj").length === 2 && document.querySelectorAll(".obj-barraquinha").length === 1 && document.querySelectorAll(".obj-celeiro").length === 1');
   await click(a, '.faz-canteiro[data-canteiro="0"]');
   await until(a, '!document.querySelector(".cassino-sementes").hidden');
   await print(a, '2-sementes');
@@ -160,6 +160,10 @@ app.whenReady().then(async () => {
   const yFazAntes = Number(await js(a, 'document.querySelector(".obj-moinho[data-faz-i=\\"0\\"]").style.getPropertyValue("--y")'));
   await js(a, '{ const o = document.querySelector(".obj-moinho[data-faz-i=\\"0\\"]"); o.focus(); o.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); } void 0');
   await until(a, `document.querySelector(".obj-moinho[data-faz-i=\\"0\\"]").style.getPropertyValue("--y") === "${yFazAntes + 1}"`);
+  // o celeiro também move (era fixo até a 5.2)
+  await js(a, '{ const o = document.querySelector(".obj-celeiro"); o.focus(); o.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); } void 0');
+  await until(a, 'document.querySelector(".obj-celeiro").style.getPropertyValue("--y") === "4"');
+  await print(a, 'editar-fazenda-celeiro');
   await click(a, '.cassino-editar-faz');
   await until(a, '!document.querySelector(".cassino-fazenda").classList.contains("editando")');
 
@@ -188,7 +192,7 @@ app.whenReady().then(async () => {
   // Na visita, a aba Fazenda mostra as construções + barraquinha do amigo sem permitir editar;
   // clicar na barraquinha abre só a compra (sem abas Balcão/Encomendas).
   await click(a, '[data-cena-aba="roca"]');
-  await until(a, 'document.querySelectorAll(".faz-obj").length === 6 && document.querySelector(".cassino-editar-faz").hidden');
+  await until(a, 'document.querySelectorAll(".faz-obj").length === 7 && document.querySelector(".cassino-editar-faz").hidden');
   await wait(800); await print(a, '5-visita-gg-fazenda');
   await click(a, '.obj-barraquinha');
   await until(a, '!document.querySelector(".cassino-painel-faz").hidden && document.querySelector(".cassino-painel-faz").textContent.includes("Barraquinha de GG") && !document.querySelector(".cassino-painel-faz [data-barraca-aba]")');
