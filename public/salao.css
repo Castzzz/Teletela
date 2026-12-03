@@ -48,12 +48,8 @@
   justify-content: space-between;
   gap: .75rem 1.2rem;
   flex-wrap: wrap;
-  padding: .75rem 1.05rem;
-  border-radius: 16px;
-  border: 1px solid var(--border-subtle);
-  background:
-    radial-gradient(ellipse 46% 120% at 0% 50%, color-mix(in srgb, var(--salao-ouro) 11%, transparent), transparent 72%),
-    var(--bg-secondary);
+  padding-bottom: .65rem;
+  border-bottom: 1px solid var(--border-subtle);
 }
 .salao-marca {
   display: flex;
@@ -65,11 +61,6 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--salao-ouro) 35%, var(--border-medium));
-  background: color-mix(in srgb, var(--salao-ouro) 14%, var(--bg-tertiary));
   color: var(--salao-ouro);
 }
 .salao-emblema .icon-svg { width: 20px; height: 20px; }
@@ -83,9 +74,10 @@
 }
 .salao-letreiro {
   color: var(--text-header);
-  font: 800 clamp(1.05rem, 1.35cqw, 1.3rem)/1.15 var(--fonte-titulo, inherit);
-  letter-spacing: .04em;
-  text-transform: uppercase;
+  font-family: var(--fonte-titulo, inherit);
+  font-size: clamp(1.05rem, 1.35cqw, 1.3rem);
+  font-weight: 750;
+  line-height: 1.2;
 }
 .salao-chamada p {
   margin: 0;
@@ -97,45 +89,10 @@
 /* Resumo ao vivo no canto direito da fachada */
 .salao-resumo {
   display: inline-flex;
-  align-items: center;
-  gap: .5rem;
-  padding: .42rem .8rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-tertiary);
-  color: var(--text-muted);
-  font-size: .84rem;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
+  --cor-estado: var(--text-muted);
 }
-.salao-resumo-ponto {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--text-muted);
-  opacity: .55;
-}
-.salao-resumo[data-estado="vivo"] {
-  border-color: color-mix(in srgb, var(--salao-verde) 45%, var(--border-subtle));
-  background: color-mix(in srgb, var(--salao-verde) 13%, var(--bg-tertiary));
-  color: var(--text-header);
-}
-.salao-resumo[data-estado="vivo"] .salao-resumo-ponto {
-  background: var(--salao-verde);
-  opacity: 1;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--salao-verde) 24%, transparent);
-}
-.salao-resumo[data-estado="chamando"] {
-  border-color: color-mix(in srgb, var(--salao-ouro) 60%, var(--border-subtle));
-  background: color-mix(in srgb, var(--salao-ouro) 16%, var(--bg-tertiary));
-  color: var(--text-header);
-}
-.salao-resumo[data-estado="chamando"] .salao-resumo-ponto {
-  background: var(--salao-ouro);
-  opacity: 1;
-  animation: salao-pulso-ouro 1.4s ease-in-out infinite;
-}
+.salao-resumo[data-estado="vivo"] { --cor-estado: var(--salao-verde); }
+.salao-resumo[data-estado="chamando"] { --cor-estado: var(--salao-ouro); }
 
 /* ---------- Grupos (Mesas da call / Cassino e apostas) ---------- */
 .salao-grupo {
@@ -286,11 +243,14 @@
   top: .5rem;
   right: .5rem;
   z-index: 3;
+}
+.salao-selo,
+.salao-resumo {
   align-items: center;
   gap: .35rem;
   padding: .2rem .55rem;
   border-radius: var(--radius-pill);
-  border: 1px solid color-mix(in srgb, var(--salao-verde) 55%, var(--border-medium));
+  border: 1px solid color-mix(in srgb, var(--cor-estado, var(--salao-verde)) 55%, var(--border-medium));
   background: var(--salao-selo-fundo);
   color: var(--salao-selo-texto);
   font-size: .72rem;
@@ -300,13 +260,14 @@
   font-variant-numeric: tabular-nums;
   box-shadow: 0 4px 10px -4px var(--salao-sombra);
 }
-.salao-selo::before {
-  content: '';
+.salao-selo::before { content: ''; }
+.salao-selo::before,
+.salao-resumo-ponto {
   flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--salao-verde);
+  background: var(--cor-estado, var(--salao-verde));
 }
 .salao-cartao[data-vivo="1"]:not([aria-disabled="true"]) .salao-selo,
 .salao-cartao.chamando:not([aria-disabled="true"]) .salao-selo {
@@ -467,7 +428,6 @@
 /* Tela cheia 1440p ou maior: grupo mais largo mantendo 4 por linha sem estourar altura */
 @container salao (min-width: 1800px) {
   #salao-jogos .salao-miolo { width: min(100%, 96rem); gap: 1.6rem; }
-  .salao-topo { padding: .95rem 1.3rem; border-radius: 18px; }
   .salao-cartao { padding: .75rem .75rem 1.05rem; border-radius: 18px; }
   .salao-cartao strong { font-size: 1.45rem; }
   .salao-descricao { font-size: .98rem; }
@@ -479,7 +439,6 @@
 @media (max-height: 1000px) {
   @container salao (min-width: 720px) {
     #salao-jogos .salao-miolo { gap: .75rem; }
-    .salao-topo { padding: .6rem .9rem; }
     .salao-grupo { gap: .5rem; }
     .salao-cartao { padding: .45rem .45rem .65rem; }
     .salao-corpo { padding-top: .5rem; gap: .24rem; }
@@ -489,9 +448,7 @@
 @media (max-height: 920px) {
   @container salao (min-width: 720px) {
     #salao-jogos .salao-miolo { gap: .55rem; }
-    .salao-topo { padding: .5rem .85rem; }
     .salao-chamada p { display: none; }
-    .salao-emblema { width: 2.1rem; height: 2.1rem; border-radius: 10px; }
     .salao-grupo { gap: .4rem; }
     .salao-cartao { padding: .4rem .4rem .55rem; }
     .salao-corpo { padding-top: .42rem; gap: .2rem; }
@@ -545,9 +502,6 @@
 /* ---------- Celular (até 600 px, ex.: 420 de largura) ---------- */
 @container salao (max-width: 600px) {
   #salao-jogos .salao-miolo { margin: 0; padding-bottom: .4rem; gap: .85rem; }
-  .salao-topo { padding: .7rem .8rem; gap: .6rem; border-radius: 14px; }
-  .salao-emblema { width: 2.2rem; height: 2.2rem; border-radius: 10px; }
-  .salao-resumo { width: 100%; justify-content: flex-start; font-size: .8rem; padding: .35rem .65rem; }
   .salao-grupo { gap: .5rem; }
   .salao-grupo-topo::after { display: none; }
   .salao-grupo-topo { justify-content: space-between; }
@@ -591,6 +545,5 @@
   .salao-cartao:hover .salao-roda,
   .salao-cartao:hover .salao-aviao,
   .salao-cartao:hover .salao-maquina { transform: none; translate: none; }
-  .salao-cartao.chamando .salao-status::before,
-  .salao-resumo[data-estado="chamando"] .salao-resumo-ponto { animation: none; }
+  .salao-cartao.chamando .salao-status::before { animation: none; }
 }
