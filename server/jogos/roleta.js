@@ -32,7 +32,7 @@ export function multiplicador(alvo, n) {
 const relogioReal = { setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; }, clearTimeout };
 const soma = lista => lista.reduce((a, [, v]) => a + v, 0);
 
-export function criarMesasRoleta({ io, channels, fichas = new FichasStore(), lucroBanca = new BancaStore(), relogio = relogioReal, agora = Date.now, sortear = () => randomInt(37), aoApostar = () => {} }) {
+export function criarMesasRoleta({ io, channels, fichas = new FichasStore(), lucroBanca = new BancaStore(), relogio = relogioReal, agora = Date.now, sortear = () => randomInt(37), aoApostar = () => {}, aoAcertar = () => {} }) {
   const mesas = new Map();
   const usuarios = new Map(); // socket.id -> { chave, nome }
 
@@ -63,9 +63,11 @@ export function criarMesasRoleta({ io, channels, fichas = new FichasStore(), luc
     mesa.fase = 'resultado';
     let lucro = 0;
     for (const a of mesa.apostas.values()) {
+      const apostado = soma(a.fichas);
       a.ganho = a.fichas.reduce((t, [alvo, v]) => t + v * multiplicador(alvo, mesa.numero), 0);
-      lucro += soma(a.fichas) - a.ganho;
+      lucro += apostado - a.ganho;
       if (a.ganho) fichas.mover(a.chave, a.ganho);
+      if (apostado || a.ganho) aoAcertar(a.chave, 'roleta', apostado, a.ganho);
     }
     lucroBanca.registrar('roleta', lucro);
     mesa.historico = [mesa.numero, ...mesa.historico].slice(0, 12);

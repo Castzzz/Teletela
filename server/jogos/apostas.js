@@ -10,7 +10,7 @@ export const TEMPOS_APOSTA = [60, 120, 300, 600, 1800];
 const LIMPA_DEPOIS = 15 * 60e3; // o resultado fica no card por 15 minutos
 const texto = (v, max) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
 
-export function criarApostas({ io, channels, fichas, isOwner = () => false, diretorio = '', agora = Date.now, aoMudarFichas = () => {} }) {
+export function criarApostas({ io, channels, fichas, isOwner = () => false, diretorio = '', agora = Date.now, aoMudarFichas = () => {}, aoAcertar = () => {} }) {
   const arquivo = diretorio ? path.join(diretorio, 'apostas.json') : null;
   const apostas = new Map(); // canal -> aposta
   const pessoas = new Map(); // socket.id -> user
@@ -84,7 +84,11 @@ export function criarApostas({ io, channels, fichas, isOwner = () => false, dire
       for (const p of ganhadores) { p.ganho = Math.floor(total * p.valor / base / 5) * 5; pago += p.ganho; }
       for (let i = 0; pago < total; i = (i + 1) % ganhadores.length) { const d = total - pago >= 5 ? 5 : 1; ganhadores[i].ganho += d; pago += d; }
     }
-    for (const p of aposta.palpites) fichas.mover(p.chave, p.ganho);
+    for (const p of aposta.palpites) {
+      fichas.mover(p.chave, p.ganho);
+      // Aposta cancelada ou sem acertador devolve tudo e não entra no placar.
+      if (base) aoAcertar(p.chave, 'apostas', p.valor, p.ganho);
+    }
     aposta.fase = vencedora ? 'resolvida' : 'cancelada';
     aposta.vencedora = vencedora;
     aposta.devolvida = !base;

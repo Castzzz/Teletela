@@ -55,7 +55,7 @@ export function tempoDoResultado(mesa) {
 }
 const relogioReal = { setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; }, clearTimeout };
 
-export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = new FichasStore(), lucroBanca = new BancaStore(), relogio = relogioReal, aoApostar = () => {} }) {
+export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = new FichasStore(), lucroBanca = new BancaStore(), placar = null, relogio = relogioReal, aoApostar = () => {}, aoAcertar = () => {} }) {
   // Até MAX_MESAS mesas por canal (alguém parado numa não trava o jogo dos outros).
   // Chave "canal#número"; cada pessoa senta em uma só e vê a que escolheu nas abas.
   const mesas = new Map();
@@ -140,8 +140,10 @@ export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = 
     }
     let pago = 0;
     for (const p of pessoas) {
+      const aposta = p.aposta + (p.segunda?.aposta || 0);
       const ganho = p.ganho + (p.segunda?.ganho || 0);
       fichas.mover(p.chave, ganho);
+      if (mesa.fichas && (aposta || ganho)) aoAcertar(p.chave, 'vinte', aposta, ganho);
       pago += ganho;
     }
     if (banca) lucroBanca.registrar('vinte', mesa.pote - pago);
@@ -201,7 +203,12 @@ export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = 
     }
   }
   function levantar(mesa, id) {
+    const saiu = mesa?.pessoas.get(id);
     if (!mesa?.pessoas.delete(id)) return;
+    if (mesa.fase === 'jogando' && mesa.fichas && saiu) {
+      const aposta = saiu.aposta + (saiu.segunda?.aposta || 0);
+      if (aposta) aoAcertar(saiu.chave, 'vinte', aposta, 0);
+    }
     if (mesa.fase !== 'jogando') for (const p of mesa.pessoas.values()) p.confirmou = false;
     if (!mesa.pessoas.size) {
       // O último jogador saiu durante a rodada e deixou o pote inteiro na mesa.
@@ -220,10 +227,21 @@ export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = 
   function conectar(socket, user) {
     const chave = user.accountId ? user.accessId : null;
     const lugar = chave || user.accessId || socket.id;
-    socket.on('ranking-fichas', cb => {
+    socket.on('ranking-fichas', (pedido, cb) => {
+      if (typeof pedido === 'function') { cb = pedido; pedido = null; }
       if (typeof cb !== 'function') return;
       if (chave) fichas.pegar(chave, user.name);
-      cb({ lista: fichas.ranking(chave) });
+      const periodo = pedido && typeof pedido === 'object' && ['temporada', 'semana', 'carteira'].includes(pedido.periodo)
+        ? pedido.periodo : 'carteira';
+      if (periodo === 'carteira' || !placar) {
+        return cb({ periodo: 'carteira', lista: fichas.ranking(chave) });
+      }
+      cb({
+        periodo,
+        temporada: placar.temporada(),
+        semana: placar.semanaAtual(),
+        lista: placar.ranking(periodo, chave),
+      });
     });
     socket.on('disconnect', () => { usuarios.delete(socket.id); vendo.delete(socket.id); });
     socket.on('jogar-21', (pedido, cb) => {

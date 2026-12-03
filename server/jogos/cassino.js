@@ -16,7 +16,7 @@ const DEMOS = {
   'demo-gg': { nome: 'GG', dias: 41, maq: { caca: 10, roleta: 8, vinte: 4, poker: 2 }, niv: { salao: 5, cofre: 3, canteiros: 9, bar: 1, celeiro: 10, adubo: 3 }, func: { ll: true, neves: true, gg: true }, culturas: ['milho', 'morango', 'laranja', 'cafe', 'uva', 'abacaxi'], estoque: { laranja: 200, cafe: 300, uva: 400, abacaxi: 300, morango: 90 }, ganho: 412000 },
 };
 
-export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, aoMudarFichas = () => {} }) {
+export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, aoMudarFichas = () => {}, aoGanhar = () => {} }) {
   const arquivo = diretorio ? path.join(diretorio, 'cassino.json') : null;
   const jogadores = new Map(); // chave da conta -> { nome, estado }
   const conectados = new Map(); // chave -> Set de sockets (pra avisar de ajuda)
@@ -139,14 +139,18 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   }
 
   // Roda uma ação com o saldo da carteira e devolve a diferença pra carteira.
-  function comFichas(chave, nome, j, fn) {
+  function comFichas(chave, nome, j, fn, { renda = true } = {}) {
     const antes = fichas.pegar(chave, nome).saldo;
     j.estado.fichas = antes;
     let r;
     try { r = fn(j.estado); } finally {
       const diferenca = Math.round(j.estado.fichas - antes);
       delete j.estado.fichas;
-      if (diferenca) { fichas.mover(chave, diferenca); aoMudarFichas(); }
+      if (diferenca) {
+        fichas.mover(chave, diferenca);
+        if (renda && diferenca > 0 && !Object.hasOwn(DEMOS, chave)) aoGanhar(chave, diferenca);
+        aoMudarFichas();
+      }
       salvar();
     }
     return r;
@@ -185,7 +189,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       const t = agora();
       // o dono passou por aqui: o fazendeiro volta a trabalhar por mais as horas do cofre
       j.estado.visto = t;
-      const rodar = fn => comFichas(chave, nome, j, fn);
+      const rodar = (fn, opcoes) => comFichas(chave, nome, j, fn, opcoes);
       let r = { ok: true };
 
       switch (p.acao) {
@@ -244,7 +248,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = rodar(e => R.acoes.comprarMaquina(e, p.id)); break;
         case 'venderMaquina':
           if (!de(R.MAQUINAS, p.id)) return cb({ erro: 'Escolha a máquina.' });
-          r = rodar(e => R.acoes.venderMaquina(e, p.id)); break;
+          r = rodar(e => R.acoes.venderMaquina(e, p.id), { renda: false }); break;
         case 'melhorar':
           if (!de(R.MELHORIAS, p.id)) return cb({ erro: 'Escolha a melhoria.' });
           r = rodar(e => R.acoes.melhorar(e, p.id)); break;

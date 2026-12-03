@@ -653,19 +653,46 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
   });
   entrada.addEventListener('change', () => tocar(ficha()));
 
-  function abrirRanking(abrir = painelRanking.hidden) {
-    painelRanking.hidden = !abrir;
-    botaoRanking.setAttribute('aria-expanded', String(abrir));
-    if (!abrir) return;
+  let periodoRanking = 'temporada', consultaRanking = 0;
+  const abasRanking = painelRanking.querySelector('.abas-ranking-21');
+  const subtituloRanking = painelRanking.querySelector('.subtitulo-ranking-21');
+  const valorSinal = n => (n > 0 ? '+' : n < 0 ? '−' : '') + numero(Math.abs(n));
+
+  function carregarRanking(periodo = periodoRanking) {
+    periodoRanking = periodo;
+    for (const aba of abasRanking.querySelectorAll('[data-periodo]')) {
+      aba.setAttribute('aria-selected', String(aba.dataset.periodo === periodo));
+    }
     const lista = painelRanking.querySelector('ol');
     lista.replaceChildren();
     lista.setAttribute('aria-busy', 'true');
-    socket.timeout(5000).emit('ranking-fichas', (erro, resposta) => {
+    subtituloRanking.hidden = true;
+    const vez = ++consultaRanking;
+    socket.timeout(5000).emit('ranking-fichas', { periodo }, (erro, resposta) => {
+      if (vez !== consultaRanking || painelRanking.hidden) return;
       lista.removeAttribute('aria-busy');
       if (erro || !resposta?.lista) {
         const li = document.createElement('li');
         li.className = 'vazio-21';
         li.textContent = 'O ranking não respondeu.';
+        lista.replaceChildren(li);
+        return;
+      }
+      const modo = resposta.periodo || 'carteira';
+      if (modo === 'temporada') {
+        subtituloRanking.textContent = (resposta.temporada ? `Temporada ${resposta.temporada}` : 'Temporada atual') + ' · lucro + 5% apostado + cassino';
+        subtituloRanking.hidden = false;
+      } else if (modo === 'semana') {
+        subtituloRanking.textContent = 'Semana atual · zera segunda 00h (Brasília)';
+        subtituloRanking.hidden = false;
+      } else {
+        subtituloRanking.textContent = 'Saldo atual de Colheita Coins';
+        subtituloRanking.hidden = false;
+      }
+      if (!resposta.lista.length) {
+        const li = document.createElement('li');
+        li.className = 'vazio-21';
+        li.textContent = modo === 'carteira' ? 'Nenhuma conta no ranking ainda.' : 'Ninguém pontuou neste período ainda.';
         lista.replaceChildren(li);
         return;
       }
@@ -678,20 +705,43 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
         pos.textContent = p.posicao;
         const nome = document.createElement('span');
         nome.className = 'nome-21';
-        nome.textContent = p.nome + (p.voce ? ' (você)' : '');
-        if (p.zerado) {
-          const zerou = document.createElement('small');
-          zerou.textContent = 'zerou';
-          nome.append(zerou);
-        }
+        const tituloNome = document.createElement('span');
+        tituloNome.className = 'nome-texto-21';
+        tituloNome.textContent = p.nome + (p.voce ? ' (você)' : '');
+        nome.append(tituloNome);
         const saldo = document.createElement('span');
         saldo.className = 'saldo-21';
-        saldo.textContent = numero(p.saldo);
+        if (modo !== 'carteira' && p.pontos != null) {
+          const detalhe = document.createElement('small');
+          detalhe.className = 'detalhe-ranking-21';
+          detalhe.textContent = `apostou ${numero(p.apostado)} · lucro ${valorSinal(p.lucro)} · cassino ${numero(p.cassino)}`;
+          nome.append(detalhe);
+          saldo.textContent = (p.pontos < 0 ? '−' : '') + numero(Math.abs(p.pontos)) + ' pts';
+        } else {
+          if (p.zerado) {
+            const zerou = document.createElement('small');
+            zerou.textContent = 'zerou';
+            nome.append(zerou);
+          }
+          saldo.textContent = numero(p.saldo);
+        }
         li.append(pos, nome, saldo);
         lista.append(li);
       }
     });
   }
+
+  function abrirRanking(abrir = painelRanking.hidden) {
+    painelRanking.hidden = !abrir;
+    botaoRanking.setAttribute('aria-expanded', String(abrir));
+    if (!abrir) { consultaRanking++; return; }
+    carregarRanking(periodoRanking);
+  }
+  abasRanking.addEventListener('click', ev => {
+    const aba = ev.target.closest('[data-periodo]');
+    if (!aba || aba.dataset.periodo === periodoRanking) return;
+    carregarRanking(aba.dataset.periodo);
+  });
   botaoRanking.onclick = () => abrirRanking();
   document.querySelector('#fechar-ranking-21').onclick = () => { abrirRanking(false); botaoRanking.focus(); };
   painelRanking.addEventListener('keydown', ev => { if (ev.key === 'Escape') { abrirRanking(false); botaoRanking.focus(); } });

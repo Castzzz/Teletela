@@ -10,7 +10,7 @@ export const INTERVALO = 250; // ms entre giros da mesma conta (o giro mais curt
 
 const aleatorioSeguro = () => randomInt(2 ** 47) / 2 ** 47;
 
-export function criarComilanca({ fichas = new FichasStore(), aoMudarFichas = () => {}, aleatorio = aleatorioSeguro, agora = Date.now, aoApostar = () => {} } = {}) {
+export function criarComilanca({ fichas = new FichasStore(), aoMudarFichas = () => {}, aleatorio = aleatorioSeguro, agora = Date.now, aoApostar = () => {}, aoAcertar = () => {} } = {}) {
   const motor = criarMotor({ aleatorio });
   const ultimoGiro = new Map(); // chave -> quando girou
 
@@ -37,6 +37,7 @@ export function criarComilanca({ fichas = new FichasStore(), aoMudarFichas = () 
       const premio = Math.round(jogada.total);
       fichas.mover(chave, premio - custo);
       aoApostar(chave, 'caca', custo); // fama dos caça-níqueis no Seu cassino
+      aoAcertar(chave, 'comilanca', custo, premio);
       aoMudarFichas();
       cb({
         carteira: carteira(), premio,

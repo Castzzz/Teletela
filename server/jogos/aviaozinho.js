@@ -37,7 +37,7 @@ const LIMITE_PEDIDOS = 15;
 const agoraReal = () => Math.trunc(performance.now());
 const relogioReal = { setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; }, clearTimeout };
 
-export function criarAviaozinho({ io, channels, fichas = new FichasStore(), relogio = relogioReal, agora = agoraReal, sortear = sorteioReal }) {
+export function criarAviaozinho({ io, channels, fichas = new FichasStore(), relogio = relogioReal, agora = agoraReal, sortear = sorteioReal, aoAcertar = () => {} }) {
   const mesas = new Map();
   const usuarios = new Map(); // socket.id -> { chave, nome }
   const limites = new Map(); // chave/socket.id -> timestamps na janela atual
@@ -107,9 +107,13 @@ export function criarAviaozinho({ io, channels, fichas = new FichasStore(), relo
     a.saiu = mult;
     a.ganho = pagar(a.valor, mult);
     fichas.mover(a.chave, a.ganho);
+    aoAcertar(a.chave, 'aviaozinho', a.valor, a.ganho);
   }
   function cair(mesa) {
     mesa.fase = 'caiu';
+    for (const a of mesa.apostas.values()) {
+      if (a.saiu == null) aoAcertar(a.chave, 'aviaozinho', a.valor, 0);
+    }
     mesa.historico = [mesa.ponto, ...mesa.historico].slice(0, HISTORICO);
     agendar(mesa, PAUSA_RESULTADO, () => voltarPraEspera(mesa));
     atualizar(mesa.canal);

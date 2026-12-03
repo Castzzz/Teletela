@@ -46,7 +46,7 @@ export function montarPotes(jogadores) {
   return potes;
 }
 
-export function criarMesasPoker({ io, channels, fichas = new FichasStore(), novoBaralho = embaralhar, agora = Date.now, relogio = globalThis, aoApostar = () => {} }) {
+export function criarMesasPoker({ io, channels, fichas = new FichasStore(), novoBaralho = embaralhar, agora = Date.now, relogio = globalThis, aoApostar = () => {}, aoAcertar = () => {} }) {
   const mesas = new Map();    // canal -> mesa
   const usuarios = new Map(); // socket.id -> { chave, nome }
 
@@ -207,6 +207,7 @@ export function criarMesasPoker({ io, channels, fichas = new FichasStore(), novo
     for (const j of jogaram) {
       j.pilha += j.ganho;
       if (mesa.fichas && j.ganho) fichas.mover(j.chave, j.ganho);
+      if (mesa.fichas && (j.total || j.ganho)) aoAcertar(j.chave, 'poker', j.total, j.ganho);
       j.naRua = 0;
     }
     mesa.fase = 'resultado';

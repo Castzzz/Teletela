@@ -24,6 +24,7 @@ import { DiceStore, installDice } from './dice-store.js';
 import { criarMesas21 } from './jogos/vinte-e-um.js';
 import { BancaStore } from './jogos/banca-store.js';
 import { FichasStore } from './jogos/fichas-store.js';
+import { PlacarStore } from './jogos/placar-store.js';
 import { criarApostas } from './jogos/apostas.js';
 import { criarMesasPoker } from './jogos/poker.js';
 import { criarMesasRoleta } from './jogos/roleta.js';
@@ -1789,27 +1790,35 @@ const setupDiceSocket = installDice({ io, store: dice });
 // Conta nova começa com 5.000, o mesmo começo de temporada do Seu cassino.
 const lucroBanca = new BancaStore(DATA_DIR);
 const fichas = new FichasStore(DATA_DIR, Date.now, () => accounts.referencedAccessIds(), { inicial: 5000 });
+// Placar por temporada (a mesma do Seu cassino) e semanal (zera segunda 00h de Brasília).
+const placar = new PlacarStore(DATA_DIR, {
+  temporada: () => cassino.temporada().numero,
+  contas: () => accounts.referencedAccessIds(),
+  nomeDe: chave => fichas.carteiras.get(chave)?.nome || '',
+});
 // Apostar no jogo de verdade dá fama às máquinas do Seu cassino (o cassino é criado lá embaixo;
 // a primeira aposta só chega depois que tudo subiu).
 const aoApostar = (chave, tipo, quanto) => cassino.fama(chave, tipo, quanto);
-const mesas21 = criarMesas21({ io, channels, fichas, lucroBanca, aoApostar });
+const aoAcertar = (chave, jogo, apostado, pago) => placar.registrarJogo(chave, jogo, apostado, pago);
+const mesas21 = criarMesas21({ io, channels, fichas, lucroBanca, placar, aoApostar, aoAcertar });
 // Poker (Texas Hold'em) na call, ao lado do 21; usa a mesma carteira
-const mesasPoker = criarMesasPoker({ io, channels, fichas, aoApostar });
+const mesasPoker = criarMesasPoker({ io, channels, fichas, aoApostar, aoAcertar });
 // Roleta europeia na call; também usa a mesma carteira
-const mesasRoleta = criarMesasRoleta({ io, channels, fichas, lucroBanca, aoApostar });
+const mesasRoleta = criarMesasRoleta({ io, channels, fichas, lucroBanca, aoApostar, aoAcertar });
 // Aviãozinho na call (sobe o multiplicador até voar pra longe); mesma carteira
-const aviaozinho = criarAviaozinho({ io, channels, fichas });
+const aviaozinho = criarAviaozinho({ io, channels, fichas, aoAcertar });
 // Colheita: slot de coleta solo de cada conta, mesma carteira. Desligada nas versões até
 // ficar pronta; TELINHA_COMILANCA=1 liga pra testar (o app também tem a chave em app.js).
 const COMILANCA_LIGADA = process.env.TELINHA_COMILANCA === '1';
-const comilanca = criarComilanca({ fichas, aoApostar, aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); } });
+const comilanca = criarComilanca({ fichas, aoApostar, aoAcertar, aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); } });
 // Apostas estilo Twitch nos canais de voz (apostas.json)
-const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.isOwner(u), diretorio: DATA_DIR,
+const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.isOwner(u), diretorio: DATA_DIR, aoAcertar,
   // Saldo mudou na aposta: as mesas de 21 abertas mostram o valor novo nos assentos.
   aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); } });
 // Cassino e roça de cada conta (atividade idle, cassino.json). TELINHA_CASSINO_TESTE=1
 // liga os botões de pular o tempo e os amigos de mentira (só em servidor local).
 const cassino = criarCassino({ io, fichas, diretorio: DATA_DIR, teste: process.env.TELINHA_CASSINO_TESTE === '1',
+  aoGanhar: (chave, valor) => placar.registrarCassino(chave, valor),
   aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); apostas.atualizarTodas(); } });
 server.on('close', () => cassino.gravar());
 const watchTogether = installWatchTogether({ app, io, channels, server });
