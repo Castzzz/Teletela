@@ -292,7 +292,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     if (retornarFoco) $('.cassino-abrir-loja')?.focus();
   }
 
-  function cartaoLoja({ arte, temaVitrine = 'cassino', selo = '', nome, texto, extra = '', preco, tipo, id, feito, semLugar = false, dica = '', rotulo, venda, btnHtml = null, amostra = false }) {
+  function cartaoLoja({ arte, temaVitrine = 'vitrine-cassino', selo = '', nome, texto, extra = '', preco, tipo, id, feito, semLugar = false, dica = '', rotulo, venda, btnHtml = null, amostra = false }) {
     const pode = preco != null && saldo != null && saldo >= preco;
     let botao = btnHtml;
     if (!botao) {
@@ -313,7 +313,7 @@ export function configurarCassino({ socket, appState, showToast }) {
       + `<div class="loja-rodape">${dicaHtml}<div class="loja-acoes">${botao}${vender}</div></div>`
       + `</li>`;
   }
-  function melhoria(id, arte, texto, rotulo, temaVitrine = 'cassino') {
+  function melhoria(id, arte, texto, rotulo, temaVitrine = 'vitrine-cassino') {
     const m = R.MELHORIAS[id], n = e.niveis[id], preco = R.custoMelhoria(e, id);
     const varios = m.valores.length > 2;
     const t = preco == null ? texto(m.valores[n]) : rotulo ? texto(m.valores[n + 1]) : `${texto(m.valores[n])} → ${m.valores[n + 1]}`;
@@ -331,7 +331,7 @@ export function configurarCassino({ socket, appState, showToast }) {
       ? `<button type="button" class="cassino-preco feito" disabled>${varios ? 'Máximo' : 'Seu'}</button>`
       : `<button type="button" class="cassino-preco estrela${pode ? ' pode' : ''}" data-legado="${id}" aria-label="Comprar por ${preco} estrela(s)" ${pode ? '' : 'aria-disabled="true"'}>★ ${preco}</button>`;
     return cartaoLoja({
-      arte: ARTE_LEGADO[id], temaVitrine: 'estrelas',
+      arte: ARTE_LEGADO[id], temaVitrine: 'vitrine-estrelas',
       selo: varios ? `${n}/${l.custo.length}` : (preco == null ? 'Seu' : ''),
       nome: l.nome, texto, feito: preco == null ? 'Seu' : null, btnHtml,
     });
@@ -344,7 +344,7 @@ export function configurarCassino({ socket, appState, showToast }) {
         ? `<button type="button" class="cassino-preco pode" data-decor-cat="${categoria}" data-decor-id="${id}">Usar</button>`
         : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-decor-cat="${categoria}" data-decor-id="${id}" aria-label="Comprar ${nome} por ${fmt(custo)} coins" ${pode ? '' : 'aria-disabled="true"'}>${ICONE_COIN}<span>${fmt(custo)}</span></button>`;
     return cartaoLoja({
-      arte, temaVitrine: 'cassino', amostra: true,
+      arte, temaVitrine: 'vitrine-cassino', amostra: true,
       selo: ativoEstilo ? 'Em uso' : tem ? 'Liberado' : '',
       nome, texto: ativoEstilo ? 'Equipado no salão' : tem ? 'Liberado nesta temporada' : 'Só visual · zera na temporada',
       feito: ativoEstilo ? 'Em uso' : null, btnHtml,
@@ -388,7 +388,7 @@ export function configurarCassino({ socket, appState, showToast }) {
         for (const [id, m] of Object.entries(R.MAQUINAS)) {
           const n = e.maquinas[id];
           h += cartaoLoja({
-            arte: ARTE_MAQ[id], temaVitrine: 'cassino', selo: `${n}/${m.max}`,
+            arte: ARTE_MAQ[id], temaVitrine: 'vitrine-cassino', selo: `${n}/${m.max}`,
             nome: m.nome,
             texto: `+${m.taxa} coins/h${m.mesa && e.funcionarios.ll ? ' (+20% com o crupiê)' : ''}`,
             extra: textoFama(id),
@@ -405,7 +405,7 @@ export function configurarCassino({ socket, appState, showToast }) {
       } else if (abaAtiva === 'equipe') {
         for (const [id, f] of Object.entries(R.FUNCIONARIOS)) {
           h += cartaoLoja({
-            arte: arteCorpo(f.corpo), temaVitrine: 'cassino',
+            arte: arteCorpo(f.corpo), temaVitrine: 'vitrine-cassino',
             selo: e.funcionarios[id] ? 'Na equipe' : '',
             nome: f.cargo, texto: f.efeito,
             preco: f.custo, tipo: 'func', id,
@@ -432,7 +432,7 @@ export function configurarCassino({ socket, appState, showToast }) {
             : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-decor-cat="peca" data-decor-id="${id}" aria-label="Comprar ${p.nome} por ${fmt(p.custo)} coins" ${pode ? '' : 'aria-disabled="true"'}>${ICONE_COIN}<span>${fmt(p.custo)}</span></button>`;
           const remover = n > 0 ? `<button type="button" class="cassino-vender" data-remover-decor="${id}">Remover (+${fmt(R.valorRemoverDecoracao(id))})</button>` : '';
           h += cartaoLoja({
-            arte: ARTE_DECOR[id], temaVitrine: 'cassino', selo: `${n}/${p.max}`,
+            arte: ARTE_DECOR[id], temaVitrine: 'vitrine-cassino', selo: `${n}/${p.max}`,
             nome: p.nome, texto: 'Peça solta pro salão',
             feito: n >= p.max ? 'Máximo' : null,
             btnHtml: btnHtml + remover,
@@ -450,7 +450,7 @@ export function configurarCassino({ socket, appState, showToast }) {
           const f = R.FABRICAS[id];
           const faz = Object.entries(R.RECEITAS).filter(([, r]) => r.fabrica === id).map(([k]) => R.ITENS[k].nome).join(', ');
           h += cartaoLoja({
-            arte: ARTE_FABRICA[id], temaVitrine: 'fazenda',
+            arte: ARTE_FABRICA[id], temaVitrine: 'vitrine-fazenda',
             selo: e.fabricas[id] ? 'Construída' : '',
             nome: f.nome, texto: `Produz ${faz}`,
             preco: f.custo, tipo: 'fabrica', id,
@@ -462,7 +462,7 @@ export function configurarCassino({ socket, appState, showToast }) {
         for (const [id, c] of Object.entries(R.CULTURAS)) {
           if (!c.desbloqueio) continue;
           h += cartaoLoja({
-            arte: artePlanta(id, 4), temaVitrine: 'fazenda',
+            arte: artePlanta(id, 4), temaVitrine: 'vitrine-fazenda',
             selo: e.culturas[id] ? 'Liberada' : '',
             nome: c.nome,
             texto: `${fmtTempo(c.tempo)} · ${c.porcoes} porções · ${c.produto} a ${String(c.preco).replace('.', ',')} no bar`,
@@ -478,7 +478,7 @@ export function configurarCassino({ socket, appState, showToast }) {
           const nome = n === 0 ? nomeCercado : b.nome;
           const extraTxt = n === 0 ? `Vem com a 1ª ${b.nome.toLowerCase()} · ` : '';
           h += cartaoLoja({
-            arte: ARTE_BICHO[id], temaVitrine: 'fazenda',
+            arte: ARTE_BICHO[id], temaVitrine: 'vitrine-fazenda',
             selo: `${n}/${b.max}`,
             nome,
             texto: `${extraTxt}Come ${b.come} de ração e dá ${R.ITENS[b.da].nome.toLowerCase()} em ${fmtTempo(b.tempo)}`,
@@ -489,11 +489,11 @@ export function configurarCassino({ socket, appState, showToast }) {
           });
         }
       } else if (abaAtiva === 'melhorias') {
-        h += melhoria('fazendeiro', arteFolha('cassino-local/fazenda/fazendeiro-andar.png', 1, 0, 32, 96, 128, 3), v => `Colhe e replanta até ${v} h depois que você sai`, null, 'fazenda');
-        h += melhoria('canteiros', arteImg('cassino/terra.png', 64, 64), v => `${v} canteiros`, null, 'fazenda');
-        h += melhoria('adubo', arteImg('cassino-local/fazenda/caixote.png', 64, 64), v => `Plantas ${v}% mais rápidas`, null, 'fazenda');
-        h += melhoria('celeiro', arteImg('cassino-local/fazenda/celeiro.png', 84, 96), v => `Guarda ${v} porções`, null, 'fazenda');
-        h += melhoria('despensa', arteImg('cassino/cheese_gouda.png', 64, 64), v => `Guarda ${v} itens (ovo, leite, ração e o que as fábricas fazem)`, null, 'fazenda');
+        h += melhoria('fazendeiro', arteFolha('cassino-local/fazenda/fazendeiro-andar.png', 1, 0, 32, 96, 128, 3), v => `Colhe e replanta até ${v} h depois que você sai`, null, 'vitrine-fazenda');
+        h += melhoria('canteiros', arteImg('cassino/terra.png', 64, 64), v => `${v} canteiros`, null, 'vitrine-fazenda');
+        h += melhoria('adubo', arteImg('cassino-local/fazenda/caixote.png', 64, 64), v => `Plantas ${v}% mais rápidas`, null, 'vitrine-fazenda');
+        h += melhoria('celeiro', arteImg('cassino-local/fazenda/celeiro.png', 84, 96), v => `Guarda ${v} porções`, null, 'vitrine-fazenda');
+        h += melhoria('despensa', arteImg('cassino/cheese_gouda.png', 64, 64), v => `Guarda ${v} itens (ovo, leite, ração e o que as fábricas fazem)`, null, 'vitrine-fazenda');
       }
     }
     faixaEl.hidden = !faixa;

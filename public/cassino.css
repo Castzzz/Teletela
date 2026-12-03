@@ -394,15 +394,15 @@
 }
 .cassino-loja-modal[hidden] { display: none; }
 .cassino-loja-caixa {
-  display: flex; flex-direction: column; width: min(60rem, calc(100vw - 2rem)); max-height: min(48rem, calc(100vh - 2.5rem));
+  display: flex; flex-direction: column; width: min(64rem, calc(100vw - 2rem)); max-height: min(54rem, calc(100vh - 2.2rem));
   border: 2px solid var(--loja-borda-forte); border-radius: 18px; overflow: hidden;
   background: var(--loja-superficie); color: var(--text-normal);
   box-shadow: 0 24px 64px rgb(0 0 0 / 55%), inset 0 1px 0 color-mix(in srgb, var(--px-ouro) 30%, transparent);
-  animation: loja-entrar .16s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: loja-entrar .16s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 @keyframes loja-entrar {
-  from { opacity: 0; transform: translateY(8px) scale(.985); }
-  to { opacity: 1; transform: none; }
+  from { transform: translateY(6px) scale(.99); }
+  to { transform: none; }
 }
 .cassino-loja-cabeca {
   display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap;
@@ -501,19 +501,19 @@
 
 /* Palco pixel art no topo de cada cartão */
 .loja-vitrine {
-  position: relative; display: grid; place-items: center; height: 112px; padding: .5rem .75rem;
+  position: relative; display: grid; place-items: center; height: 102px; padding: .45rem .7rem;
   overflow: hidden; border-bottom: 1px solid var(--loja-borda); image-rendering: pixelated;
 }
-.loja-vitrine.cassino {
+.loja-vitrine.vitrine-cassino {
   background:
     radial-gradient(ellipse 75% 65% at 50% 45%, rgb(130 42 56 / 45%), transparent 75%),
     linear-gradient(180deg, #2d141a 0%, #1d0d11 100%);
 }
-.loja-vitrine.fazenda {
+.loja-vitrine.vitrine-fazenda {
   background:
     linear-gradient(180deg, #74a85a 0%, #5c8f47 68%, #477136 100%);
 }
-.loja-vitrine.estrelas {
+.loja-vitrine.vitrine-estrelas {
   background:
     radial-gradient(ellipse 70% 65% at 50% 40%, rgb(120 92 225 / 35%), transparent 72%),
     linear-gradient(180deg, #221b42 0%, #120e24 100%);
@@ -531,7 +531,7 @@
   box-shadow: inset 0 -2px 0 rgb(0 0 0 / 45%);
 }
 .loja-sprite, .loja-sprite-folha {
-  display: block; flex: none; max-width: 92%; max-height: 94px; object-fit: contain;
+  display: block; flex: none; max-width: 92%; max-height: 88px; object-fit: contain;
   image-rendering: pixelated;
   filter: drop-shadow(0 4px 0 rgb(0 0 0 / 34%));
 }
@@ -597,12 +597,12 @@
 .cassino-preco[aria-disabled="true"] { color: var(--text-muted); cursor: not-allowed; }
 .cassino-preco[aria-disabled="true"] .loja-coin { opacity: .65; filter: grayscale(.6); }
 .cassino-preco.sem-lugar {
-  opacity: .78; background: var(--bg-tertiary); color: var(--text-muted);
-  border-color: var(--border-medium); cursor: not-allowed;
+  opacity: 1; background: var(--bg-tertiary); color: var(--text-muted);
+  border-color: var(--loja-borda); cursor: not-allowed;
 }
 .cassino-preco.sem-lugar .loja-coin { opacity: .55; filter: grayscale(1); }
 .cassino-preco.feito {
-  opacity: .72; background: color-mix(in srgb, var(--bg-tertiary) 80%, transparent);
+  opacity: 1; background: color-mix(in srgb, var(--bg-tertiary) 75%, var(--loja-cartao));
   color: var(--text-muted); border-color: var(--border-subtle);
 }
 .cassino-botao.ouro, .cassino-preco.pode {

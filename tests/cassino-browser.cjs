@@ -59,13 +59,19 @@ app.whenReady().then(async () => {
   if (await js(a, 'document.querySelector("#titulo-21").textContent') !== 'Seu cassino') throw Error('Título errado');
   await until(a, '!document.querySelector(".cassino-teste").hidden');
 
-  // Compra 6 caça-níqueis: a carteira do cabeçalho acompanha.
+  // Abre a loja do cassino e compra 6 caça-níqueis: a carteira do cabeçalho acompanha.
   const saldo = () => js(a, 'Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, ""))');
   const antes = await saldo();
+  await click(a, '[data-abrir-loja]');
+  await until(a, '!document.querySelector(".cassino-loja-modal").hidden && document.querySelector(".cassino-loja-titulo").textContent === "Loja do cassino"');
   for (let i = 0; i < 6; i++) {
     await click(a, '[data-tipo="maquina"][data-id="caca"]');
     await until(a, `document.querySelectorAll(".cassino-slot:not(.grande)").length === ${i + 1}`);
   }
+  // Com o salão cheio, mostra o preço da próxima (desabilitado) com a dica "Amplie o salão".
+  await until(a, 'document.querySelector("[data-tipo=maquina][data-id=caca]").disabled && /\\d/.test(document.querySelector("[data-tipo=maquina][data-id=caca]").textContent) && document.querySelector(".cassino-loja-lista").textContent.includes("Amplie o salão")');
+  await click(a, '[data-fechar-loja]');
+  await until(a, 'document.querySelector(".cassino-loja-modal").hidden');
   if (await saldo() >= antes) throw Error('A carteira não desceu');
   await click(a, '[data-pular="3600000"]');
   await until(a, 'Number(document.querySelector(".cassino-cofre-valor").textContent) >= 18');
@@ -97,11 +103,17 @@ app.whenReady().then(async () => {
   await click(a, '.cassino-encomendas [data-entregar="0"]');
   await until(a, 'document.querySelector(".cassino-encomendas li").textContent.includes("Novo pedido em")');
 
-  // Construções na fazenda: comprar moinho e galinheiro, abrir painel e mover no modo Editar fazenda.
+  // Construções na fazenda: abrir loja da fazenda, comprar moinho e galinheiro, abrir painel e mover no modo Editar fazenda.
+  await click(a, '[data-abrir-loja]');
+  await until(a, '!document.querySelector(".cassino-loja-modal").hidden && document.querySelector(".cassino-loja-titulo").textContent === "Loja da fazenda"');
   await click(a, '[data-tipo="fabrica"][data-id="moinho"]');
   await until(a, 'document.querySelectorAll(".obj-moinho").length === 1');
+  await click(a, '[data-loja-aba="bichos"]');
+  await until(a, 'Boolean(document.querySelector("[data-tipo=bicho][data-id=galinha]"))');
   await click(a, '[data-tipo="bicho"][data-id="galinha"]');
   await until(a, 'document.querySelectorAll(".obj-galinheiro").length === 1');
+  await click(a, '[data-fechar-loja]');
+  await until(a, 'document.querySelector(".cassino-loja-modal").hidden');
   // Clicar no moinho abre o painel dele e deixa produzir ração.
   await click(a, '.obj-moinho');
   await until(a, '!document.querySelector(".cassino-painel-faz").hidden && document.querySelector(".cassino-painel-faz").textContent.includes("Moinho")');
@@ -118,10 +130,15 @@ app.whenReady().then(async () => {
   await click(a, '.cassino-editar-faz');
   await until(a, '!document.querySelector(".cassino-fazenda").classList.contains("editando")');
 
-  // Loja: equipe e sementes.
+  // Loja do cassino: abas (equipe).
   await click(a, '[data-cena-aba="cassino"]');
   await until(a, 'document.querySelector(".cassino-celeiro").hidden && document.querySelector(".cassino-loja-titulo").textContent === "Loja do cassino"');
+  await click(a, '[data-abrir-loja]');
+  await until(a, '!document.querySelector(".cassino-loja-modal").hidden');
+  await click(a, '[data-loja-aba="equipe"]');
   await until(a, 'document.querySelector(".cassino-loja-lista").textContent.includes("Barman")');
+  await click(a, '[data-fechar-loja]');
+  await until(a, 'document.querySelector(".cassino-loja-modal").hidden');
 
   // Amigos de mentira (servidor de teste): visitar o GG e ajudar.
   await click(a, '[data-cena-aba="amigos"]');
@@ -178,8 +195,11 @@ app.whenReady().then(async () => {
   if (await js(d, '!document.querySelector("#jogo-21").hidden')) throw Error('A mesa de 21 abriu fora da call.');
   await click(d, '.salao-cartao[data-jogo="cassino"]');
   await until(d, '!document.querySelector("#jogo-cassino").hidden && !document.querySelector(".cassino-jogo").hidden');
+  await click(d, '[data-abrir-loja]');
+  await until(d, '!document.querySelector(".cassino-loja-modal").hidden');
   await click(d, '[data-tipo="maquina"][data-id="caca"]');
   await until(d, 'document.querySelectorAll(".cassino-slot:not(.grande)").length === 1');
+  await click(d, '[data-fechar-loja]');
   await click(d, '#voltar-21');
   await until(d, 'document.querySelector("#mesa-21").hidden && document.querySelector("#atividades-open").getAttribute("aria-expanded") === "false"');
 
