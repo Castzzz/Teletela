@@ -291,8 +291,9 @@ export const PECAS_FAZENDA = {
   moinho:     { nome: 'Moinho de ração', w: 8,  h: 12, px: [60, 96] },
   padaria:    { nome: 'Padaria',         w: 10, h: 12, px: [78, 93] },
   laticinio:  { nome: 'Laticínio',       w: 10, h: 10, px: [78, 75] },
-  galinheiro: { nome: 'Galinheiro',      w: 14, h: 6,  px: [112, 47] },
-  curral:     { nome: 'Curral',          w: 14, h: 6,  px: [112, 47] },
+  // cercados maiores que a cerca original (112×47): as vacas precisam de espaço pra andar
+  galinheiro: { nome: 'Galinheiro',      w: 16, h: 8,  px: [128, 63] },
+  curral:     { nome: 'Curral',          w: 22, h: 9,  px: [176, 71] },
 };
 // Área da fazenda em células de 8 px (58×40 = 464×320 px da arte). Os fixos protegem
 // os 20 canteiros (mais 1 linha da etiqueta de tempo) e o celeiro com feno/caixa de venda.
@@ -300,14 +301,14 @@ const TERRENO_FAZENDA = {
   w: 58, h: 40, topo: FAZ_TOPO,
   fixos: [
     { id: 'campo',   x: 1,  y: 4, w: 30, h: 11 },
-    { id: 'celeiro', x: 42, y: 1, w: 15, h: 18 },
+    { id: 'celeiro', x: 42, y: 1, w: 15, h: 20 }, // até o feno e a caixa de venda
   ],
 };
 export const terrenoFazenda = () => TERRENO_FAZENDA;
 const PREF_FAZENDA = {
   moinho:     [33, 5],
-  galinheiro: [2, 20],
-  curral:     [18, 20],
+  galinheiro: [2, 17],
+  curral:     [2, 27],
   padaria:    [35, 22],
   laticinio:  [47, 24],
 };
