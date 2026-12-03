@@ -71,6 +71,10 @@ app.whenReady().then(async () => {
   // Com o salão cheio, mostra o preço da próxima (desabilitado) com a dica "Amplie o salão".
   await until(a, 'document.querySelector("[data-tipo=maquina][data-id=caca]").disabled && /\\d/.test(document.querySelector("[data-tipo=maquina][data-id=caca]").textContent) && document.querySelector(".cassino-loja-lista").textContent.includes("Amplie o salão")');
   await print(a, 'loja-cassino');
+  if (PRINTS) for (const aba of ['predio', 'equipe', 'decoracao', 'estrelas']) {
+    await click(a, `[data-loja-aba="${aba}"]`); await print(a, 'loja-cassino-' + aba);
+  }
+  if (PRINTS) await click(a, '[data-loja-aba="maquinas"]');
   await click(a, '[data-fechar-loja]');
   await until(a, 'document.querySelector(".cassino-loja-modal").hidden');
   if (await saldo() >= antes) throw Error('A carteira não desceu');

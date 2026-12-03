@@ -398,7 +398,8 @@
 }
 .cassino-loja-modal[hidden] { display: none; }
 .cassino-loja-caixa {
-  display: flex; flex-direction: column; width: min(64rem, calc(100vw - 2rem)); max-height: min(54rem, calc(100vh - 2.2rem));
+  /* tamanho fixo: trocar de aba não faz a janela crescer nem encolher; o conteúdo rola por dentro */
+  display: flex; flex-direction: column; width: min(64rem, calc(100vw - 2rem)); height: min(44rem, calc(100vh - 2.2rem));
   border: 1px solid var(--loja-borda); border-radius: 16px; overflow: hidden;
   background: var(--loja-superficie); color: var(--text-normal);
   /* sem moldura dourada: a caixa se separa do fundo pela sombra e por um fio claro em cima */
@@ -410,6 +411,7 @@
   to { transform: none; }
 }
 .cassino-loja-cabeca {
+  flex: none;
   display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap;
   padding: .9rem 1.15rem .8rem;
   background: var(--loja-cabeca);
@@ -442,6 +444,7 @@
 
 /* Abas da loja */
 .cassino-loja-abas {
+  flex: none;
   display: flex; align-items: flex-end; gap: .2rem; padding: .15rem 1.15rem 0;
   overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
   background: var(--loja-cabeca);
@@ -880,7 +883,7 @@
 }
 @media (max-width: 640px) {
   .cassino-loja-modal { padding: .45rem; }
-  .cassino-loja-caixa { width: 100%; max-height: calc(100dvh - .9rem); border-radius: 14px; }
+  .cassino-loja-caixa { width: 100%; height: calc(100dvh - .9rem); border-radius: 14px; }
   .cassino-loja-cabeca { padding: .7rem .8rem .65rem; gap: .5rem; }
   .cassino-loja-titulo { font-size: 1.08rem; }
   .cassino-loja-sub { display: none; }
