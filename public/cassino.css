@@ -106,7 +106,16 @@
 
 .cassino-cena { position: relative; flex: 1; overflow: auto; image-rendering: pixelated; }
 .cassino-cena[hidden] { display: none; }
-.cassino-cena[data-cena="cassino"] { display: grid; place-items: center; overflow: hidden; padding: 0; background: transparent; }
+.cassino-cena[data-cena="cassino"] {
+  display: grid; place-items: center; overflow: hidden; padding: 0;
+  /* sobra da tela: a parede continua na linha do topo do salão, escuro acima dela e tapete embaixo */
+  --parede: url(cassino-local/parede-preta.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 64px) calc(var(--k, 2) * 16px) repeat-x;
+  --chao: #5b1520 url(cassino-local/tapete.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 16px);
+  background: var(--parede), linear-gradient(#141418, #141418) 0 0 / 100% var(--oy, 0) no-repeat, var(--chao);
+}
+.cassino-cena[data-cena="cassino"][data-chao="azul"] { --chao: #14224a url(cassino-local/tapete-azul.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 16px); }
+.cassino-cena[data-cena="cassino"][data-parede="vermelha"] { --parede: url(cassino-local/parede-vermelha.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 48px) calc(var(--k, 2) * 16px) repeat-x; }
+.cassino-cena[data-cena="cassino"][data-parede="bege"] { --parede: url(cassino-local/parede-bege.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 64px) calc(var(--k, 2) * 16px) repeat-x; }
 .cassino-cena[data-cena="cassino"][hidden] { display: none; }
 .cassino-cena[data-cena="amigos"] {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: .8rem; align-content: start;
@@ -128,7 +137,6 @@
   --k: 2; --c: calc(var(--k) * 8px);
   position: relative; width: calc(var(--sw) * var(--c)); height: calc(var(--sh) * var(--c));
   background: #5b1520 url(cassino-local/tapete.png) 0 0 / calc(var(--k) * 16px);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
   image-rendering: pixelated; touch-action: none; isolation: isolate;
 }
 .cassino-sala[data-chao="azul"] {
@@ -222,13 +230,21 @@
 
 /* Fazenda em grade (cassino-regras.js: células de 8 px da arte, 58×40 = 464×320 px).
    Sem bordas verdes em volta da cena; --k é medido pra caber sem rolar. */
-.cassino-cena[data-cena="roca"] { display: grid; place-items: center; overflow: hidden; padding: 0; background: transparent; }
+.cassino-cena[data-cena="roca"] {
+  display: grid; place-items: center; overflow: hidden; padding: 0;
+  /* sobra da tela: grama alinhada com a da fazenda, fileira de pinheiros continuando no fundo
+     (duas camadas defasadas, pra ficar tão cheia quanto a de dentro) e mata escura acima */
+  background:
+    url(cassino-local/fazenda/pinheiro.png) calc(var(--ox, 0) - var(--k, 2) * 10px) calc(var(--oy, 0) - var(--k, 2) * 22px) / calc(var(--k, 2) * 32px) calc(var(--k, 2) * 47px) repeat-x,
+    url(cassino-local/fazenda/pinheiro.png) calc(var(--ox, 0) + var(--k, 2) * 6px) calc(var(--oy, 0) - var(--k, 2) * 30px) / calc(var(--k, 2) * 32px) calc(var(--k, 2) * 47px) repeat-x,
+    linear-gradient(#2e5a2b, #2e5a2b) 0 0 / 100% calc(var(--oy, 0) - var(--k, 2) * 12px) no-repeat,
+    #97c25d url(cassino-local/fazenda/grama.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 48px);
+}
 .cassino-cena[data-cena="roca"][hidden] { display: none; }
 .cassino-fazenda {
   --k: 2; --c: calc(var(--k) * 8px);
   position: relative; width: calc(var(--fw-grid, 58) * var(--c)); height: calc(var(--fh-grid, 40) * var(--c));
   background: #97c25d url(cassino-local/fazenda/grama.png) 0 0 / calc(var(--k) * 48px);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
   image-rendering: pixelated; overflow: hidden; touch-action: none; isolation: isolate;
 }
 .cassino-fazenda-fundo, .cassino-fazenda-canteiros, .cassino-fazenda-pecas, .cassino-fazenda-bichos { position: absolute; inset: 0; }
@@ -252,6 +268,15 @@
 .faz-img.faz-celeiro-fixo { z-index: 132; }
 .faz-img.faz-frente { pointer-events: none; }
 .faz-img.faz-placa { pointer-events: none; z-index: 1; }
+.faz-pas {
+  position: absolute; left: calc(var(--fx) * var(--k) * 1px); top: calc(var(--fy) * var(--k) * 1px);
+  width: calc(var(--k) * 64px); height: calc(var(--k) * 64px); pointer-events: none;
+  background: url(cassino-local/fazenda/moinho-pas.png) 0 0 / calc(var(--k) * 64px) calc(var(--k) * 256px) no-repeat;
+  image-rendering: pixelated; filter: drop-shadow(0 calc(var(--k) * 2px) 0 rgb(0 0 0 / 25%));
+  animation: faz-pas 1.2s steps(4) infinite;
+}
+@keyframes faz-pas { to { background-position-y: calc(var(--k) * -256px); } }
+@media (prefers-reduced-motion: reduce) { .faz-pas { animation: none; } }
 
 /* Construções colocáveis na grade da fazenda (mesmo esquema do salão) */
 .faz-obj {
@@ -938,3 +963,4 @@
   .cassino-loja-lista { grid-template-columns: 1fr; gap: .7rem; }
   .loja-vitrine { height: 92px; }
 }
+

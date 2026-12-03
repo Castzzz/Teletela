@@ -133,6 +133,10 @@ app.whenReady().then(async () => {
   await print(a, 'loja-fazenda');
   await click(a, '[data-tipo="fabrica"][data-id="moinho"]');
   await until(a, 'document.querySelectorAll(".obj-moinho").length === 1');
+  // com o moinho construído, a vitrine mostra o Moinho maior (e o Tratador, sempre)
+  await click(a, '[data-loja-aba="melhorias"]');
+  await until(a, 'Boolean(document.querySelector("[data-tipo=melhoria][data-id=moinho]")) && Boolean(document.querySelector("[data-tipo=melhoria][data-id=tratador]"))');
+  await print(a, 'loja-fazenda-moinho');
   await click(a, '[data-loja-aba="bichos"]');
   await until(a, 'Boolean(document.querySelector("[data-tipo=bicho][data-id=galinha]"))');
   await click(a, '[data-tipo="bicho"][data-id="galinha"]');

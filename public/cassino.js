@@ -490,6 +490,8 @@ export function configurarCassino({ socket, appState, showToast }) {
         }
       } else if (abaAtiva === 'melhorias') {
         h += melhoria('fazendeiro', arteFolha('cassino-local/fazenda/fazendeiro-andar.png', 1, 0, 32, 96, 128, 3), v => `Colhe e replanta até ${v} h depois que você sai`, null, 'vitrine-fazenda');
+        h += melhoria('tratador', arteFolha('cassino-local/fazenda/tratador-andar.png', 1, 0, 32, 96, 128, 3), () => `Dá ração e recolhe ovo e leite sozinho, nas mesmas horas do fazendeiro`, 'Contratar', 'vitrine-fazenda');
+        if (e.fabricas?.moinho) h += melhoria('moinho', ARTE_FABRICA.moinho, v => `Fila de ${v} receitas e ${3 + R.MELHORIAS.moinho.valores.indexOf(v)} rações por receita`, 'Melhorar', 'vitrine-fazenda');
         h += melhoria('canteiros', arteImg('cassino/terra.png', 64, 64), v => `${v} canteiros`, null, 'vitrine-fazenda');
         h += melhoria('adubo', arteImg('cassino-local/fazenda/caixote.png', 64, 64), v => `Plantas ${v}% mais rápidas`, null, 'vitrine-fazenda');
         h += melhoria('celeiro', arteImg('cassino-local/fazenda/celeiro.png', 84, 96), v => `Guarda ${v} porções`, null, 'vitrine-fazenda');
@@ -510,6 +512,14 @@ export function configurarCassino({ socket, appState, showToast }) {
   let k = 2, editando = false, salaAtual = null, assinaturaSala = '';
   const salaEl = () => $('.cassino-sala');
 
+  // Fora da grade (a sobra da tela), o painel repete o chão da cena: o CSS usa --k e o canto
+  // da cena (--ox/--oy) pra alinhar os ladrilhos com os de dentro, sem emenda.
+  function preencherCena(cenaEl, kk, w, h) {
+    cenaEl.style.setProperty('--k', kk);
+    cenaEl.style.setProperty('--ox', `${(cenaEl.clientWidth - w * kk) / 2}px`);
+    cenaEl.style.setProperty('--oy', `${(cenaEl.clientHeight - h * kk) / 2}px`);
+  }
+
   function medirEscala() {
     const cenaEl = $('.cassino-cena[data-cena="cassino"]');
     if (!salaAtual || cenaEl.hidden) return false;
@@ -517,6 +527,8 @@ export function configurarCassino({ socket, appState, showToast }) {
     if (larg <= 0 || alt <= 0) return false;
     // múltiplo de 1/4: perto do inteiro, sem deixar sobra grande na tela
     const novo = Math.max(0.5, Math.min(4, Math.floor(Math.min(larg / (salaAtual.w * C), alt / (salaAtual.h * C)) * 4) / 4));
+    // o painel em volta repete o chão e a parede, alinhados com o salão (centralizado)
+    preencherCena(cenaEl, novo, salaAtual.w * C, salaAtual.h * C);
     if (novo === k) return false;
     k = novo; salaEl().style.setProperty('--k', k);
     for (const p of gente) colocar(p);
@@ -550,6 +562,8 @@ export function configurarCassino({ socket, appState, showToast }) {
       el.style.setProperty('--sw', s.w); el.style.setProperty('--sh', s.h);
       el.dataset.chao = dec.chao || 'vermelho';
       el.dataset.parede = dec.parede || 'preta';
+      const cenaSala = $('.cassino-cena[data-cena="cassino"]');
+      cenaSala.dataset.chao = el.dataset.chao; cenaSala.dataset.parede = el.dataset.parede;
       el.classList.toggle('editando', editando);
       let h = `<div class="cassino-porta" style="--x:${s.porta.x};--y:${s.porta.y};--w:${s.porta.w};--h:${s.porta.h}"></div>`;
       for (const [tipo, lista] of Object.entries(x.layout)) lista.forEach((pos, i) => { h += htmlPeca(x, tipo, i, pos); });
@@ -562,7 +576,8 @@ export function configurarCassino({ socket, appState, showToast }) {
     const info = $('.cassino-bar-info');
     if (info) por(info, '<span class="cassino-produtos">' + Object.entries(R.CULTURAS).filter(([c]) => x.culturas[c]).map(([c, cu]) =>
       `<img src="cassino/${cu.icone}.png" class="${(x.estoque[c] || 0) >= 0.01 ? '' : 'vazio'}" title="${cu.produto}: ${fmt(x.estoque[c] || 0)} porções" alt="${cu.produto}">`).join('')
-      + `</span><span class="cassino-aviso">+${Math.round(R.bonusBar(x) * 100)}% · ${fmt(R.rendaBar(x))}/h</span>`);
+      + R.pratosNoBar(x).map(k => `<img src="cassino/${R.ITENS[k].icone}.png" title="${R.COZINHA[k].nome} (cozinha): ${fmt(Math.floor(x.despensa[k]))} na despensa" alt="${R.COZINHA[k].nome}">`).join('')
+      + `</span><span class="cassino-aviso">+${Math.round(R.bonusBar(x) * 100)}% · ${fmt(R.rendaBar(x) + R.rendaCozinha(x))}/h</span>`);
     atualizarGente(x);
     desenharGorjetas(x);
   }
@@ -828,6 +843,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     const larg = cenaEl.clientWidth, alt = cenaEl.clientHeight;
     if (larg <= 0 || alt <= 0) return;
     const novo = Math.max(0.5, Math.min(6, Math.floor(Math.min(larg / FAZ.w, alt / FAZ.h) * 4) / 4));
+    preencherCena(cenaEl, novo, FAZ.w, FAZ.h);
     if (novo !== kFaz) { kFaz = novo; fazEl().style.setProperty('--k', kFaz); for (const b of bichos) colocarBicho(b); }
   }
   new ResizeObserver(medirFazenda).observe($('.cassino-cena[data-cena="roca"]'));
@@ -879,6 +895,8 @@ export function configurarCassino({ socket, appState, showToast }) {
         + `<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente-curral.png" alt="">`;
     } else {
       dentro = `<img class="faz-sprite" src="${VA}${tipo}.png" alt="">`;
+      // pás do moinho (LPC Farm, 4 quadros de 64×64) girando em cima do silo
+      if (tipo === 'moinho') dentro += `<span class="faz-pas" style="--fx:${p.w * C / 2 - 32};--fy:-16"></span>`;
       // placa na frente dizendo o que a fábrica faz (pão na padaria, leite no laticínio)
       const placa = { padaria: 'placa-pao', laticinio: 'placa-leite' }[tipo];
       if (placa) dentro += imgFaz(placa, p.w * C - 16, p.h * C - 14, 16, 15, 'faz-placa');
@@ -914,7 +932,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     }
     $('.cassino-dica-edicao-faz').hidden = !editandoFaz || Boolean(visitando);
 
-    const nova = `${visitando?.chave}|${x.canteiros.length}|${x.niveis.adubo}|${x.niveis.celeiro}|${x.bichos?.galinha.length}|${x.bichos?.vaca.length}|${JSON.stringify(x.fazendaLayout)}|${editandoFaz}`;
+    const nova = `${visitando?.chave}|${x.canteiros.length}|${x.niveis.adubo}|${x.niveis.celeiro}|${x.bichos?.galinha.length}|${x.bichos?.vaca.length}|${x.niveis.tratador}|${JSON.stringify(x.fazendaLayout)}|${editandoFaz}`;
     if (nova !== assinaturaFaz && !arrastoFaz) {
       assinaturaFaz = nova;
       $('.cassino-fazenda-fundo').innerHTML = fundoFazenda(x);
@@ -1019,7 +1037,7 @@ export function configurarCassino({ socket, appState, showToast }) {
   function desenharCeleiro(x) {
     const cap = R.capacidadeCeleiro(x), total = R.totalEstoque(x);
     const resumo = x.niveis.bar
-      ? `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Bar vende ${R.consumoBar(x).toFixed(1).replace('.', ',')}/h (${fmt(R.rendaBar(x))} coins/h).`
+      ? `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Bar vende ${R.consumoBar(x).toFixed(1).replace('.', ',')}/h (${fmt(R.rendaBar(x))} coins/h)${R.pratosNoBar(x).length ? ` · Cozinha ${fmt(R.rendaCozinha(x))} coins/h` : ''}.`
       : `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Sem bar, venda nas encomendas ou na feira.`;
     let h = `<div class="cassino-cartao-topo"><h3>Celeiro</h3><span>${fmt(total)} de ${fmt(cap)} porções</span></div>`
       + `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div>`
@@ -1110,7 +1128,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     const f = R.FABRICAS[tipo], fab = x.fabricas?.[tipo];
     if (!f || !fab) return { hover: '', balao: null };
     const prontosLista = R.prontosFabrica(fab, t);
-    const prontos = prontosLista.reduce((n, p) => n + R.RECEITAS[p.receita].faz, 0);
+    const prontos = prontosLista.reduce((n, p) => n + R.fazDe(x, p.receita), 0);
     const rodando = fab.fila.find(p => p.fim > t);
     let hover = f.nome;
     if (prontos) hover += ` · ${prontos} pronto(s) pra recolher`;
@@ -1300,21 +1318,21 @@ export function configurarCassino({ socket, appState, showToast }) {
       }
     } else {
       const f = R.FABRICAS[tipo], fab = x.fabricas?.[tipo];
-      const prontos = R.prontosFabrica(fab, t).reduce((n, it) => n + R.RECEITAS[it.receita].faz, 0);
+      const prontos = R.prontosFabrica(fab, t).reduce((n, it) => n + R.fazDe(x, it.receita), 0);
       const rodando = fab.fila.find(it => it.fim > t);
       let fila = fab.fila.map(it => {
         const r = R.RECEITAS[it.receita], feito = it.fim <= t;
         const prog = it === rodando ? Math.min(1, Math.max(0, 1 - (it.fim - t) / r.tempo)) : feito ? 1 : 0;
         return `<span class="slot${feito ? ' pronto' : ''}" title="${R.ITENS[it.receita].nome}: ${feito ? 'pronto' : fmtTempo(it.fim - t)}"><span class="mini" style="${iconeItem(it.receita)}"></span><i style="--p:${prog}"></i></span>`;
       }).join('');
-      for (let j = fab.fila.length; j < R.FILA; j++) fila += '<span class="slot vazio"></span>';
+      for (let j = fab.fila.length; j < R.filaDe(x, tipo); j++) fila += '<span class="slot vazio"></span>';
       const receitas = Object.entries(R.RECEITAS).filter(([, r]) => r.fabrica === tipo).map(([k, r]) => {
-        const pode = Object.entries(r.pede).every(([c, q]) => R.quanto(x, c) >= q - 1e-9) && fab.fila.length < R.FILA;
+        const pode = Object.entries(r.pede).every(([c, q]) => R.quanto(x, c) >= q - 1e-9) && fab.fila.length < R.filaDe(x, tipo);
         const pede = Object.entries(r.pede).map(([c, q]) => `<span class="ing${R.quanto(x, c) >= q - 1e-9 ? '' : ' falta'}"><span class="mini" style="${iconeItem(c, 1)}"></span>${q}</span>`).join('');
         return `<button type="button" class="receita" data-produzir="${k}" ${pode ? '' : 'disabled'} aria-label="Fazer ${R.ITENS[k].nome} com ${listaItens(r.pede)}, ${fmtTempo(r.tempo)}">`
-          + `<span class="mini" style="${iconeItem(k)}"></span><b>${R.ITENS[k].nome}${r.faz > 1 ? ` ×${r.faz}` : ''}</b><small>${pede} · ${fmtTempo(r.tempo)}</small></button>`;
+          + `<span class="mini" style="${iconeItem(k)}"></span><b>${R.ITENS[k].nome}${R.fazDe(x, k) > 1 ? ` ×${R.fazDe(x, k)}` : ''}</b><small>${pede} · ${fmtTempo(r.tempo)}</small></button>`;
       }).join('');
-      h += `<div class="cassino-painel-faz-topo"><span class="icone" style="${ICONE_CONSTRUCAO[tipo]}"></span><div><h4>${f.nome}</h4><small>Fila de até ${R.FILA} receitas</small></div>`
+      h += `<div class="cassino-painel-faz-topo"><span class="icone" style="${ICONE_CONSTRUCAO[tipo]}"></span><div><h4>${f.nome}</h4><small>Fila de até ${R.filaDe(x, tipo)} receitas</small></div>`
         + `<button type="button" class="cassino-botao pequeno so-icone" data-fechar-painel-faz aria-label="Fechar">${ICONE_FECHAR}</button></div>`;
       h += `<div class="fila-linha"><span class="fila">${fila}</span>`
         + (prontos ? `<button type="button" class="cassino-botao pequeno verde" data-recolher-fabrica="${tipo}">Recolher ${prontos}</button>` : '')
@@ -1414,6 +1432,13 @@ export function configurarCassino({ socket, appState, showToast }) {
       gesto: { url: `${VA}fazendeiro-enxada.png`, folha: [96, 128], q: [0, 1, 2], ms: 160, vezes: 3 },
     },
     ...bichoVA('galinha', 'galinha', 16, 'galinheiro', 12),
+    // tratador (5.2): o fazendeiro com a roupa recolorida (scripts/tratador-sprite.py)
+    tratador: {
+      w: 32, h: 32, pe: [16, 25], direcoes: DIRECAO_VA, vel: 18,
+      andar: { url: `${VA}tratador-andar.png`, folha: [96, 128], q: [0, 1, 2, 1], ms: 140 },
+      parado: { url: `${VA}tratador-andar.png`, folha: [96, 128], q: [1], ms: 400 },
+      gesto: { url: `${VA}tratador-enxada.png`, folha: [96, 128], q: [0, 1, 2], ms: 160, vezes: 3 },
+    },
     ...bichoVA('pintinho', 'pintinho', 16, 'galinheiro', 10),
     ...bichoVA('vaca', 'vaca', 24, 'pasto', 7),
     ...bichoVA('vaca-marrom', 'vaca-marrom', 24, 'pasto', 7),
@@ -1435,6 +1460,8 @@ export function configurarCassino({ socket, appState, showToast }) {
       colocarBicho(b); bichos.push(b);
     };
     novo('fazendeiro', 140, FRENTE);
+    // tratador: anda entre os cercados e as fábricas
+    if (x.niveis.tratador) novo('tratador', 200, FRENTE + 40);
     // 5.2: um sprite por bicho comprado, andando dentro da posição atual do galinheiro/curral
     const galinhas = Math.min(6, x.bichos?.galinha.length || 0), vacas = Math.min(4, x.bichos?.vaca.length || 0);
     const ag = areaCercado(x, 'galinheiro'), ac = areaCercado(x, 'curral');
@@ -1476,6 +1503,11 @@ export function configurarCassino({ socket, appState, showToast }) {
   }
   function alvoBicho(b) {
     const x = vendo();
+    if (b.papel === 'tratador') {
+      const opcoes = ['galinheiro', 'curral', 'moinho', 'padaria', 'laticinio'].map(tipo => x.fazendaLayout?.[tipo]?.[0] && [tipo, x.fazendaLayout[tipo][0]])
+        .filter(Boolean).map(([tipo, [px, py]]) => [px * C + R.PECAS_FAZENDA[tipo].px[0] / 2 - 8, (py + R.PECAS_FAZENDA[tipo].h) * C - 6]);
+      if (opcoes.length) return sorteio(opcoes);
+    }
     const area = b.sp.area === 'galinheiro' ? areaCercado(x, 'galinheiro') : b.sp.area === 'pasto' ? areaCercado(x, 'curral') : null;
     if (area) return [area[0] + Math.random() * (area[2] - area[0]), area[1] + Math.random() * (area[3] - area[1])];
     const n = x.canteiros.length;
