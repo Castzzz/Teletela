@@ -228,7 +228,7 @@
 }
 @keyframes cassino-girar-sala { from { background-position-x: 0; } to { background-position-x: calc(var(--k) * -256px); } }
 
-/* Fazenda em grade (cassino-regras.js: células de 8 px da arte, 58×40 = 464×320 px).
+/* Fazenda em grade (cassino-regras.js: células de 8 px da arte, 64×44 = 512×352 px).
    Sem bordas verdes em volta da cena; --k é medido pra caber sem rolar. */
 .cassino-cena[data-cena="roca"] {
   display: grid; place-items: center; overflow: hidden; padding: 0;
@@ -243,7 +243,7 @@
 .cassino-cena[data-cena="roca"][hidden] { display: none; }
 .cassino-fazenda {
   --k: 2; --c: calc(var(--k) * 8px);
-  position: relative; width: calc(var(--fw-grid, 58) * var(--c)); height: calc(var(--fh-grid, 40) * var(--c));
+  position: relative; width: calc(var(--fw-grid, 64) * var(--c)); height: calc(var(--fh-grid, 44) * var(--c));
   background: #97c25d url(cassino-local/fazenda/grama.png) 0 0 / calc(var(--k) * 48px);
   image-rendering: pixelated; overflow: hidden; touch-action: none; isolation: isolate;
 }

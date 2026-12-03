@@ -810,7 +810,7 @@ export function configurarCassino({ socket, appState, showToast }) {
   });
 
   // ---------- Fazenda em grade ----------
-  // Mesma grade de células de 8 px do salão (58×40 = 464×320 px da arte). Só o celeiro e os
+  // Mesma grade de células de 8 px do salão (64×44 = 512×352 px da arte). Só o celeiro e os
   // canteiros vêm de padrão; moinho, padaria, laticínio, galinheiro e curral são construídos
   // e móveis no modo "Editar fazenda". Sem bordas verdes em volta da cena.
   const TERRENO = R.terrenoFazenda();

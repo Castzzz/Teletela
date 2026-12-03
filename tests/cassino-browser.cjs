@@ -88,7 +88,7 @@ app.whenReady().then(async () => {
   await click(a, '[data-cena-aba="roca"]');
   await until(a, 'document.querySelectorAll(".faz-canteiro:not(.bloqueado)").length === 3 && document.querySelectorAll(".faz-canteiro.bloqueado").length === 17');
   // a cena do cassino some e os canteiros têm o estilo da fazenda; começa com a barraquinha na cena e coluna enxuta
-  await until(a, '!document.querySelector(".cassino-sala").offsetWidth && document.querySelector(".faz-canteiro").offsetWidth >= 24 && !document.querySelector(".cassino-celeiro").hidden && !document.querySelector(".cassino-lado .cassino-barraca") && !document.querySelector(".cassino-lado .cassino-balcao") && !document.querySelector(".cassino-lado .cassino-encomendas") && document.querySelector(".cassino-loja-titulo").textContent === "Loja da fazenda" && document.querySelectorAll(".faz-obj").length === 1 && document.querySelectorAll(".obj-barraquinha").length === 1');
+  await until(a, '!document.querySelector(".cassino-sala").offsetWidth && document.querySelector(".faz-canteiro").offsetWidth >= 20 && !document.querySelector(".cassino-celeiro").hidden && !document.querySelector(".cassino-lado .cassino-barraca") && !document.querySelector(".cassino-lado .cassino-balcao") && !document.querySelector(".cassino-lado .cassino-encomendas") && document.querySelector(".cassino-loja-titulo").textContent === "Loja da fazenda" && document.querySelectorAll(".faz-obj").length === 1 && document.querySelectorAll(".obj-barraquinha").length === 1');
   await click(a, '.faz-canteiro[data-canteiro="0"]');
   await until(a, '!document.querySelector(".cassino-sementes").hidden');
   await print(a, '2-sementes');
@@ -219,6 +219,11 @@ app.whenReady().then(async () => {
   const rola = await js(c, 'const m = document.querySelector("#mesa-21"); m.scrollHeight - m.clientHeight');
   if (rola > 1) throw Error('A mesa rola ' + rola + ' px em 1080p');
   await print(c, '8-1080p');
+  // a fazenda em 1080p: o terreno de 64×44 cabe em 2× sem rolar
+  await click(c, '[data-cena-aba="roca"]');
+  await until(c, 'document.querySelector(".cassino-fazenda").offsetWidth >= 1024');
+  await wait(400); await print(c, '8-1080p-fazenda');
+  await click(c, '[data-cena-aba="cassino"]');
 
   // Tema claro e celular só pra print.
   const b = await open('Bia', 420, 860, 'claro');

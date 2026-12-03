@@ -301,10 +301,11 @@ export const PECAS_FAZENDA = {
   curral:     { nome: 'Curral',          w: 22, h: 9,  px: [176, 71] },
   barraquinha: { nome: 'Barraquinha',    w: 8,  h: 7,  px: [64, 56] },
 };
-// Área da fazenda em células de 8 px (58×40 = 464×320 px da arte). Os fixos protegem
+// Área da fazenda em células de 8 px (64×44 = 512×352 px da arte; era 58×40 até a 5.2, só cresceu
+// pra direita e pra baixo, então as posições salvas continuam valendo). Os fixos protegem
 // os 20 canteiros (mais 1 linha da etiqueta de tempo) e o celeiro com feno/caixa de venda.
 const TERRENO_FAZENDA = {
-  w: 58, h: 40, topo: FAZ_TOPO,
+  w: 64, h: 44, topo: FAZ_TOPO,
   fixos: [
     { id: 'campo',   x: 1,  y: 4, w: 30, h: 11 },
     { id: 'celeiro', x: 42, y: 1, w: 15, h: 20 }, // até o feno e a caixa de venda
