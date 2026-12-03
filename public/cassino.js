@@ -309,7 +309,7 @@ export function configurarCassino({ socket, appState, showToast }) {
   function medirEscala() {
     const cenaEl = $('.cassino-cena[data-cena="cassino"]');
     if (!salaAtual || cenaEl.hidden) return false;
-    const larg = cenaEl.clientWidth - 16, alt = cenaEl.clientHeight - 16;
+    const larg = cenaEl.clientWidth, alt = cenaEl.clientHeight;
     if (larg <= 0 || alt <= 0) return false;
     // múltiplo de 1/4: perto do inteiro, sem deixar sobra grande na tela
     const novo = Math.max(0.5, Math.min(4, Math.floor(Math.min(larg / (salaAtual.w * C), alt / (salaAtual.h * C)) * 4) / 4));

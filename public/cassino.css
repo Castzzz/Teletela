@@ -77,7 +77,7 @@
 
 .cassino-cena { position: relative; flex: 1; overflow: auto; image-rendering: pixelated; }
 .cassino-cena[hidden] { display: none; }
-.cassino-cena[data-cena="cassino"] { display: grid; place-items: center; overflow: hidden; padding: 8px; background: #2b0a10; }
+.cassino-cena[data-cena="cassino"] { display: grid; place-items: center; overflow: hidden; padding: 0; background: transparent; }
 .cassino-cena[data-cena="cassino"][hidden] { display: none; }
 .cassino-cena[data-cena="amigos"] {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: .8rem; align-content: start;
@@ -99,7 +99,7 @@
   --k: 2; --c: calc(var(--k) * 8px);
   position: relative; width: calc(var(--sw) * var(--c)); height: calc(var(--sh) * var(--c));
   background: #5b1520 url(cassino-local/tapete.png) 0 0 / calc(var(--k) * 16px);
-  box-shadow: 0 0 0 calc(var(--k) * 2px) #1a0508, 0 10px 30px rgb(0 0 0 / 50%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
   image-rendering: pixelated; touch-action: none;
 }
 /* parede no topo */
