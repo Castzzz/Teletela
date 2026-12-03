@@ -688,12 +688,13 @@ export function configurarCassino({ socket, appState, showToast }) {
     // celeiro fixo no canto superior direito com feno, caixa de venda e adubo
     h += imgFaz('celeiro', 342, 4, 112, 128, 'faz-celeiro-fixo');
     // tudo numa fileira só na frente do celeiro, sem um item cobrir o outro
-    h += imgFaz('feno', 336, 120, 32, 30);
-    if (x.niveis.celeiro >= 2) h += imgFaz('feno-pequeno', 350, 136, 16, 16);
+    // tudo abaixo da base do celeiro (y 132), pra não ficar meio atrás, meio na frente dele
+    h += imgFaz('feno', 336, 136, 32, 30);
+    if (x.niveis.celeiro >= 2) h += imgFaz('feno-pequeno', 352, 150, 16, 16);
     // caixotes do adubo (até 4) empilhados de 2 em 2
-    for (let i = 0; i < Math.min(4, x.niveis.adubo || 0); i++) h += imgFaz('caixote', 370 + (i % 2) * 16, 136 - Math.floor(i / 2) * 13, 16, 16);
-    h += imgFaz('lenha', 406, 137, 16, 15);
-    h += imgFaz('caixa-venda', 428, 124, 26, 25);
+    for (let i = 0; i < Math.min(4, x.niveis.adubo || 0); i++) h += imgFaz('caixote', 372 + (i % 2) * 16, 150 - Math.floor(i / 2) * 13, 16, 16);
+    h += imgFaz('lenha', 408, 151, 16, 15);
+    h += imgFaz('caixa-venda', 428, 141, 26, 25);
     // flores e tufos sutis no gramado (ficam no chão, sob qualquer construção)
     for (const [nome, fx, fy] of [['flor-amarela', 258, 126], ['flor-branca', 142, 294], ['flor-rosa', 248, 274], ['flor-vermelha', 66, 134], ['tufo', 206, 136], ['tufo', 36, 286], ['tufo', 432, 294]]) {
       h += imgFaz(nome, fx, fy, ...TAM_FLOR[nome]);
@@ -1245,7 +1246,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     if (area) return [area[0] + Math.random() * (area[2] - area[0]), area[1] + Math.random() * (area[3] - area[1])];
     const n = x.canteiros.length;
     // na frente dos canteiros (sem pisar neles), a caixa de venda e a porta do celeiro
-    const opcoes = [[428, 144], [398, 128], ...Array.from({ length: Math.min(10, n) }, (_, i) => [CANT(i).x + 3, FRENTE])];
+    const opcoes = [[430, 166], [404, 170], ...Array.from({ length: Math.min(10, n) }, (_, i) => [CANT(i).x + 3, FRENTE])];
     return sorteio(opcoes);
   }
   function animarFazenda(t, dt) {

@@ -301,7 +301,7 @@ const TERRENO_FAZENDA = {
   w: 58, h: 40, topo: FAZ_TOPO,
   fixos: [
     { id: 'campo',   x: 1,  y: 4, w: 30, h: 11 },
-    { id: 'celeiro', x: 42, y: 1, w: 15, h: 18 },
+    { id: 'celeiro', x: 42, y: 1, w: 15, h: 20 }, // até o feno e a caixa de venda
   ],
 };
 export const terrenoFazenda = () => TERRENO_FAZENDA;
