@@ -170,6 +170,7 @@
   filter: drop-shadow(0 0 calc(var(--k) * 5px) rgb(255 70 175 / 60%)) drop-shadow(0 calc(var(--k) * 2px) calc(var(--k) * 1px) rgb(0 0 0 / 35%));
 }
 .cassino-obj > img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.cassino-obj > img.espelhada { transform: scaleX(-1); }
 .cassino-obj.fechado > img { filter: grayscale(.8) brightness(.6); }
 .cassino-obj > .cassino-placa { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); white-space: nowrap; }
 .cassino-bar-info { position: absolute; left: 0; top: 100%; display: flex; align-items: center; gap: 4px; margin-top: 2px; }
@@ -179,7 +180,8 @@
 
 /* Editar o salão: grade aparece, peça mostra a área que ocupa e pode ser arrastada */
 .cassino-dica-edicao {
-  position: absolute; z-index: 5; top: 8px; left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap;
+  position: absolute; z-index: 5; top: 8px; left: 50%; transform: translateX(-50%); margin: 0;
+  max-width: calc(100% - 16px); width: max-content; text-align: center; line-height: 1.35;
   padding: .3rem .7rem; border-radius: 8px; background: rgb(0 0 0 / 75%); color: #fff; font-size: .8rem; font-weight: 600;
 }
 .cassino-dica-edicao[hidden] { display: none; }
@@ -192,12 +194,34 @@
 .cassino-sala.editando .cassino-obj::after {
   content: ''; position: absolute; left: 0; top: 0; width: calc(var(--w) * var(--c)); height: calc(var(--h) * var(--c));
   box-sizing: border-box; border: 2px dashed rgb(255 255 255 / 55%); border-radius: 3px; background: rgb(255 255 255 / 6%);
+  pointer-events: none;
 }
-.cassino-sala.editando .cassino-obj:hover::after, .cassino-sala.editando .cassino-obj:focus-visible::after { border-color: var(--px-ouro); }
+.cassino-sala.editando .cassino-obj:hover::after,
+.cassino-sala.editando .cassino-obj:focus-visible::after,
+.cassino-sala.editando .cassino-obj.selecionada::after { border-color: var(--px-ouro); }
+.cassino-sala.editando .cassino-obj.selecionada::after { border-style: solid; background: rgb(233 193 90 / 12%); }
+.cassino-sala.editando .cassino-obj:hover,
+.cassino-sala.editando .cassino-obj:focus-within,
+.cassino-sala.editando .cassino-obj.selecionada { z-index: 50000 !important; }
 .cassino-sala.editando .cassino-obj:focus-visible { outline: none; }
-.cassino-sala.editando .cassino-obj.arrastando { cursor: grabbing; }
+.cassino-sala.editando .cassino-obj.arrastando { cursor: grabbing; z-index: 100000 !important; }
 .cassino-sala.editando .cassino-obj.arrastando::after { border: 2px solid #3ba55d; background: rgb(59 165 93 / 25%); }
 .cassino-sala.editando .cassino-obj.nao-cabe::after { border-color: #ed4245; background: rgb(237 66 69 / 30%); }
+.cassino-btn-girar {
+  position: absolute; top: -13px; left: calc(var(--w) * var(--c) - 13px); z-index: 3;
+  display: none; place-items: center; width: 26px; height: 26px; padding: 0;
+  border: 1.5px solid var(--px-ouro); border-radius: 999px;
+  background: rgb(18 14 12 / 90%); color: var(--px-ouro); cursor: pointer;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 55%); transition: transform .08s, background-color .12s, color .12s;
+}
+.cassino-btn-girar.baixo { top: 2px; }
+.cassino-btn-girar.esq { left: calc(var(--w) * var(--c) - 26px); }
+.cassino-btn-girar .icon-svg { width: 14px; height: 14px; }
+.cassino-btn-girar:hover, .cassino-btn-girar:focus-visible { background: var(--px-ouro); color: #241700; outline: none; }
+.cassino-btn-girar:active { transform: scale(.92); }
+.cassino-sala.editando .cassino-obj:not(.arrastando):hover .cassino-btn-girar,
+.cassino-sala.editando .cassino-obj:not(.arrastando):focus-within .cassino-btn-girar,
+.cassino-sala.editando .cassino-obj:not(.arrastando).selecionada .cassino-btn-girar { display: grid; }
 .cassino-sala.editando .cassino-porta { outline: 2px dashed rgb(233 193 90 / 70%); outline-offset: -2px; }
 
 /* Gente: folha 4×4 de 16×24 (linhas: frente, esquerda, direita, costas) */

@@ -153,18 +153,75 @@ export const nivel = (e, id) => MELHORIAS[id].valores[e.niveis[id]];
 // ocupa um retângulo; ninguém anda por cima delas e duas não se sobrepõem.
 export const CELULA = 8;
 export const PECAS = {
-  caca:      { nome: 'Caça-níquel',     w: 2,  h: 6,  px: [16, 48] },
-  roleta:    { nome: 'Roleta',          w: 15, h: 7,  px: [118, 54] },
-  vinte:     { nome: 'Mesa de 21',      w: 12, h: 7,  px: [96, 50] },
-  poker:     { nome: 'Mesa de poker',   w: 14, h: 11, px: [110, 83] },
-  bar:       { nome: 'Bar',             w: 18, h: 6,  px: [144, 44] },
-  vaso:      { nome: 'Planta',          w: 5,  h: 8,  px: [36, 62] },
+  caca: {
+    nome: 'Caça-níquel', w: 2, h: 6, px: [16, 48],
+    giros: [
+      { w: 2, h: 6, px: [16, 48], frente: 'baixo' },
+      { w: 2, h: 6, px: [16, 48], img: 'caca-esq', frente: 'esquerda' },
+      { w: 2, h: 6, px: [16, 48], img: 'caca-costas', frente: 'cima' },
+      { w: 2, h: 6, px: [16, 48], img: 'caca-dir', frente: 'direita' },
+    ],
+  },
+  roleta: {
+    nome: 'Roleta', w: 15, h: 7, px: [118, 54],
+    giros: [
+      { w: 15, h: 7, px: [118, 54], img: 'roleta', frente: 'baixo' },
+      { w: 14, h: 8, px: [112, 60], img: 'roleta-esq', frente: 'baixo' },
+    ],
+  },
+  vinte: {
+    nome: 'Mesa de 21', w: 12, h: 7, px: [96, 50],
+    giros: [
+      { w: 12, h: 7,  px: [96, 50], img: 'blackjack', frente: 'baixo', atras: 'cima' },
+      { w: 6,  h: 11, px: [48, 83], img: 'blackjack-esq', frente: 'esquerda', atras: 'direita' },
+      { w: 6,  h: 11, px: [48, 83], img: 'blackjack-dir', frente: 'direita', atras: 'esquerda' },
+    ],
+  },
+  poker: { nome: 'Mesa de poker', w: 14, h: 11, px: [110, 83] },
+  bar: {
+    nome: 'Bar', w: 18, h: 6, px: [144, 44],
+    giros: [
+      { w: 18, h: 6, px: [144, 44], img: 'balcao', frente: 'baixo' },
+      { w: 18, h: 6, px: [144, 44], img: 'balcao', espelhar: true, frente: 'baixo' },
+    ],
+  },
+  vaso: {
+    nome: 'Planta', w: 5, h: 8, px: [36, 62],
+    giros: [
+      { w: 5, h: 8, px: [36, 62], img: 'planta' },
+      { w: 5, h: 8, px: [36, 62], img: 'planta', espelhar: true },
+    ],
+  },
   dados:     { nome: 'Dado',            w: 2,  h: 3,  px: [14, 24] },
   banquinho: { nome: 'Banquinho',       w: 2,  h: 3,  px: [16, 20] },
-  cadeira:   { nome: 'Cadeira',         w: 2,  h: 4,  px: [13, 27] },
-  grade:     { nome: 'Grade de naipes', w: 8,  h: 2,  px: [64, 16] },
-  luz:       { nome: 'Luminária',       w: 2,  h: 3,  px: [14, 24] },
+  cadeira: {
+    nome: 'Cadeira', w: 2, h: 4, px: [13, 27],
+    giros: [
+      { w: 2, h: 4, px: [13, 27], img: 'cadeira' },
+      { w: 2, h: 4, px: [14, 27], img: 'cadeira-esq' },
+      { w: 2, h: 4, px: [13, 27], img: 'cadeira-costas' },
+      { w: 2, h: 4, px: [15, 27], img: 'cadeira-dir' },
+    ],
+  },
+  grade: {
+    nome: 'Grade de naipes', w: 8, h: 2, px: [64, 16],
+    giros: [
+      { w: 8, h: 2, px: [64, 16], img: 'grade' },
+      { w: 1, h: 8, px: [8, 64],  img: 'grade-vert' },
+    ],
+  },
+  luz: { nome: 'Luminária', w: 2, h: 3, px: [14, 24] },
 };
+export function giroValido(peca, g = 0) {
+  const n = peca?.giros?.length || 1;
+  return Number.isInteger(g) && g >= 0 && g < n ? g : 0;
+}
+export function pecaNoGiro(peca, giro = 0) {
+  if (!peca) return null;
+  const g = giroValido(peca, giro);
+  return peca.giros ? peca.giros[g] : peca;
+}
+export const podeGirar = tipo => Boolean(Object.hasOwn(PECAS, tipo) && PECAS[tipo].giros?.length > 1);
 // ---- Decoração do salão (cosmético; zera junto na temporada) ----
 // Mantido isolado em e.decoracao: pra virar legado no futuro, basta passar e.decoracao em fimTemporada().
 export const CHAOS = {
@@ -217,25 +274,31 @@ const quantasPecas = e => {
 };
 const cruza = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 // Motor de grade compartilhado pelo salão e pela fazenda (células de 8 px da arte).
+// Cada posição é [x, y] ou [x, y, giro] (giro opcional; saves antigos [x, y] valem como 0).
 function retangulosDe(layout, pecas, exceto = null) {
   const lista = [];
   for (const [tipo, posicoes] of Object.entries(layout || {})) {
     const p = pecas[tipo];
     if (!p || !Array.isArray(posicoes)) continue;
-    posicoes.forEach(([x, y], i) => {
+    posicoes.forEach((pos, i) => {
       if (exceto && exceto.tipo === tipo && exceto.i === i) return;
-      lista.push({ tipo, i, x, y, w: p.w, h: p.h });
+      const [x, y, gRaw = 0] = pos;
+      const giro = giroValido(p, gRaw);
+      const d = pecaNoGiro(p, giro);
+      lista.push({ tipo, i, x, y, w: d.w, h: d.h, giro });
     });
   }
   return lista;
 }
-function cabeNaGrade(area, layout, pecas, tipo, x, y, exceto = null, folga = 0, coladoTipo = null) {
+function cabeNaGrade(area, layout, pecas, tipo, x, y, exceto = null, folga = 0, coladoTipo = null, giro = 0) {
   const p = pecas[tipo];
-  if (!p || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < area.topo || x + p.w > area.w || y + p.h > area.h) return false;
-  const r = { x, y, w: p.w, h: p.h };
+  if (!p || !Number.isInteger(x) || !Number.isInteger(y)) return false;
+  const d = pecaNoGiro(p, giro);
+  if (x < 0 || y < area.topo || x + d.w > area.w || y + d.h > area.h) return false;
+  const r = { x, y, w: d.w, h: d.h };
   if (area.fixos.some(f => cruza(r, f))) return false;
-  const largo = { x: x - folga, y: y - folga, w: p.w + folga * 2, h: p.h + folga * 2 };
-  const coladoX = { x, y: y - folga, w: p.w, h: p.h + folga * 2 };
+  const largo = { x: x - folga, y: y - folga, w: d.w + folga * 2, h: d.h + folga * 2 };
+  const coladoX = { x, y: y - folga, w: d.w, h: d.h + folga * 2 };
   return !retangulosDe(layout, pecas, exceto).some(o => cruza(coladoTipo && tipo === coladoTipo && o.tipo === coladoTipo ? coladoX : largo, o));
 }
 function lugarLivreNaGrade(area, layout, pecas, tipo, coladoTipo = null) {
@@ -252,7 +315,14 @@ function encaixarNaGrade(area, layout, pecas, quantas, ordem, coladoTipo = null,
     const lista = layout[tipo] = (layout[tipo] || []).slice(0, alvo);
     // posição que deixou de valer (arquivo mexido) volta pra fila
     for (let i = lista.length - 1; i >= 0; i--) {
-      if (!Array.isArray(lista[i]) || !cabeNaGrade(area, layout, pecas, tipo, lista[i][0], lista[i][1], { tipo, i }, 0, coladoTipo)) lista.splice(i, 1);
+      const pos = lista[i];
+      if (!Array.isArray(pos)) { lista.splice(i, 1); continue; }
+      const g = giroValido(pecas[tipo], pos[2] ?? 0);
+      if (!cabeNaGrade(area, layout, pecas, tipo, pos[0], pos[1], { tipo, i }, 0, coladoTipo, g)) {
+        lista.splice(i, 1);
+      } else if (pos.length > 2 && pos[2] !== g) {
+        lista[i] = g ? [pos[0], pos[1], g] : [pos[0], pos[1]];
+      }
     }
     while (lista.length < alvo) {
       const pref = preferidas?.[tipo];
@@ -270,8 +340,9 @@ export function retangulos(e, exceto) { return retangulosDe(e.layout, PECAS, exc
 // Cabe ali? Dentro da sala, abaixo da parede, fora da porta e sem encostar em outra
 // peça (folga = células livres em volta, pra sobrar corredor). Dois caça-níqueis podem
 // ficar colados lado a lado (folga horizontal 0) mantendo o corredor na frente deles.
-export function cabe(e, tipo, x, y, exceto = null, folga = 0) {
-  return cabeNaGrade(areaSala(e), e.layout, PECAS, tipo, x, y, exceto, folga, 'caca');
+export function cabe(e, tipo, x, y, exceto = null, folga = 0, giro = null) {
+  const g = giro != null ? giro : (exceto && exceto.tipo === tipo ? (e.layout?.[tipo]?.[exceto.i]?.[2] ?? 0) : 0);
+  return cabeNaGrade(areaSala(e), e.layout, PECAS, tipo, x, y, exceto, folga, 'caca', g);
 }
 function lugarLivre(e, tipo) { return lugarLivreNaGrade(areaSala(e), e.layout, PECAS, tipo, 'caca'); }
 // Põe no lugar o que ainda não tem posição (máquina nova, estado antigo, sala maior).
@@ -739,9 +810,22 @@ export const acoes = {
     }
     const lista = e.layout?.[tipo];
     if (!lista || !Number.isInteger(i) || !lista[i]) return { ok: false, erro: 'Essa peça não existe.' };
-    if (!cabe(e, tipo, x, y, { tipo, i })) return { ok: false, erro: 'Não cabe aí.' };
-    lista[i] = [x, y];
+    const giro = giroValido(PECAS[tipo], lista[i][2] ?? 0);
+    if (!cabe(e, tipo, x, y, { tipo, i }, 0, giro)) return { ok: false, erro: 'Não cabe aí.' };
+    lista[i] = giro ? [x, y, giro] : [x, y];
     return { ok: true };
+  },
+  // Girar uma peça do salão pro próximo desenho disponível (só se couber no mesmo lugar).
+  girar(e, tipo, i) {
+    const p = Object.hasOwn(PECAS, tipo) ? PECAS[tipo] : null;
+    const lista = p ? e.layout?.[tipo] : null;
+    if (!lista || !Number.isInteger(i) || !lista[i]) return { ok: false, erro: 'Essa peça não existe.' };
+    if (!p.giros || p.giros.length < 2) return { ok: false, erro: 'Essa peça não gira.' };
+    const [x, y, atualRaw = 0] = lista[i];
+    const proximo = (giroValido(p, atualRaw) + 1) % p.giros.length;
+    if (!cabe(e, tipo, x, y, { tipo, i }, 0, proximo)) return { ok: false, erro: 'Não cabe aí.' };
+    lista[i] = proximo ? [x, y, proximo] : [x, y];
+    return { ok: true, giro: proximo };
   },
   // Decoração cosmética do salão (chão, parede ou peça solta na grade).
   decoracao(e, categoria, id) {

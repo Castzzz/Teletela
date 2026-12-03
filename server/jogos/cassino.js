@@ -280,6 +280,11 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (r.ok) salvar();
           break;
         }
+        case 'girar':
+          if (!de(R.PECAS, p.tipo) || !inteiro(p.i)) return cb({ erro: 'Escolha a peça.' });
+          r = R.acoes.girar(j.estado, p.tipo, p.i);
+          if (r.ok) salvar();
+          break;
         case 'decoracao': {
           const cat = p.categoria;
           const mapa = cat === 'chao' ? R.CHAOS : cat === 'parede' ? R.PAREDES : cat === 'peca' ? R.DECOR_PECAS : null;
