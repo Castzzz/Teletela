@@ -20,6 +20,31 @@ aberto nos arquivos versionados; isso vai em `notas/`.
 Ao concluir trabalho relevante, atualize esse registro com a data, as decisões do dono,
 o que está local ou em produção, os testes realizados e o que ainda depende de ação.
 
+## Vários agentes ao mesmo tempo (Claude, Codex, Antigravity…)
+
+Este arquivo vale pra todos (`CLAUDE.md` importa ele e `GEMINI.md` é um link pra ele).
+O Gemini roda pelo Antigravity (`agy`): o `gemini` antigo não aceita mais a conta grátis.
+Cada agente trabalha na **própria worktree**, nunca dois na mesma pasta:
+
+```bash
+npm run agente -- novo codex nome-da-tarefa   # cria ../teletela-codex-nome-da-tarefa (branch codex/nome-da-tarefa)
+npm run agente -- lista                       # worktrees + quadro
+npm run agente -- fim codex nome-da-tarefa    # apaga a worktree (o branch só some se já estiver no main)
+```
+
+- Antes de começar, leia `notas/QUADRO.md` (quem está mexendo em quê) e preencha a sua linha
+  com a área/arquivos. Não mexa no que outro agente marcou como em andamento.
+- Na worktree, `node_modules`, `notas/`, `public/sounds` e `public/cassino-local` são links
+  pra pasta principal: alterar ali altera pra todo mundo.
+- Servidor de teste numa porta própria (`PORT=40xx`), não na 8080.
+- Commit só no seu branch. Juntar no `main` é com o dono (ou quando ele pedir).
+- Um agente pode mandar tarefa pro outro sem janela, rodando dentro da worktree dele:
+  `codex exec -s workspace-write --add-dir <main>/.git "…"` (o `.git` liberado é pra ele
+  conseguir commitar) ou `agy --mode plan --sandbox -p "…"` (só leitura; `--mode accept-edits`
+  pra editar).
+- Ao dividir: tarefa **complexa** vai pro Antigravity/Gemini. O Codex gasta muito do limite,
+  então fica com **revisão** ou tarefa curta e bem delimitada.
+
 ## Regras que não podem ser esquecidas
 
 - Fale e escreva **em português** (interface, comentários, commits). O dono fala informal.

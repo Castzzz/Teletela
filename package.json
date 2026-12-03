@@ -9,6 +9,7 @@
     "start": "node server/server.js",
     "watch:extension": "node scripts/package-watch-extension.mjs",
     "dev": "node --watch server/server.js",
+    "agente": "bash scripts/agente.sh",
     "music:setup": "node scripts/music-lab/setup.mjs",
     "music:lab": "node scripts/music-lab/server.mjs",
     "music:build": "node music/build.mjs",
