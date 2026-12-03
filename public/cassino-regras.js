@@ -446,8 +446,31 @@ export function produtosNoBar(e) {
   if (!e.niveis.bar) return [];
   return Object.keys(e.estoque).filter(c => e.estoque[c] >= 0.01);
 }
+// Cada produto da colheita no bar dá o bônus; a cozinha inteira conta como um só
+// (senão os 6 pratos dariam +30% só por ter um de cada guardado).
 export function bonusBar(e) {
-  return produtosNoBar(e).length * (e.funcionarios.neves ? BONUS_BARMAN : BONUS_BAR);
+  const tipos = produtosNoBar(e).length + (pratosNoBar(e).length ? 1 : 0);
+  return tipos * (e.funcionarios.neves ? BONUS_BARMAN : BONUS_BAR);
+}
+// ---- Cozinha do bar (5.2) ----
+// O bar também serve pratos feitos com o que está na despensa. Cada prato vendido paga
+// o valor do item × 1,2 (menos que o balcão, 1,6×, mas sem precisar estar online) e o
+// bar sempre deixa 3 de cada guardados pro balcão e pras receitas.
+export const COZINHA = {
+  ovo:       { nome: 'Ovos mexidos' },
+  leite:     { nome: 'Copo de leite' },
+  pao:       { nome: 'Pão na chapa' },
+  iogurte:   { nome: 'Milkshake de morango' },
+  croissant: { nome: 'Croissant' },
+  queijo:    { nome: 'Porção de queijo' },
+};
+export const COZINHA_PRECO = 1.2, COZINHA_RESERVA = 3, COZINHA_POR_HORA = 6;
+export function pratosNoBar(e) {
+  if (!e.niveis.bar) return [];
+  return Object.keys(COZINHA).filter(k => (e.despensa?.[k] || 0) > COZINHA_RESERVA + 0.01);
+}
+export function rendaCozinha(e) {
+  return pratosNoBar(e).reduce((t, k) => t + COZINHA_POR_HORA * ITENS[k].valor * COZINHA_PRECO, 0) * multiplicadorGeral(e);
 }
 export function taxaBase(e) {
   let t = 0;
@@ -470,7 +493,7 @@ export function rendaBar(e) {
 // Fichas por hora: cassino com o bônus do bar, mais as vendas do bar. Com "agora",
 // conta também a inauguração (×2 nas primeiras 72 h).
 export function taxaHora(e, agora) {
-  const t = taxaBase(e) * (1 + bonusBar(e)) * multiplicadorGeral(e) + rendaBar(e);
+  const t = taxaBase(e) * (1 + bonusBar(e)) * multiplicadorGeral(e) + rendaBar(e) + rendaCozinha(e);
   return emInauguracao(e, agora) ? t * INAUGURACAO_FATOR : t;
 }
 
@@ -518,6 +541,11 @@ export function avancar(e, agora) {
     if (e.niveis.bar && !cheio) {
       const gasto = consumoBar(e) * h;
       for (const c of produtosNoBar(e)) e.estoque[c] = Math.max(0, e.estoque[c] - gasto);
+      // cozinha: tira os pratos vendidos da despensa, sem passar da reserva
+      for (const k of pratosNoBar(e)) {
+        const resta = e.despensa[k] - COZINHA_POR_HORA * h;
+        e.despensa[k] = resta < COZINHA_RESERVA + 0.01 ? COZINHA_RESERVA : resta;
+      }
     }
     t += passo;
     // Fazendeiro: colhe e replanta o que ficou pronto até as horas dele depois da sua
