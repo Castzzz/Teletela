@@ -510,6 +510,14 @@ export function configurarCassino({ socket, appState, showToast }) {
   let k = 2, editando = false, salaAtual = null, assinaturaSala = '';
   const salaEl = () => $('.cassino-sala');
 
+  // Fora da grade (a sobra da tela), o painel repete o chão da cena: o CSS usa --k e o canto
+  // da cena (--ox/--oy) pra alinhar os ladrilhos com os de dentro, sem emenda.
+  function preencherCena(cenaEl, kk, w, h) {
+    cenaEl.style.setProperty('--k', kk);
+    cenaEl.style.setProperty('--ox', `${(cenaEl.clientWidth - w * kk) / 2}px`);
+    cenaEl.style.setProperty('--oy', `${(cenaEl.clientHeight - h * kk) / 2}px`);
+  }
+
   function medirEscala() {
     const cenaEl = $('.cassino-cena[data-cena="cassino"]');
     if (!salaAtual || cenaEl.hidden) return false;
@@ -517,6 +525,8 @@ export function configurarCassino({ socket, appState, showToast }) {
     if (larg <= 0 || alt <= 0) return false;
     // múltiplo de 1/4: perto do inteiro, sem deixar sobra grande na tela
     const novo = Math.max(0.5, Math.min(4, Math.floor(Math.min(larg / (salaAtual.w * C), alt / (salaAtual.h * C)) * 4) / 4));
+    // o painel em volta repete o chão e a parede, alinhados com o salão (centralizado)
+    preencherCena(cenaEl, novo, salaAtual.w * C, salaAtual.h * C);
     if (novo === k) return false;
     k = novo; salaEl().style.setProperty('--k', k);
     for (const p of gente) colocar(p);
@@ -550,6 +560,8 @@ export function configurarCassino({ socket, appState, showToast }) {
       el.style.setProperty('--sw', s.w); el.style.setProperty('--sh', s.h);
       el.dataset.chao = dec.chao || 'vermelho';
       el.dataset.parede = dec.parede || 'preta';
+      const cenaSala = $('.cassino-cena[data-cena="cassino"]');
+      cenaSala.dataset.chao = el.dataset.chao; cenaSala.dataset.parede = el.dataset.parede;
       el.classList.toggle('editando', editando);
       let h = `<div class="cassino-porta" style="--x:${s.porta.x};--y:${s.porta.y};--w:${s.porta.w};--h:${s.porta.h}"></div>`;
       for (const [tipo, lista] of Object.entries(x.layout)) lista.forEach((pos, i) => { h += htmlPeca(x, tipo, i, pos); });
@@ -823,6 +835,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     const larg = cenaEl.clientWidth, alt = cenaEl.clientHeight;
     if (larg <= 0 || alt <= 0) return;
     const novo = Math.max(0.5, Math.min(6, Math.floor(Math.min(larg / FAZ.w, alt / FAZ.h) * 4) / 4));
+    preencherCena(cenaEl, novo, FAZ.w, FAZ.h);
     if (novo !== kFaz) { kFaz = novo; fazEl().style.setProperty('--k', kFaz); for (const b of bichos) colocarBicho(b); }
   }
   new ResizeObserver(medirFazenda).observe($('.cassino-cena[data-cena="roca"]'));
@@ -874,6 +887,8 @@ export function configurarCassino({ socket, appState, showToast }) {
         + `<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente-curral.png" alt="">`;
     } else {
       dentro = `<img class="faz-sprite" src="${VA}${tipo}.png" alt="">`;
+      // pás do moinho (LPC Farm, 4 quadros de 64×64) girando em cima do silo
+      if (tipo === 'moinho') dentro += `<span class="faz-pas" style="--fx:${p.w * C / 2 - 32};--fy:-16"></span>`;
       // placa na frente dizendo o que a fábrica faz (pão na padaria, leite no laticínio)
       const placa = { padaria: 'placa-pao', laticinio: 'placa-leite' }[tipo];
       if (placa) dentro += imgFaz(placa, p.w * C - 16, p.h * C - 14, 16, 15, 'faz-placa');
