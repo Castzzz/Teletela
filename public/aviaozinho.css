@@ -30,6 +30,13 @@
   --avz-coral: #ff7d73;
   --avz-verde: #5ee39a;
   --avz-creme: #fff8ea;
+  --avz-sacar-topo: color-mix(in srgb, var(--accent-yellow) 65%, #fff5c2);
+  --avz-sacar-meio: var(--accent-yellow);
+  --avz-sacar-base: color-mix(in srgb, var(--accent-yellow) 78%, #9b5804);
+  --avz-sacar-borda: color-mix(in srgb, var(--accent-yellow) 72%, #5c3302);
+  --avz-sacar-sombra: color-mix(in srgb, var(--accent-yellow) 44%, #402102);
+  --avz-sacar-tinta: #231402;
+  --avz-sacar-brilho: color-mix(in srgb, var(--accent-yellow) 44%, transparent);
   display: flex;
   flex-direction: column;
   gap: .85rem;
@@ -37,6 +44,11 @@
   container: aviao / inline-size;
 }
 #jogo-aviaozinho[hidden] { display: none; }
+:root[data-theme="claro"] #jogo-aviaozinho {
+  --avz-sacar-borda: color-mix(in srgb, var(--accent-yellow) 56%, #4e2b02);
+  --avz-sacar-sombra: color-mix(in srgb, var(--accent-yellow) 42%, #4a2702);
+  --avz-sacar-brilho: color-mix(in srgb, var(--accent-yellow) 32%, transparent);
+}
 
 /* Moldura escovada de latão/instrumento ao redor do céu panorâmico */
 .moldura-aviao {
@@ -501,44 +513,107 @@
 }
 #acoes-aviao .jogada-mesa { min-width: 10.5rem; }
 
-/* SACAR: protagonista absoluto durante o voo */
+/* SACAR: comando tátil de cockpit/ouro durante o voo */
 .sacar-aviao {
   position: relative;
-  min-width: 17.5rem !important;
-  min-height: 68px;
-  padding: .55rem 1.4rem;
-  border: 0;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #fae082 0%, #e7b23c 100%) !important;
-  color: #211504 !important;
-  font-size: 1.24rem;
-  font-weight: 900;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 6px 18px -6px rgb(233 176 50 / 55%);
-  transition: transform .1s ease, filter .15s ease;
+  display: inline-grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: .9rem;
+  min-width: clamp(20rem, 36cqw, 26rem) !important;
+  min-height: 74px;
+  padding: .6rem 1.05rem .6rem .75rem;
+  border: 2px solid var(--avz-sacar-borda);
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--avz-sacar-topo) 0%, var(--avz-sacar-meio) 54%, var(--avz-sacar-base) 100%) !important;
+  color: var(--avz-sacar-tinta) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgb(255 255 255 / 66%),
+    inset 0 -2px 0 rgb(118 66 2 / 22%),
+    0 4px 0 var(--avz-sacar-sombra),
+    0 12px 24px -8px var(--avz-sacar-brilho);
+  transition: transform .13s cubic-bezier(.16, 1, .3, 1), filter .15s ease, box-shadow .13s ease, opacity .15s ease;
 }
-.sacar-aviao:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
-.sacar-aviao:active:not(:disabled) { transform: scale(.97); }
+.sacar-aviao:hover:not(:disabled) {
+  filter: brightness(1.05);
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1.5px 0 rgb(255 255 255 / 76%),
+    inset 0 -2px 0 rgb(118 66 2 / 22%),
+    0 6px 0 var(--avz-sacar-sombra),
+    0 16px 28px -8px var(--avz-sacar-brilho);
+}
+.sacar-aviao:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 45%),
+    0 1px 0 var(--avz-sacar-sombra),
+    0 4px 10px -4px var(--avz-sacar-brilho);
+}
+.sacar-aviao:disabled {
+  opacity: .48;
+  filter: saturate(.45);
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 25%), 0 2px 0 var(--avz-sacar-sombra);
+}
+.sacar-aviao:focus-visible {
+  outline: 2.5px solid var(--text-link);
+  outline-offset: 4px;
+}
+.sacar-aviao-icone {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgb(35 20 2 / 14%);
+  color: var(--avz-sacar-tinta);
+  box-shadow: inset 0 1px 2px rgb(35 20 2 / 22%), 0 1px 0 rgb(255 255 255 / 38%);
+}
+.sacar-aviao-icone .icon-svg { width: 24px; height: 24px; }
+.sacar-aviao-corpo {
+  display: grid;
+  justify-items: center;
+  gap: .06rem;
+  min-width: 0;
+  text-align: center;
+}
+.sacar-aviao-rotulo {
+  font-size: 1.04rem;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -.01em;
+  color: var(--avz-sacar-tinta);
+}
 .sacar-aviao small {
-  font-size: 1rem;
-  font-weight: 850;
-  color: #362205 !important;
+  font-size: 1.3rem;
+  font-weight: 900;
+  line-height: 1.15;
+  color: var(--avz-sacar-tinta) !important;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .tecla-sacar {
-  position: absolute;
-  top: 7px;
-  right: 9px;
-  padding: .14rem .42rem;
-  border-radius: 5px;
-  background: rgb(33 21 4 / 15%);
-  color: #3a2607;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: .22rem .6rem;
+  border-radius: 7px;
+  background: rgb(255 250 230 / 48%);
+  border: 1.5px solid rgb(54 32 4 / 28%);
+  color: var(--avz-sacar-tinta);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 72%), 0 2px 0 rgb(54 32 4 / 28%);
   font-family: inherit;
-  font-weight: 700;
-  font-size: .68rem;
-  line-height: 1.2;
-  letter-spacing: .02em;
+  font-weight: 800;
+  font-size: .74rem;
+  line-height: 1;
+  letter-spacing: .01em;
+  white-space: nowrap;
   pointer-events: none;
 }
+[data-visual="terminal"] :is(.sacar-aviao, .sacar-aviao-icone, .tecla-sacar) { border-radius: 2px; }
 
 /* Tela estreita / celular */
 @container aviao (max-width: 560px) {
@@ -546,13 +621,24 @@
   .topo-ceu { inset: .55rem .6rem auto; }
   .mult-aviao { inset: 22% 0 auto; }
   .painel-aviao { padding: .75rem; }
-  #acoes-aviao { width: 100%; margin-left: 0; }
+  #acoes-aviao,
+  #montar-aviao[hidden] + #acoes-aviao { width: 100%; margin-inline: 0; }
   #acoes-aviao .jogada-mesa { flex: 1 1 auto; }
-  .sacar-aviao { width: 100%; min-width: 0 !important; }
+  .sacar-aviao {
+    width: 100%;
+    min-width: 0 !important;
+    min-height: 68px;
+    grid-template-columns: 42px 1fr 42px;
+    gap: .6rem;
+    padding: .55rem .8rem;
+  }
+  .sacar-aviao-icone { width: 42px; height: 42px; }
+  .sacar-aviao-icone .icon-svg { width: 22px; height: 22px; }
+  .sacar-aviao small { font-size: 1.2rem; }
   .tecla-sacar { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .aviao, .salao-aviao { animation: none !important; transition: none; }
+  .aviao, .salao-aviao, .sacar-aviao { animation: none !important; transition: none; }
   #jogo-aviaozinho .aviao.foi { opacity: 0; transition: none; }
 }
