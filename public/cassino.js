@@ -805,7 +805,7 @@ export function configurarCassino({ socket, appState, showToast }) {
       const q = Math.floor(x.despensa[k] || 0);
       if (!q) continue;
       algum = true;
-      const valor = Math.max(1, Math.floor(q * it.valor * R.VENDA_DIRETA));
+      const valor = Math.floor(q * it.valor * R.VENDA_DIRETA + (x.troco || 0) + 1e-6);
       h += `<li><span class="mini" style="${iconeItem(k)}"></span><span>${it.nome}</span><b>${fmt(q)}</b><button type="button" class="cassino-botao pequeno" data-vender-item="${k}" aria-label="Vender ${q} ${it.nome} na feira por ${fmt(valor)}">Vender ${fmt(valor)}</button></li>`;
     }
     if (!algum) h += '<li class="vazio">Vazia. Dê ração às galinhas e recolha os ovos.</li>';
@@ -1040,6 +1040,11 @@ export function configurarCassino({ socket, appState, showToast }) {
     atualizarAjudar();
     trocarCena('cassino');
   }
+  // Recarrega a fazenda do amigo sem mudar de cena (a compra recusada não pode jogar pra aba Cassino).
+  async function atualizarVisita(chave) {
+    const r = await pedir('visitar', { chave });
+    if (r.amigo && visitando?.chave === chave) { visitando = r.amigo; desenhar(); }
+  }
   function sairDaVisita() {
     visitando = null; assinatura = '';
     $('.cassino-visitando').hidden = true;
@@ -1171,11 +1176,12 @@ export function configurarCassino({ socket, appState, showToast }) {
     }
     if (d.venderItem) return acao('venderItem', { item: d.venderItem }, ev, x => `+${fmt(x.valor)}`);
     if (d.atender != null) {
-      const r = await acao('atender', { i: Number(d.atender) }, ev, x => `+${fmt(x.valor)}`);
+      const i = Number(d.atender);
+      const r = await acao('atender', { i, n: e.balcao[i]?.n }, ev, x => `+${fmt(x.valor)}`);
       if (r) showToast(`Vizinho atendido: +${fmt(r.valor)} coins.`, 'success', 1800);
       return;
     }
-    if (d.dispensar != null) return acao('dispensar', { i: Number(d.dispensar) });
+    if (d.dispensar != null) { const i = Number(d.dispensar); return acao('dispensar', { i, n: e.balcao[i]?.n }); }
     if (d.barracaVaga != null) return abrirBarraca(Number(d.barracaVaga), b);
     if (d.porBarraca != null) {
       const campo = n => Number(pop.querySelector(`[data-campo="${n}"]`)?.value);
@@ -1185,10 +1191,16 @@ export function configurarCassino({ socket, appState, showToast }) {
     }
     if (d.tirarBarraca != null) return acao('tirarDaBarraca', { vaga: Number(d.tirarBarraca) });
     if (d.comprarVaga != null && visitando) {
+      // A pessoa pode sair da visita (ou ir pra outra) enquanto a compra vai e volta:
+      // guarda de quem era e só mexe na visita se ainda for a mesma.
+      const { chave, nome } = visitando;
       const o = visitando.estado.barraca[Number(d.comprarVaga)];
-      const r = await acao('comprarBarraca', { chave: visitando.chave, vaga: Number(d.comprarVaga), item: o.item, qtd: o.qtd, preco: o.preco }, ev, x => `-${fmt(x.valor)}`);
-      if (r?.amigo) { visitando.estado = r.amigo.estado; showToast(`Comprou ${o.qtd} ${R.nomeDe(o.item)} de ${visitando.nome}.`, 'success', 2200); desenhar(); }
-      else if (!r) await visitar(visitando.chave);
+      if (!o) return;
+      const r = await acao('comprarBarraca', { chave, vaga: Number(d.comprarVaga), item: o.item, qtd: o.qtd, preco: o.preco }, ev, x => `-${fmt(x.valor)}`);
+      if (r?.amigo) showToast(`Comprou ${o.qtd} ${R.nomeDe(o.item)} de ${nome}.`, 'success', 2200);
+      if (visitando?.chave !== chave) return;
+      if (r?.amigo) { visitando.estado = r.amigo.estado; desenhar(); }
+      else if (!r) await atualizarVisita(chave);
       return;
     }
     if (d.gorjeta) {

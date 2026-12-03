@@ -48,6 +48,9 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   }
   // Clique de alavanca vem em rajada: junta as gravações num segundo.
   function salvar() { if (!timerSalvar) { timerSalvar = setTimeout(gravar, 1000); timerSalvar.unref?.(); } }
+  // A carteira grava na hora; quando a ação mexe em coins, o cassino também tem que gravar
+  // na hora, senão uma queda no meio paga o pedido/gorjeta de novo ou perde a venda.
+  function salvarJa() { if (timerSalvar) { clearTimeout(timerSalvar); timerSalvar = null; } gravar(); }
 
   if (teste) {
     for (const [chave, c] of Object.entries(DEMOS)) {
@@ -139,7 +142,9 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   }
 
   // Roda uma ação com o saldo da carteira e devolve a diferença pra carteira.
-  function comFichas(chave, nome, j, fn, { renda = true } = {}) {
+  // `gravarJa: false` deixa a gravação do cassino pra quem chamou (ações em duas contas)
+  // ou pro timer (alavanca, que vem em rajada e só soma clique).
+  function comFichas(chave, nome, j, fn, { renda = true, gravarJa = true } = {}) {
     const antes = fichas.pegar(chave, nome).saldo;
     j.estado.fichas = antes;
     let r;
@@ -151,7 +156,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         if (renda && diferenca > 0 && !Object.hasOwn(DEMOS, chave)) aoGanhar(chave, diferenca);
         aoMudarFichas();
       }
-      salvar();
+      if (diferenca && gravarJa) salvarJa(); else salvar();
     }
     return r;
   }
@@ -264,7 +269,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (r.ok) salvar();
           break;
         }
-        case 'alavanca': r = rodar(e => R.acoes.clicar(e, t)); break;
+        case 'alavanca': r = rodar(e => R.acoes.clicar(e, t), { gravarJa: false }); break;
         // ---- Fazenda 5.2: bichos, fábricas, balcão, barraquinha e gorjetas ----
         case 'comprarBicho':
           if (!de(R.BICHOS, p.tipo)) return cb({ erro: 'Escolha o bicho.' });
@@ -286,6 +291,10 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = rodar(e => R.acoes.venderItem(e, p.item, p.n ?? null)); break;
         case 'atender': case 'dispensar':
           if (!inteiro(p.i)) return cb({ erro: 'Escolha o pedido.' });
+          // O índice sozinho não basta (outra janela pode ter atendido e chegado outro
+          // vizinho na vaga): o número do pedido que a pessoa viu identifica ele.
+          // Pedido salvo antes da 5.2 não tem número: vale o índice, como era.
+          if ((j.estado.balcao?.[p.i]?.n ?? null) !== (p.n ?? null)) { r = { ok: false, erro: 'Esse vizinho já foi atendido.' }; break; }
           r = rodar(e => R.acoes[p.acao](e, p.i, t)); break;
         case 'porNaBarraca':
           if (!inteiro(p.vaga) || !(de(R.ITENS, p.item) || de(R.CULTURAS, p.item))) return cb({ erro: 'Escolha o que vender.' });
@@ -301,10 +310,11 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           const oferta = outro.estado.barraca?.[p.vaga];
           if (!oferta || oferta.item !== p.item || oferta.qtd !== p.qtd || oferta.preco !== p.preco) return cb({ erro: 'Alguém comprou antes (ou o preço mudou).' });
           // transferência entre amigos: não conta como renda no ranking (senão dá pra inflar trocando)
-          r = rodar(e => R.acoes.comprarDaBarraca(e, oferta), { renda: false });
+          r = rodar(e => R.acoes.comprarDaBarraca(e, oferta), { renda: false, gravarJa: false });
           if (r.ok) {
             const nomeOutro = outro.nome;
-            comFichas(p.chave, nomeOutro, pegar(p.chave, nomeOutro), e => R.venderDaBarraca(e, p.vaga), { renda: false });
+            comFichas(p.chave, nomeOutro, pegar(p.chave, nomeOutro), e => R.venderDaBarraca(e, p.vaga), { renda: false, gravarJa: false });
+            salvarJa(); // as duas contas de uma vez
             for (const s of conectados.get(p.chave) || []) s.emit('cassino-barraca', { nome: nome || 'Alguém', item: oferta.item, qtd: oferta.qtd, preco: oferta.preco });
             r = { ok: true, valor: oferta.preco, amigo: { chave: p.chave, nome: nomeOutro, estado: visao(outro) } };
           }
@@ -324,10 +334,11 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         case 'ajudar': {
           const outro = typeof p.chave === 'string' && p.chave !== chave ? jogadores.get(p.chave) : null;
           if (!outro) return cb({ erro: 'Esse cassino não existe.' });
-          r = rodar(e => R.acoes.ajudar(e, p.chave, t));
+          r = rodar(e => R.acoes.ajudar(e, p.chave, t), { gravarJa: false });
           if (r.ok) {
             const nomeOutro = outro.nome;
-            const recebeu = comFichas(p.chave, nomeOutro, pegar(p.chave, nomeOutro), e => R.receberAjuda(e));
+            const recebeu = comFichas(p.chave, nomeOutro, pegar(p.chave, nomeOutro), e => R.receberAjuda(e), { gravarJa: false });
+            salvarJa();
             r.amigo = { nome: nomeOutro, valor: recebeu };
             for (const s of conectados.get(p.chave) || []) s.emit('cassino-ajuda', { nome: nome || 'Alguém', valor: recebeu });
           }

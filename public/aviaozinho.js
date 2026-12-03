@@ -435,6 +435,7 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
   const ondasCrash = [];
   const imagensAvatar = new Map(); // src -> HTMLImageElement
   const imagensCenario = new Map(); // "pasta/i" -> HTMLImageElement
+  const padroesCenario = new WeakMap();
   const imgPista = new Image();
   imgPista.decoding = 'async';
   imgPista.src = `${BASE_CENARIOS}/pista.png`;
@@ -460,6 +461,22 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
   }
   precarregarCenario(cenarioAtual);
 
+  // Uma pintura por camada evita somar a opacidade na emenda entre duas cópias.
+  function repetirCamada(c, img, x, y, tileW, tileH, largura) {
+    let padrao = padroesCenario.get(img);
+    if (!padrao) {
+      padrao = c.createPattern(img, 'repeat-x');
+      padroesCenario.set(img, padrao);
+    }
+    const escalaX = tileW / img.naturalWidth;
+    c.save();
+    c.translate(x, y);
+    c.scale(escalaX, tileH / img.naturalHeight);
+    c.fillStyle = padrao;
+    c.fillRect(0, 0, (largura - x) / escalaX, img.naturalHeight);
+    c.restore();
+  }
+
   // Desenha um pacote de camadas pixel art em parallax horizontal contínuo (sem emendas).
   function desenharPacote(c, pacote, w, h, alfa, deslVertical = 0, fixarFundo = false) {
     if (alfa <= 0.01) return false;
@@ -478,9 +495,7 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
       const off = ((camX * vel) % tileW + tileW) % tileW;
       const yOff = (fixarFundo && i === 1) ? 0 : deslVertical * (0.28 + frac * 0.72);
       if (yOff > h + 40) continue;
-      for (let x = -off; x < w; x += tileW) {
-        c.drawImage(img, Math.floor(x), Math.floor(yOff), tileW + 1, tileH);
-      }
+      repetirCamada(c, img, Math.floor(-off), Math.floor(yOff), tileW, tileH, w);
     }
     c.restore();
     return desenhou;
@@ -877,9 +892,7 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
         const tileH = Math.max(1, Math.round(imgPista.naturalHeight * esc));
         const off = ((camX * 1.25) % tileW + tileW) % tileW;
         const topoPista = Math.floor(pistaY - 18 * esc);
-        for (let x = -off; x < w; x += tileW) {
-          c.drawImage(imgPista, Math.floor(x), topoPista, tileW + 1, tileH);
-        }
+        repetirCamada(c, imgPista, Math.floor(-off), topoPista, tileW, tileH, w);
         // Brilho quente nas luminárias pixeladas dos postes (8 postes por 576px, em x = b*72 + 36, y = 15)
         const passoLuz = 72 * esc;
         const offsetLuz = ((camX * 1.25 - 36.5 * esc) % passoLuz + passoLuz) % passoLuz;
