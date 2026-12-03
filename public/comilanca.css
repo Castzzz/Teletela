@@ -789,3 +789,52 @@
   .comilanca-controles :is(.comilanca-compras-menu, .comilanca-auto-menu) { left: 50%; transform: translateX(-50%); }
   .comilanca-compras-menu { width: min(17.5rem, 88cqw); }
 }
+
+/* Volume da Colheita (5.2): botão de tábua com alto-falante e painel com dois controles */
+.comilanca-som { position: relative; }
+.comilanca-som-botao {
+  display: grid; place-items: center; width: 2.75rem; min-height: 2.75rem; padding: 0;
+  border: 2px solid var(--cml-contorno); border-radius: 6px; cursor: pointer; color: var(--cml-creme);
+  background:
+    linear-gradient(180deg, rgb(255 225 170 / 16%) 0 2px, transparent 2px),
+    linear-gradient(180deg, #74502f 0%, var(--cml-tabua) 55%, var(--cml-tabua-escura) 100%);
+  box-shadow: 0 3px 0 var(--cml-contorno);
+  transition: filter .12s ease, transform .08s ease, box-shadow .08s ease;
+}
+.comilanca-som-botao .icon-svg { width: 1.3rem; height: 1.3rem; }
+.comilanca-som-botao:active { transform: translateY(3px); box-shadow: 0 0 0 var(--cml-contorno); }
+@media (hover: hover) and (pointer: fine) { .comilanca-som-botao:hover { filter: brightness(1.16); } }
+.comilanca-som .cml-som-mudo, .comilanca-som.mudo .cml-som-onda { display: none; }
+.comilanca-som.mudo .cml-som-mudo { display: inline; }
+.comilanca-som-menu {
+  position: absolute; bottom: calc(100% + .6rem); right: 0; z-index: 12;
+  display: grid; gap: .7rem; width: 15rem; padding: .75rem .85rem .8rem;
+  border: 2px solid var(--cml-contorno); border-radius: 10px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 22px, rgb(0 0 0 / 20%) 22px 24px),
+    linear-gradient(180deg, #3e2717, #2a190e);
+  box-shadow: inset 0 0 0 2px var(--cml-latao), inset 0 0 0 4px #5b3a17, 0 6px 0 var(--cml-contorno), 0 16px 30px rgb(0 0 0 / 55%);
+  transform-origin: 100% 100%;
+  transition: opacity .15s var(--cml-saida), transform .15s var(--cml-saida);
+}
+.comilanca-som-menu[hidden] { display: none; }
+@starting-style { .comilanca-som-menu { opacity: 0; transform: scale(.95); } }
+.comilanca-som-menu label {
+  display: grid; grid-template-columns: 1fr auto; gap: .35rem .5rem; align-items: center;
+  color: var(--cml-creme); font: 800 .8rem/1.1 var(--cml-titulo);
+}
+.comilanca-som-menu output { color: var(--cml-ouro-claro); font-variant-numeric: tabular-nums; }
+.comilanca-som-menu input[type="range"] {
+  grid-column: 1 / -1; width: 100%; height: 1.1rem; margin: 0; cursor: pointer;
+  appearance: none; background: transparent;
+}
+.comilanca-som-menu input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px; border: 2px solid var(--cml-contorno); border-radius: 5px;
+  background: linear-gradient(90deg, var(--cml-ouro) var(--valor, 100%), #1d120a var(--valor, 100%));
+}
+.comilanca-som-menu input[type="range"]::-webkit-slider-thumb {
+  appearance: none; width: 16px; height: 18px; margin-top: -7px;
+  border: 2px solid var(--cml-contorno); border-radius: 4px;
+  background: linear-gradient(180deg, #fff0a8, var(--cml-ouro) 60%, #c4811f);
+}
+.comilanca-som-menu input[type="range"]:focus-visible { outline: 2px solid var(--cml-ouro-claro); outline-offset: 3px; border-radius: 4px; }

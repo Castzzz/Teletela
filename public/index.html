@@ -784,6 +784,13 @@
                   </div>
                 </div>
                 <button type="button" class="comilanca-turbo" aria-pressed="false">Turbo</button>
+                <div class="comilanca-som">
+                  <button type="button" class="comilanca-som-botao" aria-expanded="false" aria-controls="comilanca-som-menu" aria-label="Volume da Colheita" title="Volume da Colheita"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path class="cml-som-onda" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="cml-som-mudo" d="m16 9 6 6M22 9l-6 6"/></svg></button>
+                  <div class="comilanca-som-menu" id="comilanca-som-menu" role="group" aria-label="Volume da Colheita" hidden>
+                    <label>Efeitos <output data-volume-valor="efeitos"></output><input type="range" min="0" max="100" step="5" data-volume="efeitos"></label>
+                    <label>Música dos amigos <output data-volume-valor="musica"></output><input type="range" min="0" max="100" step="5" data-volume="musica"></label>
+                  </div>
+                </div>
               </div>
               <p class="comilanca-aviso-conta" role="status"></p>
             </section>
