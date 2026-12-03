@@ -699,7 +699,8 @@ function novoPedido(e, chega) {
     const q = ehCultura(c) || c === 'racao' ? 3 + Math.floor(rnd() * 6) : 1 + Math.floor(rnd() * 3);
     itens[c] = q; valor += q * valorDe(c);
   }
-  return { itens, paga: Math.max(5, Math.round(valor * BALCAO.premio * multiplicadorGeral(e))), ate: chega + BALCAO.prazo };
+  // `n` identifica o pedido (o app e o servidor contam igual) pra não atender o vizinho errado.
+  return { n, itens, paga: Math.max(5, Math.round(valor * BALCAO.premio * multiplicadorGeral(e))), ate: chega + BALCAO.prazo };
 }
 export function garantirBalcao(e, agora) {
   if (!e.bichos) return e;
@@ -807,8 +808,11 @@ Object.assign(acoes, {
     const q = Math.min(tem, n ?? tem);
     if (!ehItem(item) || q < 1) return { ok: false, erro: 'Nada pra vender.' };
     tirar(e, item, q);
-    const v = Math.max(1, Math.floor(q * ITENS[item].valor * VENDA_DIRETA));
-    ganhar(e, v);
+    // Sem piso por venda (vender de 1 em 1 pagava mais): a fração fica no troco, como na colheita.
+    const total = q * ITENS[item].valor * VENDA_DIRETA + (e.troco || 0);
+    const v = Math.floor(total + 1e-6);
+    e.troco = total - v;
+    if (v) ganhar(e, v);
     return { ok: true, valor: v };
   },
   atender(e, i, agora) {

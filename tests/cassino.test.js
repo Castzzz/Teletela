@@ -515,7 +515,11 @@ test('balcão: atender paga no prazo, quem espera demais vai embora e o pedido �
   const i = 0, p = r.estado.balcao[i];
   const antes = ana.saldo;
   // sem os itens, recusa
-  assert.match(ana.pedir('atender', { i }).erro, /Falta/);
+  assert.match(ana.pedir('atender', { i, n: p.n }).erro, /Falta/);
+  // pedido que a pessoa não viu (outra janela atendeu e chegou outro) é recusado
+  assert.match(ana.pedir('atender', { i, n: p.n + 99 }).erro, /já foi atendido/);
+  assert.match(ana.pedir('dispensar', { i }).erro, /já foi atendido/, 'sem o número também não');
+  assert.ok(!ana.pedir('dispensar', { i: 1, n: r.estado.balcao[1].n }).erro);
   // depois do prazo, o vizinho foi embora e outro chega
   passar(R.BALCAO.prazo + R.BALCAO.espera);
   r = ana.pedir('ver');
@@ -615,4 +619,32 @@ test('save de antes da 5.2 ganha a fazenda nova (2 galinhas, moinho, despensa) a
   assert.ok(e.fabricas.moinho);
   assert.equal(R.capacidadeDespensa(e), R.MELHORIAS.despensa.valores[0]);
   assert.equal(e.balcao.filter(v => v.itens).length, R.BALCAO.vagas);
+});
+
+test('feira: vender de 1 em 1 não paga mais que vender tudo junto', () => {
+  const um = R.novoEstado(0), junto = R.novoEstado(0);
+  um.despensa.racao = junto.despensa.racao = 6;
+  um.fichas = junto.fichas = 0;
+  for (let k = 0; k < 6; k++) R.acoes.venderItem(um, 'racao', 1);
+  R.acoes.venderItem(junto, 'racao', null);
+  assert.equal(junto.fichas, 3);
+  assert.equal(um.fichas, junto.fichas);
+});
+
+test('ação que mexe em coins grava o cassino na hora (queda logo depois não paga de novo)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cassino-gravar-'));
+  try {
+    const { conectar, passar } = montar({ diretorio: dir });
+    const ana = conectar('Ana'), bia = conectar('Bia');
+    ana.pedir('ver'); bia.pedir('ver');
+    ana.pedir('plantarVazios', { cultura: 'milho' });
+    passar(R.CULTURAS.milho.tempo);
+    ana.pedir('colherTudo');
+    ana.pedir('porNaBarraca', { vaga: 0, item: 'milho', qtd: 3, preco: 10 });
+    assert.ok(!bia.pedir('comprarBarraca', { chave: 'Ana', vaga: 0, item: 'milho', qtd: 3, preco: 10 }).erro);
+    // sem esperar o timer de 1 s: o disco já tem as duas contas atualizadas
+    const salvo = JSON.parse(fs.readFileSync(path.join(dir, 'cassino.json'), 'utf8'));
+    assert.equal(salvo.jogadores.Ana.estado.barraca[0], null, 'a oferta saiu da barraca da Ana');
+    assert.equal(salvo.jogadores.Bia.estado.estoque.milho, 3, 'o milho está no celeiro da Bia');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
