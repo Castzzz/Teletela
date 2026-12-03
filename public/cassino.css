@@ -36,7 +36,33 @@
 @container cartao (min-width: 540px) { .salao-arte-cassino { --e: 4; } }
 @container salao (max-width: 600px) { .salao-arte-cassino { --e: 1; } }
 
-#jogo-cassino { --px-ouro: var(--ouro, #e9c15a); container: cassino / inline-size; }
+#jogo-cassino {
+  --px-ouro: var(--ouro, #e9c15a);
+  --loja-madeira: #5c3d28;
+  --loja-madeira-escura: #2c1d13;
+  --loja-superficie: color-mix(in srgb, var(--loja-madeira) 11%, var(--bg-secondary));
+  --loja-cabeca: color-mix(in srgb, var(--loja-madeira) 26%, var(--bg-tertiary));
+  --loja-cartao: color-mix(in srgb, var(--loja-madeira) 7%, var(--bg-card, var(--bg-tertiary)));
+  --loja-borda: color-mix(in srgb, #9b7048 34%, var(--border-medium));
+  --loja-borda-forte: color-mix(in srgb, var(--px-ouro) 42%, var(--loja-madeira));
+  --loja-destaque-texto: var(--px-ouro);
+  container: cassino / inline-size;
+}
+:root[data-theme="preto"] #jogo-cassino {
+  --loja-superficie: #0f0c0a;
+  --loja-cabeca: #1a130e;
+  --loja-cartao: #161311;
+  --loja-borda: #342519;
+  --loja-borda-forte: color-mix(in srgb, var(--px-ouro) 46%, #4a311f);
+}
+:root[data-theme="claro"] #jogo-cassino {
+  --loja-superficie: #f8f4ec;
+  --loja-cabeca: #ede3d1;
+  --loja-cartao: #ffffff;
+  --loja-borda: #d6c5a9;
+  --loja-borda-forte: #9e733b;
+  --loja-destaque-texto: #7d5200;
+}
 /* Ocupa a altura que sobra na mesa, sem a página rolar: o salão encolhe pra caber e
    a loja rola por dentro. No celular (uma coluna) volta a rolar a página. */
 #jogo-cassino:not([hidden]) { flex: 1 1 0; }
@@ -55,15 +81,17 @@
   position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
   border: 1px solid var(--border-subtle); border-radius: 16px; background: var(--bg-secondary);
 }
-.cassino-abas { display: flex; align-items: center; gap: .25rem; padding: .4rem; border-bottom: 1px solid var(--border-subtle); }
-.cassino-editar { margin-left: auto; }
-.cassino-editar[hidden] { display: none; }
-.cassino-abas button {
+.cassino-abas { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .35rem; padding: .4rem .5rem; border-bottom: 1px solid var(--border-subtle); }
+.cassino-abas-acoes { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; margin-left: auto; }
+.cassino-editar[hidden], .cassino-abrir-loja[hidden] { display: none; }
+.cassino-abrir-loja { display: inline-flex; align-items: center; gap: .35rem; }
+.cassino-abrir-loja .icon-svg { width: 15px; height: 15px; flex: none; }
+.cassino-abas > button {
   min-height: 34px; padding: .35rem .85rem; border: 0; border-radius: 9px; background: none;
   color: var(--text-muted); font-weight: 650; font-size: .92rem; cursor: pointer;
 }
-.cassino-abas button:hover { color: var(--text-header); }
-.cassino-abas button[aria-selected="true"] { background: var(--bg-tertiary); color: var(--text-header); }
+.cassino-abas > button:hover { color: var(--text-header); }
+.cassino-abas > button[aria-selected="true"] { background: var(--bg-tertiary); color: var(--text-header); }
 .cassino-abas button:focus-visible { outline: 2px solid var(--text-link); outline-offset: 1px; }
 .cassino-abas.pequenas { padding: 0 0 .5rem; border: 0; }
 .cassino-abas.pequenas button { min-height: 30px; padding: .25rem .65rem; font-size: .86rem; }
@@ -321,7 +349,7 @@
   border-radius: 50%; background-color: rgb(0 0 0 / 65%); box-shadow: 0 0 0 2px var(--px-ouro); image-rendering: pixelated;
 }
 /* Botões da fazenda na barra das abas */
-.cassino-acoes-fazenda { display: flex; gap: .35rem; margin-left: auto; }
+.cassino-acoes-fazenda { display: flex; flex-wrap: wrap; gap: .35rem; }
 .cassino-acoes-fazenda[hidden] { display: none; }
 
 /* Celeiro na coluna da direita */
@@ -329,7 +357,6 @@
 .cassino-celeiro li { display: grid; grid-template-columns: 24px 1fr auto auto; gap: .45rem; align-items: center; color: var(--text-normal); font-size: .86rem; }
 .cassino-celeiro li b { color: var(--text-header); font-variant-numeric: tabular-nums; }
 .cassino-celeiro .mini { width: 24px; height: 24px; image-rendering: pixelated; }
-.cassino-loja-titulo { margin-bottom: .5rem !important; }
 
 /* Amigos */
 .cassino-amigo { display: grid; gap: .6rem; padding: .9rem; border: 1px solid var(--border-subtle); border-radius: 14px; background: var(--bg-tertiary); }
@@ -342,52 +369,248 @@
 .cassino-vazio { color: var(--text-muted); }
 
 
-/* Coluna da direita */
-.cassino-lado { display: flex; flex-direction: column; gap: .8rem; min-height: 0; overflow: auto; }
+/* Coluna da direita enxuta: cofre + cartões de jogo do momento */
+.cassino-lado {
+  display: flex; flex-direction: column; gap: .75rem; min-height: 0; overflow: auto;
+  scrollbar-width: thin; scrollbar-color: var(--loja-borda) transparent;
+}
 .cassino-numeros { display: flex; flex-wrap: wrap; gap: .3rem .8rem; color: var(--text-muted); font-size: .85rem; }
 .cassino-numeros b { color: var(--text-header); font: 750 1.05rem var(--fonte-titulo, inherit); font-variant-numeric: tabular-nums; }
-.cassino-cartao { padding: .8rem .9rem; border: 1px solid var(--border-subtle); border-radius: 14px; background: var(--bg-secondary); }
+.cassino-cartao { padding: .75rem .85rem; border: 1px solid var(--border-subtle); border-radius: 14px; background: var(--bg-secondary); }
 .cassino-cartao[hidden] { display: none; }
 .cassino-cartao h3 { margin: 0; color: var(--text-header); font: 750 1rem var(--fonte-titulo, inherit); }
 .cassino-cartao p { margin: .2rem 0 0; color: var(--text-muted); font-size: .82rem; }
-.cassino-cartao-topo { display: flex; justify-content: space-between; align-items: baseline; color: var(--text-muted); font-size: .8rem; }
-.cassino-barra { height: 10px; margin: .55rem 0 .45rem; overflow: hidden; border-radius: 99px; background: var(--bg-tertiary); }
+.cassino-cartao-topo { display: flex; justify-content: space-between; align-items: baseline; gap: .4rem; color: var(--text-muted); font-size: .8rem; }
+.cassino-barra { height: 10px; margin: .5rem 0 .45rem; overflow: hidden; border-radius: 99px; background: var(--bg-tertiary); }
 .cassino-barra > div { width: 0; height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--px-ouro) 60%, #6b4a00), var(--px-ouro)); transition: width .4s; }
 .cassino-barra.cheio > div { background: #ed4245; }
 .cassino-cofre-linha { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 .cassino-cofre-valor { color: var(--text-header); font: 750 1.45rem var(--fonte-titulo, inherit); font-variant-numeric: tabular-nums; }
 
-.cassino-loja { flex: 1; min-height: 10rem; overflow: auto; }
-.cassino-loja-lista { margin: 0; padding: 0; list-style: none; }
-.cassino-secao { margin: .8rem 0 .15rem; color: var(--text-muted); font-weight: 750; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; }
-.cassino-secao:first-child { margin-top: 0; }
-.cassino-item { display: grid; grid-template-columns: 40px 1fr auto; gap: .6rem; align-items: center; padding: .45rem 0; border-top: 1px solid var(--border-subtle); }
-.cassino-secao + .cassino-item { border-top: 0; }
-.cassino-dica { margin: 0 0 .3rem; color: var(--text-muted); font-size: .75rem; line-height: 1.35; }
-.cassino-dica + .cassino-item { border-top: 0; }
-.cassino-icone { width: 40px; height: 40px; border-radius: 9px; background: var(--bg-tertiary) center / contain no-repeat; image-rendering: pixelated; }
-.cassino-item strong { display: block; color: var(--text-header); font-size: .9rem; }
-.cassino-item strong small { color: var(--text-muted); font-weight: 600; }
-.cassino-item span { color: var(--text-muted); font-size: .76rem; line-height: 1.3; }
+/* ---- Modal Loja (madeira, latão e vitrines em pixel art) ---- */
+.cassino-loja-modal {
+  position: fixed; inset: 0; z-index: 980; display: grid; place-items: center; padding: 1.25rem;
+  background: rgb(10 7 5 / 62%); backdrop-filter: blur(4px);
+}
+.cassino-loja-modal[hidden] { display: none; }
+.cassino-loja-caixa {
+  display: flex; flex-direction: column; width: min(60rem, calc(100vw - 2rem)); max-height: min(48rem, calc(100vh - 2.5rem));
+  border: 2px solid var(--loja-borda-forte); border-radius: 18px; overflow: hidden;
+  background: var(--loja-superficie); color: var(--text-normal);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 55%), inset 0 1px 0 color-mix(in srgb, var(--px-ouro) 30%, transparent);
+  animation: loja-entrar .16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes loja-entrar {
+  from { opacity: 0; transform: translateY(8px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+.cassino-loja-cabeca {
+  display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap;
+  padding: .9rem 1.15rem .8rem;
+  background: linear-gradient(180deg, var(--loja-cabeca), color-mix(in srgb, var(--loja-cabeca) 72%, var(--loja-superficie)));
+  border-bottom: 1px solid var(--loja-borda);
+}
+.cassino-loja-cabeca-esq { min-width: 0; }
+.cassino-loja-titulo {
+  margin: 0; color: var(--text-header);
+  font: 800 1.25rem/1.15 var(--fonte-titulo, inherit); letter-spacing: -.015em;
+}
+.cassino-loja-sub { display: block; margin-top: .18rem; color: var(--text-muted); font-size: .82rem; }
+.cassino-loja-cabeca-dir { display: flex; align-items: center; gap: .55rem; margin-left: auto; }
+.cassino-loja-saldo { display: inline-flex; align-items: center; gap: .4rem; }
+.loja-saldo-pilula {
+  display: inline-flex; align-items: center; gap: .32rem; height: 34px; padding: 0 .7rem;
+  border: 1px solid var(--loja-borda); border-radius: 999px;
+  background: var(--loja-cartao); color: var(--text-header); font-size: .86rem; font-variant-numeric: tabular-nums;
+}
+.loja-saldo-pilula b { font-weight: 800; }
+.loja-saldo-pilula.estrela { color: var(--loja-destaque-texto); font-weight: 700; }
+.loja-saldo-pilula.estrela b { color: var(--text-header); }
+.loja-coin { width: 16px; height: 15px; flex: none; image-rendering: pixelated; }
+.cassino-loja-fechar {
+  display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--loja-borda); border-radius: 10px;
+  background: var(--loja-cartao); color: var(--text-header); cursor: pointer;
+  transition: border-color .15s, background-color .15s;
+}
+.cassino-loja-fechar:hover { border-color: var(--loja-borda-forte); background: var(--bg-tertiary); }
+.cassino-loja-fechar:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
+.cassino-loja-fechar .icon-svg { width: 18px; height: 18px; }
+
+/* Abas da loja */
+.cassino-loja-abas {
+  display: flex; align-items: center; gap: .35rem; padding: .55rem 1.15rem;
+  overflow-x: auto; scrollbar-width: none;
+  background: color-mix(in srgb, var(--loja-cabeca) 48%, var(--loja-superficie));
+  border-bottom: 1px solid var(--loja-borda);
+}
+.cassino-loja-abas::-webkit-scrollbar { display: none; }
+.cassino-loja-abas button {
+  position: relative; flex: none; min-height: 36px; padding: .4rem .95rem;
+  border: 1px solid transparent; border-radius: 10px; background: transparent;
+  color: var(--text-muted); font: 700 .88rem/1 var(--fonte-titulo, inherit); cursor: pointer;
+  transition: color .14s, background-color .14s, border-color .14s;
+}
+.cassino-loja-abas button:hover { color: var(--text-header); background: color-mix(in srgb, var(--loja-cartao) 65%, transparent); }
+.cassino-loja-abas button[aria-selected="true"] {
+  background: var(--loja-cartao); color: var(--text-header); border-color: var(--loja-borda-forte);
+  box-shadow: inset 0 -2px 0 var(--px-ouro), 0 2px 6px rgb(0 0 0 / 16%);
+}
+.cassino-loja-abas button:focus-visible { outline: 2px solid var(--text-link); outline-offset: 1px; }
+
+/* Corpo rolável e faixa contextual */
+.cassino-loja-corpo {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 1rem 1.15rem 1.2rem;
+  scrollbar-width: thin; scrollbar-color: var(--loja-borda) transparent;
+}
+.cassino-loja-faixa {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+  margin-bottom: .9rem; padding: .6rem .85rem;
+  border: 1px solid var(--loja-borda); border-radius: 12px;
+  background: var(--loja-cartao); color: var(--text-muted); font-size: .83rem; line-height: 1.35;
+}
+.cassino-loja-faixa[hidden] { display: none; }
+.cassino-loja-faixa b { color: var(--text-header); font-variant-numeric: tabular-nums; }
+.loja-faixa-info { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; }
+.loja-barra-mini {
+  display: inline-block; width: 6.5rem; height: 8px; border-radius: 99px; overflow: hidden;
+  background: var(--bg-tertiary); border: 1px solid var(--border-subtle);
+}
+.loja-barra-mini i { display: block; height: 100%; background: var(--px-ouro); }
+
+/* Grade de cartões da vitrine */
+.cassino-loja-lista {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: .9rem;
+  margin: 0; padding: 0; list-style: none;
+}
+.loja-grupo {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: .65rem;
+  margin: .45rem 0 -.2rem; color: var(--text-header); font: 750 .92rem/1.2 var(--fonte-titulo, inherit);
+}
+.loja-grupo:first-child { margin-top: 0; }
+.loja-grupo::after { content: ''; flex: 1; height: 1px; background: var(--loja-borda); }
+
+.loja-cartao {
+  display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--loja-borda); border-radius: 14px;
+  background: var(--loja-cartao);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 14%);
+  transition: border-color .15s, box-shadow .15s;
+}
+.loja-cartao:hover { border-color: var(--loja-borda-forte); box-shadow: 0 6px 18px rgb(0 0 0 / 22%); }
+.loja-cartao.concluido { opacity: .88; }
+
+/* Palco pixel art no topo de cada cartão */
+.loja-vitrine {
+  position: relative; display: grid; place-items: center; height: 112px; padding: .5rem .75rem;
+  overflow: hidden; border-bottom: 1px solid var(--loja-borda); image-rendering: pixelated;
+}
+.loja-vitrine.cassino {
+  background:
+    radial-gradient(ellipse 75% 65% at 50% 45%, rgb(130 42 56 / 45%), transparent 75%),
+    linear-gradient(180deg, #2d141a 0%, #1d0d11 100%);
+}
+.loja-vitrine.fazenda {
+  background:
+    linear-gradient(180deg, #74a85a 0%, #5c8f47 68%, #477136 100%);
+}
+.loja-vitrine.estrelas {
+  background:
+    radial-gradient(ellipse 70% 65% at 50% 40%, rgb(120 92 225 / 35%), transparent 72%),
+    linear-gradient(180deg, #221b42 0%, #120e24 100%);
+}
+.loja-vitrine.amostra { padding: 0; }
+.loja-amostra-chao { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.loja-amostra-parede {
+  position: relative; width: 100%; height: 100%; display: block;
+  background: #5b1520 url(cassino-local/tapete.png) 0 0 / 32px 32px repeat;
+  image-rendering: pixelated;
+}
+.loja-amostra-parede::before {
+  content: ''; position: absolute; inset: 0 0 auto; height: 42px;
+  background: var(--pbg); background-size: auto 42px;
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 45%);
+}
+.loja-sprite, .loja-sprite-folha {
+  display: block; flex: none; max-width: 92%; max-height: 94px; object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 4px 0 rgb(0 0 0 / 34%));
+}
+.loja-estrela-svg { width: 58px; height: 58px; filter: drop-shadow(0 4px 8px rgb(245 197 66 / 35%)); }
+.loja-selo {
+  position: absolute; top: .5rem; right: .55rem; padding: .16rem .48rem;
+  border: 1px solid rgb(255 255 255 / 18%); border-radius: 999px;
+  background: rgb(15 10 8 / 74%); color: #f6efe2;
+  font-size: .72rem; font-weight: 750; line-height: 1.25; font-variant-numeric: tabular-nums;
+}
+
+/* Conteúdo e rodapé do cartão */
+.loja-info { display: flex; flex-direction: column; gap: .3rem; padding: .75rem .85rem .55rem; }
+.loja-info strong {
+  display: block; color: var(--text-header);
+  font: 750 1rem/1.2 var(--fonte-titulo, inherit);
+}
+.loja-efeito { margin: 0; color: var(--text-muted); font-size: .82rem; line-height: 1.38; }
+.loja-fama {
+  display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; margin-top: .25rem;
+  padding: .25rem .45rem; border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-tertiary) 72%, transparent);
+  font-size: .74rem; color: var(--text-muted); font-variant-numeric: tabular-nums;
+}
+.loja-fama-meta { min-width: 0; }
+
+.loja-rodape {
+  margin-top: auto; display: flex; flex-direction: column; gap: .35rem;
+  padding: .55rem .85rem .8rem;
+}
+.loja-dica-estado {
+  color: var(--text-muted); font-size: .76rem; font-weight: 650; line-height: 1.25;
+}
+.loja-acoes { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.loja-acoes .cassino-preco { flex: 1 1 auto; }
+
 .cassino-inaug { margin-left: .35rem; padding: 0 .35rem; border-radius: var(--radius-pill); background: var(--accent-yellow); color: #1e1f22; font-size: .72rem; font-weight: 700; cursor: help; }
 .cassino-inaug[hidden] { display: none; }
-.cassino-vender { display: block; margin-top: .15rem; padding: 0; border: 0; background: none; color: var(--text-muted); font: inherit; font-size: .72rem; text-decoration: underline; cursor: pointer; }
-.cassino-vender:hover { color: var(--text-normal); }
-.cassino-vender.confirmando { color: var(--text-danger); font-weight: 600; text-decoration: none; }
+.cassino-vender {
+  display: inline-block; padding: .2rem .35rem; border: 0; border-radius: 6px; background: none;
+  color: var(--text-muted); font: inherit; font-size: .75rem; font-weight: 600; text-decoration: underline;
+  text-underline-offset: 2px; cursor: pointer;
+}
+.cassino-vender:hover { color: var(--text-header); }
+.cassino-vender:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
+.cassino-vender.confirmando { color: var(--text-danger); font-weight: 700; text-decoration: none; }
 
 /* Botões */
 .cassino-botao, .cassino-preco {
   min-height: 32px; padding: .35rem .75rem; border: 1px solid var(--border-subtle); border-radius: 9px; cursor: pointer;
   background: var(--bg-tertiary); color: var(--text-header); font-weight: 700; font-size: .85rem; font-variant-numeric: tabular-nums;
-  transition: transform .08s, filter .15s;
+  transition: transform .08s, filter .15s, border-color .15s;
 }
-.cassino-botao:hover:not(:disabled), .cassino-preco.pode:hover { filter: brightness(1.12); }
-.cassino-botao:active:not(:disabled), .cassino-preco.pode:active { transform: scale(.96); }
-.cassino-botao:disabled, .cassino-preco:disabled { opacity: .5; cursor: default; }
+.cassino-botao:hover:not(:disabled), .cassino-preco.pode:hover { filter: brightness(1.08); }
+.cassino-botao:active:not(:disabled), .cassino-preco.pode:active { transform: scale(.97); }
+.cassino-botao:disabled, .cassino-preco:disabled { opacity: .55; cursor: default; }
 .cassino-botao:focus-visible, .cassino-preco:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
-.cassino-preco { min-width: 4.6rem; white-space: nowrap; font-size: .8rem; }
+.cassino-preco {
+  display: inline-flex; align-items: center; justify-content: center; gap: .38rem;
+  min-height: 38px; min-width: 5.5rem; padding: .42rem .9rem;
+  border-color: var(--loja-borda); white-space: nowrap; font-size: .9rem; font-weight: 800;
+}
 .cassino-preco[aria-disabled="true"] { color: var(--text-muted); cursor: not-allowed; }
-.cassino-botao.ouro, .cassino-preco.pode { border-color: color-mix(in srgb, var(--px-ouro) 70%, #000); background: var(--px-ouro); color: #2a1d00; }
+.cassino-preco[aria-disabled="true"] .loja-coin { opacity: .65; filter: grayscale(.6); }
+.cassino-preco.sem-lugar {
+  opacity: .78; background: var(--bg-tertiary); color: var(--text-muted);
+  border-color: var(--border-medium); cursor: not-allowed;
+}
+.cassino-preco.sem-lugar .loja-coin { opacity: .55; filter: grayscale(1); }
+.cassino-preco.feito {
+  opacity: .72; background: color-mix(in srgb, var(--bg-tertiary) 80%, transparent);
+  color: var(--text-muted); border-color: var(--border-subtle);
+}
+.cassino-botao.ouro, .cassino-preco.pode {
+  border-color: color-mix(in srgb, var(--px-ouro) 68%, #4d3000);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--px-ouro) 90%, #fff), var(--px-ouro));
+  color: #241700;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 2px 6px rgb(0 0 0 / 20%);
+}
 .cassino-botao.verde { border-color: #2d8049; background: #3ba55d; color: #fff; }
 .cassino-botao.pequeno { min-height: 24px; padding: .1rem .45rem; font-size: .72rem; }
 
@@ -420,14 +643,19 @@
 @keyframes cassino-voar { to { transform: translate(-50%, -150%); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .cassino-slot, .cassino-pessoa .corpo, .cassino-canteiro.pronto { animation: none; }
+  .cassino-slot, .cassino-pessoa .corpo, .cassino-canteiro.pronto, .cassino-loja-caixa { animation: none; }
   .cassino-pessoa { transition: none; }
   .cassino-voa { animation-duration: .01s; }
 }
 
-/* Botões na barra das abas (editar o salão, colher e plantar) */
+/* Botões na barra das abas (Loja, editar o salão, colher e plantar) */
 .cassino-abas .cassino-botao { min-height: 30px; padding: .25rem .65rem; border: 1px solid var(--border-subtle); background: var(--bg-tertiary); color: var(--text-header); font-size: .82rem; }
 .cassino-abas .cassino-botao.verde { border-color: #2d8049; background: #3ba55d; color: #fff; }
+.cassino-abas .cassino-botao.ouro {
+  border-color: color-mix(in srgb, var(--px-ouro) 68%, #4d3000);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--px-ouro) 90%, #fff), var(--px-ouro));
+  color: #241700;
+}
 .cassino-abas .cassino-editar, .cassino-abas .cassino-editar-faz { min-height: 30px; border: 1px solid var(--border-subtle); background: var(--bg-tertiary); color: var(--text-header); font-size: .82rem; }
 .cassino-abas .cassino-editar.ouro, .cassino-abas .cassino-editar-faz.ouro { border-color: color-mix(in srgb, var(--px-ouro) 70%, #000); background: var(--px-ouro); color: #2a1d00; }
 
@@ -567,33 +795,25 @@
 .cassino-botao.so-icone { padding: .1rem .3rem; }
 .cassino-botao.so-icone .icon-svg { width: 14px; height: 14px; }
 
-.cassino-producao .fabrica { display: grid; gap: .35rem; margin-top: .5rem; padding-top: .45rem; border-top: 1px solid var(--border-subtle, color-mix(in srgb, var(--text-muted) 20%, transparent)); }
-.cassino-producao .fabrica-topo { display: flex; align-items: center; gap: .4rem; font-size: .85rem; color: var(--text-header); }
-.cassino-producao .fabrica-topo > .mini { background-size: contain; background-repeat: no-repeat; background-position: center; }
-.cassino-producao .fila { display: flex; gap: .2rem; margin-left: auto; }
-.cassino-producao .slot {
-  position: relative; display: grid; place-items: center; width: 28px; height: 28px; overflow: hidden; border-radius: 6px;
-  background: color-mix(in srgb, var(--bg-tertiary) 85%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-muted) 25%, transparent);
+/* Despensa compacta e expansível na coluna da direita (as fábricas abrem clicando na cena) */
+.cassino-despensa { padding: .55rem .8rem; }
+.cassino-despensa-det summary {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap;
+  cursor: pointer; list-style: none; color: var(--text-header); font-size: .86rem;
 }
-.cassino-producao .slot .mini { width: 20px; height: 20px; }
-.cassino-producao .slot i { position: absolute; left: 0; bottom: 0; height: 3px; width: calc(var(--p) * 100%); background: var(--px-ouro); }
-.cassino-producao .slot.pronto { box-shadow: inset 0 0 0 2px var(--px-ouro); }
-.cassino-producao .slot.vazio { opacity: .5; }
-.cassino-producao .receitas { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .3rem; }
-.cassino-producao .receita {
-  display: grid; grid-template-columns: 24px 1fr; grid-template-rows: auto auto; column-gap: .35rem; align-items: center; text-align: left;
-  padding: .3rem .4rem; border: 1px solid color-mix(in srgb, var(--text-muted) 25%, transparent); border-radius: 8px;
-  background: color-mix(in srgb, var(--bg-tertiary) 70%, transparent); color: var(--text-normal); font: inherit; cursor: pointer;
+.cassino-despensa-det summary::-webkit-details-marker { display: none; }
+.cassino-despensa-det summary:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; border-radius: 6px; }
+.despensa-titulo { display: inline-flex; align-items: baseline; gap: .4rem; }
+.despensa-titulo b { font: 750 .92rem var(--fonte-titulo, inherit); color: var(--text-header); }
+.despensa-titulo small { color: var(--text-muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
+.despensa-chips { display: inline-flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
+.despensa-chip {
+  display: inline-flex; align-items: center; gap: .18rem; padding: .1rem .35rem;
+  border-radius: 999px; background: var(--bg-tertiary); font-size: .76rem; font-variant-numeric: tabular-nums;
 }
-.cassino-producao .receita .mini { grid-row: span 2; }
-.cassino-producao .receita b { font-size: .78rem; color: var(--text-header); }
-.cassino-producao .receita small { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; color: var(--text-muted); font-size: .68rem; }
-.cassino-producao .receita .ing { display: inline-flex; align-items: center; gap: .05rem; }
-.cassino-producao .receita .ing .mini { width: 14px; height: 14px; grid-row: auto; }
-.cassino-producao .receita .ing.falta { color: var(--accent-red); }
-.cassino-producao .receita:hover:not(:disabled) { border-color: var(--px-ouro); }
-.cassino-producao .receita:disabled { opacity: .55; cursor: default; }
-.cassino-producao .receita:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
+.despensa-chip .mini { width: 16px; height: 16px; }
+.despensa-vazio-tag { color: var(--text-muted); font-size: .78rem; font-style: italic; }
+.despensa-corpo { margin-top: .45rem; padding-top: .35rem; border-top: 1px solid var(--border-subtle); }
 
 .cassino-despensa li, .cassino-barraca li { display: grid; grid-template-columns: 24px 1fr auto auto; gap: .45rem; align-items: center; color: var(--text-normal); font-size: .86rem; }
 .cassino-despensa li b, .cassino-barraca li b { color: var(--text-header); font-variant-numeric: tabular-nums; }
@@ -651,4 +871,18 @@
 @container cassino (max-width: 640px) {
   .faz-balao { min-width: 22px; height: 22px; padding: 1px 3px; }
   .faz-balao .mini { width: 14px; height: 14px; }
+  .cassino-abas-acoes { width: 100%; margin-left: 0; padding-top: .25rem; border-top: 1px solid var(--border-subtle); }
+  .cassino-abas-acoes .cassino-abrir-loja { margin-left: auto; }
+}
+@media (max-width: 640px) {
+  .cassino-loja-modal { padding: .45rem; }
+  .cassino-loja-caixa { width: 100%; max-height: calc(100dvh - .9rem); border-radius: 14px; }
+  .cassino-loja-cabeca { padding: .7rem .8rem .65rem; gap: .5rem; }
+  .cassino-loja-titulo { font-size: 1.08rem; }
+  .cassino-loja-sub { display: none; }
+  .cassino-loja-abas { padding: .45rem .75rem; gap: .25rem; }
+  .cassino-loja-abas button { min-height: 32px; padding: .3rem .7rem; font-size: .82rem; }
+  .cassino-loja-corpo { padding: .75rem; }
+  .cassino-loja-lista { grid-template-columns: 1fr; gap: .7rem; }
+  .loja-vitrine { height: 92px; }
 }
