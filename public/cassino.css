@@ -117,6 +117,16 @@
 .cassino-cena[data-cena="cassino"][data-parede="vermelha"] { --parede: url(cassino-local/parede-vermelha.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 48px) calc(var(--k, 2) * 16px) repeat-x; }
 .cassino-cena[data-cena="cassino"][data-parede="bege"] { --parede: url(cassino-local/parede-bege.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 64px) calc(var(--k, 2) * 16px) repeat-x; }
 .cassino-cena[data-cena="cassino"][hidden] { display: none; }
+/* Acima do salão (sobra de tela em janela estreita), a parede continua subindo, escurecendo
+   pro alto, em vez de uma faixa preta. A vermelha sobe só no vermelho, sem o rodapé. */
+.cassino-cena[data-cena="cassino"]::before {
+  content: ''; position: absolute; inset: 0 0 auto; height: var(--oy, 0); pointer-events: none;
+  --parede-alta: url(cassino-local/parede-preta.png) var(--ox, 0) 100% / calc(var(--k, 2) * 64px) calc(var(--k, 2) * 16px) repeat;
+  background: linear-gradient(rgb(10 10 14 / 70%), rgb(10 10 14 / 15%)), var(--parede-alta);
+  image-rendering: pixelated;
+}
+.cassino-cena[data-cena="cassino"][data-parede="vermelha"]::before { --parede-alta: linear-gradient(#ab2738, #ab2738); }
+.cassino-cena[data-cena="cassino"][data-parede="bege"]::before { --parede-alta: url(cassino-local/parede-bege.png) var(--ox, 0) 100% / calc(var(--k, 2) * 64px) calc(var(--k, 2) * 16px) repeat; }
 .cassino-cena[data-cena="amigos"] {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: .8rem; align-content: start;
   padding: .9rem; image-rendering: auto;
