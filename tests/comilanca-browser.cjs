@@ -1,5 +1,5 @@
 // Colheita de ponta a ponta: abre pelo salão, confere a entrada parada e gira 3 vezes conferindo a carteira.
-// Rodar: env -u DISPLAY WAYLAND_DISPLAY=teletela-teste-sem-monitor /usr/lib/electron42/electron \
+// Rodar (a Colheita só liga com TELINHA_COMILANCA=1): TELINHA_COMILANCA=1 env -u DISPLAY WAYLAND_DISPLAY=teletela-teste-sem-monitor /usr/lib/electron42/electron \
 //   --ozone-platform=headless --disable-gpu tests/comilanca-browser.cjs
 // Com PRINTS=/alguma/pasta, salva prints.
 const { app, BrowserWindow } = require('electron');
