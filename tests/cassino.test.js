@@ -1093,3 +1093,124 @@ test('5.2: temporada de 60 dias que já estava rodando passa a acabar em 30', ()
   assert.equal(t.fim, Date.UTC(2026, 11, 29, 6), '29/12 às 03h de Brasília (30 dias depois das 03h10 de 28/11)');
   assert.equal(JSON.parse(fs.readFileSync(path.join(diretorio, 'cassino.json'), 'utf8')).temporada.fim, t.fim, 'gravou');
 });
+
+test('girar peças: cicla pelos giros, muda tamanho na grade, preserva ao mover e recusa quando não cabe ou não gira', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cassino-girar-'));
+  try {
+    const { conectar, fichas, cassino } = montar({ diretorio: dir });
+    const a = conectar('Ana');
+    a.pedir('ver');
+    fichas.ajustar('Ana', 500_000);
+    a.pedir('melhorar', { id: 'salao' });
+    a.pedir('maquina', { id: 'caca' });
+    a.pedir('maquina', { id: 'roleta' });
+    a.pedir('maquina', { id: 'vinte' });
+    a.pedir('maquina', { id: 'poker' });
+    a.pedir('decoracao', { categoria: 'peca', id: 'cadeira' });
+    a.pedir('decoracao', { categoria: 'peca', id: 'grade' });
+    a.pedir('decoracao', { categoria: 'peca', id: 'banquinho' });
+    a.pedir('decoracao', { categoria: 'peca', id: 'luz' });
+
+    // Peças sem rotação e índices/tipos inválidos são recusados
+    for (const tipo of ['poker', 'dados', 'banquinho', 'luz']) {
+      assert.equal(a.pedir('girar', { tipo, i: 0 }).erro, 'Essa peça não gira.', tipo);
+    }
+    assert.ok(a.pedir('girar', { tipo: 'constructor', i: 0 }).erro);
+    assert.ok(a.pedir('girar', { tipo: 'caca', i: 99 }).erro);
+    assert.ok(a.pedir('girar', { tipo: 'caca', i: -1 }).erro);
+
+    // Caça-níquel: 4 direções (0 -> 1 -> 2 -> 3 -> 0) e volta pra [x, y] no giro 0
+    let r = a.pedir('girar', { tipo: 'caca', i: 0 });
+    assert.equal(r.resultado.giro, 1);
+    assert.equal(r.estado.layout.caca[0][2], 1);
+    assert.equal(a.pedir('girar', { tipo: 'caca', i: 0 }).resultado.giro, 2);
+    assert.equal(a.pedir('girar', { tipo: 'caca', i: 0 }).resultado.giro, 3);
+    r = a.pedir('girar', { tipo: 'caca', i: 0 });
+    assert.equal(r.resultado.giro, 0);
+    assert.equal(r.estado.layout.caca[0].length, 2, 'giro 0 volta pro formato curto [x, y]');
+
+    // Mesa de 21: muda de 12×7 (giro 0) pra 6×11 (giros 1 e 2)
+    const s = R.sala(r.estado);
+    // Encosta a mesa de 21 no fundo (s.h - 7), entre o vaso esquerdo e a porta: cabe em 12×7, não cabe em 6×11
+    assert.ok(!a.pedir('mover', { tipo: 'vinte', i: 0, x: 8, y: s.h - 7 }).erro);
+    const antes = a.pedir('ver').estado.layout.vinte[0];
+    assert.equal(a.pedir('girar', { tipo: 'vinte', i: 0 }).erro, 'Não cabe aí.');
+    assert.deepEqual(a.pedir('ver').estado.layout.vinte[0], antes, 'erro não altera o layout');
+
+    // Acha um lugar aberto onde a mesa de 21 caiba nos dois giros (12×7 e 6×11)
+    const acharLivre = (est, tipo, i, giros = [0]) => {
+      const sa = R.sala(est);
+      for (let y = R.PAREDE + 1; y < sa.h - 12; y++) {
+        for (let x = 1; x < sa.w - 15; x++) {
+          if (giros.every(g => R.cabe(est, tipo, x, y, { tipo, i }, 0, g))) return [x, y];
+        }
+      }
+      return null;
+    };
+    const [vx, vy] = acharLivre(a.pedir('ver').estado, 'vinte', 0, [0, 1]);
+    assert.ok(vx != null, 'há lugar livre pra girar a mesa de 21');
+    assert.ok(!a.pedir('mover', { tipo: 'vinte', i: 0, x: vx, y: vy }).erro);
+    r = a.pedir('girar', { tipo: 'vinte', i: 0 });
+    assert.equal(r.resultado.giro, 1);
+    assert.deepEqual(r.estado.layout.vinte[0], [vx, vy, 1]);
+    const retVinte = R.retangulos(r.estado).find(o => o.tipo === 'vinte' && o.i === 0);
+    assert.deepEqual([retVinte.w, retVinte.h, retVinte.giro], [6, 11, 1]);
+
+    // Peça girada não sobrepõe outra: tentar mover a cadeira pra dentro da parte baixa da mesa 6×11 falha
+    assert.equal(a.pedir('mover', { tipo: 'cadeira', i: 0, x: vx + 2, y: vy + 7 }).erro, 'Não cabe aí.');
+    // Mas ao lado direito da mesa girada (vx+6, vy+2) cabe (em 12×7 isso estaria ocupado!)
+    assert.ok(!a.pedir('mover', { tipo: 'cadeira', i: 0, x: vx + 6, y: vy + 2 }).erro);
+    // Com a cadeira em vx+6, girar a mesa de 21 de volta pra 12×7 (giro 1 -> 2 cabe em 6×11; giro 2 -> 0 bate na cadeira!)
+    assert.equal(a.pedir('girar', { tipo: 'vinte', i: 0 }).resultado.giro, 2);
+    assert.equal(a.pedir('girar', { tipo: 'vinte', i: 0 }).erro, 'Não cabe aí.');
+
+    // Mover uma peça girada preserva o giro
+    const [mvx, mvy] = acharLivre(a.pedir('ver').estado, 'vinte', 0, [2]);
+    r = a.pedir('mover', { tipo: 'vinte', i: 0, x: mvx, y: mvy });
+    assert.ok(!r.erro);
+    assert.deepEqual(r.estado.layout.vinte[0], [mvx, mvy, 2]);
+
+    // Grade de naipes não gira (a vertical do pacote é só uma barrinha)
+    assert.equal(a.pedir('girar', { tipo: 'grade', i: 0 }).erro, 'Essa peça não gira.');
+
+    // Roleta, cadeira, bar e vaso também giram
+    const [rx, ry] = acharLivre(a.pedir('ver').estado, 'roleta', 0, [0, 1]);
+    assert.ok(!a.pedir('mover', { tipo: 'roleta', i: 0, x: rx, y: ry }).erro);
+    assert.equal(a.pedir('girar', { tipo: 'roleta', i: 0 }).resultado.giro, 1);
+    assert.equal(a.pedir('girar', { tipo: 'cadeira', i: 0 }).resultado.giro, 1);
+    assert.equal(a.pedir('girar', { tipo: 'bar', i: 0 }).resultado.giro, 1);
+    assert.equal(a.pedir('girar', { tipo: 'vaso', i: 1 }).resultado.giro, 1);
+
+    // Save antigo com [x, y] (sem giro) e peças giradas [x, y, giro] sobrevivem a reinício
+    cassino.gravar();
+    const depois = montar({ diretorio: dir });
+    const est = depois.conectar('Ana').pedir('ver').estado;
+    assert.deepEqual(est.layout.vinte[0], [mvx, mvy, 2]);
+    assert.equal(est.layout.caca[0].length, 2, 'peça no giro 0 segue [x, y]');
+    // Nenhuma sobreposição no estado carregado
+    const rs = R.retangulos(est);
+    const sobrepoe = rs.some((p, i) => rs.some((q, j) => i < j && p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h));
+    assert.ok(!sobrepoe, 'nenhuma peça girada sobrepõe outra');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('save antigo [x, y] sem giro continua valendo igual ao avançar e garantirLayout', () => {
+  const e = R.novoEstado(0);
+  e.maquinas.caca = 2; e.maquinas.roleta = 1; e.maquinas.vinte = 1;
+  e.layout = {
+    bar: [[36, 3]],
+    dados: [[21, 30], [33, 30]],
+    vaso: [[1, 25], [50, 25]],
+    caca: [[2, 3], [4, 3]],
+    roleta: [[2, 12]],
+    vinte: [[20, 12]],
+    poker: [],
+  };
+  R.avancar(e, 60e3);
+  assert.deepEqual(e.layout.caca, [[2, 3], [4, 3]]);
+  assert.deepEqual(e.layout.roleta, [[2, 12]]);
+  assert.deepEqual(e.layout.vinte, [[20, 12]]);
+  assert.equal(R.retangulos(e).every(r => r.giro === 0), true);
+});

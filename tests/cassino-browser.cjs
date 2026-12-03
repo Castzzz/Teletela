@@ -205,16 +205,33 @@ app.whenReady().then(async () => {
   await click(a, '.cassino-voltar');
   await until(a, 'document.querySelector(".cassino-visitando").hidden');
 
-  // Editar o salão: com o foco num caça-níquel, a seta pra baixo move uma célula e o servidor guarda.
+  // Editar o salão: com o foco num caça-níquel, a seta pra baixo move uma célula, R gira e o servidor guarda.
   await click(a, '[data-cena-aba="cassino"]');
   await click(a, '.cassino-editar');
   await until(a, 'document.querySelector(".cassino-sala").classList.contains("editando")');
+  // Peça sem rotação (dados) não ganha botão de girar; caça-níquel ganha.
+  const botoesOk = await js(a, 'Boolean(document.querySelector(".obj-caca .cassino-btn-girar")) && !document.querySelector(".obj-dados .cassino-btn-girar")');
+  if (!botoesOk) throw Error('Botão de girar errado nas peças');
   const yAntes = Number(await js(a, 'document.querySelector(".obj-caca[data-i=\\"0\\"]").style.getPropertyValue("--y")'));
-  await js(a, 'const o = document.querySelector(".obj-caca[data-i=\\"0\\"]"); o.focus(); o.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); void 0');
+  await js(a, '{ const o = document.querySelector(".obj-caca[data-i=\\"0\\"]"); o.focus(); o.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); } void 0');
   await until(a, `document.querySelector(".obj-caca[data-i=\\"0\\"]").style.getPropertyValue("--y") === "${yAntes + 1}"`);
+  await js(a, '{ const o = document.querySelector(".obj-caca[data-i=\\"0\\"]"); o.focus(); o.dispatchEvent(new KeyboardEvent("keydown", { key: "r", bubbles: true })); } void 0');
+  await until(a, 'document.querySelector(".obj-caca[data-i=\\"0\\"]").dataset.giro === "1"');
   await print(a, '7-editar');
   await click(a, '.cassino-editar');
   await until(a, '!document.querySelector(".cassino-sala").classList.contains("editando")');
+  // Fecha e reabre o Seu cassino (faz novo "ver" no servidor) e confere no cassino.json que o giro foi guardado.
+  await click(a, '#voltar-21');
+  await until(a, 'document.querySelector("#mesa-21").hidden');
+  await click(a, '#btn-atividades');
+  await until(a, '!document.querySelector("#salao-jogos").hidden');
+  await click(a, '.salao-cartao[data-jogo="cassino"]');
+  await until(a, '!document.querySelector("#jogo-cassino").hidden && document.querySelector(".obj-caca[data-i=\\"0\\"]")?.dataset.giro === "1"');
+  await wait(1200);
+  const salvoDisco = JSON.parse(await fs.readFile(path.join(process.env.TELINHA_DATA_DIR, 'cassino.json'), 'utf8'));
+  const jogCast = Object.values(salvoDisco.jogadores).find(j => j.nome === 'Cast');
+  if (jogCast?.estado?.layout?.caca?.[0]?.[2] !== 1) throw Error('Servidor não gravou o giro no disco');
+
   // Em 1080p o cassino cabe sem rolar a mesa.
   const c = await open('Caio', 1920, 1080);
   await click(c, '.salao-cartao[data-jogo="cassino"]');
@@ -236,6 +253,112 @@ app.whenReady().then(async () => {
   await print(b, '6-celular-claro');
   await click(b, '[data-cena-aba="amigos"]');
   await until(b, 'document.querySelectorAll(".cassino-amigo").length === 5');
+
+  // Prints dedicados do salão com peças giradas (roleta, caça-níquel, mesa de 21, cadeira, bar) em 1440×960 e 1920×1080.
+  if (PRINTS) {
+    const prepararGirado = async (win, tag) => {
+      const juntar = async vezes => {
+        for (let k = 0; k < vezes; k++) {
+          await click(win, '[data-pular="86400000"]');
+          await until(win, '!document.querySelector(".cassino-coletar").disabled');
+          await click(win, '.cassino-coletar');
+          await until(win, 'document.querySelector(".cassino-coletar").disabled');
+        }
+      };
+      const comprar = async (abaLoja, sel, espera) => {
+        await click(win, '[data-abrir-loja]');
+        await until(win, '!document.querySelector(".cassino-loja-modal").hidden');
+        await click(win, `[data-loja-aba="${abaLoja}"]`);
+        await until(win, `Boolean(document.querySelector(${JSON.stringify(sel)}))`);
+        await click(win, sel);
+        if (espera) await until(win, espera);
+        await click(win, '[data-fechar-loja]');
+        await until(win, 'document.querySelector(".cassino-loja-modal").hidden');
+      };
+      // Compra 4 caça-níqueis, amplia salão 2×, compra 2 roletas, 2 mesas de 21, abre bar, contrata barman e crupiê, e compra cadeiras + grades.
+      await click(win, '[data-abrir-loja]');
+      await until(win, '!document.querySelector(".cassino-loja-modal").hidden');
+      for (let i = 0; i < 4; i++) {
+        await click(win, '[data-tipo="maquina"][data-id="caca"]');
+        await until(win, `document.querySelectorAll(".obj-caca").length === ${i + 1}`);
+      }
+      await click(win, '[data-loja-aba="predio"]');
+      await until(win, 'Boolean(document.querySelector("[data-tipo=melhoria][data-id=salao]"))');
+      await click(win, '[data-tipo="melhoria"][data-id="salao"]');
+      await until(win, 'document.querySelector(".cassino-sala").style.getPropertyValue("--sw") === "64"');
+      await click(win, '[data-loja-aba="maquinas"]');
+      await click(win, '[data-tipo="maquina"][data-id="roleta"]');
+      await until(win, 'document.querySelectorAll(".obj-roleta").length === 1');
+      await click(win, '[data-tipo="maquina"][data-id="roleta"]');
+      await until(win, 'document.querySelectorAll(".obj-roleta").length === 2');
+      await click(win, '[data-fechar-loja]');
+      await until(win, 'document.querySelector(".cassino-loja-modal").hidden');
+      await juntar(6);
+      await comprar('predio', '[data-tipo="melhoria"][data-id="salao"]', 'document.querySelector(".cassino-sala").style.getPropertyValue("--sw") === "72"');
+      await comprar('maquinas', '[data-tipo="maquina"][data-id="vinte"]', 'document.querySelectorAll(".obj-vinte").length === 1');
+      await juntar(8);
+      await comprar('maquinas', '[data-tipo="maquina"][data-id="vinte"]', 'document.querySelectorAll(".obj-vinte").length === 2');
+      await comprar('predio', '[data-tipo="melhoria"][data-id="bar"]', '!document.querySelector(".obj-bar").classList.contains("fechado")');
+      await juntar(8);
+      await comprar('equipe', '[data-tipo="func"][data-id="neves"]');
+      await juntar(12);
+      await comprar('equipe', '[data-tipo="func"][data-id="ll"]');
+      await click(win, '[data-abrir-loja]');
+      await until(win, '!document.querySelector(".cassino-loja-modal").hidden');
+      await click(win, '[data-loja-aba="decoracao"]');
+      await until(win, 'Boolean(document.querySelector("[data-decor-cat=peca][data-decor-id=cadeira]"))');
+      for (let i = 0; i < 4; i++) {
+        await click(win, '[data-decor-cat="peca"][data-decor-id="cadeira"]');
+        await until(win, `document.querySelectorAll(".obj-cadeira").length === ${i + 1}`);
+      }
+      for (let i = 0; i < 2; i++) {
+        await click(win, '[data-decor-cat="peca"][data-decor-id="grade"]');
+        await until(win, `document.querySelectorAll(".obj-grade").length === ${i + 1}`);
+      }
+      await click(win, '[data-fechar-loja]');
+      await until(win, 'document.querySelector(".cassino-loja-modal").hidden');
+
+      // Entra em Editar salão e gira várias peças com R e com o botão de girar.
+      await click(win, '.cassino-editar');
+      await until(win, 'document.querySelector(".cassino-sala").classList.contains("editando")');
+      const girarVezes = async (sel, vezes, esperado, viaBotao = false) => {
+        for (let k = 0; k < vezes; k++) {
+          const antes = await js(win, `document.querySelector(${JSON.stringify(sel)}).dataset.giro`);
+          if (viaBotao) {
+            await js(win, `{ const o = document.querySelector(${JSON.stringify(sel)}); o.focus(); o.querySelector(".cassino-btn-girar").click(); } void 0`);
+          } else {
+            await js(win, `{ const o = document.querySelector(${JSON.stringify(sel)}); o.focus(); o.dispatchEvent(new KeyboardEvent("keydown", { key: "R", bubbles: true })); } void 0`);
+          }
+          await until(win, `document.querySelector(${JSON.stringify(sel)}).dataset.giro !== ${JSON.stringify(antes)}`);
+        }
+        await until(win, `document.querySelector(${JSON.stringify(sel)}).dataset.giro === ${JSON.stringify(String(esperado))}`);
+      };
+      // Move a 2ª mesa de 21 pra baixo se precisar de espaço vertical e gira as duas mesas de 21, roleta, caça-níqueis, cadeiras e bar.
+      await girarVezes('.obj-caca[data-i="1"]', 1, 1);
+      await girarVezes('.obj-caca[data-i="2"]', 2, 2);
+      await girarVezes('.obj-caca[data-i="3"]', 3, 3, true);
+      await girarVezes('.obj-roleta[data-i="1"]', 1, 1, true);
+      await girarVezes('.obj-vinte[data-i="1"]', 2, 2);
+      await girarVezes('.obj-cadeira[data-i="1"]', 1, 1);
+      await girarVezes('.obj-cadeira[data-i="2"]', 2, 2);
+      await girarVezes('.obj-cadeira[data-i="3"]', 3, 3);
+      await girarVezes('.obj-bar[data-i="0"]', 1, 1, true);
+      await girarVezes('.obj-vaso[data-i="1"]', 1, 1);
+      // Gira a 1ª mesa de 21 por último pra ela ficar selecionada com o botão de girar em destaque no print de edição
+      await girarVezes('.obj-vinte[data-i="0"]', 1, 1, true);
+      await until(win, 'document.querySelector(".obj-vinte[data-i=\\"0\\"]").classList.contains("selecionada")');
+      await print(win, `girar-editar-${tag}`);
+      await click(win, '.cassino-editar');
+      await until(win, '!document.querySelector(".cassino-sala").classList.contains("editando")');
+      await wait(3500);
+      await print(win, `girar-salao-${tag}`);
+    };
+    const g1440 = await open('Giro1440', 1440, 960);
+    await click(g1440, '.salao-cartao[data-jogo="cassino"]');
+    await until(g1440, '!document.querySelector(".cassino-jogo").hidden && document.querySelector(".cassino-sala").offsetWidth > 0');
+    await prepararGirado(g1440, '1440x960');
+    await prepararGirado(c, '1920x1080');
+  }
 
   // Sem call: a barra lateral abre o salão; as mesas ficam apagadas e o Seu cassino funciona.
   const d = await open('Dora', 1440, 960, null, true);

@@ -32,6 +32,7 @@ const img = src => `background-image:url(${src})`;
 const iconeItem = (k, esc = 1.5) => R.ehCultura(k) ? iconePlanta(k, esc)
   : `${img(k === 'racao' ? 'cassino-local/fazenda/feno-pequeno.png' : `cassino/${R.ITENS[k].icone}.png`)};background-size:contain;background-repeat:no-repeat;background-position:center`;
 const ICONE_FECHAR = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const ICONE_GIRAR = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
 const ICONE_COIN = '<img class="loja-coin" src="fichas/roxa-1.png" alt="" draggable="false">';
 const ABAS_LOJA = {
   cassino: [
@@ -84,6 +85,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     proxima: () => tocar.tom([[659, 0]], { onda: 'sine', dura: .1, volume: .1 }),
     vender: () => tocar(somDeFicha(), 0, .5), venderMaquina: () => tocar(somDeFicha(), 0, .5), ajudar: () => tocar('fichas', 0, .5),
     decoracao: () => tocar('fichas', 0, .5), removerDecoracao: () => tocar(somDeFicha(), 0, .5),
+    girar: () => tocar.tom([[520, 0], [660, .04]], { onda: 'sine', dura: .09, volume: .1 }),
   };
   Object.assign(SOM, { plantarVazios: SOM.plantar, colherTudo: SOM.colher, proximaTodos: SOM.proxima });
   Object.assign(SOM, {
@@ -545,16 +547,29 @@ export function configurarCassino({ socket, appState, showToast }) {
   }
   new ResizeObserver(() => medirEscala()).observe($('.cassino-cena[data-cena="cassino"]'));
 
-  function htmlPeca(x, tipo, i, [px, py]) {
+  function htmlPeca(x, tipo, i, pos) {
+    const [px, py, gRaw = 0] = pos;
     const p = R.PECAS[tipo];
-    const fundo = (py + p.h) * C; // linha do pé da peça
+    const giro = R.giroValido(p, gRaw);
+    const d = R.pecaNoGiro(p, giro);
+    const fundo = (py + d.h) * C; // linha do pé da peça
+    const esp = d.espelhar ? ' class="espelhada"' : '';
     let dentro;
-    if (tipo === 'caca') dentro = `<span class="cassino-slot" style="animation-delay:${-((i * 0.37) % 2.4).toFixed(2)}s"></span>`;
-    else if (tipo === 'bar') dentro = '<img src="cassino-local/balcao.png" alt="">' + (x.niveis.bar ? '<span class="cassino-bar-info"></span>' : '<span class="cassino-placa">Bar fechado</span>');
+    if (tipo === 'caca' && giro === 0) dentro = `<span class="cassino-slot" style="animation-delay:${-((i * 0.37) % 2.4).toFixed(2)}s"></span>`;
+    else if (tipo === 'bar') dentro = `<img${esp} src="cassino-local/${d.img}.png" alt="">` + (x.niveis.bar ? '<span class="cassino-bar-info"></span>' : '<span class="cassino-placa">Bar fechado</span>');
     else if (tipo === 'dados') dentro = `<img src="cassino-local/dado-${i % 2 ? 2 : 1}.png" alt="">`;
-    else dentro = `<img src="cassino-local/${{ roleta: 'roleta', vinte: 'blackjack', poker: 'poker-duplo', vaso: 'planta', banquinho: 'banquinho', cadeira: 'cadeira', grade: 'grade', luz: 'luz' }[tipo]}.png" alt="">`;
-    return `<div class="cassino-obj obj-${tipo}${tipo === 'bar' && !x.niveis.bar ? ' fechado' : ''}" data-tipo="${tipo}" data-i="${i}" role="img" aria-label="${p.nome}"`
-      + ` style="--x:${px};--y:${py};--w:${p.w};--h:${p.h};--pw:${p.px[0]};--ph:${p.px[1]};z-index:${fundo}">${dentro}</div>`;
+    else {
+      const arq = d.img || { roleta: 'roleta', vinte: 'blackjack', poker: 'poker-duplo', vaso: 'planta', banquinho: 'banquinho', cadeira: 'cadeira', grade: 'grade', luz: 'luz' }[tipo];
+      dentro = `<img${esp} src="cassino-local/${arq}.png" alt="">`;
+    }
+    const s = R.sala(x);
+    const sel = editando && selecionada && selecionada.tipo === tipo && selecionada.i === i;
+    const btnPos = (py <= R.PAREDE + 1 ? ' baixo' : '') + (px + d.w >= s.w - 1 ? ' esq' : '');
+    const btnGirar = editando && R.podeGirar(tipo)
+      ? `<button type="button" class="cassino-btn-girar${btnPos}" data-girar-tipo="${tipo}" data-girar-i="${i}" title="Girar peça (R)" aria-label="Girar ${p.nome} (tecla R)">${ICONE_GIRAR}</button>`
+      : '';
+    return `<div class="cassino-obj obj-${tipo}${tipo === 'bar' && !x.niveis.bar ? ' fechado' : ''}${sel ? ' selecionada' : ''}" data-tipo="${tipo}" data-i="${i}" data-giro="${giro}" role="img" aria-label="${p.nome}"`
+      + ` style="--x:${px};--y:${py};--w:${d.w};--h:${d.h};--pw:${d.px[0]};--ph:${d.px[1]};z-index:${fundo}">${dentro}${btnGirar}</div>`;
   }
 
   function desenharCassino() {
@@ -599,8 +614,9 @@ export function configurarCassino({ socket, appState, showToast }) {
     const pecas = Object.entries(x.layout || {}).filter(([t]) => R.MAQUINAS[t]).flatMap(([t, l]) => l.map(p => [t, p]));
     if (!pecas.length) return por(camada, '');
     por(camada, R.gorjetasEm(x, agora()).map(g => {
-      const [t, [px, py]] = pecas[Math.floor(g.lugar * pecas.length)];
-      return `<button type="button" class="cassino-gorjeta${g.vip ? ' vip' : ''}" data-gorjeta="${g.id}" style="--x:${px + R.PECAS[t].w / 2};--y:${py}" aria-label="${g.vip ? 'Cliente VIP: pegar a gorjeta' : 'Pegar a gorjeta'}">`
+      const [t, [px, py, gRaw = 0]] = pecas[Math.floor(g.lugar * pecas.length)];
+      const d = R.pecaNoGiro(R.PECAS[t], gRaw);
+      return `<button type="button" class="cassino-gorjeta${g.vip ? ' vip' : ''}" data-gorjeta="${g.id}" style="--x:${px + d.w / 2};--y:${py}" aria-label="${g.vip ? 'Cliente VIP: pegar a gorjeta' : 'Pegar a gorjeta'}">`
         + `<img src="cassino-local/${g.vip ? 'gorjeta-vip' : 'gorjeta-moeda'}.png" alt="" draggable="false">`
         + (g.vip ? '<span class="gorjeta-selo">VIP</span>' : '') + '</button>';
     }).join(''));
@@ -682,48 +698,85 @@ export function configurarCassino({ socket, appState, showToast }) {
     p.el.style.transform = `translate(${Math.round((p.fx - 8) * k)}px, ${Math.round((p.fy - 24) * k)}px)`;
     p.el.style.zIndex = z;
   }
-  // Pra onde a pessoa vai agora (célula livre na frente de algo, conforme o papel).
+  // Células livres num dos lados da peça + pra que direção olhar (folha: 0 baixo, 1 esq, 2 dir, 3 cima).
+  function ladoPeca(r, lado, faixa = 'toda') {
+    let cels, olhar;
+    if (lado === 'baixo') {
+      olhar = 3;
+      cels = faixa === 'meio'
+        ? [[r.x + Math.floor(r.w / 2), r.y + r.h], [r.x + Math.floor(r.w / 2) - 1, r.y + r.h]]
+        : Array.from({ length: r.w }, (_, i) => [r.x + i, r.y + r.h]);
+    } else if (lado === 'cima') {
+      olhar = 0;
+      cels = faixa === 'meio'
+        ? [[r.x + Math.floor(r.w / 2), r.y - 1], [r.x + Math.floor(r.w / 2) - 1, r.y - 1]]
+        : Array.from({ length: r.w }, (_, i) => [r.x + i, r.y - 1]);
+    } else {
+      const cx = lado === 'esquerda' ? r.x - 1 : r.x + r.w;
+      olhar = lado === 'esquerda' ? 2 : 1;
+      if (faixa === 'meio') {
+        cels = [[cx, r.y + Math.floor(r.h / 2)], [cx, r.y + Math.floor(r.h / 2) - 1]];
+      } else if (r.tipo === 'caca') {
+        // fica na frente da tela/botões do caça-níquel, não lá em cima na antena
+        const ini = Math.floor(r.h / 2);
+        cels = Array.from({ length: r.h - ini }, (_, j) => [cx, r.y + ini + j]);
+      } else {
+        const ini = r.h > 2 ? 1 : 0, fim = r.h > 2 ? r.h - 1 : r.h;
+        cels = Array.from({ length: fim - ini }, (_, j) => [cx, r.y + ini + j]);
+      }
+    }
+    return cels.filter(c => livre(...c)).map(cel => ({ cel, olhar }));
+  }
+  // Pra onde a pessoa vai agora (célula livre na frente/atrás de algo, respeitando o giro).
   function alvos(p, x) {
     const pecas = R.retangulos(x), s = R.sala(x);
-    const frente = r => Array.from({ length: r.w }, (_, i) => [r.x + i, r.y + r.h]).filter(c => livre(...c));
-    const atras = r => [[r.x + Math.floor(r.w / 2), r.y - 1], [r.x + Math.floor(r.w / 2) - 1, r.y - 1]].filter(c => livre(...c));
     const maquinas = pecas.filter(r => R.MAQUINAS[r.tipo]);
     const mesas = pecas.filter(r => R.MAQUINAS[r.tipo]?.mesa);
     if (p.papel === 'cliente') {
-      const opcoes = maquinas.flatMap(frente);
-      if (x.niveis.bar && Math.random() < 0.25) opcoes.splice(0, opcoes.length, ...pecas.filter(r => r.tipo === 'bar').flatMap(frente));
-      return opcoes;
+      if (x.niveis.bar && Math.random() < 0.25) {
+        const doBar = pecas.filter(r => r.tipo === 'bar').flatMap(r => ladoPeca(r, R.pecaNoGiro(R.PECAS[r.tipo], r.giro).frente || 'baixo'));
+        if (doBar.length) return doBar;
+      }
+      return maquinas.flatMap(r => ladoPeca(r, R.pecaNoGiro(R.PECAS[r.tipo], r.giro).frente || 'baixo'));
     }
-    if (p.papel === 'crupie') return mesas.flatMap(atras);
-    if (p.papel === 'seguranca' && Math.random() < 0.7) return [[s.porta.x - 2, s.h - 2], [s.porta.x + s.porta.w + 1, s.h - 2], [s.porta.x - 4, s.h - 2], [s.porta.x + s.porta.w + 3, s.h - 2]].filter(c => livre(...c));
+    if (p.papel === 'crupie') return mesas.flatMap(r => ladoPeca(r, R.pecaNoGiro(R.PECAS[r.tipo], r.giro).atras || 'cima', 'meio'));
+    if (p.papel === 'seguranca' && Math.random() < 0.7) {
+      return [[s.porta.x - 2, s.h - 2], [s.porta.x + s.porta.w + 1, s.h - 2], [s.porta.x - 4, s.h - 2], [s.porta.x + s.porta.w + 3, s.h - 2]]
+        .filter(c => livre(...c)).map(cel => ({ cel, olhar: 0 }));
+    }
     return [];
   }
   function proximo(p, comeco = false) {
     const x = vendo();
     if (p.papel === 'barman') {
       const bar = R.retangulos(x).find(r => r.tipo === 'bar');
-      // atrás do balcão, na parte em que ele não tem parede: o balcão cobre as pernas
+      if (!bar) return;
+      const dBar = R.pecaNoGiro(R.PECAS.bar, bar.giro);
+      // atrás do balcão, na parte aberta (direita no giro 0, esquerda espelhado)
+      const minX = bar.x * C + (dBar.espelhar ? 16 : 72);
+      const maxX = minX + 56, pyBar = bar.y * C + 26;
       p.fixo = { z: (bar.y + bar.h) * C - 1 };
-      p.rota = [[bar.x * C + 72 + Math.random() * 56, bar.y * C + 26]];
-      if (comeco) [p.fx, p.fy] = p.rota[0];
+      p.rota = [[minX + Math.random() * 56, pyBar]];
+      if (comeco || p.fx < minX - 4 || p.fx > maxX + 4 || Math.abs(p.fy - pyBar) > 4) [p.fx, p.fy] = p.rota[0];
       p.olhar = 0; p.espera = Infinity; p.parado = 2000 + Math.random() * 5000;
       return;
     }
     p.fixo = null;
     let opcoes = alvos(p, x);
-    const alvosDeFrente = opcoes.length > 0;
-    if (!opcoes.length) opcoes = Array.from({ length: 30 }, () => [Math.floor(Math.random() * grade.w), R.PAREDE + Math.floor(Math.random() * (grade.h - R.PAREDE))]).filter(c => livre(...c));
+    if (!opcoes.length) {
+      opcoes = Array.from({ length: 30 }, () => [Math.floor(Math.random() * grade.w), R.PAREDE + Math.floor(Math.random() * (grade.h - R.PAREDE))])
+        .filter(c => livre(...c)).map(cel => ({ cel, olhar: 0 }));
+    }
     const de = celulaDe(p);
     for (let tentativa = 0; tentativa < 6 && opcoes.length; tentativa++) {
       const alvo = sorteio(opcoes);
-      const rota = comeco && p.papel !== 'cliente' ? [alvo] : caminho(de, alvo);
+      const rota = comeco && p.papel !== 'cliente' ? [alvo.cel] : caminho(de, alvo.cel);
       if (!rota) continue;
-      if (comeco && p.papel !== 'cliente') [p.fx, p.fy] = pe(alvo);
+      if (comeco && p.papel !== 'cliente') [p.fx, p.fy] = pe(alvo.cel);
       p.rota = rota.map(pe);
       const parado = p.papel === 'cliente' ? 4000 + Math.random() * 9000 : p.papel === 'seguranca' ? 6000 + Math.random() * 8000 : p.papel === 'crupie' ? 5000 + Math.random() * 6000 : 1500 + Math.random() * 4000;
       p.espera = Infinity; p.parado = parado;
-      // cliente para de costas pra tela, olhando a máquina; a equipe olha pro salão
-      p.olhar = p.papel === 'cliente' && alvosDeFrente ? 3 : 0;
+      p.olhar = alvo.olhar;
       return;
     }
     p.espera = performance.now() + 1500;
@@ -755,32 +808,82 @@ export function configurarCassino({ socket, appState, showToast }) {
   requestAnimationFrame(quadro);
 
   // ---------- Editar o salão ----------
-  // Arrasta a peça pela grade (ou foca e usa as setas). Verde cabe, vermelho não.
-  let arrasto = null;
+  // Arrasta a peça pela grade (ou foca e usa as setas); tecla R ou botão gira. Verde cabe, vermelho não.
+  let arrasto = null, selecionada = null;
+  function selecionarPeca(tipo, i) {
+    selecionada = tipo ? { tipo, i } : null;
+    for (const o of raiz.querySelectorAll('.cassino-obj')) {
+      o.classList.toggle('selecionada', Boolean(selecionada && o.dataset.tipo === selecionada.tipo && Number(o.dataset.i) === selecionada.i));
+    }
+  }
   function alternarEdicao(ligar = !editando) {
     editando = ligar;
+    if (!editando) selecionada = null;
     $('.cassino-dica-edicao').hidden = !editando;
     desenharCassino();
-    if (!editando) for (const p of gente) proximo(p);
+    if (!editando) {
+      const s = R.sala(vendo());
+      for (const p of gente) {
+        if (p.papel !== 'barman' && grade && !livre(...celulaDe(p))) {
+          [p.fx, p.fy] = pe([s.porta.x + 1 + Math.floor(Math.random() * (s.porta.w - 2)), s.h - 1]);
+        }
+        proximo(p);
+        colocar(p);
+      }
+    }
   }
   async function salvarPosicao(tipo, i, nx, ny) {
     const x = e, antes = x.layout[tipo][i];
     if (antes[0] === nx && antes[1] === ny) return;
-    x.layout[tipo][i] = [nx, ny]; // já mostra no lugar novo
+    const giro = R.giroValido(R.PECAS[tipo], antes[2] ?? 0);
+    x.layout[tipo][i] = giro ? [nx, ny, giro] : [nx, ny]; // já mostra no lugar novo preservando o giro
     const r = await pedir('mover', { tipo, i, x: nx, y: ny });
     if (r.erro) { showToast(r.erro, 'error'); x.layout[tipo][i] = antes; }
     assinaturaSala = ''; desenharCassino();
   }
+  async function girarPeca(tipo, i, manterFoco = true) {
+    if (!editando || visitando || !e?.layout?.[tipo]?.[i]) return;
+    if (!R.podeGirar(tipo)) { showToast('Essa peça não gira.'); return; }
+    const x = e, antes = x.layout[tipo][i], p = R.PECAS[tipo];
+    const [px, py, gRaw = 0] = antes;
+    const proximo = (R.giroValido(p, gRaw) + 1) % p.giros.length;
+    if (!R.cabe(x, tipo, px, py, { tipo, i }, 0, proximo)) {
+      showToast('Não cabe aí.', 'error'); tocar('bater', 0, .25); return;
+    }
+    selecionada = { tipo, i };
+    x.layout[tipo][i] = proximo ? [px, py, proximo] : [px, py];
+    assinaturaSala = ''; desenharCassino();
+    const r = await pedir('girar', { tipo, i });
+    if (r.erro) { showToast(r.erro, 'error'); tocar('bater', 0, .25); x.layout[tipo][i] = antes; }
+    else SOM.girar?.();
+    assinaturaSala = ''; desenharCassino();
+    if (manterFoco) raiz.querySelector(`.cassino-obj[data-tipo="${tipo}"][data-i="${i}"]`)?.focus();
+  }
   $('.cassino-pecas').addEventListener('pointerdown', ev => {
+    if (ev.target.closest('.cassino-btn-girar')) { ev.stopPropagation(); return; }
     const o = ev.target.closest('.cassino-obj');
-    if (!editando || !o || ev.button !== 0) return;
+    if (!editando || ev.button !== 0) return;
+    if (!o) { selecionarPeca(null); return; }
     ev.preventDefault();
     const tipo = o.dataset.tipo, i = Number(o.dataset.i), [px, py] = e.layout[tipo][i];
+    selecionarPeca(tipo, i);
+    o.focus({ preventScroll: true });
     const caixa = salaEl().getBoundingClientRect();
     const celula = C * k;
     arrasto = { o, tipo, i, px, py, nx: px, ny: py, dx: (ev.clientX - caixa.left) / celula - px, dy: (ev.clientY - caixa.top) / celula - py };
     o.setPointerCapture(ev.pointerId);
     o.classList.add('arrastando');
+  });
+  $('.cassino-pecas').addEventListener('click', ev => {
+    const btn = ev.target.closest('.cassino-btn-girar');
+    if (!btn || !editando) return;
+    ev.stopPropagation();
+    girarPeca(btn.dataset.girarTipo, Number(btn.dataset.girarI), true);
+  });
+  $('.cassino-pecas').addEventListener('focusin', ev => {
+    if (!editando) return;
+    const o = ev.target.closest('.cassino-obj');
+    if (o) selecionarPeca(o.dataset.tipo, Number(o.dataset.i));
   });
   $('.cassino-pecas').addEventListener('pointermove', ev => {
     if (!arrasto) return;
@@ -803,8 +906,14 @@ export function configurarCassino({ socket, appState, showToast }) {
   $('.cassino-pecas').addEventListener('pointercancel', soltar);
   $('.cassino-pecas').addEventListener('keydown', ev => {
     const o = ev.target.closest('.cassino-obj');
+    if (!editando || !o) return;
+    if ((ev.key === 'r' || ev.key === 'R') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      ev.preventDefault();
+      girarPeca(o.dataset.tipo, Number(o.dataset.i), true);
+      return;
+    }
     const seta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
-    if (!editando || !o || !seta) return;
+    if (!seta) return;
     ev.preventDefault();
     const tipo = o.dataset.tipo, i = Number(o.dataset.i), [px, py] = e.layout[tipo][i];
     const nx = px + seta[0], ny = py + seta[1];
