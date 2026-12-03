@@ -1150,13 +1150,20 @@ export function configurarCassino({ socket, appState, showToast }) {
     salvarPosicaoFaz(tipo, i, nx, ny).then(() => raiz.querySelector(`.faz-obj[data-faz-tipo="${tipo}"][data-faz-i="${i}"]`)?.focus());
   });
 
+  // O bar gasta o estoque aos poucos (frações): a tela mostra porções inteiras e chama de
+  // cheio quando não cabe nem mais meia porção, pra contador e aviso contarem a mesma coisa.
+  const porcoesNoCeleiro = x => fmt(Math.min(R.capacidadeCeleiro(x), Math.round(R.totalEstoque(x))));
+  const celeiroCheio = x => R.capacidadeCeleiro(x) - R.totalEstoque(x) < 0.5;
+  // "+3 Morango" no que voa; menos de 1 porção guardada não voa (foi tudo pra feira)
+  const rotuloColheita = nome => x => Math.floor(x.porcoes + 1e-6) >= 1 ? `+${fmt(Math.floor(x.porcoes + 1e-6))} ${nome}` : null;
+  const avisoFeira = r => { if (r?.venda) showToast(`Celeiro cheio: ${Math.floor((r.porcoes || 0) + 1e-6) >= 1 ? `guardou ${fmt(Math.floor(r.porcoes + 1e-6))} porções e ` : ''}o resto foi pra feira por ${fmt(r.venda)} coins.`); };
   // Celeiro na coluna da direita, enquanto a aba Fazenda está aberta.
   function desenharCeleiro(x) {
-    const cap = R.capacidadeCeleiro(x), total = R.totalEstoque(x);
+    const cap = R.capacidadeCeleiro(x), total = R.totalEstoque(x), cheio = celeiroCheio(x);
     const resumo = x.niveis.bar
       ? `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Bar vende ${R.consumoBar(x).toFixed(1).replace('.', ',')}/h (${fmt(R.rendaBar(x))} coins/h)${R.pratosNoBar(x).length ? ` · Cozinha ${fmt(R.rendaCozinha(x))} coins/h` : ''}.`
       : `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Sem bar, venda nas encomendas ou na feira.`;
-    let h = `<div class="cassino-cartao-topo"><h3>Celeiro</h3><span>${fmt(total)} de ${fmt(cap)} porções</span></div>`
+    let h = `<div class="cassino-cartao-topo"><h3>Celeiro</h3><span>${porcoesNoCeleiro(x)} de ${fmt(cap)} porções</span></div>`
       + `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div>`
       + `<p>${resumo}</p><ul>`;
     for (const [c, cu] of Object.entries(R.CULTURAS)) {
@@ -1165,7 +1172,7 @@ export function configurarCassino({ socket, appState, showToast }) {
       h += `<li><span class="mini" style="${iconePlanta(c, 1.5)}"></span><span>${cu.nome}</span><b>${fmt(q)}</b>`
         + (visitando ? '<span></span>' : `<button type="button" class="cassino-botao pequeno" data-vender="${c}" ${valor >= 1 ? '' : 'disabled'}>Vender ${fmt(valor)}</button>`) + '</li>';
     }
-    if (total >= cap - 0.01) h = h.replace('<ul>', '<p class="cassino-aviso">Celeiro cheio: o que não cabe vai pra feira, pela metade do preço, e cai no cofre.</p><ul>');
+    if (cheio) h = h.replace('<ul>', '<p class="cassino-aviso">Celeiro cheio: o que não cabe vai pra feira, pela metade do preço, e cai no cofre.</p><ul>');
     por($('.cassino-celeiro'), h + '</ul>');
   }
 
@@ -1181,7 +1188,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     return { ofertas, vizinhos: vizinhos.length, vizProntos, encProntas };
   }
   function statusConstrucao(x, tipo, t) {
-    if (tipo === 'celeiro') return { hover: `Celeiro · ${R.totalEstoque(x)} de ${R.capacidadeCeleiro(x)} porções`, balao: null };
+    if (tipo === 'celeiro') return { hover: `Celeiro · ${porcoesNoCeleiro(x)} de ${fmt(R.capacidadeCeleiro(x))} porções`, balao: null };
     if (tipo === 'barraquinha') {
       const r = resumoBarraca(x, t);
       if (visitando) {
@@ -1906,8 +1913,7 @@ export function configurarCassino({ socket, appState, showToast }) {
       if (!c) return abrirSementes('plantar', i, b);
       const falta = c.plantado + R.tempoCultura(e, c.cultura) - agora();
       if (falta > 0) return abrirSementes('proxima', i, b);
-      const r = await acao('colher', { i }, ev, x => `+${x.porcoes} ${R.CULTURAS[c.cultura].nome}`);
-      if (r?.venda) showToast(`Celeiro cheio: o resto foi vendido por ${fmt(r.venda)}.`);
+      avisoFeira(await acao('colher', { i }, ev, rotuloColheita(R.CULTURAS[c.cultura].nome)));
       return;
     }
     if (d.semente) {
@@ -1923,8 +1929,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     }
     if (d.arrancar != null) { pop.hidden = true; return acao('arrancar', { i: Number(d.arrancar) }); }
     if (d.roca === 'colher') {
-      const r = await acao('colherTudo', {}, ev, x => `+${x.porcoes} porções`);
-      if (r?.venda) showToast(`Celeiro cheio: o resto foi vendido por ${fmt(r.venda)}.`);
+      avisoFeira(await acao('colherTudo', {}, ev, rotuloColheita('porções')));
       return;
     }
     if (d.roca === 'plantar') return abrirSementes(e.canteiros.some(c => !c) ? 'vazios' : 'todos', null, b);

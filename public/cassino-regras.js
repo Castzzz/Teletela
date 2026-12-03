@@ -925,6 +925,8 @@ export function receberAjuda(e) {
 // Só no servidor de teste: faz o tempo "ter passado" recuando todas as marcas.
 export function recuarTempo(e, ms) {
   e.inicio -= ms; e.ultimo -= ms; if (e.visto != null) e.visto -= ms;
+  // a inauguração anda junto, senão o tempo pulado cai antes dela e rende sem o ×2
+  if (e.inauguracao) { e.inauguracao.de -= ms; e.inauguracao.ate -= ms; }
   for (const c of e.canteiros) if (c) c.plantado -= ms;
   for (const v of e.encomendas || []) if (v.volta != null) v.volta -= ms;
   for (const lista of Object.values(e.bichos || {})) for (const b of lista) if (b.comeu != null) b.comeu -= ms;

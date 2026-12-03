@@ -677,7 +677,11 @@ socket.on('room-password-changed', ({ password, by } = {}) => {
 });
 
 // A conta vale fora da call também (Seu cassino sem estar num canal).
-socket.on('account-state', state => { appState.myUser.accountId = state?.account?.id || null; });
+// O aviso "Entre na sua conta pra apostar" (salão e ranking do 21) só aparece sem conta.
+function atualizarAvisoConta() {
+  for (const el of document.querySelectorAll('.nota-sem-conta')) el.hidden = Boolean(appState.myUser.accountId);
+}
+socket.on('account-state', state => { appState.myUser.accountId = state?.account?.id || null; atualizarAvisoConta(); });
 socket.on('room-info', ({ hasPassword, connectionPing, assetKey } = {}) => {
   if (assetKey) appState.assetKey = assetKey;
   appState.roomHasPassword = Boolean(hasPassword);
@@ -805,6 +809,7 @@ socket.on('channel-state', ({ channelId, channelName, callStartedAt, me, users, 
   const wasMicLocked = isMicLockedByAdmin();
   if (me) {
     appState.myUser.accountId = me.accountId;
+    atualizarAvisoConta();
     if (me.id) appState.myId = me.id;
     if (me.name) appState.myUser.name = me.name;
     if (me.color) appState.myUser.color = me.color;

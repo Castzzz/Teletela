@@ -172,7 +172,7 @@ test('servidor de teste: amigos de mentira, pular o tempo e encerrar a temporada
   assert.equal(a.pedir('amigos').amigos.length, 3);
   a.pedir('maquina', { id: 'caca' });
   a.pedir('pular', { ms: R.HORA });
-  assert.equal(Math.round(a.pedir('ver').estado.cofre), 20);
+  assert.equal(Math.round(a.pedir('ver').estado.cofre), 40, 'na inauguração a hora pulada rende em dobro');
   const fim = a.pedir('encerrarTemporada');
   assert.equal(fim.estado.temporada, 2);
   assert.deepEqual(fim.estado.culturas, { milho: true });
@@ -1213,4 +1213,15 @@ test('save antigo [x, y] sem giro continua valendo igual ao avançar e garantirL
   assert.deepEqual(e.layout.roleta, [[2, 12]]);
   assert.deepEqual(e.layout.vinte, [[20, 12]]);
   assert.equal(R.retangulos(e).every(r => r.giro === 0), true);
+});
+
+test('servidor de teste: pular o tempo na inauguração rende com o ×2 (o cofre bate com a taxa da tela)', () => {
+  const e = R.novoEstado(0);
+  e.maquinas.caca = 1; e.maquinas.roleta = 1; // 60/h, 120/h na inauguração
+  assert.equal(R.taxaHora(e, 0), 120);
+  R.recuarTempo(e, R.HORA); R.avancar(e, 0);
+  assert.equal(Math.round(e.cofre), 120, '+1 hora = 120');
+  R.recuarTempo(e, R.DIA); R.avancar(e, 0);
+  assert.equal(Math.round(e.cofre), 720, '+1 dia enche o cofre de 6 h com o ×2');
+  assert.ok(R.emInauguracao(e, 0), 'ainda faltam ~23 h da inauguração');
 });

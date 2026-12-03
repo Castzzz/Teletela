@@ -52,6 +52,8 @@ app.whenReady().then(async () => {
     return win;
   }
   const a = await open('Cast');
+  // com conta, o salão não pede pra entrar na conta (o Codex viu o aviso numa conta logada)
+  await until(a, 'document.querySelector(".salao-nota").hidden');
   await until(a, 'document.querySelector(".salao-cartao[data-jogo=cassino] .salao-status").textContent.includes("primeira máquina")');
   await print(a, '0-salao');
   await click(a, '.salao-cartao[data-jogo="cassino"]');
