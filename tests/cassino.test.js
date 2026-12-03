@@ -616,3 +616,67 @@ test('save de antes da 5.2 ganha a fazenda nova (2 galinhas, moinho, despensa) a
   assert.equal(R.capacidadeDespensa(e), R.MELHORIAS.despensa.valores[0]);
   assert.equal(e.balcao.filter(v => v.itens).length, R.BALCAO.vagas);
 });
+
+test('caça-níquel estreito cola lado a lado com folga 0 e respeita folga com outras peças', () => {
+  assert.equal(R.PECAS.caca.w, 2);
+  assert.equal(R.PECAS.caca.h, 6);
+  const e = R.novoEstado(0);
+  e.maquinas.caca = 4;
+  R.garantirLayout(e);
+  assert.equal(e.layout.caca.length, 4);
+  // comprados automaticamente ficam colados lado a lado (dx = w = 2, mesmo y)
+  for (let i = 1; i < 4; i++) {
+    assert.equal(e.layout.caca[i][0] - e.layout.caca[i - 1][0], R.PECAS.caca.w);
+    assert.equal(e.layout.caca[i][1], e.layout.caca[0][1]);
+  }
+  const [x0, y0] = e.layout.caca[0];
+  // com folga 2: cabe colado ao lado de outro caça-níquel, mas não colado embaixo nem em uma roleta
+  assert.equal(R.cabe(e, 'caca', x0 + R.PECAS.caca.w * 4, y0, null, 2), true);
+  assert.equal(R.cabe(e, 'caca', x0, y0 + R.PECAS.caca.h, null, 2), false);
+  assert.equal(R.cabe(e, 'roleta', x0 + R.PECAS.caca.w * 4, y0, null, 2), false);
+  // manualmente (folga 0) pode encostar em qualquer direção sem sobrepor
+  assert.equal(R.cabe(e, 'caca', x0, y0 + R.PECAS.caca.h, null, 0), true);
+  assert.equal(R.cabe(e, 'caca', x0 + 1, y0, null, 0), false);
+});
+
+test('migração de save com layout antigo (caça-níquel 4×6) preserva máquinas, fichas e demais peças', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-salao3-'));
+  try {
+    const t = Date.UTC(2026, 10, 25, 15);
+    const antigo = R.novoEstado(t);
+    delete antigo.salao3;
+    antigo.niveis.salao = 2;
+    antigo.maquinas = { caca: 6, roleta: 2, vinte: 1, poker: 0 };
+    // layout antigo com caça-níqueis de largura 4 espaçados de 6 em 6 e roleta em posição escolhida
+    antigo.layout = {
+      bar: [[52, 3]],
+      dados: [[47, 5]],
+      vaso: [[1, 33], [66, 33]],
+      caca: [[1, 3], [7, 3], [13, 3], [19, 3], [25, 3], [31, 3]],
+      roleta: [[2, 14], [20, 14]],
+      vinte: [[40, 14]],
+      poker: [],
+    };
+    const fichasAntes = 12345;
+    fs.writeFileSync(path.join(dir, 'cassino.json'), JSON.stringify({
+      version: 1,
+      temporada: { numero: 1, inicio: t, fim: Date.UTC(2027, 0, 1) },
+      jogadores: { Ana: { nome: 'Ana', estado: antigo } },
+    }));
+    const { conectar, fichas } = montar({ diretorio: dir });
+    fichas.pegar('Ana', 'Ana');
+    fichas.ajustar('Ana', fichasAntes - fichas.resumo('Ana').saldo);
+    const a = conectar('Ana');
+    const r = a.pedir('ver');
+    assert.equal(a.saldo, fichasAntes, 'não perde fichas');
+    assert.deepEqual(r.estado.maquinas, { caca: 6, roleta: 2, vinte: 1, poker: 0 }, 'não perde máquinas');
+    assert.equal(r.estado.layout.caca.length, 6);
+    assert.deepEqual(r.estado.layout.roleta, [[2, 14], [20, 14]], 'preserva peças já arrumadas');
+    assert.deepEqual(r.estado.layout.vinte, [[40, 14]]);
+    // caça-níqueis antigos foram compactados colados lado a lado
+    assert.equal(r.estado.layout.caca[1][0] - r.estado.layout.caca[0][0], R.PECAS.caca.w);
+    for (const p of R.retangulos(r.estado)) assert.ok(R.cabe(r.estado, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

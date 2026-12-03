@@ -324,7 +324,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     const p = R.PECAS[tipo];
     const fundo = (py + p.h) * C; // linha do pé da peça
     let dentro;
-    if (tipo === 'caca') dentro = `<span class="cassino-slot${i % 2 ? ' outro' : ''}"></span>`;
+    if (tipo === 'caca') dentro = `<span class="cassino-slot" style="animation-delay:${-((i * 0.37) % 2.4).toFixed(2)}s"></span>`;
     else if (tipo === 'bar') dentro = '<img src="cassino-local/balcao.png" alt="">' + (x.niveis.bar ? '<span class="cassino-bar-info"></span>' : '<span class="cassino-placa">Bar fechado</span>');
     else dentro = `<img src="cassino-local/${{ roleta: 'roleta', vinte: 'blackjack', poker: 'poker-duplo', vaso: 'planta', dados: 'dados' }[tipo]}.png" alt="">`;
     return `<div class="cassino-obj obj-${tipo}${tipo === 'bar' && !x.niveis.bar ? ' fechado' : ''}" data-tipo="${tipo}" data-i="${i}" role="img" aria-label="${p.nome}"`

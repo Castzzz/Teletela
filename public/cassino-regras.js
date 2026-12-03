@@ -123,7 +123,7 @@ export function diaDe(ms) { return Math.floor((ms + BRASILIA) / DIA); }
 // legado: o que foi comprado na lojinha das estrelas; culturas só passam com o Banco de sementes.
 export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, culturas = { milho: true }) {
   return garantirEncomendas(garantirFazenda(garantirLayout(aplicarLegado({
-    versao: 1, salao2: true, fazenda2: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, visto: agora, inauguracao: novaInauguracao(agora),
+    versao: 1, salao2: true, salao3: true, fazenda2: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, visto: agora, inauguracao: novaInauguracao(agora),
     fichas: FICHAS_TEMPORADA, cofre: 0, ganhoTemporada: 0,
     maquinas: { caca: 0, roleta: 0, vinte: 0, poker: 0 },
     niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: 0, fazendeiro: 0, despensa: 0 },
@@ -145,7 +145,7 @@ export const nivel = (e, id) => MELHORIAS[id].valores[e.niveis[id]];
 // ocupa um retângulo; ninguém anda por cima delas e duas não se sobrepõem.
 export const CELULA = 8;
 export const PECAS = {
-  caca:   { nome: 'Caça-níquel', w: 4,  h: 6,  px: [32, 48] },
+  caca:   { nome: 'Caça-níquel', w: 2,  h: 6,  px: [16, 48] },
   roleta: { nome: 'Roleta',      w: 15, h: 7,  px: [118, 54] },
   vinte:  { nome: 'Mesa de 21',  w: 12, h: 7,  px: [96, 50] },
   poker:  { nome: 'Mesa de poker', w: 14, h: 11, px: [110, 83] },
@@ -165,22 +165,26 @@ const cruza = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h &&
 export function retangulos(e, exceto) {
   const lista = [];
   for (const [tipo, posicoes] of Object.entries(e.layout || {})) {
+    const p = PECAS[tipo];
+    if (!p || !Array.isArray(posicoes)) continue;
     posicoes.forEach(([x, y], i) => {
       if (exceto && exceto.tipo === tipo && exceto.i === i) return;
-      lista.push({ tipo, i, x, y, w: PECAS[tipo].w, h: PECAS[tipo].h });
+      lista.push({ tipo, i, x, y, w: p.w, h: p.h });
     });
   }
   return lista;
 }
 // Cabe ali? Dentro da sala, abaixo da parede, fora da porta e sem encostar em outra
-// peça (folga = células livres em volta, pra sobrar corredor).
+// peça (folga = células livres em volta, pra sobrar corredor). Dois caça-níqueis podem
+// ficar colados lado a lado (folga horizontal 0) mantendo o corredor na frente deles.
 export function cabe(e, tipo, x, y, exceto = null, folga = 0) {
   const { w, h, porta } = sala(e), p = PECAS[tipo];
-  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < PAREDE || x + p.w > w || y + p.h > h) return false;
+  if (!p || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < PAREDE || x + p.w > w || y + p.h > h) return false;
   const r = { x, y, w: p.w, h: p.h };
   if (cruza(r, porta)) return false;
   const largo = { x: x - folga, y: y - folga, w: p.w + folga * 2, h: p.h + folga * 2 };
-  return !retangulos(e, exceto).some(o => cruza(largo, o));
+  const coladoX = { x, y: y - folga, w: p.w, h: p.h + folga * 2 };
+  return !retangulos(e, exceto).some(o => cruza(tipo === 'caca' && o.tipo === 'caca' ? coladoX : largo, o));
 }
 function lugarLivre(e, tipo) {
   const { w, h } = sala(e);
@@ -200,7 +204,9 @@ function encaixar(e, ordem) {
   for (const tipo of ordem) {
     const lista = e.layout[tipo] = (e.layout[tipo] || []).slice(0, n[tipo]);
     // posição que deixou de valer (arquivo mexido) volta pra fila
-    for (let i = lista.length - 1; i >= 0; i--) if (!cabe(e, tipo, lista[i][0], lista[i][1], { tipo, i })) lista.splice(i, 1);
+    for (let i = lista.length - 1; i >= 0; i--) {
+      if (!Array.isArray(lista[i]) || !cabe(e, tipo, lista[i][0], lista[i][1], { tipo, i })) lista.splice(i, 1);
+    }
     while (lista.length < n[tipo]) {
       const lugar = lugarLivre(e, tipo);
       if (!lugar) return false;
@@ -216,6 +222,12 @@ const PELO_TAMANHO = Object.keys(PECAS).sort((a, b) => PECAS[b].w * PECAS[b].h -
 // reorganiza a sala inteira, maiores primeiro.
 export function garantirLayout(e) {
   if (!e.layout) e.layout = layoutInicial(e);
+  // 5.2: caça-níquel ficou mais estreito (2×6) e cola lado a lado. Em saves antigos,
+  // reencaixa os caça-níqueis pra não ficarem espaçados com buracos, sem mexer no resto.
+  if (!e.salao3) {
+    if (Array.isArray(e.layout.caca)) e.layout.caca = [];
+    e.salao3 = true;
+  }
   if (encaixar(e, Object.keys(quantasPecas(e)))) return e;
   e.layout = layoutInicial(e);
   if (!encaixar(e, PELO_TAMANHO)) { e.layout = {}; encaixar(e, PELO_TAMANHO); }
