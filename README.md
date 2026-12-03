@@ -13,7 +13,7 @@ mais pra consulta do que pra contribuição.
 - 🖥️ Transmissão de tela com o som do PC separado do microfone (dá pra mandar só o som de um app)
 - 🧠 Cancelamento de ruído (RNNoise) e volume de cada amigo só pra você
 - 🎵 K7, o bot de música da call (YouTube e Spotify, com fila compartilhada)
-- 🎲 Atividades: 21, Poker, Roleta, Aviãozinho, Apostas da call e o Seu cassino, com Colheita Coins (o Seu cassino também abre fora da call, pelo botão Atividades da barra lateral)
+- 🎲 Atividades: 21, Poker, Roleta, Aviãozinho, Colheita, Apostas da call e o Seu cassino, com Colheita Coins (o Seu cassino também abre fora da call, pelo botão Atividades da barra lateral)
   - No Aviãozinho, a call aposta junta, o avião decola e o multiplicador sobe até ele voar pra longe. Quem sacar antes leva a aposta vezes o multiplicador; dá pra deixar um saque automático marcado.
   - No 21 contra a banca dá pra dividir um par (duas cartas do mesmo valor) em duas mãos, pagando outra aposta igual; dá até pra dobrar depois.
   - Cada call pode ter até 4 mesas de 21 ao mesmo tempo: se alguém fica parado numa, os outros abrem outra nas abas embaixo da mesa.
@@ -24,7 +24,8 @@ mais pra consulta do que pra contribuição.
   - Apostar no 21 contra a banca, na roleta, no poker ou na Colheita dá fama às máquinas daquele jogo no Seu cassino: cada nível rende +5%.
   - Na fazenda do Seu cassino, o fazendeiro colhe e replanta sozinho (o Tratador, contratado, cuida dos bichos), com o celeiro cheio o produto mais barato vai pra feira, e um quadro de encomendas paga mais que o bar.
   - A fazenda tem galinhas e vacas que comem ração do moinho e dão ovo e leite, padaria e laticínio pra transformar em pão, croissant, iogurte e queijo, um balcão de vizinhos com pedidos rápidos e uma barraquinha onde os amigos compram o que você pôs à venda. No salão, clientes deixam gorjetas em cima das máquinas (às vezes um VIP).
-  - Em teste local, a Colheita tem um tabuleiro de pedras na fazenda e quatro coletores em pixel art. Cada nível tem uma lapidação igual para as quatro cores. No bônus comprado normal, os três trevos pagam um prêmio de entrada. Somando os giros grátis, cerca de 73% das compras devolvem entre 85% e 115% do preço.
+  - Na Colheita (caça-níquel), quatro amigos seguem as pedras da sua cor pelo tabuleiro; três trevos dão 5 giros grátis, e dá pra comprar giros especiais de 3× a 500× a aposta. Ganho grande toca música dos amigos.
+  - O Seu cassino tem temporadas de 30 dias com o cassino rendendo em dobro nas primeiras 48 h. No fim, tudo recomeça, a carteira volta pra 5.000 e você ganha 1 estrela, 2 com o cassino ou a fazenda no máximo, ou 3 com os dois.
 - 💬 Amigos, mensagens privadas, ligações, clipes de voz e soundboard
 - 🔄 Atualização automática no Windows e no Linux
 
@@ -124,4 +125,4 @@ vídeo em Go), `public/` (interface), `electron/` (app desktop), `native/win-aud
 (captura do som de um app só no Windows), `android/` (APK).
 </details>
 
-Na prévia local da **Colheita**, cada amigo segue as pedras da sua cor e volta pelas pegadas para explorar bifurcações. O corte das gemas muda a cada nível. Qualquer amigo pode recolher moedas de 2×, 5×, 10×, 25×, 50×, 100× ou 500× o valor da aposta. Recolha três trevos no mesmo giro para ganhar seis giros grátis ou compre a entrada pelo botão Bônus por dez vezes a aposta. O bônus comprado quase sempre devolve perto do preço, às vezes quase nada, e muito raramente chega a 1.000× a aposta.
+Na **Colheita**, cada amigo segue as pedras da sua cor e volta pelas pegadas para explorar bifurcações. O corte das gemas muda a cada nível. Qualquer amigo pode recolher moedas de 2×, 5×, 10×, 25×, 50×, 100× ou 500× o valor da aposta. Recolha três trevos no mesmo giro para ganhar 5 giros grátis, ou compre um giro especial: Caça ao bônus (3× a aposta), Festa da pipoca (10×), Grade máxima (25×), Bônus (100×) ou Super bônus (500×).

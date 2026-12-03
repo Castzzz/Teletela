@@ -1252,3 +1252,35 @@ test('servidor de teste: pular o tempo na inauguração rende com o ×2 (o cofre
   assert.equal(Math.round(e.cofre), 720, '+1 dia enche o cofre de 6 h com o ×2');
   assert.ok(R.emInauguracao(e, 0), 'ainda faltam ~23 h da inauguração');
 });
+
+test('5.2.0: relançamento zera cassinos e carteiras, sem estrela, e só roda uma vez', () => {
+  const diretorio = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-relanca-'));
+  const velho = R.novoEstado(0); velho.maquinas.caca = 11; velho.estrelas = 0; velho.ganhoTemporada = 99_000;
+  fs.writeFileSync(path.join(diretorio, 'cassino.json'), JSON.stringify({ version: 1, jogadores: { Ana: { nome: 'Ana', estado: velho } },
+    temporada: { numero: 1, inicio: Date.UTC(2026, 10, 28, 6, 10), fim: Date.UTC(2026, 11, 29, 6) } }));
+  let relogio = Date.UTC(2026, 11, 3, 22);
+  const agora = () => relogio;
+  const abrir = () => {
+    const fichas = new FichasStore(diretorio, agora, () => new Set(['Ana', 'Bia']), { inicial: 5000 });
+    return { fichas, cassino: criarCassino({ io: {}, fichas, diretorio, agora, relancamento: '5.2.0' }) };
+  };
+  const antes = new FichasStore(diretorio, agora, () => new Set(['Ana', 'Bia']), { inicial: 5000 });
+  antes.pegar('Ana', 'Ana'); antes.ajustar('Ana', 3e9); antes.pegar('Bia', 'Bia'); antes.ajustar('Bia', -4000);
+  let { fichas, cassino } = abrir();
+  assert.equal(fichas.pegar('Ana').saldo, 5000);
+  assert.equal(fichas.pegar('Bia').saldo, 5000);
+  const t = cassino.temporada();
+  assert.equal(t.numero, 1, 'continua sendo a temporada 1');
+  assert.equal(t.inicio, relogio);
+  assert.equal(t.fim, Date.UTC(2027, 0, 3, 6), '30 dias, às 03h de Brasília');
+  const salvo = JSON.parse(fs.readFileSync(path.join(diretorio, 'cassino.json'), 'utf8'));
+  assert.equal(salvo.relancamento, '5.2.0');
+  assert.deepEqual(salvo.jogadores, {}, 'cassinos zerados: cada um recomeça ao abrir');
+  // reiniciar o servidor depois não zera de novo
+  fichas.ajustar('Ana', 1234); cassino.parar();
+  relogio += R.HORA;
+  ({ fichas, cassino } = abrir());
+  assert.equal(fichas.pegar('Ana').saldo, 6234);
+  assert.equal(cassino.temporada().inicio, t.inicio);
+  cassino.parar();
+});

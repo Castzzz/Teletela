@@ -16,16 +16,21 @@ const DEMOS = {
   'demo-gg': { nome: 'GG', dias: 41, maq: { caca: 10, roleta: 8, vinte: 4, poker: 2 }, niv: { salao: 5, cofre: 3, canteiros: 9, bar: 1, celeiro: 10, adubo: 3, moinho: 2, tratador: 1 }, func: { ll: true, neves: true, gg: true }, culturas: ['milho', 'morango', 'laranja', 'cafe', 'uva', 'abacaxi'], estoque: { laranja: 200, cafe: 300, uva: 400, abacaxi: 300, morango: 90 }, bichos: { galinha: 6, vaca: 4 }, fabricas: ['moinho', 'padaria', 'laticinio'], barraca: [{ item: 'queijo', qtd: 2, preco: 160 }, { item: 'croissant', qtd: 3, preco: 180 }, { item: 'leite', qtd: 4, preco: 80 }, null], ganho: 412000 },
 };
 
-export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, aoMudarFichas = () => {}, aoGanhar = () => {} }) {
+export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, relancamento = null, aoMudarFichas = () => {}, aoGanhar = () => {} }) {
   const arquivo = diretorio ? path.join(diretorio, 'cassino.json') : null;
   const jogadores = new Map(); // chave da conta -> { nome, estado }
   const conectados = new Map(); // chave -> Set de sockets (pra avisar de ajuda)
   // Temporada global: todo mundo joga a mesma. Dura DIAS_TEMPORADA e acaba às 03h de
   // Brasília (06h UTC), na janela de manutenção, quando quase ninguém está jogando.
   let temporada = null;
+  // Relançamento feito (ex.: '5.2.0'): fica gravado pra não rodar de novo.
+  let relancado = null;
+  let relancar = false;
 
   if (arquivo && fs.existsSync(arquivo)) {
     const dados = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
+    relancado = dados.relancamento ?? null;
+    relancar = Boolean(relancamento) && relancado !== relancamento;
     if (dados.version !== 1 || !dados.jogadores) throw new Error('cassino.json inválido. Restaure o backup.');
     for (const [chave, j] of Object.entries(dados.jogadores)) if (j?.estado?.versao === 1) jogadores.set(chave, j);
     // Cassino de antes da inauguração existir (5.1.2) ganha a inauguração a partir de agora.
@@ -43,7 +48,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     timerSalvar = null;
     if (!arquivo) return;
     const tmp = arquivo + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify({ version: 1, temporada, jogadores: Object.fromEntries(jogadores) }), { mode: 0o600 });
+    fs.writeFileSync(tmp, JSON.stringify({ version: 1, relancamento: relancado, temporada, jogadores: Object.fromEntries(jogadores) }), { mode: 0o600 });
     fs.renameSync(tmp, arquivo);
   }
   // Clique de alavanca vem em rajada: junta as gravações num segundo.
@@ -87,6 +92,19 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     if (d.getTime() < alvo) d.setUTCDate(d.getUTCDate() + 1);
     return d.getTime();
   }
+  // Relançamento (5.2.0): a temporada de antes foi a beta. Cassinos e fazendas zeram,
+  // ninguém ganha estrela, toda carteira de conta volta pra 5.000 e a temporada 1
+  // começa agora. Cada um ganha a inauguração (×2 por 48 h) ao abrir o cassino novo.
+  if (relancar) {
+    for (const chave of [...jogadores.keys()]) if (!Object.hasOwn(DEMOS, chave)) jogadores.delete(chave);
+    temporada = { numero: 1, inicio: agora(), fim: fimDaTemporada(agora()) };
+    fichas.resetarTodas(R.FICHAS_TEMPORADA);
+    relancado = relancamento;
+    gravar();
+    console.log(`🎰 Relançamento ${relancamento}: cassinos zerados, carteiras em ${R.FICHAS_TEMPORADA}, temporada 1 até ${new Date(temporada.fim).toISOString()}`);
+  }
+  // Instalação nova também fica marcada, pra não zerar depois.
+  if (!relancar && relancamento && relancado !== relancamento && !temporada) relancado = relancamento;
   // 5.2: a temporada encurtou (60 → 30 dias); a que já está rodando acaba na data nova.
   if (temporada && temporada.fim > fimDaTemporada(temporada.inicio)) { temporada.fim = fimDaTemporada(temporada.inicio); gravar(); }
   if (!temporada) {

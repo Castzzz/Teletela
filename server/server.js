@@ -1807,9 +1807,9 @@ const mesasPoker = criarMesasPoker({ io, channels, fichas, aoApostar, aoAcertar 
 const mesasRoleta = criarMesasRoleta({ io, channels, fichas, lucroBanca, aoApostar, aoAcertar });
 // Aviãozinho na call (sobe o multiplicador até voar pra longe); mesma carteira
 const aviaozinho = criarAviaozinho({ io, channels, fichas, aoAcertar });
-// Colheita: slot de coleta solo de cada conta, mesma carteira. Desligada nas versões até
-// ficar pronta; TELINHA_COMILANCA=1 liga pra testar (o app também tem a chave em app.js).
-const COMILANCA_LIGADA = process.env.TELINHA_COMILANCA === '1';
+// Colheita: slot de coleta solo de cada conta, mesma carteira (o app tem a chave em app.js).
+// Lançada na 5.2.0: ligada por padrão; TELINHA_COMILANCA=0 desliga.
+const COMILANCA_LIGADA = process.env.TELINHA_COMILANCA !== '0';
 const comilanca = criarComilanca({ fichas, aoApostar, aoAcertar, aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); } });
 // Apostas estilo Twitch nos canais de voz (apostas.json)
 const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.isOwner(u), diretorio: DATA_DIR, aoAcertar,
@@ -1817,7 +1817,9 @@ const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.i
   aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); } });
 // Cassino e roça de cada conta (atividade idle, cassino.json). TELINHA_CASSINO_TESTE=1
 // liga os botões de pular o tempo e os amigos de mentira (só em servidor local).
-const cassino = criarCassino({ io, fichas, diretorio: DATA_DIR, teste: process.env.TELINHA_CASSINO_TESTE === '1',
+// relancamento: roda uma vez (fica marcado no cassino.json). Na 5.2.0 a temporada de antes
+// virou a beta: tudo zera e a temporada 1 começa de novo.
+const cassino = criarCassino({ io, fichas, diretorio: DATA_DIR, teste: process.env.TELINHA_CASSINO_TESTE === '1', relancamento: '5.2.0',
   aoGanhar: (chave, valor) => placar.registrarCassino(chave, valor),
   aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); apostas.atualizarTodas(); } });
 server.on('close', () => cassino.gravar());
