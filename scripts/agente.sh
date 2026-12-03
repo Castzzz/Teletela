@@ -68,7 +68,8 @@ fim() {
   local agente="$1" tarefa="$2"; nome_ok "$agente"; nome_ok "$tarefa"
   local branch="$agente/$tarefa" pasta; pasta="$(dirname -- "$ROOT")/teletela-$agente-$tarefa"
   [[ -d "$pasta" ]] || { echo "Não achei $pasta"; exit 1; }
-  local sujo; sujo="$(git -C "$pasta" status --porcelain)"
+  # O link public/sounds aparece como "??" (fica fora do exclude de propósito): não conta como mudança.
+  local sujo; sujo="$(git -C "$pasta" status --porcelain | grep -vxF '?? public/sounds' || true)"
   if [[ -n "$sujo" ]]; then echo "Tem mudança sem commit em $pasta:"; echo "$sujo"; exit 1; fi
   for item in "${COMPARTILHADOS[@]}"; do if [[ -L "$pasta/$item" ]]; then rm "$pasta/$item"; fi; done
   git -C "$ROOT" worktree remove "$pasta"
