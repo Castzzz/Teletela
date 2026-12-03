@@ -102,10 +102,20 @@
   box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
   image-rendering: pixelated; touch-action: none;
 }
-/* parede no topo */
+.cassino-sala[data-chao="azul"] {
+  background: #14224a url(cassino-local/tapete-azul.png) 0 0 / calc(var(--k) * 16px);
+}
+/* parede no topo (16 px de altura na arte, 3 estilos do tileset) */
 .cassino-sala::before {
   content: ''; position: absolute; inset: 0 0 auto; height: calc(2 * var(--c));
-  background: linear-gradient(#3a1a24, #2a1018 80%, #12060a);
+  background: #222229 url(cassino-local/parede-preta.png) 0 0 / calc(var(--k) * 64px) calc(var(--k) * 16px) repeat-x;
+  box-shadow: inset 0 calc(var(--k) * -1px) 0 rgb(0 0 0 / 45%);
+}
+.cassino-sala[data-parede="vermelha"]::before {
+  background: #7c1f2c url(cassino-local/parede-vermelha.png) 0 0 / calc(var(--k) * 48px) calc(var(--k) * 16px) repeat-x;
+}
+.cassino-sala[data-parede="bege"]::before {
+  background: #b5aa91 url(cassino-local/parede-bege.png) 0 0 / calc(var(--k) * 64px) calc(var(--k) * 16px) repeat-x;
 }
 .cassino-pecas { position: absolute; inset: 0; }
 .cassino-porta {
@@ -118,6 +128,9 @@
   position: absolute; left: calc(var(--x) * var(--c)); top: calc(var(--y) * var(--c));
   width: calc(var(--pw) * var(--k) * 1px); height: calc(var(--ph) * var(--k) * 1px);
   filter: drop-shadow(0 calc(var(--k) * 2px) calc(var(--k) * 1px) rgb(0 0 0 / 35%));
+}
+.cassino-obj.obj-luz {
+  filter: drop-shadow(0 0 calc(var(--k) * 5px) rgb(255 70 175 / 60%)) drop-shadow(0 calc(var(--k) * 2px) calc(var(--k) * 1px) rgb(0 0 0 / 35%));
 }
 .cassino-obj > img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .cassino-obj.fechado > img { filter: grayscale(.8) brightness(.6); }

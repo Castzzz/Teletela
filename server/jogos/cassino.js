@@ -264,6 +264,17 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (r.ok) salvar();
           break;
         }
+        case 'decoracao': {
+          const cat = p.categoria;
+          const mapa = cat === 'chao' ? R.CHAOS : cat === 'parede' ? R.PAREDES : cat === 'peca' ? R.DECOR_PECAS : null;
+          if (!mapa || !de(mapa, p.id)) return cb({ erro: 'Escolha a decoração.' });
+          r = rodar(e => R.acoes.decoracao(e, cat, p.id));
+          break;
+        }
+        case 'removerDecoracao':
+          if (!de(R.DECOR_PECAS, p.id)) return cb({ erro: 'Escolha a decoração.' });
+          r = rodar(e => R.acoes.removerDecoracao(e, p.id), { renda: false });
+          break;
         case 'alavanca': r = rodar(e => R.acoes.clicar(e, t)); break;
         // ---- Fazenda 5.2: bichos, fábricas, balcão, barraquinha e gorjetas ----
         case 'comprarBicho':

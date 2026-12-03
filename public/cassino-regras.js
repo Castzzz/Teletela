@@ -121,7 +121,8 @@ const BRASILIA = -3 * HORA;
 export function diaDe(ms) { return Math.floor((ms + BRASILIA) / DIA); }
 
 // legado: o que foi comprado na lojinha das estrelas; culturas só passam com o Banco de sementes.
-export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, culturas = { milho: true }) {
+// decoracao: cosmético do salão; por padrão zera na temporada (passar e.decoracao em fimTemporada se virar legado).
+export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, culturas = { milho: true }, decoracao = null) {
   return garantirEncomendas(garantirFazenda(garantirLayout(aplicarLegado({
     versao: 1, salao2: true, salao3: true, fazenda2: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, visto: agora, inauguracao: novaInauguracao(agora),
     fichas: FICHAS_TEMPORADA, cofre: 0, ganhoTemporada: 0,
@@ -131,6 +132,7 @@ export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, cult
     canteiros: [null, null, null], // { cultura, plantado }
     estoque: {},                    // porções por cultura (fração conta)
     funcionarios: {},
+    decoracao: decoracao ? structuredClone(decoracao) : novaDecoracao(),
     dia: diaDe(agora), cliquesHoje: 0, visitasHoje: 0, ajudasHoje: {},
     cliquesRecentes: [],
     encomendas: [], encomendasN: 0,
@@ -145,14 +147,56 @@ export const nivel = (e, id) => MELHORIAS[id].valores[e.niveis[id]];
 // ocupa um retângulo; ninguém anda por cima delas e duas não se sobrepõem.
 export const CELULA = 8;
 export const PECAS = {
-  caca:   { nome: 'Caça-níquel', w: 2,  h: 6,  px: [16, 48] },
-  roleta: { nome: 'Roleta',      w: 15, h: 7,  px: [118, 54] },
-  vinte:  { nome: 'Mesa de 21',  w: 12, h: 7,  px: [96, 50] },
-  poker:  { nome: 'Mesa de poker', w: 14, h: 11, px: [110, 83] },
-  bar:    { nome: 'Bar',         w: 18, h: 6,  px: [144, 44] },
-  vaso:   { nome: 'Planta',      w: 5,  h: 8,  px: [36, 62] },
-  dados:  { nome: 'Dado',        w: 2,  h: 3,  px: [14, 24] },
+  caca:      { nome: 'Caça-níquel',     w: 2,  h: 6,  px: [16, 48] },
+  roleta:    { nome: 'Roleta',          w: 15, h: 7,  px: [118, 54] },
+  vinte:     { nome: 'Mesa de 21',      w: 12, h: 7,  px: [96, 50] },
+  poker:     { nome: 'Mesa de poker',   w: 14, h: 11, px: [110, 83] },
+  bar:       { nome: 'Bar',             w: 18, h: 6,  px: [144, 44] },
+  vaso:      { nome: 'Planta',          w: 5,  h: 8,  px: [36, 62] },
+  dados:     { nome: 'Dado',            w: 2,  h: 3,  px: [14, 24] },
+  banquinho: { nome: 'Banquinho',       w: 2,  h: 3,  px: [16, 20] },
+  cadeira:   { nome: 'Cadeira',         w: 2,  h: 4,  px: [13, 27] },
+  grade:     { nome: 'Grade de naipes', w: 8,  h: 2,  px: [64, 16] },
+  luz:       { nome: 'Luminária',       w: 2,  h: 3,  px: [14, 24] },
 };
+// ---- Decoração do salão (cosmético; zera junto na temporada) ----
+// Mantido isolado em e.decoracao: pra virar legado no futuro, basta passar e.decoracao em fimTemporada().
+export const CHAOS = {
+  vermelho: { nome: 'Tapete vermelho', custo: 0 },
+  azul:     { nome: 'Tapete azul',     custo: 250 },
+};
+export const PAREDES = {
+  preta:    { nome: 'Parede preta',    custo: 0 },
+  vermelha: { nome: 'Parede vermelha', custo: 200 },
+  bege:     { nome: 'Parede bege',     custo: 200 },
+};
+export const DECOR_PECAS = {
+  banquinho: { nome: 'Banquinho',       custo: 80,  max: 6 },
+  cadeira:   { nome: 'Cadeira',         custo: 100, max: 6 },
+  grade:     { nome: 'Grade de naipes', custo: 150, max: 4 },
+  luz:       { nome: 'Luminária',       custo: 120, max: 6 },
+};
+export function novaDecoracao() {
+  return {
+    chao: 'vermelho',
+    parede: 'preta',
+    chaos: { vermelho: true },
+    paredes: { preta: true },
+    pecas: { banquinho: 0, cadeira: 0, grade: 0, luz: 0 },
+  };
+}
+export function garantirDecoracao(e) {
+  if (!e.decoracao || typeof e.decoracao !== 'object') e.decoracao = novaDecoracao();
+  const d = e.decoracao;
+  if (!Object.hasOwn(CHAOS, d.chao)) d.chao = 'vermelho';
+  if (!Object.hasOwn(PAREDES, d.parede)) d.parede = 'preta';
+  d.chaos = { vermelho: true, ...(d.chaos || {}), [d.chao]: true };
+  d.paredes = { preta: true, ...(d.paredes || {}), [d.parede]: true };
+  d.pecas = d.pecas && typeof d.pecas === 'object' ? d.pecas : {};
+  for (const [id, p] of Object.entries(DECOR_PECAS)) d.pecas[id] = Math.max(0, Math.min(p.max, Math.floor(d.pecas[id] || 0)));
+  return e;
+}
+export const valorRemoverDecoracao = id => Math.round(DECOR_PECAS[id].custo * DEVOLVE);
 // A sala cresce com "Ampliar o salão" (só pra baixo e pra direita, então nada sai dela).
 const SALAS = [[56, 34], [64, 38], [72, 42], [84, 48], [88, 50], [96, 56]];
 export const PAREDE = 2; // linhas de parede no topo
@@ -160,7 +204,11 @@ export function sala(e) {
   const [w, h] = SALAS[Math.min(e.niveis.salao, SALAS.length - 1)];
   return { w, h, porta: { x: Math.floor(w / 2) - 4, y: h - 4, w: 8, h: 4 } };
 }
-const quantasPecas = e => ({ ...e.maquinas, bar: 1, vaso: 2, dados: 2 });
+const quantasPecas = e => {
+  const q = { ...e.maquinas, bar: 1, vaso: 2, dados: 2 };
+  for (const id of Object.keys(DECOR_PECAS)) q[id] = e.decoracao?.pecas?.[id] || 0;
+  return q;
+};
 const cruza = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 export function retangulos(e, exceto) {
   const lista = [];
@@ -225,6 +273,7 @@ const PELO_TAMANHO = Object.keys(PECAS).sort((a, b) => PECAS[b].w * PECAS[b].h -
 // Se não couber do jeito que a pessoa arrumou (salão pequeno com muita mesa grande),
 // reorganiza a sala inteira, maiores primeiro.
 export function garantirLayout(e) {
+  garantirDecoracao(e);
   if (!e.layout) e.layout = layoutInicial(e);
   // 5.2: caça-níquel ficou mais estreito (2×6) e cola lado a lado, e os dados rosas viraram
   // 2 peças (uma de cada lado da porta). Em saves antigos, reencaixa os dois sem mexer no resto.
@@ -543,6 +592,48 @@ export const acoes = {
     if (!cabe(e, tipo, x, y, { tipo, i })) return { ok: false, erro: 'Não cabe aí.' };
     lista[i] = [x, y];
     return { ok: true };
+  },
+  // Decoração cosmética do salão (chão, parede ou peça solta na grade).
+  decoracao(e, categoria, id) {
+    garantirDecoracao(e);
+    const d = e.decoracao;
+    if (categoria === 'chao' || categoria === 'parede') {
+      const mapa = categoria === 'chao' ? CHAOS : PAREDES;
+      const tem = categoria === 'chao' ? d.chaos : d.paredes;
+      const item = Object.hasOwn(mapa, id) ? mapa[id] : null;
+      if (!item) return { ok: false, erro: 'Decoração desconhecida.' };
+      if (!tem[id]) {
+        if (e.fichas < item.custo) return { ok: false, erro: 'Coins insuficientes.' };
+        e.fichas -= item.custo;
+        tem[id] = true;
+      }
+      d[categoria] = id;
+      return { ok: true, comprou: item.custo > 0 };
+    }
+    if (categoria === 'peca') {
+      const item = Object.hasOwn(DECOR_PECAS, id) ? DECOR_PECAS[id] : null;
+      if (!item) return { ok: false, erro: 'Decoração desconhecida.' };
+      if (d.pecas[id] >= item.max) return { ok: false, erro: 'Já tem o máximo.' };
+      garantirLayout(e);
+      if (!lugarLivre(e, id)) return { ok: false, erro: 'Sem espaço no salão. Amplie o salão.' };
+      if (e.fichas < item.custo) return { ok: false, erro: 'Coins insuficientes.' };
+      e.fichas -= item.custo;
+      d.pecas[id]++;
+      garantirLayout(e);
+      return { ok: true, comprou: true };
+    }
+    return { ok: false, erro: 'Decoração desconhecida.' };
+  },
+  // Remove uma peça decorativa do salão e devolve parte dos coins (não conta como renda).
+  removerDecoracao(e, id) {
+    garantirDecoracao(e);
+    if (!Object.hasOwn(DECOR_PECAS, id)) return { ok: false, erro: 'Decoração desconhecida.' };
+    if (!(e.decoracao.pecas[id] > 0)) return { ok: false, erro: 'Você não tem essa decoração.' };
+    const valor = valorRemoverDecoracao(id);
+    e.decoracao.pecas[id]--;
+    e.fichas += valor;
+    garantirLayout(e);
+    return { ok: true, valor };
   },
   // Alavanca: vale 30 s de produção (mínimo 1), até CLIQUES_DIA por dia.
   clicar(e, agora) {

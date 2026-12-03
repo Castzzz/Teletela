@@ -697,3 +697,69 @@ test('dados rosas: 2 peças separadas nos lados da porta e ambas móveis pelo jo
   assert.ok(!r2.erro);
   assert.deepEqual(r2.estado.layout.dados, [[10, 12], [14, 12]]);
 });
+
+test('personalização do salão: chão, parede, peças soltas móveis, remoção e reset na temporada', () => {
+  const { conectar } = montar({ teste: true });
+  const a = conectar('Ana');
+  let r = a.pedir('ver');
+  assert.equal(r.estado.decoracao.chao, 'vermelho');
+  assert.equal(r.estado.decoracao.parede, 'preta');
+  const faltaAntes = R.faltamProMaximo(r.estado);
+  const saldo0 = a.saldo;
+
+  // troca chão pra azul (cobra) e volta pro vermelho e pro azul (grátis depois de comprado)
+  r = a.pedir('decoracao', { categoria: 'chao', id: 'azul' });
+  assert.ok(!r.erro);
+  assert.equal(r.estado.decoracao.chao, 'azul');
+  assert.equal(a.saldo, saldo0 - R.CHAOS.azul.custo);
+  r = a.pedir('decoracao', { categoria: 'chao', id: 'vermelho' });
+  assert.equal(r.estado.decoracao.chao, 'vermelho');
+  assert.equal(a.saldo, saldo0 - R.CHAOS.azul.custo);
+  r = a.pedir('decoracao', { categoria: 'chao', id: 'azul' });
+  assert.equal(r.estado.decoracao.chao, 'azul');
+  assert.equal(a.saldo, saldo0 - R.CHAOS.azul.custo);
+
+  // troca parede pra bege e vermelha
+  r = a.pedir('decoracao', { categoria: 'parede', id: 'bege' });
+  assert.equal(r.estado.decoracao.parede, 'bege');
+  r = a.pedir('decoracao', { categoria: 'parede', id: 'vermelha' });
+  assert.equal(r.estado.decoracao.parede, 'vermelha');
+
+  // compra uma de cada peça solta: entra na grade sem gastar vaga de máquina nem mexer no máximo
+  for (const id of ['banquinho', 'cadeira', 'grade', 'luz']) {
+    r = a.pedir('decoracao', { categoria: 'peca', id });
+    assert.ok(!r.erro, id);
+    assert.equal(r.estado.decoracao.pecas[id], 1);
+    assert.equal(r.estado.layout[id].length, 1);
+  }
+  assert.equal(R.usados(r.estado), 0, 'peças decorativas não ocupam vaga de máquina');
+  assert.equal(R.faltamProMaximo(r.estado), faltaAntes, 'decoração é só cosmético');
+
+  // mover peça decorativa funciona na grade
+  const rMov = a.pedir('mover', { tipo: 'luz', i: 0, x: 20, y: 15 });
+  assert.ok(!rMov.erro);
+  assert.deepEqual(rMov.estado.layout.luz[0], [20, 15]);
+
+  // remover devolve parte dos coins sem contar como ganho da temporada
+  const antesRem = a.saldo;
+  const rRem = a.pedir('removerDecoracao', { id: 'grade' });
+  assert.ok(!rRem.erro);
+  assert.equal(rRem.resultado.valor, R.valorRemoverDecoracao('grade'));
+  assert.equal(a.saldo, antesRem + R.valorRemoverDecoracao('grade'));
+  assert.equal(rRem.estado.decoracao.pecas.grade, 0);
+  assert.equal(rRem.estado.layout.grade.length, 0);
+  assert.equal(rRem.estado.ganhoTemporada, 0);
+
+  // entradas inválidas são recusadas
+  assert.ok(a.pedir('decoracao', { categoria: 'chao', id: 'constructor' }).erro);
+  assert.ok(a.pedir('decoracao', { categoria: 'outra', id: 'azul' }).erro);
+  assert.ok(a.pedir('removerDecoracao', { id: 'grade' }).erro);
+  assert.ok(a.pedir('removerDecoracao', { id: 'constructor' }).erro);
+
+  // zera junto na temporada
+  const fim = a.pedir('encerrarTemporada');
+  assert.equal(fim.estado.decoracao.chao, 'vermelho');
+  assert.equal(fim.estado.decoracao.parede, 'preta');
+  assert.deepEqual(fim.estado.decoracao.pecas, { banquinho: 0, cadeira: 0, grade: 0, luz: 0 });
+  assert.equal(fim.estado.layout.luz.length, 0);
+});
