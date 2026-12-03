@@ -222,6 +222,7 @@
 }
 .faz-img.faz-celeiro-fixo { z-index: 132; }
 .faz-img.faz-frente { pointer-events: none; }
+.faz-img.faz-placa { pointer-events: none; z-index: 1; }
 
 /* Construções colocáveis na grade da fazenda (mesmo esquema do salão) */
 .faz-obj {

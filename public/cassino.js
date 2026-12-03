@@ -654,13 +654,14 @@ export function configurarCassino({ socket, appState, showToast }) {
   const tileG = (col, lin, x, y) => tile(GA, col, lin, x, y).replace('style="', 'style="--sw:128;--sh:128;');
   const FRENTE = 114; // linha onde o fazendeiro anda e capina, de frente pros canteiros
 
+  // retângulo por onde os bichos andam: dentro da cerca, longe das estacas e da porteira
   function areaCercado(x, tipo) {
     const pos = x.fazendaLayout?.[tipo]?.[0];
     if (!pos) return null;
-    const [cx, cy] = pos;
+    const [cx, cy] = pos, [pw, ph] = R.PECAS_FAZENDA[tipo].px;
     return tipo === 'galinheiro'
-      ? [cx * C + 8, cy * C + 8, cx * C + 88, cy * C + 20]
-      : [cx * C + 10, cy * C + 8, cx * C + 74, cy * C + 18];
+      ? [cx * C + 8, cy * C + 10, cx * C + pw - 24, cy * C + ph - 26]
+      : [cx * C + 10, cy * C + 10, cx * C + pw - 36, cy * C + ph - 30];
   }
 
   function medirFazenda() {
@@ -702,23 +703,27 @@ export function configurarCassino({ socket, appState, showToast }) {
     const ehCercado = tipo === 'galinheiro' || tipo === 'curral';
     const z = ehCercado ? py * C : (py + p.h) * C;
     let dentro = '';
+    const [pw, ph] = p.px;
     if (tipo === 'galinheiro') {
-      dentro = `<img class="faz-sprite" src="${VA}cerca-fundo.png" alt="">`
-        + tileG(2, 4, 86, 10) + tileG(3, 3, 42, 16) + tileG(4, 3, 62, 16)
-        + imgFaz('feno-pequeno', 10, 10, 16, 16)
-        + imgFaz('placa-galinha', 94, 30, 14, 13)
-        + `<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente.png" alt="">`;
+      dentro = `<img class="faz-sprite" src="${VA}cerca-fundo-galinheiro.png" alt="">`
+        + tileG(2, 4, pw - 26, 12) + tileG(3, 3, 46, 20) + tileG(4, 3, 68, 20)
+        + imgFaz('feno-pequeno', 10, 12, 16, 16)
+        + imgFaz('placa-galinha', pw - 18, ph - 17, 14, 13)
+        + `<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente-galinheiro.png" alt="">`;
     } else if (tipo === 'curral') {
-      dentro = `<img class="faz-sprite" src="${VA}cerca-fundo.png" alt="">`
-        + imgFaz('cocho-agua', 60, 12, 44, 14)
-        + imgFaz('cocho-feno', 10, 12, 44, 16)
-        + imgFaz('placa-vaca', 94, 30, 14, 13)
-        + `<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente.png" alt="">`;
+      dentro = `<img class="faz-sprite" src="${VA}cerca-fundo-curral.png" alt="">`
+        + imgFaz('cocho-agua', pw - 54, 14, 44, 14)
+        + imgFaz('cocho-feno', 10, 14, 44, 16)
+        + imgFaz('placa-vaca', pw - 18, ph - 17, 14, 13)
+        + `<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente-curral.png" alt="">`;
     } else {
       dentro = `<img class="faz-sprite" src="${VA}${tipo}.png" alt="">`;
+      // placa na frente dizendo o que a fábrica faz (pão na padaria, leite no laticínio)
+      const placa = { padaria: 'placa-pao', laticinio: 'placa-leite' }[tipo];
+      if (placa) dentro += imgFaz(placa, p.w * C - 22, p.h * C - 20, 24, 22, 'faz-placa');
     }
     const frente = ehCercado
-      ? `<img class="faz-cerca-frente" src="${VA}cerca-frente.png" alt="" style="--x:${px};--y:${py};--pw:${p.px[0]};--ph:${p.px[1]};z-index:${(py + p.h) * C}">`
+      ? `<img class="faz-cerca-frente" src="${VA}cerca-frente-${tipo}.png" alt="" style="--x:${px};--y:${py};--pw:${p.px[0]};--ph:${p.px[1]};z-index:${(py + p.h) * C}">`
       : '';
     return `<div class="faz-obj obj-${tipo}${ehCercado ? ' faz-cercado-obj' : ''}" data-faz-tipo="${tipo}" data-faz-i="${i}" role="button" tabindex="0" aria-label="${p.nome}"`
       + ` style="--x:${px};--y:${py};--w:${p.w};--h:${p.h};--pw:${p.px[0]};--ph:${p.px[1]};z-index:${z}">${dentro}</div>${frente}`;
@@ -1196,11 +1201,11 @@ export function configurarCassino({ socket, appState, showToast }) {
     const galinhas = Math.min(6, x.bichos?.galinha.length || 0), vacas = Math.min(4, x.bichos?.vaca.length || 0);
     const ag = areaCercado(x, 'galinheiro'), ac = areaCercado(x, 'curral');
     if (ag && galinhas) {
-      for (let i = 0; i < galinhas; i++) novo('galinha', ag[0] + (i % 4) * 18 + 4, ag[1] + Math.floor(i / 4) * 10, 0, ['galinha', i]);
+      for (let i = 0; i < galinhas; i++) novo('galinha', ag[0] + (i % 4) * 22 + 4, ag[1] + Math.floor(i / 4) * 10, 0, ['galinha', i]);
       novo('pintinho', ag[2] - 8, ag[3] - 2);
     }
     if (ac && vacas) {
-      for (let i = 0; i < vacas; i++) novo(i % 2 ? 'vaca-marrom' : 'vaca', ac[0] + i * 16, ac[1] + (i % 2) * 8, 0, ['vaca', i]);
+      for (let i = 0; i < vacas; i++) novo(i % 2 ? 'vaca-marrom' : 'vaca', ac[0] + i * (ac[2] - ac[0]) / Math.max(1, vacas - 1 || 1), ac[1] + (i % 2) * (ac[3] - ac[1]), 0, ['vaca', i]);
     }
   }
   function animacao(b, nome, t) {

@@ -138,6 +138,7 @@ app.whenReady().then(async () => {
   // Na visita, a aba Fazenda mostra as construções do amigo sem permitir editar.
   await click(a, '[data-cena-aba="roca"]');
   await until(a, 'document.querySelectorAll(".faz-obj").length === 5 && document.querySelector(".cassino-editar-faz").hidden');
+  await wait(1500); await print(a, '5-visita-gg-fazenda');
   await click(a, '.cassino-voltar');
   await until(a, 'document.querySelector(".cassino-visitando").hidden');
 

@@ -851,9 +851,9 @@ test('fazenda em grade: comprar construções, validar posição/coins, mover e 
   assert.equal(a.pedir('mover', { mapa: 'fazenda', tipo: 'padaria', i: 0, x: 33, y: 5 }).erro, 'Não cabe aí.');
   assert.ok(a.pedir('mover', { mapa: 'fazenda', tipo: 'caca', i: 0, x: 5, y: 28 }).erro, 'peça do salão não move na fazenda');
   assert.ok(a.pedir('mover', { mapa: 'fazenda', tipo: 'padaria', i: 99, x: 5, y: 28 }).erro);
-  const rMov = a.pedir('mover', { mapa: 'fazenda', tipo: 'padaria', i: 0, x: 5, y: 27 });
+  const rMov = a.pedir('mover', { mapa: 'fazenda', tipo: 'padaria', i: 0, x: 26, y: 26 });
   assert.ok(!rMov.erro);
-  assert.deepEqual(rMov.estado.fazendaLayout.padaria[0], [5, 27]);
+  assert.deepEqual(rMov.estado.fazendaLayout.padaria[0], [26, 26]);
 
   // comprar mais galinhas não cria outro galinheiro e mantém a posição escolhida
   const posGalAntes = [...rMov.estado.fazendaLayout.galinheiro[0]];
