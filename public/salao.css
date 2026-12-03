@@ -1,56 +1,430 @@
-/* Salão das Atividades (salao.js): a entrada, um cartão por jogo. A arte de cada um
-   é um pedacinho de feltro com as cartas e fichas em pixel art, em 2× (inteiro, pra
-   não borrar). O resto usa os tokens do app, então funciona nos 3 temas. */
+/* Salão das Atividades (salao.js): entrada em clima de cassino entre amigos.
+   As artes de cada jogo (feltro, cartas, fichas, roda, céu, campo, fazenda) mantêm
+   suas cores próprias; todo o resto usa apenas tokens CSS para funcionar nos 3 temas. */
 .titulo-21 { display: flex; align-items: center; gap: .4rem .8rem; flex-wrap: wrap; min-width: 0; }
 #voltar-salao { display: inline-flex; align-items: center; gap: .3rem; min-height: 36px; padding-left: .55rem; }
 #voltar-salao[hidden] { display: none; }
 #voltar-salao .icon-svg { width: 18px; height: 18px; }
 
-/* O salão centraliza o grupo na tela: em monitor grande os cartões crescem e a arte
-   sobe pra 3×, em vez de três cartões pequenos num canto. */
 /* O salão mede a si mesmo: em tela cheia o palco sai do fluxo e as consultas pelo
    palco da call deixariam de valer. */
-.salao { container: salao / inline-size; display: flex; flex-direction: column; flex: 1 0 auto; padding-block: clamp(.4rem, 1.4cqw, 1.2rem); }
+#salao-jogos {
+  --salao-ouro: var(--accent-yellow);
+  --salao-verde: var(--accent-green);
+  --salao-sombra: color-mix(in srgb, var(--bg-floating) 58%, transparent);
+  --salao-selo-fundo: color-mix(in srgb, var(--bg-floating) 88%, transparent);
+  --salao-selo-texto: var(--text-header);
+}
+:root[data-theme="claro"] #salao-jogos {
+  --salao-ouro: color-mix(in srgb, var(--accent-yellow) 58%, var(--text-header));
+  --salao-verde: color-mix(in srgb, var(--accent-green) 80%, var(--text-header));
+  --salao-sombra: color-mix(in srgb, var(--text-header) 14%, transparent);
+  --salao-selo-fundo: color-mix(in srgb, var(--bg-floating) 94%, transparent);
+}
+
+.salao {
+  container: salao / inline-size;
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  padding-block: clamp(.25rem, 1cqw, .8rem);
+}
 .salao[hidden] { display: none; }
-.salao-miolo {
-  width: min(100%, 78rem); margin: auto; box-sizing: border-box;
-  display: flex; flex-direction: column; gap: clamp(1rem, 2cqw, 1.8rem);
-  padding-bottom: clamp(0rem, 4vh, 3.5rem); /* centro ótico: um pouco acima do meio */
-}
-.salao-chamada { display: grid; justify-items: center; gap: .35rem; text-align: center; }
-.salao-letreiro {
-  color: var(--ouro); font: 750 clamp(.8rem, 1cqw, 1rem)/1 var(--fonte-titulo, inherit);
-  letter-spacing: .28em; text-transform: uppercase;
-}
-.salao-chamada p { margin: 0; color: var(--text-muted); font-size: clamp(.9rem, 1.1cqw, 1.05rem); }
-.salao-cartoes {
-  display: grid; gap: clamp(.8rem, 1.6cqw, 1.6rem);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  margin: 0; padding: 0; list-style: none;
-}
-.salao-cartao {
-  display: flex; flex-direction: column; align-items: stretch; gap: .35rem;
-  width: 100%; height: 100%; padding: .6rem .6rem 1rem;
+
+#salao-jogos .salao-miolo {
+  width: min(100%, 84rem);
+  margin: auto;
   box-sizing: border-box;
-  border: 1px solid var(--border-subtle); border-radius: 16px;
-  background: var(--bg-secondary); color: var(--text-normal);
-  font: inherit; text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(.85rem, 1.6cqw, 1.35rem);
+  padding-bottom: 0;
+}
+
+/* ---------- Faixa de entrada do salão ---------- */
+.salao-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1.2rem;
+  flex-wrap: wrap;
+  padding: .75rem 1.05rem;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background:
+    radial-gradient(ellipse 46% 120% at 0% 50%, color-mix(in srgb, var(--salao-ouro) 11%, transparent), transparent 72%),
+    var(--bg-secondary);
+}
+.salao-marca {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  min-width: 0;
+}
+.salao-emblema {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--salao-ouro) 35%, var(--border-medium));
+  background: color-mix(in srgb, var(--salao-ouro) 14%, var(--bg-tertiary));
+  color: var(--salao-ouro);
+}
+.salao-emblema .icon-svg { width: 20px; height: 20px; }
+
+.salao-chamada {
+  display: grid;
+  justify-items: start;
+  gap: .15rem;
+  text-align: left;
+  min-width: 0;
+}
+.salao-letreiro {
+  color: var(--text-header);
+  font: 800 clamp(1.05rem, 1.35cqw, 1.3rem)/1.15 var(--fonte-titulo, inherit);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.salao-chamada p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: clamp(.82rem, .95cqw, .92rem);
+  line-height: 1.3;
+}
+
+/* Resumo ao vivo no canto direito da fachada */
+.salao-resumo {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .42rem .8rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  font-size: .84rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.salao-resumo-ponto {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  opacity: .55;
+}
+.salao-resumo[data-estado="vivo"] {
+  border-color: color-mix(in srgb, var(--salao-verde) 45%, var(--border-subtle));
+  background: color-mix(in srgb, var(--salao-verde) 13%, var(--bg-tertiary));
+  color: var(--text-header);
+}
+.salao-resumo[data-estado="vivo"] .salao-resumo-ponto {
+  background: var(--salao-verde);
+  opacity: 1;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--salao-verde) 24%, transparent);
+}
+.salao-resumo[data-estado="chamando"] {
+  border-color: color-mix(in srgb, var(--salao-ouro) 60%, var(--border-subtle));
+  background: color-mix(in srgb, var(--salao-ouro) 16%, var(--bg-tertiary));
+  color: var(--text-header);
+}
+.salao-resumo[data-estado="chamando"] .salao-resumo-ponto {
+  background: var(--salao-ouro);
+  opacity: 1;
+  animation: salao-pulso-ouro 1.4s ease-in-out infinite;
+}
+
+/* ---------- Grupos (Mesas da call / Cassino e apostas) ---------- */
+.salao-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+}
+.salao-grupo-topo {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding-inline: .15rem;
+}
+.salao-grupo-topo h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  margin: 0;
+  color: var(--text-header);
+  font: 750 clamp(.92rem, 1.05cqw, 1.05rem)/1.2 var(--fonte-titulo, inherit);
+  letter-spacing: -.01em;
+  white-space: nowrap;
+}
+.salao-grupo-topo h3 .icon-svg {
+  width: 16px;
+  height: 16px;
+  color: var(--salao-ouro);
+  flex: none;
+}
+.salao-grupo-topo::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
+  order: 1;
+}
+.salao-grupo-meta {
+  order: 2;
+  color: var(--text-muted);
+  font-size: .8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.salao-grupo-meta[data-vivo="1"] {
+  color: var(--salao-verde);
+}
+
+/* ---------- Fileiras de cartões ---------- */
+/* Especificidade com #salao-jogos para vencer as regras antigas de grade em roleta.css.
+   Usar flex centralizado com largura fixa por coluna garante cartões sempre do mesmo
+   tamanho e a fileira de baixo centralizada com 2 ou 3 itens (com ou sem Colheita). */
+#salao-jogos .salao-cartoes {
+  --colunas: 4;
+  --gap: clamp(.7rem, 1.3cqw, 1.2rem);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#salao-jogos .salao-cartoes > li {
+  flex: 0 0 calc((100% - (var(--colunas) - 1) * var(--gap)) / var(--colunas));
+  min-width: 0;
+  display: flex;
+}
+
+/* ---------- Cartão de jogo ---------- */
+.salao-cartao {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  height: 100%;
+  padding: .5rem .5rem .75rem;
+  box-sizing: border-box;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background: var(--bg-secondary);
+  color: var(--text-normal);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
   container: cartao / inline-size;
-  transition: transform .18s cubic-bezier(.16, 1, .3, 1), border-color .18s, box-shadow .18s;
+  transition: transform .18s cubic-bezier(.16, 1, .3, 1), border-color .18s, background-color .18s, box-shadow .18s;
 }
-.salao-cartao:hover { transform: translateY(-3px); border-color: var(--border-medium); box-shadow: 0 12px 24px -14px rgb(0 0 0 / 55%); }
-.salao-cartao:active { transform: translateY(0) scale(.985); }
-.salao-cartao:focus-visible { outline: 2px solid var(--text-link); outline-offset: 3px; }
-/* Mesa por canal, aberta fora da call: fica visível, mas apagada e sem reagir. */
-.salao-cartao[aria-disabled="true"] { opacity: .5; cursor: default; transform: none; box-shadow: none; }
-.salao-cartao strong { margin: .35rem .4rem 0; color: var(--text-header); font: 750 1.25rem/1.2 var(--fonte-titulo, inherit); }
-.salao-descricao { margin: 0 .4rem; color: var(--text-muted); font-size: .9rem; line-height: 1.4; }
+.salao-cartao:hover:not([aria-disabled="true"]) {
+  transform: translateY(-3px);
+  border-color: var(--border-medium);
+  background: var(--bg-card);
+  box-shadow: 0 14px 26px -16px var(--salao-sombra);
+}
+.salao-cartao:active:not([aria-disabled="true"]) { transform: translateY(0) scale(.985); }
+.salao-cartao:focus-visible {
+  outline: 2px solid var(--text-link);
+  outline-offset: 3px;
+  border-color: var(--text-link);
+}
 
-/* A arte: feltro com moldura de madeira, como a mesa. */
+/* Destaque quando tem gente jogando agora */
+.salao-cartao[data-vivo="1"]:not([aria-disabled="true"]) {
+  border-color: color-mix(in srgb, var(--salao-verde) 62%, var(--border-medium));
+  background: color-mix(in srgb, var(--salao-verde) 7%, var(--bg-secondary));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--salao-verde) 22%, transparent);
+}
+.salao-cartao[data-vivo="1"]:not([aria-disabled="true"]):hover {
+  border-color: var(--salao-verde);
+  background: color-mix(in srgb, var(--salao-verde) 11%, var(--bg-card));
+  box-shadow: 0 14px 28px -16px color-mix(in srgb, var(--salao-verde) 45%, var(--salao-sombra));
+}
+
+/* Destaque dourado quando é a sua vez ou o cofre encheu */
+.salao-cartao.chamando:not([aria-disabled="true"]) {
+  border-color: var(--salao-ouro);
+  background: color-mix(in srgb, var(--salao-ouro) 10%, var(--bg-secondary));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--salao-ouro) 38%, transparent);
+}
+.salao-cartao.chamando:not([aria-disabled="true"]):hover {
+  background: color-mix(in srgb, var(--salao-ouro) 14%, var(--bg-card));
+}
+
+/* Mesa por canal, aberta fora da call: visível, mas apagada e sem reagir. */
+.salao-cartao[aria-disabled="true"] {
+  opacity: .52;
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+  background: var(--bg-secondary);
+  border-color: var(--border-subtle);
+}
+.salao-cartao[aria-disabled="true"] .salao-seta { opacity: 0; }
+
+/* ---------- Capa (arte + selo ao vivo) ---------- */
+.salao-capa {
+  position: relative;
+  display: block;
+  border-radius: 11px;
+  overflow: hidden;
+}
+
+/* Selo flutuante no canto da arte: só aparece quando o jogo está ativo */
+.salao-selo {
+  display: none;
+  position: absolute;
+  top: .5rem;
+  right: .5rem;
+  z-index: 3;
+  align-items: center;
+  gap: .35rem;
+  padding: .2rem .55rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, var(--salao-verde) 55%, var(--border-medium));
+  background: var(--salao-selo-fundo);
+  color: var(--salao-selo-texto);
+  font-size: .72rem;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: .01em;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 4px 10px -4px var(--salao-sombra);
+}
+.salao-selo::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--salao-verde);
+}
+.salao-cartao[data-vivo="1"]:not([aria-disabled="true"]) .salao-selo,
+.salao-cartao.chamando:not([aria-disabled="true"]) .salao-selo {
+  display: inline-flex;
+}
+.salao-cartao.chamando:not([aria-disabled="true"]) .salao-selo {
+  border-color: var(--salao-ouro);
+}
+.salao-cartao.chamando:not([aria-disabled="true"]) .salao-selo::before {
+  background: var(--salao-ouro);
+}
+/* Seu cassino atualiza data-vivo e .chamando em cassino.js sem texto no selo */
+.salao-cartao[data-jogo="cassino"][data-vivo="1"] .salao-selo:empty::after { content: 'Rendendo'; }
+.salao-cartao[data-jogo="cassino"].chamando .salao-selo:empty::after { content: 'Cofre cheio'; }
+
+/* ---------- Corpo do cartão ---------- */
+.salao-corpo {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: .3rem;
+  padding: .6rem .35rem 0;
+  min-width: 0;
+}
+.salao-cabeca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+}
+.salao-cartao strong {
+  margin: 0;
+  color: var(--text-header);
+  font: 750 1.15rem/1.2 var(--fonte-titulo, inherit);
+  letter-spacing: -.015em;
+}
+.salao-seta {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  opacity: .55;
+  transition: transform .18s cubic-bezier(.16, 1, .3, 1), opacity .18s, color .18s;
+}
+.salao-cartao:hover:not([aria-disabled="true"]) .salao-seta {
+  transform: translateX(3px);
+  opacity: 1;
+  color: var(--text-header);
+}
+.salao-descricao {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: .86rem;
+  line-height: 1.38;
+}
+
+/* ---------- Status no pé do cartão ---------- */
+.salao-status {
+  display: inline-flex;
+  align-items: center;
+  gap: .42rem;
+  align-self: flex-start;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-top: auto;
+  padding: .28rem .55rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  font-size: .78rem;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.salao-status::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  opacity: .5;
+}
+.salao-cartao[data-vivo="1"]:not([aria-disabled="true"]) .salao-status {
+  border-color: color-mix(in srgb, var(--salao-verde) 38%, transparent);
+  background: color-mix(in srgb, var(--salao-verde) 14%, var(--bg-tertiary));
+  color: var(--text-header);
+}
+.salao-cartao[data-vivo="1"]:not([aria-disabled="true"]) .salao-status::before {
+  background: var(--salao-verde);
+  opacity: 1;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--salao-verde) 22%, transparent);
+}
+.salao-cartao.chamando:not([aria-disabled="true"]) .salao-status {
+  border-color: color-mix(in srgb, var(--salao-ouro) 55%, transparent);
+  background: color-mix(in srgb, var(--salao-ouro) 18%, var(--bg-tertiary));
+  color: var(--text-header);
+}
+.salao-cartao.chamando:not([aria-disabled="true"]) .salao-status::before {
+  background: var(--salao-ouro);
+  opacity: 1;
+  animation: salao-pulso-ouro 1.4s ease-in-out infinite;
+}
+@keyframes salao-pulso-ouro {
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--salao-ouro) 32%, transparent); }
+}
+
+/* ---------- A arte (feltro, cartas e fichas em pixel art) ---------- */
 .salao-arte {
-  display: flex; align-items: flex-end; justify-content: center; gap: 6px;
-  height: 172px; padding-bottom: 20px; box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  height: 156px;
+  padding-bottom: 16px;
+  box-sizing: border-box;
   border-radius: 11px;
   background:
     radial-gradient(ellipse 70% 70% at 50% 40%, var(--feltro-claro), transparent 70%),
@@ -65,48 +439,71 @@
 /* As costas do poker se escondem mais uma atrás da outra, pra caber com as fichas. */
 [data-jogo="poker"] .salao-cartas img + img { margin-left: -72px; }
 [data-jogo="poker"] .salao-pilha + .salao-pilha { margin-left: -24px; }
-.salao-pilha { width: 64px; height: auto; }
-/* As fichas sobem um pouco quando o cartão é apontado. */
-.salao-cartao:hover .salao-pilha { transform: translateY(-4px); }
-.salao-pilha { transition: transform .2s steps(2, end); }
+.salao-pilha { width: 64px; height: auto; transition: transform .2s steps(2, end); }
+.salao-cartao:hover:not([aria-disabled="true"]) .salao-pilha { transform: translateY(-4px); }
 .salao-pilha + .salao-pilha { margin-left: -14px; }
 
-/* Status: ponto verde quando tem gente; dourado e respirando quando é a sua vez. */
-.salao-status {
-  display: inline-flex; align-items: center; gap: .45rem;
-  margin: .3rem .4rem 0; color: var(--text-muted); font-size: .85rem; font-weight: 650;
+.salao-nota {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: .82rem;
+  text-align: center;
 }
-.salao-status::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); opacity: .5; }
-.salao-cartao[data-vivo="1"] .salao-status { color: var(--text-normal); }
-.salao-cartao[data-vivo="1"] .salao-status::before { background: #3ba55d; opacity: 1; box-shadow: 0 0 0 3px rgb(59 165 93 / 22%); }
-.salao-cartao.chamando { border-color: var(--ouro); }
-.salao-cartao.chamando .salao-status { color: var(--text-header); }
-.salao-cartao.chamando .salao-status::before { background: var(--ouro); animation: chamando-salao 1.4s ease-in-out infinite; }
-@keyframes chamando-salao { 50% { box-shadow: 0 0 0 5px rgb(233 193 90 / 30%); } }
 
-.salao-nota { margin: 0; color: var(--text-muted); font-size: .85rem; text-align: center; }
+/* ---------- Responsividade por largura do salão ---------- */
+/* Intermediário (entre celular e desktop): 2 cartões por linha nos dois grupos */
+@container salao (min-width: 601px) and (max-width: 719px) {
+  #salao-jogos .salao-cartoes { --colunas: 2; }
+}
 
-/* Tela grande: cartões com mais respiro e letra maior. */
+/* Monitor Full HD e largo: mais respiro e letra um pouco maior */
 @container salao (min-width: 1000px) {
-  .salao-cartao { padding: .75rem .75rem 1.2rem; gap: .45rem; }
-  .salao-cartao strong { font-size: 1.5rem; margin-top: .5rem; }
-  .salao-descricao { font-size: 1rem; }
-  .salao-status { font-size: .92rem; }
+  .salao-cartao { padding: .6rem .6rem .85rem; }
+  .salao-cartao strong { font-size: 1.28rem; }
+  .salao-descricao { font-size: .9rem; }
+  .salao-status { font-size: .82rem; }
 }
 
-/* Tela cheia em 1440p ou maior: o grupo pode ficar mais largo. */
+/* Tela cheia 1440p ou maior: grupo mais largo mantendo 4 por linha sem estourar altura */
 @container salao (min-width: 1800px) {
-  .salao-miolo { width: min(100%, 104rem); }
-  .salao-cartao { padding: 1rem 1rem 1.5rem; border-radius: 20px; }
-  .salao-cartao strong { font-size: 1.85rem; }
-  .salao-descricao { font-size: 1.15rem; }
-  .salao-status { font-size: 1.02rem; }
-  .salao-letreiro { font-size: 1.15rem; }
-  .salao-chamada p { font-size: 1.2rem; }
-  .salao-nota { font-size: 1rem; }
+  #salao-jogos .salao-miolo { width: min(100%, 96rem); gap: 1.6rem; }
+  .salao-topo { padding: .95rem 1.3rem; border-radius: 18px; }
+  .salao-cartao { padding: .75rem .75rem 1.05rem; border-radius: 18px; }
+  .salao-cartao strong { font-size: 1.45rem; }
+  .salao-descricao { font-size: .98rem; }
+  .salao-status { font-size: .88rem; }
+  .salao-nota { font-size: .9rem; }
 }
 
-/* Cartão estreito (4 lado a lado em 1080p): o poker é a arte mais larga, então a
+/* Janelas mais baixas (1745×980, 1600×900, notebooks): garante as duas fileiras sem rolar */
+@media (max-height: 1000px) {
+  @container salao (min-width: 720px) {
+    #salao-jogos .salao-miolo { gap: .75rem; }
+    .salao-topo { padding: .6rem .9rem; }
+    .salao-grupo { gap: .5rem; }
+    .salao-cartao { padding: .45rem .45rem .65rem; }
+    .salao-corpo { padding-top: .5rem; gap: .24rem; }
+    .salao-arte { height: 138px; padding-bottom: 10px; }
+  }
+}
+@media (max-height: 920px) {
+  @container salao (min-width: 720px) {
+    #salao-jogos .salao-miolo { gap: .55rem; }
+    .salao-topo { padding: .5rem .85rem; }
+    .salao-chamada p { display: none; }
+    .salao-emblema { width: 2.1rem; height: 2.1rem; border-radius: 10px; }
+    .salao-grupo { gap: .4rem; }
+    .salao-cartao { padding: .4rem .4rem .55rem; }
+    .salao-corpo { padding-top: .42rem; gap: .2rem; }
+    .salao-cartao strong { font-size: 1.1rem; }
+    .salao-descricao { font-size: .82rem; line-height: 1.3; }
+    .salao-status { padding: .22rem .5rem; font-size: .76rem; }
+    .salao-arte { height: 130px; padding-bottom: 4px; }
+  }
+}
+
+/* ---------- Escala das artes pela largura do próprio cartão ---------- */
+/* Cartão estreito (4 lado a lado em 1080p/1440): o poker é a arte mais larga, então a
    segunda carta e a segunda pilha se escondem mais pra caber sem cortar. */
 @container cartao (max-width: 299px) {
   [data-jogo="poker"] .salao-cartas img + img { margin-left: -82px; }
@@ -114,7 +511,7 @@
   [data-jogo="poker"] .salao-pilha + .salao-pilha { margin-left: -42px; }
 }
 
-/* Cartão bem estreito (5 lado a lado em 1080p): cartas e fichas em 1,5× pra caber sem cortar. */
+/* Cartão bem estreito (1100×800 com 4 lado a lado): cartas e fichas em 1,5×. */
 @container cartao (max-width: 239px) {
   .salao-arte { gap: 3px; }
   .salao-cartas img { width: 72px; height: 96px; }
@@ -125,11 +522,9 @@
   [data-jogo="poker"] .salao-pilha + .salao-pilha { margin-left: -30px; }
 }
 
-/* A arte cresce pela largura do próprio cartão, não da tela: com 4 cartões lado a
-   lado em 1080p eles continuam estreitos, e a arte em 3× vazava pras bordas.
-   Os limites vêm da arte mais larga (poker: duas cartas e duas pilhas). */
+/* Cartão largo (ex.: 2 por linha em tela média ou monitor ultrawide): arte em 3× e 4× */
 @container cartao (min-width: 400px) {
-  .salao-arte { height: 252px; padding-bottom: 28px; gap: 9px; }
+  .salao-arte { height: 220px; padding-bottom: 22px; gap: 9px; }
   .salao-cartas img { width: 144px; height: 192px; }
   .salao-cartas img + img { margin-left: -75px; }
   [data-jogo="poker"] .salao-cartas img + img { margin-left: -99px; }
@@ -138,7 +533,7 @@
   .salao-pilha + .salao-pilha { margin-left: -21px; }
 }
 @container cartao (min-width: 540px) {
-  .salao-arte { height: 336px; padding-bottom: 36px; gap: 12px; }
+  .salao-arte { height: 296px; padding-bottom: 28px; gap: 12px; }
   .salao-cartas img { width: 192px; height: 256px; }
   .salao-cartas img + img { margin-left: -100px; }
   [data-jogo="poker"] .salao-cartas img + img { margin-left: -132px; }
@@ -147,32 +542,55 @@
   .salao-pilha + .salao-pilha { margin-left: -28px; }
 }
 
-/* Celular: cada cartão vira uma linha, com a arte pequena (1×, ainda inteira) ao lado. */
+/* ---------- Celular (até 600 px, ex.: 420 de largura) ---------- */
 @container salao (max-width: 600px) {
-  .salao-miolo { margin: 0; padding-bottom: 0; gap: .8rem; }
-  .salao-chamada { justify-items: start; text-align: left; }
+  #salao-jogos .salao-miolo { margin: 0; padding-bottom: .4rem; gap: .85rem; }
+  .salao-topo { padding: .7rem .8rem; gap: .6rem; border-radius: 14px; }
+  .salao-emblema { width: 2.2rem; height: 2.2rem; border-radius: 10px; }
+  .salao-resumo { width: 100%; justify-content: flex-start; font-size: .8rem; padding: .35rem .65rem; }
+  .salao-grupo { gap: .5rem; }
+  .salao-grupo-topo::after { display: none; }
+  .salao-grupo-topo { justify-content: space-between; }
   .salao-nota { text-align: left; }
-  .salao-cartoes { grid-template-columns: 1fr; gap: .6rem; }
-  /* em linha o cartão é largo, mas a arte fica em 1×: desliga a consulta pelo cartão */
+
+  #salao-jogos .salao-cartoes { flex-direction: column; gap: .55rem; }
+  #salao-jogos .salao-cartoes > li { flex: none; width: 100%; }
+
+  /* Em linha o cartão é largo, mas a arte fica em 1×: desliga a consulta pelo cartão */
   .salao-cartao {
     container-type: normal;
-    display: grid; grid-template-columns: 9rem 1fr; grid-template-rows: auto auto 1fr;
-    column-gap: .8rem; row-gap: .15rem; padding: .5rem;
+    display: grid;
+    grid-template-columns: 8.2rem minmax(0, 1fr);
+    align-items: stretch;
+    column-gap: .75rem;
+    padding: .45rem;
+    border-radius: 14px;
   }
-  .salao-arte { grid-row: 1 / 4; height: 100%; min-height: 6rem; padding-bottom: 10px; gap: 3px; }
+  .salao-capa { height: 100%; min-height: 6rem; border-radius: 10px; }
+  .salao-arte { height: 100%; min-height: 6rem; padding-bottom: 10px; gap: 3px; border-radius: 10px; }
+  .salao-selo { top: .3rem; right: .3rem; padding: .14rem .4rem; font-size: .66rem; }
   .salao-cartas img { width: 48px; height: 64px; }
   .salao-cartas img + img { margin-left: -26px; }
   [data-jogo="poker"] .salao-cartas img + img { margin-left: -40px; }
   .salao-cartas { margin-right: 2px; }
   .salao-pilha { width: 32px; }
   .salao-pilha + .salao-pilha { margin-left: -12px; }
-  .salao-cartao strong { margin: .2rem 0 0; font-size: 1.05rem; }
-  .salao-descricao { margin: 0; font-size: .8rem; }
-  .salao-status { margin: .2rem 0 0; font-size: .78rem; }
+
+  .salao-corpo { padding: .15rem .15rem .15rem 0; gap: .22rem; }
+  .salao-cartao strong { font-size: 1.02rem; }
+  .salao-descricao { font-size: .79rem; line-height: 1.32; }
+  .salao-status { font-size: .74rem; padding: .2rem .48rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .salao-cartao, .salao-pilha { transition: none; }
-  .salao-cartao:hover, .salao-cartao:hover .salao-pilha { transform: none; }
-  .salao-cartao.chamando .salao-status::before { animation: none; }
+  .salao-cartao, .salao-pilha, .salao-seta, .salao-roda, .salao-aviao, .salao-maquina { transition: none; }
+  .salao-cartao:hover,
+  .salao-cartao:active,
+  .salao-cartao:hover .salao-pilha,
+  .salao-cartao:hover .salao-seta,
+  .salao-cartao:hover .salao-roda,
+  .salao-cartao:hover .salao-aviao,
+  .salao-cartao:hover .salao-maquina { transform: none; translate: none; }
+  .salao-cartao.chamando .salao-status::before,
+  .salao-resumo[data-estado="chamando"] .salao-resumo-ponto { animation: none; }
 }

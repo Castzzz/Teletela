@@ -10,10 +10,12 @@ const VELOCIDADE = 1e-4; // mesmo VELOCIDADE do servidor: multiplicador = e^(VEL
 const TEMPO_APOSTAS = 15e3;
 const PAUSA_RESULTADO = 5e3;
 // O teto de verdade é o saldo; este é o técnico do servidor (aposta × 1.000 num inteiro seguro).
-const APOSTA_MIN = 5, APOSTA_MAX = 1e12;
+const APOSTA_MIN = 5, APOSTA_MAX = 1e12, TETO = 1000;
 const CHAVE = 'teletela-aviaozinho';
 const multEm = ms => Math.floor(Math.exp(VELOCIDADE * Math.max(0, ms)) * 100 + 1e-9) / 100;
 const tempoAte = m => Math.log(Math.max(1, m)) / VELOCIDADE;
+// Mesmo cálculo inteiro do servidor pra o botão Sacar bater no último coin.
+const pagar = (valor, mult) => Number(BigInt(valor) * BigInt(Math.round(mult * 100)) / 100n);
 const fmt = m => m.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '×';
 const faixa = m => m < 2 ? 'baixo' : m < 10 ? 'bom' : 'alto';
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
@@ -114,9 +116,12 @@ function criarAudioAviao(appState, podeTocar) {
   }
 
   function garantirMotor() {
-    if (motor) return motor;
     const [ctx, destino] = saida();
-    if (!ctx || ctx.state === 'closed') return null;
+    if (!ctx || ctx.state === 'closed') { pararMotor(0.01); return null; }
+    if (motor) {
+      if (motor.ctx === ctx && motor.ctx.state !== 'closed') return motor;
+      pararMotor(0.01);
+    }
 
     const master = ctx.createGain();
     master.gain.value = 0.0001;
@@ -171,7 +176,7 @@ function criarAudioAviao(appState, podeTocar) {
     lfo.start(t);
     ruido.start(t);
 
-    motor = { ctx, master, filtro, oscPrincipal, oscSub, lfo, filtroVento, ganhoVento };
+    motor = { ctx, master, filtro, oscPrincipal, oscSub, lfo, ruido, filtroVento, ganhoVento };
     return motor;
   }
 
@@ -218,6 +223,7 @@ function criarAudioAviao(appState, podeTocar) {
       m.oscPrincipal.stop(fim);
       m.oscSub.stop(fim);
       m.lfo.stop(fim);
+      m.ruido.stop(fim);
       setTimeout(() => { try { m.master.disconnect(); } catch {} }, (suave + 0.1) * 1000);
     } catch {}
   }
@@ -412,6 +418,7 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
 
   let aba = palco.dataset.jogo;
   let canal = null, mesa = null, carteira = null, recebidoEm = 0;
+  let seqBroadcast = 0, desconectado = false, enviandoAcao = false;
   let decolouRodada = null, caiuRodada = null, saqueiRodada = null, ultimoMarco = 1, quadro = 0;
   let ultimoSegundoContagem = null;
   let bannerTimer = null;
@@ -515,12 +522,16 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
   }));
 
   // Aposta e saque automático da última vez ficam guardados no aparelho.
-  const salvo = JSON.parse(localStorage.getItem(CHAVE) || '{}');
-  let valor = Number.isSafeInteger(salvo.valor) ? salvo.valor : 10;
-  valorInput.value = valor;
-  autoLigado.checked = Boolean(salvo.auto);
-  if (salvo.auto) autoValor.value = Number(salvo.auto).toFixed(2);
-  const guardar = () => localStorage.setItem(CHAVE, JSON.stringify({ valor, auto: autoLigado.checked ? lerAuto() : null }));
+  let salvo = {};
+  try { salvo = JSON.parse(localStorage.getItem(CHAVE) || '{}') || {}; } catch {}
+  let valor = Number.isSafeInteger(salvo.valor) && salvo.valor >= 0 && salvo.valor <= APOSTA_MAX ? salvo.valor : 10;
+  valorInput.value = valor > 0 ? String(valor) : '';
+  const autoSalvo = Number(salvo.auto);
+  autoLigado.checked = Number.isFinite(autoSalvo) && autoSalvo >= 1.01 && autoSalvo <= TETO;
+  if (autoLigado.checked) autoValor.value = autoSalvo.toFixed(2);
+  const guardar = () => {
+    try { localStorage.setItem(CHAVE, JSON.stringify({ valor, auto: autoLigado.checked ? lerAuto() : null })); } catch {}
+  };
 
   const ativo = () => !palco.hidden && aba === 'aviaozinho';
   const tocar = criarSons(appState, ativo);
@@ -529,11 +540,11 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
   const minha = () => mesa?.apostas.find(a => a.id === socket.id);
   const voo = () => (mesa?.voo ?? 0) + (performance.now() - recebidoEm);
   const restante = () => Math.max(0, (mesa?.restante ?? 0) - (performance.now() - recebidoEm));
-  const saldoDisponivel = () => carteira?.saldo == null ? APOSTA_MAX : Math.min(APOSTA_MAX, carteira.saldo + (minha()?.valor || 0));
+  const saldoDisponivel = () => carteira?.saldo == null ? 0 : Math.min(APOSTA_MAX, carteira.saldo + (minha()?.valor || 0));
 
   function lerAuto() {
     const n = Math.round(Number(String(autoValor.value).replace(',', '.')) * 100) / 100;
-    return Number.isFinite(n) ? Math.min(1000, Math.max(1.01, n)) : 2;
+    return Number.isFinite(n) ? Math.min(TETO, Math.max(1.01, n)) : 2;
   }
 
   function sincronizarInputValor() {
@@ -542,17 +553,22 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
 
   // ---------- Conversa com o servidor ----------
   function pedir(acao, extra = {}) {
-    if (!canal) return Promise.resolve({ erro: 'Entre num canal de voz.' });
+    const canalPedido = canal;
+    if (!canalPedido) return Promise.resolve({ erro: 'Entre num canal de voz.' });
     if (acao !== 'ver') tocar.precarregar();
+    const seqAntes = seqBroadcast;
     return new Promise(resolve => {
-      socket.timeout(6000).emit('jogar-aviaozinho', { canal, acao, rodada: mesa?.rodada, ...extra },
-        (erro, r) => resolve(erro ? { erro: 'O avião não respondeu.' } : r || {}));
+      socket.timeout(6000).emit('jogar-aviaozinho', { canal: canalPedido, acao, rodada: mesa?.rodada, ...extra },
+        (erro, r) => resolve(erro
+          ? { erro: 'O avião não respondeu.', _canal: canalPedido, _seq: seqAntes }
+          : { ...(r || {}), _canal: canalPedido, _seq: seqAntes }));
     });
   }
   async function jogar(acao, extra) {
     const r = await pedir(acao, extra);
-    if (r.mesa !== undefined) receber({ canal, ...r });
-    if (r.erro) { showToast(r.erro, 'error'); tocar('bater', 0, .25); }
+    // Ignora resposta se mudou de canal ou se um broadcast mais recente já atualizou a mesa.
+    if (r.mesa !== undefined && r._canal === canal && r._seq === seqBroadcast) receber({ canal: r._canal, ...r });
+    if (r.erro && r._canal === canal) { showToast(r.erro, 'error'); tocar('bater', 0, .25); }
     return !r.erro;
   }
   function receber(dados) {
@@ -571,21 +587,46 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     carteira = ev.detail.carteira;
     if (ativo()) desenharPainel();
   });
-  socket.on('mesa-aviaozinho', receber);
+  socket.on('mesa-aviaozinho', dados => {
+    if (dados?.canal === canal) seqBroadcast++;
+    receber(dados);
+  });
 
   function entrarNoCanal() {
     canal = appState.currentChannelId || null;
     mesa = null;
-    audio.pararMotor();
-    if (canal) pedir('ver').then(r => { if (r.mesa !== undefined) receber({ canal, ...r }); });
+    rodadaCena = null;
+    seqBroadcast++;
+    limparCenaRodada();
+    encerrarLoop();
+    if (canal) {
+      pedir('ver').then(r => {
+        if (r.mesa !== undefined && r._canal === canal && r._seq === seqBroadcast) receber({ canal: r._canal, ...r });
+      });
+    } else if (ativo()) {
+      desenhar();
+    }
   }
   window.addEventListener('teletela-call-joined', entrarNoCanal);
   window.addEventListener('teletela-call-left', entrarNoCanal);
-  socket.on('connect', () => { if (appState.currentChannelId) entrarNoCanal(); });
+  socket.on('connect', () => {
+    desconectado = false;
+    if (appState.currentChannelId) entrarNoCanal();
+    else if (ativo()) desenharPainel();
+  });
+  socket.on('disconnect', () => {
+    desconectado = true;
+    encerrarLoop();
+    if (ativo()) {
+      aviso.textContent = 'Conexão perdida. Reconectando…';
+      botao('sacar').disabled = true;
+    }
+  });
 
   function encerrarLoop() {
     cancelAnimationFrame(quadro);
     quadro = 0;
+    clearInterval(desenharPainel.contagem);
     audio.pararMotor();
   }
   window.addEventListener('teletela-aba-jogo', ev => {
@@ -617,6 +658,9 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
   function limparCenaRodada() {
     camX = 0;
     camY = 0;
+    ultimoAviaoX = 0;
+    ultimoAviaoY = 0;
+    tempoTremor = 0;
     fumaca.length = 0;
     paraquedistas.length = 0;
     ondasCrash.length = 0;
@@ -891,10 +935,6 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     c.save();
     const rx = w - 12;
     c.strokeStyle = 'rgba(251, 245, 230, 0.22)';
-    c.fillStyle = 'rgba(251, 245, 230, 0.55)';
-    c.font = '700 10px var(--fonte-titulo, system-ui, sans-serif)';
-    c.textAlign = 'right';
-    c.textBaseline = 'middle';
     const espacoTick = 36;
     const deslocTick = (camY * 0.65) % espacoTick;
     for (let y = -espacoTick + deslocTick; y < h + espacoTick; y += espacoTick) {
@@ -1048,6 +1088,7 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     for (let i = ondasCrash.length - 1; i >= 0; i--) {
       const o = ondasCrash[i];
       o.vida += dt;
+      if (o.vida < 0) continue;
       if (o.vida >= o.maxVida) { ondasCrash.splice(i, 1); continue; }
       const k = o.vida / o.maxVida;
       c.save();
@@ -1060,6 +1101,10 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     }
 
     // 12. Paraquedistas maiores com a foto de cada pessoa que sacou!
+    // Canvas 2D não resolve var() em c.font; lê o token computado uma vez por quadro.
+    const familiaFonte = paraquedistas.length
+      ? (getComputedStyle(jogo).getPropertyValue('--fonte-titulo').trim() || 'system-ui, sans-serif')
+      : '';
     for (let i = paraquedistas.length - 1; i >= 0; i--) {
       const pq = paraquedistas[i];
       pq.vida += dt;
@@ -1134,7 +1179,7 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
         c.fillStyle = pq.corAvatar;
         c.fillRect(-raioFoto, fotoY - raioFoto, raioFoto * 2, raioFoto * 2);
         c.fillStyle = '#fffaf0';
-        c.font = '800 12px var(--fonte-titulo, system-ui, sans-serif)';
+        c.font = `800 12px ${familiaFonte}`;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillText(pq.iniciais, 0, fotoY + 0.5);
@@ -1150,7 +1195,7 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
 
       // Etiqueta com nome e multiplicador logo abaixo da foto
       const texto = `${pq.nome} · ${pq.mult}`;
-      c.font = '750 12px var(--fonte-titulo, system-ui, sans-serif)';
+      c.font = `750 12px ${familiaFonte}`;
       const largTxt = c.measureText(texto).width;
       const bw = largTxt + 16;
       const by = fotoY + raioFoto + 5;
@@ -1228,7 +1273,7 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
       const perdi = Boolean(eu && eu.saiu == null);
       audio.fuga(perdi);
       if (perdi) tocar('bater', 240, .28);
-      tempoTremor = 0.28;
+      tempoTremor = semAnimacao() ? 0 : 0.28;
       if (ultimoAviaoX > 0) {
         ondasCrash.push({ x: ultimoAviaoX, y: ultimoAviaoY, vida: 0, maxVida: 0.65 });
         ondasCrash.push({ x: ultimoAviaoX, y: ultimoAviaoY, vida: -0.1, maxVida: 0.72 });
@@ -1248,13 +1293,13 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
   }
 
   function passoQuadro(agora) {
-    if (!ativo()) return encerrarLoop();
+    if (!ativo() || desconectado) return encerrarLoop();
     const dt = clamp((agora - ultimoFrame) / 1000, 0.001, 0.08);
     ultimoFrame = agora;
 
     const fase = mesa?.fase || 'espera';
     let ms = 0, m = 1;
-    if (fase === 'voando') { ms = voo(); m = multEm(ms); }
+    if (fase === 'voando') { ms = voo(); m = Math.min(TETO, multEm(ms)); }
     else if (fase === 'caiu') { m = mesa.ponto; ms = tempoAte(m); }
 
     const alt = Math.log(Math.max(1, m));
@@ -1319,7 +1364,7 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     // Botão SACAR atualizado ao vivo com o valor da hora.
     const eu = minha();
     if (fase === 'voando' && eu && eu.saiu == null) {
-      botao('sacar').querySelector('small').textContent = numero(Math.floor(eu.valor * m)) + ' coins';
+      botao('sacar').querySelector('small').textContent = numero(pagar(eu.valor, m)) + ' coins';
     }
 
     // Continua animando quando voando, embarcando, na espera (nuvens/pista vivas) ou enquanto houver efeitos de queda.
@@ -1349,6 +1394,9 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     for (const b of montar.querySelectorAll('[data-ficha]')) {
       b.disabled = saldo != null && saldo + (eu?.valor || 0) < valor + Number(b.dataset.ficha);
     }
+    for (const b of montar.querySelectorAll('[data-ajuste="dobro"], [data-ajuste="max"]')) {
+      b.disabled = saldo == null;
+    }
     const auto = autoLigado.checked ? lerAuto() : null;
     for (const b of montar.querySelectorAll('[data-auto-preset]')) {
       const ativoPreset = auto != null && Math.abs(auto - Number(b.dataset.autoPreset)) < 0.001;
@@ -1369,6 +1417,7 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
 
     const podeSacar = fase === 'voando' && eu && eu.saiu == null;
     botao('sacar').hidden = !podeSacar;
+    botao('sacar').disabled = desconectado || enviandoAcao;
     acoes.hidden = [...acoes.children].every(b => b.hidden);
 
     apostadores.innerHTML = (mesa?.apostas || []).map(a => {
@@ -1387,6 +1436,7 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     }).join('');
 
     const texto = () => {
+      if (desconectado) return 'Conexão perdida. Reconectando…';
       if (!comConta()) return 'Entre na sua conta pra apostar. Dá pra assistir o voo daqui.';
       if (fase === 'espera') return `Monte sua aposta (a partir de ${APOSTA_MIN} coins). A primeira abre 15 s de embarque pra call.`;
       if (fase === 'apostando') return eu
@@ -1424,7 +1474,7 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     } else if (b.dataset.ajuste === 'metade') {
       valor = Math.max(APOSTA_MIN, Math.floor(valor / 2));
     } else if (b.dataset.ajuste === 'dobro') {
-      valor = Math.min(saldoDisponivel(), Math.max(APOSTA_MIN, valor * 2));
+      valor = Math.max(APOSTA_MIN, Math.min(saldoDisponivel(), Math.max(APOSTA_MIN, valor * 2)));
     } else if (b.dataset.ajuste === 'max') {
       valor = Math.max(APOSTA_MIN, saldoDisponivel());
     } else if (b.dataset.ficha) {
@@ -1446,6 +1496,10 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
   });
   valorInput.addEventListener('blur', sincronizarInputValor);
 
+  autoValor.addEventListener('input', () => {
+    guardar();
+    desenharPainel();
+  });
   for (const el of [autoLigado, autoValor]) el.addEventListener('change', () => {
     if (autoLigado.checked) autoValor.value = lerAuto().toFixed(2);
     guardar();
@@ -1454,16 +1508,22 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
 
   acoes.addEventListener('click', async ev => {
     const b = ev.target.closest('button');
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || enviandoAcao) return;
     const acao = b.dataset.acao;
-    if (acao === 'apostar') {
-      if (await jogar('apostar', { valor, auto: autoLigado.checked ? lerAuto() : null })) tocar('fichas', 0, .35);
-    } else if (acao === 'sacar') {
-      b.disabled = true;
-      await jogar('sacar');
-      b.disabled = false;
-    } else if (await jogar(acao) && acao === 'cancelar') {
-      tocar('fichas', 0, .35);
+    enviandoAcao = true;
+    b.disabled = true;
+    try {
+      if (acao === 'apostar') {
+        if (await jogar('apostar', { valor, auto: autoLigado.checked ? lerAuto() : null })) tocar('fichas', 0, .35);
+      } else if (acao === 'sacar') {
+        await jogar('sacar');
+      } else if (await jogar(acao) && acao === 'cancelar') {
+        tocar('fichas', 0, .35);
+      }
+    } finally {
+      enviandoAcao = false;
+      if (ativo()) desenharPainel();
+      else b.disabled = false;
     }
   });
 

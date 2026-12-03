@@ -77,7 +77,7 @@ app.whenReady().then(async () => {
   await click(a, '#acoes-aviao [data-acao="pronto"]');
   await click(b, '#acoes-aviao [data-acao="pronto"]');
   await until(a, '["voando", "caiu"].includes(document.querySelector("#jogo-aviaozinho").dataset.fase)');
-  // Saca assim que der (3% das vezes o avião cai em 1,00× e ninguém leva).
+  // Saca assim que der (~4% das vezes o avião cai em 1,00× e ninguém leva).
   if (await js(a, '!document.querySelector("#acoes-aviao [data-acao=sacar]").hidden')) {
     await print(a, '2-voando');
     await click(a, '#acoes-aviao [data-acao="sacar"]');
@@ -88,17 +88,18 @@ app.whenReady().then(async () => {
   // O avião some mesmo com o app sem foco (que pausa as animações).
   await until(a, 'getComputedStyle(document.querySelector("#jogo-aviaozinho .aviao")).opacity === "0"');
   const r = await js(a, `(() => {
-    const ponto = Number(document.querySelector(".historico-aviao li").textContent.replace("×", "").replace(",", "."));
+    const ponto = Number(document.querySelector(".historico-aviao li").textContent.replace("×", "").replaceAll(".", "").replace(",", "."));
     const linhas = [...document.querySelectorAll("#apostadores-aviao .apostador")].map(e => e.textContent);
     return { ponto, linhas };
   })()`);
-  const saiu = nome => { const l = r.linhas.find(t => t.startsWith(nome)); const m = l?.match(/(\d+,\d\d)×/); return m ? Number(m[1].replace(',', '.')) : null; };
+  const saiu = nome => { const l = r.linhas.find(t => t.startsWith(nome)); const m = l?.match(/([\d.]+,\d\d)×/); return m ? Number(m[1].replaceAll('.', '').replace(',', '.')) : null; };
+  const pagar = (valor, mult) => Number(BigInt(valor) * BigInt(Math.round(mult * 100)) / 100n);
   const multA = saiu('Cast'), multB = saiu('Bia');
   if (r.ponto >= 1.01 && multB !== 1.01) throw Error('O saque automático não saiu: ' + JSON.stringify(r));
   if (r.ponto < 1.01 && (multA || multB)) throw Error('Sacou com o avião caindo em 1,00×: ' + JSON.stringify(r));
   if (multA && multA > r.ponto) throw Error('Sacou depois da queda: ' + JSON.stringify(r));
-  await until(a, `Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, "")) === ${antesA - 50 + (multA ? Math.floor(50 * multA) : 0)}`);
-  await until(b, `Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, "")) === ${antesB - 25 + (multB ? Math.floor(25 * multB) : 0)}`);
+  await until(a, `Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, "")) === ${antesA - 50 + (multA ? pagar(50, multA) : 0)}`);
+  await until(b, `Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, "")) === ${antesB - 25 + (multB ? pagar(25, multB) : 0)}`);
   await until(a, 'document.querySelector("#jogo-aviaozinho").dataset.fase === "espera"', 200);
 
   // Salão: nenhum cartão em cima do outro, todos da mesma largura.
