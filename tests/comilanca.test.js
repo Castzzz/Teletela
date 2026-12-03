@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { criarComilanca, INTERVALO } from '../server/jogos/comilanca.js';
-import { criarMotor, TETO, COMPRAS, MEDIDOR, MAX_LADO, PAGA, GIROS_BONUS } from '../public/comilanca-motor.js';
+import { criarMotor, melhorVizinho, CORES, TETO, COMPRAS, MEDIDOR, MAX_LADO, PAGA, GIROS_BONUS } from '../public/comilanca-motor.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
 
 // Sorteio repetível (mulberry32), pra simulação e o teste não variarem.
@@ -279,4 +279,16 @@ test('briga só ocorre entre amigos grudados, percorre caminho contínuo e não 
   }
   assert.ok(viuDupla > 0, 'nenhuma briga em dupla apareceu');
   assert.ok(viuTrio > 0, 'nenhuma briga de 3+ apareceu');
+});
+
+test('o amigo vai primeiro na medalha, depois pipoca/bomba e só então na pedra', () => {
+  const gema = { t: 'gema', cor: 'vermelho' };
+  assert.deepEqual(melhorVizinho([[0, 0, gema], [1, 0, { t: 'bomba' }], [2, 0, { t: 'nivel', passos: 1 }]]), [2, 0]);
+  assert.deepEqual(melhorVizinho([[0, 0, gema], [1, 0, { t: 'pipoca' }], [2, 0, { t: 'moeda', multiplicador: 2 }]]), [1, 0]);
+  assert.deepEqual(melhorVizinho([[0, 0, gema], [1, 0, { t: 'curinga' }]]), [0, 0], 'empate: ordem dos vizinhos');
+  assert.equal(melhorVizinho([]), null);
+});
+
+test('todas as cores pagam igual', () => {
+  for (const cor of CORES) assert.deepEqual(PAGA[cor], PAGA.vermelho);
 });

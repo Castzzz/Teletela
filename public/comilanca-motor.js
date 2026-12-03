@@ -9,12 +9,11 @@ export const CORES = ['vermelho', 'azul', 'verde', 'roxo'];
 // Quanto paga uma pedra (× aposta) por nível — paytable fixa (1,0×) em todos os modos.
 // Curva calibrada pra dar piso saudável no bônus (mediana ~50%+ do custo, ~27% de lucro)
 // sem sacrificar picos altos nos níveis 6–7 e moedas até o teto de 10.000×.
-export const PAGA = {
-  vermelho: [0.14, 0.36, 0.80, 1.50, 2.80, 5.50, 12.00],
-  roxo:     [0.11, 0.28, 0.60, 1.15, 2.10, 4.00,  9.00],
-  verde:    [0.09, 0.22, 0.48, 0.90, 1.65, 3.20,  7.20],
-  azul:     [0.07, 0.18, 0.38, 0.72, 1.30, 2.50,  5.60],
-};
+// Todas as cores pagam igual (pedido do dono, 5.2): a tabela é a média das 4 de antes
+// (vermelho > roxo > verde > azul). Cada cor aparece com a mesma chance, então o retorno
+// médio não muda.
+const PAGA_COR = [0.10, 0.26, 0.57, 1.07, 1.96, 3.80, 8.45];
+export const PAGA = Object.fromEntries(CORES.map(cor => [cor, PAGA_COR]));
 export const NIVEIS = 7, MAX_NIVEL = NIVEIS - 1;
 export const MIN_LADO = 6, MAX_LADO = 8;
 export const TETO = 10000;          // ganho máximo de uma jogada inteira, × aposta
@@ -47,7 +46,7 @@ const ESP_BASE   = { curinga: 0.0080, nivel: 0.0012, prisma: 0.0002, bomba: 0.00
 const ESP_BONUS  = { curinga: 0.0084, nivel: 0.0010, prisma: 0.00025, bomba: 0.0044, trevo: 0.0014, moeda: 0.0015, cogumelo: 0.0078, pipoca: 0.0040, espantalho: 0.0044 };
 const ESP_CACA   = { ...ESP_BASE, trevo: 0.0076 };
 const ESP_PIPOCA = { curinga: 0.0102, nivel: 0.0030, prisma: 0.0006, bomba: 0.0054, trevo: 0.0038, moeda: 0.0030, cogumelo: 0.0094, pipoca: 0.0050, espantalho: 0.0054 };
-const ESP_GRADE  = { curinga: 0.0130, nivel: 0.0086, prisma: 0.0026, bomba: 0.0048, trevo: 0.0074, moeda: 0.0076, cogumelo: 0.0118, pipoca: 0.0062, espantalho: 0.0066 };
+const ESP_GRADE  = { curinga: 0.0130, nivel: 0.0082, prisma: 0.0024, bomba: 0.0048, trevo: 0.0074, moeda: 0.0076, cogumelo: 0.0118, pipoca: 0.0062, espantalho: 0.0066 };
 const ESP_SUPER  = { curinga: 0.0094, nivel: 0.0041, prisma: 0.0010, bomba: 0.0040, trevo: 0.0016, moeda: 0.0040, cogumelo: 0.0088, pipoca: 0.0044, espantalho: 0.0044 };
 
 export const SORTEIO = montarSorteio(ESP_BASE);
@@ -81,6 +80,15 @@ export const CHANCE_BRIGA_PAR = 0.22; // 2 amigos grudados travados brigam às v
 export const ESCALA = 1;
 export const ESCALAS = { girar: 1, caca: 1, pipoca: 1, grade: 1, bonus: 1, super: 1 };
 
+// Entre as casas que o amigo pode comer, vai primeiro na medalha/prisma (as próximas pedras
+// valem mais), depois pipoca e bomba, e só então pedra/curinga; empate fica na ordem dos vizinhos.
+// Os outros especiais contam como pedra: priorizar todos subia o retorno das compras pra mais de 100%.
+const prioridade = s => (s.t === 'nivel' || s.t === 'prisma' ? 2 : s.t === 'pipoca' || s.t === 'bomba' ? 1 : 0);
+export function melhorVizinho(casas) {
+  let melhor = null, nota = -1;
+  for (const [x, y, s] of casas) { const n = prioridade(s); if (n > nota) { melhor = [x, y]; nota = n; } }
+  return melhor;
+}
 export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Math.random, sorteio = null, perfis = PERFIS } = {}) {
   const sorte = n => Math.floor(aleatorio() * n);
   const passos = () => { let r = aleatorio(); for (const [p, c] of PASSOS) if ((r -= c) < 0) return p; return 1; };
@@ -208,10 +216,9 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
 
     const come = (a, s) => s && s.t !== 'ponte' && (s.t !== 'gema' || s.cor === a.cor);
     function alvoDe(a) {
-      for (const [dx, dy] of VIZINHOS) {
-        const x = a.x + dx, y = a.y + dy;
-        if (dentro(x, y) && !ocupada(x, y) && come(a, grade[y][x])) return [x, y];
-      }
+      const melhor = melhorVizinho(VIZINHOS.map(([dx, dy]) => [a.x + dx, a.y + dy])
+        .filter(([x, y]) => dentro(x, y) && !ocupada(x, y) && come(a, grade[y][x])).map(([x, y]) => [x, y, grade[y][x]]));
+      if (melhor) return melhor;
       // Pipoca: atravessa um vazio de pipoca (uma vez por amigo) se do outro lado tem comida.
       if (usouPonte.has(a.cor)) return null;
       for (const [dx, dy] of VIZINHOS) {
