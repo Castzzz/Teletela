@@ -318,7 +318,7 @@
   padding: .9rem 1.05rem;
   border-radius: 1rem;
   background: var(--bg-secondary);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid color-mix(in srgb, var(--border-medium) 70%, var(--border-subtle));
   margin-top: 0;
 }
 
@@ -621,6 +621,8 @@
   .topo-ceu { inset: .55rem .6rem auto; }
   .mult-aviao { inset: 22% 0 auto; }
   .painel-aviao { padding: .75rem; }
+  .estado-aviao,
+  .controles-aviao { width: 100%; }
   #acoes-aviao,
   #montar-aviao[hidden] + #acoes-aviao { width: 100%; margin-inline: 0; }
   #acoes-aviao .jogada-mesa { flex: 1 1 auto; }
