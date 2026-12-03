@@ -203,13 +203,7 @@ export const PECAS = {
       { w: 2, h: 4, px: [15, 27], img: 'cadeira-dir' },
     ],
   },
-  grade: {
-    nome: 'Grade de naipes', w: 8, h: 2, px: [64, 16],
-    giros: [
-      { w: 8, h: 2, px: [64, 16], img: 'grade' },
-      { w: 1, h: 8, px: [8, 64],  img: 'grade-vert' },
-    ],
-  },
+  grade:     { nome: 'Grade de naipes', w: 8,  h: 2,  px: [64, 16] }, // a vertical do pacote é só uma barrinha, sem os naipes
   luz: { nome: 'Luminária', w: 2, h: 3, px: [14, 24] },
 };
 export function giroValido(peca, g = 0) {

@@ -1170,15 +1170,8 @@ test('girar peças: cicla pelos giros, muda tamanho na grade, preserva ao mover 
     assert.ok(!r.erro);
     assert.deepEqual(r.estado.layout.vinte[0], [mvx, mvy, 2]);
 
-    // Grade de naipes: 8×2 -> 1×8 (e recusa girar se encostada no fundo)
-    assert.ok(!a.pedir('mover', { tipo: 'grade', i: 0, x: 8, y: s.h - 2 }).erro);
-    assert.equal(a.pedir('girar', { tipo: 'grade', i: 0 }).erro, 'Não cabe aí.');
-    const [gx, gy] = acharLivre(a.pedir('ver').estado, 'grade', 0, [0, 1]);
-    assert.ok(!a.pedir('mover', { tipo: 'grade', i: 0, x: gx, y: gy }).erro);
-    r = a.pedir('girar', { tipo: 'grade', i: 0 });
-    assert.equal(r.resultado.giro, 1);
-    const retGrade = R.retangulos(r.estado).find(o => o.tipo === 'grade' && o.i === 0);
-    assert.deepEqual([retGrade.w, retGrade.h, retGrade.giro], [1, 8, 1]);
+    // Grade de naipes não gira (a vertical do pacote é só uma barrinha)
+    assert.equal(a.pedir('girar', { tipo: 'grade', i: 0 }).erro, 'Essa peça não gira.');
 
     // Roleta, cadeira, bar e vaso também giram
     const [rx, ry] = acharLivre(a.pedir('ver').estado, 'roleta', 0, [0, 1]);
@@ -1193,7 +1186,6 @@ test('girar peças: cicla pelos giros, muda tamanho na grade, preserva ao mover 
     const depois = montar({ diretorio: dir });
     const est = depois.conectar('Ana').pedir('ver').estado;
     assert.deepEqual(est.layout.vinte[0], [mvx, mvy, 2]);
-    assert.deepEqual(est.layout.grade[0], [gx, gy, 1]);
     assert.equal(est.layout.caca[0].length, 2, 'peça no giro 0 segue [x, y]');
     // Nenhuma sobreposição no estado carregado
     const rs = R.retangulos(est);

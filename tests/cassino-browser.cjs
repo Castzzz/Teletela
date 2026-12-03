@@ -254,7 +254,7 @@ app.whenReady().then(async () => {
   await click(b, '[data-cena-aba="amigos"]');
   await until(b, 'document.querySelectorAll(".cassino-amigo").length === 5');
 
-  // Prints dedicados do salão com peças giradas (roleta, caça-níquel, mesa de 21, cadeira, grade, bar) em 1440×960 e 1920×1080.
+  // Prints dedicados do salão com peças giradas (roleta, caça-níquel, mesa de 21, cadeira, bar) em 1440×960 e 1920×1080.
   if (PRINTS) {
     const prepararGirado = async (win, tag) => {
       const juntar = async vezes => {
@@ -333,7 +333,7 @@ app.whenReady().then(async () => {
         }
         await until(win, `document.querySelector(${JSON.stringify(sel)}).dataset.giro === ${JSON.stringify(String(esperado))}`);
       };
-      // Move a 2ª mesa de 21 pra baixo se precisar de espaço vertical e gira as duas mesas de 21, roleta, caça-níqueis, cadeiras, grade e bar.
+      // Move a 2ª mesa de 21 pra baixo se precisar de espaço vertical e gira as duas mesas de 21, roleta, caça-níqueis, cadeiras e bar.
       await girarVezes('.obj-caca[data-i="1"]', 1, 1);
       await girarVezes('.obj-caca[data-i="2"]', 2, 2);
       await girarVezes('.obj-caca[data-i="3"]', 3, 3, true);
@@ -342,7 +342,6 @@ app.whenReady().then(async () => {
       await girarVezes('.obj-cadeira[data-i="1"]', 1, 1);
       await girarVezes('.obj-cadeira[data-i="2"]', 2, 2);
       await girarVezes('.obj-cadeira[data-i="3"]', 3, 3);
-      await girarVezes('.obj-grade[data-i="1"]', 1, 1, true);
       await girarVezes('.obj-bar[data-i="0"]', 1, 1, true);
       await girarVezes('.obj-vaso[data-i="1"]', 1, 1);
       // Gira a 1ª mesa de 21 por último pra ela ficar selecionada com o botão de girar em destaque no print de edição
