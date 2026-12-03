@@ -10,7 +10,12 @@ export function configurarSalao({ socket, appState }) {
   // Pela classe do cartão: o próprio palco também tem data-jogo (o jogo aberto), e o
   // seletor solto pegava o primeiro cartão de dentro dele.
   const cartao = nome => salao.querySelector('.salao-cartao[data-jogo="' + nome + '"]');
-  const statusEl = nome => cartao(nome).querySelector('.salao-status');
+  const statusEl = nome => cartao(nome)?.querySelector('.salao-status');
+  const resumo = salao.querySelector('#salao-resumo');
+  const resumoTexto = resumo?.querySelector('.salao-resumo-texto');
+  const metaMesas = salao.querySelector('[data-meta="mesas"]');
+  const tituloExtras = salao.querySelector('#salao-titulo-extras span');
+  const metaExtras = salao.querySelector('[data-meta="extras"]');
 
   let jogo = 'salao', canal = null;
   const estado = { '21': null, poker: null, roleta: null, aviaozinho: null, aposta: null };
@@ -22,7 +27,12 @@ export function configurarSalao({ socket, appState }) {
     voltar.hidden = novo === 'salao';
     if (novo === 'salao') titulo.textContent = 'Atividades';
     window.dispatchEvent(new CustomEvent('teletela-aba-jogo', { detail: { jogo: novo } }));
-    if (focar) (novo === 'salao' ? salao.querySelector('.salao-cartao') : titulo).focus();
+    if (focar) {
+      const alvo = novo === 'salao'
+        ? (salao.querySelector('.salao-cartao:not([aria-disabled="true"])') || salao.querySelector('.salao-cartao'))
+        : titulo;
+      alvo?.focus();
+    }
   }
 
   // Sentado numa mesa: abrir Atividades leva de volta pra ela.
@@ -34,11 +44,46 @@ export function configurarSalao({ socket, appState }) {
   // Resumo das mesas de 21 da call (servidor antigo manda só uma mesa).
   const mesas21 = d => d.mesas || (d.mesa ? [{ modo: d.mesa.modo, pessoas: d.mesa.pessoas.length, voce: d.mesa.pessoas.some(p => p.id === socket.id) }] : []);
 
-  function marcar(nome, texto, vivo = false, chamando = false) {
-    const el = statusEl(nome);
+  function marcar(nome, texto, vivo = false, chamando = false, selo = '') {
+    const c = cartao(nome);
+    if (!c) return;
+    const el = c.querySelector('.salao-status');
     el.textContent = texto;
-    cartao(nome).dataset.vivo = vivo ? '1' : '';
-    cartao(nome).classList.toggle('chamando', chamando);
+    c.dataset.vivo = vivo ? '1' : '';
+    c.classList.toggle('chamando', chamando);
+    const seloEl = c.querySelector('.salao-selo');
+    if (seloEl) seloEl.textContent = selo;
+  }
+
+  function atualizarGrupos(ativas, totalPessoas, suaVez, apostaAtiva) {
+    // A Colheita pode ser removida do DOM pelo app.js logo após configurarSalao().
+    const temMaquina = Boolean(cartao('comilanca'));
+    if (tituloExtras) tituloExtras.textContent = temMaquina ? 'Máquinas, apostas e seu cassino' : 'Apostas e seu cassino';
+    if (metaExtras) metaExtras.textContent = temMaquina ? 'Solo, palpites e sua fazenda' : 'Palpites da call e sua fazenda';
+
+    if (metaMesas) {
+      metaMesas.textContent = !canal ? 'Entre numa call pra jogar'
+        : ativas > 0 ? (ativas === 1 ? '1 mesa ativa' : ativas + ' mesas ativas')
+        : 'Todas livres';
+      metaMesas.dataset.vivo = canal && ativas > 0 ? '1' : '';
+    }
+    if (!resumo || !resumoTexto) return;
+    if (!canal) {
+      resumo.dataset.estado = 'fora';
+      resumoTexto.textContent = 'Fora da call · mesas bloqueadas';
+    } else if (suaVez) {
+      resumo.dataset.estado = 'chamando';
+      resumoTexto.textContent = 'Sua vez no Poker!';
+    } else if (ativas > 0 || apostaAtiva) {
+      resumo.dataset.estado = 'vivo';
+      resumoTexto.textContent = totalPessoas > 0
+        ? (totalPessoas === 1 ? '1 pessoa jogando agora' : totalPessoas + ' pessoas jogando agora')
+        : ativas > 0 ? (ativas === 1 ? '1 mesa rodando agora' : ativas + ' mesas rodando agora')
+        : 'Aposta aberta na call';
+    } else {
+      resumo.dataset.estado = '';
+      resumoTexto.textContent = 'Mesas livres · puxe uma cadeira';
+    }
   }
 
   function desenhar() {
@@ -48,34 +93,49 @@ export function configurarSalao({ socket, appState }) {
     const eu21 = m21.some(m => m.voce);
     marcar('21', !n21 ? 'Ninguém jogando'
       : (m21.length > 1 ? m21.length + ' mesas · ' : '') + (n21 === 1 ? '1 pessoa' : n21 + ' pessoas')
-        + (m21.length > 1 ? '' : m21[0].modo === 'banca' ? ' contra a banca' : ' entre amigos') + (eu21 ? ' · você está numa mesa' : ''), n21 > 0);
+        + (m21.length > 1 ? '' : m21[0].modo === 'banca' ? ' contra a banca' : ' entre amigos') + (eu21 ? ' · você está numa mesa' : ''),
+      n21 > 0, false, n21 > 0 ? (n21 === 1 ? '1 jogando' : n21 + ' jogando') : '');
 
     const mp = estado.poker;
     const np = mp ? mp.lugares.filter(Boolean).length : 0;
     const suaVez = Boolean(mp?.jogadas);
     marcar('poker', suaVez ? 'Sua vez!' : !np ? 'Ninguém jogando'
-      : (np === 1 ? '1 pessoa' : np + ' pessoas') + ' na mesa' + (mp.eu != null ? ' · você está nela' : ''), np > 0, suaVez);
+      : (np === 1 ? '1 pessoa' : np + ' pessoas') + ' na mesa' + (mp.eu != null ? ' · você está nela' : ''),
+      np > 0, suaVez, suaVez ? 'Sua vez!' : np > 0 ? (np === 1 ? '1 na mesa' : np + ' na mesa') : '');
 
     const mr = estado.roleta;
     const nr = mr?.apostas.length || 0;
+    const roletaViva = Boolean(mr && mr.fase !== 'espera');
     marcar('roleta', mr?.fase === 'girando' ? 'Girando…' : mr?.fase === 'resultado' ? 'Deu ' + mr.numero
       : mr?.fase === 'apostando' ? 'Apostas abertas · ' + (nr === 1 ? '1 pessoa' : nr + ' pessoas') : 'Ninguém jogando',
-      Boolean(mr && mr.fase !== 'espera'));
+      roletaViva, false,
+      mr?.fase === 'girando' ? 'Girando' : mr?.fase === 'resultado' ? 'Deu ' + mr.numero
+        : mr?.fase === 'apostando' ? (nr === 1 ? '1 apostando' : nr + ' apostando') : '');
 
     const mv = estado.aviaozinho;
     const nv = mv?.apostas.length || 0;
     const pessoas = nv === 1 ? '1 pessoa' : nv + ' pessoas';
+    const aviaoVivo = Boolean(mv && mv.fase !== 'espera');
     marcar('aviaozinho', mv?.fase === 'voando' ? 'No ar · ' + pessoas : mv?.fase === 'caiu' ? 'Voou em ' + mv.ponto.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + '×'
       : mv?.fase === 'apostando' ? 'Embarque aberto · ' + pessoas : 'Ninguém jogando',
-      Boolean(mv && mv.fase !== 'espera'));
+      aviaoVivo, false,
+      mv?.fase === 'voando' ? 'No ar · ' + nv : mv?.fase === 'caiu' ? mv.ponto.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + '×'
+        : mv?.fase === 'apostando' ? (nv === 1 ? '1 a bordo' : nv + ' a bordo') : '');
 
     const a = estado.aposta;
     const aberta = a && a.fase === 'aberta';
+    const apostaAtiva = Boolean(aberta || a?.fase === 'fechada');
     marcar('apostas', aberta ? 'Aberta: ' + a.titulo : a?.fase === 'fechada' ? 'Esperando o resultado' : 'Nenhuma aberta agora',
-      Boolean(aberta || a?.fase === 'fechada'));
+      apostaAtiva, false, aberta ? 'Aberta' : a?.fase === 'fechada' ? 'Aguardando' : '');
+
+    const ativas = (n21 > 0 ? 1 : 0) + (np > 0 ? 1 : 0) + (roletaViva ? 1 : 0) + (aviaoVivo ? 1 : 0);
+    const totalPessoas = n21 + np + (roletaViva ? nr : 0) + (aviaoVivo ? nv : 0);
+    atualizarGrupos(ativas, totalPessoas, suaVez, apostaAtiva);
+
     // Quem fala por leitor de tela ouve o jogo e o status juntos.
     for (const nome of ['21', 'poker', 'roleta', 'aviaozinho', 'apostas']) {
       const c = cartao(nome);
+      if (!c) continue;
       // Fora da call as mesas não existem (são por canal); só os jogos da conta abrem.
       c.setAttribute('aria-disabled', String(!canal));
       if (!canal) marcar(nome, 'Entre numa call pra jogar');
@@ -119,7 +179,7 @@ export function configurarSalao({ socket, appState }) {
   new MutationObserver(() => {
     if (palco.hidden) return;
     if (canal !== appState.currentChannelId) entrarNoCanal();
-    else consultar();
+    else { desenhar(); consultar(); }
     escolher(sentadoEm());
   }).observe(palco, { attributes: true, attributeFilter: ['hidden'] });
 

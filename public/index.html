@@ -441,54 +441,124 @@
              cada um joga o que quiser. A arte é feita das próprias cartas e fichas. -->
         <div id="salao-jogos" class="salao" hidden>
           <div class="salao-miolo">
-          <header class="salao-chamada">
-            <span class="salao-letreiro">Cassino Colheita</span>
-          </header>
-          <ul class="salao-cartoes">
-            <li><button type="button" class="salao-cartao" data-jogo="21">
-              <span class="salao-arte" aria-hidden="true"><span class="salao-cartas"><img src="baralho/ace_of_spades.png" alt=""><img src="baralho/king_of_hearts.png" alt=""></span><img class="salao-pilha" src="fichas/roxa-5.png" alt=""></span>
-              <strong>21</strong>
-              <span class="salao-descricao">Contra a banca ou entre amigos. Chegue o mais perto de 21 sem passar.</span>
-              <span class="salao-status"></span>
-            </button></li>
-            <li><button type="button" class="salao-cartao" data-jogo="poker">
-              <span class="salao-arte" aria-hidden="true"><span class="salao-cartas"><img src="baralho/verso.png" alt=""><img src="baralho/verso.png" alt=""></span><img class="salao-pilha" src="fichas/preta-7.png" alt=""><img class="salao-pilha" src="fichas/vermelha-3.png" alt=""></span>
-              <strong>Poker</strong>
-              <span class="salao-descricao">Texas Hold'em com blinds de 5 e 10. Senta com quanto quiser, levanta quando quiser.</span>
-              <span class="salao-status"></span>
-            </button></li>
-            <li><button type="button" class="salao-cartao" data-jogo="roleta">
-              <span class="salao-arte salao-arte-roleta" aria-hidden="true"><img class="salao-roda" src="roleta/roda.svg" alt=""><img class="salao-pilha" src="fichas/vermelha-5.png" alt=""><img class="salao-pilha" src="fichas/preta-3.png" alt=""></span>
-              <strong>Roleta</strong>
-              <span class="salao-descricao">Ponha fichas nos números ou nas cores. A roda gira e o número certo paga 35 pra 1.</span>
-              <span class="salao-status"></span>
-            </button></li>
-            <li><button type="button" class="salao-cartao" data-jogo="aviaozinho">
-              <span class="salao-arte salao-arte-aviao" aria-hidden="true"><svg class="salao-rastro" viewBox="0 0 100 60" preserveAspectRatio="none"><path d="M4 54Q54 50 92 10"/></svg><img class="salao-aviao" src="cassino-local/aviaozinho/aviao.png" alt="" draggable="false"><img class="salao-pilha" src="fichas/verde-5.png" alt=""><img class="salao-pilha" src="fichas/azul-3.png" alt=""></span>
-              <strong>Aviãozinho</strong>
-              <span class="salao-descricao">O avião decola e o multiplicador sobe. Saque antes que ele voe pra longe.</span>
-              <span class="salao-status"></span>
-            </button></li>
-            <li><button type="button" class="salao-cartao" data-jogo="comilanca">
-              <span class="salao-arte salao-arte-comilanca" aria-hidden="true"></span>
-              <strong>Colheita</strong>
-              <span class="salao-descricao">A turma anda pela grade comendo as pedras da própria cor. Avalanche, níveis e giros grátis.</span>
-              <span class="salao-status"></span>
-            </button></li>
-            <li><button type="button" class="salao-cartao" data-jogo="apostas">
-              <span class="salao-arte" aria-hidden="true"><img class="salao-pilha" src="fichas/azul-4.png" alt=""><img class="salao-pilha" src="fichas/verde-9.png" alt=""><img class="salao-pilha" src="fichas/vermelha-6.png" alt=""></span>
-              <strong>Apostas</strong>
-              <span class="salao-descricao">Faça apostas com seus Colheita Coins e quem acertar leva o pote.</span>
-              <span class="salao-status"></span>
-            </button></li>
-            <li><button type="button" class="salao-cartao" data-jogo="cassino">
-              <span class="salao-arte salao-arte-cassino" aria-hidden="true"><img class="salao-maquina" src="cassino-local/slot.png" alt=""><span class="salao-milho"></span><span class="salao-milho"></span><span class="salao-galinha"></span><img class="salao-celeiro" src="cassino/celeiro.png" alt=""></span>
-              <strong>Seu cassino</strong>
-              <span class="salao-descricao">Monte seu cassino e sua fazenda. Ele rende coins até com o app fechado.</span>
-              <span class="salao-status"></span>
-            </button></li>
-          </ul>
-          <p class="salao-nota">Entre na sua conta pra apostar. A carteira vale em todas as atividades.</p>
+            <header class="salao-topo">
+              <div class="salao-marca">
+                <span class="salao-emblema" aria-hidden="true">
+                  <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="13" height="17" rx="2"/><path d="m3.5 6.5-.8 13a2 2 0 0 0 2 2.1h9.8"/><path d="m12.5 8.5 2.5 3.5-2.5 3.5-2.5-3.5z"/></svg>
+                </span>
+                <div class="salao-chamada">
+                  <span class="salao-letreiro">Cassino Colheita</span>
+                  <p>Escolha uma mesa da call ou cuide do seu cassino.</p>
+                </div>
+              </div>
+              <div id="salao-resumo" class="salao-resumo" role="status" aria-live="polite">
+                <span class="salao-resumo-ponto" aria-hidden="true"></span>
+                <span class="salao-resumo-texto">Mesas livres · puxe uma cadeira</span>
+              </div>
+            </header>
+
+            <section class="salao-grupo" data-grupo="mesas" aria-labelledby="salao-titulo-mesas">
+              <div class="salao-grupo-topo">
+                <h3 id="salao-titulo-mesas">
+                  <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 12l7 9 7-9-7-9z"/></svg>
+                  Mesas da call
+                </h3>
+                <span class="salao-grupo-meta" data-meta="mesas">Todas livres</span>
+              </div>
+              <ul class="salao-cartoes">
+                <li><button type="button" class="salao-cartao" data-jogo="21">
+                  <span class="salao-capa" aria-hidden="true">
+                    <span class="salao-arte"><span class="salao-cartas"><img src="baralho/ace_of_spades.png" alt=""><img src="baralho/king_of_hearts.png" alt=""></span><img class="salao-pilha" src="fichas/roxa-5.png" alt=""></span>
+                    <span class="salao-selo"></span>
+                  </span>
+                  <span class="salao-corpo">
+                    <span class="salao-cabeca"><strong>21</strong><svg class="icon-svg salao-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
+                    <span class="salao-descricao">Contra a banca ou amigos. Chegue perto de 21 sem passar.</span>
+                    <span class="salao-status"></span>
+                  </span>
+                </button></li>
+                <li><button type="button" class="salao-cartao" data-jogo="poker">
+                  <span class="salao-capa" aria-hidden="true">
+                    <span class="salao-arte"><span class="salao-cartas"><img src="baralho/verso.png" alt=""><img src="baralho/verso.png" alt=""></span><img class="salao-pilha" src="fichas/preta-7.png" alt=""><img class="salao-pilha" src="fichas/vermelha-3.png" alt=""></span>
+                    <span class="salao-selo"></span>
+                  </span>
+                  <span class="salao-corpo">
+                    <span class="salao-cabeca"><strong>Poker</strong><svg class="icon-svg salao-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
+                    <span class="salao-descricao">Texas Hold'em com blinds 5/10. Sente e levante quando quiser.</span>
+                    <span class="salao-status"></span>
+                  </span>
+                </button></li>
+                <li><button type="button" class="salao-cartao" data-jogo="roleta">
+                  <span class="salao-capa" aria-hidden="true">
+                    <span class="salao-arte salao-arte-roleta"><img class="salao-roda" src="roleta/roda.svg" alt=""><img class="salao-pilha" src="fichas/vermelha-5.png" alt=""><img class="salao-pilha" src="fichas/preta-3.png" alt=""></span>
+                    <span class="salao-selo"></span>
+                  </span>
+                  <span class="salao-corpo">
+                    <span class="salao-cabeca"><strong>Roleta</strong><svg class="icon-svg salao-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
+                    <span class="salao-descricao">Aposte em números ou cores. O número certo paga 35×.</span>
+                    <span class="salao-status"></span>
+                  </span>
+                </button></li>
+                <li><button type="button" class="salao-cartao" data-jogo="aviaozinho">
+                  <span class="salao-capa" aria-hidden="true">
+                    <span class="salao-arte salao-arte-aviao"><svg class="salao-rastro" viewBox="0 0 100 60" preserveAspectRatio="none"><path d="M4 54Q54 50 92 10"/></svg><img class="salao-aviao" src="cassino-local/aviaozinho/aviao.png" alt="" draggable="false"><img class="salao-pilha" src="fichas/verde-5.png" alt=""><img class="salao-pilha" src="fichas/azul-3.png" alt=""></span>
+                    <span class="salao-selo"></span>
+                  </span>
+                  <span class="salao-corpo">
+                    <span class="salao-cabeca"><strong>Aviãozinho</strong><svg class="icon-svg salao-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
+                    <span class="salao-descricao">O multiplicador sobe no voo. Saque antes dele ir embora.</span>
+                    <span class="salao-status"></span>
+                  </span>
+                </button></li>
+              </ul>
+            </section>
+
+            <section class="salao-grupo" data-grupo="extras" aria-labelledby="salao-titulo-extras">
+              <div class="salao-grupo-topo">
+                <h3 id="salao-titulo-extras">
+                  <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4z"/></svg>
+                  <span>Apostas e seu cassino</span>
+                </h3>
+                <span class="salao-grupo-meta" data-meta="extras">Solo e palpites da call</span>
+              </div>
+              <ul class="salao-cartoes">
+                <li><button type="button" class="salao-cartao" data-jogo="comilanca">
+                  <span class="salao-capa" aria-hidden="true">
+                    <span class="salao-arte salao-arte-comilanca"></span>
+                    <span class="salao-selo"></span>
+                  </span>
+                  <span class="salao-corpo">
+                    <span class="salao-cabeca"><strong>Colheita</strong><svg class="icon-svg salao-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
+                    <span class="salao-descricao">Grade em avalanche, níveis e giros grátis com a turma.</span>
+                    <span class="salao-status"></span>
+                  </span>
+                </button></li>
+                <li><button type="button" class="salao-cartao" data-jogo="apostas">
+                  <span class="salao-capa" aria-hidden="true">
+                    <span class="salao-arte"><img class="salao-pilha" src="fichas/azul-4.png" alt=""><img class="salao-pilha" src="fichas/verde-9.png" alt=""><img class="salao-pilha" src="fichas/vermelha-6.png" alt=""></span>
+                    <span class="salao-selo"></span>
+                  </span>
+                  <span class="salao-corpo">
+                    <span class="salao-cabeca"><strong>Apostas</strong><svg class="icon-svg salao-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
+                    <span class="salao-descricao">Crie palpites na call com Colheita Coins e leve o pote.</span>
+                    <span class="salao-status"></span>
+                  </span>
+                </button></li>
+                <li><button type="button" class="salao-cartao" data-jogo="cassino">
+                  <span class="salao-capa" aria-hidden="true">
+                    <span class="salao-arte salao-arte-cassino"><img class="salao-maquina" src="cassino-local/slot.png" alt=""><span class="salao-milho"></span><span class="salao-milho"></span><span class="salao-galinha"></span><img class="salao-celeiro" src="cassino/celeiro.png" alt=""></span>
+                    <span class="salao-selo"></span>
+                  </span>
+                  <span class="salao-corpo">
+                    <span class="salao-cabeca"><strong>Seu cassino</strong><svg class="icon-svg salao-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
+                    <span class="salao-descricao">Monte seu cassino e fazenda. Rende coins mesmo fechado.</span>
+                    <span class="salao-status"></span>
+                  </span>
+                </button></li>
+              </ul>
+            </section>
+
+            <p class="salao-nota">Entre na sua conta pra apostar. A carteira vale em todas as atividades.</p>
           </div>
         </div>
         <div id="jogo-21" class="jogo-mesa" aria-labelledby="titulo-21" hidden>
