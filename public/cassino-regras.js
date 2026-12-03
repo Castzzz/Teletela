@@ -41,6 +41,10 @@ export const MELHORIAS = {
   celeiro:   { nome: 'Celeiro',           valores: [60, 100, 150, 200, 300, 400, 550, 750, 1000, 1250, 1500], custo: [300, 500, 800, 1200, 1700, 2400, 3300, 4500, 6000, 8000], unidade: 'porções' },
   bar:       { nome: 'Abrir o bar',       valores: [0, 1],                     custo: [1500],                       unidade: '' },
   // 5.2: a despensa guarda o que vem dos bichos e das fábricas (o celeiro segue só pra colheita).
+  // 5.2: fila maior só no moinho (com o Tratador, a ração vira o gargalo dos bichos)
+  moinho:    { nome: 'Moinho maior',      valores: [3, 6, 10, 15],             custo: [1200, 4000, 10000],          unidade: 'receitas na fila' },
+  // 5.2: dá ração e recolhe ovo e leite sozinho, nas mesmas horas do fazendeiro (não faz ração)
+  tratador:  { nome: 'Tratador',          valores: [0, 1],                     custo: [6000],                       unidade: '' },
   despensa:  { nome: 'Despensa',          valores: [30, 50, 80, 120, 170, 230, 300], custo: [400, 900, 1800, 3500, 6000, 10000], unidade: 'itens' },
 };
 
@@ -81,7 +85,7 @@ export const BONUS_BAR = 0.05, BONUS_BARMAN = 0.07; // por produto diferente no 
 export const FUNCIONARIOS = {
   neves:   { cargo: 'Barman',    custo: 5000,  corpo: 1, efeito: 'Cada produto no bar dá +7% em vez de +5%' },
   ll:      { cargo: 'Crupiê',    custo: 15000, corpo: 2, efeito: '+20% nas mesas de 21 e poker' },
-  gg:      { cargo: 'Segurança', custo: 25000, corpo: 3, efeito: 'Cofre guarda +4 h' },
+  gg:      { cargo: 'Segurança', custo: 20000, corpo: 3, efeito: '+30% nos caça-níqueis e roletas' }, // 5.2: era +4 h de cofre (quase ninguém aproveitava)
   cast:    { cargo: 'Gerente',   custo: 50000, corpo: 1, efeito: '+10% em tudo' },
 };
 
@@ -127,7 +131,7 @@ export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, cult
     versao: 1, salao2: true, salao3: true, fazenda2: true, fazenda4: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, visto: agora, inauguracao: novaInauguracao(agora),
     fichas: FICHAS_TEMPORADA, cofre: 0, ganhoTemporada: 0,
     maquinas: { caca: 0, roleta: 0, vinte: 0, poker: 0 },
-    niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: 0, fazendeiro: 0, despensa: 0 },
+    niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: 0, fazendeiro: 0, despensa: 0, moinho: 0, tratador: 0 },
     culturas: { ...culturas, milho: true },
     canteiros: [null, null, null], // { cultura, plantado }
     estoque: {},                    // porções por cultura (fração conta)
@@ -429,7 +433,7 @@ export const custoMaquina = (e, id) => redondo(MAQUINAS[id].custo * CRESCE ** e.
 // Quanto volta ao vender a última máquina desse tipo (null se não tem nenhuma).
 export const valorVendaMaquina = (e, id) => e.maquinas[id] ? redondo(MAQUINAS[id].custo * CRESCE ** (e.maquinas[id] - 1) * DEVOLVE) : null;
 export const custoMelhoria = (e, id) => MELHORIAS[id].custo[e.niveis[id]] ?? null;
-export const cofreHoras = e => nivel(e, 'cofre') + (e.funcionarios.gg ? 4 : 0) + legado(e, 'cofre') * 2;
+export const cofreHoras = e => nivel(e, 'cofre') + legado(e, 'cofre') * 2;
 export const capacidadeCeleiro = e => nivel(e, 'celeiro');
 // Até quando o fazendeiro trabalha sozinho: as horas dele (melhoria própria, separada do
 // cofre) depois da última vez que você abriu o cassino.
@@ -464,18 +468,21 @@ export const COZINHA = {
   croissant: { nome: 'Croissant' },
   queijo:    { nome: 'Porção de queijo' },
 };
-export const COZINHA_PRECO = 1.2, COZINHA_RESERVA = 3, COZINHA_POR_HORA = 6;
+export const COZINHA_PRECO = 1.2, COZINHA_RESERVA = 3;
+// pratos de cada tipo por hora: um terço do movimento do bar, no mínimo 4
+export const porHoraCozinha = e => Math.max(4, consumoBar(e) / 3);
 export function pratosNoBar(e) {
   if (!e.niveis.bar) return [];
   return Object.keys(COZINHA).filter(k => (e.despensa?.[k] || 0) > COZINHA_RESERVA + 0.01);
 }
 export function rendaCozinha(e) {
-  return pratosNoBar(e).reduce((t, k) => t + COZINHA_POR_HORA * ITENS[k].valor * COZINHA_PRECO, 0) * multiplicadorGeral(e);
+  return pratosNoBar(e).reduce((t, k) => t + porHoraCozinha(e) * ITENS[k].valor * COZINHA_PRECO, 0) * multiplicadorGeral(e);
 }
 export function taxaBase(e) {
   let t = 0;
   for (const [id, m] of Object.entries(MAQUINAS)) {
-    t += e.maquinas[id] * m.taxa * (m.mesa && e.funcionarios.ll ? 1.2 : 1) * (1 + nivelFama(e, id) * FAMA_BONUS);
+    const equipe = m.mesa ? (e.funcionarios.ll ? 1.2 : 1) : (e.funcionarios.gg ? 1.3 : 1);
+    t += e.maquinas[id] * m.taxa * equipe * (1 + nivelFama(e, id) * FAMA_BONUS);
   }
   return t;
 }
@@ -515,11 +522,24 @@ function venderPorcoes(e, c, n) {
   if (v) ganhar(e, v);
   return v;
 }
+// Guarda a colheita no celeiro. Cheio, o que vale menos dá lugar ao que chegou (senão o
+// milho, que sobra, entope o celeiro e o abacaxi vai todo pra feira): devolve o que não
+// coube e o que saiu pra dar lugar, pra quem chamou vender na feira.
 function guardarColheita(e, c, porcoes) {
   const livre = Math.max(0, capacidadeCeleiro(e) - totalEstoque(e));
   const guarda = Math.min(livre, porcoes);
   e.estoque[c] = (e.estoque[c] || 0) + guarda;
-  return porcoes - guarda; // o que não coube
+  let sobra = porcoes - guarda;
+  const saiu = {};
+  while (sobra > 1e-9) {
+    const barato = Object.keys(e.estoque).filter(k => e.estoque[k] > 1e-9 && CULTURAS[k].preco < CULTURAS[c].preco)
+      .sort((a, b) => CULTURAS[a].preco - CULTURAS[b].preco)[0];
+    if (!barato) break;
+    const q = Math.min(sobra, e.estoque[barato]);
+    e.estoque[barato] -= q; e.estoque[c] += q; sobra -= q;
+    saiu[barato] = (saiu[barato] || 0) + q;
+  }
+  return { sobra, saiu };
 }
 
 // Avança o tempo de "e.ultimo" até "agora", de minuto em minuto. Máximo 14 dias
@@ -543,7 +563,7 @@ export function avancar(e, agora) {
       for (const c of produtosNoBar(e)) e.estoque[c] = Math.max(0, e.estoque[c] - gasto);
       // cozinha: tira os pratos vendidos da despensa, sem passar da reserva
       for (const k of pratosNoBar(e)) {
-        const resta = e.despensa[k] - COZINHA_POR_HORA * h;
+        const resta = e.despensa[k] - porHoraCozinha(e) * h;
         e.despensa[k] = resta < COZINHA_RESERVA + 0.01 ? COZINHA_RESERVA : resta;
       }
     }
@@ -552,11 +572,13 @@ export function avancar(e, agora) {
     // última visita (e.visto); depois disso a colheita espera você. O que não cabe no
     // celeiro vai pra feira e o dinheiro cai no cofre, mesmo acima do limite das máquinas.
     if (t <= fazendeiroAte(e)) {
+      if (e.niveis.tratador) tratar(e, t);
       e.canteiros.forEach(cant => {
         if (!cant) return;
         while (cant.plantado + tempoCultura(e, cant.cultura) <= t) {
-          const sobra = guardarColheita(e, cant.cultura, CULTURAS[cant.cultura].porcoes);
+          const { sobra, saiu } = guardarColheita(e, cant.cultura, CULTURAS[cant.cultura].porcoes);
           if (sobra) e.cofre += sobra * precoVenda(cant.cultura);
+          for (const [k, q] of Object.entries(saiu)) e.cofre += q * precoVenda(k);
           cant.plantado += tempoCultura(e, cant.cultura);
           replantar(cant);
         }
@@ -567,6 +589,14 @@ export function avancar(e, agora) {
   virarDia(e, agora);
   garantirBalcao(e, agora);
   return garantirEncomendas(e, agora);
+}
+
+// Tratador: recolhe o que ficou pronto (se couber na despensa) e dá ração a quem tem fome.
+function tratar(e, t) {
+  for (const [tipo, b] of Object.entries(BICHOS)) for (const bicho of e.bichos?.[tipo] || []) {
+    if (bichoPronto(bicho, tipo, t) && guardar(e, b.da, 1)) bicho.comeu = null;
+    if (bicho.comeu == null && quanto(e, 'racao') >= b.come) { tirar(e, 'racao', b.come); bicho.comeu = t; }
+  }
 }
 
 function ganhar(e, valor) {
@@ -592,9 +622,10 @@ export const acoes = {
     const cant = e.canteiros[i];
     if (!cant) return { ok: false, erro: 'Nada plantado.' };
     if (cant.plantado + tempoCultura(e, cant.cultura) > agora) return { ok: false, erro: 'Ainda não está pronto.' };
-    const sobra = guardarColheita(e, cant.cultura, CULTURAS[cant.cultura].porcoes);
-    // O que não coube no celeiro é vendido na hora, barato.
-    const venda = sobra ? venderPorcoes(e, cant.cultura, sobra) : 0;
+    const { sobra, saiu } = guardarColheita(e, cant.cultura, CULTURAS[cant.cultura].porcoes);
+    // O que não coube no celeiro (e o mais barato que saiu pra dar lugar) é vendido na hora, barato.
+    let venda = sobra ? venderPorcoes(e, cant.cultura, sobra) : 0;
+    for (const [k, q] of Object.entries(saiu)) venda += venderPorcoes(e, k, q);
     e.canteiros[i] = replantar({ ...cant, plantado: agora });
     return { ok: true, porcoes: CULTURAS[cant.cultura].porcoes - sobra, venda };
   },
@@ -664,6 +695,7 @@ export const acoes = {
   melhorar(e, id) {
     const c = custoMelhoria(e, id);
     if (c == null) return { ok: false, erro: 'Já está no máximo.' };
+    if (id === 'moinho' && !e.fabricas?.moinho) return { ok: false, erro: 'Construa o moinho primeiro.' };
     if (e.fichas < c) return { ok: false, erro: 'Coins insuficientes.' };
     e.fichas -= c; e.niveis[id]++;
     if (id === 'canteiros') e.canteiros.push(null);
@@ -847,6 +879,7 @@ export const RECEITAS = {
   queijo:    { fabrica: 'laticinio', tempo: 15 * MIN, faz: 1, pede: { leite: 3 } },
 };
 export const FILA = 3; // receitas na fila de cada fábrica
+export const filaDe = (e, id) => id === 'moinho' ? nivel(e, 'moinho') : FILA; // o moinho cresce com a melhoria
 // Fazenda construída (5.2, 03/12): só o celeiro e os canteiros vêm de padrão;
 // galinheiro, curral, moinho, padaria e laticínio são construídos pelo jogador.
 const CERCADO_DE = { galinha: 'galinheiro', vaca: 'curral' };
@@ -870,7 +903,7 @@ const temTudo = (e, pede, vezes = 1) => Object.entries(pede).every(([k, q]) => q
 
 export function garantirFazenda(e, agora = e.ultimo) {
   if (!e.fazenda3) {
-    e.niveis.despensa ??= 0;
+    e.niveis.despensa ??= 0; e.niveis.moinho ??= 0; e.niveis.tratador ??= 0;
     e.despensa ??= {};
     e.bichos ??= { galinha: [], vaca: [] };
     e.fabricas ??= {};
@@ -1031,7 +1064,7 @@ Object.assign(acoes, {
   produzir(e, receita, agora) {
     const r = RECEITAS[receita], f = e.fabricas[r.fabrica];
     if (!f) return { ok: false, erro: `Construa ${FABRICAS[r.fabrica].nome.toLowerCase()} primeiro.` };
-    if (f.fila.length >= FILA) return { ok: false, erro: 'A fila está cheia. Recolha o que ficou pronto.' };
+    if (f.fila.length >= filaDe(e, r.fabrica)) return { ok: false, erro: 'A fila está cheia. Recolha o que ficou pronto.' };
     if (!temTudo(e, r.pede)) return { ok: false, erro: 'Faltam ingredientes.' };
     for (const [k, q] of Object.entries(r.pede)) tirar(e, k, q);
     const inicio = Math.max(agora, f.fila.at(-1)?.fim ?? agora);
