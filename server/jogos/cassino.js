@@ -11,9 +11,9 @@ const texto = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
 
 // Amigos de mentira, só no servidor de teste, pra dar pra visitar e ajudar sozinho.
 const DEMOS = {
-  'demo-ll': { nome: 'LL', dias: 24, maq: { caca: 10, roleta: 5, vinte: 3, poker: 1 }, niv: { salao: 4, cofre: 3, canteiros: 5, bar: 1, celeiro: 7, adubo: 1 }, func: { ll: true, neves: true }, culturas: ['milho', 'morango', 'laranja', 'cafe'], estoque: { laranja: 30, cafe: 40, morango: 8 }, ganho: 98000 },
-  'demo-neves': { nome: 'Neves', dias: 9, maq: { caca: 8, roleta: 2 }, niv: { salao: 1, cofre: 1, canteiros: 2, bar: 1, celeiro: 3 }, func: {}, culturas: ['milho', 'morango', 'laranja'], estoque: { morango: 12 }, ganho: 21000 },
-  'demo-gg': { nome: 'GG', dias: 41, maq: { caca: 10, roleta: 8, vinte: 4, poker: 2 }, niv: { salao: 5, cofre: 3, canteiros: 9, bar: 1, celeiro: 10, adubo: 3 }, func: { ll: true, neves: true, gg: true }, culturas: ['milho', 'morango', 'laranja', 'cafe', 'uva', 'abacaxi'], estoque: { laranja: 200, cafe: 300, uva: 400, abacaxi: 300, morango: 90 }, ganho: 412000 },
+  'demo-ll': { nome: 'LL', dias: 24, maq: { caca: 10, roleta: 5, vinte: 3, poker: 1 }, niv: { salao: 4, cofre: 3, canteiros: 5, bar: 1, celeiro: 7, adubo: 1 }, func: { ll: true, neves: true }, culturas: ['milho', 'morango', 'laranja', 'cafe'], estoque: { laranja: 30, cafe: 40, morango: 8 }, bichos: { galinha: 4, vaca: 2 }, fabricas: ['moinho', 'padaria'], barraca: [{ item: 'pao', qtd: 2, preco: 45 }, { item: 'ovo', qtd: 4, preco: 32 }, null, null], ganho: 98000 },
+  'demo-neves': { nome: 'Neves', dias: 9, maq: { caca: 8, roleta: 2 }, niv: { salao: 1, cofre: 1, canteiros: 2, bar: 1, celeiro: 3 }, func: {}, culturas: ['milho', 'morango', 'laranja'], estoque: { morango: 12 }, bichos: { galinha: 2, vaca: 0 }, fabricas: ['moinho'], barraca: [{ item: 'racao', qtd: 5, preco: 5 }, null, null, null], ganho: 21000 },
+  'demo-gg': { nome: 'GG', dias: 41, maq: { caca: 10, roleta: 8, vinte: 4, poker: 2 }, niv: { salao: 5, cofre: 3, canteiros: 9, bar: 1, celeiro: 10, adubo: 3 }, func: { ll: true, neves: true, gg: true }, culturas: ['milho', 'morango', 'laranja', 'cafe', 'uva', 'abacaxi'], estoque: { laranja: 200, cafe: 300, uva: 400, abacaxi: 300, morango: 90 }, bichos: { galinha: 6, vaca: 4 }, fabricas: ['moinho', 'padaria', 'laticinio'], barraca: [{ item: 'queijo', qtd: 2, preco: 160 }, { item: 'croissant', qtd: 3, preco: 180 }, { item: 'leite', qtd: 4, preco: 80 }, null], ganho: 412000 },
 };
 
 export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, aoMudarFichas = () => {}, aoGanhar = () => {} }) {
@@ -66,6 +66,13 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         return { cultura: cult, plantado: t - (i / 10) * R.tempoCultura(e, cult) };
       });
       e.estoque = { ...c.estoque };
+      if (c.bichos) {
+        e.bichos.galinha = Array.from({ length: c.bichos.galinha || 0 }, () => ({ comeu: t }));
+        e.bichos.vaca = Array.from({ length: c.bichos.vaca || 0 }, () => ({ comeu: t }));
+      }
+      for (const f of c.fabricas || []) e.fabricas[f] = { fila: [] };
+      if (c.barraca) e.barraca = c.barraca.map(o => o ? { ...o } : null);
+      R.garantirFazendaLayout(e);
       e.encomendas = []; R.garantirEncomendas(e, t); // do tamanho do celeiro do amigo
       e.ultimo = t; e.ganhoTemporada = c.ganho;
       delete e.fichas;
@@ -264,8 +271,10 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (!de(R.FUNCIONARIOS, p.id)) return cb({ erro: 'Escolha quem contratar.' });
           r = rodar(e => R.acoes.contratar(e, p.id)); break;
         case 'mover': {
-          if (!de(R.PECAS, p.tipo) || !inteiro(p.i)) return cb({ erro: 'Escolha a peça.' });
-          r = R.acoes.mover(j.estado, p.tipo, p.i, p.x, p.y);
+          const faz = p.mapa === 'fazenda';
+          const pecas = faz ? R.PECAS_FAZENDA : R.PECAS;
+          if (!de(pecas, p.tipo) || !inteiro(p.i)) return cb({ erro: 'Escolha a peça.' });
+          r = R.acoes.mover(j.estado, p.tipo, p.i, p.x, p.y, faz ? 'fazenda' : 'cassino');
           if (r.ok) salvar();
           break;
         }
@@ -282,15 +291,19 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           break;
         case 'alavanca': r = rodar(e => R.acoes.clicar(e, t), { gravarJa: false }); break;
         // ---- Fazenda 5.2: bichos, fábricas, balcão, barraquinha e gorjetas ----
-        case 'comprarBicho':
+        case 'comprarBicho': {
           if (!de(R.BICHOS, p.tipo)) return cb({ erro: 'Escolha o bicho.' });
-          r = rodar(e => R.acoes.comprarBicho(e, p.tipo)); break;
+          const pos = Number.isSafeInteger(p.x) && Number.isSafeInteger(p.y) ? [p.x, p.y] : null;
+          r = rodar(e => R.acoes.comprarBicho(e, p.tipo, pos)); break;
+        }
         case 'alimentar': case 'recolher':
           if (!de(R.BICHOS, p.tipo) || (p.i != null && !inteiro(p.i))) return cb({ erro: 'Escolha o bicho.' });
           r = rodar(e => R.acoes[p.acao](e, p.tipo, p.i ?? null, t)); break;
-        case 'construir':
+        case 'construir': {
           if (!de(R.FABRICAS, p.id)) return cb({ erro: 'Escolha a fábrica.' });
-          r = rodar(e => R.acoes.construir(e, p.id)); break;
+          const pos = Number.isSafeInteger(p.x) && Number.isSafeInteger(p.y) ? [p.x, p.y] : null;
+          r = rodar(e => R.acoes.construir(e, p.id, pos)); break;
+        }
         case 'produzir':
           if (!de(R.RECEITAS, p.receita)) return cb({ erro: 'Escolha a receita.' });
           r = rodar(e => R.acoes.produzir(e, p.receita, t)); break;

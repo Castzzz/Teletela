@@ -451,12 +451,23 @@ test('fama do poker: o teto de 100 mãos volta no dia seguinte', () => {
   assert.equal(e.fama.poker, 150);
 });
 
-test('fazenda 5.2: ração no moinho, galinha come e bota ovo, padaria faz pão e a despensa tem limite', () => {
+test('fazenda 5.2: começa sem construções; constrói moinho e galinheiro, galinha bota ovo, padaria faz pão', () => {
   const { conectar, passar } = montar({ teste: true }); // começa com 5.000
   const ana = conectar('Ana');
   let r = ana.pedir('ver');
-  assert.equal(r.estado.bichos.galinha.length, 2, 'começa com 2 galinhas');
-  assert.ok(r.estado.fabricas.moinho, 'e com o moinho');
+  assert.equal(r.estado.bichos.galinha.length, 0, 'começa só com celeiro e canteiros');
+  assert.equal(r.estado.fabricas.moinho, undefined, 'moinho é comprado na loja');
+  assert.equal(R.retangulosFazenda(r.estado).length, 0);
+  // constrói moinho e galinheiro (1ª + 2ª galinha)
+  const s0 = ana.saldo;
+  assert.ok(!ana.pedir('construir', { id: 'moinho' }).erro);
+  assert.equal(ana.saldo, s0 - R.FABRICAS.moinho.custo);
+  assert.ok(!ana.pedir('comprarBicho', { tipo: 'galinha' }).erro);
+  assert.ok(!ana.pedir('comprarBicho', { tipo: 'galinha' }).erro);
+  r = ana.pedir('ver');
+  assert.equal(r.estado.bichos.galinha.length, 2);
+  assert.equal(r.estado.fazendaLayout.moinho.length, 1);
+  assert.equal(r.estado.fazendaLayout.galinheiro.length, 1);
   assert.match(ana.pedir('alimentar', { tipo: 'galinha' }).erro, /ração/);
   // colhe milho pra fazer ração
   ana.pedir('plantarVazios', { cultura: 'milho' });
@@ -493,6 +504,7 @@ test('fazenda 5.2: ração no moinho, galinha come e bota ovo, padaria faz pão 
 
 test('fazenda 5.2: a fila da fábrica anda uma receita de cada vez e trava em 3', () => {
   const e = R.novoEstado(0);
+  R.acoes.construir(e, 'moinho');
   e.estoque.milho = 20;
   for (let i = 0; i < 3; i++) assert.ok(R.acoes.produzir(e, 'racao', 0).ok);
   assert.match(R.acoes.produzir(e, 'racao', 0).erro, /fila/);
@@ -610,13 +622,15 @@ test('gorjetas: só com máquina, cada uma uma vez, VIP paga mais e tem limite p
   assert.deepEqual(R.gorjetasEm(e, quando), []);
 });
 
-test('save de antes da 5.2 ganha a fazenda nova (2 galinhas, moinho, despensa) ao carregar', () => {
+test('save de antes da 5.2 ganha a estrutura da fazenda nova (despensa, balcão, barraquinha, grade) ao carregar', () => {
   const e = R.novoEstado(0);
-  for (const k of ['fazenda3', 'bichos', 'fabricas', 'despensa', 'balcao', 'barraca', 'balcaoN', 'gorjetasPegas', 'gorjetasHoje']) delete e[k];
+  for (const k of ['fazenda3', 'fazenda4', 'fazendaLayout', 'bichos', 'fabricas', 'despensa', 'balcao', 'barraca', 'balcaoN', 'gorjetasPegas', 'gorjetasHoje']) delete e[k];
   delete e.niveis.despensa;
   R.avancar(e, R.HORA);
-  assert.equal(e.bichos.galinha.length, 2);
-  assert.ok(e.fabricas.moinho);
+  assert.equal(e.bichos.galinha.length, 0, 'só celeiro e canteiros vêm de padrão');
+  assert.equal(Object.keys(e.fabricas).length, 0);
+  assert.equal(e.fazenda4, true);
+  assert.equal(R.retangulosFazenda(e).length, 0);
   assert.equal(R.capacidadeDespensa(e), R.MELHORIAS.despensa.valores[0]);
   assert.equal(e.balcao.filter(v => v.itens).length, R.BALCAO.vagas);
 });
@@ -794,4 +808,118 @@ test('personalização do salão: chão, parede, peças soltas móveis, remoçã
   assert.equal(fim.estado.decoracao.parede, 'preta');
   assert.deepEqual(fim.estado.decoracao.pecas, { banquinho: 0, cadeira: 0, grade: 0, luz: 0 });
   assert.equal(fim.estado.layout.luz.length, 0);
+});
+
+test('fazenda em grade: comprar construções, validar posição/coins, mover e respeitar fixos', () => {
+  const { conectar, fichas } = montar({ teste: true });
+  const a = conectar('Ana');
+  a.pedir('ver');
+  fichas.ajustar('Ana', 50_000);
+  const terreno = R.terrenoFazenda();
+  const [campo, celeiro] = terreno.fixos;
+
+  // sem moinho não dá pra construir o curral (vaca)
+  assert.match(a.pedir('comprarBicho', { tipo: 'vaca' }).erro, /moinho/i);
+  // posição inválida (em cima do campo ou do celeiro ou nos pinheiros) é recusada sem descontar coins
+  const sAntes = a.saldo;
+  assert.equal(a.pedir('construir', { id: 'moinho', x: campo.x, y: campo.y }).erro, 'Não cabe aí.');
+  assert.equal(a.pedir('construir', { id: 'moinho', x: celeiro.x, y: celeiro.y }).erro, 'Não cabe aí.');
+  assert.equal(a.pedir('construir', { id: 'moinho', x: 10, y: 0 }).erro, 'Não cabe aí.');
+  assert.equal(a.saldo, sAntes, 'não desconta quando a posição é inválida');
+
+  // constrói todas as 5 construções (posição explícita e automática)
+  assert.ok(!a.pedir('construir', { id: 'moinho', x: 33, y: 5 }).erro);
+  assert.ok(!a.pedir('comprarBicho', { tipo: 'galinha' }).erro);
+  assert.ok(!a.pedir('comprarBicho', { tipo: 'vaca' }).erro);
+  assert.ok(!a.pedir('construir', { id: 'padaria' }).erro);
+  const r = a.pedir('construir', { id: 'laticinio' });
+  assert.ok(!r.erro);
+
+  const e = r.estado;
+  assert.deepEqual(e.fazendaLayout.moinho, [[33, 5]]);
+  for (const tipo of ['moinho', 'galinheiro', 'curral', 'padaria', 'laticinio']) {
+    assert.equal(e.fazendaLayout[tipo].length, 1, `${tipo} posicionado`);
+  }
+  // nenhuma peça sobrepõe outra nem os fixos
+  const rs = R.retangulosFazenda(e);
+  assert.equal(rs.length, 5);
+  for (const p of rs) assert.ok(R.cabeFazenda(e, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }), `${p.tipo} em lugar válido`);
+
+  // mover na fazenda: aceita lugar livre e recusa sobreposição / fixos / tipo estranho
+  assert.equal(a.pedir('mover', { mapa: 'fazenda', tipo: 'padaria', i: 0, x: campo.x, y: campo.y }).erro, 'Não cabe aí.');
+  assert.equal(a.pedir('mover', { mapa: 'fazenda', tipo: 'padaria', i: 0, x: celeiro.x, y: celeiro.y }).erro, 'Não cabe aí.');
+  assert.equal(a.pedir('mover', { mapa: 'fazenda', tipo: 'padaria', i: 0, x: 33, y: 5 }).erro, 'Não cabe aí.');
+  assert.ok(a.pedir('mover', { mapa: 'fazenda', tipo: 'caca', i: 0, x: 5, y: 28 }).erro, 'peça do salão não move na fazenda');
+  assert.ok(a.pedir('mover', { mapa: 'fazenda', tipo: 'padaria', i: 99, x: 5, y: 28 }).erro);
+  const rMov = a.pedir('mover', { mapa: 'fazenda', tipo: 'padaria', i: 0, x: 5, y: 27 });
+  assert.ok(!rMov.erro);
+  assert.deepEqual(rMov.estado.fazendaLayout.padaria[0], [5, 27]);
+
+  // comprar mais galinhas não cria outro galinheiro e mantém a posição escolhida
+  const posGalAntes = [...rMov.estado.fazendaLayout.galinheiro[0]];
+  const rGal = a.pedir('comprarBicho', { tipo: 'galinha' });
+  assert.equal(rGal.estado.bichos.galinha.length, 2);
+  assert.equal(rGal.estado.fazendaLayout.galinheiro.length, 1);
+  assert.deepEqual(rGal.estado.fazendaLayout.galinheiro[0], posGalAntes);
+
+  // sem coins suficientes recusa construir
+  fichas.ajustar('Ana', -a.saldo);
+  const rSem = a.pedir('comprarBicho', { tipo: 'vaca' });
+  assert.equal(rSem.erro, 'Coins insuficientes.');
+
+  // reset da temporada zera as construções da fazenda
+  const fim = a.pedir('encerrarTemporada');
+  assert.equal(R.retangulosFazenda(fim.estado).length, 0);
+  assert.equal(fim.estado.bichos.galinha.length, 0);
+  assert.equal(Object.keys(fim.estado.fabricas).length, 0);
+});
+
+test('migração fazenda4: save existente com bichos, fábricas, filas, itens e coins ganha construções sem perder nada', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-fazenda4-'));
+  try {
+    const t = Date.UTC(2026, 10, 25, 15);
+    const antigo = R.novoEstado(t);
+    delete antigo.fazenda4;
+    delete antigo.fazendaLayout;
+    antigo.bichos = {
+      galinha: [{ comeu: t - 5 * R.MIN }, { comeu: null }, { comeu: t - 20 * R.MIN }],
+      vaca: [{ comeu: t - 10 * R.MIN }],
+    };
+    antigo.fabricas = {
+      moinho: { fila: [{ receita: 'racao', fim: t + R.MIN }] },
+      padaria: { fila: [{ receita: 'pao', fim: t + 4 * R.MIN }, { receita: 'croissant', fim: t + 19 * R.MIN }] },
+      laticinio: { fila: [] },
+    };
+    antigo.despensa = { racao: 7, ovo: 4, leite: 2, pao: 1 };
+    const fichasAntes = 9876;
+    fs.writeFileSync(path.join(dir, 'cassino.json'), JSON.stringify({
+      version: 1,
+      temporada: { numero: 1, inicio: t, fim: Date.UTC(2027, 0, 1) },
+      jogadores: { Ana: { nome: 'Ana', estado: antigo } },
+    }));
+    const { conectar, fichas } = montar({ diretorio: dir });
+    fichas.pegar('Ana', 'Ana');
+    fichas.ajustar('Ana', fichasAntes - fichas.resumo('Ana').saldo);
+    const a = conectar('Ana');
+    const r = a.pedir('ver');
+    const e = r.estado;
+    assert.equal(a.saldo, fichasAntes, 'não perde coins');
+    assert.equal(e.fazenda4, true, 'ganha flag fazenda4');
+    assert.equal(e.bichos.galinha.length, 3, 'mantém todas as galinhas');
+    assert.equal(e.bichos.galinha[0].comeu, t - 5 * R.MIN, 'mantém estado de alimentação');
+    assert.equal(e.bichos.vaca.length, 1, 'mantém as vacas');
+    assert.equal(e.fabricas.moinho.fila.length, 1, 'mantém fila do moinho');
+    assert.equal(e.fabricas.padaria.fila.length, 2, 'mantém fila da padaria');
+    assert.equal(e.fabricas.padaria.fila[1].receita, 'croissant');
+    assert.deepEqual(e.despensa, { racao: 7, ovo: 4, leite: 2, pao: 1 }, 'mantém itens da despensa');
+    // todas as 5 construções foram posicionadas automaticamente na grade sem colisão
+    for (const tipo of ['moinho', 'padaria', 'laticinio', 'galinheiro', 'curral']) {
+      assert.equal(e.fazendaLayout[tipo].length, 1, `${tipo} colocado na grade`);
+    }
+    for (const p of R.retangulosFazenda(e)) {
+      assert.ok(R.cabeFazenda(e, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }), `${p.tipo} em posição válida`);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
