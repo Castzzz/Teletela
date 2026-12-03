@@ -916,6 +916,7 @@
 .barraca-form .cassino-botao { white-space: nowrap; justify-self: stretch; }
 .cassino-barraca .cassino-cartao-topo { flex-wrap: wrap; gap: .2rem .6rem; }
 .cassino-barraca ul:has(.por-a-venda) { grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); }
+.cassino-barraca ul:has(.por-a-venda) li:not(:has(.por-a-venda)) { grid-column: 1 / -1; }
 .cassino-barraca li:has(.por-a-venda) { display: block; }
 .cassino-barraca .por-a-venda { width: 100%; }
 @container cassino (max-width: 640px) {

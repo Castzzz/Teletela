@@ -87,8 +87,8 @@ app.whenReady().then(async () => {
   // Fazenda: planta milho no primeiro canteiro e nos vazios, pula 1 hora e colhe tudo.
   await click(a, '[data-cena-aba="roca"]');
   await until(a, 'document.querySelectorAll(".faz-canteiro:not(.bloqueado)").length === 3 && document.querySelectorAll(".faz-canteiro.bloqueado").length === 17');
-  // a cena do cassino some e os canteiros têm o estilo da fazenda; começa sem construções
-  await until(a, '!document.querySelector(".cassino-sala").offsetWidth && document.querySelector(".faz-canteiro").offsetWidth >= 24 && !document.querySelector(".cassino-celeiro").hidden && document.querySelector(".cassino-loja-titulo").textContent === "Loja da fazenda" && document.querySelectorAll(".faz-obj").length === 0');
+  // a cena do cassino some e os canteiros têm o estilo da fazenda; começa com a barraquinha na cena e coluna enxuta
+  await until(a, '!document.querySelector(".cassino-sala").offsetWidth && document.querySelector(".faz-canteiro").offsetWidth >= 24 && !document.querySelector(".cassino-celeiro").hidden && !document.querySelector(".cassino-lado .cassino-barraca") && !document.querySelector(".cassino-lado .cassino-balcao") && !document.querySelector(".cassino-lado .cassino-encomendas") && document.querySelector(".cassino-loja-titulo").textContent === "Loja da fazenda" && document.querySelectorAll(".faz-obj").length === 1 && document.querySelectorAll(".obj-barraquinha").length === 1');
   await click(a, '.faz-canteiro[data-canteiro="0"]');
   await until(a, '!document.querySelector(".cassino-sementes").hidden');
   await print(a, '2-sementes');
@@ -99,14 +99,33 @@ app.whenReady().then(async () => {
   await click(a, '.cassino-sementes [data-semente="milho"][data-modo="vazios"]');
   await until(a, '!document.querySelector(".faz-canteiro.vazio")');
   // o fazendeiro colhe e replanta sozinho: 1 h = 12 pipocas por canteiro
-  await until(a, 'document.querySelectorAll(".cassino-encomendas [data-entregar]").length === 3');
   await click(a, '[data-pular="3600000"]');
   await until(a, 'document.querySelector(".cassino-celeiro").textContent.includes("36 de 60") && !document.querySelector(".faz-canteiro.vazio")');
+  // balões pixel em cima da barraquinha avisando balcão e encomenda pronta
+  await until(a, 'Boolean(document.querySelector(".faz-balao[data-abrir-construcao=barraquinha][data-abrir-aba=balcao]")) && Boolean(document.querySelector(".faz-balao.pronto[data-abrir-construcao=barraquinha][data-abrir-aba=encomendas]"))');
   await print(a, '3-roca-pronta');
-  // encomenda: com 36 pipocas no celeiro, o primeiro pedido (de milho) dá pra entregar
-  await until(a, '!document.querySelector(".cassino-encomendas [data-entregar=\\"0\\"]").disabled');
-  await click(a, '.cassino-encomendas [data-entregar="0"]');
-  await until(a, 'document.querySelector(".cassino-encomendas li").textContent.includes("Novo pedido em")');
+  // clicar no balão de encomendas abre o painel da barraquinha direto na aba Encomendas
+  await click(a, '.faz-balao[data-abrir-construcao="barraquinha"][data-abrir-aba="encomendas"]');
+  await until(a, '!document.querySelector(".cassino-painel-faz").hidden && document.querySelectorAll(".cassino-painel-faz .cassino-encomendas [data-entregar]").length === 3');
+  await until(a, '!document.querySelector(".cassino-painel-faz [data-entregar=\\"0\\"]").disabled');
+  await click(a, '.cassino-painel-faz [data-entregar="0"]');
+  await until(a, 'document.querySelector(".cassino-painel-faz .cassino-encomendas li").textContent.includes("Novo pedido em")');
+  // aba Balcão: vizinhos esperando e dispensar/atender funcionam
+  await click(a, '.cassino-painel-faz [data-barraca-aba="balcao"]');
+  await until(a, 'document.querySelectorAll(".cassino-painel-faz .cassino-balcao [data-dispensar]").length === 3');
+  await click(a, '.cassino-painel-faz [data-dispensar="0"]');
+  await until(a, 'document.querySelector(".cassino-painel-faz .cassino-balcao li").textContent.includes("Próximo vizinho em")');
+  // aba Barraquinha: pôr item à venda pelo formulário e tirar
+  await click(a, '.cassino-painel-faz [data-barraca-aba="barraca"]');
+  await until(a, 'Boolean(document.querySelector(".cassino-painel-faz [data-barraca-vaga=\\"0\\"]"))');
+  await click(a, '.cassino-painel-faz [data-barraca-vaga="0"]');
+  await until(a, '!document.querySelector(".cassino-sementes").hidden && Boolean(document.querySelector(".cassino-sementes .barraca-form"))');
+  await click(a, '.cassino-sementes [data-por-barraca="0"]');
+  await until(a, 'document.querySelector(".cassino-sementes").hidden && Boolean(document.querySelector(".cassino-painel-faz [data-tirar-barraca=\\"0\\"]"))');
+  await click(a, '.cassino-painel-faz [data-tirar-barraca="0"]');
+  await until(a, 'Boolean(document.querySelector(".cassino-painel-faz [data-barraca-vaga=\\"0\\"]"))');
+  await click(a, '[data-fechar-painel-faz]');
+  await until(a, 'document.querySelector(".cassino-painel-faz").hidden');
 
   // Construções na fazenda: abrir loja da fazenda, comprar moinho e galinheiro, abrir painel e mover no modo Editar fazenda.
   await click(a, '[data-abrir-loja]');
@@ -152,16 +171,24 @@ app.whenReady().then(async () => {
   await print(a, '4-amigos');
   await click(a, '[data-visitar="demo-gg"]');
   await until(a, '!document.querySelector(".cassino-visitando").hidden && document.querySelectorAll(".obj-poker").length === 2');
-  if (await js(a, '!document.querySelector(".cassino-encomendas").hidden')) throw Error('Encomendas aparecem na visita');
+  if (await js(a, 'Boolean(document.querySelector(".cassino-lado .cassino-encomendas"))')) throw Error('Encomendas aparecem na coluna');
   const antesAjuda = await saldo();
   await click(a, '.cassino-ajudar');
   await until(a, 'document.querySelector(".cassino-ajudar").disabled');
   await until(a, `Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, "")) > ${antesAjuda}`);
   await print(a, '5-visita-gg');
-  // Na visita, a aba Fazenda mostra as construções do amigo sem permitir editar.
+  // Na visita, a aba Fazenda mostra as construções + barraquinha do amigo sem permitir editar;
+  // clicar na barraquinha abre só a compra (sem abas Balcão/Encomendas).
   await click(a, '[data-cena-aba="roca"]');
-  await until(a, 'document.querySelectorAll(".faz-obj").length === 5 && document.querySelector(".cassino-editar-faz").hidden');
-  await wait(1500); await print(a, '5-visita-gg-fazenda');
+  await until(a, 'document.querySelectorAll(".faz-obj").length === 6 && document.querySelector(".cassino-editar-faz").hidden');
+  await wait(800); await print(a, '5-visita-gg-fazenda');
+  await click(a, '.obj-barraquinha');
+  await until(a, '!document.querySelector(".cassino-painel-faz").hidden && document.querySelector(".cassino-painel-faz").textContent.includes("Barraquinha de GG") && !document.querySelector(".cassino-painel-faz [data-barraca-aba]")');
+  const saldoAntesCompra = await saldo();
+  await click(a, '.cassino-painel-faz [data-comprar-vaga="0"]');
+  await until(a, `Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, "")) < ${saldoAntesCompra}`);
+  await click(a, '[data-fechar-painel-faz]');
+  await until(a, 'document.querySelector(".cassino-painel-faz").hidden');
   await click(a, '.cassino-voltar');
   await until(a, 'document.querySelector(".cassino-visitando").hidden');
 
