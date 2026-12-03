@@ -923,3 +923,25 @@ test('migração fazenda4: save existente com bichos, fábricas, filas, itens e 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('cozinha do bar: vende os pratos da despensa até a reserva e o bônus conta uma vez só', () => {
+  const H = 3600e3;
+  const e = R.novoEstado(0);
+  e.maquinas.caca = 1; e.niveis.bar = 1; e.niveis.cofre = 3; e.estoque = {};
+  R.avancar(e, R.INAUGURACAO); // passa da inauguração (que dobraria a conta)
+  e.cofre = 0; e.despensa = { queijo: 10, pao: 2, ovo: 8, leite: 5 };
+  const antes = { ...e.despensa }, cofre = e.cofre;
+  // queijo, ovo e leite estão acima da reserva; pão (2) fica guardado pro balcão
+  assert.deepEqual(R.pratosNoBar(e).sort(), ['leite', 'ovo', 'queijo']);
+  assert.equal(R.bonusBar(e), R.BONUS_BAR, 'três pratos valem um bônus só');
+  const esperado = R.COZINHA_POR_HORA * (80 + 8 + 20) * R.COZINHA_PRECO;
+  assert.ok(Math.abs(R.rendaCozinha(e) - esperado) < 1e-9);
+  R.avancar(e, R.INAUGURACAO + H / 6); // 10 min: 1 de cada prato
+  assert.ok(Math.abs(e.despensa.queijo - (antes.queijo - 1)) < 1e-6);
+  assert.equal(e.despensa.pao, 2);
+  assert.ok(e.cofre > cofre);
+  R.avancar(e, R.INAUGURACAO + 10 * H);
+  for (const k of ['queijo', 'ovo', 'leite']) assert.equal(e.despensa[k], R.COZINHA_RESERVA);
+  assert.deepEqual(R.pratosNoBar(e), []);
+  assert.equal(R.bonusBar(e), 0);
+});

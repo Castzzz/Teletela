@@ -574,7 +574,8 @@ export function configurarCassino({ socket, appState, showToast }) {
     const info = $('.cassino-bar-info');
     if (info) por(info, '<span class="cassino-produtos">' + Object.entries(R.CULTURAS).filter(([c]) => x.culturas[c]).map(([c, cu]) =>
       `<img src="cassino/${cu.icone}.png" class="${(x.estoque[c] || 0) >= 0.01 ? '' : 'vazio'}" title="${cu.produto}: ${fmt(x.estoque[c] || 0)} porções" alt="${cu.produto}">`).join('')
-      + `</span><span class="cassino-aviso">+${Math.round(R.bonusBar(x) * 100)}% · ${fmt(R.rendaBar(x))}/h</span>`);
+      + R.pratosNoBar(x).map(k => `<img src="cassino/${R.ITENS[k].icone}.png" title="${R.COZINHA[k].nome} (cozinha): ${fmt(Math.floor(x.despensa[k]))} na despensa" alt="${R.COZINHA[k].nome}">`).join('')
+      + `</span><span class="cassino-aviso">+${Math.round(R.bonusBar(x) * 100)}% · ${fmt(R.rendaBar(x) + R.rendaCozinha(x))}/h</span>`);
     atualizarGente(x);
     desenharGorjetas(x);
   }
@@ -1027,7 +1028,7 @@ export function configurarCassino({ socket, appState, showToast }) {
   function desenharCeleiro(x) {
     const cap = R.capacidadeCeleiro(x), total = R.totalEstoque(x);
     const resumo = x.niveis.bar
-      ? `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Bar vende ${R.consumoBar(x).toFixed(1).replace('.', ',')}/h (${fmt(R.rendaBar(x))} coins/h).`
+      ? `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Bar vende ${R.consumoBar(x).toFixed(1).replace('.', ',')}/h (${fmt(R.rendaBar(x))} coins/h)${R.pratosNoBar(x).length ? ` · Cozinha ${fmt(R.rendaCozinha(x))} coins/h` : ''}.`
       : `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Sem bar, venda nas encomendas ou na feira.`;
     let h = `<div class="cassino-cartao-topo"><h3>Celeiro</h3><span>${fmt(total)} de ${fmt(cap)} porções</span></div>`
       + `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div>`
