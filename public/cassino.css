@@ -107,7 +107,7 @@
 .cassino-cena { position: relative; flex: 1; overflow: auto; image-rendering: pixelated; }
 .cassino-cena[hidden] { display: none; }
 .cassino-cena[data-cena="cassino"] {
-  display: grid; place-items: center; overflow: hidden; padding: 0;
+  display: grid; place-items: end center; overflow: hidden; padding: 0;
   /* sobra da tela: a parede continua na linha do topo do salão, escuro acima dela e tapete embaixo */
   --parede: url(cassino-local/parede-preta.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 64px) calc(var(--k, 2) * 16px) repeat-x;
   --chao: #5b1520 url(cassino-local/tapete.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 16px);
@@ -231,7 +231,7 @@
 /* Fazenda em grade (cassino-regras.js: células de 8 px da arte, 64×44 = 512×352 px).
    Sem bordas verdes em volta da cena; --k é medido pra caber sem rolar. */
 .cassino-cena[data-cena="roca"] {
-  display: grid; place-items: center; overflow: hidden; padding: 0;
+  display: grid; place-items: end center; overflow: hidden; padding: 0;
   /* sobra da tela: grama alinhada com a da fazenda, fileira de pinheiros continuando no fundo
      (duas camadas defasadas, pra ficar tão cheia quanto a de dentro) e mata escura acima */
   background:

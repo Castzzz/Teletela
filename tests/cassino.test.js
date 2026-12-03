@@ -54,7 +54,7 @@ test('comprar desconta da carteira e o cofre só vira ficha ao coletar, até o l
   assert.equal(a.pedir('coletar').resultado.valor, 40);
 });
 
-test('inauguração: ×2 só nas 72 h, e save antigo ganha as 72 h a partir de quando o servidor sobe', () => {
+test('inauguração: ×2 só nas 48 h, e save antigo ganha as 48 h a partir de quando o servidor sobe', () => {
   const e = R.novoEstado(0);
   e.maquinas.caca = 1;
   assert.equal(R.taxaHora(e, 0), 40);
@@ -1081,4 +1081,15 @@ test('celeiro móvel (5.2): vem no lugar de antes, move como as construções e 
   assert.equal(R.acoes.construir(e, 'celeiro').erro, 'Escolha a fábrica.');
   R.garantirFazendaLayout(e);
   assert.deepEqual(e.fazendaLayout.celeiro, [[49, 26]], 'mantém a posição escolhida');
+});
+
+test('5.2: temporada de 60 dias que já estava rodando passa a acabar em 30', () => {
+  const diretorio = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-temporada30-'));
+  const inicio = Date.UTC(2026, 10, 28, 6, 10); // temporada 1 começou 28/11
+  fs.writeFileSync(path.join(diretorio, 'cassino.json'), JSON.stringify({ version: 1, jogadores: {}, temporada: { numero: 1, inicio, fim: Date.UTC(2027, 0, 28, 6) } }));
+  const agora = () => Date.UTC(2026, 11, 5, 6);
+  const cassino = criarCassino({ io: {}, fichas: new FichasStore(diretorio, agora), diretorio, agora });
+  const t = cassino.temporada();
+  assert.equal(t.fim, Date.UTC(2026, 11, 29, 6), '29/12 às 03h de Brasília (30 dias depois das 03h10 de 28/11)');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(diretorio, 'cassino.json'), 'utf8')).temporada.fim, t.fim, 'gravou');
 });

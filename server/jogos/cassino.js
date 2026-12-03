@@ -28,7 +28,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     const dados = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
     if (dados.version !== 1 || !dados.jogadores) throw new Error('cassino.json inválido. Restaure o backup.');
     for (const [chave, j] of Object.entries(dados.jogadores)) if (j?.estado?.versao === 1) jogadores.set(chave, j);
-    // Cassino de antes da inauguração existir (5.1.2) ganha as 72 h a partir de agora.
+    // Cassino de antes da inauguração existir (5.1.2) ganha a inauguração a partir de agora.
     const desde = agora();
     for (const j of jogadores.values()) if (!j.estado.inauguracao) j.estado.inauguracao = R.novaInauguracao(desde);
     for (const j of jogadores.values()) R.migrarSalao(j.estado);
@@ -87,6 +87,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     if (d.getTime() < alvo) d.setUTCDate(d.getUTCDate() + 1);
     return d.getTime();
   }
+  // 5.2: a temporada encurtou (60 → 30 dias); a que já está rodando acaba na data nova.
+  if (temporada && temporada.fim > fimDaTemporada(temporada.inicio)) { temporada.fim = fimDaTemporada(temporada.inicio); gravar(); }
   if (!temporada) {
     // Primeira temporada (lançamento): ninguém perde coins, quem tem menos sobe pra 5.000.
     temporada = { numero: 1, inicio: agora(), fim: fimDaTemporada(agora()) };

@@ -519,20 +519,23 @@ export function configurarCassino({ socket, appState, showToast }) {
   const salaEl = () => $('.cassino-sala');
 
   // Fora da grade (a sobra da tela), o painel repete o chão da cena: o CSS usa --k e o canto
-  // da cena (--ox/--oy) pra alinhar os ladrilhos com os de dentro, sem emenda.
+  // da cena (--ox/--oy) pra alinhar os ladrilhos com os de dentro, sem emenda. A grade fica
+  // colada embaixo (a porta do salão no limite da tela) e a sobra vai pra cima ou pros lados.
   function preencherCena(cenaEl, kk, w, h) {
     cenaEl.style.setProperty('--k', kk);
     cenaEl.style.setProperty('--ox', `${(cenaEl.clientWidth - w * kk) / 2}px`);
-    cenaEl.style.setProperty('--oy', `${(cenaEl.clientHeight - h * kk) / 2}px`);
+    cenaEl.style.setProperty('--oy', `${cenaEl.clientHeight - h * kk}px`);
   }
+  // Escala que encosta a grade nas bordas do espaço (5.2: antes era múltiplo de 1/4, que
+  // deixava até ~190 px de tapete de enfeite dos lados, onde não dava pra pôr nada).
+  const escalaQueCabe = (larg, alt, w, h, max) => Math.max(0.5, Math.min(max, Math.floor(Math.min(larg / w, alt / h) * 100) / 100));
 
   function medirEscala() {
     const cenaEl = $('.cassino-cena[data-cena="cassino"]');
     if (!salaAtual || cenaEl.hidden) return false;
     const larg = cenaEl.clientWidth, alt = cenaEl.clientHeight;
     if (larg <= 0 || alt <= 0) return false;
-    // múltiplo de 1/4: perto do inteiro, sem deixar sobra grande na tela
-    const novo = Math.max(0.5, Math.min(4, Math.floor(Math.min(larg / (salaAtual.w * C), alt / (salaAtual.h * C)) * 4) / 4));
+    const novo = escalaQueCabe(larg, alt, salaAtual.w * C, salaAtual.h * C, 4);
     // o painel em volta repete o chão e a parede, alinhados com o salão (centralizado)
     preencherCena(cenaEl, novo, salaAtual.w * C, salaAtual.h * C);
     if (novo === k) return false;
@@ -849,7 +852,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     if (cenaEl.hidden) return;
     const larg = cenaEl.clientWidth, alt = cenaEl.clientHeight;
     if (larg <= 0 || alt <= 0) return;
-    const novo = Math.max(0.5, Math.min(6, Math.floor(Math.min(larg / FAZ.w, alt / FAZ.h) * 4) / 4));
+    const novo = escalaQueCabe(larg, alt, FAZ.w, FAZ.h, 6);
     preencherCena(cenaEl, novo, FAZ.w, FAZ.h);
     if (novo !== kFaz) { kFaz = novo; fazEl().style.setProperty('--k', kFaz); for (const b of bichos) colocarBicho(b); }
   }

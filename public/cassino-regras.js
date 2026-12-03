@@ -110,14 +110,14 @@ function aplicarLegado(e) {
   return e;
 }
 
-// Inauguração: o cassino rende em dobro nas primeiras 72 h (de cada um, então quem
+// Inauguração: o cassino rende em dobro nas primeiras 48 h (72 h até a 5.2) (de cada um, então quem
 // chega no meio da temporada também ganha). e.inauguracao = { de, ate } em ms.
-export const INAUGURACAO = 72 * HORA, INAUGURACAO_FATOR = 2;
+export const INAUGURACAO = 48 * HORA, INAUGURACAO_FATOR = 2;
 export const novaInauguracao = agora => ({ de: agora, ate: agora + INAUGURACAO });
 export const emInauguracao = (e, t) => t != null && e.inauguracao != null && t >= e.inauguracao.de && t < e.inauguracao.ate;
 
 export const FICHAS_TEMPORADA = 5000;
-export const DIAS_TEMPORADA = 60;
+export const DIAS_TEMPORADA = 30; // 60 até a 5.2: quem joga sério completa tudo em ~2 semanas
 export const CLIQUES_DIA = 300;
 export const VISITAS_DIA = 8;
 export const CLIQUES_POR_SEGUNDO = 12;  // acima disso o servidor ignora (autoclicker)
@@ -507,7 +507,7 @@ export function rendaBar(e) {
   return produtosNoBar(e).reduce((t, c) => t + pedido * CULTURAS[c].preco, 0) * multiplicadorGeral(e);
 }
 // Fichas por hora: cassino com o bônus do bar, mais as vendas do bar. Com "agora",
-// conta também a inauguração (×2 nas primeiras 72 h).
+// conta também a inauguração (×2 nas primeiras 48 h).
 export function taxaHora(e, agora) {
   const t = taxaBase(e) * (1 + bonusBar(e)) * multiplicadorGeral(e) + rendaBar(e) + rendaCozinha(e);
   return emInauguracao(e, agora) ? t * INAUGURACAO_FATOR : t;
