@@ -100,7 +100,7 @@
   position: relative; width: calc(var(--sw) * var(--c)); height: calc(var(--sh) * var(--c));
   background: #5b1520 url(cassino-local/tapete.png) 0 0 / calc(var(--k) * 16px);
   box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
-  image-rendering: pixelated; touch-action: none;
+  image-rendering: pixelated; touch-action: none; isolation: isolate;
 }
 .cassino-sala[data-chao="azul"] {
   background: #14224a url(cassino-local/tapete-azul.png) 0 0 / calc(var(--k) * 16px);
@@ -191,17 +191,21 @@
 }
 @keyframes cassino-girar-sala { from { background-position-x: 0; } to { background-position-x: calc(var(--k) * -256px); } }
 
-/* Fazenda: cena de 388×208 px de arte em --k (cassino.js mede pra caber sem rolar).
-   Tiles de 16 px das folhas 192×176 (Kenney); --fx/--fy em pixel da arte. */
-.cassino-cena[data-cena="roca"] { display: grid; place-items: center; overflow: hidden; padding: 8px; background: #3f7a35; }
+/* Fazenda em grade (cassino-regras.js: células de 8 px da arte, 58×40 = 464×320 px).
+   Sem bordas verdes em volta da cena; --k é medido pra caber sem rolar. */
+.cassino-cena[data-cena="roca"] { display: grid; place-items: center; overflow: hidden; padding: 0; background: transparent; }
 .cassino-cena[data-cena="roca"][hidden] { display: none; }
 .cassino-fazenda {
-  --k: 3; position: relative; width: calc(var(--k) * 388px); height: calc(var(--k) * 208px);
+  --k: 2; --c: calc(var(--k) * 8px);
+  position: relative; width: calc(var(--fw-grid, 58) * var(--c)); height: calc(var(--fh-grid, 40) * var(--c));
   background: #97c25d url(cassino-local/fazenda/grama.png) 0 0 / calc(var(--k) * 48px);
-  box-shadow: 0 0 0 calc(var(--k) * 2px) #2f5a28, 0 10px 30px rgb(0 0 0 / 40%);
-  image-rendering: pixelated; overflow: hidden;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  image-rendering: pixelated; overflow: hidden; touch-action: none; isolation: isolate;
 }
-.cassino-fazenda-fundo, .cassino-fazenda-canteiros, .cassino-fazenda-bichos { position: absolute; inset: 0; }
+.cassino-fazenda-fundo, .cassino-fazenda-canteiros, .cassino-fazenda-pecas, .cassino-fazenda-bichos { position: absolute; inset: 0; }
+.cassino-fazenda-canteiros { z-index: 5; pointer-events: none; }
+.cassino-fazenda-canteiros .faz-canteiro { pointer-events: auto; }
+.cassino-fazenda-pecas { pointer-events: none; }
 .cassino-fazenda-bichos { pointer-events: none; }
 .faz-tile {
   position: absolute; left: calc(var(--fx, 0) * var(--k) * 1px); top: calc(var(--fy, 0) * var(--k) * 1px);
@@ -216,8 +220,63 @@
   width: calc(var(--fw) * var(--k) * 1px); height: calc(var(--fh) * var(--k) * 1px);
   image-rendering: pixelated; filter: drop-shadow(0 calc(var(--k) * 2px) 0 rgb(0 0 0 / 25%));
 }
-/* frente dos cercados: acima dos bichos (o z-index deles é a linha onde pisam, até ~200) */
-.faz-img.faz-frente { z-index: 300; }
+.faz-img.faz-celeiro-fixo { z-index: 132; }
+.faz-img.faz-frente { pointer-events: none; }
+
+/* Construções colocáveis na grade da fazenda (mesmo esquema do salão) */
+.faz-obj {
+  position: absolute; left: calc(var(--x) * var(--c)); top: calc(var(--y) * var(--c));
+  width: calc(var(--w) * var(--c)); height: calc(var(--h) * var(--c));
+  pointer-events: auto; cursor: pointer;
+}
+.faz-obj > img.faz-sprite {
+  position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+  width: calc(var(--pw) * var(--k) * 1px); height: calc(var(--ph) * var(--k) * 1px);
+  image-rendering: pixelated; pointer-events: none;
+  filter: drop-shadow(0 calc(var(--k) * 2px) 0 rgb(0 0 0 / 25%));
+}
+.faz-obj.faz-cercado-obj > img.faz-sprite { left: 0; top: 0; bottom: auto; transform: none; }
+.faz-obj .faz-cerca-frente-edit { display: none; }
+.faz-obj:hover:not(.arrastando) { filter: brightness(1.06); }
+.faz-obj:focus-visible { outline: 2px solid var(--px-ouro); outline-offset: 2px; border-radius: 3px; }
+.faz-cerca-frente {
+  position: absolute; left: calc(var(--x) * var(--c)); top: calc(var(--y) * var(--c));
+  width: calc(var(--pw) * var(--k) * 1px); height: calc(var(--ph) * var(--k) * 1px);
+  image-rendering: pixelated; pointer-events: none;
+  filter: drop-shadow(0 calc(var(--k) * 1px) 0 rgb(0 0 0 / 20%));
+}
+.faz-fixo {
+  display: none; position: absolute; left: calc(var(--x) * var(--c)); top: calc(var(--y) * var(--c));
+  width: calc(var(--w) * var(--c)); height: calc(var(--h) * var(--c));
+  box-sizing: border-box; border: 2px dashed rgb(233 193 90 / 65%); background: rgb(0 0 0 / 12%);
+  pointer-events: none; z-index: 450;
+}
+
+/* Modo "Editar fazenda": igual ao "Editar salão" */
+.cassino-fazenda.editando .cassino-fazenda-pecas {
+  background-image: linear-gradient(rgb(255 255 255 / 13%) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 13%) 1px, transparent 1px);
+  background-size: var(--c) var(--c);
+}
+.cassino-fazenda.editando .faz-bicho,
+.cassino-fazenda.editando .faz-cerca-frente,
+.cassino-fazenda.editando .cassino-fazenda-cercados { display: none; }
+.cassino-fazenda.editando .faz-canteiro { pointer-events: none; opacity: .75; }
+.cassino-fazenda.editando .faz-fixo { display: block; }
+.cassino-fazenda.editando .faz-obj { cursor: grab; }
+.cassino-fazenda.editando .faz-obj .faz-cerca-frente-edit { display: block; }
+.cassino-fazenda.editando .faz-obj::after {
+  content: ''; position: absolute; inset: 0;
+  box-sizing: border-box; border: 2px dashed rgb(255 255 255 / 65%); border-radius: 3px; background: rgb(255 255 255 / 10%);
+  pointer-events: none;
+}
+.cassino-fazenda.editando .faz-obj:hover::after,
+.cassino-fazenda.editando .faz-obj:focus-visible::after { border-color: var(--px-ouro); }
+.cassino-fazenda.editando .faz-obj:focus-visible { outline: none; }
+.cassino-fazenda.editando .faz-obj.arrastando { cursor: grabbing; }
+.cassino-fazenda.editando .faz-obj.arrastando::after { border: 2px solid #3ba55d; background: rgb(59 165 93 / 28%); }
+.cassino-fazenda.editando .faz-obj.nao-cabe::after { border-color: #ed4245; background: rgb(237 66 69 / 32%); }
+.cassino-fazenda.visitando .faz-obj { cursor: default; }
+.cassino-fazenda.visitando .faz-obj:hover { filter: none; }
 /* Bichos e fazendeiro: sprite animado quadro a quadro pelo JS (--qx/--qy), na escala
    da cena; a posição e o virar ficam no transform. */
 .faz-bicho {
@@ -229,19 +288,19 @@
   filter: drop-shadow(0 calc(var(--k) * 1px) 0 rgb(0 0 0 / 25%));
 }
 
-/* Canteiros: terra arada de 24×24 com a planta em 1× no meio; os que faltam comprar
+/* Canteiros: terra arada de 22×22 com a planta em 1× no meio; os que faltam comprar
    ficam apagados */
 .faz-canteiro {
   position: absolute; left: calc(var(--fx) * var(--k) * 1px); top: calc(var(--fy) * var(--k) * 1px);
-  width: calc(var(--k) * 24px); height: calc(var(--k) * 24px); padding: 0; border: 0; border-radius: calc(var(--k) * 2px);
-  background: url(cassino/terra-arada.png) 0 0 / calc(var(--k) * 24px); image-rendering: pixelated; cursor: pointer;
+  width: calc(var(--k) * 22px); height: calc(var(--k) * 22px); padding: 0; border: 0; border-radius: calc(var(--k) * 2px);
+  background: url(cassino/terra-arada.png) 0 0 / calc(var(--k) * 22px); image-rendering: pixelated; cursor: pointer;
   box-shadow: inset 0 0 0 calc(var(--k) * 1px) rgb(91 58 31 / 60%), 0 calc(var(--k) * 1px) 0 rgb(0 0 0 / 25%);
 }
 .faz-canteiro.bloqueado { cursor: default; opacity: .35; filter: saturate(.4); box-shadow: inset 0 0 0 calc(var(--k) * 1px) rgb(255 255 255 / 30%); }
 .faz-canteiro:not(.bloqueado):hover { box-shadow: inset 0 0 0 calc(var(--k) * 1px) var(--px-ouro), 0 calc(var(--k) * 1px) 0 rgb(0 0 0 / 25%); }
 .faz-canteiro:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .faz-canteiro .planta {
-  position: absolute; left: calc(var(--k) * 4px); top: calc(var(--k) * 2px); width: calc(var(--k) * 16px); height: calc(var(--k) * 16px);
+  position: absolute; left: calc(var(--k) * 3px); top: calc(var(--k) * 2px); width: calc(var(--k) * 16px); height: calc(var(--k) * 16px);
   background: url(cassino/plantas.png) no-repeat;
   background-size: calc(var(--k) * 192px) calc(var(--k) * 160px);
   background-position: calc(var(--tx) * var(--k) * -16px) calc(var(--ty) * var(--k) * -16px);
@@ -334,7 +393,7 @@
 
 /* Escolher semente */
 .cassino-sementes {
-  position: fixed; z-index: 40; display: grid; min-width: 15rem; padding: .4rem;
+  position: fixed; z-index: 1000; display: grid; min-width: 15rem; padding: .4rem;
   border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-floating, var(--bg-secondary)); box-shadow: 0 14px 32px rgb(0 0 0 / 45%);
 }
 .cassino-sementes[hidden] { display: none; }
@@ -369,8 +428,8 @@
 /* Botões na barra das abas (editar o salão, colher e plantar) */
 .cassino-abas .cassino-botao { min-height: 30px; padding: .25rem .65rem; border: 1px solid var(--border-subtle); background: var(--bg-tertiary); color: var(--text-header); font-size: .82rem; }
 .cassino-abas .cassino-botao.verde { border-color: #2d8049; background: #3ba55d; color: #fff; }
-.cassino-abas .cassino-editar { min-height: 30px; border: 1px solid var(--border-subtle); background: var(--bg-tertiary); color: var(--text-header); font-size: .82rem; }
-.cassino-abas .cassino-editar.ouro { border-color: color-mix(in srgb, var(--px-ouro) 70%, #000); background: var(--px-ouro); color: #2a1d00; }
+.cassino-abas .cassino-editar, .cassino-abas .cassino-editar-faz { min-height: 30px; border: 1px solid var(--border-subtle); background: var(--bg-tertiary); color: var(--text-header); font-size: .82rem; }
+.cassino-abas .cassino-editar.ouro, .cassino-abas .cassino-editar-faz.ouro { border-color: color-mix(in srgb, var(--px-ouro) 70%, #000); background: var(--px-ouro); color: #2a1d00; }
 
 .cassino-celeiro .cassino-aviso { color: #ed4245; font-weight: 650; }
 /* Fama das mesas: estrelas ganhas em ouro, as que faltam apagadas */
@@ -385,33 +444,109 @@
 .cassino-encomendas .pedido.ok { color: var(--text-header); font-weight: 650; }
 .cassino-encomendas .mini { width: 24px; height: 24px; image-rendering: pixelated; }
 
-/* ---- Fazenda 5.2: bichos, fábricas, balcão, despensa e barraquinha ---- */
-/* Placa em cima do galinheiro e do curral com o que dá pra fazer agora */
-.cassino-fazenda-cercados { position: absolute; inset: 0; z-index: 400; pointer-events: none; }
-.faz-cercado {
-  position: absolute; left: calc(var(--fx) * var(--k) * 1px); top: calc(var(--fy) * var(--k) * 1px); transform: translate(-50%, -100%);
-  display: inline-flex; align-items: center; gap: .25rem; padding: .12rem .45rem .12rem .25rem; border: 2px solid rgb(0 0 0 / 35%); border-radius: 999px;
-  background: rgb(20 14 8 / 82%); color: #fff; font: 700 .7rem/1.2 inherit; white-space: nowrap; pointer-events: auto;
+/* ---- Fazenda 5.2: balões pixel das construções, painel ao clicar, balcão, despensa e barraquinha ---- */
+/* Balão pixel pequeno em cima de cada construção quando tem algo pronto ou faltando
+   (o tempo fica só no hover/painel, sem placas largas no gramado). */
+.cassino-fazenda-cercados { position: absolute; inset: 0; z-index: 500; pointer-events: none; }
+.faz-balao {
+  position: absolute; left: calc(var(--bx) * var(--c)); top: calc(var(--by) * var(--c));
+  transform: translate(-50%, -100%);
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+  min-width: 28px; height: 28px; padding: 2px 5px;
+  border: 2px solid #2b2116; border-radius: 4px;
+  background: #fff9e6; color: #2b2116;
+  box-shadow: 0 2px 0 #2b2116, inset 0 2px 0 rgb(255 255 255 / 70%);
+  cursor: pointer; pointer-events: auto; image-rendering: pixelated;
 }
-.faz-cercado .mini { width: 18px; height: 18px; image-rendering: pixelated; flex: none; }
-button.faz-cercado { cursor: pointer; }
-button.faz-cercado:hover { filter: brightness(1.15); }
-button.faz-cercado:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-.faz-cercado.pronto { background: var(--px-ouro); color: #2a1d00; animation: faz-pula .7s ease-in-out infinite alternate; }
-.faz-cercado.fome { background: #3ba55d; border-color: #2d8049; }
-.faz-cercado.sem { background: rgb(120 30 20 / 85%); }
-.faz-cercado.vazio { opacity: .75; font-weight: 600; }
-@keyframes faz-pula { to { transform: translate(-50%, calc(-100% - 3px)); } }
+.faz-balao::after {
+  content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
+  border: 5px solid transparent; border-top-color: #2b2116;
+}
+.faz-balao::before {
+  content: ''; position: absolute; left: 50%; top: calc(100% - 2px); transform: translateX(-50%); z-index: 1;
+  border: 4px solid transparent; border-top-color: var(--balao-bg, #fff9e6);
+}
+.faz-balao .mini { width: 18px; height: 18px; image-rendering: pixelated; flex: none; }
+.faz-balao .qtd { font: 800 .66rem/1 inherit; font-variant-numeric: tabular-nums; padding-right: 1px; }
+.faz-balao:hover { filter: brightness(1.06); }
+.faz-balao:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.faz-balao.pronto {
+  --balao-bg: #ffe78a; background: var(--balao-bg); border-color: #6b4300; color: #2b1900;
+  box-shadow: 0 2px 0 #6b4300, 0 0 8px rgb(245 195 75 / 65%);
+  animation: faz-pula .75s ease-in-out infinite alternate;
+}
+.faz-balao.pronto::after { border-top-color: #6b4300; }
+.faz-balao.fome { --balao-bg: #dff6e4; background: var(--balao-bg); border-color: #1f6435; color: #164826; }
+.faz-balao.fome::after { border-top-color: #1f6435; }
+.faz-balao.sem { --balao-bg: #fde3df; background: var(--balao-bg); border-color: #8f221b; color: #8f221b; }
+.faz-balao.sem::after { border-top-color: #8f221b; }
+.faz-balao .alerta {
+  font: 900 .72rem/1 inherit; color: #c52820; margin-left: -1px;
+}
+@keyframes faz-pula { to { transform: translate(-50%, calc(-100% - 4px)); } }
 
-/* Balão em cima de cada bicho: o que ele deu (pronto) ou uma pena de fome */
-.faz-bicho.pronto::after, .faz-bicho.fome::after {
-  content: ''; position: absolute; left: 50%; bottom: 100%; width: calc(var(--k) * 9px); height: calc(var(--k) * 9px); transform: translateX(-50%);
-  border-radius: calc(var(--k) * 3px); background: #fff center / 80% no-repeat; image-rendering: pixelated;
-  box-shadow: 0 0 0 calc(var(--k) * .5px) rgb(0 0 0 / 40%);
+/* Painel flutuante ao clicar numa construção da fazenda */
+.cassino-painel-faz {
+  position: fixed; z-index: 1000; display: grid; gap: .55rem; width: min(21rem, calc(100vw - 16px));
+  padding: .75rem .85rem; border: 1px solid var(--border-subtle); border-radius: 13px;
+  background: var(--bg-floating, var(--bg-secondary)); color: var(--text-normal);
+  box-shadow: 0 16px 36px rgb(0 0 0 / 50%);
 }
-.faz-bicho.pronto::after { background-image: var(--balao-pronto); animation: faz-balao .8s ease-in-out infinite alternate; }
-.faz-bicho.fome::after { background-image: url(cassino-local/fazenda/feno-pequeno.png); opacity: .85; }
-@keyframes faz-balao { to { translate: 0 calc(var(--k) * -2px); } }
+.cassino-painel-faz[hidden] { display: none; }
+.cassino-painel-faz-topo {
+  display: flex; align-items: center; gap: .5rem; padding-bottom: .45rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.cassino-painel-faz-topo .icone {
+  width: 34px; height: 34px; flex: none; border-radius: 8px;
+  background: var(--bg-tertiary) center / contain no-repeat; image-rendering: pixelated;
+}
+.cassino-painel-faz-topo > div { flex: 1; min-width: 0; }
+.cassino-painel-faz-topo h4 { margin: 0; color: var(--text-header); font-size: .96rem; line-height: 1.2; }
+.cassino-painel-faz-topo small { display: block; color: var(--text-muted); font-size: .74rem; }
+.cassino-painel-faz .mini { width: 20px; height: 20px; image-rendering: pixelated; flex: none; }
+.cassino-painel-faz .bicho-resumo {
+  display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; font-size: .82rem;
+}
+.cassino-painel-faz .bicho-resumo li {
+  display: flex; align-items: center; gap: .4rem; padding: .28rem .45rem; border-radius: 7px;
+  background: color-mix(in srgb, var(--bg-tertiary) 75%, transparent);
+}
+.cassino-painel-faz .bicho-resumo li strong { color: var(--text-header); }
+.cassino-painel-faz .bicho-resumo li span.tempo { margin-left: auto; color: var(--text-muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.cassino-painel-faz .bicho-resumo li.pronto { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--px-ouro) 65%, transparent); }
+.cassino-painel-faz .painel-acoes { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.cassino-painel-faz .painel-acoes .cassino-botao { flex: 1 1 auto; }
+.cassino-painel-faz .painel-dica { margin: 0; color: var(--text-muted); font-size: .75rem; line-height: 1.35; }
+.cassino-painel-faz .painel-rodape {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding-top: .45rem; border-top: 1px solid var(--border-subtle); font-size: .78rem; color: var(--text-muted);
+}
+.cassino-painel-faz .fila-linha { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.cassino-painel-faz .fila { display: flex; gap: .25rem; }
+.cassino-painel-faz .slot {
+  position: relative; display: grid; place-items: center; width: 32px; height: 32px; overflow: hidden; border-radius: 7px;
+  background: color-mix(in srgb, var(--bg-tertiary) 90%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-muted) 25%, transparent);
+}
+.cassino-painel-faz .slot i { position: absolute; left: 0; bottom: 0; height: 3px; width: calc(var(--p) * 100%); background: var(--px-ouro); }
+.cassino-painel-faz .slot.pronto { box-shadow: inset 0 0 0 2px var(--px-ouro); }
+.cassino-painel-faz .slot.vazio { opacity: .45; }
+.cassino-painel-faz .fila-status { font-size: .76rem; color: var(--text-muted); margin: 0; font-variant-numeric: tabular-nums; }
+.cassino-painel-faz .receitas { display: grid; gap: .35rem; }
+.cassino-painel-faz .receita {
+  display: grid; grid-template-columns: 24px 1fr; grid-template-rows: auto auto; column-gap: .4rem; align-items: center; text-align: left;
+  padding: .35rem .5rem; border: 1px solid color-mix(in srgb, var(--text-muted) 25%, transparent); border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-tertiary) 75%, transparent); color: var(--text-normal); font: inherit; cursor: pointer;
+}
+.cassino-painel-faz .receita .mini { grid-row: span 2; width: 24px; height: 24px; }
+.cassino-painel-faz .receita b { font-size: .82rem; color: var(--text-header); }
+.cassino-painel-faz .receita small { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; color: var(--text-muted); font-size: .72rem; }
+.cassino-painel-faz .receita .ing { display: inline-flex; align-items: center; gap: .1rem; }
+.cassino-painel-faz .receita .ing .mini { width: 14px; height: 14px; grid-row: auto; }
+.cassino-painel-faz .receita .ing.falta { color: var(--accent-red); }
+.cassino-painel-faz .receita:hover:not(:disabled) { border-color: var(--px-ouro); }
+.cassino-painel-faz .receita:disabled { opacity: .55; cursor: default; }
+.cassino-painel-faz .receita:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
 
 /* Cartões da coluna da direita */
 .cassino-lado .mini { width: 24px; height: 24px; image-rendering: pixelated; flex: none; }
@@ -434,6 +569,7 @@ button.faz-cercado:focus-visible { outline: 3px solid #fff; outline-offset: 2px;
 
 .cassino-producao .fabrica { display: grid; gap: .35rem; margin-top: .5rem; padding-top: .45rem; border-top: 1px solid var(--border-subtle, color-mix(in srgb, var(--text-muted) 20%, transparent)); }
 .cassino-producao .fabrica-topo { display: flex; align-items: center; gap: .4rem; font-size: .85rem; color: var(--text-header); }
+.cassino-producao .fabrica-topo > .mini { background-size: contain; background-repeat: no-repeat; background-position: center; }
 .cassino-producao .fila { display: flex; gap: .2rem; margin-left: auto; }
 .cassino-producao .slot {
   position: relative; display: grid; place-items: center; width: 28px; height: 28px; overflow: hidden; border-radius: 6px;
@@ -505,7 +641,7 @@ button.faz-cercado:focus-visible { outline: 3px solid #fff; outline-offset: 2px;
 .cassino-gorjeta:disabled { opacity: .4; }
 @keyframes cassino-gorjeta { to { transform: translate(-50%, calc(-85% - 5px)); } }
 @media (prefers-reduced-motion: reduce) {
-  .faz-cercado.pronto, .faz-bicho.pronto::after, .cassino-gorjeta { animation: none; }
+  .faz-balao.pronto, .cassino-gorjeta { animation: none; }
 }
 .barraca-form .cassino-botao { white-space: nowrap; justify-self: stretch; }
 .cassino-barraca .cassino-cartao-topo { flex-wrap: wrap; gap: .2rem .6rem; }
@@ -513,6 +649,6 @@ button.faz-cercado:focus-visible { outline: 3px solid #fff; outline-offset: 2px;
 .cassino-barraca li:has(.por-a-venda) { display: block; }
 .cassino-barraca .por-a-venda { width: 100%; }
 @container cassino (max-width: 640px) {
-  .faz-cercado { padding: 0 .3rem 0 .15rem; border-width: 1px; font-size: .58rem; }
-  .faz-cercado .mini { width: 12px; height: 12px; }
+  .faz-balao { min-width: 22px; height: 22px; padding: 1px 3px; }
+  .faz-balao .mini { width: 14px; height: 14px; }
 }

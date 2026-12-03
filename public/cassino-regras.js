@@ -124,7 +124,7 @@ export function diaDe(ms) { return Math.floor((ms + BRASILIA) / DIA); }
 // decoracao: cosmético do salão; por padrão zera na temporada (passar e.decoracao em fimTemporada se virar legado).
 export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, culturas = { milho: true }, decoracao = null) {
   return garantirEncomendas(garantirFazenda(garantirLayout(aplicarLegado({
-    versao: 1, salao2: true, salao3: true, fazenda2: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, visto: agora, inauguracao: novaInauguracao(agora),
+    versao: 1, salao2: true, salao3: true, fazenda2: true, fazenda4: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, visto: agora, inauguracao: novaInauguracao(agora),
     fichas: FICHAS_TEMPORADA, cofre: 0, ganhoTemporada: 0,
     maquinas: { caca: 0, roleta: 0, vinte: 0, poker: 0 },
     niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: 0, fazendeiro: 0, despensa: 0 },
@@ -133,6 +133,7 @@ export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, cult
     estoque: {},                    // porções por cultura (fração conta)
     funcionarios: {},
     decoracao: decoracao ? structuredClone(decoracao) : novaDecoracao(),
+    fazendaLayout: {},
     dia: diaDe(agora), cliquesHoje: 0, visitasHoje: 0, ajudasHoje: {},
     cliquesRecentes: [],
     encomendas: [], encomendasN: 0,
@@ -210,10 +211,11 @@ const quantasPecas = e => {
   return q;
 };
 const cruza = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-export function retangulos(e, exceto) {
+// Motor de grade compartilhado pelo salão e pela fazenda (células de 8 px da arte).
+function retangulosDe(layout, pecas, exceto = null) {
   const lista = [];
-  for (const [tipo, posicoes] of Object.entries(e.layout || {})) {
-    const p = PECAS[tipo];
+  for (const [tipo, posicoes] of Object.entries(layout || {})) {
+    const p = pecas[tipo];
     if (!p || !Array.isArray(posicoes)) continue;
     posicoes.forEach(([x, y], i) => {
       if (exceto && exceto.tipo === tipo && exceto.i === i) return;
@@ -222,25 +224,51 @@ export function retangulos(e, exceto) {
   }
   return lista;
 }
+function cabeNaGrade(area, layout, pecas, tipo, x, y, exceto = null, folga = 0, coladoTipo = null) {
+  const p = pecas[tipo];
+  if (!p || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < area.topo || x + p.w > area.w || y + p.h > area.h) return false;
+  const r = { x, y, w: p.w, h: p.h };
+  if (area.fixos.some(f => cruza(r, f))) return false;
+  const largo = { x: x - folga, y: y - folga, w: p.w + folga * 2, h: p.h + folga * 2 };
+  const coladoX = { x, y: y - folga, w: p.w, h: p.h + folga * 2 };
+  return !retangulosDe(layout, pecas, exceto).some(o => cruza(coladoTipo && tipo === coladoTipo && o.tipo === coladoTipo ? coladoX : largo, o));
+}
+function lugarLivreNaGrade(area, layout, pecas, tipo, coladoTipo = null) {
+  for (const folga of [2, 1, 0]) {
+    for (let y = area.topo + 1; y < area.h; y++) {
+      for (let x = 1; x < area.w; x++) if (cabeNaGrade(area, layout, pecas, tipo, x, y, null, folga, coladoTipo)) return [x, y];
+    }
+  }
+  return null;
+}
+function encaixarNaGrade(area, layout, pecas, quantas, ordem, coladoTipo = null, preferidas = null) {
+  for (const tipo of ordem) {
+    const alvo = quantas[tipo] || 0;
+    const lista = layout[tipo] = (layout[tipo] || []).slice(0, alvo);
+    // posição que deixou de valer (arquivo mexido) volta pra fila
+    for (let i = lista.length - 1; i >= 0; i--) {
+      if (!Array.isArray(lista[i]) || !cabeNaGrade(area, layout, pecas, tipo, lista[i][0], lista[i][1], { tipo, i }, 0, coladoTipo)) lista.splice(i, 1);
+    }
+    while (lista.length < alvo) {
+      const pref = preferidas?.[tipo];
+      const lugar = pref && cabeNaGrade(area, layout, pecas, tipo, pref[0], pref[1], null, 0, coladoTipo)
+        ? [...pref]
+        : lugarLivreNaGrade(area, layout, pecas, tipo, coladoTipo);
+      if (!lugar) return false;
+      lista.push(lugar);
+    }
+  }
+  return true;
+}
+const areaSala = e => { const s = sala(e); return { w: s.w, h: s.h, topo: PAREDE, fixos: [s.porta] }; };
+export function retangulos(e, exceto) { return retangulosDe(e.layout, PECAS, exceto); }
 // Cabe ali? Dentro da sala, abaixo da parede, fora da porta e sem encostar em outra
 // peça (folga = células livres em volta, pra sobrar corredor). Dois caça-níqueis podem
 // ficar colados lado a lado (folga horizontal 0) mantendo o corredor na frente deles.
 export function cabe(e, tipo, x, y, exceto = null, folga = 0) {
-  const { w, h, porta } = sala(e), p = PECAS[tipo];
-  if (!p || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < PAREDE || x + p.w > w || y + p.h > h) return false;
-  const r = { x, y, w: p.w, h: p.h };
-  if (cruza(r, porta)) return false;
-  const largo = { x: x - folga, y: y - folga, w: p.w + folga * 2, h: p.h + folga * 2 };
-  const coladoX = { x, y: y - folga, w: p.w, h: p.h + folga * 2 };
-  return !retangulos(e, exceto).some(o => cruza(tipo === 'caca' && o.tipo === 'caca' ? coladoX : largo, o));
+  return cabeNaGrade(areaSala(e), e.layout, PECAS, tipo, x, y, exceto, folga, 'caca');
 }
-function lugarLivre(e, tipo) {
-  const { w, h } = sala(e);
-  for (const folga of [2, 1, 0]) {
-    for (let y = PAREDE + 1; y < h; y++) for (let x = 1; x < w; x++) if (cabe(e, tipo, x, y, null, folga)) return [x, y];
-  }
-  return null;
-}
+function lugarLivre(e, tipo) { return lugarLivreNaGrade(areaSala(e), e.layout, PECAS, tipo, 'caca'); }
 // Põe no lugar o que ainda não tem posição (máquina nova, estado antigo, sala maior).
 const layoutInicial = e => {
   const { w, h, porta } = sala(e);
@@ -252,20 +280,64 @@ const layoutInicial = e => {
 };
 // Encaixa o que falta, na ordem dada. Devolve false se alguma peça ficou sem lugar.
 function encaixar(e, ordem) {
-  const n = quantasPecas(e);
-  for (const tipo of ordem) {
-    const lista = e.layout[tipo] = (e.layout[tipo] || []).slice(0, n[tipo]);
-    // posição que deixou de valer (arquivo mexido) volta pra fila
-    for (let i = lista.length - 1; i >= 0; i--) {
-      if (!Array.isArray(lista[i]) || !cabe(e, tipo, lista[i][0], lista[i][1], { tipo, i })) lista.splice(i, 1);
-    }
-    while (lista.length < n[tipo]) {
-      const lugar = lugarLivre(e, tipo);
-      if (!lugar) return false;
-      lista.push(lugar);
-    }
+  return encaixarNaGrade(areaSala(e), e.layout, PECAS, quantasPecas(e), ordem, 'caca');
+}
+
+// ---- Layout da fazenda (mesma grade de 8 px do salão) ----
+// Só o celeiro e os canteiros são fixos (vêm de padrão); moinho, padaria, laticínio,
+// galinheiro e curral são construções compradas que o jogador pode mover na grade.
+export const FAZ_TOPO = 3; // linhas dos pinheiros no fundo
+export const PECAS_FAZENDA = {
+  moinho:     { nome: 'Moinho de ração', w: 8,  h: 12, px: [60, 96] },
+  padaria:    { nome: 'Padaria',         w: 10, h: 12, px: [78, 93] },
+  laticinio:  { nome: 'Laticínio',       w: 10, h: 10, px: [78, 75] },
+  galinheiro: { nome: 'Galinheiro',      w: 14, h: 6,  px: [112, 47] },
+  curral:     { nome: 'Curral',          w: 14, h: 6,  px: [112, 47] },
+};
+// Área da fazenda em células de 8 px (58×40 = 464×320 px da arte). Os fixos protegem
+// os 20 canteiros (mais 1 linha da etiqueta de tempo) e o celeiro com feno/caixa de venda.
+const TERRENO_FAZENDA = {
+  w: 58, h: 40, topo: FAZ_TOPO,
+  fixos: [
+    { id: 'campo',   x: 1,  y: 4, w: 30, h: 11 },
+    { id: 'celeiro', x: 42, y: 1, w: 15, h: 18 },
+  ],
+};
+export const terrenoFazenda = () => TERRENO_FAZENDA;
+const PREF_FAZENDA = {
+  moinho:     [33, 5],
+  galinheiro: [2, 20],
+  curral:     [18, 20],
+  padaria:    [35, 22],
+  laticinio:  [47, 24],
+};
+const quantasPecasFazenda = e => ({
+  moinho:     e.fabricas?.moinho ? 1 : 0,
+  padaria:    e.fabricas?.padaria ? 1 : 0,
+  laticinio:  e.fabricas?.laticinio ? 1 : 0,
+  galinheiro: (e.bichos?.galinha?.length || 0) > 0 ? 1 : 0,
+  curral:     (e.bichos?.vaca?.length || 0) > 0 ? 1 : 0,
+});
+const FAZ_PELO_TAMANHO = Object.keys(PECAS_FAZENDA).sort((a, b) => PECAS_FAZENDA[b].w * PECAS_FAZENDA[b].h - PECAS_FAZENDA[a].w * PECAS_FAZENDA[a].h);
+export function retangulosFazenda(e, exceto = null) { return retangulosDe(e.fazendaLayout, PECAS_FAZENDA, exceto); }
+export function cabeFazenda(e, tipo, x, y, exceto = null, folga = 0) {
+  return cabeNaGrade(TERRENO_FAZENDA, e.fazendaLayout, PECAS_FAZENDA, tipo, x, y, exceto, folga);
+}
+function lugarLivreFazenda(e, tipo) {
+  const pref = PREF_FAZENDA[tipo];
+  if (pref && cabeFazenda(e, tipo, pref[0], pref[1])) return [...pref];
+  return lugarLivreNaGrade(TERRENO_FAZENDA, e.fazendaLayout, PECAS_FAZENDA, tipo);
+}
+export function garantirFazendaLayout(e) {
+  if (!e.fazendaLayout || typeof e.fazendaLayout !== 'object') e.fazendaLayout = {};
+  const q = quantasPecasFazenda(e);
+  for (const tipo of Object.keys(e.fazendaLayout)) if (!Object.hasOwn(PECAS_FAZENDA, tipo)) delete e.fazendaLayout[tipo];
+  if (!encaixarNaGrade(TERRENO_FAZENDA, e.fazendaLayout, PECAS_FAZENDA, q, Object.keys(PECAS_FAZENDA), null, PREF_FAZENDA)) {
+    e.fazendaLayout = {};
+    encaixarNaGrade(TERRENO_FAZENDA, e.fazendaLayout, PECAS_FAZENDA, q, FAZ_PELO_TAMANHO, null, PREF_FAZENDA);
   }
-  return true;
+  e.fazenda4 = true;
+  return e;
 }
 // Peças maiores primeiro: é a ordem que mais aproveita a sala.
 const PELO_TAMANHO = Object.keys(PECAS).sort((a, b) => PECAS[b].w * PECAS[b].h - PECAS[a].w * PECAS[a].h);
@@ -585,8 +657,16 @@ export const acoes = {
     e.fichas -= f.custo; e.funcionarios[id] = true;
     return { ok: true };
   },
-  // Arrastar uma peça no modo de editar o salão.
-  mover(e, tipo, i, x, y) {
+  // Arrastar uma peça no modo de editar o salão ou a fazenda.
+  mover(e, tipo, i, x, y, mapa = 'cassino') {
+    if (mapa === 'fazenda') {
+      garantirFazendaLayout(e);
+      const lista = e.fazendaLayout?.[tipo];
+      if (!lista || !Number.isInteger(i) || !lista[i]) return { ok: false, erro: 'Essa construção não existe.' };
+      if (!cabeFazenda(e, tipo, x, y, { tipo, i })) return { ok: false, erro: 'Não cabe aí.' };
+      lista[i] = [x, y];
+      return { ok: true };
+    }
     const lista = e.layout?.[tipo];
     if (!lista || !Number.isInteger(i) || !lista[i]) return { ok: false, erro: 'Essa peça não existe.' };
     if (!cabe(e, tipo, x, y, { tipo, i })) return { ok: false, erro: 'Não cabe aí.' };
@@ -738,8 +818,9 @@ export const RECEITAS = {
   queijo:    { fabrica: 'laticinio', tempo: 15 * MIN, faz: 1, pede: { leite: 3 } },
 };
 export const FILA = 3; // receitas na fila de cada fábrica
-// Quem começa (ou tem um save de antes) já ganha o moinho e 2 galinhas, pra ter o que fazer na hora.
-const BICHOS_INICIAIS = 2;
+// Fazenda construída (5.2, 03/12): só o celeiro e os canteiros vêm de padrão;
+// galinheiro, curral, moinho, padaria e laticínio são construídos pelo jogador.
+const CERCADO_DE = { galinha: 'galinheiro', vaca: 'curral' };
 
 export const ehCultura = k => Object.hasOwn(CULTURAS, k);
 export const ehItem = k => Object.hasOwn(ITENS, k);
@@ -759,16 +840,22 @@ function guardar(e, k, q) {
 const temTudo = (e, pede, vezes = 1) => Object.entries(pede).every(([k, q]) => quanto(e, k) >= q * vezes - 1e-9);
 
 export function garantirFazenda(e, agora = e.ultimo) {
-  if (e.fazenda3) return e;
-  e.niveis.despensa ??= 0;
-  e.despensa ??= {};
-  e.bichos ??= { galinha: Array.from({ length: BICHOS_INICIAIS }, () => ({ comeu: null })), vaca: [] };
-  e.fabricas ??= { moinho: { fila: [] } };
-  e.balcao ??= []; e.balcaoN ??= 0;
-  e.barraca ??= [null, null, null, null];
-  e.gorjetasHoje ??= 0; e.gorjetasPegas ??= [];
-  e.fazenda3 = true;
-  return garantirBalcao(e, agora);
+  if (!e.fazenda3) {
+    e.niveis.despensa ??= 0;
+    e.despensa ??= {};
+    e.bichos ??= { galinha: [], vaca: [] };
+    e.fabricas ??= {};
+    e.balcao ??= []; e.balcaoN ??= 0;
+    e.barraca ??= [null, null, null, null];
+    e.gorjetasHoje ??= 0; e.gorjetasPegas ??= [];
+    e.fazenda3 = true;
+    garantirBalcao(e, agora);
+  }
+  // 5.2 (fazenda construída, flag fazenda4): saves que já tinham galinhas, vacas,
+  // moinho, padaria ou laticínio ganham as construções posicionadas automaticamente
+  // na grade, sem perder bicho, item, fila nem coin.
+  garantirFazendaLayout(e);
+  return e;
 }
 
 // Bicho pronto: comeu e já passou o tempo. Com fome: comeu === null.
@@ -850,13 +937,28 @@ export function gorjetasEm(e, agora) {
 export const valorGorjeta = (e, vip, agora) => vip ? Math.max(40, Math.floor(taxaHora(e, agora) / 6)) : Math.max(2, Math.floor(taxaHora(e, agora) / 80));
 
 Object.assign(acoes, {
-  comprarBicho(e, tipo) {
+  // Comprar o 1º bicho de um tipo também constrói o cercado dele (galinheiro ou curral) na grade.
+  comprarBicho(e, tipo, pos = null) {
     const c = custoBicho(e, tipo);
     if (c == null) return { ok: false, erro: 'Já tem o máximo.' };
     if (tipo === 'vaca' && !e.fabricas.moinho) return { ok: false, erro: 'Construa o moinho primeiro.' };
+    const primeiro = e.bichos[tipo].length === 0;
+    const cercado = CERCADO_DE[tipo];
+    if (primeiro) {
+      garantirFazendaLayout(e);
+      if (pos) {
+        if (!cabeFazenda(e, cercado, pos[0], pos[1])) return { ok: false, erro: 'Não cabe aí.' };
+      } else if (!lugarLivreFazenda(e, cercado)) {
+        return { ok: false, erro: 'Sem espaço na fazenda.' };
+      }
+    }
     if (e.fichas < c) return { ok: false, erro: 'Coins insuficientes.' };
     e.fichas -= c; e.bichos[tipo].push({ comeu: null });
-    return { ok: true };
+    if (primeiro) {
+      if (pos) e.fazendaLayout[cercado] = [[pos[0], pos[1]]];
+      garantirFazendaLayout(e);
+    }
+    return { ok: true, construiu: primeiro ? cercado : null };
   },
   // Alimenta os bichos com fome daquele tipo (i = um só) com a ração da despensa.
   alimentar(e, tipo, i, agora) {
@@ -882,11 +984,19 @@ Object.assign(acoes, {
     }
     return n ? { ok: true, recolhidos: n, item: BICHOS[tipo].da } : { ok: false, erro: 'Nada pronto ainda.' };
   },
-  construir(e, id) {
+  construir(e, id, pos = null) {
     const f = FABRICAS[id];
     if (e.fabricas[id]) return { ok: false, erro: 'Já construída.' };
+    garantirFazendaLayout(e);
+    if (pos) {
+      if (!cabeFazenda(e, id, pos[0], pos[1])) return { ok: false, erro: 'Não cabe aí.' };
+    } else if (!lugarLivreFazenda(e, id)) {
+      return { ok: false, erro: 'Sem espaço na fazenda.' };
+    }
     if (e.fichas < f.custo) return { ok: false, erro: 'Coins insuficientes.' };
     e.fichas -= f.custo; e.fabricas[id] = { fila: [] };
+    if (pos) e.fazendaLayout[id] = [[pos[0], pos[1]]];
+    garantirFazendaLayout(e);
     return { ok: true };
   },
   produzir(e, receita, agora) {

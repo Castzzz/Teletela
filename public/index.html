@@ -807,11 +807,11 @@
                 <button type="button" role="tab" data-cena-aba="roca" aria-selected="false">Fazenda</button>
                 <button type="button" role="tab" data-cena-aba="amigos" aria-selected="false">Amigos</button>
                 <button type="button" class="cassino-botao pequeno cassino-editar">Editar salão</button>
-                <span class="cassino-acoes-fazenda" hidden><button type="button" class="cassino-botao pequeno verde" data-roca="colher">Colher tudo</button><button type="button" class="cassino-botao pequeno" data-roca="plantar">Plantar nos vazios</button></span>
+                <span class="cassino-acoes-fazenda" hidden><button type="button" class="cassino-botao pequeno verde" data-roca="colher">Colher tudo</button><button type="button" class="cassino-botao pequeno" data-roca="plantar">Plantar nos vazios</button><button type="button" class="cassino-botao pequeno cassino-editar-faz">Editar fazenda</button></span>
               </div>
               <div class="cassino-visitando" hidden><span></span><button type="button" class="cassino-botao ouro cassino-ajudar">Ajudar</button><button type="button" class="cassino-botao cassino-voltar">Voltar pro meu</button></div>
               <div class="cassino-cena" data-cena="cassino"><p class="cassino-dica-edicao" hidden>Arraste as peças (ou foque e use as setas). Verde cabe, vermelho não. A porta fica livre.</p><div class="cassino-sala"><div class="cassino-pecas"></div><div class="cassino-gorjetas"></div></div></div>
-              <div class="cassino-cena" data-cena="roca" hidden><div class="cassino-fazenda"><div class="cassino-fazenda-fundo"></div><div class="cassino-fazenda-canteiros"></div><div class="cassino-fazenda-bichos" aria-hidden="true"></div><div class="cassino-fazenda-cercados"></div></div></div>
+              <div class="cassino-cena" data-cena="roca" hidden><p class="cassino-dica-edicao cassino-dica-edicao-faz" hidden>Arraste as construções (ou foque e use as setas). Verde cabe, vermelho não. Celeiro e canteiros ficam fixos.</p><div class="cassino-fazenda"><div class="cassino-fazenda-fundo"></div><div class="cassino-fazenda-canteiros"></div><div class="cassino-fazenda-pecas"></div><div class="cassino-fazenda-bichos" aria-hidden="true"></div><div class="cassino-fazenda-cercados"></div></div></div>
               <div class="cassino-cena" data-cena="amigos" hidden></div>
             </section>
             <aside class="cassino-lado">
@@ -839,6 +839,7 @@
               </div>
             </aside>
             <div class="cassino-sementes" hidden></div>
+            <div class="cassino-painel-faz" hidden role="dialog" aria-label="Construção da fazenda"></div>
           </div>
         </div>
         <!-- Poker (poker.js): Texas Hold'em, blinds 5/10 -->
