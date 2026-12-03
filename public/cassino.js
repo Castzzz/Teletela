@@ -326,7 +326,8 @@ export function configurarCassino({ socket, appState, showToast }) {
     let dentro;
     if (tipo === 'caca') dentro = `<span class="cassino-slot" style="animation-delay:${-((i * 0.37) % 2.4).toFixed(2)}s"></span>`;
     else if (tipo === 'bar') dentro = '<img src="cassino-local/balcao.png" alt="">' + (x.niveis.bar ? '<span class="cassino-bar-info"></span>' : '<span class="cassino-placa">Bar fechado</span>');
-    else dentro = `<img src="cassino-local/${{ roleta: 'roleta', vinte: 'blackjack', poker: 'poker-duplo', vaso: 'planta', dados: 'dados' }[tipo]}.png" alt="">`;
+    else if (tipo === 'dados') dentro = `<img src="cassino-local/dado-${i % 2 ? 2 : 1}.png" alt="">`;
+    else dentro = `<img src="cassino-local/${{ roleta: 'roleta', vinte: 'blackjack', poker: 'poker-duplo', vaso: 'planta' }[tipo]}.png" alt="">`;
     return `<div class="cassino-obj obj-${tipo}${tipo === 'bar' && !x.niveis.bar ? ' fechado' : ''}" data-tipo="${tipo}" data-i="${i}" role="img" aria-label="${p.nome}"`
       + ` style="--x:${px};--y:${py};--w:${p.w};--h:${p.h};--pw:${p.px[0]};--ph:${p.px[1]};z-index:${fundo}">${dentro}</div>`;
   }
@@ -460,7 +461,7 @@ export function configurarCassino({ socket, appState, showToast }) {
       return opcoes;
     }
     if (p.papel === 'crupie') return mesas.flatMap(atras);
-    if (p.papel === 'seguranca' && Math.random() < 0.7) return [[s.porta.x - 2, s.h - 2], [s.porta.x + s.porta.w + 1, s.h - 2]].filter(c => livre(...c));
+    if (p.papel === 'seguranca' && Math.random() < 0.7) return [[s.porta.x - 2, s.h - 2], [s.porta.x + s.porta.w + 1, s.h - 2], [s.porta.x - 4, s.h - 2], [s.porta.x + s.porta.w + 3, s.h - 2]].filter(c => livre(...c));
     return [];
   }
   function proximo(p, comeco = false) {

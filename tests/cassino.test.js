@@ -359,7 +359,7 @@ test('qualquer combinação de máquinas cabe na sala, comprando uma de cada vez
       for (const id of ['caca', 'roleta', 'vinte', 'poker']) while (e.maquinas[id] < quer[id]) { e.maquinas[id]++; R.garantirLayout(e); }
       for (const id of ids) assert.equal(e.layout[id].length, quer[id], `salão ${n}, ${JSON.stringify(quer)}: ${id} sem lugar`);
       const rs = R.retangulos(e);
-      assert.equal(rs.length, R.usados(e) + 4);
+      assert.equal(rs.length, R.usados(e) + 5);
       for (const q of rs) assert.ok(R.cabe(e, q.tipo, q.x, q.y, { tipo: q.tipo, i: q.i }));
     }
   }
@@ -675,8 +675,25 @@ test('migração de save com layout antigo (caça-níquel 4×6) preserva máquin
     assert.deepEqual(r.estado.layout.vinte, [[40, 14]]);
     // caça-níqueis antigos foram compactados colados lado a lado
     assert.equal(r.estado.layout.caca[1][0] - r.estado.layout.caca[0][0], R.PECAS.caca.w);
+    assert.equal(r.estado.layout.dados.length, 2, 'dados rosas separados em 2 peças');
+    const s = R.sala(r.estado);
+    assert.ok(r.estado.layout.dados[0][0] < s.porta.x && r.estado.layout.dados[1][0] >= s.porta.x + s.porta.w, 'um dado de cada lado da porta');
     for (const p of R.retangulos(r.estado)) assert.ok(R.cabe(r.estado, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('dados rosas: 2 peças separadas nos lados da porta e ambas móveis pelo jogador', () => {
+  const { conectar } = montar();
+  const a = conectar('Ana');
+  const r = a.pedir('ver');
+  const s = R.sala(r.estado);
+  assert.equal(r.estado.layout.dados.length, 2);
+  assert.ok(r.estado.layout.dados[0][0] + R.PECAS.dados.w <= s.porta.x);
+  assert.ok(r.estado.layout.dados[1][0] >= s.porta.x + s.porta.w);
+  assert.ok(!a.pedir('mover', { tipo: 'dados', i: 0, x: 10, y: 12 }).erro);
+  const r2 = a.pedir('mover', { tipo: 'dados', i: 1, x: 14, y: 12 });
+  assert.ok(!r2.erro);
+  assert.deepEqual(r2.estado.layout.dados, [[10, 12], [14, 12]]);
 });

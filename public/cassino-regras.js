@@ -151,7 +151,7 @@ export const PECAS = {
   poker:  { nome: 'Mesa de poker', w: 14, h: 11, px: [110, 83] },
   bar:    { nome: 'Bar',         w: 18, h: 6,  px: [144, 44] },
   vaso:   { nome: 'Planta',      w: 5,  h: 8,  px: [36, 62] },
-  dados:  { nome: 'Dados',       w: 4,  h: 3,  px: [30, 24] },
+  dados:  { nome: 'Dado',        w: 2,  h: 3,  px: [14, 24] },
 };
 // A sala cresce com "Ampliar o salão" (só pra baixo e pra direita, então nada sai dela).
 const SALAS = [[56, 34], [64, 38], [72, 42], [84, 48], [88, 50], [96, 56]];
@@ -160,7 +160,7 @@ export function sala(e) {
   const [w, h] = SALAS[Math.min(e.niveis.salao, SALAS.length - 1)];
   return { w, h, porta: { x: Math.floor(w / 2) - 4, y: h - 4, w: 8, h: 4 } };
 }
-const quantasPecas = e => ({ ...e.maquinas, bar: 1, vaso: 2, dados: 1 });
+const quantasPecas = e => ({ ...e.maquinas, bar: 1, vaso: 2, dados: 2 });
 const cruza = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 export function retangulos(e, exceto) {
   const lista = [];
@@ -195,8 +195,12 @@ function lugarLivre(e, tipo) {
 }
 // Põe no lugar o que ainda não tem posição (máquina nova, estado antigo, sala maior).
 const layoutInicial = e => {
-  const { w, h } = sala(e);
-  return { bar: [[w - PECAS.bar.w - 2, PAREDE + 1]], dados: [[w - PECAS.bar.w - 7, PAREDE + 3]], vaso: [[1, h - PECAS.vaso.h - 1], [w - PECAS.vaso.w - 1, h - PECAS.vaso.h - 1]] };
+  const { w, h, porta } = sala(e);
+  return {
+    bar: [[w - PECAS.bar.w - 2, PAREDE + 1]],
+    dados: [[porta.x - PECAS.dados.w - 1, h - PECAS.dados.h - 1], [porta.x + porta.w + 1, h - PECAS.dados.h - 1]],
+    vaso: [[1, h - PECAS.vaso.h - 1], [w - PECAS.vaso.w - 1, h - PECAS.vaso.h - 1]],
+  };
 };
 // Encaixa o que falta, na ordem dada. Devolve false se alguma peça ficou sem lugar.
 function encaixar(e, ordem) {
@@ -222,10 +226,12 @@ const PELO_TAMANHO = Object.keys(PECAS).sort((a, b) => PECAS[b].w * PECAS[b].h -
 // reorganiza a sala inteira, maiores primeiro.
 export function garantirLayout(e) {
   if (!e.layout) e.layout = layoutInicial(e);
-  // 5.2: caça-níquel ficou mais estreito (2×6) e cola lado a lado. Em saves antigos,
-  // reencaixa os caça-níqueis pra não ficarem espaçados com buracos, sem mexer no resto.
+  // 5.2: caça-níquel ficou mais estreito (2×6) e cola lado a lado, e os dados rosas viraram
+  // 2 peças (uma de cada lado da porta). Em saves antigos, reencaixa os dois sem mexer no resto.
   if (!e.salao3) {
     if (Array.isArray(e.layout.caca)) e.layout.caca = [];
+    e.layout.dados = [];
+    for (const [dx, dy] of layoutInicial(e).dados) if (cabe(e, 'dados', dx, dy)) e.layout.dados.push([dx, dy]);
     e.salao3 = true;
   }
   if (encaixar(e, Object.keys(quantasPecas(e)))) return e;
