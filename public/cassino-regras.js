@@ -284,8 +284,8 @@ function encaixar(e, ordem) {
 }
 
 // ---- Layout da fazenda (mesma grade de 8 px do salão) ----
-// Só o celeiro e os canteiros são fixos (vêm de padrão); moinho, padaria, laticínio,
-// galinheiro e curral são construções compradas que o jogador pode mover na grade.
+// Celeiro e canteiros são fixos; a barraquinha já vem de padrão e pode ser movida;
+// moinho, padaria, laticínio, galinheiro e curral são construções compradas e móveis.
 export const FAZ_TOPO = 3; // linhas dos pinheiros no fundo
 export const PECAS_FAZENDA = {
   moinho:     { nome: 'Moinho de ração', w: 8,  h: 12, px: [60, 96] },
@@ -294,6 +294,7 @@ export const PECAS_FAZENDA = {
   // cercados maiores que a cerca original (112×47): as vacas precisam de espaço pra andar
   galinheiro: { nome: 'Galinheiro',      w: 16, h: 8,  px: [128, 63] },
   curral:     { nome: 'Curral',          w: 22, h: 9,  px: [176, 71] },
+  barraquinha: { nome: 'Barraquinha',    w: 8,  h: 7,  px: [64, 56] },
 };
 // Área da fazenda em células de 8 px (58×40 = 464×320 px da arte). Os fixos protegem
 // os 20 canteiros (mais 1 linha da etiqueta de tempo) e o celeiro com feno/caixa de venda.
@@ -311,6 +312,7 @@ const PREF_FAZENDA = {
   curral:     [2, 27],
   padaria:    [35, 22],
   laticinio:  [47, 24],
+  barraquinha: [25, 19],
 };
 const quantasPecasFazenda = e => ({
   moinho:     e.fabricas?.moinho ? 1 : 0,
@@ -318,6 +320,7 @@ const quantasPecasFazenda = e => ({
   laticinio:  e.fabricas?.laticinio ? 1 : 0,
   galinheiro: (e.bichos?.galinha?.length || 0) > 0 ? 1 : 0,
   curral:     (e.bichos?.vaca?.length || 0) > 0 ? 1 : 0,
+  barraquinha: 1,
 });
 const FAZ_PELO_TAMANHO = Object.keys(PECAS_FAZENDA).sort((a, b) => PECAS_FAZENDA[b].w * PECAS_FAZENDA[b].h - PECAS_FAZENDA[a].w * PECAS_FAZENDA[a].h);
 export function retangulosFazenda(e, exceto = null) { return retangulosDe(e.fazendaLayout, PECAS_FAZENDA, exceto); }
