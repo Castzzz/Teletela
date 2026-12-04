@@ -292,3 +292,27 @@ test('o amigo vai primeiro na medalha, depois pipoca/bomba e só então na pedra
 test('todas as cores pagam igual', () => {
   for (const cor of CORES) assert.deepEqual(PAGA[cor], PAGA.vermelho);
 });
+
+test('presente: um Super bônus grátis por conta, uma vez só, mesmo reiniciando', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const diretorio = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-presente-'));
+  const fichas = new FichasStore();
+  const abrir = () => {
+    const c = criarComilanca({ fichas, diretorio, aleatorio: semente(3), agora: () => 1e12 });
+    return nome => { const o = {}; c.conectar({ on(ev, fn) { o[ev] = fn; } }, { name: nome, accessId: nome, accountId: nome }); return p => { let r; o.comilanca(p, x => { r = x; }); return r; }; };
+  };
+  let ana = abrir()('Ana');
+  assert.equal(ana({ acao: 'ver' }).presente, true);
+  const antes = fichas.pegar('Ana').saldo;
+  const r = ana({ acao: 'presente' });
+  assert.equal(r.erro, undefined);
+  assert.equal(r.jogada.modo, 'super');
+  assert.ok(r.jogada.bonus.length > 0, 'é um Super bônus de verdade');
+  assert.equal(fichas.pegar('Ana').saldo, antes + r.premio, 'não cobra nada');
+  assert.equal(ana({ acao: 'ver' }).presente, false);
+  assert.equal(ana({ acao: 'presente' }).erro, 'Você já abriu o seu presente.');
+  // reiniciar o servidor não devolve o presente; quem não usou continua com ele
+  const conectar = abrir();
+  assert.equal(conectar('Ana')({ acao: 'presente' }).erro, 'Você já abriu o seu presente.');
+  assert.equal(conectar('Bia')({ acao: 'ver' }).presente, true);
+});

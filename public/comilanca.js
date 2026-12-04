@@ -100,6 +100,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
   let carteira = null, iAposta = 1, turbo = false, rodando = false, auto = 0, pular = null;
   let fator = 1; // a escala das pedras depende do modo de compra
   let armado = null; // { modo, timer }: primeiro toque numa compra (confirmação)
+  let presente = false; // ainda tem o Super bônus grátis (o servidor diz no 'ver')
   let niveis = Object.fromEntries(CORES.map(c => [c, 0]));
   const historico = [];
   const ativo = () => !palco.hidden && aba === 'comilanca';
@@ -126,7 +127,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     aba = ev.detail.jogo;
     if (!ativo()) { auto = 0; fecharAuto(); return; }
     titulo.textContent = 'Colheita';
-    if (comConta()) socket.timeout(6000).emit('comilanca', { acao: 'ver' }, (erro, r) => { if (!erro && r?.carteira) novaCarteira(r.carteira); desenharControles(); });
+    if (comConta()) socket.timeout(6000).emit('comilanca', { acao: 'ver' }, (erro, r) => { if (!erro && r?.carteira) novaCarteira(r.carteira); presente = Boolean(!erro && r?.presente); desenharControles(); });
     desenharControles();
     if (!amigosEl.length && !rodando) montarMesaInicial();
   });
@@ -168,6 +169,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
     girar.disabled = auto > 0 ? false : rodando || !comConta() || semCoins;
     girar.textContent = auto > 0 ? `Parar · ${auto}` : semCoins && !rodando ? 'Sem coins' : 'Girar';
     $('.comilanca-comprar').disabled = auto > 0 || rodando || !comConta();
+    const btPresente = $('.comilanca-presente');
+    btPresente.hidden = !presente || !comConta();
+    btPresente.disabled = auto > 0 || rodando;
     if (auto > 0 || rodando) fecharCompras();
     // Cada compra mostra o preço na aposta atual; o primeiro toque arma, o segundo compra.
     $('.comilanca-compras-menu').innerHTML = Object.entries(COMPRAS).map(([modo, c]) => {
@@ -1166,14 +1170,16 @@ export function configurarComilanca({ socket, appState, showToast }) {
 
   // Um giro pago. Devolve true se deu certo (o auto continua) e false se parou.
   // modo: null pro giro normal, ou a compra (caca, pipoca, grade, bonus, super).
-  async function girar(modo = null) {
+  // brinde: o Super bônus grátis do presente (aposta 5, não cobra).
+  async function girar(modo = null, brinde = false) {
     if (rodando || !comConta()) return false;
     rodando = true; desenharControles();
     tocar.precarregar();
     const compra = Boolean(modo);
-    const pedido = compra ? { acao: 'comprar', modo, aposta: aposta() } : { acao: 'girar', aposta: aposta() };
+    const pedido = brinde ? { acao: 'presente' } : compra ? { acao: 'comprar', modo, aposta: aposta() } : { acao: 'girar', aposta: aposta() };
     const r = await new Promise(resolve => socket.timeout(8000).emit('comilanca', pedido,
       (erro, x) => resolve(erro ? { erro: 'O servidor não respondeu.' } : x || {})));
+    if (brinde && r.presente === false) presente = false;
     if (r.erro) {
       showToast(r.erro, 'error'); tocar('bater', 0, .25);
       if (r.carteira) novaCarteira(r.carteira);
@@ -1308,6 +1314,13 @@ export function configurarComilanca({ socket, appState, showToast }) {
   // composedPath: o botão clicado é redesenhado ao armar e sai do documento antes daqui.
   document.addEventListener('click', e => { if (!menuCompras.hidden && !e.composedPath().includes($('.comilanca-compras'))) { desarmar(); fecharCompras(); } });
   jogo.addEventListener('keydown', e => { if (e.key === 'Escape' && !menuCompras.hidden) { desarmar(); fecharCompras(); botaoCompras.focus(); } });
+  // Presente: gira o Super bônus na aposta de 5 (a turma mostra os valores dessa aposta).
+  $('.comilanca-presente').addEventListener('click', () => {
+    if (rodando || auto > 0 || !presente) return;
+    iAposta = APOSTAS.indexOf(5);
+    desenharTurma();
+    girar('super', true);
+  });
   $('.comilanca-girar').addEventListener('click', () => {
     if (auto > 0) { auto = 0; desenharControles(); return; }
     girar();

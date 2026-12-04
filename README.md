@@ -24,7 +24,7 @@ mais pra consulta do que pra contribuição.
   - Apostar no 21 contra a banca, na roleta, no poker ou na Colheita dá fama às máquinas daquele jogo no Seu cassino: cada nível rende +5%.
   - Na fazenda do Seu cassino, o fazendeiro colhe e replanta sozinho (o Tratador, contratado, cuida dos bichos), com o celeiro cheio o produto mais barato vai pra feira, e um quadro de encomendas paga mais que o bar.
   - A fazenda tem galinhas e vacas que comem ração do moinho e dão ovo e leite, padaria e laticínio pra transformar em pão, croissant, iogurte e queijo, um balcão de vizinhos com pedidos rápidos e uma barraquinha onde os amigos compram o que você pôs à venda. No salão, clientes deixam gorjetas em cima das máquinas (às vezes um VIP).
-  - Na Colheita (caça-níquel), quatro amigos seguem as pedras da sua cor pelo tabuleiro; três trevos dão 5 giros grátis, e dá pra comprar giros especiais de 3× a 500× a aposta. Ganho grande toca música dos amigos.
+  - Na Colheita (caça-níquel), quatro amigos seguem as pedras da sua cor pelo tabuleiro; três trevos dão 5 giros grátis, e dá pra comprar giros especiais de 3× a 500× a aposta. Ganho grande toca música dos amigos. Cada conta tem um Super bônus grátis (aposta 5), uma vez só, no botão dourado ao lado de Comprar.
   - O Seu cassino tem temporadas de 30 dias com o cassino rendendo em dobro nas primeiras 48 h. No fim, tudo recomeça, a carteira volta pra 5.000 e você ganha 1 estrela, 2 com o cassino ou a fazenda no máximo, ou 3 com os dois.
 - 💬 Amigos, mensagens privadas, ligações, clipes de voz e soundboard
 - 🔄 Atualização automática no Windows e no Linux

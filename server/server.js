@@ -1810,7 +1810,7 @@ const aviaozinho = criarAviaozinho({ io, channels, fichas, aoAcertar });
 // Colheita: slot de coleta solo de cada conta, mesma carteira (o app tem a chave em app.js).
 // Lançada na 5.2.0: ligada por padrão; TELINHA_COMILANCA=0 desliga.
 const COMILANCA_LIGADA = process.env.TELINHA_COMILANCA !== '0';
-const comilanca = criarComilanca({ fichas, aoApostar, aoAcertar, aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); } });
+const comilanca = criarComilanca({ fichas, diretorio: DATA_DIR, aoApostar, aoAcertar, aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); } });
 // Apostas estilo Twitch nos canais de voz (apostas.json)
 const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.isOwner(u), diretorio: DATA_DIR, aoAcertar,
   // Saldo mudou na aposta: as mesas de 21 abertas mostram o valor novo nos assentos.
