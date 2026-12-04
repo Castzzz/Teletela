@@ -7,11 +7,11 @@ import { criarCassino } from '../server/jogos/cassino.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
 import * as R from '../public/cassino-regras.js';
 
-function montar({ diretorio = '', teste = false } = {}) {
+function montar({ diretorio = '', teste = false, perfilDe = () => null } = {}) {
   let relogio = Date.UTC(2026, 10, 25, 15); // quarta, meio-dia em Brasília
   const agora = () => relogio;
   const fichas = new FichasStore(diretorio, agora);
-  const cassino = criarCassino({ io: {}, fichas, diretorio, agora, teste });
+  const cassino = criarCassino({ io: {}, fichas, diretorio, agora, teste, perfilDe });
   function conectar(nome, accountId = nome) {
     const ouvintes = {}, avisos = [];
     const socket = { id: nome, on(ev, fn) { ouvintes[ev] = fn; }, emit(ev, dados) { avisos.push([ev, dados]); } };
@@ -1335,4 +1335,26 @@ test('5.2.4: vender parte do celeiro (n porções) e o resto fica', () => {
   e.estoque.milho = 3;
   assert.ok(R.acoes.vender(e, 'milho').ok, 'sem n vende tudo, como antes');
   assert.equal(e.estoque.milho, 0);
+});
+
+test('amigos() inclui cor e dados do avatar quando perfilDe devolve, sem incluir a própria conta', () => {
+  const perfis = {
+    Bia: { cor: '#e91e63', avatarV: 12345, avatarCrop: { x: 50, y: 50, zoom: 1.2 } },
+    Caio: { cor: '#23a55a', avatarV: 0, avatarCrop: null },
+  };
+  const { conectar } = montar({ perfilDe: chave => perfis[chave] || null });
+  const a = conectar('Ana'), b = conectar('Bia'), c = conectar('Caio'), d = conectar('Duda');
+  a.pedir('ver'); b.pedir('ver'); c.pedir('ver'); d.pedir('ver');
+  const lista = a.pedir('amigos').amigos;
+  assert.equal(lista.some(x => x.chave === 'Ana'), false, 'não devolve a própria conta');
+  const bia = lista.find(x => x.chave === 'Bia');
+  assert.equal(bia.cor, '#e91e63');
+  assert.equal(bia.avatarV, 12345);
+  assert.deepEqual(bia.avatarCrop, { x: 50, y: 50, zoom: 1.2 });
+  const caio = lista.find(x => x.chave === 'Caio');
+  assert.equal(caio.cor, '#23a55a');
+  assert.equal(caio.avatarV, undefined, 'sem foto não manda avatarV');
+  const duda = lista.find(x => x.chave === 'Duda');
+  assert.equal(duda.cor, undefined);
+  assert.equal(duda.avatarV, undefined);
 });

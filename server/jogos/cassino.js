@@ -16,7 +16,7 @@ const DEMOS = {
   'demo-gg': { nome: 'GG', dias: 41, maq: { caca: 10, roleta: 8, vinte: 4, poker: 2 }, niv: { salao: 5, cofre: 3, canteiros: 9, bar: 1, celeiro: 10, adubo: 3, moinho: 2, tratador: 1 }, func: { ll: true, neves: true, gg: true }, culturas: ['milho', 'morango', 'laranja', 'cafe', 'uva', 'abacaxi'], estoque: { laranja: 200, cafe: 300, uva: 400, abacaxi: 300, morango: 90 }, bichos: { galinha: 6, vaca: 4 }, fabricas: ['moinho', 'padaria', 'laticinio'], barraca: [{ item: 'queijo', qtd: 2, preco: 160 }, { item: 'croissant', qtd: 3, preco: 180 }, { item: 'leite', qtd: 4, preco: 80 }, null], ganho: 412000 },
 };
 
-export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, relancamento = null, aoMudarFichas = () => {}, aoGanhar = () => {} }) {
+export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, relancamento = null, aoMudarFichas = () => {}, aoGanhar = () => {}, perfilDe = () => null }) {
   const arquivo = diretorio ? path.join(diretorio, 'cassino.json') : null;
   const jogadores = new Map(); // chave da conta -> { nome, estado }
   const conectados = new Map(); // chave -> Set de sockets (pra avisar de ajuda)
@@ -194,8 +194,12 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     return [...jogadores].filter(([k]) => k !== chave).map(([k, j]) => {
       R.avancar(j.estado, t);
       const e = j.estado;
-      return { chave: k, nome: j.nome || 'Alguém', taxa: Math.floor(R.taxaHora(e, t)), dia: R.diaTemporada(e, t), maquinas: R.usados(e),
+      const p = perfilDe(k);
+      const item = { chave: k, nome: j.nome || 'Alguém', taxa: Math.floor(R.taxaHora(e, t)), dia: R.diaTemporada(e, t), maquinas: R.usados(e),
         canteiros: e.canteiros.length, equipe: Object.keys(e.funcionarios).length, ganho: Math.floor(e.ganhoTemporada), ajudouHoje: Boolean(eu.estado.ajudasHoje[k]) };
+      if (p?.cor) item.cor = p.cor;
+      if (p?.avatarV) { item.avatarV = p.avatarV; if (p.avatarCrop) item.avatarCrop = p.avatarCrop; }
+      return item;
     }).sort((a, b) => b.ganho - a.ganho);
   }
 

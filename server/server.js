@@ -1821,6 +1821,21 @@ const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.i
 // virou a beta: tudo zera e a temporada 1 começa de novo.
 const cassino = criarCassino({ io, fichas, diretorio: DATA_DIR, teste: process.env.TELINHA_CASSINO_TESTE === '1', relancamento: '5.2.0',
   aoGanhar: (chave, valor) => placar.registrarCassino(chave, valor),
+  // Foto e cor do perfil pra mostrar o amigo no balcão da fazenda (sem expor dados da conta).
+  perfilDe: (memberId) => {
+    if (!/^[a-f0-9-]{36}$/.test(memberId)) return null;
+    const active = [...io.sockets.sockets.values()].find(client => client.data.user?.accessId === memberId && !client.data.accountEnding)?.data.user;
+    const account = accounts.data.accounts.find(item => item.accessId === memberId);
+    const archived = memberAvatars.info(memberId);
+    const profile = active || account?.profile;
+    if (!profile && !archived) return null;
+    const avatarV = active?.avatar ? active.avatarV : account?.profile?.avatar ? (account.profileUpdatedAt || account.createdAt) : (archived?.version || 0);
+    return {
+      cor: profile?.color || USER_COLORS[0],
+      avatarV,
+      avatarCrop: avatarV ? normalizeImageCrop(profile?.avatarCrop || archived?.crop) : null,
+    };
+  },
   aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); apostas.atualizarTodas(); } });
 server.on('close', () => cassino.gravar());
 // 5.2.2: 500 coins de desculpa pelos bugs da Colheita pra quem já girou (fama dos
