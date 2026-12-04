@@ -44,7 +44,8 @@ const ESP_BONUS  = { curinga: 0.0027, nivel: 0.00095, prisma: 0.00014, bomba: 0.
 const ESP_COMPRA = { curinga: 0.00035, nivel: 0.00007, prisma: 0.00002, bomba: 0.0002, trevo: 0.00006, moeda: 0.00008, cogumelo: 0.00015, pipoca: 0.0002, espantalho: 0.0002 };
 const ESP_CACA   = { curinga: 0.0027, nivel: 0.0005, prisma: 0.0001, bomba: 0.0012, trevo: 0.0080, moeda: 0.0004, cogumelo: 0.0018, pipoca: 0.0009, espantalho: 0.0010 };
 const ESP_PIPOCA = { curinga: 0.0064, nivel: 0.0013, prisma: 0.0002, bomba: 0.0022, trevo: 0.0021, moeda: 0.0019, cogumelo: 0.0034, pipoca: 0.0019, espantalho: 0.0022 };
-const ESP_GRADE  = { curinga: 0.0106, nivel: 0.0041, prisma: 0.00065, bomba: 0.0026, trevo: 0.0040, moeda: 0.0061, cogumelo: 0.0054, pipoca: 0.0031, espantalho: 0.0033 };
+// Grade: moeda/curinga um pouco mais e Caça com menos giro seco (0,42) pra devolver ~85% (pedido do dono).
+const ESP_GRADE  = { curinga: 0.0116, nivel: 0.0041, prisma: 0.00065, bomba: 0.0026, trevo: 0.0040, moeda: 0.0068, cogumelo: 0.0054, pipoca: 0.0031, espantalho: 0.0033 };
 const ESP_SUPER  = { curinga: 0.00215, nivel: 0.00036, prisma: 0.00006, bomba: 0.00095, trevo: 0.00033, moeda: 0.00108, cogumelo: 0.00112, pipoca: 0.00095, espantalho: 0.00095 };
 
 export const SORTEIO = montarSorteio(ESP_BASE);
@@ -53,7 +54,7 @@ const SORTEIO_SUPER = montarSorteio(ESP_SUPER);
 
 export const PERFIS = {
   girar:  { chanceMorto: 0.795, sorteio: SORTEIO, sorteioBonus: SORTEIO_BONUS },
-  caca:   { chanceMorto: 0.45,  sorteio: montarSorteio(ESP_CACA), sorteioBonus: SORTEIO_BONUS },
+  caca:   { chanceMorto: 0.42,  sorteio: montarSorteio(ESP_CACA), sorteioBonus: SORTEIO_BONUS },
   pipoca: { chanceMorto: 0,    sorteio: montarSorteio(ESP_PIPOCA), sorteioBonus: SORTEIO_BONUS },
   grade:  { chanceMorto: 0,    sorteio: montarSorteio(ESP_GRADE), sorteioBonus: SORTEIO_BONUS },
   bonus:  { chanceMorto: 0,    sorteio: SORTEIO, sorteioBonus: montarSorteio(ESP_COMPRA) },

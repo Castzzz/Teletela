@@ -36,7 +36,9 @@ const diaDe = t => Math.floor((t + BRASILIA) / DIA);
 export function criarComilanca({ fichas = new FichasStore(), diretorio = '', aoMudarFichas = () => {}, aleatorio = aleatorioSeguro, agora = Date.now, aoApostar = () => {}, aoAcertar = () => {}, sortearInt = randomInt, log = console.log } = {}) {
   const motor = criarMotor({ aleatorio });
   const ultimoGiro = new Map(); // chave -> quando girou
-  const secosSeguidos = new Map(); // chave -> giros normais seguidos com prêmio 0
+  // chave -> { aposta, n }: giros normais seguidos com prêmio 0 NA MESMA aposta. Trocar a aposta
+  // zera, senão dava pra girar seco no 5 e apostar 100 no giro garantido (devolvia ~250%).
+  const secosSeguidos = new Map();
   // Quem já abriu o presente (comilanca.json no diretório de dados).
   const arquivo = diretorio ? path.join(diretorio, 'comilanca.json') : null;
   let usaram = new Set();
@@ -105,12 +107,13 @@ export function criarComilanca({ fichas = new FichasStore(), diretorio = '', aoM
       if (t - (ultimoGiro.get(chave) || 0) < INTERVALO) return cb({ erro: 'Calma, a turma ainda está comendo.' });
       if (fichas.pegar(chave, user.name).saldo < custo) return cb({ erro: 'Você não tem coins pra essa aposta.', carteira: carteira() });
       ultimoGiro.set(chave, t);
-      const semMorto = modo === 'girar' && (secosSeguidos.get(chave) || 0) >= PITY_SECOS;
+      const secos = secosSeguidos.get(chave)?.aposta === aposta ? secosSeguidos.get(chave).n : 0;
+      const semMorto = modo === 'girar' && secos >= PITY_SECOS;
       const jogada = motor.jogar(aposta, modo, { semMorto });
       // Coins são inteiros: o total da jogada arredonda (as pedras mostram o valor quebrado).
       let premio = Math.round(jogada.total);
       if (modo === 'girar') {
-        secosSeguidos.set(chave, premio === 0 ? (secosSeguidos.get(chave) || 0) + 1 : 0);
+        secosSeguidos.set(chave, { aposta, n: premio === 0 ? secos + 1 : 0 });
       }
       // Horário bugado: completa até o piso respeitando o teto diário de créditos por conta.
       const peso = BUGADO.pesoModo[modo] ?? 1;

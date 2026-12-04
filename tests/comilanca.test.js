@@ -553,6 +553,21 @@ test('proteção contra sequência seca (pity): nunca excede PITY_SECOS + 1 giro
   assert.ok(maxSecos <= PITY_SECOS + 1, `sequência seca chegou a ${maxSecos} (limite ${PITY_SECOS + 1})`);
 });
 
+test('pity não vale trocando a aposta: secos no 5 não garantem o giro de 100', () => {
+  // aleatorio sempre 0: todo giro sai seco, a não ser o garantido (que com tudo da mesma cor paga muito).
+  let agora = 1e12;
+  const fichas = new FichasStore();
+  const c = criarComilanca({ fichas, aleatorio: () => 0, agora: () => agora });
+  const ouvintes = {};
+  c.conectar({ on(ev, fn) { ouvintes[ev] = fn; } }, { name: 'Ana', accessId: 'Ana', accountId: 'Ana' });
+  const girar = aposta => { let r; agora += INTERVALO; ouvintes.comilanca({ acao: 'girar', aposta }, x => { r = x; }); assert.ok(!r.erro, r.erro); return r.premio; };
+  fichas.pegar('Ana', 'Ana'); fichas.mover('Ana', 50000);
+  for (let i = 0; i < PITY_SECOS; i++) assert.equal(girar(5), 0);
+  assert.equal(girar(100), 0, 'trocou a aposta: o giro garantido não pode vir');
+  for (let i = 1; i < PITY_SECOS; i++) assert.equal(girar(100), 0);
+  assert.ok(girar(100) > 0, '5 secos na mesma aposta: o próximo é garantido');
+});
+
 test('Grade máxima começa abrindo 1 baú e Saideira marca rodada com saideira: true', () => {
   const motor = criarMotor({ aleatorio: semente(88) });
   const g = motor.jogar(10, 'grade');
