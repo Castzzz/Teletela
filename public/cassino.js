@@ -1338,19 +1338,23 @@ export function configurarCassino({ socket, appState, showToast }) {
     pop.querySelector('button:not([disabled])')?.focus();
   }
   const listaItens = itens => Object.entries(itens).map(([k, q]) => `${q} ${R.nomeDe(k)}`).join(' + ');
+  // 5.2.4: banca de feira. Cada vaga é um caixote de madeira: vazio mostra o +, ocupado
+  // mostra o item grande, quantos e o preço numa etiqueta pendurada.
   function htmlBarraca(x) {
     const dono = visitando ? visitando.nome : null;
-    let h = `<div class="cassino-barraca painel-aba-corpo"><p class="painel-dica">${dono ? 'Compre itens que este amigo colocou à venda.' : 'Os amigos compram quando visitam sua fazenda.'}</p><ul>`;
+    let h = `<div class="cassino-barraca painel-aba-corpo"><p class="painel-dica">${dono ? 'Compre itens que este amigo colocou à venda.' : 'Os amigos compram quando visitam sua fazenda.'}</p><ul class="banca">`;
     (x.barraca || []).forEach((o, vaga) => {
       if (!o) {
-        h += dono ? '<li class="vazio">Vaga vazia</li>'
-          : `<li><button type="button" class="cassino-botao pequeno por-a-venda" data-barraca-vaga="${vaga}">Pôr à venda…</button></li>`;
+        h += dono ? '<li class="banca-vaga vazia"><span class="caixote"></span><small>Vaga vazia</small></li>'
+          : `<li class="banca-vaga vazia"><button type="button" class="banca-por" data-barraca-vaga="${vaga}" aria-label="Pôr à venda na vaga ${vaga + 1}"><span class="caixote"></span><span class="mais" aria-hidden="true">+</span><small>Pôr à venda</small></button></li>`;
         return;
       }
       const pode = dono && saldo != null && saldo >= o.preco;
-      h += `<li><span class="mini" style="${iconeItem(o.item)}"></span><span>${fmt(o.qtd)} ${R.nomeDe(o.item)}</span><b>${fmt(o.preco)}</b>`
+      h += `<li class="banca-vaga"><span class="caixote"></span><span class="item" style="${iconeItem(o.item, 2.5)}" role="img" aria-label="${R.nomeDe(o.item)}"></span>`
+        + `<span class="qtd">×${fmt(o.qtd)}</span><span class="etiqueta" title="${fmt(o.qtd)} ${R.nomeDe(o.item)} por ${fmt(o.preco)} coins">${fmt(o.preco)}</span>`
+        + `<small class="nome">${R.nomeDe(o.item)}</small>`
         + (dono ? `<button type="button" class="cassino-botao pequeno verde" data-comprar-vaga="${vaga}" ${pode ? '' : 'disabled'}>Comprar</button>`
-          : `<button type="button" class="cassino-botao pequeno" data-tirar-barraca="${vaga}">Tirar</button>`) + '</li>';
+          : `<button type="button" class="cassino-botao pequeno banca-tirar" data-tirar-barraca="${vaga}">Tirar</button>`) + '</li>';
     });
     return h + '</ul></div>';
   }
@@ -1450,7 +1454,9 @@ export function configurarCassino({ socket, appState, showToast }) {
       let fila = fab.fila.map(it => {
         const r = R.RECEITAS[it.receita], feito = it.fim <= t;
         const prog = it === rodando ? Math.min(1, Math.max(0, 1 - (it.fim - t) / r.tempo)) : feito ? 1 : 0;
-        return `<span class="slot${feito ? ' pronto' : ''}" title="${R.ITENS[it.receita].nome}: ${feito ? 'pronto' : fmtTempo(it.fim - t)}"><span class="mini" style="${iconeItem(it.receita)}"></span><i style="--p:${prog}"></i></span>`;
+        // 5.2.4: forno. O que está fazendo brilha e mostra o tempo; o pronto ganha o ✓.
+        const quando = feito ? 'pronto' : it === rodando ? fmtTempo(it.fim - t) : 'na fila';
+        return `<span class="slot${feito ? ' pronto' : it === rodando ? ' assando' : ''}" title="${R.ITENS[it.receita].nome}: ${quando}"><span class="mini" style="${iconeItem(it.receita, 2)}"></span><i style="--p:${prog}"></i><small>${quando}</small></span>`;
       }).join('');
       for (let j = fab.fila.length; j < R.filaDe(x, tipo); j++) fila += '<span class="slot vazio"></span>';
       const receitas = Object.entries(R.RECEITAS).filter(([, r]) => r.fabrica === tipo).map(([k, r]) => {

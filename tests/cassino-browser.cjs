@@ -171,6 +171,9 @@ app.whenReady().then(async () => {
   await until(a, '!document.querySelector(".cassino-painel-faz").hidden && document.querySelector(".cassino-painel-faz").textContent.includes("Moinho")');
   await click(a, '.cassino-painel-faz [data-produzir="racao"]');
   await until(a, 'document.querySelectorAll(".cassino-painel-faz .slot:not(.vazio)").length === 1');
+  // o forno mostra o que está assando, com o tempo embaixo
+  await until(a, 'Boolean(document.querySelector(".cassino-painel-faz .slot.assando small")?.textContent.match(/\\d/))');
+  await print(a, 'moinho-forno');
   await click(a, '[data-fechar-painel-faz]');
   await until(a, 'document.querySelector(".cassino-painel-faz").hidden');
   // Editar fazenda: seta pra baixo move o moinho uma célula e o servidor guarda.
