@@ -1371,7 +1371,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     return h + '</ul></div>';
   }
   function htmlEncomendas(x, t) {
-    let h = `<div class="cassino-encomendas painel-aba-corpo"><p class="painel-dica">Pagam ${String(R.ENCOMENDAS.premio).replace('.', ',')}× o bar com a colheita do celeiro.</p><ul>`;
+    let h = `<div class="cassino-encomendas painel-aba-corpo"><p class="painel-dica">Pagam ${String(R.ENCOMENDAS.premio).replace('.', ',')}× o bar com a colheita do celeiro. Pedido parado vence em ${fmtTempo(R.ENCOMENDAS.validade)}.</p><ul>`;
     (x.encomendas || []).forEach((enc, i) => {
       if (!enc.itens) { h += `<li class="esperando">Novo pedido em ${fmtTempo(Math.max(0, enc.volta - t))}</li>`; return; }
       const itens = Object.entries(enc.itens).map(([c, q]) => {
@@ -1379,7 +1379,8 @@ export function configurarCassino({ socket, appState, showToast }) {
         return `<span class="pedido${tem >= q ? ' ok' : ''}" title="${R.CULTURAS[c].nome}: tem ${fmt(tem)} de ${fmt(q)}"><span class="mini" style="${iconePlanta(c, 1.5)}"></span>${fmt(Math.min(tem, q))}/${fmt(q)}</span>`;
       }).join('');
       const pode = R.podeEntregar(x, enc);
-      h += `<li><span class="itens">${itens}</span><button type="button" class="cassino-botao pequeno verde" data-entregar="${i}" ${pode ? '' : 'disabled'}>Entregar ${fmt(enc.paga)}</button>`
+      const vence = enc.vence != null ? ` title="Vence em ${fmtTempo(Math.max(0, enc.vence - t))} e chega outro"` : '';
+      h += `<li${vence}><span class="itens">${itens}</span><button type="button" class="cassino-botao pequeno verde" data-entregar="${i}" ${pode ? '' : 'disabled'}>Entregar ${fmt(enc.paga)}</button>`
         + `<button type="button" class="cassino-botao pequeno" data-trocar-encomenda="${i}" title="Descartar; outro chega em ${fmtTempo(R.ENCOMENDAS.troca)}" aria-label="Trocar pedido">Trocar</button></li>`;
     });
     return h + '</ul></div>';

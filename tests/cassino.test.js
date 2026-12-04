@@ -419,7 +419,7 @@ test('encomendas: entregar paga 1,75× o bar, trocar espera meia hora, e o pedid
   assert.deepEqual(copia.encomendas, r.estado.encomendas);
   const enc = r.estado.encomendas[0];
   assert.deepEqual(Object.keys(enc.itens), ['milho']);
-  assert.equal(enc.paga, Math.round(enc.itens.milho * 2 * 1.75 / 5) * 5);
+  assert.equal(enc.paga, Math.max(5, Math.round(enc.itens.milho * 2 * 1.75)));
   assert.equal(a.pedir('entregar', { i: 0 }).erro, 'Falta coisa no celeiro.');
   a.pedir('plantarVazios', { cultura: 'milho' });
   passar(20 * R.MIN); a.pedir('ver'); // 3 canteiros × 4 colheitas = 12 pipocas
@@ -439,6 +439,21 @@ test('encomendas: entregar paga 1,75× o bar, trocar espera meia hora, e o pedid
   passar(R.ENCOMENDAS.espera);
   assert.ok(a.pedir('ver').estado.encomendas[0].itens);
   assert.ok(a.pedir('entregar', { i: 'x' }).erro);
+});
+
+test('encomendas: pedido parado vence e chega outro com as culturas liberadas', () => {
+  const t = Date.UTC(2026, 0, 5, 12);
+  const e = R.novoEstado(t);
+  e.encomendas = [{ itens: { milho: 5 }, paga: 20 }, { itens: { milho: 5 }, paga: 20 }, { itens: { milho: 10 }, paga: 35 }];
+  e.culturas.morango = true;
+  R.garantirEncomendas(e, t);
+  assert.equal(e.encomendas[0].vence, t + R.HORA, 'pedido antigo ganha 1 h');
+  R.garantirEncomendas(e, t + R.HORA);
+  assert.ok(e.encomendas.every(v => v.vence === t + R.HORA + R.ENCOMENDAS.validade), 'trocou os três');
+  // por milho, pedido pequeno não paga mais que o grande
+  const porMilho = [];
+  for (let n = 0; n < 40; n++) { const x = R.novoEstado(t); x.encomendasN = n; x.encomendas = []; R.garantirEncomendas(x, t); for (const v of x.encomendas) porMilho.push(v.paga / v.itens.milho); }
+  assert.ok(Math.max(...porMilho) - Math.min(...porMilho) < 0.3, JSON.stringify([Math.min(...porMilho), Math.max(...porMilho)]));
 });
 
 test('fama das mesas: apostar sobe o nível, +5% por nível só naquele tipo, poker até 100 mãos por dia, zera na temporada', () => {

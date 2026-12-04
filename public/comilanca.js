@@ -455,6 +455,13 @@ export function configurarComilanca({ socket, appState, showToast }) {
     setTimeout(() => p.remove(), a ? tempo(250) : 0);
   }
   // A turma (ou só os participantes da briga) sai da grade e cai nas casas novas um por um.
+  // Some com o pássaro e deixa escondido pelo estilo, não por fill: 'forwards'. O Chromium às
+  // vezes some com essa animação da lista do getAnimations() (aí ninguém cancelava) e ela
+  // seguia segurando a opacidade em 0: era o pássaro invisível depois de duas brigas.
+  function sumirAmigo(el, escala, ms) {
+    el.style.opacity = '0';
+    animar(el, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: escala }], { duration: tempo(ms) });
+  }
   async function realocar(posicoes, fxSaida = 'poeira', indices = null, jaSumidos = false) {
     const alvos = indices ?? amigosEl.map((_, i) => i);
     if (!jaSumidos) {
@@ -462,7 +469,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         const el = amigosEl[i];
         const x = Number(el.style.getPropertyValue('--x')), y = Number(el.style.getPropertyValue('--y'));
         tocarFx(fxSaida, x, y, { escala: 1.25, quadroMs: 32 });
-        animar(el, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: .5 }], { duration: tempo(260), fill: 'forwards' });
+        sumirAmigo(el, .5, 260);
       }
       await espera(290);
     }
@@ -900,7 +907,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
           const el = amigosEl[i];
           if (!el) continue;
           posicionar(el, sx, sy);
-          animar(el, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: .45 }], { duration: tempo(200), fill: 'forwards' });
+          sumirAmigo(el, .45, 200);
         }
         await espera(200);
         const nuvem = document.createElement('div');

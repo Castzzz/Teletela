@@ -465,16 +465,17 @@ export function migrarFazenda(e) {
 
 // ---- Encomendas ----
 // Quadro com 3 pedidos que pagam 1,75× o preço do bar. Entregou ou trocou, a vaga
-// espera um pouco e chega outro. O tamanho acompanha o celeiro (10% a 20% dele por
+// espera um pouco e chega outro; pedido parado vence em 6 h (senão ficava pra sempre o
+// mesmo, sem as culturas novas). O tamanho acompanha o celeiro (10% a 30% dele por
 // pedido), pra valer no começo e no fim. Pensadas pra somar uns 5% da renda de quem
 // entrega 3 a 5 por dia. O sorteio é fixo pela conta e pelo número do pedido, então o
 // app e o servidor mostram o mesmo pedido sem combinar.
-export const ENCOMENDAS = { vagas: 3, premio: 1.75, espera: 3 * HORA, troca: 30 * MIN };
+export const ENCOMENDAS = { vagas: 3, premio: 1.75, espera: 3 * HORA, troca: 30 * MIN, validade: 6 * HORA };
 function sorteador(semente) {
   let a = semente >>> 0;
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-function novaEncomenda(e) {
+function novaEncomenda(e, agora) {
   const n = e.encomendasN++;
   const rnd = sorteador(Math.floor(e.inicio / 1000) ^ Math.imul(n + 1, 2654435761));
   const liberadas = Object.keys(CULTURAS).filter(c => e.culturas[c]);
@@ -484,16 +485,19 @@ function novaEncomenda(e) {
   for (let k = 0; k < tipos; k++) {
     const opcoes = liberadas.filter(c => !itens[c]);
     const c = opcoes[Math.floor(rnd() * opcoes.length)];
-    const q = Math.max(5, Math.round(capacidadeCeleiro(e) * (0.10 + rnd() * 0.10) / tipos / 5) * 5);
+    const q = Math.max(5, Math.round(capacidadeCeleiro(e) * (0.10 + rnd() * 0.20) / tipos / 5) * 5);
     itens[c] = q; valor += q * CULTURAS[c].preco;
   }
-  return { itens, paga: Math.max(5, Math.round(valor * ENCOMENDAS.premio * multiplicadorGeral(e) / 5) * 5) };
+  // Proporcional ao pedido: arredondar pra 5 fazia 5 milhos pagarem mais por milho que 10.
+  return { itens, paga: Math.max(5, Math.round(valor * ENCOMENDAS.premio * multiplicadorGeral(e))), vence: agora + ENCOMENDAS.validade };
 }
 export function garantirEncomendas(e, agora) {
   e.encomendas ??= []; e.encomendasN ??= 0;
   for (let i = 0; i < ENCOMENDAS.vagas; i++) {
     const v = e.encomendas[i];
-    if (!v || (v.volta != null && v.volta <= agora)) e.encomendas[i] = novaEncomenda(e);
+    // Pedido de antes da 5.2.3 (sem prazo) ganha 1 h antes de vencer.
+    if (v?.itens && v.vence == null) v.vence = agora + HORA;
+    if (!v || (v.volta != null && v.volta <= agora) || (v.vence != null && v.vence <= agora)) e.encomendas[i] = novaEncomenda(e, agora);
   }
   return e;
 }
@@ -946,7 +950,7 @@ export function recuarTempo(e, ms) {
   // a inauguração anda junto, senão o tempo pulado cai antes dela e rende sem o ×2
   if (e.inauguracao) { e.inauguracao.de -= ms; e.inauguracao.ate -= ms; }
   for (const c of e.canteiros) if (c) c.plantado -= ms;
-  for (const v of e.encomendas || []) if (v.volta != null) v.volta -= ms;
+  for (const v of e.encomendas || []) { if (v.volta != null) v.volta -= ms; if (v.vence != null) v.vence -= ms; }
   for (const lista of Object.values(e.bichos || {})) for (const b of lista) if (b.comeu != null) b.comeu -= ms;
   for (const f of Object.values(e.fabricas || {})) for (const p of f.fila) p.fim -= ms;
   for (const v of e.balcao || []) { if (v.ate != null) v.ate -= ms; if (v.volta != null) v.volta -= ms; }

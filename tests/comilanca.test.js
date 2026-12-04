@@ -158,7 +158,7 @@ test('moeda MAX paga o que falta pro teto da jogada', () => {
   assert.equal(comidas.at(-1).total, TETO * 10);
 });
 
-test('bônus normal paga tudo dentro das jogadas (sem prêmio nos trevos) com retorno ~94%', () => {
+test('bônus comprado paga tudo dentro das jogadas (sem prêmio nos trevos) com retorno ~113% (decisão do dono)', () => {
   const motor = criarMotor({ aleatorio: semente(171) });
   const aposta = 10, custo = COMPRAS.bonus.preco * aposta;
   let soma = 0;
@@ -178,7 +178,7 @@ test('bônus normal paga tudo dentro das jogadas (sem prêmio nos trevos) com re
     soma += jogada.total;
   }
   const rtp = soma / (N * custo);
-  assert.ok(rtp > 0.8 && rtp < 1.1, 'retorno do bônus ' + rtp.toFixed(3));
+  assert.ok(rtp > 0.95 && rtp < 1.3, 'retorno do bônus ' + rtp.toFixed(3));
 });
 
 test('fama dos caça-níqueis: cada giro avisa o custo', () => {

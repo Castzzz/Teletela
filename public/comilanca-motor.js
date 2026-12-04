@@ -42,23 +42,29 @@ function montarSorteio(esp) {
 // - MEDIDOR = 26 e mais power-ups de ação (cogumelo, pipoca, bomba, espantalho, curinga)
 //   pra quase toda jogada ativa abrir baú e encadear especiais.
 // - girar: ~23–25% de giros ativos, igual ao hit frequency do original.
-const ESP_BASE   = { curinga: 0.0080, nivel: 0.0012, prisma: 0.0002, bomba: 0.0044, trevo: 0.0046, moeda: 0.0012, cogumelo: 0.0074, pipoca: 0.0038, espantalho: 0.0044 };
-const ESP_BONUS  = { curinga: 0.0084, nivel: 0.0010, prisma: 0.00025, bomba: 0.0044, trevo: 0.0014, moeda: 0.0015, cogumelo: 0.0078, pipoca: 0.0040, espantalho: 0.0044 };
-const ESP_CACA   = { ...ESP_BASE, trevo: 0.0076 };
-const ESP_PIPOCA = { curinga: 0.0102, nivel: 0.0030, prisma: 0.0006, bomba: 0.0054, trevo: 0.0038, moeda: 0.0030, cogumelo: 0.0094, pipoca: 0.0050, espantalho: 0.0054 };
-const ESP_GRADE  = { curinga: 0.0130, nivel: 0.0082, prisma: 0.0024, bomba: 0.0048, trevo: 0.0074, moeda: 0.0076, cogumelo: 0.0118, pipoca: 0.0062, espantalho: 0.0066 };
-const ESP_SUPER  = { curinga: 0.0094, nivel: 0.0041, prisma: 0.0010, bomba: 0.0040, trevo: 0.0016, moeda: 0.0040, cogumelo: 0.0088, pipoca: 0.0044, espantalho: 0.0044 };
+const ESP_BASE   = { curinga: 0.0080, nivel: 0.0012, prisma: 0.0002, bomba: 0.0044, trevo: 0.0062, moeda: 0.0012, cogumelo: 0.0074, pipoca: 0.0038, espantalho: 0.0044 };
+// Giros grátis (5.2.3): medalha/prisma ~3× mais (o dono achou que a pedra quase não subia de nível)
+// e metade dos cogumelos pra segurar o retorno (vale pros giros grátis que saem girando).
+const ESP_BONUS  = { curinga: 0.0084, nivel: 0.0030, prisma: 0.0004, bomba: 0.0044, trevo: 0.0014, moeda: 0.0015, cogumelo: 0.0035, pipoca: 0.0040, espantalho: 0.0044 };
+// 5.2.3, metas do dono pela chance de lucro: Bônus comprado ~30% (retorno ~113%), Super ~37%
+// (~106%), Pipoca e Grade ~20%; a Caça abre bônus a cada ~100 giros. Os giros grátis do Bônus
+// comprado têm mais curinga/moeda que os que saem girando (tabela própria).
+const ESP_COMPRA = { curinga: 0.0134, nivel: 0.0030, prisma: 0.0004, bomba: 0.0044, trevo: 0.0014, moeda: 0.0024, cogumelo: 0.0035, pipoca: 0.0040, espantalho: 0.0044 };
+const ESP_CACA   = { ...ESP_BASE, trevo: 0.0090 };
+const ESP_PIPOCA = { curinga: 0.0143, nivel: 0.0030, prisma: 0.0006, bomba: 0.0054, trevo: 0.0038, moeda: 0.0042, cogumelo: 0.0094, pipoca: 0.0050, espantalho: 0.0054 };
+const ESP_GRADE  = { curinga: 0.0192, nivel: 0.0082, prisma: 0.0014, bomba: 0.0048, trevo: 0.0074, moeda: 0.0106, cogumelo: 0.0118, pipoca: 0.0062, espantalho: 0.0066 };
+const ESP_SUPER  = { curinga: 0.0155, nivel: 0.0041, prisma: 0.0010, bomba: 0.0040, trevo: 0.0016, moeda: 0.0066, cogumelo: 0.0088, pipoca: 0.0044, espantalho: 0.0044 };
 
 export const SORTEIO = montarSorteio(ESP_BASE);
 const SORTEIO_BONUS = montarSorteio(ESP_BONUS);
 const SORTEIO_SUPER = montarSorteio(ESP_SUPER);
 
 export const PERFIS = {
-  girar:  { chanceMorto: 0.83, sorteio: SORTEIO, sorteioBonus: SORTEIO_BONUS },
-  caca:   { chanceMorto: 0.60, sorteio: montarSorteio(ESP_CACA), sorteioBonus: SORTEIO_BONUS },
+  girar:  { chanceMorto: 0.845, sorteio: SORTEIO, sorteioBonus: SORTEIO_BONUS },
+  caca:   { chanceMorto: 0.62, sorteio: montarSorteio(ESP_CACA), sorteioBonus: SORTEIO_BONUS },
   pipoca: { chanceMorto: 0,    sorteio: montarSorteio(ESP_PIPOCA), sorteioBonus: SORTEIO_BONUS },
   grade:  { chanceMorto: 0,    sorteio: montarSorteio(ESP_GRADE), sorteioBonus: SORTEIO_BONUS },
-  bonus:  { chanceMorto: 0,    sorteio: SORTEIO, sorteioBonus: SORTEIO_BONUS },
+  bonus:  { chanceMorto: 0,    sorteio: SORTEIO, sorteioBonus: montarSorteio(ESP_COMPRA) },
   super:  { chanceMorto: 0,    sorteio: SORTEIO_SUPER, sorteioBonus: SORTEIO_SUPER },
 };
 
