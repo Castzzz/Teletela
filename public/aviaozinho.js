@@ -1229,8 +1229,8 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     c.restore();
 
     // Posiciona o SVG do avião exatamente na ponta (mantém a transição .aviao.foi pro teste!).
-    aviao.style.left = (pos.x / w * 100).toFixed(2) + '%';
-    aviao.style.top = (pos.y / h * 100).toFixed(2) + '%';
+    aviao.style.setProperty('--x', pos.x.toFixed(1) + 'px');
+    aviao.style.setProperty('--y', pos.y.toFixed(1) + 'px');
     aviao.style.rotate = fase === 'caiu' ? '' : pos.inclinacao.toFixed(1) + 'deg';
     aviao.classList.toggle('foi', fase === 'caiu');
   }
@@ -1305,6 +1305,9 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     desenharPainel();
   }
 
+  // Só troca o texto quando muda (trocar, mesmo igual, refaz o layout do painel).
+  function porTexto(el, t) { if (el.textContent !== t) el.textContent = t; }
+
   function passoQuadro(agora) {
     if (!ativo() || desconectado) return encerrarLoop();
     const dt = clamp((agora - ultimoFrame) / 1000, 0.001, 0.08);
@@ -1348,36 +1351,36 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     const zona = zonaAltitude(fase, m);
     multEl.dataset.fase = fase;
     multEl.dataset.nivel = zona.nivel;
-    faixaAlt.textContent = fase === 'caiu' ? zona.rotulo : `${cenarioAtual.nome} · ${zona.rotulo}`;
+    porTexto(faixaAlt, fase === 'caiu' ? zona.rotulo : `${cenarioAtual.nome} · ${zona.rotulo}`);
     faixaAlt.dataset.nivel = zona.nivel;
 
     if (fase === 'caiu') {
-      forte.textContent = fmt(m);
-      sub.textContent = 'Voou pra longe!';
+      porTexto(forte, fmt(m));
+      porTexto(sub, 'Voou pra longe!');
       const p = clamp(restante() / PAUSA_RESULTADO, 0, 1);
       barraEmbarque.hidden = false;
       barraPreenchida.style.transform = `scaleX(${p.toFixed(3)})`;
     } else if (fase === 'voando') {
-      forte.textContent = fmt(m);
-      sub.textContent = '';
+      porTexto(forte, fmt(m));
+      porTexto(sub, '');
       barraEmbarque.hidden = true;
       marcos(m);
     } else if (fase === 'apostando') {
       const rest = restante();
-      forte.textContent = Math.ceil(rest / 1000) + ' s';
-      sub.textContent = 'Embarque aberto · preparando decolagem';
+      porTexto(forte, Math.ceil(rest / 1000) + ' s');
+      porTexto(sub, 'Embarque aberto · preparando decolagem');
       barraEmbarque.hidden = false;
       barraPreenchida.style.transform = `scaleX(${clamp(rest / TEMPO_APOSTAS, 0, 1).toFixed(3)})`;
     } else {
-      forte.textContent = fmt(1);
-      sub.textContent = comConta() ? 'Aposte pra decolar' : 'Esperando apostas';
+      porTexto(forte, fmt(1));
+      porTexto(sub, comConta() ? 'Aposte pra decolar' : 'Esperando apostas');
       barraEmbarque.hidden = true;
     }
 
     // Botão SACAR atualizado ao vivo com o valor da hora.
     const eu = minha();
     if (fase === 'voando' && eu && eu.saiu == null) {
-      botao('sacar').querySelector('small').textContent = numero(pagar(eu.valor, m)) + ' coins';
+      porTexto(botao('sacar').querySelector('small'), numero(pagar(eu.valor, m)) + ' coins');
     }
 
     // Continua animando quando voando, embarcando, na espera (nuvens/pista vivas) ou enquanto houver efeitos de queda.
