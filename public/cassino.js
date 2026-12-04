@@ -521,13 +521,22 @@ export function configurarCassino({ socket, appState, showToast }) {
   let k = 2, editando = false, salaAtual = null, assinaturaSala = '';
   const salaEl = () => $('.cassino-sala');
 
-  // Fora da grade (a sobra da tela), o painel repete o chão da cena: o CSS usa --k e o canto
-  // da cena (--ox/--oy) pra alinhar os ladrilhos com os de dentro, sem emenda. A grade fica
-  // colada embaixo (a porta do salão no limite da tela) e a sobra vai pra cima ou pros lados.
+  // Espaço disponível pra cena sem rolar a mesa: a largura é a do palco e a altura vem da
+  // raiz (#jogo-cassino) descontando abas, barra de visita e bordas — porque o palco encolhe
+  // na altura pra abraçar a grade quando a largura é que limita.
+  function espacoCena(cenaEl) {
+    const palcoEl = $('.cassino-palco');
+    const larg = cenaEl.clientWidth;
+    const cabeca = palcoEl.offsetHeight - cenaEl.offsetHeight;
+    const alt = Math.max(0, raiz.clientHeight - cabeca);
+    return { larg, alt };
+  }
+  // Fora da grade (a sobra nos lados em janela larga), o painel repete o chão e o topo da cena:
+  // o CSS usa --k e o canto (--ox/--oy) pra alinhar os ladrilhos com os de dentro, sem emenda.
   function preencherCena(cenaEl, kk, w, h) {
     cenaEl.style.setProperty('--k', kk);
-    cenaEl.style.setProperty('--ox', `${(cenaEl.clientWidth - w * kk) / 2}px`);
-    cenaEl.style.setProperty('--oy', `${cenaEl.clientHeight - h * kk}px`);
+    cenaEl.style.setProperty('--ox', `${Math.max(0, (cenaEl.clientWidth - w * kk) / 2)}px`);
+    cenaEl.style.setProperty('--oy', `${Math.max(0, cenaEl.clientHeight - h * kk)}px`);
   }
   // Escala que encosta a grade nas bordas do espaço (5.2: antes era múltiplo de 1/4, que
   // deixava até ~190 px de tapete de enfeite dos lados, onde não dava pra pôr nada).
@@ -536,17 +545,25 @@ export function configurarCassino({ socket, appState, showToast }) {
   function medirEscala() {
     const cenaEl = $('.cassino-cena[data-cena="cassino"]');
     if (!salaAtual || cenaEl.hidden) return false;
-    const larg = cenaEl.clientWidth, alt = cenaEl.clientHeight;
+    const { larg, alt } = espacoCena(cenaEl);
     if (larg <= 0 || alt <= 0) return false;
     const novo = escalaQueCabe(larg, alt, salaAtual.w * C, salaAtual.h * C, 4);
-    // o painel em volta repete o chão e a parede, alinhados com o salão (centralizado)
+    const mudou = novo !== k;
+    if (mudou) {
+      k = novo; salaEl().style.setProperty('--k', k);
+      for (const p of gente) colocar(p);
+    }
+    // aplica depois de atualizar --k na sala, pra cenaEl.clientHeight já abraçar a nova altura
     preencherCena(cenaEl, novo, salaAtual.w * C, salaAtual.h * C);
-    if (novo === k) return false;
-    k = novo; salaEl().style.setProperty('--k', k);
-    for (const p of gente) colocar(p);
-    return true;
+    return mudou;
   }
-  new ResizeObserver(() => medirEscala()).observe($('.cassino-cena[data-cena="cassino"]'));
+  let rafMedir = 0;
+  const agendarMedir = () => {
+    if (rafMedir) return;
+    rafMedir = requestAnimationFrame(() => { rafMedir = 0; medirEscala(); medirFazenda(); });
+  };
+  const obsCena = new ResizeObserver(agendarMedir);
+  for (const el of [raiz, $('.cassino-abas'), $('.cassino-visitando')]) obsCena.observe(el);
 
   function htmlPeca(x, tipo, i, pos) {
     const [px, py, gRaw = 0] = pos;
@@ -960,13 +977,12 @@ export function configurarCassino({ socket, appState, showToast }) {
   function medirFazenda() {
     const cenaEl = $('.cassino-cena[data-cena="roca"]');
     if (cenaEl.hidden) return;
-    const larg = cenaEl.clientWidth, alt = cenaEl.clientHeight;
+    const { larg, alt } = espacoCena(cenaEl);
     if (larg <= 0 || alt <= 0) return;
     const novo = escalaQueCabe(larg, alt, FAZ.w, FAZ.h, 6);
-    preencherCena(cenaEl, novo, FAZ.w, FAZ.h);
     if (novo !== kFaz) { kFaz = novo; fazEl().style.setProperty('--k', kFaz); for (const b of bichos) colocarBicho(b); }
+    preencherCena(cenaEl, novo, FAZ.w, FAZ.h);
   }
-  new ResizeObserver(medirFazenda).observe($('.cassino-cena[data-cena="roca"]'));
 
   function fundoFazenda(x) {
     let h = '';
@@ -1888,6 +1904,8 @@ export function configurarCassino({ socket, appState, showToast }) {
     raiz.querySelectorAll('.cassino-cena').forEach(c => { c.hidden = c.dataset.cena !== nova; });
     if (nova === 'amigos') { if (visitando) sairDaVisita(); carregarAmigos(); }
     desenhar();
+    if (nova === 'cassino') medirEscala();
+    else if (nova === 'roca') medirFazenda();
   }
 
   // ---------- Cliques ----------
