@@ -32,7 +32,9 @@ const img = src => `background-image:url(${src})`;
 const iconeItem = (k, esc = 1.5) => R.ehCultura(k) ? iconePlanta(k, esc)
   : `${img(k === 'racao' ? 'cassino-local/fazenda/feno-pequeno.png' : `cassino/${R.ITENS[k].icone}.png`)};background-size:contain;background-repeat:no-repeat;background-position:center`;
 const ICONE_FECHAR = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const ICONE_RELOGIO = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const ICONE_GIRAR = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
+const CORES_VIZINHO = ['#5865f2', '#23a55a', '#e67e22', '#e91e63', '#00a8fc', '#9b59b6', '#d4a017'];
 const ICONE_COIN = '<img class="loja-coin" src="fichas/roxa-1.png" alt="" draggable="false">';
 const ABAS_LOJA = {
   cassino: [
@@ -50,7 +52,7 @@ const ABAS_LOJA = {
   ],
 };
 
-export function configurarCassino({ socket, appState, showToast }) {
+export function configurarCassino({ socket, appState, showToast, serverUrl = '', avatar = null }) {
   const palco = document.querySelector('#mesa-21');
   const titulo = document.querySelector('#titulo-21');
   const raiz = document.querySelector('#jogo-cassino');
@@ -1345,7 +1347,10 @@ export function configurarCassino({ socket, appState, showToast }) {
     if (editandoFaz || !R.PECAS_FAZENDA[tipo] || tipo === 'celeiro') return; // o celeiro fica no cartão do lado
     if (visitando && tipo !== 'barraquinha') return;
     construcaoAberta = tipo;
-    if (tipo === 'barraquinha' && !visitando && abaInicial && ABAS_BARRACA.some(a => a.id === abaInicial)) abaBarraca = abaInicial;
+    if (tipo === 'barraquinha' && !visitando) {
+      if (abaInicial && ABAS_BARRACA.some(a => a.id === abaInicial)) abaBarraca = abaInicial;
+      carregarAmigos(true);
+    }
     $('.cassino-sementes').hidden = true;
     const pop = $('.cassino-painel-faz');
     pop.hidden = false;
@@ -1374,34 +1379,84 @@ export function configurarCassino({ socket, appState, showToast }) {
     });
     return h + '</ul></div>';
   }
+  function corVizinho(amigo) {
+    if (/^#[0-9a-f]{6}$/i.test(amigo?.cor || '')) return amigo.cor;
+    let h = 0;
+    for (const ch of String(amigo?.chave || amigo?.nome || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return CORES_VIZINHO[h % CORES_VIZINHO.length];
+  }
+  function vizinhoDe(p) {
+    if (!listaAmigos || !listaAmigos.length) return null;
+    // Ordenação por chave mantém o mesmo amigo pro mesmo pedido p.n mesmo se o ranking mudar.
+    const ordenados = [...listaAmigos].sort((a, b) => a.chave.localeCompare(b.chave));
+    return ordenados[Math.abs(Math.floor(Number(p.n) || 0)) % ordenados.length];
+  }
+  function avatarVizinhoHtml(amigo) {
+    const cor = corVizinho(amigo);
+    const memberAvatarUrl = amigo.avatarV && serverUrl && appState?.assetKey
+      ? `${serverUrl}/api/member-avatar/${encodeURIComponent(amigo.chave)}?v=${encodeURIComponent(amigo.avatarV)}&access=${encodeURIComponent(appState.assetKey)}`
+      : '';
+    const miolo = avatar
+      ? avatar({ name: amigo.nome, avatarV: amigo.avatarV, avatarCrop: amigo.avatarCrop, memberAvatarUrl })
+      : `<span>${esc((amigo.nome || '?').trim().slice(0, 2).toUpperCase())}</span>`;
+    return `<span class="balcao-foto" style="background-color:${cor}" aria-hidden="true">${miolo}</span>`;
+  }
   function htmlBalcao(x, t) {
-    let h = `<div class="cassino-balcao painel-aba-corpo"><p class="painel-dica">Vizinhos pagam ${String(R.BALCAO.premio).replace('.', ',')}× o valor · esperam ${fmtTempo(R.BALCAO.prazo)}.</p><ul>`;
+    let h = `<div class="cassino-balcao painel-aba-corpo"><p class="painel-dica">Vizinhos pagam ${String(R.BALCAO.premio).replace('.', ',')}× o valor · esperam ${fmtTempo(R.BALCAO.prazo)}.</p><ul class="balcao-lista">`;
     (x.balcao || []).forEach((p, i) => {
-      if (!p.itens) { h += `<li class="esperando">Próximo vizinho em ${fmtTempo(Math.max(0, p.volta - t))}</li>`; return; }
+      if (!p.itens) {
+        h += `<li class="balcao-card esperando">${ICONE_RELOGIO}<span>Próximo vizinho em <b>${fmtTempo(Math.max(0, p.volta - t))}</b></span></li>`;
+        return;
+      }
+      const amigo = vizinhoDe(p);
+      const nome = amigo ? amigo.nome : 'Vizinho';
+      const retrato = amigo
+        ? avatarVizinhoHtml(amigo)
+        : `<span class="vizinho" style="${iconeCorpo(1 + i % 3)}" aria-hidden="true"></span>`;
       const itens = Object.entries(p.itens).map(([k, q]) => {
         const tem = Math.floor(R.quanto(x, k));
-        return `<span class="pedido${tem >= q ? ' ok' : ''}" title="${R.nomeDe(k)}: tem ${fmt(tem)} de ${fmt(q)}"><span class="mini" style="${iconeItem(k)}"></span>${fmt(Math.min(tem, q))}/${fmt(q)}</span>`;
+        return `<span class="pedido${tem >= q ? ' ok' : ''}" title="${R.nomeDe(k)}: tem ${fmt(tem)} de ${fmt(q)}"><span class="mini" style="${iconeItem(k)}"></span><span>${fmt(Math.min(tem, q))}/${fmt(q)}</span></span>`;
       }).join('');
-      const pode = R.podeAtender(x, p), falta = p.ate - t;
-      h += `<li><span class="vizinho" style="${iconeCorpo(1 + i % 3)}" aria-hidden="true"></span><span class="meio"><span class="itens">${itens}</span>`
-        + `<small class="sai${falta < 2 * R.MIN ? ' logo' : ''}">sai em ${fmtTempo(falta)}</small></span>`
-        + `<button type="button" class="cassino-botao pequeno verde" data-atender="${i}" ${pode ? '' : 'disabled'} aria-label="Atender: ${listaItens(p.itens)} por ${fmt(p.paga)} coins">+${fmt(p.paga)}</button>`
-        + `<button type="button" class="cassino-botao pequeno so-icone" data-dispensar="${i}" aria-label="Dispensar o vizinho" title="Dispensar (outro chega logo)">${ICONE_FECHAR}</button></li>`;
+      const pode = R.podeAtender(x, p);
+      const falta = Math.max(0, p.ate - t);
+      const logo = falta < 2 * R.MIN;
+      // Passos de 5% evitam reescrever o HTML (e recarregar fotos) a cada segundo.
+      const pct = Math.max(0, Math.min(100, Math.round((falta / R.BALCAO.prazo) * 20) * 5));
+      h += `<li class="balcao-card${pode ? ' pronto' : ''}">`
+        + `<div class="balcao-topo">${retrato}`
+        + `<div class="balcao-quem"><strong title="${esc(nome)}">${esc(nome)}</strong><span>quer…</span></div>`
+        + `<button type="button" class="cassino-botao pequeno so-icone balcao-dispensar" data-dispensar="${i}" aria-label="Dispensar ${esc(nome)}" title="Dispensar (outro chega logo)">${ICONE_FECHAR}</button></div>`
+        + `<div class="balcao-meio"><div class="itens">${itens}</div>`
+        + `<button type="button" class="cassino-botao pequeno verde balcao-atender" data-atender="${i}" ${pode ? '' : 'disabled'} aria-label="Atender ${esc(nome)}: ${listaItens(p.itens)} por ${fmt(p.paga)} coins"><span>Atender</span><b class="valor">+${fmt(p.paga)}</b></button></div>`
+        + `<div class="balcao-rodape"><span class="balcao-barra${logo ? ' logo' : ''}" aria-hidden="true"><i style="width:${pct}%"></i></span>`
+        + `<small class="sai${logo ? ' logo' : ''}">${ICONE_RELOGIO}sai em ${fmtTempo(falta)}</small></div>`
+        + '</li>';
     });
     return h + '</ul></div>';
   }
   function htmlEncomendas(x, t) {
-    let h = `<div class="cassino-encomendas painel-aba-corpo"><p class="painel-dica">Pagam ${String(R.ENCOMENDAS.premio).replace('.', ',')}× o bar com a colheita do celeiro. Pedido parado vence em ${fmtTempo(R.ENCOMENDAS.validade)}.</p><ul>`;
+    let h = `<div class="cassino-encomendas painel-aba-corpo"><p class="painel-dica">Pagam ${String(R.ENCOMENDAS.premio).replace('.', ',')}× o bar com a colheita do celeiro. Pedido parado vence em ${fmtTempo(R.ENCOMENDAS.validade)}.</p><ul class="encomendas-lista">`;
     (x.encomendas || []).forEach((enc, i) => {
-      if (!enc.itens) { h += `<li class="esperando">Novo pedido em ${fmtTempo(Math.max(0, enc.volta - t))}</li>`; return; }
+      if (!enc.itens) {
+        h += `<li class="encomenda-card esperando">${ICONE_RELOGIO}<span>Novo pedido em <b>${fmtTempo(Math.max(0, enc.volta - t))}</b></span></li>`;
+        return;
+      }
       const itens = Object.entries(enc.itens).map(([c, q]) => {
         const tem = Math.floor(x.estoque[c] || 0);
-        return `<span class="pedido${tem >= q ? ' ok' : ''}" title="${R.CULTURAS[c].nome}: tem ${fmt(tem)} de ${fmt(q)}"><span class="mini" style="${iconePlanta(c, 1.5)}"></span>${fmt(Math.min(tem, q))}/${fmt(q)}</span>`;
+        return `<span class="pedido${tem >= q ? ' ok' : ''}" title="${R.CULTURAS[c].nome}: tem ${fmt(tem)} de ${fmt(q)}"><span class="mini" style="${iconePlanta(c, 1.5)}"></span><span>${fmt(Math.min(tem, q))}/${fmt(q)}</span></span>`;
       }).join('');
       const pode = R.podeEntregar(x, enc);
-      const vence = enc.vence != null ? ` title="Vence em ${fmtTempo(Math.max(0, enc.vence - t))} e chega outro"` : '';
-      h += `<li${vence}><span class="itens">${itens}</span><button type="button" class="cassino-botao pequeno verde" data-entregar="${i}" ${pode ? '' : 'disabled'}>Entregar ${fmt(enc.paga)}</button>`
-        + `<button type="button" class="cassino-botao pequeno" data-trocar-encomenda="${i}" title="Descartar; outro chega em ${fmtTempo(R.ENCOMENDAS.troca)}" aria-label="Trocar pedido">Trocar</button></li>`;
+      const faltaVence = enc.vence != null ? Math.max(0, enc.vence - t) : null;
+      const venceLogo = faltaVence != null && faltaVence < R.HORA;
+      const venceTxt = faltaVence != null ? `<small class="vence${venceLogo ? ' logo' : ''}" title="Vence em ${fmtTempo(faltaVence)} e chega outro">${ICONE_RELOGIO}vence em ${fmtTempo(faltaVence)}</small>` : '';
+      h += `<li class="encomenda-card${pode ? ' pronto' : ''}">`
+        + `<div class="encomenda-topo"><span class="caixote-mini" aria-hidden="true"></span><div class="encomenda-meta"><strong>Caixa #${i + 1}</strong>${venceTxt}</div>`
+        + `<span class="etiqueta" title="Paga ${fmt(enc.paga)} coins">+${fmt(enc.paga)}</span></div>`
+        + `<div class="itens">${itens}</div>`
+        + `<div class="encomenda-acoes">`
+        + `<button type="button" class="cassino-botao pequeno verde encomenda-entregar" data-entregar="${i}" ${pode ? '' : 'disabled'} aria-label="Entregar encomenda: ${listaItens(enc.itens)} por ${fmt(enc.paga)} coins">Entregar</button>`
+        + `<button type="button" class="cassino-botao pequeno encomenda-trocar" data-trocar-encomenda="${i}" title="Descartar; outro chega em ${fmtTempo(R.ENCOMENDAS.troca)}" aria-label="Trocar pedido">Trocar</button>`
+        + '</div></li>';
     });
     return h + '</ul></div>';
   }
@@ -1833,10 +1888,17 @@ export function configurarCassino({ socket, appState, showToast }) {
         + `<div class="cassino-fileira"><button type="button" class="cassino-botao" data-visitar="${esc(a.chave)}">Visitar</button><button type="button" class="cassino-botao${ajudou ? '' : ' ouro'}" data-ajudar="${esc(a.chave)}" ${ajudou ? 'disabled' : ''}>${ajudou ? 'Ajudou hoje' : 'Ajudar'}</button></div></article>`;
     }).join(''));
   }
-  async function carregarAmigos() {
-    const r = await pedir('amigos');
-    listaAmigos = r.amigos || [];
-    desenhar();
+  let carregandoAmigos = false;
+  async function carregarAmigos(silencioso = false) {
+    if (silencioso && (listaAmigos || carregandoAmigos)) return;
+    carregandoAmigos = true;
+    try {
+      const r = await pedir('amigos');
+      listaAmigos = r.amigos || [];
+      desenhar();
+    } finally {
+      carregandoAmigos = false;
+    }
   }
   async function visitar(chave) {
     const r = await pedir('visitar', { chave });
@@ -1903,6 +1965,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     raiz.querySelectorAll('[data-cena-aba]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.cenaAba === nova)));
     raiz.querySelectorAll('.cassino-cena').forEach(c => { c.hidden = c.dataset.cena !== nova; });
     if (nova === 'amigos') { if (visitando) sairDaVisita(); carregarAmigos(); }
+    else if (nova === 'roca' && !visitando) carregarAmigos(true);
     desenhar();
     if (nova === 'cassino') medirEscala();
     else if (nova === 'roca') medirFazenda();

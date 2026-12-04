@@ -8808,7 +8808,7 @@ function initApp() {
   // Pra testar, ligue aqui e rode o servidor com TELINHA_COMILANCA=1.
   if (COMILANCA_LIGADA) configurarComilanca({ socket, appState, showToast });
   else document.querySelector('.salao-cartao[data-jogo="comilanca"]')?.closest('li')?.remove();
-  configurarCassino({ socket, appState, showToast });
+  configurarCassino({ socket, appState, showToast, serverUrl: SERVER_URL, avatar: avatarInnerHtml });
   diceUI = setupDice({ socket, appState, showToast, escapeHtml, mountStageOverlay });
   watchTogetherUI = setupWatchTogether({ socket, appState, serverUrl: SERVER_URL, mountStageOverlay, showToast });
   stageSocialUI = setupStageSocial({ appState, prefs, savePrefs, music: musicUI,

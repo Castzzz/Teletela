@@ -735,14 +735,69 @@
 /* Fama das mesas: estrelas ganhas em ouro, as que faltam apagadas */
 .cassino-fama { color: #f5c542; letter-spacing: .05em; }
 .cassino-fama i { font-style: normal; color: var(--text-muted); opacity: .45; }
-/* Encomendas: o que o pedido quer (verde quando já tem no celeiro), entregar e trocar */
-.cassino-encomendas ul { display: grid; gap: .35rem; margin: .4rem 0 0; padding: 0; list-style: none; }
-.cassino-encomendas li { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; font-size: .82rem; color: var(--text-normal); }
-.cassino-encomendas li.esperando { color: var(--text-muted); font-style: italic; }
-.cassino-encomendas .itens { display: flex; gap: .4rem; flex: 1 1 auto; min-width: 0; }
-.cassino-encomendas .pedido { display: inline-flex; align-items: center; gap: .15rem; font-variant-numeric: tabular-nums; color: var(--text-muted); }
-.cassino-encomendas .pedido.ok { color: var(--text-header); font-weight: 650; }
-.cassino-encomendas .mini { width: 24px; height: 24px; image-rendering: pixelated; }
+/* Encomendas: caixotes de entrega no mesmo estilo da banca de feira */
+.cassino-encomendas ul.encomendas-lista { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+.encomenda-card {
+  position: relative; display: grid; gap: .42rem; padding: .55rem .65rem; border-radius: 10px;
+  background: linear-gradient(color-mix(in srgb, var(--bg-tertiary) 72%, transparent), color-mix(in srgb, var(--px-ouro) 8%, var(--bg-tertiary)));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--px-ouro) 22%, transparent);
+  font-size: .82rem; color: var(--text-normal);
+}
+.encomenda-card.pronto {
+  background: linear-gradient(color-mix(in srgb, var(--bg-tertiary) 70%, transparent), color-mix(in srgb, var(--accent-green) 11%, var(--bg-tertiary)));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-green) 48%, transparent);
+}
+.encomenda-card.esperando {
+  display: flex; align-items: center; justify-content: center; gap: .4rem;
+  min-height: 2.75rem; padding: .5rem .65rem;
+  background: transparent; box-shadow: none;
+  border: 1px dashed color-mix(in srgb, var(--text-muted) 35%, transparent);
+  color: var(--text-muted); font-size: .78rem;
+}
+.encomenda-card.esperando .icon-svg { width: 15px; height: 15px; opacity: .75; flex: none; }
+.encomenda-card.esperando b { color: var(--text-normal); font-weight: 650; font-variant-numeric: tabular-nums; }
+.encomenda-topo { display: flex; align-items: center; gap: .45rem; min-width: 0; }
+.encomenda-topo .caixote-mini {
+  width: 28px; height: 28px; flex: none;
+  background: url(cassino-local/fazenda/caixote.png) center / 28px 28px no-repeat; image-rendering: pixelated;
+}
+.encomenda-meta { display: grid; gap: .08rem; min-width: 0; flex: 1; }
+.encomenda-meta strong { color: var(--text-header); font-size: .82rem; line-height: 1.15; }
+.encomenda-meta .vence {
+  display: inline-flex; align-items: center; gap: .22rem;
+  color: var(--text-muted); font-size: .7rem; font-variant-numeric: tabular-nums;
+}
+.encomenda-meta .vence .icon-svg { width: 12px; height: 12px; flex: none; }
+.encomenda-meta .vence.logo { color: var(--accent-red); font-weight: 650; }
+.encomenda-topo .etiqueta {
+  position: relative; flex: none; padding: .1rem .48rem .1rem .62rem; border-radius: 3px 6px 6px 3px;
+  background: var(--px-ouro); color: #2a1d05; font-size: .78rem; font-weight: 800; font-variant-numeric: tabular-nums;
+  transform: rotate(3deg); box-shadow: 0 1px 0 rgb(0 0 0 / 30%);
+}
+.encomenda-topo .etiqueta::before {
+  content: ''; position: absolute; left: .2rem; top: 50%; width: 4px; height: 4px; margin-top: -2px;
+  border-radius: 50%; background: #2a1d05; opacity: .55;
+}
+.cassino-encomendas .itens { display: flex; flex-wrap: wrap; gap: .32rem; min-width: 0; }
+.cassino-encomendas .pedido, .cassino-balcao .pedido {
+  display: inline-flex; align-items: center; gap: .22rem; padding: .16rem .42rem .16rem .26rem;
+  border-radius: 7px; background: color-mix(in srgb, var(--bg-floating, var(--bg-secondary)) 68%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-muted) 22%, transparent);
+  font-size: .78rem; font-variant-numeric: tabular-nums; color: var(--text-muted);
+}
+.cassino-encomendas .pedido.ok, .cassino-balcao .pedido.ok {
+  background: color-mix(in srgb, var(--accent-green) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-green) 48%, transparent);
+  color: var(--accent-green); font-weight: 700;
+}
+.cassino-encomendas .mini, .cassino-balcao .mini { width: 22px; height: 22px; image-rendering: pixelated; flex: none; }
+.encomenda-acoes { display: flex; align-items: center; gap: .38rem; }
+.encomenda-entregar { flex: 1 1 auto; }
+.encomenda-trocar {
+  flex: none; background: transparent; color: var(--text-muted);
+  border-color: color-mix(in srgb, var(--text-muted) 28%, transparent);
+}
+.encomenda-trocar:hover:not(:disabled) { color: var(--text-header); border-color: color-mix(in srgb, var(--text-muted) 55%, transparent); }
 
 /* ---- Fazenda 5.2: balões pixel das construções, painel ao clicar, balcão, despensa e barraquinha ---- */
 /* Balão pixel pequeno em cima de cada construção quando tem algo pronto ou faltando
@@ -897,19 +952,76 @@
 
 /* Cartões da coluna da direita */
 .cassino-lado .mini { width: 24px; height: 24px; image-rendering: pixelated; flex: none; }
-.cassino-balcao ul, .cassino-despensa ul, .cassino-barraca ul { display: grid; gap: .35rem; margin: .4rem 0 0; padding: 0; list-style: none; }
-.cassino-balcao li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto; align-items: center; gap: .4rem; font-size: .82rem; color: var(--text-normal); }
-.cassino-balcao .meio { display: grid; gap: .1rem; min-width: 0; }
-.cassino-balcao li.esperando { display: block; color: var(--text-muted); font-style: italic; }
-.cassino-balcao .vizinho {
-  width: 32px; height: 40px; flex: none; border-radius: 6px; image-rendering: pixelated;
-  background-color: color-mix(in srgb, var(--bg-tertiary) 80%, transparent);
-  background-size: 128px 192px !important; background-position: 0 -4px !important;
+/* Balcão: cartões de clientes da turma no mesmo clima da banca de feira */
+.cassino-despensa ul, .cassino-barraca ul { display: grid; gap: .35rem; margin: .4rem 0 0; padding: 0; list-style: none; }
+.cassino-balcao ul.balcao-lista { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+.balcao-card {
+  display: grid; gap: .4rem; padding: .52rem .6rem; border-radius: 10px;
+  background: linear-gradient(color-mix(in srgb, var(--bg-tertiary) 72%, transparent), color-mix(in srgb, var(--px-ouro) 8%, var(--bg-tertiary)));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--px-ouro) 22%, transparent);
+  font-size: .82rem; color: var(--text-normal);
 }
-.cassino-balcao .itens { display: flex; flex-wrap: wrap; gap: .4rem; min-width: 0; }
-.cassino-balcao .pedido { display: inline-flex; align-items: center; gap: .15rem; font-variant-numeric: tabular-nums; color: var(--text-muted); }
-.cassino-balcao .pedido.ok { color: var(--text-header); font-weight: 650; }
-.cassino-balcao .sai { color: var(--text-muted); font-size: .72rem; font-variant-numeric: tabular-nums; }
+.balcao-card.pronto {
+  background: linear-gradient(color-mix(in srgb, var(--bg-tertiary) 70%, transparent), color-mix(in srgb, var(--accent-green) 11%, var(--bg-tertiary)));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-green) 48%, transparent);
+}
+.balcao-card.esperando {
+  display: flex; align-items: center; justify-content: center; gap: .4rem;
+  min-height: 2.75rem; padding: .5rem .65rem;
+  background: transparent; box-shadow: none;
+  border: 1px dashed color-mix(in srgb, var(--text-muted) 35%, transparent);
+  color: var(--text-muted); font-size: .78rem;
+}
+.balcao-card.esperando .icon-svg { width: 15px; height: 15px; opacity: .75; flex: none; }
+.balcao-card.esperando b { color: var(--text-normal); font-weight: 650; font-variant-numeric: tabular-nums; }
+.balcao-topo { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.balcao-foto {
+  position: relative; width: 38px; height: 38px; flex: none; border-radius: 50%; overflow: hidden;
+  display: grid; place-items: center; color: #fff; font-weight: 800; font-size: .82rem; letter-spacing: .02em;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--px-ouro) 42%, transparent);
+}
+.balcao-card.pronto .balcao-foto { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-green) 72%, transparent); }
+.balcao-foto .avatar-photo { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; }
+.balcao-foto .avatar-static { display: none; }
+.cassino-balcao .vizinho {
+  width: 34px; height: 38px; flex: none; border-radius: 8px; image-rendering: pixelated;
+  background-color: color-mix(in srgb, var(--bg-floating, var(--bg-secondary)) 75%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--px-ouro) 26%, transparent);
+  background-size: 128px 192px !important; background-position: 1px -4px !important;
+}
+.balcao-quem { display: flex; align-items: baseline; gap: .3rem; flex: 1; min-width: 0; }
+.balcao-quem strong {
+  color: var(--text-header); font-size: .86rem; font-weight: 750;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.balcao-quem span { color: var(--text-muted); font-size: .76rem; flex: none; }
+.balcao-dispensar {
+  flex: none; background: transparent; color: var(--text-muted);
+  border-color: color-mix(in srgb, var(--text-muted) 25%, transparent);
+}
+.balcao-dispensar:hover { color: var(--text-header); border-color: color-mix(in srgb, var(--text-muted) 55%, transparent); }
+.balcao-meio { display: flex; align-items: center; justify-content: space-between; gap: .45rem; flex-wrap: wrap; }
+.cassino-balcao .itens { display: flex; flex-wrap: wrap; gap: .3rem; flex: 1 1 auto; min-width: 0; }
+.balcao-atender {
+  flex: none; display: inline-flex; align-items: center; gap: .35rem; padding: .24rem .52rem;
+}
+.balcao-atender .valor {
+  padding: .04rem .34rem; border-radius: 5px;
+  background: color-mix(in srgb, #000 22%, transparent);
+  color: #fff; font-weight: 800; font-size: .78rem; font-variant-numeric: tabular-nums;
+}
+.balcao-rodape { display: flex; align-items: center; gap: .48rem; }
+.balcao-barra {
+  flex: 1; height: 4px; border-radius: 999px; overflow: hidden;
+  background: color-mix(in srgb, var(--text-muted) 22%, transparent);
+}
+.balcao-barra i { display: block; height: 100%; border-radius: 999px; background: var(--px-ouro); transition: width .35s ease-out; }
+.balcao-barra.logo i { background: var(--accent-red); }
+.cassino-balcao .sai {
+  display: inline-flex; align-items: center; gap: .2rem; flex: none;
+  color: var(--text-muted); font-size: .7rem; font-variant-numeric: tabular-nums;
+}
+.cassino-balcao .sai .icon-svg { width: 12px; height: 12px; flex: none; }
 .cassino-balcao .sai.logo { color: var(--accent-red); font-weight: 650; }
 .cassino-botao.so-icone { padding: .1rem .3rem; }
 .cassino-botao.so-icone .icon-svg { width: 14px; height: 14px; }
