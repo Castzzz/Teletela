@@ -126,7 +126,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
   window.addEventListener('teletela-aba-jogo', ev => {
     aba = ev.detail.jogo;
     if (!ativo()) { auto = 0; fecharAuto(); return; }
-    titulo.textContent = 'Colheita';
+    titulo.textContent = 'Paraguaios';
     if (comConta()) socket.timeout(6000).emit('comilanca', { acao: 'ver' }, (erro, r) => { if (!erro && r?.carteira) novaCarteira(r.carteira); presente = Boolean(!erro && r?.presente); desenharControles(); });
     desenharControles();
     if (!amigosEl.length && !rodando) montarMesaInicial();
@@ -320,9 +320,12 @@ export function configurarComilanca({ socket, appState, showToast }) {
     ], { duration: tempo(460), easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
     return new Promise(res => { a.onfinish = () => { r.remove(); res(); }; });
   }
+  // O que a peça é, pra conferir com o tabuleiro do servidor.
+  const simboloDe = s => [s.t, s.cor ?? '', s.multiplicador ?? '', s.passos ?? ''].join(':');
   function criarPeca(s, x, y, deCima) {
     const el = document.createElement('div');
     el.className = 'comilanca-peca ' + s.t;
+    el.dataset.sim = simboloDe(s);
     el.innerHTML = desenho(s);
     if (s.t === 'moeda') el.title = s.multiplicador === 'max' ? 'Moeda MAX: paga o que falta pro teto' : `Moeda de ${s.multiplicador}× a aposta`;
     if (s.passos) {
@@ -354,7 +357,14 @@ export function configurarComilanca({ socket, appState, showToast }) {
         const s = g[y][x];
         if (!s) continue;
         let el;
-        if (novas && !novasSet.has(x + ',' + y) && k < velhas.length) { el = velhas[k++][1]; posicionar(el, x, y); }
+        if (novas && !novasSet.has(x + ',' + y)) {
+          // Reaproveita a próxima peça velha da coluna só se for o mesmo símbolo do servidor: se a
+          // tela tinha uma peça a mais ou a menos (ex.: pipoca que o servidor já tirou), pegar pela
+          // ordem escorregava a coluna e mostrava pedra de outra cor onde o pássaro não pode comer.
+          while (k < velhas.length && velhas[k][1].dataset.sim !== simboloDe(s)) velhas[k++][1].remove();
+          if (k < velhas.length) { el = velhas[k++][1]; posicionar(el, x, y); }
+          else el = criarPeca(s, x, y, -1);
+        }
         else el = criarPeca(s, x, y, novas ? topo++ - x * .26 : -1 - (lado - y) - x * .52);
         nova.set(x + ',' + y, el);
       }

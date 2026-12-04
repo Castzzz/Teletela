@@ -432,5 +432,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     if (nivel) for (const s of conectados.get(chave) || []) s.emit('cassino-fama', { tipo, nivel });
   }
 
-  return { conectar, gravar, fama, verificarTemporada, temporada: () => ({ ...temporada }), parar: () => clearInterval(relogio) };
+  // Contas com fama num tipo de máquina (ex.: 'caca' só sobe apostando na Colheita).
+  const comFama = tipo => [...jogadores].filter(([chave, j]) => !Object.hasOwn(DEMOS, chave) && (j.estado.fama?.[tipo] || 0) > 0).map(([chave, j]) => [chave, j.nome]);
+  return { conectar, gravar, fama, comFama, verificarTemporada, temporada: () => ({ ...temporada }), parar: () => clearInterval(relogio) };
 }

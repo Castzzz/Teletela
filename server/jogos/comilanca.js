@@ -21,14 +21,16 @@ export function criarComilanca({ fichas = new FichasStore(), diretorio = '', aoM
   // Quem já abriu o presente (comilanca.json no diretório de dados).
   const arquivo = diretorio ? path.join(diretorio, 'comilanca.json') : null;
   let usaram = new Set();
+  let feitos = new Set(); // ajustes que rodam uma vez só (ex.: 'desculpa-5.2.2')
   if (arquivo && fs.existsSync(arquivo)) {
     const d = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
     if (d?.presente === PRESENTE.nome && Array.isArray(d.usaram)) usaram = new Set(d.usaram);
+    if (Array.isArray(d?.feitos)) feitos = new Set(d.feitos);
   }
   function gravar() {
     if (!arquivo) return;
     const tmp = arquivo + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify({ version: 1, presente: PRESENTE.nome, usaram: [...usaram] }), { mode: 0o600 });
+    fs.writeFileSync(tmp, JSON.stringify({ version: 1, presente: PRESENTE.nome, usaram: [...usaram], feitos: [...feitos] }), { mode: 0o600 });
     fs.renameSync(tmp, arquivo);
   }
 
@@ -81,5 +83,12 @@ export function criarComilanca({ fichas = new FichasStore(), diretorio = '', aoM
       });
     });
   }
-  return { conectar };
+  // Roda fn uma vez na vida deste servidor (marca antes: uma queda no meio não paga duas vezes).
+  function umaVez(nome, fn) {
+    if (feitos.has(nome)) return false;
+    feitos.add(nome); gravar();
+    fn();
+    return true;
+  }
+  return { conectar, umaVez, usaramPresente: () => [...usaram] };
 }

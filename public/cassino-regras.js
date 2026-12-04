@@ -54,7 +54,7 @@ export const MELHORIAS = {
 // 21 contra a banca) ou, no poker, as mãos jogadas valendo coins (até 100 por dia). As
 // apostas da call e o 21 entre amigos não contam. Zera a cada temporada.
 export const FAMA = {
-  caca:   { jogo: 'na Colheita',          metas: [10e3, 50e3, 150e3, 400e3, 1e6] },
+  caca:   { jogo: 'nos Paraguaios',        metas: [10e3, 50e3, 150e3, 400e3, 1e6] },
   roleta: { jogo: 'na roleta',            metas: [10e3, 50e3, 150e3, 400e3, 1e6] },
   vinte:  { jogo: 'no 21 (banca)',       metas: [10e3, 50e3, 150e3, 400e3, 1e6] },
   poker:  { jogo: 'mãos de poker',        metas: [30, 100, 250, 500, 1000], maos: true, porDia: 100 },

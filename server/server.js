@@ -1823,6 +1823,14 @@ const cassino = criarCassino({ io, fichas, diretorio: DATA_DIR, teste: process.e
   aoGanhar: (chave, valor) => placar.registrarCassino(chave, valor),
   aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); apostas.atualizarTodas(); } });
 server.on('close', () => cassino.gravar());
+// 5.2.2: 500 coins de desculpa pelos bugs da Colheita pra quem já girou (fama dos
+// caça-níqueis só sobe apostando nela; o Super bônus grátis também conta). Uma vez só.
+comilanca.umaVez('desculpa-5.2.2', () => {
+  const nomes = new Map(cassino.comFama('caca'));
+  for (const chave of comilanca.usaramPresente()) if (!nomes.has(chave)) nomes.set(chave, '');
+  for (const [chave, nome] of nomes) { fichas.pegar(chave, nome); fichas.mover(chave, 500); }
+  console.log(`🎁 Desculpa da Colheita: +500 coins pra ${nomes.size} conta(s)`);
+});
 const watchTogether = installWatchTogether({ app, io, channels, server });
 
 // Quem não tem a senha nem chega a entrar (a senha de admin também abre a porta)

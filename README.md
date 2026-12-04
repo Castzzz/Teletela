@@ -13,7 +13,7 @@ mais pra consulta do que pra contribuição.
 - 🖥️ Transmissão de tela com o som do PC separado do microfone (dá pra mandar só o som de um app)
 - 🧠 Cancelamento de ruído (RNNoise) e volume de cada amigo só pra você
 - 🎵 K7, o bot de música da call (YouTube e Spotify, com fila compartilhada)
-- 🎲 Atividades: 21, Poker, Roleta, Aviãozinho, Colheita, Apostas da call e o Seu cassino, com Colheita Coins (o Seu cassino também abre fora da call, pelo botão Atividades da barra lateral)
+- 🎲 Atividades: 21, Poker, Roleta, Aviãozinho, Paraguaios, Apostas da call e o Seu cassino, com Colheita Coins (o Seu cassino também abre fora da call, pelo botão Atividades da barra lateral)
   - No Aviãozinho, a call aposta junta, o avião decola e o multiplicador sobe até ele voar pra longe. Quem sacar antes leva a aposta vezes o multiplicador; dá pra deixar um saque automático marcado.
   - No 21 contra a banca dá pra dividir um par (duas cartas do mesmo valor) em duas mãos, pagando outra aposta igual; dá até pra dobrar depois.
   - Cada call pode ter até 4 mesas de 21 ao mesmo tempo: se alguém fica parado numa, os outros abrem outra nas abas embaixo da mesa.
@@ -21,10 +21,10 @@ mais pra consulta do que pra contribuição.
   - No 21, na roleta e no Aviãozinho tem fichas de 5 a 100 mil (1k, 5k, 10k e 100k pra quem tem muito coin), e o All-in do 21 funciona com qualquer saldo. No poker, os valores prontos vão até 1 milhão e o − / + anda em passos maiores com muito coin.
   - O 21 contra a banca e a roleta mostram quanto a casa ganhou ou perdeu hoje (horário de Brasília) e no total, separado por jogo.
   - O Ranking das Atividades tem abas de **Temporada**, **Semana** (zera toda segunda às 00h de Brasília) e **Carteira**, somando lucro nos jogos, 5% do total apostado e renda do Seu cassino.
-  - Apostar no 21 contra a banca, na roleta, no poker ou na Colheita dá fama às máquinas daquele jogo no Seu cassino: cada nível rende +5%.
+  - Apostar no 21 contra a banca, na roleta, no poker ou nos Paraguaios dá fama às máquinas daquele jogo no Seu cassino: cada nível rende +5%.
   - Na fazenda do Seu cassino, o fazendeiro colhe e replanta sozinho (o Tratador, contratado, cuida dos bichos), com o celeiro cheio o produto mais barato vai pra feira, e um quadro de encomendas paga mais que o bar.
   - A fazenda tem galinhas e vacas que comem ração do moinho e dão ovo e leite, padaria e laticínio pra transformar em pão, croissant, iogurte e queijo, um balcão de vizinhos com pedidos rápidos e uma barraquinha onde os amigos compram o que você pôs à venda. No salão, clientes deixam gorjetas em cima das máquinas (às vezes um VIP).
-  - Na Colheita (caça-níquel), quatro amigos seguem as pedras da sua cor pelo tabuleiro; três trevos dão 5 giros grátis, e dá pra comprar giros especiais de 3× a 500× a aposta. Ganho grande toca música dos amigos. Cada conta tem um Super bônus grátis (aposta 5), uma vez só, no botão dourado ao lado de Comprar.
+  - Nos Paraguaios (caça-níquel), quatro amigos seguem as pedras da sua cor pelo tabuleiro; três trevos dão 5 giros grátis, e dá pra comprar giros especiais de 3× a 500× a aposta. Ganho grande toca música dos amigos. Cada conta tem um Super bônus grátis (aposta 5), uma vez só, no botão dourado ao lado de Comprar.
   - O Seu cassino tem temporadas de 30 dias com o cassino rendendo em dobro nas primeiras 48 h. No fim, tudo recomeça, a carteira volta pra 5.000 e você ganha 1 estrela, 2 com o cassino ou a fazenda no máximo, ou 3 com os dois.
 - 💬 Amigos, mensagens privadas, ligações, clipes de voz e soundboard
 - 🔄 Atualização automática no Windows e no Linux
@@ -125,4 +125,4 @@ vídeo em Go), `public/` (interface), `electron/` (app desktop), `native/win-aud
 (captura do som de um app só no Windows), `android/` (APK).
 </details>
 
-Na **Colheita**, cada amigo segue as pedras da sua cor e volta pelas pegadas para explorar bifurcações. O corte das gemas muda a cada nível. Qualquer amigo pode recolher moedas de 2×, 5×, 10×, 25×, 50×, 100× ou 500× o valor da aposta. Recolha três trevos no mesmo giro para ganhar 5 giros grátis, ou compre um giro especial: Caça ao bônus (3× a aposta), Festa da pipoca (10×), Grade máxima (25×), Bônus (100×) ou Super bônus (500×).
+Nos **Paraguaios**, cada amigo segue as pedras da sua cor e volta pelas pegadas para explorar bifurcações. O corte das gemas muda a cada nível. Qualquer amigo pode recolher moedas de 2×, 5×, 10×, 25×, 50×, 100× ou 500× o valor da aposta. Recolha três trevos no mesmo giro para ganhar 5 giros grátis, ou compre um giro especial: Caça ao bônus (3× a aposta), Festa da pipoca (10×), Grade máxima (25×), Bônus (100×) ou Super bônus (500×).

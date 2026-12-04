@@ -50,7 +50,7 @@ app.whenReady().then(async () => {
   const a = await open('Cast');
   await print(a, '0-salao');
   await click(a, '.salao-cartao[data-jogo="comilanca"]');
-  await until(a, '!document.querySelector("#jogo-comilanca").hidden && document.querySelector("#titulo-21").textContent === "Colheita"');
+  await until(a, '!document.querySelector("#jogo-comilanca").hidden && document.querySelector("#titulo-21").textContent === "Paraguaios"');
   // A mesa de entrada fica parada até o primeiro giro.
   await until(a, 'document.querySelectorAll(".comilanca-amigo").length === 4 && !document.querySelector(".comilanca-girar").disabled', 300);
   // As quatro cores têm 7 níveis de gemas pixel art distintos.
@@ -155,6 +155,6 @@ app.whenReady().then(async () => {
   await until(c, '(() => { const r = document.querySelector(".comilanca-girar").getBoundingClientRect(); return r.height > 0 && r.bottom <= innerHeight; })()');
 
   if (errors.length) throw Error('Erros na interface: ' + errors.join(' | '));
-  console.log('Colheita ok');
+  console.log('Paraguaios ok');
   app.exit(0);
 }).catch(err => { console.error(err); app.exit(1); });
