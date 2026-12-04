@@ -1105,7 +1105,7 @@ export const faixaPreco = (k, qtd) => [Math.max(1, Math.ceil(valorDe(k) * qtd * 
 // Pra quem fica com o cassino aberto ter o que fazer. A cada `intervalo` pode aparecer
 // uma (sorteio fixo pela conta e pela hora, igual no app e no servidor), que some em
 // `dura`. Às vezes é um VIP, que paga bem mais. Limite por dia contra autoclicker.
-export const GORJETA = { intervalo: 12e3, dura: 10e3, chance: 0.5, vip: 0.06, porDia: 150, folga: 3e3 };
+export const GORJETA = { intervalo: 12e3, dura: 10e3, chance: 0.5, vip: 0.06, porDia: 250, folga: 3e3 }; // 250 (5.2.5): 150 acabava em ~1 h de cassino aberto
 function sorteioGorjeta(e, s) {
   const rnd = sorteador(Math.floor(e.inicio / 1000) ^ Math.imul(s, 2654435761));
   const r = rnd();
