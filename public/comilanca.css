@@ -854,3 +854,17 @@
   background: linear-gradient(180deg, #fff0a8, var(--cml-ouro) 60%, #c4811f);
 }
 .comilanca-som-menu input[type="range"]:focus-visible { outline: 2px solid var(--cml-ouro-claro); outline-offset: 3px; border-radius: 4px; }
+
+/* Horário bugado: o placar "dá pau" antes de cair no valor (separação de cor e tremida). */
+.comilanca-placar.bugado { animation: cml-bug .11s steps(2) infinite; }
+.comilanca-placar.bugado .comilanca-ganho {
+  text-shadow: -2px 0 rgb(255 0 80 / 85%), 2px 0 rgb(0 220 255 / 85%);
+  letter-spacing: .06em;
+}
+@keyframes cml-bug {
+  0% { transform: translate(0, 0) skewX(0); clip-path: inset(0); }
+  25% { transform: translate(-2px, 1px) skewX(-6deg); clip-path: inset(10% 0 30% 0); }
+  50% { transform: translate(2px, -1px) skewX(4deg); clip-path: inset(0); }
+  75% { transform: translate(1px, 2px) skewX(0); clip-path: inset(40% 0 5% 0); }
+  100% { transform: translate(0, 0); clip-path: inset(0); }
+}

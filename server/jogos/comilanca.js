@@ -15,23 +15,47 @@ export const PRESENTE = { nome: '5.2.1', modo: 'super', aposta: 5 };
 
 const aleatorioSeguro = () => randomInt(2 ** 47) / 2 ** 47;
 
-export function criarComilanca({ fichas = new FichasStore(), diretorio = '', aoMudarFichas = () => {}, aleatorio = aleatorioSeguro, agora = Date.now, aoApostar = () => {}, aoAcertar = () => {} } = {}) {
+// Horário bugado (5.2.4, pedido do dono): uma vez por dia (dia de Brasília), a qualquer hora,
+// abre uma janela secreta de 10 a 15 min em que toda jogada paga pelo menos 1,5× o que custou.
+// A jogada sai normal (pode ir até o teto); se pagou menos, o app completa no fim com cara de
+// bug. Ninguém é avisado; o horário fica só no comilanca.json e no log do servidor.
+export const BUGADO = { piso: 1.5, minMin: 10, maxMin: 15 };
+const MIN = 60e3, DIA = 24 * 60 * MIN, BRASILIA = -3 * 60 * MIN;
+const diaDe = t => Math.floor((t + BRASILIA) / DIA);
+
+export function criarComilanca({ fichas = new FichasStore(), diretorio = '', aoMudarFichas = () => {}, aleatorio = aleatorioSeguro, agora = Date.now, aoApostar = () => {}, aoAcertar = () => {}, sortearInt = randomInt, log = console.log } = {}) {
   const motor = criarMotor({ aleatorio });
   const ultimoGiro = new Map(); // chave -> quando girou
   // Quem já abriu o presente (comilanca.json no diretório de dados).
   const arquivo = diretorio ? path.join(diretorio, 'comilanca.json') : null;
   let usaram = new Set();
   let feitos = new Set(); // ajustes que rodam uma vez só (ex.: 'desculpa-5.2.2')
+  let bugado = null; // { dia, inicio, fim } do horário bugado de hoje
   if (arquivo && fs.existsSync(arquivo)) {
     const d = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
     if (d?.presente === PRESENTE.nome && Array.isArray(d.usaram)) usaram = new Set(d.usaram);
     if (Array.isArray(d?.feitos)) feitos = new Set(d.feitos);
+    if (Number.isInteger(d?.bugado?.dia)) bugado = d.bugado;
   }
   function gravar() {
     if (!arquivo) return;
     const tmp = arquivo + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify({ version: 1, presente: PRESENTE.nome, usaram: [...usaram], feitos: [...feitos] }), { mode: 0o600 });
+    fs.writeFileSync(tmp, JSON.stringify({ version: 1, presente: PRESENTE.nome, usaram: [...usaram], feitos: [...feitos], bugado }), { mode: 0o600 });
     fs.renameSync(tmp, arquivo);
+  }
+  // Sorteia a janela do dia na primeira jogada de cada dia (guardada: reiniciar não sorteia outra).
+  function emHorarioBugado(t) {
+    const dia = diaDe(t);
+    if (bugado?.dia !== dia) {
+      const dura = sortearInt(BUGADO.minMin, BUGADO.maxMin + 1) * MIN;
+      const comeco = dia * DIA - BRASILIA; // 00h de Brasília desse dia
+      const inicio = comeco + sortearInt(0, (DIA - dura) / MIN + 1) * MIN;
+      bugado = { dia, inicio, fim: inicio + dura };
+      gravar();
+      const hora = ms => new Date(ms).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+      log(`🐛 Paraguaios: horário bugado de hoje ${hora(bugado.inicio)}–${hora(bugado.fim)} (Brasília)`);
+    }
+    return t >= bugado.inicio && t < bugado.fim;
   }
 
   function conectar(socket, user) {
@@ -72,14 +96,18 @@ export function criarComilanca({ fichas = new FichasStore(), diretorio = '', aoM
       ultimoGiro.set(chave, t);
       const jogada = motor.jogar(aposta, modo);
       // Coins são inteiros: o total da jogada arredonda (as pedras mostram o valor quebrado).
-      const premio = Math.round(jogada.total);
+      let premio = Math.round(jogada.total);
+      // Horário bugado: completa até o piso; o app mostra a diferença como um bug no contador.
+      const piso = Math.ceil(custo * BUGADO.piso);
+      const falha = emHorarioBugado(t) && premio < piso ? piso - premio : 0;
+      premio += falha;
       fichas.mover(chave, premio - custo);
       aoApostar(chave, 'caca', custo); // fama dos caça-níqueis no Seu cassino
       aoAcertar(chave, 'comilanca', custo, premio);
       aoMudarFichas();
       cb({
         carteira: carteira(), premio,
-        jogada: { base: { eventos: jogada.base.eventos }, bonus: jogada.bonus.map(r => ({ eventos: r.eventos })), fator: jogada.fator, modo },
+        jogada: { base: { eventos: jogada.base.eventos }, bonus: jogada.bonus.map(r => ({ eventos: r.eventos })), fator: jogada.fator, modo, ...(falha ? { falha } : {}) },
       });
     });
   }
@@ -90,5 +118,5 @@ export function criarComilanca({ fichas = new FichasStore(), diretorio = '', aoM
     fn();
     return true;
   }
-  return { conectar, umaVez, usaramPresente: () => [...usaram] };
+  return { conectar, umaVez, usaramPresente: () => [...usaram], horarioBugado: t => (emHorarioBugado(t), { ...bugado }) };
 }

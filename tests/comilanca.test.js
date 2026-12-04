@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarComilanca, INTERVALO } from '../server/jogos/comilanca.js';
+import { criarComilanca, INTERVALO, BUGADO } from '../server/jogos/comilanca.js';
 import { criarMotor, melhorVizinho, CORES, TETO, COMPRAS, MEDIDOR, MAX_LADO, PAGA, GIROS_BONUS } from '../public/comilanca-motor.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 // Sorteio repetível (mulberry32), pra simulação e o teste não variarem.
 function semente(n) {
@@ -350,4 +353,45 @@ test('5.2.4: cogumelo sem pedra de outra cor em volta vira um especial aleatóri
     }
   }
   assert.ok(buffs >= 5, 'a simulação precisa ter cogumelo virando especial');
+});
+
+test('5.2.4: horário bugado — uma janela secreta por dia, de 10 a 15 min, que paga pelo menos 1,5×', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'comilanca-bug-'));
+  const DIA = 864e5, meiaNoite = Date.UTC(2026, 11, 4, 3); // 04/12 00h de Brasília
+  let agora = meiaNoite + 5 * 60e3;
+  const fichas = new FichasStore();
+  const sorteios = [12, 600]; // 12 min, começando às 10h00 (600 min depois da meia-noite)
+  const c = criarComilanca({ fichas, diretorio: dir, aleatorio: semente(3), agora: () => agora, sortearInt: () => sorteios.shift(), log: () => {} });
+  const janela = c.horarioBugado(agora);
+  assert.equal(janela.inicio, meiaNoite + 600 * 60e3);
+  assert.equal(janela.fim - janela.inicio, 12 * 60e3);
+  const ouvintes = {};
+  c.conectar({ on(ev, fn) { ouvintes[ev] = fn; } }, { name: 'Ana', accessId: 'Ana', accountId: 'Ana' });
+  const pedir = p => { let r; ouvintes.comilanca(p, x => { r = x; }); return r; };
+  // fora da janela: paga o que a jogada pagou (giro seco = 0)
+  let secos = 0;
+  for (let i = 0; i < 40; i++) { agora += INTERVALO; const r = pedir({ acao: 'girar', aposta: 10 }); if (r.premio === 0) secos++; assert.equal(r.jogada.falha, undefined); }
+  assert.ok(secos > 10, 'fora da janela tem giro que não paga nada');
+  // dentro da janela: nenhum giro paga menos de 15 (1,5 × 10); a diferença vem em "falha"
+  agora = janela.inicio + 60e3;
+  let completados = 0;
+  for (let i = 0; i < 40; i++) {
+    agora += INTERVALO;
+    const r = pedir({ acao: 'girar', aposta: 10 });
+    assert.ok(r.premio >= 10 * BUGADO.piso, `pagou ${r.premio}`);
+    if (r.jogada.falha) completados++;
+  }
+  assert.ok(completados > 10);
+  // a janela fica guardada: um servidor novo no mesmo dia não sorteia outra
+  let podeSortear = false;
+  const c2 = criarComilanca({ fichas, diretorio: dir, agora: () => agora, sortearInt: (a, b) => { assert.ok(podeSortear, 'não devia sortear'); return a + Math.floor(Math.random() * (b - a)); }, log: () => {} });
+  assert.deepEqual(c2.horarioBugado(agora), janela);
+  podeSortear = true;
+  // no dia seguinte sorteia de novo, dentro do dia e com 10 a 15 min
+  const amanha = c2.horarioBugado(meiaNoite + DIA + 60e3);
+  assert.notEqual(amanha.dia, janela.dia);
+  assert.ok(amanha.inicio >= meiaNoite + DIA && amanha.fim <= meiaNoite + 2 * DIA);
+  const dura = (amanha.fim - amanha.inicio) / 60e3;
+  assert.ok(dura >= BUGADO.minMin && dura <= BUGADO.maxMin);
+  fs.rmSync(dir, { recursive: true });
 });

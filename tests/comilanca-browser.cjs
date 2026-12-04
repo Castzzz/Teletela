@@ -12,6 +12,14 @@ app.on('window-all-closed', () => {});
 const profile = require('node:fs').mkdtempSync(path.join(os.tmpdir(), 'teletela-comilanca-ui-'));
 app.setPath('userData', profile);
 process.env.TELINHA_DATA_DIR = path.join(profile, 'servidor');
+// BUGADO=1: grava um horário bugado cobrindo agora e só confere o "bug" do contador.
+const BUGADO = process.env.BUGADO === '1';
+if (BUGADO) {
+  require('node:fs').mkdirSync(process.env.TELINHA_DATA_DIR, { recursive: true });
+  const agora = Date.now(), dia = Math.floor((agora - 3 * 3600e3) / 864e5);
+  require('node:fs').writeFileSync(path.join(process.env.TELINHA_DATA_DIR, 'comilanca.json'),
+    JSON.stringify({ version: 1, presente: '5.2.1', usaram: [], feitos: [], bugado: { dia, inicio: agora - 60e3, fim: agora + 15 * 60e3 } }));
+}
 const errors = [];
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const js = (win, source) => win.webContents.executeJavaScript(source);
@@ -67,6 +75,24 @@ app.whenReady().then(async () => {
   await wait(1200);
   if (inicial !== await gradeInicial()) throw Error('A grade se moveu antes do primeiro giro.');
   await print(a, '1-entrada');
+  if (BUGADO) {
+    // Gira até um giro que o servidor completou: o placar "dá pau" e cai em pelo menos 15 (1,5 × 10).
+    for (let i = 0; i < 40; i++) {
+      await click(a, '.comilanca-girar');
+      await until(a, 'document.querySelector(".comilanca-girar").disabled');
+      let viu = false;
+      for (let k = 0; k < 600 && !viu; k++) {
+        if (await js(a, 'document.querySelector(".comilanca-placar").classList.contains("bugado")')) { viu = true; await print(a, 'bugado'); }
+        else if (await js(a, '!document.querySelector(".comilanca-girar").disabled')) break;
+        else await wait(25);
+      }
+      await until(a, '!document.querySelector(".comilanca-girar").disabled', 600);
+      const premio = Number(await js(a, 'document.querySelector(".comilanca-historico span").textContent.replace(/\\D/g, "")'));
+      if (premio < 15) throw Error('No horário bugado o giro pagou ' + premio);
+      if (viu) { console.log('Horário bugado ok'); app.exit(errors.length ? 1 : 0); return; }
+    }
+    throw Error('Nenhum giro foi completado no horário bugado');
+  }
   if (PRINTS) {
     // Tamanhos dos amigos (Full HD), do dono (2K) e notebook: a máquina tem que ocupar a altura sem rolar.
     for (const [w, h] of [[1366, 768], [1920, 1080], [2560, 1440]]) {

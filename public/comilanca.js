@@ -594,6 +594,22 @@ export function configurarComilanca({ socket, appState, showToast }) {
       if (k >= 1) { clearInterval(timerGanho); ganhoExibido = valor; campo.textContent = fmt(valor); }
     }, 24);
   }
+  // Horário bugado: o servidor completou o prêmio até o piso. O contador "dá pau": embaralha
+  // os dígitos, treme com as cores separadas e cai no valor certo, sem explicar nada.
+  async function bugarGanho(valor) {
+    const placar = $('.comilanca-placar'), campo = $('.comilanca-ganho');
+    if (!reduzido()) {
+      placar.classList.add('bugado');
+      tocar('bater', 0, .18);
+      const digitos = Math.max(3, String(Math.round(valor)).length), fim = performance.now() + tempo(950);
+      while (performance.now() < fim) {
+        campo.textContent = Array.from({ length: digitos }, () => '0123456789#%?▓'[Math.floor(Math.random() * 14)]).join('');
+        await espera(55);
+      }
+      placar.classList.remove('bugado');
+    }
+    definirGanho(valor, true);
+  }
   function pulsarGanho(valor = null) {
     const placar = $('.comilanca-placar');
     if (valor != null) definirGanho(valor);
@@ -1234,6 +1250,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
       });
     }
     giros.hidden = true;
+    if (r.jogada.falha) await bugarGanho(r.premio);
     definirGanho(r.premio, true);
     const custo = custoJogada;
     jogada = null;
