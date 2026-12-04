@@ -176,6 +176,7 @@ test('ajudar um amigo dá fichas pros dois, uma vez por dia, e avisa quem recebe
   assert.equal(b.saldo, sb + 15);
   assert.deepEqual(b.avisos.at(-1), ['cassino-ajuda', { nome: 'Ana', valor: 15 }]);
   assert.equal(r.resultado.amigo.nome, 'Bia');
+  assert.equal(r.resultado.amigo.valor, r.resultado.valor, 'o amigo recebe o mesmo que quem ajudou');
   assert.equal(a.pedir('ajudar', { chave: 'Bia' }).erro, 'Você já ajudou hoje.');
   assert.ok(a.pedir('ajudar', { chave: 'Ana' }).erro, 'não ajuda a si mesmo');
   assert.equal(a.pedir('visitar', { chave: 'Bia' }).amigo.nome, 'Bia');
@@ -454,6 +455,19 @@ test('encomendas: pedido parado vence e chega outro com as culturas liberadas', 
   const porMilho = [];
   for (let n = 0; n < 40; n++) { const x = R.novoEstado(t); x.encomendasN = n; x.encomendas = []; R.garantirEncomendas(x, t); for (const v of x.encomendas) porMilho.push(v.paga / v.itens.milho); }
   assert.ok(Math.max(...porMilho) - Math.min(...porMilho) < 0.3, JSON.stringify([Math.min(...porMilho), Math.max(...porMilho)]));
+});
+
+test('ajuda: quem recebe ganha metade da renda por hora de quem ajudou', () => {
+  const t = Date.UTC(2026, 0, 5, 12);
+  const rico = R.novoEstado(t), pobre = R.novoEstado(t);
+  rico.maquinas.caca = 11; rico.maquinas.roleta = 8;
+  pobre.fichas = 0; rico.fichas = 0;
+  const dado = R.acoes.ajudar(rico, 'pobre', t);
+  assert.equal(dado.valor, Math.max(15, Math.floor(R.taxaHora(rico, t) / 2)));
+  assert.ok(dado.valor > Math.floor(R.taxaHora(pobre, t) / 2), 'cassino maior ajuda mais');
+  assert.equal(R.receberAjuda(pobre, dado.valor), dado.valor);
+  assert.equal(pobre.fichas, dado.valor);
+  assert.equal(R.receberAjuda(pobre, 3), 15, 'mínimo de 15');
 });
 
 test('fama das mesas: apostar sobe o nível, +5% por nível só naquele tipo, poker até 100 mãos por dia, zera na temporada', () => {

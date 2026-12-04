@@ -938,8 +938,10 @@ export function fimTemporada(e, agora) {
 export function diaTemporada(e, agora) { return Math.floor((agora - e.inicio) / DIA) + 1; }
 
 // O amigo que recebe a ajuda ganha meia hora da produção dele.
-export function receberAjuda(e) {
-  const v = Math.max(15, Math.floor(taxaHora(e) / 2));
+// Quem recebe ganha o mesmo que quem ajudou: metade da renda por hora de quem ajuda (5.2.3).
+// Antes era metade da renda de quem recebe, e ajudar um amigo pequeno quase não fazia diferença.
+export function receberAjuda(e, valor) {
+  const v = Math.max(15, Math.floor(Number(valor) || 0));
   ganhar(e, v);
   return v;
 }

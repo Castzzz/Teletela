@@ -1794,7 +1794,7 @@ export function configurarCassino({ socket, appState, showToast }) {
   async function ajudar(chave, ev) {
     const r = await acao('ajudar', { chave }, ev, x => `+${fmt(x.amigo ? x.amigo.valor : 0)}`);
     if (!r) return;
-    showToast(`Você e ${r.amigo.nome} ganharam coins pela ajuda.`, 'success');
+    showToast(`Você e ${r.amigo.nome} ganharam ${fmt(r.amigo.valor)} coins cada pela ajuda.`, 'success');
     if (listaAmigos) { const a = listaAmigos.find(x => x.chave === chave); if (a) a.ajudouHoje = true; }
     atualizarAjudar(); desenhar();
   }

@@ -386,7 +386,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = rodar(e => R.acoes.ajudar(e, p.chave, t), { gravarJa: false });
           if (r.ok) {
             const nomeOutro = outro.nome;
-            const recebeu = comFichas(p.chave, nomeOutro, pegar(p.chave, nomeOutro), e => R.receberAjuda(e), { gravarJa: false });
+            const recebeu = comFichas(p.chave, nomeOutro, pegar(p.chave, nomeOutro), e => R.receberAjuda(e, r.valor), { gravarJa: false });
             salvarJa();
             r.amigo = { nome: nomeOutro, valor: recebeu };
             for (const s of conectados.get(p.chave) || []) s.emit('cassino-ajuda', { nome: nome || 'Alguém', valor: recebeu });
