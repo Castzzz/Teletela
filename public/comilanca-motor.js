@@ -6,29 +6,27 @@
 // Sem tela: devolve a lista de eventos pra animar. O servidor (comilanca.js) sorteia e
 // paga; o app (public/comilanca.js) só anima os eventos.
 export const CORES = ['vermelho', 'azul', 'verde', 'roxo'];
-// Quanto paga uma pedra (× aposta) por nível — paytable fixa (1,0×) em todos os modos.
-// Curva calibrada pra dar piso saudável no bônus (mediana ~50%+ do custo, ~27% de lucro)
-// sem sacrificar picos altos nos níveis 6–7 e moedas até o teto de 10.000×.
-// Todas as cores pagam igual (pedido do dono, 5.2): a tabela é a média das 4 de antes
-// (vermelho > roxo > verde > azul). Cada cor aparece com a mesma chance, então o retorno
-// médio não muda.
-const PAGA_COR = [0.10, 0.26, 0.57, 1.07, 1.96, 3.80, 8.45];
+// Paytable com picos altos preservados nos níveis 6–7 (3,40× e 7,80×) para sensação de sorte rara.
+// Todas as cores pagam igual (pedido do dono, 5.2).
+const PAGA_COR = [0.095, 0.22, 0.45, 0.86, 1.65, 3.40, 7.80];
 export const PAGA = Object.fromEntries(CORES.map(cor => [cor, PAGA_COR]));
 export const NIVEIS = 7, MAX_NIVEL = NIVEIS - 1;
 export const MIN_LADO = 6, MAX_LADO = 8;
 export const TETO = 10000;          // ganho máximo de uma jogada inteira, × aposta
 export const GIROS_BONUS = 5, GIROS_EXTRA = 1, TREVOS_BONUS = 3;
-export const MEDIDOR = 26;          // pedras/curingas recolhidos pra encher um baú
+export const MEDIDOR = 23;          // era 26: enche baú ~13% mais rápido
 export const MAX_BAUS = 3, ESPECIAIS_POR_BAU = 3;
 export const CHANCE_VIRAR_ESPECIAL = 0.14; // cada pedra do cogumelo pode virar especial
+export const NIVEL_INICIAL_COMPRA = { bonus: 1, super: 4 }; // Bônus começa no nível 2 (0,22×); Super começa no nível 5 (1,65×)
+export const SAIDEIRA = { piso: 0.55, max: 1 };             // no MÁXIMO 1 giro extra se acabar abaixo de 55% do custo, entrando com 1 baú pronto
 
 // Compras (X-iter). Preço em apostas; só no jogo normal.
 export const COMPRAS = {
   caca:   { nome: 'Caça ao bônus',   preco: 3,   texto: '1 giro com mais de 4× a chance de bônus' },
   pipoca: { nome: 'Festa da pipoca', preco: 10,  texto: '1 giro com pipoca desde o começo' },
-  grade:  { nome: 'Grade máxima',    preco: 25,  texto: '1 giro na grade 8×8' },
-  bonus:  { nome: 'Bônus',           preco: 100, texto: 'Entra direto nos 5 giros grátis com níveis e grade acumulados' },
-  super:  { nome: 'Super bônus',     preco: 500, texto: 'Giros grátis na 8×8, e toda medalha sobe as 4 cores' },
+  grade:  { nome: 'Grade máxima',    preco: 25,  texto: '1 giro na grade 8×8 já abrindo 1 baú' },
+  bonus:  { nome: 'Bônus',           preco: 100, texto: '5 giros grátis começando no nível 2, com níveis e grade acumulados' },
+  super:  { nome: 'Super bônus',     preco: 500, texto: 'Giros grátis na 8×8 começando no nível 5, e toda medalha sobe as 4 cores' },
 };
 export const precoCompra = (modo, aposta) => COMPRAS[modo].preco * aposta;
 
@@ -37,31 +35,25 @@ function montarSorteio(esp) {
   return [['gema', Math.max(0.01, Math.round((1 - somaEsp) * 100000) / 100000)], ...Object.entries(esp)];
 }
 
-// Perfis de sorteio (reel sets) calibrados por simulação pra ~94% de RTP em todos os modos
-// mantendo a mesma tabela PAGA (ESCALA = 1,0) — exatamente como no Pirots 2:
-// - MEDIDOR = 26 e mais power-ups de ação (cogumelo, pipoca, bomba, espantalho, curinga)
-//   pra quase toda jogada ativa abrir baú e encadear especiais.
-// - girar: ~23–25% de giros ativos, igual ao hit frequency do original.
-const ESP_BASE   = { curinga: 0.0080, nivel: 0.0012, prisma: 0.0002, bomba: 0.0044, trevo: 0.0062, moeda: 0.0012, cogumelo: 0.0074, pipoca: 0.0038, espantalho: 0.0044 };
-// Giros grátis (5.2.3): medalha/prisma ~3× mais (o dono achou que a pedra quase não subia de nível)
-// e metade dos cogumelos pra segurar o retorno (vale pros giros grátis que saem girando).
-const ESP_BONUS  = { curinga: 0.0084, nivel: 0.0030, prisma: 0.0004, bomba: 0.0044, trevo: 0.0014, moeda: 0.0015, cogumelo: 0.0035, pipoca: 0.0040, espantalho: 0.0044 };
-// 5.2.3, metas do dono pela chance de lucro: Bônus comprado ~30% (retorno ~113%), Super ~37%
-// (~106%), Pipoca e Grade ~20%; a Caça abre bônus a cada ~100 giros. Os giros grátis do Bônus
-// comprado têm mais curinga/moeda que os que saem girando (tabela própria).
-const ESP_COMPRA = { curinga: 0.0134, nivel: 0.0030, prisma: 0.0004, bomba: 0.0044, trevo: 0.0014, moeda: 0.0024, cogumelo: 0.0035, pipoca: 0.0040, espantalho: 0.0044 };
-const ESP_CACA   = { ...ESP_BASE, trevo: 0.0090 };
-const ESP_PIPOCA = { curinga: 0.0143, nivel: 0.0030, prisma: 0.0006, bomba: 0.0054, trevo: 0.0038, moeda: 0.0042, cogumelo: 0.0094, pipoca: 0.0050, espantalho: 0.0054 };
-const ESP_GRADE  = { curinga: 0.0192, nivel: 0.0082, prisma: 0.0014, bomba: 0.0048, trevo: 0.0074, moeda: 0.0106, cogumelo: 0.0118, pipoca: 0.0062, espantalho: 0.0066 };
-const ESP_SUPER  = { curinga: 0.0155, nivel: 0.0041, prisma: 0.0010, bomba: 0.0040, trevo: 0.0016, moeda: 0.0066, cogumelo: 0.0088, pipoca: 0.0044, espantalho: 0.0044 };
+// Perfis calibrados com pathfinding/cogumelo V2 + Saideira/nível inicial no Bônus/Super + pity de 5 secos no giro normal:
+// - Todos os modos abaixo de 100% (vantagem da banca preservada)
+// - Bônus (~95–96%) e Super (~97–99%) com média de retorno nas perdas em ~57%–60% (não garantido)
+// - Super bônus com RTP médio, mediana (~74% vs ~66%) e chance de lucro (~34% vs ~24%) superiores ao Bônus normal
+const ESP_BASE   = { curinga: 0.0013, nivel: 0.00028, prisma: 0.00008, bomba: 0.0009, trevo: 0.0056, moeda: 0.0002, cogumelo: 0.0011, pipoca: 0.00075, espantalho: 0.00075 };
+const ESP_BONUS  = { curinga: 0.0027, nivel: 0.00095, prisma: 0.00014, bomba: 0.0015, trevo: 0.00055, moeda: 0.00055, cogumelo: 0.0010, pipoca: 0.0012, espantalho: 0.0014 };
+const ESP_COMPRA = { curinga: 0.00035, nivel: 0.00007, prisma: 0.00002, bomba: 0.0002, trevo: 0.00006, moeda: 0.00008, cogumelo: 0.00015, pipoca: 0.0002, espantalho: 0.0002 };
+const ESP_CACA   = { curinga: 0.0027, nivel: 0.0005, prisma: 0.0001, bomba: 0.0012, trevo: 0.0080, moeda: 0.0004, cogumelo: 0.0018, pipoca: 0.0009, espantalho: 0.0010 };
+const ESP_PIPOCA = { curinga: 0.0064, nivel: 0.0013, prisma: 0.0002, bomba: 0.0022, trevo: 0.0021, moeda: 0.0019, cogumelo: 0.0034, pipoca: 0.0019, espantalho: 0.0022 };
+const ESP_GRADE  = { curinga: 0.0106, nivel: 0.0041, prisma: 0.00065, bomba: 0.0026, trevo: 0.0040, moeda: 0.0061, cogumelo: 0.0054, pipoca: 0.0031, espantalho: 0.0033 };
+const ESP_SUPER  = { curinga: 0.00215, nivel: 0.00036, prisma: 0.00006, bomba: 0.00095, trevo: 0.00033, moeda: 0.00108, cogumelo: 0.00112, pipoca: 0.00095, espantalho: 0.00095 };
 
 export const SORTEIO = montarSorteio(ESP_BASE);
 const SORTEIO_BONUS = montarSorteio(ESP_BONUS);
 const SORTEIO_SUPER = montarSorteio(ESP_SUPER);
 
 export const PERFIS = {
-  girar:  { chanceMorto: 0.845, sorteio: SORTEIO, sorteioBonus: SORTEIO_BONUS },
-  caca:   { chanceMorto: 0.62, sorteio: montarSorteio(ESP_CACA), sorteioBonus: SORTEIO_BONUS },
+  girar:  { chanceMorto: 0.795, sorteio: SORTEIO, sorteioBonus: SORTEIO_BONUS },
+  caca:   { chanceMorto: 0.45,  sorteio: montarSorteio(ESP_CACA), sorteioBonus: SORTEIO_BONUS },
   pipoca: { chanceMorto: 0,    sorteio: montarSorteio(ESP_PIPOCA), sorteioBonus: SORTEIO_BONUS },
   grade:  { chanceMorto: 0,    sorteio: montarSorteio(ESP_GRADE), sorteioBonus: SORTEIO_BONUS },
   bonus:  { chanceMorto: 0,    sorteio: SORTEIO, sorteioBonus: montarSorteio(ESP_COMPRA) },
@@ -72,8 +64,8 @@ export const PERFIS = {
 export const SORTEIO_BAU = [
   ['curinga', 25], ['cogumelo', 18], ['nivel', 14], ['moeda', 12], ['pipoca', 10], ['bomba', 8], ['espantalho', 8], ['prisma', 3], ['trevo', 2],
 ];
-// Pesos entre as moedas. 'max' paga o que falta pro teto.
-export const MOEDAS = [[2, 42000], [5, 28000], [10, 16000], [25, 9000], [50, 3800], [100, 1000], [250, 180], [500, 19], ['max', 1]];
+// Moedas: base um pouco mais frequente em 2×–10×, mantendo 100×, 250×, 500× e MAX.
+export const MOEDAS = [[2, 44000], [5, 28500], [10, 16000], [25, 7200], [50, 3100], [100, 980], [250, 195], [500, 24], ['max', 1]];
 const PESO_MOEDAS = MOEDAS.reduce((t, [, p]) => t + p, 0);
 const PESO_BAU = SORTEIO_BAU.reduce((t, [, p]) => t + p, 0);
 const VIZINHOS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -115,14 +107,15 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
 
   // Uma rodada. "estado" traz o que passa de um giro grátis pro outro (lado, níveis,
   // medidor, baús) e o que já foi ganho na jogada (pro teto). "modo": compra ativa.
-  function rodada(aposta, estado = null, modo = 'girar', esc = escala) {
+  function rodada(aposta, estado = null, modo = 'girar', esc = escala, { semMorto = false } = {}) {
     const bonus = Boolean(estado?.bonus);
     const perfil = perfis[modo] ?? perfis.girar;
     const modoRodada = bonus ? 'girar' : modo; // a compra vale só pro giro que ela compra
     const superBonus = Boolean(estado?.super) || (!bonus && modoRodada === 'super');
     let lado = superBonus || modoRodada === 'grade' ? MAX_LADO : (bonus ? estado.lado : MIN_LADO);
-    const niveis = bonus ? { ...estado.niveis } : Object.fromEntries(CORES.map(c => [c, 0]));
-    let medidor = bonus ? estado.medidor : 0, baus = bonus ? estado.baus : 0;
+    const nivelIni = !bonus ? (NIVEL_INICIAL_COMPRA[modoRodada] ?? 0) : 0;
+    const niveis = bonus ? { ...estado.niveis } : Object.fromEntries(CORES.map(c => [c, nivelIni]));
+    let medidor = bonus ? estado.medidor : 0, baus = bonus ? estado.baus : (modoRodada === 'grade' ? 1 : 0);
     const limite = TETO * aposta - (estado?.acumulado || 0);
     const pipocaAtiva = !bonus && modoRodada === 'pipoca';
     const tabela = sorteio ?? (bonus ? perfil.sorteioBonus : perfil.sorteio);
@@ -162,7 +155,7 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
 
     // Giro seco (como nos ~75% de giros travados do Pirots 2): cai uma grade válida onde
     // nenhum amigo tem pedra da sua cor nem especial ao lado, nem amigos encostados pra trocar.
-    const morto = !sorteio && !bonus && perfil.chanceMorto > 0 && aleatorio() < perfil.chanceMorto;
+    const morto = !semMorto && !sorteio && !bonus && perfil.chanceMorto > 0 && aleatorio() < perfil.chanceMorto;
     if (morto) {
       // Escolhe 4 posições livres (de preferência não encostadas) SEM apagar casas na grade
       // nas tentativas descartadas — antes soltarAmigos() zerava posições a cada tentativa e
@@ -217,24 +210,129 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
     let ganho = 0, trevos = 0, espantar = 0;
     const bombas = [];
     const usouPonte = new Set();
+    const planoPonte = new Map(); // cor -> fila de passos [x, y] atravessando pontes seguidas
+    let pipocaNaVolta = false;
     const cheio = () => ganho >= limite - 1e-9;
     const pagar = v => { v = Math.min(v, limite - ganho); ganho = Math.round((ganho + v) * 100) / 100; return v; };
 
     const come = (a, s) => s && s.t !== 'ponte' && (s.t !== 'gema' || s.cor === a.cor);
-    function alvoDe(a) {
+    // Pathfinding inteligente (Multi-Tiered BFS):
+    // 1) Se há medalha/prisma útil alcançável no componente atual, segue o menor caminho
+    //    até ela ANTES de comer as outras gemas (maximiza o valor do restante da trilha).
+    // 2) Senão, se há cogumelo ou pipoca alcançável, vai até ele para expandir o mapa logo.
+    // 3) Fallback nos vizinhos imediatos pela prioridade padrão (melhorVizinho).
+    // 4) Na ponte de pipoca (uso único por amigo), avalia todas as pontes adjacentes por BFS
+    //    e escolhe a que abre o território mais valioso.
+    const ehUpgradeUtil = (cor, s) => {
+      if (s.t === 'prisma') return CORES.some(c => niveis[c] < MAX_NIVEL);
+      if (s.t === 'nivel') return superBonus ? CORES.some(c => niveis[c] < MAX_NIVEL) : niveis[cor] < MAX_NIVEL;
+      return false;
+    };
+    function primeiroPassoBFS(a, pred) {
+      const visto = new Set([a.x + ',' + a.y]);
+      const fila = [];
+      for (const [dx, dy] of VIZINHOS) {
+        const nx = a.x + dx, ny = a.y + dy;
+        if (!dentro(nx, ny) || ocupada(nx, ny) || !come(a, grade[ny][nx])) continue;
+        const k = nx + ',' + ny;
+        visto.add(k);
+        fila.push([nx, ny, [nx, ny], 1]);
+      }
+      let melhor = null, melhorDist = Infinity, melhorNota = -1;
+      while (fila.length) {
+        const [x, y, prim, dist] = fila.shift();
+        if (dist > melhorDist) break;
+        const s = grade[y][x];
+        const nota = pred(s);
+        if (nota > 0) {
+          if (dist < melhorDist || nota > melhorNota) {
+            melhorDist = dist; melhorNota = nota; melhor = prim;
+          }
+          continue;
+        }
+        for (const [dx, dy] of VIZINHOS) {
+          const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+          if (!dentro(nx, ny) || visto.has(k) || ocupada(nx, ny) || !come(a, grade[ny][nx])) continue;
+          visto.add(k);
+          fila.push([nx, ny, prim, dist + 1]);
+        }
+      }
+      return melhor;
+    }
+    function pontuarTerritorioPonte(a, px, py) {
+      const visto = new Set([a.x + ',' + a.y, px + ',' + py]);
+      const fila = [];
+      for (const [dx, dy] of VIZINHOS) {
+        const nx = px + dx, ny = py + dy, k = nx + ',' + ny;
+        if (!dentro(nx, ny) || visto.has(k) || ocupada(nx, ny) || !come(a, grade[ny][nx])) continue;
+        visto.add(k);
+        fila.push([nx, ny]);
+      }
+      if (!fila.length) return -1;
+      let score = 0;
+      while (fila.length) {
+        const [x, y] = fila.shift();
+        const s = grade[y][x];
+        if (ehUpgradeUtil(a.cor, s)) score += s.t === 'prisma' ? 140 : 100;
+        else if (s.t === 'moeda') score += s.multiplicador === 'max' ? 500 : 25 + Math.min(200, s.multiplicador * 2);
+        else if (s.t === 'trevo') score += 60;
+        else if (s.t === 'cogumelo' || s.t === 'pipoca' || s.t === 'bomba' || s.t === 'espantalho') score += 35;
+        else score += 8;
+        for (const [dx, dy] of VIZINHOS) {
+          const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+          if (!dentro(nx, ny) || visto.has(k) || ocupada(nx, ny) || !come(a, grade[ny][nx])) continue;
+          visto.add(k);
+          fila.push([nx, ny]);
+        }
+      }
+      return score;
+    }
+    function alvoDe(a, simulado = false) {
+      const passoUpgrade = primeiroPassoBFS(a, s => ehUpgradeUtil(a.cor, s) ? (s.t === 'prisma' ? 10 : 1 + (s.passos || 1)) : 0);
+      if (passoUpgrade) return passoUpgrade;
+      const passoExpansao = primeiroPassoBFS(a, s => (s.t === 'cogumelo' ? 2 : s.t === 'pipoca' ? 1 : 0));
+      if (passoExpansao) return passoExpansao;
       const melhor = melhorVizinho(VIZINHOS.map(([dx, dy]) => [a.x + dx, a.y + dy])
         .filter(([x, y]) => dentro(x, y) && !ocupada(x, y) && come(a, grade[y][x])).map(([x, y]) => [x, y, grade[y][x]]));
       if (melhor) return melhor;
-      // Pipoca: atravessa um vazio de pipoca (uma vez por amigo) se do outro lado tem comida.
-      if (usouPonte.has(a.cor)) return null;
-      for (const [dx, dy] of VIZINHOS) {
-        const x = a.x + dx, y = a.y + dy;
-        if (!dentro(x, y) || ocupada(x, y) || grade[y][x]?.t !== 'ponte') continue;
-        if (VIZINHOS.some(([ex, ey]) => dentro(x + ex, y + ey) && !(x + ex === a.x && y + ey === a.y) && !ocupada(x + ex, y + ey) && come(a, grade[y + ey][x + ex]))) return [x, y];
+      // 4) Pipoca multi-casa: se já está no meio de uma travessia de pontes, segue o próximo passo.
+      if (!simulado) {
+        const plano = planoPonte.get(a.cor);
+        if (plano?.length) {
+          const [px, py] = plano[0];
+          if (Math.abs(px - a.x) + Math.abs(py - a.y) === 1 && !ocupada(px, py) && grade[py][px]?.t === 'ponte') return [px, py];
+          planoPonte.delete(a.cor);
+        }
       }
-      return null;
+      if (usouPonte.has(a.cor)) return null;
+      const vistoPonte = new Set([a.x + ',' + a.y]);
+      const filaPonte = [];
+      for (const [dx, dy] of VIZINHOS) {
+        const nx = a.x + dx, ny = a.y + dy, k = nx + ',' + ny;
+        if (!dentro(nx, ny) || ocupada(nx, ny) || grade[ny][nx]?.t !== 'ponte') continue;
+        vistoPonte.add(k);
+        filaPonte.push([nx, ny, [[nx, ny]]]);
+      }
+      let melhorCaminho = null, melhorScore = -1;
+      while (filaPonte.length) {
+        const [x, y, cam] = filaPonte.shift();
+        const sc = pontuarTerritorioPonte(a, x, y);
+        if (sc > 0) {
+          const nota = sc - cam.length * 0.5;
+          if (nota > melhorScore) { melhorScore = nota; melhorCaminho = cam; }
+        }
+        for (const [dx, dy] of VIZINHOS) {
+          const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+          if (!dentro(nx, ny) || vistoPonte.has(k) || ocupada(nx, ny) || grade[ny][nx]?.t !== 'ponte') continue;
+          vistoPonte.add(k);
+          filaPonte.push([nx, ny, [...cam, [nx, ny]]]);
+        }
+      }
+      if (!melhorCaminho) return null;
+      if (!simulado) planoPonte.set(a.cor, melhorCaminho);
+      return melhorCaminho[0];
     }
-    const podeAlguem = () => amigos.some(a => alvoDe(a));
+    const podeAlguem = () => amigos.some(a => alvoDe(a, true));
     const pedras = () => { const l = []; for (let y = 0; y < lado; y++) for (let x = 0; x < lado; x++) if (grade[y][x]?.t === 'gema' && !ocupada(x, y)) l.push([x, y]); return l; };
     const vazias = () => { const l = []; for (let y = 0; y < lado; y++) for (let x = 0; x < lado; x++) if (!grade[y][x] && !ocupada(x, y)) l.push([x, y]); return l; };
 
@@ -248,15 +346,62 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
       medidor = 0; baus++;
       return true;
     }
-    // Cogumelo: o grupo de pedras encostado no amigo vira da cor dele (algumas viram especial).
-    // 5.2.4 (pedido do dono): sem pedra de outra cor encostada, ele vira um especial
-    // aleatório (o do baú) numa casa ao lado: a vazia de onde o amigo veio, ou uma pedra
-    // dele. Só sem nada disso é que vira o grupo mais perto.
+    // 4º+ trevo na rodada base: dá +1 baú (se ainda cabe) ou +1 nível em todas as cores (mini-Prisma).
+    function coletarTrevo() {
+      trevos++;
+      if (!bonus && trevos > TREVOS_BONUS) {
+        if (baus < MAX_BAUS) { baus++; return 'bau'; }
+        if (CORES.some(c => niveis[c] < MAX_NIVEL)) { subir(CORES, 1); return 'prisma'; }
+      }
+      return null;
+    }
+    function grupoDe(semente) {
+      const cor = grade[semente[1]][semente[0]].cor, grupo = [], visto = new Set([semente.join()]), fila = [semente];
+      while (fila.length) {
+        const [x, y] = fila.shift(); grupo.push([x, y]);
+        for (const [dx, dy] of VIZINHOS) {
+          const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+          if (dentro(nx, ny) && !visto.has(k) && !ocupada(nx, ny) && grade[ny][nx]?.t === 'gema' && grade[ny][nx].cor === cor) { visto.add(k); fila.push([nx, ny]); }
+        }
+      }
+      return grupo;
+    }
+    function pontuarGrupoCogumelo(grupo, corAmigo) {
+      // Prioriza o maior bloco; dá bônus se o bloco encosta em especiais ou gemas já da cor do amigo.
+      const emVolta = new Set(), noGrupo = new Set(grupo.map(([x, y]) => x + ',' + y));
+      let extras = 0;
+      for (const [x, y] of grupo) {
+        for (const [dx, dy] of VIZINHOS) {
+          const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+          if (!dentro(nx, ny) || noGrupo.has(k) || emVolta.has(k) || ocupada(nx, ny)) continue;
+          emVolta.add(k);
+          const s = grade[ny][nx];
+          if (!s || s.t === 'ponte') continue;
+          if (s.t === 'gema' && s.cor === corAmigo) extras += 4;
+          else if (s.t !== 'gema') extras += 12;
+        }
+      }
+      return grupo.length * 10 + extras;
+    }
+    // Cogumelo: avalia todos os blocos de outra cor encostados no amigo e escolhe o melhor.
+    // Sem pedra de outra cor encostada, mantém a regra 5.2.4 (gera 1 especial de baú ao lado).
     function transformar(a, i) {
       const vizinhas = VIZINHOS.map(([dx, dy]) => [a.x + dx, a.y + dy]).filter(([x, y]) => dentro(x, y) && !ocupada(x, y));
       const inicio = vizinhas.filter(([x, y]) => grade[y][x]?.t === 'gema' && grade[y][x].cor !== a.cor);
-      let semente = inicio[sorte(inicio.length)];
-      if (!semente) {
+      let grupoEscolhido = null;
+      if (inicio.length) {
+        const visitadas = new Set();
+        let melhorScore = -1, melhores = [];
+        for (const cand of inicio) {
+          if (visitadas.has(cand.join())) continue;
+          const g = grupoDe(cand);
+          for (const p of g) visitadas.add(p.join());
+          const sc = pontuarGrupoCogumelo(g, a.cor);
+          if (sc > melhorScore) { melhorScore = sc; melhores = [g]; }
+          else if (sc === melhorScore) melhores.push(g);
+        }
+        grupoEscolhido = melhores[sorte(melhores.length)];
+      } else {
         const livres = vizinhas.filter(([x, y]) => !grade[y][x]);
         const lugar = livres.length ? livres : vizinhas.filter(([x, y]) => grade[y][x]?.t === 'gema');
         if (lugar.length) {
@@ -268,18 +413,10 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
         const l = pedras().filter(([x, y]) => grade[y][x].cor !== a.cor);
         const perto = Math.min(...l.map(([x, y]) => Math.abs(x - a.x) + Math.abs(y - a.y)));
         const maisPerto = l.filter(([x, y]) => Math.abs(x - a.x) + Math.abs(y - a.y) === perto);
-        semente = maisPerto[sorte(maisPerto.length)];
+        if (maisPerto.length) grupoEscolhido = grupoDe(maisPerto[sorte(maisPerto.length)]);
       }
-      if (!semente) return;
-      const cor = grade[semente[1]][semente[0]].cor, grupo = [], visto = new Set([semente.join()]), fila = [semente];
-      while (fila.length) {
-        const [x, y] = fila.shift(); grupo.push([x, y]);
-        for (const [dx, dy] of VIZINHOS) {
-          const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
-          if (dentro(nx, ny) && !visto.has(k) && !ocupada(nx, ny) && grade[ny][nx]?.t === 'gema' && grade[ny][nx].cor === cor) { visto.add(k); fila.push([nx, ny]); }
-        }
-      }
-      const casas = grupo.map(([x, y]) => { grade[y][x] = aleatorio() < CHANCE_VIRAR_ESPECIAL ? deBau() : { t: 'gema', cor: a.cor }; return [x, y, { ...grade[y][x] }]; });
+      if (!grupoEscolhido) return;
+      const casas = grupoEscolhido.map(([x, y]) => { grade[y][x] = aleatorio() < CHANCE_VIRAR_ESPECIAL ? deBau() : { t: 'gema', cor: a.cor }; return [x, y, { ...grade[y][x] }]; });
       eventos.push({ t: 'transformar', amigo: i, casas });
     }
     // Pipoca: enche todo vazio da grade com pipoca (o amigo pode atravessar uma vez).
@@ -302,7 +439,7 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
             const alvo = alvoDe(a);
             if (!alvo) {
               // Volta só até a bifurcação mais próxima que ainda tem comida.
-              const ramo = caminho.findLastIndex(([x, y]) => alvoDe({ x, y, cor: a.cor }));
+              const ramo = caminho.findLastIndex(([x, y]) => alvoDe({ x, y, cor: a.cor }, true));
               if (ramo < 0) break;
               while (caminho.length > ramo) {
                 const para = caminho.pop();
@@ -316,24 +453,39 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
             grade[y][x] = null;
             caminho.push(de);
             a.x = x; a.y = y;
-            if (s.t === 'ponte') { usouPonte.add(a.cor); eventos.push({ t: 'atravessar', amigo: i, de, para: [x, y] }); continue; }
-            let v = 0, encheu = false;
+            if (s.t === 'ponte') {
+              const pl = planoPonte.get(a.cor);
+              if (pl?.length) pl.shift();
+              if (!pl?.length) { planoPonte.delete(a.cor); usouPonte.add(a.cor); }
+              eventos.push({ t: 'atravessar', amigo: i, de, para: [x, y] });
+              continue;
+            }
+            let v = 0, encheu = false, bonusTrevo = null;
             if (s.t === 'gema' || s.t === 'curinga') { v = pagar(valor(a.cor, niveis[a.cor])); encheu = contar(); }
             if (s.t === 'moeda') v = pagar(s.multiplicador === 'max' ? limite : aposta * s.multiplicador);
-            if (s.t === 'trevo') trevos++;
-            // Medalha/prisma com tudo já no nível máximo: paga como uma pedra (senão não dava nada).
+            if (s.t === 'trevo') {
+              bonusTrevo = coletarTrevo();
+              if (bonusTrevo === 'bau') encheu = true;
+            }
+            // Medalha/prisma com tudo já no nível máximo: paga e conta no medidor como uma pedra.
             const subida = s.t === 'nivel' || s.t === 'prisma' ? (s.t === 'prisma' || superBonus ? CORES : [a.cor]) : null;
             const noTopo = subida && subida.every(c => niveis[c] >= MAX_NIVEL);
-            if (noTopo) v = pagar(valor(a.cor, MAX_NIVEL));
+            if (noTopo) { v = pagar(valor(a.cor, MAX_NIVEL)); encheu = contar(); }
             eventos.push({ t: 'comer', amigo: i, de, para: [x, y], simbolo: s, valor: v, total: ganho, medidor, baus });
-            if (encheu) eventos.push({ t: 'bau', baus });
+            if (encheu) eventos.push(bonusTrevo === 'bau' ? { t: 'bau', baus, motivo: 'trevo' } : { t: 'bau', baus });
+            if (bonusTrevo === 'prisma') eventos.push({ t: 'prisma', passos: 1, niveis: { ...niveis }, motivo: 'trevo' });
             if (subida && !noTopo) {
               const todas = s.t === 'prisma' || superBonus;
               subir(todas ? CORES : [a.cor], s.passos);
               eventos.push(todas ? { t: 'prisma', passos: s.passos, niveis: { ...niveis } } : { t: 'nivel', amigo: i, cor: a.cor, nivel: niveis[a.cor], passos: s.passos });
             }
             if (s.t === 'cogumelo') transformar(a, i);
-            if (s.t === 'pipoca') encherPipoca();
+            if (s.t === 'pipoca') {
+              pipocaNaVolta = true;
+              usouPonte.clear(); // nova pipoca comida libera nova travessia pra turma
+              planoPonte.clear();
+              encherPipoca();
+            }
             if (s.t === 'espantalho') espantar++;
             if (s.t === 'bomba') bombas.push([x, y]);
           }
@@ -352,6 +504,10 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
       baus = 0;
     }
     function avalanche() {
+      // Limpa qualquer pipoca restante antes da gravidade (inclusive após espantalho, bomba e briga).
+      for (const l of grade) l.forEach((s, x) => { if (s?.t === 'ponte') l[x] = null; });
+      pipocaNaVolta = false;
+      planoPonte.clear();
       // Em cada coluna o que sobrou cai (os amigos ficam onde estão) e o vazio de cima se
       // enche com pedras novas.
       const novas = [];
@@ -430,21 +586,28 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
       }
       // Passeia pelo tabuleiro sem pular casas nem atropelar quem não está na briga.
       const passosExtras = 6 + sorte(6);
+      let semNovas = 0;
       for (let s = 0; s < passosExtras; s++) {
         const viz = VIZINHOS
           .map(([dx, dy]) => [atual[0] + dx, atual[1] + dy])
           .filter(([x, y]) => dentro(x, y) && !foraDaBriga.has(`${x},${y}`));
         if (!viz.length) break;
         const novos = viz.filter(([x, y]) => !visitadas.has(`${x},${y}`));
+        if (!novos.length) {
+          if (++semNovas >= 2) break;
+        } else {
+          semNovas = 0;
+        }
         const anterior = caminho.length >= 2 ? caminho[caminho.length - 2] : null;
         const semVoltar = anterior ? viz.filter(([x, y]) => x !== anterior[0] || y !== anterior[1]) : viz;
-        const pool = novos.length ? novos : (semVoltar.length ? semVoltar : viz);
+        const coletaveis = novos.filter(([x, y]) => grade[y][x] && COLETAVEIS_BRIGA.has(grade[y][x].t));
+        const pool = (coletaveis.length && aleatorio() < 0.70) ? coletaveis : (novos.length ? novos : (semVoltar.length ? semVoltar : viz));
         const prox = pool[sorte(pool.length)];
         caminho.push(prox);
         visitadas.add(prox.join(','));
         atual = prox;
       }
-      const coletados = [], processadas = new Set();
+      const coletados = [], processadas = new Set(), extrasTrevo = [];
       for (let idx = 0; idx < caminho.length; idx++) {
         const [x, y] = caminho[idx], k = `${x},${y}`;
         if (processadas.has(k) || foraDaBriga.has(k)) continue;
@@ -456,7 +619,11 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
         grade[y][x] = null;
         let v = 0;
         if (s.t === 'moeda') v = pagar(s.multiplicador === 'max' ? limite : aposta * s.multiplicador);
-        if (s.t === 'trevo') trevos++;
+        if (s.t === 'trevo') {
+          const bonusTrevo = coletarTrevo();
+          if (bonusTrevo === 'bau') extrasTrevo.push({ t: 'bau', baus, motivo: 'trevo' });
+          else if (bonusTrevo === 'prisma') extrasTrevo.push({ t: 'prisma', passos: 1, niveis: { ...niveis }, motivo: 'trevo' });
+        }
         if (s.t === 'espantalho') espantar++;
         if (s.t === 'bomba') bombas.push([x, y]);
         coletados.push({ para: [x, y], passo: idx, simbolo: s, valor: v, total: ganho });
@@ -466,6 +633,7 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
         t: 'briga', participantes, origem, caminho, area: caminho, coletados,
         amigos: posicoes(), total: ganho,
       });
+      for (const ev of extrasTrevo) eventos.push(ev);
       avalanche();
     }
     function acharTroca() {
@@ -473,15 +641,15 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
         const a = amigos[i], b = amigos[j];
         if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) !== 1) continue;
         [a.x, b.x] = [b.x, a.x]; [a.y, b.y] = [b.y, a.y];
-        const ajuda = alvoDe(a) || alvoDe(b);
+        const ajuda = alvoDe(a, true) || alvoDe(b, true);
         [a.x, b.x] = [b.x, a.x]; [a.y, b.y] = [b.y, a.y];
         if (ajuda) return [i, j];
       }
       return null;
     }
 
-    // No 1º giro grátis os baús que ficaram do giro pago abrem logo.
-    if (bonus && baus) abrirBaus();
+    // No 1º giro grátis (ou na Grade Máxima) os baús pendentes abrem logo.
+    if ((bonus || modoRodada === 'grade') && baus) abrirBaus();
     let brigas = 0;
     const paresTestados = new Set();
     for (let volta = 0; volta < 200 && !cheio(); volta++) {
@@ -511,12 +679,14 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
         }
         if (brigou) continue;
       }
-      if (pipocaAtiva && vazias().length) {
+      if ((pipocaAtiva || pipocaNaVolta) && vazias().length) {
         encherPipoca();
         if (podeAlguem()) continue;
       }
       if (vazias().length || grade.some(l => l.some(s => s?.t === 'ponte'))) {
         // Pipoca que ninguém usou some antes de cair pedra nova.
+        pipocaNaVolta = false;
+        planoPonte.clear();
         for (const l of grade) l.forEach((s, x) => { if (s?.t === 'ponte') l[x] = null; });
         avalanche();
         if (podeAlguem() || baus) continue;
@@ -532,21 +702,38 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
 
   // Um giro (pago ou comprado) e, se der trevo, a sequência de giros grátis, que guarda
   // grade, níveis, medidor e baús. O teto vale pra jogada inteira.
-  function jogar(aposta, modo = 'girar') {
+  function jogar(aposta, modo = 'girar', opcoes = {}) {
     const esc = escalas[modo] ?? escala;
-    const base = rodada(aposta, null, modo, esc);
+    const base = rodada(aposta, null, modo, esc, opcoes);
     const bonus = [];
-    let restantes = base.giros, acumulado = base.ganho, anterior = base;
-    while (restantes > 0 && bonus.length < 60 && acumulado < TETO * aposta) {
+    let restantes = base.giros, acumulado = base.ganho, anterior = base, saideiras = 0;
+    const custoCompra = (modo === 'bonus' || modo === 'super') ? precoCompra(modo, aposta) : 0;
+    while (bonus.length < 60 && acumulado < TETO * aposta) {
+      let ehSaideira = false;
+      if (restantes <= 0) {
+        if (custoCompra > 0 && saideiras < SAIDEIRA.max && acumulado < custoCompra * SAIDEIRA.piso) {
+          restantes = 1;
+          saideiras++;
+          ehSaideira = true;
+        } else break;
+      }
       restantes--;
-      const estado = { bonus: true, super: base.super, lado: anterior.super ? MAX_LADO : anterior.lado, niveis: anterior.niveis, medidor: anterior.medidor, baus: anterior.baus, acumulado };
+      const estado = {
+        bonus: true,
+        super: base.super,
+        lado: anterior.super ? MAX_LADO : anterior.lado,
+        niveis: anterior.niveis,
+        medidor: anterior.medidor,
+        baus: ehSaideira ? Math.max(1, anterior.baus) : anterior.baus,
+        acumulado,
+      };
       const r = rodada(aposta, estado, modo, esc);
-      bonus.push(r);
+      bonus.push(ehSaideira ? { ...r, saideira: true } : r);
       restantes += r.giros;
       acumulado = Math.round((acumulado + r.ganho) * 100) / 100;
       anterior = r;
     }
-    return { base, bonus, total: Math.min(TETO * aposta, acumulado), fator: esc / ESCALA, modo };
+    return { base, bonus, total: Math.min(TETO * aposta, acumulado), fator: esc / ESCALA, modo, saideiras };
   }
   return { rodada, jogar, valor: (cor, n) => PAGA[cor][n] * escala };
 }

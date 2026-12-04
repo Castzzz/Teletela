@@ -150,7 +150,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     [usar('nivel'), '<b>Medalha</b>: quem comer sobe 1, 2 ou 3 níveis, e as pedras da cor dele passam a valer mais (até o nível 7).'],
     [usar('prisma'), '<b>Prisma da turma</b> sobe as quatro cores em 1, 2 ou 3 níveis.'],
     [usar('cogumelo'), '<b>Cogumelo</b>: o grupo de pedras encostado em quem comeu vira da cor dele (umas viram especial). Sem pedra de outra cor em volta, vira um especial surpresa do lado.'],
-    [usar('pipoca'), '<b>Pipoca</b> enche os buracos de pipoca: cada amigo pode atravessar um buraco pra alcançar mais pedras.'],
+    [usar('pipoca'), '<b>Pipoca</b> enche os buracos de pipoca: cada amigo pode atravessar pelos buracos de pipoca pra alcançar mais pedras.'],
     [usar('espantalho'), '<b>Espantalho</b>: quando a turma trava, ele espanta todo mundo pra lugares novos.'],
     [usar('bomba'), '<b>Bomba</b>: quando a turma trava, explode as pedras em volta e a grade cresce uma casa, até 8×8.'],
     [usar('briga'), '<b>Briga</b>: quando amigos ficam grudados sem o que comer (sempre com 3+, às vezes em dupla), saem brigando pelo mapa, limpam as pedras do caminho e recolhem trevos, moedas, espantalhos e bombas.'],
@@ -374,18 +374,44 @@ export function configurarComilanca({ socket, appState, showToast }) {
     for (const [k, el] of nova) pecas.set(k, el);
   }
 
-  function voar(texto, x, y, corTexto = null) {
+  function voar(texto, x, y, corTexto = null, multAposta = 0) {
     const v = document.createElement('div');
-    v.className = 'comilanca-voa'; v.textContent = texto;
+    v.className = 'comilanca-voa' + (multAposta >= 5 ? ' voa-grande' : multAposta >= 1 ? ' voa-medio' : '');
+    v.textContent = texto;
     if (corTexto) v.style.setProperty('--cor-voa', corTexto);
     [v.style.left, v.style.top] = centro(x, y);
     grade.append(v);
+    const pico = multAposta >= 5 ? 1.32 : multAposta >= 1 ? 1.22 : 1.15;
     const a = animar(v, [
       { transform: 'translate(-50%, -40%) scale(.7)', opacity: 0 },
-      { transform: 'translate(-50%, -95%) scale(1.15)', opacity: 1, offset: .22 },
+      { transform: `translate(-50%, -95%) scale(${pico})`, opacity: 1, offset: .22 },
       { transform: 'translate(-50%, -220%) scale(.98)', opacity: 0 },
-    ], { duration: tempo(920), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
-    setTimeout(() => v.remove(), a ? tempo(960) : 700);
+    ], { duration: tempo(multAposta >= 5 ? 1120 : 920), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+    setTimeout(() => v.remove(), a ? tempo(multAposta >= 5 ? 1160 : 960) : 700);
+  }
+  function tremerCaixa(intensidade = 3.5, dura = 170) {
+    if (reduzido()) return;
+    const k = intensidade;
+    animar(caixa, [
+      { transform: 'translate(0, 0)' },
+      { transform: `translate(${-k}px, ${k * .6}px)` },
+      { transform: `translate(${k * .85}px, ${-k * .7}px)` },
+      { transform: `translate(${-k * .5}px, ${k * .4}px)` },
+      { transform: 'translate(0, 0)' },
+    ], { duration: tempo(dura), easing: 'ease-out' });
+  }
+  async function impactoEpico() {
+    tocar.tom([[92, 0], [64, .05]], { onda: 'triangle', dura: .22, volume: .13 });
+    if (!reduzido()) {
+      grade.classList.add('clarao');
+      setTimeout(() => grade.classList.remove('clarao'), 160);
+      animar(caixa, [
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.038)', offset: .35 },
+        { transform: 'scale(1)' },
+      ], { duration: tempo(320), easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    }
+    await espera(110);
   }
   function faiscas(x, y, cor, n = 5) {
     if (reduzido()) return;
@@ -400,12 +426,13 @@ export function configurarComilanca({ socket, appState, showToast }) {
       { duration: tempo(480), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }).onfinish = () => f.remove();
     }
   }
-  function mostrarAviso(forte, texto, ms) {
+  function mostrarAviso(forte, texto, ms, classeExtra = '') {
     aviso.querySelector('strong').textContent = forte;
     aviso.querySelector('span').textContent = texto;
+    if (classeExtra) aviso.classList.add(classeExtra);
     aviso.hidden = false;
-    animar(aviso.firstElementChild, [{ transform: 'scale(.82)', opacity: 0 }, { transform: 'scale(1.04)', opacity: 1, offset: .65 }, { transform: 'scale(1)', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-    return espera(ms).then(() => { aviso.hidden = true; });
+    animar(aviso.firstElementChild, [{ transform: 'scale(.82)', opacity: 0 }, { transform: 'scale(1.06)', opacity: 1, offset: .65 }, { transform: 'scale(1)', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    return espera(ms).then(() => { aviso.hidden = true; if (classeExtra) aviso.classList.remove(classeExtra); });
   }
   function etiqueta(texto, cor = '#f5c34b') {
     const e = document.createElement('div');
@@ -440,12 +467,20 @@ export function configurarComilanca({ socket, appState, showToast }) {
     peca?.remove();
   }
 
-  function trocarPeca(x, y, simbolo) {
+  function trocarPeca(x, y, simbolo, flip = false) {
     const k = x + ',' + y;
     pecas.get(k)?.remove();
     const el = criarPeca(simbolo, x, y);
     pecas.set(k, el);
-    animar(el, [{ scale: .25, opacity: 0 }, { scale: 1.24, opacity: 1, offset: .58 }, { scale: 1 }], { duration: tempo(360), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    if (flip) {
+      animar(el, [
+        { transform: `translate(calc(${x} * 100%), calc(${y} * 100%)) rotateY(90deg) scale(1.28)`, opacity: .2 },
+        { transform: `translate(calc(${x} * 100%), calc(${y} * 100%)) rotateY(-12deg) scale(1.14)`, opacity: 1, offset: .65 },
+        { transform: `translate(calc(${x} * 100%), calc(${y} * 100%)) rotateY(0deg) scale(1)`, opacity: 1 },
+      ], { duration: tempo(340), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    } else {
+      animar(el, [{ scale: .25, opacity: 0 }, { scale: 1.24, opacity: 1, offset: .58 }, { scale: 1 }], { duration: tempo(360), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    }
   }
   function tirarPeca(x, y) {
     const k = x + ',' + y, p = pecas.get(k);
@@ -492,16 +527,59 @@ export function configurarComilanca({ socket, appState, showToast }) {
   }
 
   // Barra do medidor e os 3 baús (abertos = número de baús abrindo agora).
-  let medidorAtual = 0;
+  let medidorAtual = 0, bausAtual = 0;
   function mostrarMedidor(valor, baus, abertos = 0) {
     if (valor != null) medidorAtual = valor;
+    if (baus != null) bausAtual = baus;
     const m = $('.comilanca-medidor');
     m.querySelector('i').style.width = (medidorAtual / MEDIDOR * 100) + '%';
+    const quase = bausAtual < MAX_BAUS && medidorAtual >= MEDIDOR - 4 && medidorAtual > 0;
+    m.classList.toggle('quase-cheio', quase);
     m.querySelector('.comilanca-baus').innerHTML = Array.from({ length: MAX_BAUS }, (_, i) => {
       if (i < abertos) return usar('bau-aberto', 'abrindo');
-      return usar('bau', i < baus ? 'cheio' : '');
+      return usar('bau', i < bausAtual ? 'cheio' : (quase && i === bausAtual ? 'proximo' : ''));
     }).join('');
-    m.setAttribute('aria-label', `Medidor ${medidorAtual} de ${MEDIDOR}, ${baus} ${baus === 1 ? 'baú' : 'baús'}`);
+    m.setAttribute('aria-label', `Medidor ${medidorAtual} de ${MEDIDOR}, ${bausAtual} ${bausAtual === 1 ? 'baú' : 'baús'}`);
+  }
+
+  // Batimento suave de suspense enquanto espera o 3º trevo (2/3) e partículas de clima no Bônus/Super.
+  let timerBatida = null, timerBrasas = null;
+  function atualizarSuspense(ligado) {
+    caixa.classList.toggle('suspense', ligado);
+    if (ligado && !timerBatida) {
+      timerBatida = setInterval(() => {
+        if (!ativo()) return;
+        tocar.tom([[112, 0], [92, .14]], { onda: 'sine', dura: .1, volume: .055 });
+      }, 680);
+    } else if (!ligado && timerBatida) {
+      clearInterval(timerBatida);
+      timerBatida = null;
+    }
+  }
+  function iniciarClimaModo(tipo) {
+    pararClimaModo();
+    caixa.classList.add(tipo === 'super' ? 'modo-super' : 'modo-bonus');
+    if (reduzido()) return;
+    const cores = tipo === 'super' ? ['#d08bff', '#f5c34b', '#8cc9ff', '#86f0a6'] : ['#f5c34b', '#ffe082', '#ffaa33'];
+    timerBrasas = setInterval(() => {
+      if (!ativo()) return;
+      const b = document.createElement('i');
+      b.className = 'cml-brasa';
+      b.style.left = (6 + Math.random() * 88) + '%';
+      b.style.setProperty('--cor', cores[Math.floor(Math.random() * cores.length)]);
+      veludo.append(b);
+      const dx = (Math.random() - .5) * 44;
+      const a = b.animate([
+        { transform: 'translate(0, 0) scale(.5)', opacity: 0 },
+        { transform: `translate(${dx * .4}px, -45%) scale(1.1)`, opacity: .85, offset: .25 },
+        { transform: `translate(${dx}px, -180px) scale(.2)`, opacity: 0 },
+      ], { duration: 1500 + Math.random() * 700, easing: 'ease-out' });
+      a.onfinish = () => b.remove();
+    }, tipo === 'super' ? 180 : 280);
+  }
+  function pararClimaModo() {
+    caixa.classList.remove('modo-bonus', 'modo-super');
+    if (timerBrasas) { clearInterval(timerBrasas); timerBrasas = null; }
   }
 
   // Mostra os especiais armados na rodada (trevos 1/3..2/3, bombas e espantalhos esperando).
@@ -512,7 +590,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     if (bombas > 0) partes.push(`<span class="cml-armado bomba-armada">${usar('bomba')}${bombas > 1 ? '×' + bombas : ''}</span>`);
     if (espantalhos > 0) partes.push(`<span class="cml-armado espantalho-armado">${usar('espantalho')}${espantalhos > 1 ? '×' + espantalhos : ''}</span>`);
     el.innerHTML = partes.join('');
-    caixa.classList.toggle('suspense', trevos === 2);
+    atualizarSuspense(trevos === 2);
   }
 
   // Coordenada relativa ao .comilanca-veludo pra voar entre a grade e o medidor no topo.
@@ -627,10 +705,19 @@ export function configurarComilanca({ socket, appState, showToast }) {
     if (valor) animar(tag, [{ scale: 1 }, { scale: 1.28, offset: .4 }, { scale: 1 }], { duration: tempo(210), easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
   }
   function esconderGanhoAmigo(i) {
-    const tag = amigosEl[i]?.querySelector('.cml-ganho-amigo');
-    if (!tag) return;
-    tag.hidden = true;
-    tag.textContent = '';
+    const el = amigosEl[i];
+    const tag = el?.querySelector('.cml-ganho-amigo');
+    if (tag) { tag.hidden = true; tag.textContent = ''; }
+    limparComboAmigo(i);
+  }
+  function atualizarComboAmigo(i, corrente) {
+    const el = amigosEl[i];
+    if (!el) return;
+    el.classList.toggle('em-chamas', corrente >= 5);
+    el.classList.toggle('em-chamas-max', corrente >= 10);
+  }
+  function limparComboAmigo(i) {
+    amigosEl[i]?.classList.remove('em-chamas', 'em-chamas-max');
   }
   function esconderTodosGanhosAmigos() {
     for (let i = 0; i < amigosEl.length; i++) esconderGanhoAmigo(i);
@@ -641,7 +728,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
 
   // ---------- Animar uma rodada do motor ----------
   async function tocarRodada(r, acumulado, { emBonus = false, aoGanharGiro = null } = {}) {
-    let trevos = 0, bombasArmadas = 0, espantalhosArmados = 0, corrente = 0, total = 0;
+    let trevos = 0, bombasArmadas = 0, espantalhosArmados = 0, corrente = 0, total = 0, pontesSeguidas = 0;
     let amigoColetando = null, ganhoPegada = 0;
     let ultimaPos = [Math.floor(lado / 2), Math.floor(lado / 2)];
     limparTrilha();
@@ -664,6 +751,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     }
 
     for (const [iEv, ev] of r.eventos.entries()) {
+      if (ev.t !== 'atravessar') pontesSeguidas = 0;
       if (ev.t === 'inicio') {
         apagarCaminho();
         amigoColetando = null; ganhoPegada = 0;
@@ -713,11 +801,19 @@ export function configurarComilanca({ socket, appState, showToast }) {
         const chave = ev.para.join(','), p = pecas.get(chave);
         pecas.delete(chave);
         corrente++;
+        atualizarComboAmigo(ev.amigo, corrente);
         mostrarMedidor(ev.medidor, ev.baus);
         if (ev.simbolo.t === 'gema' || ev.simbolo.t === 'curinga') voarProMedidor(...ev.para, cor);
         if (ev.valor) {
           total = ev.total;
-          voar('+' + fmt(ev.valor), ...ev.para, ev.simbolo.t === 'moeda' ? '#fff0a8' : COR_CLARA[corNome]);
+          const multAposta = jogada ? ev.valor / jogada.aposta : 0;
+          voar('+' + fmt(ev.valor), ...ev.para, ev.simbolo.t === 'moeda' ? '#fff0a8' : COR_CLARA[corNome], multAposta);
+          if (multAposta >= 5 || (ev.simbolo.t === 'gema' && niveis[corNome] >= 4)) {
+            tremerCaixa(multAposta >= 5 ? 4.5 : 2.5, 160);
+            faiscas(...ev.para, cor, multAposta >= 5 ? 8 : 5);
+          } else if (corrente >= 5 && corrente % 2 === 1) {
+            faiscas(...ev.para, cor, 4);
+          }
           pulsarGanho(acumulado + ev.total);
           ganhoPegada = Math.round((ganhoPegada + ev.valor) * 100) / 100;
           mostrarGanhoAmigo(ev.amigo, ganhoPegada);
@@ -729,9 +825,13 @@ export function configurarComilanca({ socket, appState, showToast }) {
           let fxEsp = 'magia', forte = false;
           if (ev.simbolo.t === 'moeda') {
             forte = ev.simbolo.multiplicador === 'max' || ev.simbolo.multiplicador >= 25;
-            if (forte) etiqueta(ev.simbolo.multiplicador === 'max' ? 'Moeda MAX!' : `Moeda ${ev.simbolo.multiplicador}×`, '#f5c34b');
+            if (forte) {
+              await impactoEpico();
+              etiqueta(ev.simbolo.multiplicador === 'max' ? 'Moeda MAX!' : `Moeda ${ev.simbolo.multiplicador}×`, '#f5c34b');
+            }
             fxEsp = 'brilho';
           }
+          if (ev.simbolo.t === 'prisma') await impactoEpico();
           if (ev.simbolo.t === 'espantalho') { espantalhosArmados++; mostrarArmados({ trevos, bombas: bombasArmadas, espantalhos: espantalhosArmados }); etiqueta('Espantalho armado!', cor); fxEsp = 'vento'; }
           if (ev.simbolo.t === 'bomba') { bombasArmadas++; mostrarArmados({ trevos, bombas: bombasArmadas, espantalhos: espantalhosArmados }); etiqueta('Bomba armada!', '#ff8040'); fxEsp = 'explosao'; }
           if (ev.simbolo.t === 'cogumelo') { etiqueta('Cogumelo!', cor); fxEsp = 'cogumelo'; }
@@ -746,6 +846,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
             } else {
               mostrarArmados({ trevos, bombas: bombasArmadas, espantalhos: espantalhosArmados });
               forte = trevos >= 2;
+              if (trevos === 3) await impactoEpico();
               etiqueta(trevos === 2 ? '2/3 Trevos · Falta 1!' : `Trevos · ${trevos}/3`, '#6ee67c');
               if (trevos === 2) tocar.tom([[440, 0], [554, .1], [659, .2], [880, .3]], { onda: 'triangle', dura: .24, volume: .08 });
             }
@@ -769,7 +870,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         desenharTurma();
         const [ox, oy] = ultimaPos;
         tocarFx('magia', ox, oy, { escala: 2.0, quadroMs: 36 });
-        if (ev.t === 'prisma') etiqueta(subiram.length ? `Turma toda +${ev.passos}!` : 'Turma no nível máximo!');
+        if (ev.t === 'prisma') etiqueta(ev.motivo === 'trevo' ? 'Trevo extra! +1 nível em tudo' : (subiram.length ? `Turma toda +${ev.passos}!` : 'Turma no nível máximo!'));
         else etiqueta(`${TURMA[ev.cor]} +${ev.passos} · nível ${ev.nivel + 1}`, COR_HEX[ev.cor]);
         tocar.tom([[660, 0], [880, .08], [1175, .16], [1568, .26]], { onda: 'sine', dura: .25, volume: .08 });
         // Pequena antecipação antes dos raios saírem voando até cada gema (igual ao vídeo 0:59!)
@@ -796,7 +897,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         mostrarMedidor(0, ev.baus);
         const icone = $(`.comilanca-baus .cml-svg:nth-child(${ev.baus})`);
         if (icone) animar(icone, [{ scale: 1 }, { scale: 1.45, offset: .45 }, { scale: 1.08 }], { duration: tempo(440), easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
-        etiqueta(`Baú ${ev.baus}/${MAX_BAUS} pronto!`, '#f5c34b');
+        etiqueta(ev.motivo === 'trevo' ? 'Trevo extra! +1 Baú' : `Baú ${ev.baus}/${MAX_BAUS} pronto!`, '#f5c34b');
         tocar.tom([[587, 0], [784, .08], [1175, .16]], { onda: 'triangle', dura: .22, volume: .08 });
         await espera(340);
       } else if (ev.t === 'abrir') {
@@ -826,13 +927,14 @@ export function configurarComilanca({ socket, appState, showToast }) {
         const ordenadas = [...ev.casas].sort((a, b) => Math.hypot(a[0] - ox, a[1] - oy) - Math.hypot(b[0] - ox, b[1] - oy));
         ordenadas.forEach(([x, y, simbolo], idx) => {
           setTimeout(() => {
-            trocarPeca(x, y, simbolo);
+            trocarPeca(x, y, simbolo, true);
+            faiscas(x, y, COR_HEX[simbolo.cor] || '#f5c34b', 4);
             tocarFx(simbolo.cor || 'cogumelo', x, y, { escala: 1.45, quadroMs: 34 });
             const f = PENTATONICA[Math.min(idx, PENTATONICA.length - 1)];
             tocar.tom([[f, 0]], { onda: 'triangle', dura: .08, volume: .05 });
-          }, tempo(idx * 95));
+          }, tempo(idx * 65));
         });
-        await espera(720 + ordenadas.length * 90);
+        await espera(620 + ordenadas.length * 65);
       } else if (ev.t === 'pipoca') {
         await espera(200);
         ev.casas.forEach(([x, y], idx) => {
@@ -845,11 +947,22 @@ export function configurarComilanca({ socket, appState, showToast }) {
         await espera(580 + ev.casas.length * 46);
       } else if (ev.t === 'atravessar') {
         if (amigoColetando !== null && ev.amigo !== amigoColetando) await encerrarPegada();
-        andar(amigosEl[ev.amigo], ev, true);
+        pontesSeguidas++;
+        const elPonte = amigosEl[ev.amigo];
+        andar(elPonte, ev, true);
+        if (elPonte) {
+          animar(elPonte.querySelector('.rosto'), [
+            { transform: 'translateY(0) scale(1)' },
+            { transform: 'translateY(-38%) scale(1.12, .9)', offset: .45 },
+            { transform: 'translateY(0) scale(1)', offset: 1 },
+          ], { duration: tempo(210), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+        }
         tirarPeca(ev.para[0], ev.para[1]);
+        faiscas(...ev.para, '#fff4c2', 4);
         tocarFx('brilho', ...ev.para, { escala: 1.25, quadroMs: 30 });
-        tocar.tom([[660, 0], [880, .06]], { onda: 'sine', dura: .08, volume: .04 });
-        await espera(RITMO.comer * .88);
+        const pitchPop = Math.min(1480, 540 + pontesSeguidas * 95);
+        tocar.tom([[pitchPop, 0], [pitchPop * 1.25, .045]], { onda: 'sine', dura: .07, volume: .055 });
+        await espera(Math.max(150, RITMO.comer * .76 - (pontesSeguidas - 1) * 20));
       } else if (ev.t === 'espantar') {
         await encerrarPegada();
         limparTrilha();
@@ -897,7 +1010,25 @@ export function configurarComilanca({ socket, appState, showToast }) {
           tocarFx('poeira', x, y, { escala: 1.45, quadroMs: 36 });
           tirarPeca(x, y);
         }
-        if (ev.lado !== lado) { mudarLado(ev.lado); etiqueta(`Bomba! Grade ${ev.lado}×${ev.lado}`, '#ff9442'); } else etiqueta('Bomba!', '#ff9442');
+        // Onda de choque radial: peças sobreviventes dão um pulo de susto pelo impacto da bomba.
+        if (!reduzido()) {
+          for (const [k, elP] of pecas.entries()) {
+            const [px, py] = k.split(',').map(Number);
+            const dist = Math.hypot(px - cx, py - cy);
+            if (dist < .5) continue;
+            const dx = ((px - cx) / dist) * 9, dy = ((py - cy) / dist) * 9;
+            animar(elP, [
+              { transform: `translate(calc(${px} * 100%), calc(${py} * 100%)) scale(1)` },
+              { transform: `translate(calc(${px} * 100% + ${dx}px), calc(${py} * 100% + ${dy}px)) scale(1.12)`, offset: .4 },
+              { transform: `translate(calc(${px} * 100%), calc(${py} * 100%)) scale(1)` },
+            ], { duration: tempo(280), delay: tempo(dist * 36), easing: 'ease-out' });
+          }
+        }
+        if (ev.lado !== lado) {
+          mudarLado(ev.lado);
+          animar(grade, [{ scale: .94 }, { scale: 1.03, offset: .6 }, { scale: 1 }], { duration: tempo(340), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+          etiqueta(`Bomba! Grade ${ev.lado}×${ev.lado}`, '#ff9442');
+        } else etiqueta('Bomba!', '#ff9442');
         await espera(RITMO.destaque * .65);
         await realocar(ev.amigos, 'poeira');
       } else if (ev.t === 'briga') {
@@ -1015,11 +1146,11 @@ export function configurarComilanca({ socket, appState, showToast }) {
         corrente = 0;
         desenharGrade(ev.grade, ev.novas);
         somQueda(ev.novas.length);
-        await espera(RITMO.avalanche);
+        await espera(trevos === 2 && !emBonus ? RITMO.avalanche * 1.28 : RITMO.avalanche);
       } else if (ev.t === 'fim') {
         await encerrarPegada();
         if (!emBonus && ev.trevos >= 3) {
-          caixa.classList.remove('suspense');
+          atualizarSuspense(false);
           tocar.tom([[523, 0], [659, .1], [784, .2], [1047, .3], [1319, .42]], { dura: .32, volume: .08 });
           tocarFx('magia', lado / 2 - .5, lado / 2 - .5, { escala: 3.4, quadroMs: 44 });
           setTimeout(() => tocarFx('brilho', lado * .25, lado * .3, { escala: 2.2, quadroMs: 40 }), tempo(160));
@@ -1071,6 +1202,8 @@ export function configurarComilanca({ socket, appState, showToast }) {
       memeImg.onerror = () => { memeBox.hidden = true; painel.classList.remove('com-meme'); if (turmaFesta) turmaFesta.hidden = false; };
       memeImg.src = m.img;
       memeBox.hidden = false;
+      // Reinicia o zoom da imagem a cada Big Win pra não ficar congelado no final do 1º.
+      memeImg.style.animation = 'none'; void memeImg.offsetWidth; memeImg.style.animation = '';
       animar(memeBox, [{ transform: 'scale(.2) rotate(-14deg)', opacity: 0 }, { transform: 'scale(1.08) rotate(3deg)', opacity: 1, offset: .7 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
       if (turmaFesta) { turmaFesta.innerHTML = CORES.map(c => rosto(c)).join(''); turmaFesta.hidden = true; }
       // pelo mesmo caminho da call: o botão de som da mesa, ensurdecer e o volume da Colheita valem
@@ -1236,10 +1369,40 @@ export function configurarComilanca({ socket, appState, showToast }) {
     // Começa nos giros que a entrada deu (o 'fim' do giro pago); os trevos do bônus somam
     // na hora em que são pegos. O total final (bonus.length) seria spoiler.
     let totalGirosVisivel = r.jogada.base.eventos.at(-1)?.giros || Math.min(5, r.jogada.bonus.length);
+    const FRASES_SAIDEIRA = [
+      'Saideira!',
+      'Não desistimos ainda!',
+      'Nem fudendo!',
+      'AH VOCÊ VAI PAGAR!',
+      'Isso aí é assalto! Vai de novo!',
+      'Os pássaros ficaram putos!',
+      'Cadê meu dinheiro?!',
+      'A banca tentou roubar, toma +1 giro!',
+      'A turma se recusa a sair no prejuízo!',
+      'Chama o baú que a virada vem!',
+      'Calma, não fecha o app ainda!',
+      'Dó de você... toma um baú!',
+    ];
+    if (r.jogada.bonus.length > 0) {
+      iniciarClimaModo(r.jogada.base.eventos[0]?.super ? 'super' : 'bonus');
+    }
     for (const [i, rodada] of r.jogada.bonus.entries()) {
       giros.hidden = false;
-      giros.textContent = `Giro grátis ${i + 1} de ${totalGirosVisivel}`;
-      await espera(RITMO.entreGiros);
+      if (rodada.saideira) {
+        totalGirosVisivel = Math.max(totalGirosVisivel, i + 1);
+        // "Falso fim": escurece rápido, dá flash + shake e explode a frase da Saideira!
+        if (!reduzido()) { grade.classList.add('foco'); await espera(320); grade.classList.remove('foco'); }
+        grade.classList.add('clarao'); setTimeout(() => grade.classList.remove('clarao'), 220);
+        tremerCaixa(8, 340);
+        tocarFx('magia', lado / 2 - .5, lado / 2 - .5, { escala: 3.1, quadroMs: 40 });
+        giros.textContent = `Saideira! · Giro ${i + 1} de ${totalGirosVisivel}`;
+        const frase = FRASES_SAIDEIRA[Math.floor(Math.random() * FRASES_SAIDEIRA.length)];
+        tocar.tom([[220, 0], [330, .06], [440, .12], [659, .18], [880, .25], [1047, .32]], { onda: 'triangle', dura: .32, volume: .09 });
+        await mostrarAviso(frase, 'Saideira · +1 giro grátis com baú pronto!', 1500, 'aviso-saideira');
+      } else {
+        giros.textContent = `Giro grátis ${i + 1} de ${totalGirosVisivel}`;
+        await espera(RITMO.entreGiros);
+      }
       total += await tocarRodada(rodada, total, {
         emBonus: true,
         aoGanharGiro: qtd => {
@@ -1249,6 +1412,8 @@ export function configurarComilanca({ socket, appState, showToast }) {
         },
       });
     }
+    pararClimaModo();
+    atualizarSuspense(false);
     giros.hidden = true;
     if (r.jogada.falha) await bugarGanho(r.premio);
     definirGanho(r.premio, true);

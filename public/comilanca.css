@@ -149,11 +149,91 @@
   box-shadow:
     inset 0 1px 0 #d8ffb8,
     0 6px 0 #264a1c,
-    0 0 28px rgb(118 235 128 / 75%),
-    0 0 56px rgb(245 195 75 / 45%);
-  animation: cml-suspense .6s ease-in-out infinite alternate;
+    0 0 32px rgb(118 235 128 / 85%),
+    0 0 64px rgb(245 195 75 / 55%);
+  animation: cml-suspense .52s ease-in-out infinite alternate;
 }
-@keyframes cml-suspense { to { filter: brightness(1.09); } }
+.comilanca-caixa.suspense .comilanca-grade::before {
+  content: ''; position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: inherit;
+  box-shadow: inset 0 0 34px rgb(110 230 124 / 62%), inset 0 0 14px rgb(245 195 75 / 45%);
+  animation: cml-suspense-borda .52s ease-in-out infinite alternate;
+}
+@keyframes cml-suspense { to { filter: brightness(1.11); } }
+@keyframes cml-suspense-borda { from { opacity: .45; } to { opacity: 1; } }
+
+/* Clima visual de Bônus (dourado vivo) e Super Bônus (roxo/prismático elétrico) */
+.comilanca-caixa.modo-bonus {
+  border-color: #f5c34b;
+  box-shadow:
+    inset 0 1px 0 #fff1b8,
+    0 6px 0 #5c3a0e,
+    0 0 28px rgb(245 195 75 / 62%),
+    0 0 54px rgb(255 170 40 / 32%);
+}
+.comilanca-caixa.modo-super {
+  border-color: #d08bff;
+  box-shadow:
+    inset 0 1px 0 #f2dcff,
+    0 6px 0 #3d1866,
+    0 0 32px rgb(186 104 255 / 78%),
+    0 0 60px rgb(245 195 75 / 42%);
+  animation: cml-super-aura 1.4s ease-in-out infinite alternate;
+}
+@keyframes cml-super-aura {
+  from { box-shadow: inset 0 1px 0 #f2dcff, 0 6px 0 #3d1866, 0 0 28px rgb(186 104 255 / 72%), 0 0 52px rgb(245 195 75 / 35%); }
+  to   { box-shadow: inset 0 1px 0 #fff2b8, 0 6px 0 #3d1866, 0 0 38px rgb(245 195 75 / 78%), 0 0 68px rgb(154 72 224 / 58%); }
+}
+.cml-brasa {
+  position: absolute; bottom: 0; width: 6px; height: 6px; border-radius: 50%;
+  pointer-events: none; z-index: 2;
+  background: radial-gradient(circle, #fff 15%, var(--cor, #f5c34b) 65%, transparent);
+  box-shadow: 0 0 8px var(--cor, #f5c34b);
+}
+
+/* Medidor quase cheio (faltam <= 4 pedras pro baú) */
+.comilanca-medidor.quase-cheio .comilanca-barra i {
+  filter: brightness(1.22);
+  box-shadow: 0 0 14px rgb(245 195 75 / 90%);
+  animation: cml-pulsa-armado .45s ease-in-out infinite alternate;
+}
+.comilanca-medidor.quase-cheio .comilanca-baus .cml-svg:not(.cheio):not(.abrindo):first-of-type,
+.comilanca-medidor.quase-cheio .comilanca-baus .cml-svg.proximo {
+  opacity: .82;
+  filter: drop-shadow(0 0 8px rgb(245 195 75 / 85%));
+  animation: cml-bau-chama .55s ease-in-out infinite alternate;
+}
+@keyframes cml-bau-chama {
+  from { transform: scale(1) rotate(-6deg); }
+  to   { transform: scale(1.16) rotate(6deg); }
+}
+
+/* Escalada de combo no pássaro: aura em chamas */
+.comilanca-amigo.em-chamas .rosto {
+  filter: drop-shadow(0 0 10px var(--cor)) drop-shadow(0 0 5px #ffae34);
+}
+.comilanca-amigo.em-chamas-max .rosto {
+  filter: drop-shadow(0 0 16px var(--cor)) drop-shadow(0 0 10px #ff7b1a) drop-shadow(0 0 5px #fff1a8);
+}
+
+/* Números flutuantes proporcionais ao valor */
+.comilanca-voa.voa-medio {
+  font-size: clamp(1.05rem, 3.6cqw, 1.45rem);
+  text-shadow: 0 2px 0 rgb(20 12 4 / 85%), 0 0 12px rgb(245 195 75 / 75%);
+}
+.comilanca-voa.voa-grande {
+  font-size: clamp(1.3rem, 4.6cqw, 1.85rem);
+  color: #fff6c2;
+  text-shadow: 0 3px 0 #5a2604, 0 0 18px rgb(255 208 64 / 95%);
+}
+
+/* Destaque dourado pro aviso de Saideira */
+.comilanca-aviso.aviso-saideira div {
+  border-color: #ffd859;
+  background: linear-gradient(180deg, rgb(74 34 8 / 94%), rgb(34 14 4 / 96%));
+  box-shadow: 0 12px 34px rgb(0 0 0 / 65%), 0 0 36px rgb(255 186 48 / 75%);
+}
+.comilanca-aviso.aviso-saideira strong { color: #ffe784; text-shadow: 0 3px 0 #5c2404; }
+.comilanca-aviso.aviso-saideira span { color: #ffe8c2; }
 
 /* Partícula voando da pedra pro medidor e projétil dourado do baú pra grade */
 .cml-orbe {
@@ -546,8 +626,10 @@
   position: relative; width: min(72cqw, 62cqh, 440px); border-radius: 18px;
   border: 4px solid color-mix(in srgb, var(--cor, #f5c34b) 55%, #fff4c2);
   box-shadow: 0 0 0 3px rgb(0 0 0 / 35%), 0 0 42px color-mix(in srgb, var(--cor, #f5c34b) 70%, transparent), 0 14px 34px rgb(0 0 0 / 65%);
-  animation: cml-meme-flutua 2.4s ease-in-out infinite alternate;
+  animation: cml-meme-flutua 1.15s ease-in-out infinite alternate;
 }
+.comilanca-vitoria[data-faixa="1"] .comilanca-vitoria-meme { animation-duration: .85s; }
+.comilanca-vitoria[data-faixa="2"] .comilanca-vitoria-meme { animation-duration: .62s; }
 .com-meme .comilanca-vitoria-meme img { animation: cml-meme-zoom 6s ease-out both; }
 .com-meme .comilanca-vitoria-meme::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -557,8 +639,8 @@
 .com-meme .comilanca-faixa { margin-top: -1.6rem; position: relative; z-index: 1; font-size: clamp(1.8rem, 8cqw, 3.4rem); }
 .com-meme .comilanca-contador { position: relative; z-index: 1; }
 @keyframes cml-meme-flutua {
-  from { transform: translateY(3px) rotate(-1.2deg); }
-  to { transform: translateY(-5px) rotate(1.2deg); }
+  from { transform: translateY(5px) rotate(-3.5deg) scale(.97); }
+  to { transform: translateY(-7px) rotate(3.5deg) scale(1.04); }
 }
 @keyframes cml-meme-zoom { from { scale: 1; } to { scale: 1.09; } }
 @keyframes cml-meme-brilho { 0% { translate: -120% 0; } 45%, 100% { translate: 120% 0; } }
@@ -773,6 +855,7 @@
   .comilanca-amigo .rosto, .comilanca-raios, .comilanca-poeira { animation: none !important; }
   .comilanca-peca.no-caminho::before { animation: none !important; }
   .comilanca-vitoria-meme, .comilanca-vitoria-meme img, .comilanca-vitoria-meme::after { animation: none !important; }
+  .comilanca-caixa.suspense, .comilanca-caixa.suspense .comilanca-grade::before, .comilanca-caixa.modo-super, .comilanca-medidor.quase-cheio .comilanca-barra i, .comilanca-medidor.quase-cheio .comilanca-baus .cml-svg { animation: none !important; }
 }
 
 /* Responsividade */
