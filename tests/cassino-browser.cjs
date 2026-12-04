@@ -125,6 +125,13 @@ app.whenReady().then(async () => {
   await click(a, '.cassino-painel-faz [data-barraca-vaga="0"]');
   await until(a, '!document.querySelector(".cassino-sementes").hidden && Boolean(document.querySelector(".cassino-sementes .barraca-form"))');
   await print(a, 'barraca-por-a-venda');
+  // 5.2.4: apagar o preço deixa o campo vazio (não volta sozinho) e trava o botão; digitar libera
+  const digitar = (campo, v) => js(a, `{ const i = document.querySelector('.cassino-sementes [data-campo="${campo}"]'); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); } void 0`);
+  await digitar('preco', '');
+  await until(a, 'document.querySelector(".cassino-sementes [data-campo=preco]").value === "" && document.querySelector(".cassino-sementes [data-por-barraca]").disabled');
+  await digitar('preco', '1');
+  await until(a, '!document.querySelector(".cassino-sementes [data-por-barraca]").disabled');
+  await print(a, 'barraca-preco-livre');
   await click(a, '.cassino-sementes [data-por-barraca="0"]');
   await until(a, 'document.querySelector(".cassino-sementes").hidden && Boolean(document.querySelector(".cassino-painel-faz [data-tirar-barraca=\\"0\\"]"))');
   await print(a, 'barraca-vendendo');
@@ -132,6 +139,16 @@ app.whenReady().then(async () => {
   await until(a, 'Boolean(document.querySelector(".cassino-painel-faz [data-barraca-vaga=\\"0\\"]"))');
   await click(a, '[data-fechar-painel-faz]');
   await until(a, 'document.querySelector(".cassino-painel-faz").hidden');
+  // 5.2.4: vender parte do celeiro: o botão abre o balão com a quantidade (começa em tudo)
+  const milho = () => js(a, 'Number(document.querySelector(".cassino-celeiro li b").textContent.replace(/\\D/g, ""))');
+  const antesMilho = await milho();
+  await click(a, '.cassino-celeiro [data-vender="milho"]');
+  await until(a, `!document.querySelector(".cassino-sementes").hidden && document.querySelector(".cassino-sementes .venda-form [data-campo=qtd]").value === "${antesMilho}"`);
+  await digitar('qtd', '5');
+  await until(a, 'document.querySelector(".cassino-sementes [data-confirmar-venda]").textContent.startsWith("Vender 5 por")');
+  await print(a, 'celeiro-vender-parte');
+  await click(a, '.cassino-sementes [data-confirmar-venda]');
+  await until(a, `document.querySelector(".cassino-sementes").hidden && Number(document.querySelector(".cassino-celeiro li b").textContent.replace(/\\D/g, "")) === ${antesMilho - 5}`);
 
   // Construções na fazenda: abrir loja da fazenda, comprar moinho e galinheiro, abrir painel e mover no modo Editar fazenda.
   await click(a, '[data-abrir-loja]');

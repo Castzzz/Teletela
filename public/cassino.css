@@ -936,6 +936,16 @@
   background: var(--bg-tertiary); color: var(--text-normal); font: inherit; font-size: .85rem;
 }
 .barraca-form .faixa { color: var(--text-muted); font-size: .7rem; }
+.barraca-form .faixa.erro { color: var(--accent-red); }
+.barraca-form input[aria-invalid] { border-color: var(--accent-red); }
+.barraca-form input:focus-visible, .barraca-form select:focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 1px; }
+.venda-linha { display: grid; grid-template-columns: 1fr 4.5rem; gap: .4rem; align-items: center; }
+.venda-linha input[type="range"] { padding: 0; accent-color: var(--accent-brand); }
+.venda-atalhos { display: flex; gap: .3rem; }
+.cassino-sementes .venda-atalhos button {
+  flex: 1; padding: .2rem .3rem; border: 1px solid color-mix(in srgb, var(--text-muted) 35%, transparent); border-radius: 6px;
+  font-size: .75rem; justify-content: center;
+}
 
 /* Gorjetas no salão: sprite de moeda em cima da máquina; VIP usa o saco dourado com brilho roxo */
 .cassino-gorjetas { position: absolute; inset: 0; z-index: 5000; pointer-events: none; }

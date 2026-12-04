@@ -270,8 +270,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (!inteiro(p.i)) return cb({ erro: 'Escolha o pedido.' });
           r = rodar(e => R.acoes.trocarEncomenda(e, p.i, t)); break;
         case 'vender':
-          if (!de(R.CULTURAS, p.cultura)) return cb({ erro: 'Escolha o que vender.' });
-          r = rodar(e => R.acoes.vender(e, p.cultura)); break;
+          if (!de(R.CULTURAS, p.cultura) || (p.n != null && !(Number.isSafeInteger(p.n) && p.n > 0))) return cb({ erro: 'Escolha o que vender.' });
+          r = rodar(e => R.acoes.vender(e, p.cultura, p.n ?? null)); break;
         case 'liberar':
           if (!de(R.CULTURAS, p.cultura)) return cb({ erro: 'Escolha a semente.' });
           r = rodar(e => R.acoes.liberar(e, p.cultura)); break;

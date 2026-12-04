@@ -249,17 +249,20 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
       return true;
     }
     // Cogumelo: o grupo de pedras encostado no amigo vira da cor dele (algumas viram especial).
-    // Sem pedra de outra cor encostada, nasce pedra da cor dele nas casas vazias em volta (a de
-    // onde ele veio sempre está vazia); sem casa vazia, vira o grupo mais perto dele, e não um
-    // qualquer lá na ponta do mapa.
+    // 5.2.4 (pedido do dono): sem pedra de outra cor encostada, ele vira um especial
+    // aleatório (o do baú) numa casa ao lado: a vazia de onde o amigo veio, ou uma pedra
+    // dele. Só sem nada disso é que vira o grupo mais perto.
     function transformar(a, i) {
-      const inicio = VIZINHOS.map(([dx, dy]) => [a.x + dx, a.y + dy]).filter(([x, y]) => dentro(x, y) && !ocupada(x, y) && grade[y][x]?.t === 'gema' && grade[y][x].cor !== a.cor);
+      const vizinhas = VIZINHOS.map(([dx, dy]) => [a.x + dx, a.y + dy]).filter(([x, y]) => dentro(x, y) && !ocupada(x, y));
+      const inicio = vizinhas.filter(([x, y]) => grade[y][x]?.t === 'gema' && grade[y][x].cor !== a.cor);
       let semente = inicio[sorte(inicio.length)];
       if (!semente) {
-        const livres = VIZINHOS.map(([dx, dy]) => [a.x + dx, a.y + dy]).filter(([x, y]) => dentro(x, y) && !ocupada(x, y) && !grade[y][x]);
-        if (livres.length) {
-          const casas = livres.map(([x, y]) => { grade[y][x] = aleatorio() < CHANCE_VIRAR_ESPECIAL ? deBau() : { t: 'gema', cor: a.cor }; return [x, y, { ...grade[y][x] }]; });
-          eventos.push({ t: 'transformar', amigo: i, casas });
+        const livres = vizinhas.filter(([x, y]) => !grade[y][x]);
+        const lugar = livres.length ? livres : vizinhas.filter(([x, y]) => grade[y][x]?.t === 'gema');
+        if (lugar.length) {
+          const [x, y] = lugar[sorte(lugar.length)];
+          grade[y][x] = deBau();
+          eventos.push({ t: 'transformar', amigo: i, casas: [[x, y, { ...grade[y][x] }]] });
           return;
         }
         const l = pedras().filter(([x, y]) => grade[y][x].cor !== a.cor);

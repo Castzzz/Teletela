@@ -149,7 +149,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     [usar('curinga'), '<b>Curinga</b>: qualquer um come, vale como pedra da cor dele.'],
     [usar('nivel'), '<b>Medalha</b>: quem comer sobe 1, 2 ou 3 níveis, e as pedras da cor dele passam a valer mais (até o nível 7).'],
     [usar('prisma'), '<b>Prisma da turma</b> sobe as quatro cores em 1, 2 ou 3 níveis.'],
-    [usar('cogumelo'), '<b>Cogumelo</b>: o grupo de pedras encostado em quem comeu vira da cor dele (umas viram especial).'],
+    [usar('cogumelo'), '<b>Cogumelo</b>: o grupo de pedras encostado em quem comeu vira da cor dele (umas viram especial). Sem pedra de outra cor em volta, vira um especial surpresa do lado.'],
     [usar('pipoca'), '<b>Pipoca</b> enche os buracos de pipoca: cada amigo pode atravessar um buraco pra alcançar mais pedras.'],
     [usar('espantalho'), '<b>Espantalho</b>: quando a turma trava, ele espanta todo mundo pra lugares novos.'],
     [usar('bomba'), '<b>Bomba</b>: quando a turma trava, explode as pedras em volta e a grade cresce uma casa, até 8×8.'],

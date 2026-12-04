@@ -332,3 +332,22 @@ test('cada espantalho pego espanta a turma uma vez (dois na rodada = duas vezes)
   }
   assert.ok(comDois > 0, 'a simulação precisa ter rodada com 2+ espantalhos');
 });
+
+test('5.2.4: cogumelo sem pedra de outra cor em volta vira um especial aleatório ao lado', () => {
+  const motor = criarMotor({ aleatorio: semente(5) });
+  let buffs = 0;
+  for (let i = 0; i < 2000 && buffs < 5; i++) {
+    const { eventos } = motor.rodada(1, null, 'grade');
+    for (const ev of eventos) {
+      if (ev.t !== 'transformar' || ev.casas.length !== 1) continue;
+      const [[x, y, s]] = ev.casas;
+      if (s.t === 'gema') continue;
+      buffs++;
+      // fica encostado no amigo que comeu o cogumelo
+      const comeu = eventos.slice(0, eventos.indexOf(ev)).findLast(e => e.t === 'comer' && e.amigo === ev.amigo);
+      assert.equal(comeu.simbolo.t, 'cogumelo');
+      assert.equal(Math.abs(comeu.para[0] - x) + Math.abs(comeu.para[1] - y), 1);
+    }
+  }
+  assert.ok(buffs >= 5, 'a simulação precisa ter cogumelo virando especial');
+});

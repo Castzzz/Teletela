@@ -600,22 +600,24 @@ function venderPorcoes(e, c, n) {
   if (v) ganhar(e, v);
   return v;
 }
-// Guarda a colheita no celeiro. Cheio, o que vale menos dá lugar ao que chegou (senão o
-// milho, que sobra, entope o celeiro e o abacaxi vai todo pra feira): devolve o que não
-// coube e o que saiu pra dar lugar, pra quem chamou vender na feira.
+// Guarda a colheita no celeiro. Cheio, o que chegou toma o lugar do produto que tem mais
+// guardado, até os dois ficarem iguais (5.2.4: antes saía sempre o mais barato, e de noite
+// o milho zerava e saía do bar). Devolve o que não coube e o que saiu pra dar lugar, pra
+// quem chamou vender na feira.
 function guardarColheita(e, c, porcoes) {
   const livre = Math.max(0, capacidadeCeleiro(e) - totalEstoque(e));
   const guarda = Math.min(livre, porcoes);
   e.estoque[c] = (e.estoque[c] || 0) + guarda;
   let sobra = porcoes - guarda;
   const saiu = {};
-  while (sobra > 1e-9) {
-    const barato = Object.keys(e.estoque).filter(k => e.estoque[k] > 1e-9 && CULTURAS[k].preco < CULTURAS[c].preco)
-      .sort((a, b) => CULTURAS[a].preco - CULTURAS[b].preco)[0];
-    if (!barato) break;
-    const q = Math.min(sobra, e.estoque[barato]);
-    e.estoque[barato] -= q; e.estoque[c] += q; sobra -= q;
-    saiu[barato] = (saiu[barato] || 0) + q;
+  for (let volta = 0; sobra > 1e-9 && volta < 200; volta++) {
+    const maior = Object.keys(e.estoque).filter(k => k !== c && e.estoque[k] > e.estoque[c] + 1e-6)
+      .sort((a, b) => e.estoque[b] - e.estoque[a] || CULTURAS[a].preco - CULTURAS[b].preco)[0];
+    if (!maior) break;
+    // metade da diferença: depois da troca os dois ficam iguais
+    const q = Math.min(sobra, (e.estoque[maior] - e.estoque[c]) / 2);
+    e.estoque[maior] -= q; e.estoque[c] += q; sobra -= q;
+    saiu[maior] = (saiu[maior] || 0) + q;
   }
   return { sobra, saiu };
 }
@@ -742,9 +744,11 @@ export const acoes = {
     e.encomendas[i] = { volta: agora + ENCOMENDAS.troca };
     return { ok: true };
   },
-  vender(e, cultura) {
-    const n = Math.floor(e.estoque[cultura] || 0);
-    if (!n) return { ok: false, erro: 'Nada pra vender.' };
+  // n: quantas porções (5.2.4); sem n vende tudo, como antes.
+  vender(e, cultura, quantas = null) {
+    const tem = Math.floor(e.estoque[cultura] || 0);
+    const n = Math.min(tem, quantas ?? tem);
+    if (n < 1) return { ok: false, erro: 'Nada pra vender.' };
     e.estoque[cultura] -= n;
     return { ok: true, valor: venderPorcoes(e, cultura, n) };
   },
@@ -1092,7 +1096,9 @@ export function garantirBalcao(e, agora) {
 export const podeAtender = (e, p) => Boolean(p?.itens) && temTudo(e, p.itens);
 
 // ---- Barraquinha: você põe à venda e os amigos que visitam compram ----
-export const BARRACA = { vagas: 4, maxQtd: 20, min: 0.5, max: 2 };
+// 5.2.4: preço livre de 1 coin até 10× o valor justo (antes 0,5× a 2×). O teto fica pra
+// barraquinha não virar transferência de coins entre contas (1 milho por 100 mil).
+export const BARRACA = { vagas: 4, maxQtd: 20, min: 0, max: 10 };
 export const faixaPreco = (k, qtd) => [Math.max(1, Math.ceil(valorDe(k) * qtd * BARRACA.min)), Math.max(1, Math.floor(valorDe(k) * qtd * BARRACA.max))];
 
 // ---- Gorjetas do salão: clientes chamam com uma moeda e quem clica leva ----

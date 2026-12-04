@@ -1500,17 +1500,8 @@ export function configurarCassino({ socket, appState, showToast }) {
     por(det.querySelector('.despensa-corpo'), corpo);
   }
 
-  // Formulário de pôr à venda, no mesmo balão das sementes.
-  function abrirBarraca(vaga, alvo) {
-    const pop = $('.cassino-sementes');
-    const opcoes = [...Object.keys(R.CULTURAS), ...Object.keys(R.ITENS)].filter(k => Math.floor(R.quanto(e, k)) >= 1);
-    if (!opcoes.length) return showToast('Nada pra vender ainda: colha ou recolha alguma coisa.');
-    pop.innerHTML = `<p class="pop-titulo">Pôr à venda</p><form class="barraca-form" data-vaga="${vaga}">`
-      + `<label>O quê <select data-campo="item">${opcoes.map(k => `<option value="${k}">${R.nomeDe(k)} (tem ${fmt(Math.floor(R.quanto(e, k)))})</option>`).join('')}</select></label>`
-      + `<label>Quantos <input data-campo="qtd" type="number" min="1" step="1" value="1"></label>`
-      + `<label>Preço <input data-campo="preco" type="number" min="1" step="1"></label><small class="faixa"></small>`
-      + `<button type="button" class="cassino-botao verde" data-por-barraca="${vaga}">Pôr na barraquinha</button></form>`;
-    ajustarBarraca(pop, true);
+  // Põe o balão ao lado do botão que abriu, sem sair da janela.
+  function posicionarPop(pop, alvo) {
     pop.hidden = false;
     const r = alvo.getBoundingClientRect();
     let left = r.right + 8;
@@ -1518,23 +1509,83 @@ export function configurarCassino({ socket, appState, showToast }) {
     if (left < 8) left = Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, (innerWidth - pop.offsetWidth) / 2));
     pop.style.left = `${Math.round(left)}px`;
     pop.style.top = `${Math.round(Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, r.top)))}px`;
+  }
+  // Formulário de pôr à venda, no mesmo balão das sementes.
+  function abrirBarraca(vaga, alvo) {
+    const pop = $('.cassino-sementes');
+    const opcoes = [...Object.keys(R.CULTURAS), ...Object.keys(R.ITENS)].filter(k => Math.floor(R.quanto(e, k)) >= 1);
+    if (!opcoes.length) return showToast('Nada pra vender ainda: colha ou recolha alguma coisa.');
+    pop.innerHTML = `<p class="pop-titulo">Pôr à venda</p><form class="barraca-form" data-vaga="${vaga}">`
+      + `<label>O quê <select data-campo="item">${opcoes.map(k => `<option value="${k}">${R.nomeDe(k)} (tem ${fmt(Math.floor(R.quanto(e, k)))})</option>`).join('')}</select></label>`
+      + `<label>Quantos <input data-campo="qtd" type="number" inputmode="numeric" min="1" step="1" value="1"></label>`
+      + `<label>Preço <input data-campo="preco" type="number" inputmode="numeric" min="1" step="1"></label><small class="faixa"></small>`
+      + `<button type="button" class="cassino-botao verde" data-por-barraca="${vaga}">Pôr na barraquinha</button></form>`;
+    ajustarBarraca(pop, 'item');
+    posicionarPop(pop, alvo);
     pop.querySelector('select').focus();
   }
-  // Mantém quantidade e preço dentro do que dá (e sugere o valor justo ao trocar o item).
-  function ajustarBarraca(pop, sugerir) {
+  // 5.2.4: o campo não se corrige sozinho enquanto a pessoa digita (dava pra apagar o preço
+  // e ele voltava na hora). Só avisa o que está fora e trava o botão; trocar o item sugere
+  // quantidade e preço, e mudar a quantidade acompanha o preço enquanto ninguém mexeu nele.
+  function ajustarBarraca(pop, mudou) {
+    const form = pop.querySelector('.barraca-form');
     const item = pop.querySelector('[data-campo="item"]').value, qtdEl = pop.querySelector('[data-campo="qtd"]'), precoEl = pop.querySelector('[data-campo="preco"]');
     const max = Math.min(R.BARRACA.maxQtd, Math.floor(R.quanto(e, item)));
     qtdEl.max = max;
-    const qtd = Math.max(1, Math.min(max, Math.floor(Number(qtdEl.value) || 1)));
-    if (Number(qtdEl.value) !== qtd) qtdEl.value = qtd;
-    const [min, maxP] = R.faixaPreco(item, qtd);
+    if (mudou === 'item') { qtdEl.value = Math.min(max, Math.max(1, Math.floor(Number(qtdEl.value) || 1))); delete form.dataset.precoMexido; }
+    if (mudou === 'preco') form.dataset.precoMexido = '1';
+    const qtd = Number(qtdEl.value), qtdOk = qtdEl.value !== '' && Number.isInteger(qtd) && qtd >= 1 && qtd <= max;
+    const [min, maxP] = R.faixaPreco(item, qtdOk ? qtd : 1);
+    const justo = Math.max(1, Math.round(R.valorDe(item) * (qtdOk ? qtd : 1)));
     precoEl.min = min; precoEl.max = maxP;
-    if (sugerir || !precoEl.value) precoEl.value = Math.max(min, Math.round(R.valorDe(item) * qtd));
-    pop.querySelector('.faixa').textContent = `De ${fmt(min)} a ${fmt(maxP)} coins (valor justo: ${fmt(Math.round(R.valorDe(item) * qtd))}).`;
+    if (qtdOk && mudou !== 'preco' && !form.dataset.precoMexido) precoEl.value = Math.min(maxP, Math.max(min, justo));
+    const preco = Number(precoEl.value), precoOk = precoEl.value !== '' && Number.isInteger(preco) && preco >= min && preco <= maxP;
+    qtdEl.toggleAttribute('aria-invalid', !qtdOk); precoEl.toggleAttribute('aria-invalid', qtdOk && !precoOk);
+    const faixa = pop.querySelector('.faixa');
+    faixa.classList.toggle('erro', !qtdOk || !precoOk);
+    faixa.textContent = !qtdOk ? `Quantidade de 1 a ${fmt(max)}.` : `De ${fmt(min)} a ${fmt(maxP)} coins (valor justo: ${fmt(justo)}).`;
+    pop.querySelector('[data-por-barraca]').disabled = !qtdOk || !precoOk;
+  }
+  // 5.2.4: vender na feira escolhendo quantos (celeiro e despensa); começa em "tudo".
+  const valorFeira = (tipo, k, n) => Math.floor(n * (tipo === 'item' ? R.ITENS[k].valor * R.VENDA_DIRETA : R.precoVenda(k)) + (e.troco || 0) + 1e-6);
+  function abrirVenda(tipo, k, alvo) {
+    const pop = $('.cassino-sementes');
+    const tem = Math.floor(tipo === 'item' ? R.quanto(e, k) : e.estoque[k] || 0);
+    if (tem < 1) return;
+    pop.innerHTML = `<p class="pop-titulo">Vender ${esc(R.nomeDe(k))} na feira</p><form class="barraca-form venda-form" data-venda-tipo="${tipo}" data-venda-k="${k}">`
+      + `<label>Quantos (tem ${fmt(tem)}) <span class="venda-linha"><input data-campo="qtd-barra" type="range" min="1" max="${tem}" step="1" value="${tem}" aria-label="Quantos vender">`
+      + `<input data-campo="qtd" type="number" inputmode="numeric" min="1" max="${tem}" step="1" value="${tem}"></span></label>`
+      + `<span class="venda-atalhos"><button type="button" data-venda-parte="0.25">¼</button><button type="button" data-venda-parte="0.5">Metade</button><button type="button" data-venda-parte="1">Tudo</button></span>`
+      + `<small class="faixa"></small><button type="button" class="cassino-botao verde" data-confirmar-venda></button></form>`;
+    ajustarVenda(pop);
+    posicionarPop(pop, alvo);
+    pop.querySelector('[data-campo="qtd"]').select();
+  }
+  function ajustarVenda(pop, origem) {
+    const form = pop.querySelector('.venda-form'), { vendaTipo: tipo, vendaK: k } = form.dataset;
+    const barra = pop.querySelector('[data-campo="qtd-barra"]'), campo = pop.querySelector('[data-campo="qtd"]'), max = Number(campo.max);
+    if (origem === 'barra') campo.value = barra.value;
+    const n = Number(campo.value), ok = campo.value !== '' && Number.isInteger(n) && n >= 1 && n <= max;
+    if (ok && origem !== 'barra') barra.value = n;
+    campo.toggleAttribute('aria-invalid', !ok);
+    const faixa = pop.querySelector('.faixa');
+    faixa.classList.toggle('erro', !ok);
+    faixa.textContent = ok ? 'A feira paga metade do preço do bar.' : `De 1 a ${fmt(max)}.`;
+    const bt = pop.querySelector('[data-confirmar-venda]');
+    bt.disabled = !ok;
+    bt.textContent = ok ? `Vender ${fmt(n)} por ${fmt(valorFeira(tipo, k, n))}` : 'Vender';
   }
   $('.cassino-sementes').addEventListener('input', ev => {
     const pop = $('.cassino-sementes');
-    if (pop.querySelector('.barraca-form')) ajustarBarraca(pop, ev.target.dataset.campo !== 'preco');
+    if (pop.querySelector('.venda-form')) return ajustarVenda(pop, ev.target.dataset.campo === 'qtd-barra' ? 'barra' : 'campo');
+    if (pop.querySelector('.barraca-form')) ajustarBarraca(pop, ev.target.dataset.campo);
+  });
+  $('.cassino-sementes').addEventListener('click', ev => {
+    const parte = ev.target.closest('[data-venda-parte]');
+    if (!parte) return;
+    const pop = $('.cassino-sementes'), campo = pop.querySelector('.venda-form [data-campo="qtd"]');
+    campo.value = Math.max(1, Math.floor(Number(campo.max) * Number(parte.dataset.vendaParte)));
+    ajustarVenda(pop, 'campo');
   });
   $('.cassino-sementes').addEventListener('submit', ev => ev.preventDefault());
 
@@ -1839,7 +1890,7 @@ export function configurarCassino({ socket, appState, showToast }) {
     const b = ev.target.closest('button');
     const pop = $('.cassino-sementes');
     const painelFaz = $('.cassino-painel-faz');
-    if (!pop.hidden && !ev.target.closest('.cassino-sementes') && !ev.target.closest('[data-canteiro]') && !ev.target.closest('[data-barraca-vaga]')) pop.hidden = true;
+    if (!pop.hidden && !ev.target.closest('.cassino-sementes') && !ev.target.closest('[data-canteiro]') && !ev.target.closest('[data-barraca-vaga]') && !ev.target.closest('[data-vender], [data-vender-item]')) pop.hidden = true;
     const objFaz = ev.target.closest('.faz-obj');
     if (!painelFaz.hidden && !ev.target.closest('.cassino-painel-faz') && !ev.target.closest('.cassino-sementes') && !objFaz && !ev.target.closest('[data-abrir-construcao]')) fecharPainelFaz();
     if (!b && objFaz) {
@@ -1955,7 +2006,14 @@ export function configurarCassino({ socket, appState, showToast }) {
       if (r?.cheia) showToast('Despensa cheia: o resto espera na fábrica.');
       return;
     }
-    if (d.venderItem) return acao('venderItem', { item: d.venderItem }, ev, x => `+${fmt(x.valor)}`);
+    if (d.venderItem) return abrirVenda('item', d.venderItem, b);
+    if (d.confirmarVenda != null) {
+      const form = pop.querySelector('.venda-form'), n = Number(pop.querySelector('.venda-form [data-campo="qtd"]').value);
+      const ehItem = form.dataset.vendaTipo === 'item';
+      const r = await acao(ehItem ? 'venderItem' : 'vender', { [ehItem ? 'item' : 'cultura']: form.dataset.vendaK, n }, ev, x => `+${fmt(x.valor)}`);
+      if (r) pop.hidden = true;
+      return;
+    }
     if (d.atender != null) {
       const i = Number(d.atender);
       const r = await acao('atender', { i, n: e.balcao[i]?.n }, ev, x => `+${fmt(x.valor)}`);
@@ -1990,7 +2048,7 @@ export function configurarCassino({ socket, appState, showToast }) {
       if (r?.vip) showToast(`Cliente VIP: +${fmt(r.valor)} coins de gorjeta!`, 'success', 2600);
       return;
     }
-    if (d.vender) return acao('vender', { cultura: d.vender }, ev, x => `+${fmt(x.valor)}`);
+    if (d.vender) return abrirVenda('cultura', d.vender, b);
     if (d.visitar) return visitar(d.visitar);
     if (d.ajudar) return ajudar(d.ajudar, ev);
     if (b.classList.contains('cassino-editar')) return alternarEdicao();

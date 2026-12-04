@@ -612,7 +612,7 @@ test('barraquinha (regras): faixa de preço, compra entre contas e devolução',
   const vend = R.novoEstado(0), comp = R.novoEstado(0);
   vend.despensa.ovo = 5;
   const [min, max] = R.faixaPreco('ovo', 3);
-  assert.deepEqual([min, max], [18, 72]);
+  assert.deepEqual([min, max], [1, 360]); // 5.2.4: de 1 coin até 10× o valor justo (ovo 12 × 3)
   assert.match(R.acoes.porNaBarraca(vend, 0, 'ovo', 3, max + 1).erro, /preço/);
   assert.ok(R.acoes.porNaBarraca(vend, 0, 'ovo', 3, 30).ok);
   assert.equal(vend.despensa.ovo, 2);
@@ -1047,7 +1047,7 @@ test('cozinha do bar: vende os pratos da despensa até a reserva e o bônus cont
   assert.equal(R.bonusBar(e), 0);
 });
 
-test('celeiro cheio: a colheita mais cara tira o mais barato, que vai pra feira', () => {
+test('celeiro cheio: a colheita tira lugar do produto que tem mais, até igualar (vai pra feira)', () => {
   const e = R.novoEstado(0);
   e.niveis.celeiro = 4; // 300 porções
   e.estoque = { milho: 300 }; e.culturas.abacaxi = true;
@@ -1058,11 +1058,18 @@ test('celeiro cheio: a colheita mais cara tira o mais barato, que vai pra feira'
   assert.equal(e.estoque.abacaxi, R.CULTURAS.abacaxi.porcoes, 'o abacaxi entrou todo');
   assert.equal(e.estoque.milho, 300 - R.CULTURAS.abacaxi.porcoes);
   assert.ok(e.fichas > fichas && r.venda > 0, 'o milho que saiu foi vendido na feira');
-  // o milho não tira o abacaxi
+  // 5.2.4: o milho também entra, tirando do abacaxi (que tem mais), pra o bar não ficar sem milho
   e.estoque = { abacaxi: 300 };
   e.canteiros[0] = { cultura: 'milho', plantado: 0 };
   R.acoes.colher(e, 0, R.CULTURAS.milho.tempo);
-  assert.equal(e.estoque.abacaxi, 300);
+  assert.equal(e.estoque.milho, R.CULTURAS.milho.porcoes);
+  assert.equal(e.estoque.abacaxi, 300 - R.CULTURAS.milho.porcoes);
+  // nunca passa do igual: a que chegou fica no máximo com o mesmo que a maior
+  e.estoque = { abacaxi: 296, laranja: 4 };
+  e.canteiros[0] = { cultura: 'laranja', plantado: 0 };
+  R.acoes.colher(e, 0, R.CULTURAS.laranja.tempo);
+  assert.ok(e.estoque.laranja <= e.estoque.abacaxi + 1e-6, 'a que chegou não passa da que tinha mais');
+  assert.ok(Math.abs(R.totalEstoque(e) - 300) < 1e-6, 'o celeiro continua cheio, sem passar');
 });
 
 test('tratador dá ração e recolhe sozinho nas horas do fazendeiro; moinho maior aumenta a fila', () => {
@@ -1312,4 +1319,20 @@ test('5.2.0: relançamento zera cassinos e carteiras, sem estrela, e só roda um
   assert.equal(fichas.pegar('Ana').saldo, 6234);
   assert.equal(cassino.temporada().inicio, t.inicio);
   cassino.parar();
+});
+
+test('5.2.4: vender parte do celeiro (n porções) e o resto fica', () => {
+  const e = R.novoEstado(0);
+  e.estoque.milho = 10;
+  const antes = e.fichas;
+  const r = R.acoes.vender(e, 'milho', 4);
+  assert.ok(r.ok);
+  assert.equal(e.estoque.milho, 6);
+  assert.equal(e.fichas - antes, r.valor);
+  assert.ok(R.acoes.vender(e, 'milho', 99).ok, 'pedir mais do que tem vende o que tem');
+  assert.equal(e.estoque.milho, 0);
+  assert.match(R.acoes.vender(e, 'milho', 1).erro, /Nada/);
+  e.estoque.milho = 3;
+  assert.ok(R.acoes.vender(e, 'milho').ok, 'sem n vende tudo, como antes');
+  assert.equal(e.estoque.milho, 0);
 });
