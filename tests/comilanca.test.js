@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarComilanca, INTERVALO, BUGADO } from '../server/jogos/comilanca.js';
-import { criarMotor, melhorVizinho, CORES, TETO, COMPRAS, MEDIDOR, MAX_LADO, PAGA, GIROS_BONUS } from '../public/comilanca-motor.js';
+import { criarComilanca, INTERVALO, BUGADO, PITY_SECOS } from '../server/jogos/comilanca.js';
+import { criarMotor, melhorVizinho, CORES, TETO, COMPRAS, MEDIDOR, MAX_LADO, MAX_BAUS, MAX_NIVEL, PAGA, GIROS_BONUS, NIVEL_INICIAL_COMPRA, SAIDEIRA, TREVOS_BONUS } from '../public/comilanca-motor.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -63,16 +63,18 @@ function conferir(j, aposta) {
 
 test('motor: só come a cor dele, anda uma casa, troca só quando destrava e retorno ~94%', () => {
   const m = criarMotor({ aleatorio: semente(42) });
-  let apostado = 0, ganho = 0;
+  let apostado = 0, ganho = 0, secos = 0;
   const vistos = new Set();
   for (let i = 0; i < 40000; i++) {
-    const j = m.jogar(10);
-    apostado += 10; ganho += Math.round(j.total);
+    const j = m.jogar(10, 'girar', { semMorto: secos >= PITY_SECOS });
+    const g = Math.round(j.total);
+    secos = g === 0 ? secos + 1 : 0;
+    apostado += 10; ganho += g;
     if (i < 600) { conferir(j, 10); for (const r of [j.base, ...j.bonus]) for (const ev of r.eventos) vistos.add(ev.t); }
   }
   for (const t of ['trocar', 'abrir', 'transformar', 'espantar', 'explodir', 'pipoca', 'atravessar', 'briga']) assert.ok(vistos.has(t), 'nunca apareceu: ' + t);
   const rtp = ganho / apostado;
-  assert.ok(rtp > 0.8 && rtp < 1.1, 'retorno ' + rtp.toFixed(3));
+  assert.ok(rtp > 0.8 && rtp < 1.05, 'retorno ' + rtp.toFixed(3));
 });
 
 test('quem paga mais anda primeiro', () => {
@@ -100,8 +102,8 @@ test('medidor enche um baú a cada ' + MEDIDOR + ' pedras e o baú vira 3 pedras
     let pedras = 0, cheios = 0;
     for (const ev of r.eventos) {
       if (ev.t === 'comer' && (ev.simbolo.t === 'gema' || ev.simbolo.t === 'curinga')) pedras++;
-      // Com 3 baús esperando o medidor para; então é "pelo menos".
-      if (ev.t === 'bau') { cheios++; assert.ok(pedras >= cheios * MEDIDOR); }
+      // Um 4º+ trevo na rodada base emite 'bau' com motivo: 'trevo' (sem depender do medidor).
+      if (ev.t === 'bau' && ev.motivo !== 'trevo') { cheios++; assert.ok(pedras >= cheios * MEDIDOR); }
       if (ev.t === 'abrir') { viu++; assert.ok(ev.casas.length <= ev.baus * 3 && ev.casas.length > 0); assert.ok(ev.casas.every(([, , s]) => s.t !== 'gema')); }
     }
   }
@@ -161,27 +163,35 @@ test('moeda MAX paga o que falta pro teto da jogada', () => {
   assert.equal(comidas.at(-1).total, TETO * 10);
 });
 
-test('bônus comprado paga tudo dentro das jogadas (sem prêmio nos trevos) com retorno ~113% (decisão do dono)', () => {
+test('bônus e super comprados pagam tudo dentro das jogadas com vantagem da banca e Super > Bônus', () => {
   const motor = criarMotor({ aleatorio: semente(171) });
-  const aposta = 10, custo = COMPRAS.bonus.preco * aposta;
-  let soma = 0;
-  const N = 2000;
-  for (let i = 0; i < N; i++) {
-    const jogada = motor.jogar(aposta, 'bonus');
-    let total = 0;
-    for (const rodada of [jogada.base, ...jogada.bonus]) {
-      const fim = rodada.eventos.at(-1);
-      assert.equal(fim.premioTrevos, undefined);
-      const coletas = rodada.eventos.filter(e => e.t === 'comer' || e.t === 'briga');
-      const ganho = coletas.at(-1)?.total || 0;
-      assert.equal(Math.round(ganho * 100), Math.round(rodada.ganho * 100));
-      total = Math.round((total + rodada.ganho) * 100) / 100;
+  const aposta = 10;
+  const rodar = (modo, n) => {
+    const custo = COMPRAS[modo].preco * aposta;
+    let soma = 0;
+    for (let i = 0; i < n; i++) {
+      const jogada = motor.jogar(aposta, modo);
+      assert.ok(jogada.saideiras <= SAIDEIRA.max, 'saideira não pode passar do limite');
+      assert.equal(jogada.base.eventos[0].niveis.vermelho, NIVEL_INICIAL_COMPRA[modo], 'nível inicial da compra');
+      let total = 0;
+      for (const rodada of [jogada.base, ...jogada.bonus]) {
+        const fim = rodada.eventos.at(-1);
+        assert.equal(fim.premioTrevos, undefined);
+        const coletas = rodada.eventos.filter(e => e.t === 'comer' || e.t === 'briga');
+        const ganho = coletas.at(-1)?.total || 0;
+        assert.equal(Math.round(ganho * 100), Math.round(rodada.ganho * 100));
+        total = Math.round((total + rodada.ganho) * 100) / 100;
+      }
+      assert.equal(Math.round(jogada.total), Math.round(total));
+      soma += jogada.total;
     }
-    assert.equal(Math.round(jogada.total), Math.round(total));
-    soma += jogada.total;
-  }
-  const rtp = soma / (N * custo);
-  assert.ok(rtp > 0.95 && rtp < 1.3, 'retorno do bônus ' + rtp.toFixed(3));
+    return soma / (n * custo);
+  };
+  const rtpBonus = rodar('bonus', 2000);
+  const rtpSuper = rodar('super', 1500);
+  assert.ok(rtpBonus > 0.85 && rtpBonus < 1.02, 'retorno do bônus ' + rtpBonus.toFixed(3));
+  assert.ok(rtpSuper > 0.88 && rtpSuper < 1.03, 'retorno do super ' + rtpSuper.toFixed(3));
+  assert.ok(rtpSuper > rtpBonus, `Super (${rtpSuper.toFixed(3)}) deve render mais que Bônus (${rtpBonus.toFixed(3)})`);
 });
 
 test('fama dos caça-níqueis: cada giro avisa o custo', () => {
@@ -211,7 +221,7 @@ test('dentro do bônus, cada trevo coletado dá +1 giro grátis', () => {
       extras += fim.giros;
     }
     if (extras > 0) {
-      assert.equal(j.bonus.length, Math.min(60, GIROS_BONUS + extras));
+      assert.equal(j.bonus.length, Math.min(60, GIROS_BONUS + extras + j.saideiras));
       viuExtra = true;
     }
   }
@@ -372,20 +382,33 @@ test('5.2.4: horário bugado — uma janela secreta por dia, de 10 a 15 min, que
   let secos = 0;
   for (let i = 0; i < 40; i++) { agora += INTERVALO; const r = pedir({ acao: 'girar', aposta: 10 }); if (r.premio === 0) secos++; assert.equal(r.jogada.falha, undefined); }
   assert.ok(secos > 10, 'fora da janela tem giro que não paga nada');
-  // dentro da janela: nenhum giro paga menos de 15 (1,5 × 10); a diferença vem em "falha"
+  // dentro da janela: as primeiras BUGADO.maxCreditos jogadas (peso 1 cada no girar) pagam >= 1,5×;
+  // depois de esgotar os créditos diários da conta, as jogadas seguintes voltam ao normal sem 'falha'.
   agora = janela.inicio + 60e3;
   let completados = 0;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < BUGADO.maxCreditos; i++) {
     agora += INTERVALO;
     const r = pedir({ acao: 'girar', aposta: 10 });
-    assert.ok(r.premio >= 10 * BUGADO.piso, `pagou ${r.premio}`);
+    assert.ok(r.premio >= 10 * BUGADO.piso, `pagou ${r.premio} na jogada bugada ${i + 1}`);
     if (r.jogada.falha) completados++;
   }
-  assert.ok(completados > 10);
-  // a janela fica guardada: um servidor novo no mesmo dia não sorteia outra
+  assert.ok(completados >= 4, 'pelo menos algumas jogadas bugadas precisam ser completadas');
+  let secosAposTeto = 0;
+  for (let i = 0; i < 25; i++) {
+    agora += INTERVALO;
+    const r = pedir({ acao: 'girar', aposta: 10 });
+    assert.equal(r.jogada.falha, undefined, 'após estourar maxCreditos não pode mais aplicar falha');
+    if (r.premio === 0) secosAposTeto++;
+  }
+  assert.ok(secosAposTeto > 5, 'após o teto de créditos voltam a ocorrer giros zerados');
+  // a janela (e os usos já consumidos) ficam guardados: servidor novo no mesmo dia não sorteia outra
   let podeSortear = false;
   const c2 = criarComilanca({ fichas, diretorio: dir, agora: () => agora, sortearInt: (a, b) => { assert.ok(podeSortear, 'não devia sortear'); return a + Math.floor(Math.random() * (b - a)); }, log: () => {} });
-  assert.deepEqual(c2.horarioBugado(agora), janela);
+  const janela2 = c2.horarioBugado(agora);
+  assert.equal(janela2.dia, janela.dia);
+  assert.equal(janela2.inicio, janela.inicio);
+  assert.equal(janela2.fim, janela.fim);
+  assert.equal(janela2.usos.Ana, BUGADO.maxCreditos);
   podeSortear = true;
   // no dia seguinte sorteia de novo, dentro do dia e com 10 a 15 min
   const amanha = c2.horarioBugado(meiaNoite + DIA + 60e3);
@@ -394,4 +417,198 @@ test('5.2.4: horário bugado — uma janela secreta por dia, de 10 a 15 min, que
   const dura = (amanha.fim - amanha.inicio) / 60e3;
   assert.ok(dura >= BUGADO.minMin && dura <= BUGADO.maxMin);
   fs.rmSync(dir, { recursive: true });
+});
+
+test('pathfinding prioriza medalha alcançável a 2+ passos antes de comer gemas laterais', () => {
+  const VIZ = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const motor = criarMotor({ aleatorio: semente(77), sorteio: [['gema', 0.90], ['nivel', 0.10]] });
+  let casos = 0;
+  for (let i = 0; i < 600 && casos < 25; i++) {
+    const { eventos } = motor.rodada(10);
+    const ini = eventos[0], primeiro = eventos.find(ev => ev.t === 'comer');
+    if (!primeiro) continue;
+    const { lado, grade, amigos } = ini;
+    const a = amigos[primeiro.amigo];
+    const ocup = (x, y) => amigos.some(b => b.x === x && b.y === y);
+    const dentro = (x, y) => x >= 0 && y >= 0 && x < lado && y < lado;
+    const come = s => s && (s.t !== 'gema' || s.cor === a.cor);
+    // BFS a partir de (sx, sy) devolvendo a menor distância até qualquer medalha alcançável.
+    const distMedalha = (sx, sy) => {
+      if (grade[sy][sx]?.t === 'nivel') return 0;
+      const visto = new Set([`${a.x},${a.y}`, `${sx},${sy}`]);
+      const fila = [[sx, sy, 0]];
+      while (fila.length) {
+        const [x, y, d] = fila.shift();
+        for (const [dx, dy] of VIZ) {
+          const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
+          if (!dentro(nx, ny) || visto.has(k) || ocup(nx, ny) || !come(grade[ny][nx])) continue;
+          if (grade[ny][nx].t === 'nivel') return d + 1;
+          visto.add(k); fila.push([nx, ny, d + 1]);
+        }
+      }
+      return Infinity;
+    };
+    const vizComiveis = VIZ.map(([dx, dy]) => [a.x + dx, a.y + dy])
+      .filter(([x, y]) => dentro(x, y) && !ocup(x, y) && come(grade[y][x]));
+    const dists = vizComiveis.map(([x, y]) => ({ x, y, d: distMedalha(x, y) + 1 }));
+    const minDist = Math.min(...dists.map(v => v.d));
+    const temRamoLateral = dists.some(v => v.d > minDist && grade[v.y][v.x]?.t === 'gema');
+    if (minDist >= 2 && Number.isFinite(minDist) && temRamoLateral) {
+      casos++;
+      const escolhido = dists.find(v => v.x === primeiro.para[0] && v.y === primeiro.para[1]);
+      assert.equal(escolhido.d, minDist, `escolheu passo com distância ${escolhido.d} em vez de ${minDist}`);
+    }
+  }
+  assert.ok(casos >= 15, `poucos cenários de pathfinding encontrados (${casos})`);
+});
+
+test('cogumelo escolhe o maior bloco adjacente em vez de 1 gema solta', () => {
+  const VIZ = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const motor = criarMotor({ aleatorio: semente(55), sorteio: [['gema', 0.84], ['cogumelo', 0.16]] });
+  let casos = 0;
+  for (let i = 0; i < 2000 && casos < 25; i++) {
+    const { eventos } = motor.rodada(10);
+    const ini = eventos[0];
+    // Analisa quando o primeiro movimento já come um cogumelo (grade exata conhecida).
+    if (eventos[1]?.t !== 'comer' || eventos[1].simbolo.t !== 'cogumelo' || eventos[2]?.t !== 'transformar') continue;
+    const { lado, grade, amigos } = ini;
+    const [cx, cy] = eventos[1].para;
+    const corAmigo = amigos[eventos[1].amigo].cor;
+    const posAmigos = amigos.map((a, idx) => (idx === eventos[1].amigo ? [cx, cy] : [a.x, a.y]));
+    const ocup = (x, y) => posAmigos.some(([ax, ay]) => ax === x && ay === y);
+    const dentro = (x, y) => x >= 0 && y >= 0 && x < lado && y < lado;
+    const viz = VIZ.map(([dx, dy]) => [cx + dx, cy + dy])
+      .filter(([x, y]) => dentro(x, y) && !ocup(x, y) && grade[y][x]?.t === 'gema' && grade[y][x].cor !== corAmigo);
+    const vistos = new Set(), grupos = [];
+    for (const [sx, sy] of viz) {
+      if (vistos.has(`${sx},${sy}`)) continue;
+      const cor = grade[sy][sx].cor, fila = [[sx, sy]], nos = [];
+      vistos.add(`${sx},${sy}`);
+      while (fila.length) {
+        const [x, y] = fila.shift(); nos.push([x, y]);
+        for (const [dx, dy] of VIZ) {
+          const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
+          if (dentro(nx, ny) && !vistos.has(k) && !ocup(nx, ny) && grade[ny][nx]?.t === 'gema' && grade[ny][nx].cor === cor) {
+            vistos.add(k); fila.push([nx, ny]);
+          }
+        }
+      }
+      // Só compara com gema solta sem especial encostado (bônus de especial pode legitimamente vencer um bloco puro).
+      const tocaEsp = nos.some(([x, y]) => VIZ.some(([dx, dy]) => {
+        const nx = x + dx, ny = y + dy;
+        return dentro(nx, ny) && !ocup(nx, ny) && grade[ny][nx] && grade[ny][nx].t !== 'gema';
+      }));
+      grupos.push({ tam: nos.length, tocaEsp });
+    }
+    if (grupos.some(g => g.tam === 1 && !g.tocaEsp) && grupos.some(g => g.tam >= 3)) {
+      casos++;
+      assert.ok(eventos[2].casas.length > 1, `cogumelo escolheu 1 gema solta sem especial tendo bloco >= 3`);
+    }
+  }
+  assert.ok(casos >= 10, `poucos cenários de cogumelo encontrados (${casos})`);
+});
+
+test('4º+ trevo na rodada base dá +1 baú (ou +1 nível em todas as cores se baús cheios)', () => {
+  const motor = criarMotor({ aleatorio: semente(19), sorteio: [['gema', 0.72], ['trevo', 0.28]] });
+  let viuBauTrevo = 0, viuPrismaTrevo = 0;
+  for (let i = 0; i < 400 && (viuBauTrevo < 5 || viuPrismaTrevo < 2); i++) {
+    const r = motor.rodada(10);
+    let trevos = 0, baus = r.eventos[0].baus;
+    const niveis = { ...r.eventos[0].niveis };
+    for (let k = 0; k < r.eventos.length; k++) {
+      const ev = r.eventos[k];
+      if (ev.t === 'abrir') baus = 0;
+      if (ev.t === 'nivel') niveis[ev.cor] = ev.nivel;
+      if (ev.t === 'prisma') Object.assign(niveis, ev.niveis);
+      if (ev.t === 'comer' && ev.simbolo.t === 'trevo') {
+        trevos++;
+        if (trevos > TREVOS_BONUS && (baus < MAX_BAUS || CORES.some(c => niveis[c] < MAX_NIVEL))) {
+          const prox = r.eventos[k + 1];
+          assert.ok(prox && (prox.t === 'bau' || prox.t === 'prisma'), '4º+ trevo deve dar baú ou prisma');
+          assert.equal(prox.motivo, 'trevo', 'evento do 4º+ trevo deve carregar motivo: trevo');
+          if (prox.t === 'bau') { viuBauTrevo++; baus = prox.baus; }
+          if (prox.t === 'prisma') { viuPrismaTrevo++; Object.assign(niveis, prox.niveis); }
+        }
+      } else if (ev.t === 'bau') {
+        baus = ev.baus;
+      }
+    }
+  }
+  assert.ok(viuBauTrevo >= 5, 'nenhum 4º+ trevo gerou baú');
+  assert.ok(viuPrismaTrevo >= 2, 'nenhum 4º+ trevo com baús cheios gerou prisma');
+});
+
+test('proteção contra sequência seca (pity): nunca excede PITY_SECOS + 1 giros zerados seguidos', () => {
+  const { conectar, fichas, passar } = montar();
+  const ana = conectar('Ana');
+  fichas.pegar('Ana', 'Ana'); fichas.mover('Ana', 50000);
+  let secos = 0, maxSecos = 0;
+  for (let i = 0; i < 200; i++) {
+    const r = ana({ acao: 'girar', aposta: 10 });
+    assert.ok(!r.erro, r.erro);
+    if (r.premio === 0) { secos++; maxSecos = Math.max(maxSecos, secos); }
+    else secos = 0;
+    passar(INTERVALO);
+  }
+  assert.ok(maxSecos <= PITY_SECOS + 1, `sequência seca chegou a ${maxSecos} (limite ${PITY_SECOS + 1})`);
+});
+
+test('Grade máxima começa abrindo 1 baú e Saideira marca rodada com saideira: true', () => {
+  const motor = criarMotor({ aleatorio: semente(88) });
+  const g = motor.jogar(10, 'grade');
+  assert.equal(g.base.eventos[0].baus, 1, 'grade deve iniciar com 1 baú pronto');
+  assert.equal(g.base.eventos[1].t, 'abrir', 'grade deve abrir o baú imediatamente');
+  assert.equal(g.base.eventos[1].baus, 1);
+  let viuSaideira = false;
+  for (let i = 0; i < 40 && !viuSaideira; i++) {
+    const j = motor.jogar(10, 'bonus');
+    if (j.saideiras > 0) {
+      const marcadas = j.bonus.filter(r => r.saideira === true);
+      assert.equal(marcadas.length, j.saideiras, 'cada giro de saideira deve ter saideira: true');
+      viuSaideira = true;
+    }
+  }
+  assert.ok(viuSaideira, 'nenhuma saideira disparou na amostra');
+});
+
+test('pipoca multi-casa: amigo atravessa 2+ casas de pipoca seguidas de 1 em 1 passo', () => {
+  const motor = criarMotor({ aleatorio: semente(33) });
+  let multiCasas = 0;
+  for (let i = 0; i < 400 && multiCasas < 10; i++) {
+    const j = motor.jogar(10, 'pipoca');
+    conferir(j, 10);
+    const evs = j.base.eventos;
+    for (let k = 1; k < evs.length; k++) {
+      if (evs[k].t === 'atravessar' && evs[k - 1].t === 'atravessar' && evs[k].amigo === evs[k - 1].amigo) {
+        assert.deepEqual(evs[k].de, evs[k - 1].para, 'travessia multi-casa deve ser contínua');
+        multiCasas++;
+      }
+    }
+  }
+  assert.ok(multiCasas >= 10, `poucas travessias multi-casa encontradas (${multiCasas})`);
+});
+
+test('4.7: avalanche nunca deixa pipoca caindo com gravidade e medalha no nível máximo conta no medidor', () => {
+  const motor = criarMotor({ aleatorio: semente(44) });
+  for (let i = 0; i < 300; i++) {
+    const j = motor.jogar(10, 'pipoca');
+    for (const r of [j.base, ...j.bonus]) {
+      for (const ev of r.eventos) {
+        if (ev.t === 'avalanche') {
+          for (const linha of ev.grade) {
+            for (const cel of linha) assert.notEqual(cel?.t, 'ponte', 'pipoca não deve sobreviver à avalanche');
+          }
+        }
+      }
+    }
+  }
+  const motorNivel = criarMotor({ aleatorio: semente(71), sorteio: [['nivel', 0.5], ['gema', 0.5]] });
+  const r = motorNivel.rodada(10, {
+    bonus: true, super: false, lado: 6,
+    niveis: { vermelho: MAX_NIVEL, azul: MAX_NIVEL, verde: MAX_NIVEL, roxo: MAX_NIVEL },
+    medidor: 0, baus: 0, acumulado: 0,
+  });
+  const primeiroNivel = r.eventos.find(ev => ev.t === 'comer' && ev.simbolo.t === 'nivel');
+  assert.ok(primeiroNivel, 'precisa comer medalha no nível máximo');
+  assert.ok(primeiroNivel.medidor > 0 || primeiroNivel.baus > 0, 'medalha no nível máximo deve contar no medidor');
 });

@@ -9,6 +9,7 @@ import { criarMotor, precoCompra, COMPRAS } from '../../public/comilanca-motor.j
 
 export const APOSTAS = [5, 10, 25, 50, 100];
 export const INTERVALO = 250; // ms entre giros da mesma conta (o giro mais curto, no turbo, anima ~0,4 s)
+export const PITY_SECOS = 5;  // após 5 giros normais secos seguidos, o próximo evita giro morto
 // Presente: um Super bônus de graça por conta (aposta 5, vale 2.500), uma vez só. Pra dar
 // outro no futuro, troque o nome: quem usou o antigo ganha o novo.
 export const PRESENTE = { nome: '5.2.1', modo: 'super', aposta: 5 };
@@ -19,13 +20,23 @@ const aleatorioSeguro = () => randomInt(2 ** 47) / 2 ** 47;
 // abre uma janela secreta de 10 a 15 min em que toda jogada paga pelo menos 1,5× o que custou.
 // A jogada sai normal (pode ir até o teto); se pagou menos, o app completa no fim com cara de
 // bug. Ninguém é avisado; o horário fica só no comilanca.json e no log do servidor.
-export const BUGADO = { piso: 1.5, minMin: 10, maxMin: 15 };
+// Cada conta tem até 12 "créditos" de jogada bugada por dia. Compras caras consomem mais
+// créditos (Grade=2, Bônus=3, Super=6) para que quem joga pequeno aproveite 12 jogadas e
+// quem compra Super faça no máximo 2 jogadas bugadas (~+59k na aposta 100) sem quebrar a temporada.
+export const BUGADO = {
+  piso: 1.5,
+  minMin: 10,
+  maxMin: 15,
+  maxCreditos: 12,
+  pesoModo: { girar: 1, caca: 1, pipoca: 1, grade: 2, bonus: 3, super: 6 },
+};
 const MIN = 60e3, DIA = 24 * 60 * MIN, BRASILIA = -3 * 60 * MIN;
 const diaDe = t => Math.floor((t + BRASILIA) / DIA);
 
 export function criarComilanca({ fichas = new FichasStore(), diretorio = '', aoMudarFichas = () => {}, aleatorio = aleatorioSeguro, agora = Date.now, aoApostar = () => {}, aoAcertar = () => {}, sortearInt = randomInt, log = console.log } = {}) {
   const motor = criarMotor({ aleatorio });
   const ultimoGiro = new Map(); // chave -> quando girou
+  const secosSeguidos = new Map(); // chave -> giros normais seguidos com prêmio 0
   // Quem já abriu o presente (comilanca.json no diretório de dados).
   const arquivo = diretorio ? path.join(diretorio, 'comilanca.json') : null;
   let usaram = new Set();
@@ -50,7 +61,7 @@ export function criarComilanca({ fichas = new FichasStore(), diretorio = '', aoM
       const dura = sortearInt(BUGADO.minMin, BUGADO.maxMin + 1) * MIN;
       const comeco = dia * DIA - BRASILIA; // 00h de Brasília desse dia
       const inicio = comeco + sortearInt(0, (DIA - dura) / MIN + 1) * MIN;
-      bugado = { dia, inicio, fim: inicio + dura };
+      bugado = { dia, inicio, fim: inicio + dura, usos: {} };
       gravar();
       const hora = ms => new Date(ms).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
       log(`🐛 Paraguaios: horário bugado de hoje ${hora(bugado.inicio)}–${hora(bugado.fim)} (Brasília)`);
@@ -80,7 +91,7 @@ export function criarComilanca({ fichas = new FichasStore(), diretorio = '', aoM
         aoMudarFichas();
         return cb({
           carteira: carteira(), premio, presente: false,
-          jogada: { base: { eventos: jogada.base.eventos }, bonus: jogada.bonus.map(r => ({ eventos: r.eventos })), fator: jogada.fator, modo: PRESENTE.modo },
+          jogada: { base: { eventos: jogada.base.eventos }, bonus: jogada.bonus.map(r => ({ eventos: r.eventos, ...(r.saideira ? { saideira: true } : {}) })), fator: jogada.fator, modo: PRESENTE.modo },
         });
       }
       // Compras: 'comprar' com o modo (caça, pipoca, grade, bônus, super). 'comprar-bonus'
@@ -94,12 +105,26 @@ export function criarComilanca({ fichas = new FichasStore(), diretorio = '', aoM
       if (t - (ultimoGiro.get(chave) || 0) < INTERVALO) return cb({ erro: 'Calma, a turma ainda está comendo.' });
       if (fichas.pegar(chave, user.name).saldo < custo) return cb({ erro: 'Você não tem coins pra essa aposta.', carteira: carteira() });
       ultimoGiro.set(chave, t);
-      const jogada = motor.jogar(aposta, modo);
+      const semMorto = modo === 'girar' && (secosSeguidos.get(chave) || 0) >= PITY_SECOS;
+      const jogada = motor.jogar(aposta, modo, { semMorto });
       // Coins são inteiros: o total da jogada arredonda (as pedras mostram o valor quebrado).
       let premio = Math.round(jogada.total);
-      // Horário bugado: completa até o piso; o app mostra a diferença como um bug no contador.
+      if (modo === 'girar') {
+        secosSeguidos.set(chave, premio === 0 ? (secosSeguidos.get(chave) || 0) + 1 : 0);
+      }
+      // Horário bugado: completa até o piso respeitando o teto diário de créditos por conta.
+      const peso = BUGADO.pesoModo[modo] ?? 1;
+      const naJanela = emHorarioBugado(t);
+      const usadosHoje = bugado?.usos?.[chave] || 0;
+      const podeBugar = naJanela && (usadosHoje + peso <= BUGADO.maxCreditos);
       const piso = Math.ceil(custo * BUGADO.piso);
-      const falha = emHorarioBugado(t) && premio < piso ? piso - premio : 0;
+      let falha = 0;
+      if (podeBugar) {
+        bugado.usos ??= {};
+        bugado.usos[chave] = usadosHoje + peso;
+        gravar();
+        if (premio < piso) falha = piso - premio;
+      }
       premio += falha;
       fichas.mover(chave, premio - custo);
       aoApostar(chave, 'caca', custo); // fama dos caça-níqueis no Seu cassino
@@ -107,7 +132,7 @@ export function criarComilanca({ fichas = new FichasStore(), diretorio = '', aoM
       aoMudarFichas();
       cb({
         carteira: carteira(), premio,
-        jogada: { base: { eventos: jogada.base.eventos }, bonus: jogada.bonus.map(r => ({ eventos: r.eventos })), fator: jogada.fator, modo, ...(falha ? { falha } : {}) },
+        jogada: { base: { eventos: jogada.base.eventos }, bonus: jogada.bonus.map(r => ({ eventos: r.eventos, ...(r.saideira ? { saideira: true } : {}) })), fator: jogada.fator, modo, ...(falha ? { falha } : {}) },
       });
     });
   }
