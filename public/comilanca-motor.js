@@ -243,10 +243,24 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
       return true;
     }
     // Cogumelo: o grupo de pedras encostado no amigo vira da cor dele (algumas viram especial).
+    // Sem pedra de outra cor encostada, nasce pedra da cor dele nas casas vazias em volta (a de
+    // onde ele veio sempre está vazia); sem casa vazia, vira o grupo mais perto dele, e não um
+    // qualquer lá na ponta do mapa.
     function transformar(a, i) {
       const inicio = VIZINHOS.map(([dx, dy]) => [a.x + dx, a.y + dy]).filter(([x, y]) => dentro(x, y) && !ocupada(x, y) && grade[y][x]?.t === 'gema' && grade[y][x].cor !== a.cor);
       let semente = inicio[sorte(inicio.length)];
-      if (!semente) { const l = pedras().filter(([x, y]) => grade[y][x].cor !== a.cor); semente = l[sorte(l.length)]; }
+      if (!semente) {
+        const livres = VIZINHOS.map(([dx, dy]) => [a.x + dx, a.y + dy]).filter(([x, y]) => dentro(x, y) && !ocupada(x, y) && !grade[y][x]);
+        if (livres.length) {
+          const casas = livres.map(([x, y]) => { grade[y][x] = aleatorio() < CHANCE_VIRAR_ESPECIAL ? deBau() : { t: 'gema', cor: a.cor }; return [x, y, { ...grade[y][x] }]; });
+          eventos.push({ t: 'transformar', amigo: i, casas });
+          return;
+        }
+        const l = pedras().filter(([x, y]) => grade[y][x].cor !== a.cor);
+        const perto = Math.min(...l.map(([x, y]) => Math.abs(x - a.x) + Math.abs(y - a.y)));
+        const maisPerto = l.filter(([x, y]) => Math.abs(x - a.x) + Math.abs(y - a.y) === perto);
+        semente = maisPerto[sorte(maisPerto.length)];
+      }
       if (!semente) return;
       const cor = grade[semente[1]][semente[0]].cor, grupo = [], visto = new Set([semente.join()]), fila = [semente];
       while (fila.length) {
@@ -298,9 +312,13 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
             if (s.t === 'gema' || s.t === 'curinga') { v = pagar(valor(a.cor, niveis[a.cor])); encheu = contar(); }
             if (s.t === 'moeda') v = pagar(s.multiplicador === 'max' ? limite : aposta * s.multiplicador);
             if (s.t === 'trevo') trevos++;
+            // Medalha/prisma com tudo já no nível máximo: paga como uma pedra (senão não dava nada).
+            const subida = s.t === 'nivel' || s.t === 'prisma' ? (s.t === 'prisma' || superBonus ? CORES : [a.cor]) : null;
+            const noTopo = subida && subida.every(c => niveis[c] >= MAX_NIVEL);
+            if (noTopo) v = pagar(valor(a.cor, MAX_NIVEL));
             eventos.push({ t: 'comer', amigo: i, de, para: [x, y], simbolo: s, valor: v, total: ganho, medidor, baus });
             if (encheu) eventos.push({ t: 'bau', baus });
-            if (s.t === 'nivel' || s.t === 'prisma') {
+            if (subida && !noTopo) {
               const todas = s.t === 'prisma' || superBonus;
               subir(todas ? CORES : [a.cor], s.passos);
               eventos.push(todas ? { t: 'prisma', passos: s.passos, niveis: { ...niveis } } : { t: 'nivel', amigo: i, cor: a.cor, nivel: niveis[a.cor], passos: s.passos });
