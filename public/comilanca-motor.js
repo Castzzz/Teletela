@@ -365,8 +365,9 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
     }
     const posicoes = () => amigos.map(a => [a.x, a.y]);
     // Espantalho: a turma sai da grade e cai em lugares novos; os buracos se enchem.
+    // Cada espantalho pego espanta uma vez (antes o primeiro zerava os outros).
     function espantarTurma() {
-      espantar = 0;
+      espantar--;
       soltarAmigos();
       eventos.push({ t: 'espantar', amigos: posicoes() });
       avalanche();

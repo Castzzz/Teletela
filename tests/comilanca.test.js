@@ -316,3 +316,19 @@ test('presente: um Super bônus grátis por conta, uma vez só, mesmo reiniciand
   assert.equal(conectar('Ana')({ acao: 'presente' }).erro, 'Você já abriu o seu presente.');
   assert.equal(conectar('Bia')({ acao: 'ver' }).presente, true);
 });
+
+test('cada espantalho pego espanta a turma uma vez (dois na rodada = duas vezes)', () => {
+  const motor = criarMotor({ aleatorio: semente(31) });
+  let comDois = 0;
+  for (let i = 0; i < 3000; i++) {
+    const { eventos, ganho } = motor.rodada(1, null, 'grade');
+    if (ganho >= TETO - 1e-9) continue; // no teto a rodada para antes de usar tudo
+    const pegos = eventos.reduce((n, ev) => n
+      + (ev.t === 'comer' && ev.simbolo.t === 'espantalho' ? 1 : 0)
+      + (ev.t === 'briga' ? ev.coletados.filter(c => c.simbolo.t === 'espantalho').length : 0), 0);
+    const espantou = eventos.filter(ev => ev.t === 'espantar').length;
+    assert.equal(espantou, pegos);
+    if (pegos >= 2) comDois++;
+  }
+  assert.ok(comDois > 0, 'a simulação precisa ter rodada com 2+ espantalhos');
+});

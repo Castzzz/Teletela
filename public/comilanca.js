@@ -1206,15 +1206,20 @@ export function configurarComilanca({ socket, appState, showToast }) {
     const ap = aposta();
     const custoJogada = compra ? precoCompra(modo, ap) : ap;
     jogada = { aposta: ap, custo: custoJogada, compra };
-    // A aposta já saiu: mostra o saldo sem o prêmio enquanto a turma come.
-    novaCarteira({ ...r.carteira, saldo: r.carteira.saldo - r.premio });
+    // A aposta já saiu, mas o prêmio só aparece quando a turma terminar de comer. O servidor
+    // já avisou as mesas do saldo novo, então o contador de coins (21) desconta o prêmio
+    // segurado até o fim da animação, venha o saldo daqui ou das mesas.
+    window.teletelaPremioSegurado = r.premio;
+    novaCarteira(r.carteira);
     definirGanho(0, true);
     // O valor por pedra da turma acompanha a escala da compra.
     fator = r.jogada.fator || 1;
     desenharTurma();
     let total = await tocarRodada(r.jogada.base, 0);
     const giros = $('.comilanca-giros');
-    let totalGirosVisivel = r.jogada.base.giros || r.jogada.bonus.length;
+    // Começa nos giros que a entrada deu (o 'fim' do giro pago); os trevos do bônus somam
+    // na hora em que são pegos. O total final (bonus.length) seria spoiler.
+    let totalGirosVisivel = r.jogada.base.eventos.at(-1)?.giros || Math.min(5, r.jogada.bonus.length);
     for (const [i, rodada] of r.jogada.bonus.entries()) {
       giros.hidden = false;
       giros.textContent = `Giro grátis ${i + 1} de ${totalGirosVisivel}`;
@@ -1239,7 +1244,8 @@ export function configurarComilanca({ socket, appState, showToast }) {
       tocar('fichas', 0, .4);
       pulsarGanho();
     }
-    novaCarteira(r.carteira);
+    window.teletelaPremioSegurado = 0;
+    novaCarteira(r.carteira); // agora com o prêmio no contador
     historico.unshift({ premio: r.premio, custo });
     $('.comilanca-historico').innerHTML = historico.slice(0, 14)
       .map(({ premio: v, custo }) => `<span class="${v >= custo ? 'bom' : ''}">${v ? '+' + inteiro(v) : '0'}</span>`).join('');

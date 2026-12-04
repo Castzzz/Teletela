@@ -134,9 +134,16 @@ app.whenReady().then(async () => {
   await print(a, '2e-compras');
   await click(a, '[data-modo="bonus"]');
   await until(a, 'document.querySelector("[data-modo=bonus] b").textContent === "Confirmar"');
+  const antesBonus = await saldo(a);
   await click(a, '[data-modo="bonus"]');
   await until(a, 'document.querySelector(".comilanca-compras-menu").hidden && document.querySelectorAll(".comilanca-grade .trevo").length === 3 && document.querySelector(".comilanca-giros").hidden');
+  // Sem spoiler: o contador só desconta a compra (o prêmio entra no fim) e os giros
+  // começam nos 5 da entrada, não no total que a rodada vai ter.
+  const durante = await saldo(a);
+  if (durante !== antesBonus - 1000) throw Error(`Saldo no meio do bônus: ${durante}, esperado ${antesBonus - 1000}`);
   await until(a, '!document.querySelector(".comilanca-giros").hidden', 6000);
+  const giros = await js(a, 'document.querySelector(".comilanca-giros").textContent');
+  if (giros !== 'Giro grátis 1 de 5') throw Error('Contador de giros no começo: ' + giros);
   await print(a, 'bonus');
   // Caminho brilhante: enquanto um pássaro come, o que ele ainda vai comer acende.
   await until(a, 'document.querySelectorAll(".comilanca-peca.no-caminho").length >= 2', 600);

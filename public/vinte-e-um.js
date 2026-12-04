@@ -626,7 +626,9 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
   });
   function mostrarCarteira() {
     const eu = mesa?.pessoas.find(p => p.id === socket.id);
-    const saldo = eu?.saldo ?? carteira?.saldo;
+    // Paraguaios animando: o servidor já somou o prêmio, mas ele só aparece no fim.
+    const real = eu?.saldo ?? carteira?.saldo;
+    const saldo = real == null ? null : real - (window.teletelaPremioSegurado || 0);
     carteiraEl.hidden = saldo == null;
     if (saldo == null) return;
     carteiraEl.lastElementChild.textContent = numero(saldo);
