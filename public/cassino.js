@@ -31,6 +31,9 @@ const img = src => `background-image:url(${src})`;
 // Ícone de qualquer coisa da fazenda: planta (colheita), feno (ração) ou comida (despensa).
 const iconeItem = (k, esc = 1.5) => R.ehCultura(k) ? iconePlanta(k, esc)
   : `${img(k === 'racao' ? 'cassino-local/fazenda/feno-pequeno.png' : `cassino/${R.ITENS[k].icone}.png`)};background-size:contain;background-repeat:no-repeat;background-position:center`;
+// "?" que abre a explicação do bar (o amigo achava que a Cozinha caprichada triplicava o bar inteiro)
+const BOTAO_AJUDA_BAR = (cls = '') => `<button type="button" class="cassino-ajuda-btn${cls ? ' ' + cls : ''}" data-ajuda-bar aria-label="Como o bar funciona" title="Como o bar funciona">?</button>`;
+const LINK_AJUDA_BAR = '<button type="button" class="cassino-link-ajuda" data-ajuda-bar>Como o bar funciona?</button>';
 const ICONE_FECHAR = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const ICONE_RELOGIO = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const ICONE_GIRAR = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
@@ -296,6 +299,64 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     if (retornarFoco) $('.cassino-abrir-loja')?.focus();
   }
 
+  // ---------- "?" do bar ----------
+  // O bar rende de 3 jeitos e a Cozinha caprichada só mexe num deles; a janela mostra cada
+  // parte com os números do cassino aberto (o seu ou o do amigo que você visita).
+  let ajudaAberta = false, ajudaVoltar = null;
+  const dec = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
+  function htmlAjudaBar(x, t) {
+    const porProd = Math.round((x.funcionarios.neves ? R.BONUS_BARMAN : R.BONUS_BAR) * 100);
+    const barman = x.funcionarios.neves ? ' (com o Barman)' : ` (${Math.round(R.BONUS_BARMAN * 100)}% com o Barman)`;
+    const secao = (n, titulo, texto, agoraTxt) => `<section class="ajuda-bar-parte"><span class="ajuda-bar-n">${n}</span><div><h4>${titulo}</h4><p>${texto}</p>${agoraTxt ? `<p class="ajuda-bar-agora">${agoraTxt}</p>` : ''}</div></section>`;
+    const capricho = `<div class="ajuda-bar-destaque"><h4>E a Cozinha caprichada?</h4><p>Ela aumenta <b>só o preço dos pratos da cozinha</b>: de ${dec(R.COZINHA_PRECO)}× pra ${dec(R.COZINHA_CAPRICHADA)}× o valor do item. <b>Não</b> muda o bônus das máquinas nem as vendas da colheita. Sem ovo, leite, pão, croissant, iogurte ou queijo na despensa, ela não rende nada.</p>`;
+    if (!x.niveis.bar) {
+      return secao(1, 'Bônus nas máquinas', `Cada produto diferente guardado no celeiro aumenta em <b>+${porProd}%</b> tudo o que as máquinas rendem${barman}.`)
+        + secao(2, 'Vendas da colheita', 'Os clientes compram o que está no celeiro, toda hora, pelo preço do bar. Isso vai gastando o estoque.')
+        + secao(3, 'Cozinha', `Ovo, leite, pão e o resto da despensa viram pratos vendidos a ${dec(R.COZINHA_PRECO)}× o valor do item.`)
+        + capricho + '</div><p class="ajuda-bar-total">Este bar ainda está fechado. Abra na Loja do cassino, aba Prédio.</p>';
+    }
+    const ins = R.emInauguracao(x, t) ? R.INAUGURACAO_FATOR : 1, mult = R.multiplicadorGeral(x);
+    const prods = R.produtosNoBar(x), pratos = R.pratosNoBar(x);
+    // sem a inauguração, pra bater com a etiqueta do bar no salão (o dobro aparece só no total)
+    const ganhoBonus = R.taxaBase(x) * R.bonusBar(x) * mult;
+    const vendas = R.rendaBar(x), cozinha = R.rendaCozinha(x);
+    const caprichada = x.niveis.bar >= 2;
+    const nomesProd = prods.map(c => R.CULTURAS[c].produto.toLowerCase());
+    const tipos = prods.length + (pratos.length ? 1 : 0);
+    let h = secao(1, 'Bônus nas máquinas',
+      `Cada produto diferente no bar aumenta em <b>+${porProd}%</b> tudo o que as máquinas rendem${barman}. A cozinha conta como 1 produto, não importa quantos pratos tenha.`,
+      tipos ? `Agora: ${tipos} produto(s) → <b>+${Math.round(R.bonusBar(x) * 100)}%</b> nas máquinas = <b>+${fmt(ganhoBonus)} coins/h</b>.` : 'Agora: celeiro vazio, sem bônus.');
+    h += secao(2, 'Vendas da colheita',
+      `Os clientes pedem <b>${dec(R.consumoBar(x))} porções por hora de cada produto</b> do celeiro (4 fixas + 1 por canteiro + mais quanto mais máquinas) e pagam o preço do bar. Isso gasta o celeiro: produto que acaba sai do bar e o bônus dele some.`,
+      prods.length ? `Agora: ${nomesProd.join(', ')} → <b>+${fmt(vendas)} coins/h</b>.` : 'Agora: nada no celeiro, nada pra vender.');
+    h += secao(3, 'Cozinha (pratos da despensa)',
+      `Com mais de ${R.COZINHA_RESERVA} de ovo, leite, pão, croissant, iogurte ou queijo na despensa, o bar vende <b>${dec(R.porHoraCozinha(x))} pratos por hora de cada</b>, a ${dec(R.precoCozinha(x))}× o valor do item. Sempre sobram ${R.COZINHA_RESERVA} de cada pro balcão e pras receitas.`,
+      pratos.length ? `Agora: ${pratos.map(k => R.COZINHA[k].nome.toLowerCase()).join(', ')} → <b>+${fmt(cozinha)} coins/h</b>.` : 'Agora: nenhum prato na despensa.');
+    let suaCozinha;
+    if (caprichada) suaCozinha = `Este bar já tem: pratos a ${dec(R.COZINHA_CAPRICHADA)}×.`;
+    else if (pratos.length) suaCozinha = `Neste bar a cozinha rende ${fmt(cozinha)} coins/h; com a caprichada renderia <b>${fmt(cozinha * R.COZINHA_CAPRICHADA / R.COZINHA_PRECO)} coins/h</b>. O resto do bar continua igual.`;
+    else suaCozinha = 'Hoje este bar não tem pratos na despensa, então a caprichada não mudaria nada agora.';
+    h += capricho + `<p class="ajuda-bar-agora">${suaCozinha}</p></div>`;
+    const doBar = ganhoBonus + vendas + cozinha;
+    h += `<p class="ajuda-bar-total">Bar inteiro agora: <b>+${fmt(doBar)} coins/h</b> de ${fmt(R.taxaHora(x, t) / ins)} coins/h do cassino todo.${ins > 1 ? ` Na inauguração tudo vale em dobro: +${fmt(doBar * ins)} de ${fmt(R.taxaHora(x, t))} coins/h.` : ''}</p>`;
+    return h;
+  }
+  function abrirAjudaBar(origem) {
+    ajudaAberta = true;
+    ajudaVoltar = origem || null;
+    const modal = $('.cassino-ajuda-modal');
+    por($('.cassino-ajuda-corpo'), htmlAjudaBar(vendo(), agora()));
+    modal.hidden = false;
+    modal.querySelector('[data-fechar-ajuda]').focus();
+  }
+  function fecharAjudaBar() {
+    if (!ajudaAberta) return;
+    ajudaAberta = false;
+    $('.cassino-ajuda-modal').hidden = true;
+    if (ajudaVoltar?.isConnected) ajudaVoltar.focus();
+    ajudaVoltar = null;
+  }
+
   function cartaoLoja({ arte, temaVitrine = 'vitrine-cassino', selo = '', nome, texto, extra = '', preco, tipo, id, feito, semLugar = false, dica = '', rotulo, venda, btnHtml = null, amostra = false }) {
     const pode = preco != null && saldo != null && saldo >= preco;
     let botao = btnHtml;
@@ -317,13 +378,13 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       + `<div class="loja-rodape">${dicaHtml}<div class="loja-acoes">${botao}${vender}</div></div>`
       + `</li>`;
   }
-  function melhoria(id, arte, texto, rotulo, temaVitrine = 'vitrine-cassino') {
+  function melhoria(id, arte, texto, rotulo, temaVitrine = 'vitrine-cassino', extra = '') {
     const m = R.MELHORIAS[id], n = e.niveis[id], preco = R.custoMelhoria(e, id);
     const varios = m.valores.length > 2 && id !== 'bar'; // o bar tem nível 2, mas ele aparece como outro cartão
     const t = preco == null ? texto(m.valores[n]) : rotulo ? texto(m.valores[n + 1]) : `${texto(m.valores[n])} → ${m.valores[n + 1]}`;
     return cartaoLoja({
       arte, temaVitrine, selo: varios ? `Nível ${n + 1}/${m.valores.length}` : (preco == null ? 'Aberto' : ''),
-      nome: m.nome, texto: t, preco, tipo: 'melhoria', id,
+      nome: m.nome, texto: t, extra, preco, tipo: 'melhoria', id,
       feito: preco == null ? (varios ? 'Máximo' : 'Feito') : null, rotulo,
     });
   }
@@ -405,11 +466,12 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       } else if (abaAtiva === 'predio') {
         h += melhoria('salao', arteImg('cassino-local/mesinha.png', 54, 75), v => `${v} lugares`);
         h += melhoria('cofre', arteImg('cassino-local/saco.png', 36, 90), v => `Guarda ${v} h de produção`);
-        if (!e.niveis.bar) h += melhoria('bar', arteImg('cassino-local/balcao.png', 144, 44), () => `Vende o que a fazenda colhe e dá +${Math.round((e.funcionarios.neves ? R.BONUS_BARMAN : R.BONUS_BAR) * 100)}% por produto`, 'Abrir');
+        if (!e.niveis.bar) h += melhoria('bar', arteImg('cassino-local/balcao.png', 144, 44), () => `Vende o que a fazenda colhe e dá +${Math.round((e.funcionarios.neves ? R.BONUS_BARMAN : R.BONUS_BAR) * 100)}% por produto`, 'Abrir', 'vitrine-cassino', LINK_AJUDA_BAR);
         // nível 2: a cozinha caprichada (pratos a 3× em vez de 1,2×)
         else h += cartaoLoja({
           arte: arteImg('cassino-local/balcao.png', 144, 44), temaVitrine: 'vitrine-cassino', selo: e.niveis.bar >= 2 ? 'Feito' : '',
-          nome: 'Cozinha caprichada', texto: `Os pratos da cozinha saem a ${String(R.COZINHA_CAPRICHADA).replace('.', ',')}× o valor do item (hoje ${String(R.precoCozinha(e)).replace('.', ',')}×)`,
+          nome: 'Cozinha caprichada', texto: `Só os pratos da cozinha (ovo, leite, pão…) saem a ${String(R.COZINHA_CAPRICHADA).replace('.', ',')}× o valor do item (hoje ${String(R.precoCozinha(e)).replace('.', ',')}×). As vendas da colheita e o bônus não mudam.`,
+          extra: LINK_AJUDA_BAR,
           preco: R.custoMelhoria(e, 'bar'), tipo: 'melhoria', id: 'bar', feito: e.niveis.bar >= 2 ? 'Feito' : null, rotulo: 'Melhorar',
         });
       } else if (abaAtiva === 'equipe') {
@@ -621,7 +683,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     if (info) por(info, '<span class="cassino-produtos">' + Object.entries(R.CULTURAS).filter(([c]) => x.culturas[c]).map(([c, cu]) =>
       `<img src="cassino/${cu.icone}.png" class="${(x.estoque[c] || 0) >= 0.01 ? '' : 'vazio'}" title="${cu.produto}: ${fmt(x.estoque[c] || 0)} porções" alt="${cu.produto}">`).join('')
       + R.pratosNoBar(x).map(k => `<img src="cassino/${R.ITENS[k].icone}.png" title="${R.COZINHA[k].nome} (cozinha): ${fmt(Math.floor(x.despensa[k]))} na despensa" alt="${R.COZINHA[k].nome}">`).join('')
-      + `</span><span class="cassino-aviso">+${Math.round(R.bonusBar(x) * 100)}% · ${fmt(R.rendaBar(x) + R.rendaCozinha(x))}/h</span>`);
+      + `</span><span class="cassino-aviso">+${Math.round(R.bonusBar(x) * 100)}% · ${fmt(R.rendaBar(x) + R.rendaCozinha(x))}/h</span>` + BOTAO_AJUDA_BAR());
     atualizarGente(x);
     desenharGorjetas(x);
   }
@@ -1184,7 +1246,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       : `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Sem bar, venda nas encomendas ou na feira.`;
     let h = `<div class="cassino-cartao-topo"><h3>Celeiro</h3><span>${porcoesNoCeleiro(x)} de ${fmt(cap)} porções</span></div>`
       + `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div>`
-      + `<p>${resumo}</p><ul>`;
+      + `<p>${resumo}${x.niveis.bar ? ' ' + BOTAO_AJUDA_BAR('pequeno') : ''}</p><ul>`;
     for (const [c, cu] of Object.entries(R.CULTURAS)) {
       if (!x.culturas[c]) continue;
       const q = x.estoque[c] || 0, valor = Math.floor(Math.floor(q) * R.precoVenda(c) + (x.troco || 0) + 1e-6);
@@ -1973,6 +2035,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
 
   // ---------- Cliques ----------
   raiz.addEventListener('click', async ev => {
+    if (ev.target === $('.cassino-ajuda-modal')) return fecharAjudaBar();
     if (ev.target === $('.cassino-loja-modal')) return fecharLoja(true);
     const b = ev.target.closest('button');
     const pop = $('.cassino-sementes');
@@ -1986,6 +2049,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
     if (!b) return;
     const d = b.dataset;
+    if (d.ajudaBar != null) return abrirAjudaBar(b);
+    if (d.fecharAjuda != null) return fecharAjudaBar();
     if (d.abrirLoja != null) return abrirLoja();
     if (d.fecharLoja != null) return fecharLoja(true);
     if (d.lojaAba) {
@@ -2155,6 +2220,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   });
   document.addEventListener('keydown', ev => {
     if (ev.key === 'Escape') {
+      if (ajudaAberta) return fecharAjudaBar();
       if (lojaAberta) return fecharLoja(true);
       const pop = $('.cassino-sementes');
       if (!pop.hidden) { pop.hidden = true; return; }

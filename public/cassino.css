@@ -1163,3 +1163,44 @@
   .loja-vitrine { height: 92px; }
 }
 
+
+/* ---- "?" do bar: botão e janela que explica as 3 rendas do bar ---- */
+.cassino-ajuda-btn {
+  display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; padding: 0;
+  border: 1px solid rgb(255 255 255 / 35%); border-radius: 50%; background: rgb(0 0 0 / 65%);
+  color: #fff; font: 800 .8rem/1 inherit; cursor: pointer; transition: background-color .15s, border-color .15s;
+}
+.cassino-ajuda-btn:hover { background: rgb(0 0 0 / 85%); border-color: #fff; }
+.cassino-ajuda-btn:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
+/* no celeiro fica sobre o cartão, não sobre a arte */
+.cassino-ajuda-btn.pequeno { width: 18px; height: 18px; font-size: .7rem; vertical-align: middle; border-color: var(--border-medium); background: var(--bg-tertiary); color: var(--text-header); }
+.cassino-ajuda-btn.pequeno:hover { background: var(--bg-modifier-hover, var(--bg-tertiary)); border-color: var(--text-muted); }
+.cassino-sala.editando .cassino-ajuda-btn { display: none; }
+.cassino-link-ajuda {
+  margin-top: .3rem; padding: 0; border: 0; background: none; color: var(--text-link);
+  font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; text-align: left;
+}
+.cassino-link-ajuda:hover { text-decoration: underline; }
+.cassino-link-ajuda:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; border-radius: 4px; }
+
+.cassino-ajuda-modal {
+  position: fixed; inset: 0; z-index: 990; display: grid; place-items: center; padding: 1.25rem;
+  background: rgb(10 7 5 / 62%); backdrop-filter: blur(4px);
+}
+.cassino-ajuda-modal[hidden] { display: none; }
+.cassino-ajuda-caixa { width: min(36rem, calc(100vw - 2rem)); height: auto; max-height: calc(100vh - 2.2rem); }
+.cassino-ajuda-corpo { overflow-y: auto; padding: 1rem 1.15rem 1.15rem; display: grid; gap: .75rem; }
+.ajuda-bar-parte { display: grid; grid-template-columns: auto 1fr; gap: .7rem; align-items: start; }
+.ajuda-bar-n {
+  display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--loja-cartao); border: 1px solid var(--loja-borda); color: var(--loja-destaque-texto); font-weight: 800; font-size: .85rem;
+}
+.cassino-ajuda-corpo h4 { margin: 0 0 .2rem; color: var(--text-header); font-size: .95rem; }
+.cassino-ajuda-corpo p { margin: 0; font-size: .86rem; line-height: 1.45; color: var(--text-normal); }
+.cassino-ajuda-corpo b { color: var(--text-header); }
+.ajuda-bar-agora { margin-top: .3rem !important; color: var(--text-muted) !important; font-size: .82rem !important; }
+.ajuda-bar-destaque {
+  padding: .75rem .85rem; border: 1px solid var(--loja-borda); border-left: 3px solid var(--loja-destaque-texto);
+  border-radius: 10px; background: var(--loja-cartao);
+}
+.ajuda-bar-total { padding-top: .2rem; border-top: 1px solid var(--loja-borda); }
