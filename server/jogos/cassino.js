@@ -193,7 +193,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       }
       const idx = Math.abs(Math.floor(sem / (7 * R.DIA))) % MUTIROES.length;
       const cfg = MUTIROES[idx];
-      const ativos = Math.max(1, [...jogadores.keys()].filter(k => !Object.hasOwn(DEMOS, k)).length);
+      // Só quem mexeu no cassino nos últimos 7 dias (e.visto): conta parada não sobe a meta da turma.
+      const ativos = Math.max(1, [...jogadores].filter(([k, j]) => !Object.hasOwn(DEMOS, k) && (j.estado.visto ?? j.estado.ultimo ?? 0) >= t - 7 * R.DIA).length);
       mutirao = {
         semana: sem,
         fim: sem + 7 * R.DIA,

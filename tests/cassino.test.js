@@ -1559,3 +1559,30 @@ test('5.2.6: a vaca dá 3 leites por refeição, até 5 vacas; recolhe só se co
   assert.notEqual(e.bichos.vaca[0].comeu, null);
   function totalDesp(x) { return Object.values(x.despensa).reduce((a, b) => a + b, 0); }
 });
+
+test('6.0: cada pessoa enche no máximo CARGA.ajudasDia caixas de amigos por dia', () => {
+  const t = Date.UTC(2026, 11, 5, 15);
+  const eb = R.novoEstado(t);
+  const caixa = () => ({ item: 'milho', qtd: 1, ajuda: true, cheia: false });
+  eb.estoque.milho = 50;
+  for (let i = 0; i < R.CARGA.ajudasDia; i++) assert.equal(R.acoes.ajudarCaixa(eb, caixa(), t).ok, true, `ajuda ${i + 1}`);
+  const recusa = R.acoes.ajudarCaixa(eb, caixa(), t);
+  assert.match(recusa.erro, /caixas de amigos hoje/);
+  assert.equal(eb.estoque.milho, 50 - R.CARGA.ajudasDia, 'a recusada não tira estoque');
+  // no dia seguinte (Brasília) zera
+  assert.equal(R.acoes.ajudarCaixa(eb, caixa(), t + R.DIA).ok, true);
+});
+
+test('6.0: a meta do mutirão conta só quem mexeu no cassino nos últimos 7 dias', () => {
+  const { conectar, passar } = montar();
+  const minimos = [25, 35, 10, 50]; // MUTIROES[*].min: meta de 1 pessoa ativa
+  const a = conectar('Ana'), b = conectar('Beto'), c = conectar('Caio');
+  b.pedir('ver'); c.pedir('ver');
+  passar(7 * R.DIA); // semana nova com os 3 ativos (vistos há exatamente 7 dias)
+  a.pedir('ver'); b.pedir('ver'); c.pedir('ver');
+  const com3 = a.pedir('jornal').jornal.mutirao.meta;
+  assert.ok(!minimos.includes(com3), `com 3 ativos a meta cresce (${com3})`);
+  passar(8 * R.DIA); // só a Ana volta: Beto e Caio estão parados há 8 dias
+  const com1 = a.pedir('jornal').jornal.mutirao.meta;
+  assert.ok(minimos.includes(com1), `só a Ana ativa: meta mínima (${com1})`);
+});

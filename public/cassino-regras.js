@@ -639,7 +639,7 @@ export function taxaHora(e, agora) {
 
 function virarDia(e, agora) {
   const d = diaDe(agora);
-  if (d !== e.dia) { e.dia = d; e.cliquesHoje = 0; e.visitasHoje = 0; e.ajudasHoje = {}; e.famaHoje = {}; e.gorjetasHoje = 0; e.valesHoje = 0; }
+  if (d !== e.dia) { e.dia = d; e.cliquesHoje = 0; e.visitasHoje = 0; e.ajudasHoje = {}; e.famaHoje = {}; e.gorjetasHoje = 0; e.valesHoje = 0; e.caixasHoje = 0; }
 }
 
 // Na colheita o canteiro é replantado: a "próxima" escolhida pelo jogador, ou a mesma.
@@ -1388,7 +1388,9 @@ export const podeAtender = (e, p) => Boolean(p?.itens) && temTudo(e, p.itens);
 // 3 a 6 caixas misturando culturas + produtos das fábricas liberadas.
 // O dono pode marcar até 2 caixas com `!` (Pedir Ajuda); amigos enchem e ganham coins + 2 Vales.
 // Quando todas as caixas estão cheias, despachar dá Bônus de Carga Completa + 1 a 2 Materiais garantidos!
-export const CARGA = { prazo: 8 * HORA, espera: 90 * MIN, troca: 30 * MIN, premio: 2.2, premioAjuda: 1.8, bonusCompleto: 0.35, maxAjudas: 2 };
+// ajudasDia: quantas caixas de amigos cada pessoa pode encher por dia (ajudar paga 1,8× o valor e a feira 0,5×:
+// sem teto, dois amigos combinando trocavam produto por coin o dia todo).
+export const CARGA = { prazo: 8 * HORA, espera: 90 * MIN, troca: 30 * MIN, premio: 2.2, premioAjuda: 1.8, bonusCompleto: 0.35, maxAjudas: 2, ajudasDia: 5 };
 function gerarCaixasCarga(e, n) {
   const rnd = sorteador(Math.floor((e.inicio || 1) / 1000) ^ Math.imul(n + 31, 2654435761));
   const opcoes = possiveis(e);
@@ -1669,8 +1671,11 @@ Object.assign(acoes, {
   // Amigo enche a caixa `!` de outro jogador: roda na conta do ajudante pra validar/tirar estoque e pagar.
   ajudarCaixa(e, caixa, agora) {
     if (!caixa || caixa.cheia || !caixa.ajuda) return { ok: false, erro: 'Essa caixa não precisa mais de ajuda.' };
+    virarDia(e, agora);
+    if ((e.caixasHoje || 0) >= CARGA.ajudasDia) return { ok: false, erro: `Você já encheu ${CARGA.ajudasDia} caixas de amigos hoje. Amanhã tem mais.` };
     if (quanto(e, caixa.item) < caixa.qtd - 1e-9) return { ok: false, erro: `Você não tem ${caixa.qtd}× ${nomeDe(caixa.item)}.` };
     tirar(e, caixa.item, caixa.qtd);
+    e.caixasHoje = (e.caixasHoje || 0) + 1;
     const valor = Math.max(10, Math.round(caixa.qtd * valorDe(caixa.item) * CARGA.premioAjuda * multiplicadorGeral(e)));
     ganhar(e, valor);
     const vales = darVales(e, 2, agora);

@@ -2190,10 +2190,14 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       if (!d.ajudas.length) {
         h = '<p class="cassino-vazio">Nenhum amigo pedindo ajuda (!) agora. Marque caixas da sua Carga ou árvores murchas com ! pra aparecer aqui!</p>';
       } else {
-        h = '<ul class="jornal-lista">' + d.ajudas.map(a => {
+        // teto diário de caixas de amigos (CARGA.ajudasDia); o contador zera na virada do dia
+        const restam = Math.max(0, R.CARGA.ajudasDia - (e.dia === R.diaDe(agora()) ? e.caixasHoje || 0 : 0));
+        const temCaixa = d.ajudas.some(a => a.tipo === 'caixa');
+        h = (temCaixa ? `<p class="painel-dica">${restam ? `Você ainda pode encher ${restam} de ${R.CARGA.ajudasDia} caixas de amigos hoje.` : `Você já encheu ${R.CARGA.ajudasDia} caixas de amigos hoje. Amanhã tem mais.`}</p>` : '')
+          + '<ul class="jornal-lista">' + d.ajudas.map(a => {
           if (a.tipo === 'caixa') {
             const tem = Math.floor(R.quanto(e, a.item));
-            const pode = tem >= a.qtd;
+            const pode = tem >= a.qtd && restam > 0;
             return `<li class="jornal-card ajuda"><span class="mini" style="${iconeItem(a.item, 2)}"></span>`
               + `<div class="jornal-info"><strong>${esc(a.nome)} precisa de ${a.qtd}× ${R.nomeDe(a.item)}</strong>`
               + `<small>Caixa de Carga (!) · Você tem ${fmt(tem)} · Ganha +${fmt(a.paga)} coins + 2 Vales</small></div>`
