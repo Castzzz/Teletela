@@ -13,8 +13,9 @@ The Lines; fica fora do git até o autor confirmar que pode redistribuir. As fot
 Novos sprites da Fazenda 6.0 (CC0 / CC BY):
 - 16x16 Food, de ARoachIFoundOnMyPillow (CC0) — https://opengameart.org/content/16x16-food → food_honey.png, food_butter.png, food_truffle.png, food_pizza.png, food_omelette.png, food_pie.png, food_cake_coffee.png, food_focaccia.png, food_honeybread.png, food_cream.png, food_cheeseboard.png
 - 64 16x16 Food Sprites, de Sanglorian (CC0) — https://opengameart.org/content/64-16x16-food-sprites → food_jam.png
-- Pumpkin Garden Tiles (CC0) — https://opengameart.org/content/pumpkin-garden-tiles → decor_espantalho.png
-- Tiny Town, de Kenney (CC0) — https://kenney.nl → decor_poco.png e colmeia.png (recortados de cidade.png)
+- Recycle Items Set, de Clint Bellanger (CC BY 3.0) — https://opengameart.org/content/recycle-items-set → jornal.png
+- Scare Crow, de tanbh0009 (CC BY 3.0) — https://opengameart.org/content/scare-crow → decor_espantalho.png
+- Tiny Farm e Tiny Town, de Kenney (CC0) — https://kenney.nl → decor_poco.png, colmeia.png (recortados de cidade.png), adubo.png e coletor.png (recortados de fazenda.png)
 - 16x16 Pigeon, Shrimp, Bee, Snail Pack (CC BY 4.0) — https://opengameart.org/content/16x16-pigeon-shrimp-bee-snail-pack → abelha.png (montado em 3×4, 16×16)
 - CC0 Tool Icons, de 7Soul1 (CC0) — https://opengameart.org/content/cc0-tool-icons → mat_corda.png
 - porco.png, decor_chafariz.png, mat_tabua.png, mat_prego.png, food_flour.png e food_sugar.png: desenhados em pixel art pra Teletela na paleta da fazenda.

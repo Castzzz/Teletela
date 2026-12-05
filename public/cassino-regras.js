@@ -397,6 +397,11 @@ export const PECAS_FAZENDA = {
   chiqueiro:   { nome: 'Chiqueiro',         w: 16, h: 8,  px: [128, 63] },
   pomar:       { nome: 'Pomar',             w: 14, h: 8,  px: [112, 63] },
   barraquinha: { nome: 'Barraquinha',       w: 8,  h: 7,  px: [64, 56] },
+  // 6.0: decorações da fazenda são peças móveis na grade (dá pra arrastar em "Editar fazenda")
+  decor_flores:     { nome: 'Canteiro de flores', w: 4, h: 3, px: [32, 24], decor: true },
+  decor_espantalho: { nome: 'Espantalho',         w: 3, h: 4, px: [24, 32], decor: true },
+  decor_poco:       { nome: 'Poço de pedra',      w: 3, h: 3, px: [20, 28], decor: true },
+  decor_chafariz:   { nome: 'Chafariz',           w: 4, h: 4, px: [28, 28], decor: true },
 };
 // Área da fazenda em células de 8 px: cresce só pra direita e pra baixo com "Ampliar terreno",
 // mantendo todas as posições salvas válidas.
@@ -421,6 +426,10 @@ const PREF_FAZENDA = {
   confeitaria: [30, 33],
   cozinha:     [40, 33],
   pomar:       [50, 35],
+  decor_flores:     [31, 14],
+  decor_espantalho: [28, 15],
+  decor_poco:       [25, 15],
+  decor_chafariz:   [58, 14],
 };
 const quantasPecasFazenda = e => ({
   celeiro:     1,
@@ -436,6 +445,10 @@ const quantasPecasFazenda = e => ({
   chiqueiro:   (e.bichos?.porco?.length || 0) > 0 ? 1 : 0,
   pomar:       (e.arvores?.length || 0) > 0 ? 1 : 0,
   barraquinha: 1,
+  decor_flores:     e.fazendaDecor?.flores ? 1 : 0,
+  decor_espantalho: e.fazendaDecor?.espantalho ? 1 : 0,
+  decor_poco:       e.fazendaDecor?.poco ? 1 : 0,
+  decor_chafariz:   e.fazendaDecor?.chafariz ? 1 : 0,
 });
 const FAZ_PELO_TAMANHO = Object.keys(PECAS_FAZENDA).sort((a, b) => PECAS_FAZENDA[b].w * PECAS_FAZENDA[b].h - PECAS_FAZENDA[a].w * PECAS_FAZENDA[a].h);
 export function retangulosFazenda(e, exceto = null) { return retangulosDe(e.fazendaLayout, PECAS_FAZENDA, exceto); }
@@ -463,6 +476,7 @@ export function garantirFazendaLayout(e) {
     encaixarNaGrade(area, e.fazendaLayout, PECAS_FAZENDA, q, FAZ_PELO_TAMANHO, null, PREF_FAZENDA);
   }
   e.fazenda4 = true;
+  garantirNomesBichos(e);
   return e;
 }
 // Peças maiores primeiro: é a ordem que mais aproveita a sala.
@@ -1172,6 +1186,48 @@ export const BICHOS = {
   porco:   { nome: 'Porco',   come: 2, tempo: 60 * MIN, da: 'trufa', custo: [2400, 3400, 4800, 6500],         max: 4 },
 };
 export const qtdBicho = tipo => BICHOS[tipo].qtd ?? 1;
+export const NOMES_BICHOS = {
+  galinha: [
+    'Cocó', 'Pipoca', 'Juju', 'Penosa', 'Clotilde', 'Bolinha', 'Nugget', 'Zizi', 'Filó', 'Canjica', 'Tica', 'Lola',
+    'Pintadinha', 'Amora', 'Cacau', 'Fubá', 'Dona Benta', 'Jujuba', 'Pamonha', 'Lili', 'Margarida', 'Tapioca', 'Bibi', 'Rosinha',
+    'Cremosa', 'Bela', 'Chica', 'Nina', 'Peteca', 'Quindim', 'Sereia', 'Tutu', 'Xuxa', 'Zefa', 'Farofa', 'Paçoquinha',
+  ],
+  vaca: [
+    'Mimosa', 'Malhada', 'Estrela', 'Belinha', 'Mumu', 'Pudim', 'Clarabela', 'Nuvem', 'Dengosa', 'Paçoca', 'Luna', 'Bela',
+    'Manchinha', 'Baunilha', 'Brigadeiro', 'Canela', 'Doce de Leite', 'Esmeralda', 'Flor', 'Geleia', 'Hortênsia', 'Iolanda', 'Jade', 'Kika',
+    'Latte', 'Manteiguinha', 'Nata', 'Oreo', 'Pérola', 'Queijadinha', 'Ritinha', 'Soneca', 'Tereza', 'Violeta', 'Xodó', 'Zulmira',
+  ],
+  abelha: [
+    'Zuzu', 'Melina', 'Bzz', 'Amora', 'Dourada', 'Pólen', 'Mimi', 'Brisa', 'Sol', 'Pitanga', 'Fifi', 'Néctar',
+    'Abelhinha', 'Açafrão', 'Bolinha', 'Cera', 'Dália', 'Faísca', 'Girassol', 'Hibisco', 'Íris', 'Jasmim', 'Kiwi', 'Lavanda',
+    'Mel', 'Nuvem', 'Orquídea', 'Pétala', 'Quim', 'Rosa', 'Safira', 'Tulipa', 'Uva', 'Vesper', 'Yara', 'Zumbida',
+  ],
+  porco: [
+    'Torresmo', 'Bacon', 'Gordinho', 'Focinho', 'Bisteca', 'Tutu', 'Pingo', 'Trufinha', 'Bolota', 'Zeca', 'Chico', 'Pumba',
+    'Azeitona', 'Batata', 'Costelinha', 'Dudu', 'Empada', 'Feijoada', 'Gugu', 'Hambúrguer', 'Inácio', 'Jiló', 'Kibe', 'Linguiça',
+    'Mandioca', 'Nhoque', 'Orelha', 'Panceta', 'Quentão', 'Rabicó', 'Salame', 'Tico', 'Urubu', 'Vavá', 'Xisto', 'Zé Porco',
+  ],
+};
+export function nomeBicho(bicho, tipo, idx = 0) {
+  if (bicho?.nome) return bicho.nome;
+  const pool = NOMES_BICHOS[tipo] || [];
+  return pool[idx % pool.length] || `${BICHOS[tipo]?.nome || 'Bicho'} #${idx + 1}`;
+}
+function sortearNomeBicho(e, tipo) {
+  const pool = NOMES_BICHOS[tipo] || [];
+  const usados = new Set((e.bichos?.[tipo] || []).map(b => b.nome).filter(Boolean));
+  const livres = pool.filter(n => !usados.has(n));
+  const base = livres.length ? livres : pool;
+  return base[Math.floor(Math.random() * base.length)] || BICHOS[tipo].nome;
+}
+function garantirNomesBichos(e) {
+  if (!e?.bichos) return;
+  for (const tipo of Object.keys(BICHOS)) {
+    for (const b of e.bichos[tipo] || []) {
+      if (!b.nome) b.nome = sortearNomeBicho(e, tipo);
+    }
+  }
+}
 export const FABRICAS = {
   moinho:      { nome: 'Moinho de ração',   custo: 300 },
   padaria:     { nome: 'Padaria',           custo: 1500 },
@@ -1541,12 +1597,13 @@ Object.assign(acoes, {
       }
     }
     if (e.fichas < c) return { ok: false, erro: 'Coins insuficientes.' };
-    e.fichas -= c; e.bichos[tipo].push({ comeu: null });
+    const nome = sortearNomeBicho(e, tipo);
+    e.fichas -= c; e.bichos[tipo].push({ comeu: null, nome });
     if (primeiro) {
       if (pos) e.fazendaLayout[cercado] = [[pos[0], pos[1]]];
       garantirFazendaLayout(e);
     }
-    return { ok: true, construiu: primeiro ? cercado : null };
+    return { ok: true, construiu: primeiro ? cercado : null, nome };
   },
   alimentar(e, tipo, i, agora) {
     const b = BICHOS[tipo];
@@ -1837,15 +1894,21 @@ Object.assign(acoes, {
     guardar(e, oferta.da.item, oferta.da.qtd);
     return { ok: true };
   },
-  // ---- Decoração da Fazenda ----
+  // ---- Decoração da Fazenda (peças móveis na grade) ----
   decoracaoFazenda(e, id) {
     const d = DECOR_FAZENDA[id];
     if (!d) return { ok: false, erro: 'Decoração desconhecida.' };
     e.fazendaDecor ??= {};
     if (e.fazendaDecor[id]) return { ok: false, erro: 'Já comprada.' };
     if (e.fichas < d.custo) return { ok: false, erro: 'Coins insuficientes.' };
+    const peca = `decor_${id}`;
+    garantirFazendaLayout(e);
+    if (!lugarLivreFazenda(e, peca) && !cabeComCompactacaoFazenda(e, peca)) {
+      return { ok: false, erro: 'Sem espaço na fazenda. Amplie o terreno ou rearrume em Editar fazenda.' };
+    }
     e.fichas -= d.custo;
     e.fazendaDecor[id] = true;
+    garantirFazendaLayout(e);
     return { ok: true };
   },
   // ---- Barraquinha ----

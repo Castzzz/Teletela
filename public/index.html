@@ -815,14 +815,14 @@
                 <button type="button" role="tab" data-cena-aba="roca" aria-selected="false">Fazenda</button>
                 <button type="button" role="tab" data-cena-aba="amigos" aria-selected="false">Amigos</button>
                 <div class="cassino-abas-acoes">
-                  <span class="cassino-acoes-fazenda" hidden><button type="button" class="cassino-botao pequeno verde" data-roca="colher">Colher tudo</button><button type="button" class="cassino-botao pequeno" data-roca="plantar">Plantar nos vazios</button><button type="button" class="cassino-botao pequeno cassino-abrir-jornal" data-abrir-jornal aria-haspopup="dialog"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg><span>Jornal</span><b class="cassino-jornal-badge" hidden>0</b></button><button type="button" class="cassino-botao pequeno cassino-editar-faz">Editar fazenda</button></span>
+                  <span class="cassino-acoes-fazenda" hidden><button type="button" class="cassino-botao pequeno verde" data-roca="colher">Colher tudo</button><button type="button" class="cassino-botao pequeno" data-roca="plantar">Plantar nos vazios</button><button type="button" class="cassino-botao pequeno cassino-abrir-jornal" data-abrir-jornal aria-haspopup="dialog"><img class="jornal-btn-ic" src="cassino/jornal.png" alt="" draggable="false"><span>Jornal</span><b class="cassino-jornal-badge" hidden>0</b></button><button type="button" class="cassino-botao pequeno cassino-editar-faz">Editar fazenda</button></span>
                   <button type="button" class="cassino-botao pequeno cassino-editar">Editar salão</button>
                   <button type="button" class="cassino-botao pequeno ouro cassino-abrir-loja" data-abrir-loja aria-haspopup="dialog"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/></svg><span>Loja</span></button>
                 </div>
               </div>
               <div class="cassino-visitando" hidden><span></span><button type="button" class="cassino-botao ouro cassino-ajudar">Ajudar</button><button type="button" class="cassino-botao cassino-voltar">Voltar pro meu</button></div>
               <div class="cassino-cena" data-cena="cassino"><p class="cassino-dica-edicao" hidden>Arraste as peças (ou foque e use as setas). Aperte R ou clique no botão pra girar. Verde cabe, vermelho não. A porta fica livre.</p><div class="cassino-sala"><div class="cassino-pecas"></div><div class="cassino-gorjetas"></div></div></div>
-              <div class="cassino-cena" data-cena="roca" hidden><p class="cassino-dica-edicao cassino-dica-edicao-faz" hidden>Arraste as construções (ou foque e use as setas). Verde cabe, vermelho não. Só os canteiros ficam fixos.</p><div class="cassino-fazenda"><div class="cassino-fazenda-fundo"></div><div class="cassino-fazenda-canteiros"></div><div class="cassino-fazenda-pecas"></div><div class="cassino-fazenda-bichos" aria-hidden="true"></div><div class="cassino-fazenda-cercados"></div></div></div>
+              <div class="cassino-cena" data-cena="roca" hidden><p class="cassino-dica-edicao cassino-dica-edicao-faz" hidden>Arraste as construções (ou foque e use as setas). Verde cabe, vermelho não. Só os canteiros ficam fixos.</p><div class="cassino-fazenda"><div class="cassino-fazenda-fundo"></div><div class="cassino-fazenda-canteiros"></div><div class="cassino-fazenda-pecas"></div><div class="cassino-fazenda-bichos" aria-hidden="true"></div><div class="cassino-fazenda-cercados"></div><div class="cassino-fazenda-fx" aria-hidden="true"></div></div></div>
               <div class="cassino-cena" data-cena="amigos" hidden></div>
             </section>
             <aside class="cassino-lado">
@@ -863,19 +863,26 @@
               </div>
             </div>
             <div class="cassino-jornal-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cassino-jornal-titulo">
-              <div class="cassino-loja-caixa cassino-jornal-caixa">
-                <header class="cassino-loja-cabeca">
-                  <div class="cassino-loja-cabeca-esq">
-                    <h3 id="cassino-jornal-titulo" class="cassino-loja-titulo">Folha da Roça — Jornal da Turma</h3>
-                    <span class="cassino-loja-sub cassino-jornal-sub">Feira dos amigos, pedidos de ajuda (!), trocas 1:1 e mutirão</span>
+              <div class="cassino-jornal-caixa">
+                <header class="jornal-cabeca">
+                  <div class="jornal-meta-faixa">
+                    <span>EDIÇÃO DA TURMA · FAZENDA TELETELA</span>
+                    <span class="jornal-data"></span>
+                    <div class="jornal-meta-acoes">
+                      <button type="button" class="jornal-btn-acao" data-atualizar-jornal title="Atualizar edição">↻ Atualizar</button>
+                      <button type="button" class="jornal-btn-fechar" data-fechar-jornal aria-label="Fechar jornal"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                    </div>
                   </div>
-                  <div class="cassino-loja-cabeca-dir">
-                    <button type="button" class="cassino-botao pequeno" data-atualizar-jornal>Atualizar</button>
-                    <button type="button" class="cassino-loja-fechar" data-fechar-jornal aria-label="Fechar jornal"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                  <div class="jornal-masthead">
+                    <img class="jornal-logo" src="cassino/jornal.png" alt="" draggable="false">
+                    <div class="jornal-masthead-txt">
+                      <h3 id="cassino-jornal-titulo" class="jornal-titulo">FOLHA DA ROÇA</h3>
+                      <span class="jornal-sub">Classificados da Feira · Pedidos de Ajuda (!) · Trocas 1:1 · Mutirão</span>
+                    </div>
                   </div>
                 </header>
-                <div class="cassino-loja-abas cassino-jornal-abas" role="tablist" aria-label="Seções do jornal"></div>
-                <div class="cassino-loja-corpo cassino-jornal-corpo"></div>
+                <div class="jornal-abas" role="tablist" aria-label="Seções do jornal"></div>
+                <div class="cassino-jornal-corpo"></div>
               </div>
             </div>
             <!-- "?" do bar: explica as vendas do bar com os números do cassino aberto -->
