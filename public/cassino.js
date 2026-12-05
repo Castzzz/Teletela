@@ -543,7 +543,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
             arte: ARTE_BICHO[id], temaVitrine: 'vitrine-fazenda',
             selo: `${n}/${b.max}`,
             nome,
-            texto: `${extraTxt}Come ${b.come} de ração e dá ${R.ITENS[b.da].nome.toLowerCase()} em ${fmtTempo(b.tempo)}`,
+            texto: `${extraTxt}Come ${b.come} de ração e dá ${R.qtdBicho(id) > 1 ? R.qtdBicho(id) + ' ' : ''}${R.ITENS[b.da].nome.toLowerCase()}${R.qtdBicho(id) > 1 ? 's' : ''} em ${fmtTempo(b.tempo)}`,
             dica: semMoinho ? 'Precisa construir o moinho' : '',
             preco: R.custoBicho(e, id), tipo: 'bicho', id,
             feito: n >= b.max ? 'Máximo' : null,
@@ -1395,11 +1395,11 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       const comendo = lista.filter(a => a.comeu != null && !R.bichoPronto(a, bTipo, t)).map(a => a.comeu + b.tempo - t);
       const nome = R.PECAS_FAZENDA[tipo].nome;
       let hover = `${nome} · ${lista.length}/${b.max}`;
-      if (prontos) hover += ` · ${prontos} ${R.ITENS[b.da].nome.toLowerCase()} pronto(s)`;
+      if (prontos) hover += ` · ${prontos * R.qtdBicho(bTipo)} ${R.ITENS[b.da].nome.toLowerCase()} pronto(s)`;
       else if (fome && R.quanto(x, 'racao') >= b.come) hover += ` · ${fome} com fome (clique pra dar ração)`;
       else if (fome) hover += ` · sem ração (faça no moinho)`;
       if (comendo.length) hover += ` · ${R.ITENS[b.da].nome} em ${fmtTempo(Math.min(...comendo))}`;
-      if (prontos) return { hover, balao: { cls: 'pronto', icone: b.da, qtd: prontos } };
+      if (prontos) return { hover, balao: { cls: 'pronto', icone: b.da, qtd: prontos * R.qtdBicho(bTipo) } };
       if (fome && R.quanto(x, 'racao') >= b.come) return { hover, balao: { cls: 'fome', icone: 'racao', qtd: fome > 1 ? fome : 0 } };
       if (fome) return { hover, balao: { cls: 'sem', icone: 'racao', alerta: true } };
       return { hover, balao: null };
@@ -1700,15 +1700,15 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       const podeAlimentar = fome > 0 && racao >= b.come;
       const custoMais = R.custoBicho(x, bTipo);
       const podeMais = custoMais != null && saldo != null && saldo >= custoMais;
-      h += `<div class="cassino-painel-faz-topo"><span class="icone" style="${ICONE_CONSTRUCAO[tipo]}"></span><div><h4>${p.nome}</h4><small>${lista.length} de ${b.max} · dá ${R.ITENS[b.da].nome.toLowerCase()} em ${fmtTempo(b.tempo)}</small></div>`
+      h += `<div class="cassino-painel-faz-topo"><span class="icone" style="${ICONE_CONSTRUCAO[tipo]}"></span><div><h4>${p.nome}</h4><small>${lista.length} de ${b.max} · dá ${R.qtdBicho(bTipo) > 1 ? R.qtdBicho(bTipo) + ' ' : ''}${R.ITENS[b.da].nome.toLowerCase()}${R.qtdBicho(bTipo) > 1 ? 's' : ''} em ${fmtTempo(b.tempo)}</small></div>`
         + `<button type="button" class="cassino-botao pequeno so-icone" data-fechar-painel-faz aria-label="Fechar">${ICONE_FECHAR}</button></div>`;
       h += '<ul class="bicho-resumo">';
-      if (prontos) h += `<li class="pronto"><span class="mini" style="${iconeItem(b.da, 1.1)}"></span><strong>${prontos} ${R.ITENS[b.da].nome.toLowerCase()}(s) pronto(s)</strong><span class="tempo">pronto</span></li>`;
+      if (prontos) h += `<li class="pronto"><span class="mini" style="${iconeItem(b.da, 1.1)}"></span><strong>${prontos * R.qtdBicho(bTipo)} ${R.ITENS[b.da].nome.toLowerCase()}(s) pronto(s)</strong><span class="tempo">pronto</span></li>`;
       if (comendo.length) h += `<li><span class="mini" style="${iconeItem(b.da, 1.1)}"></span><span>${comendo.length} produzindo</span><span class="tempo">em ${fmtTempo(comendo[0])}</span></li>`;
       if (fome) h += `<li><span class="mini" style="${iconeItem('racao', 1.1)}"></span><span>${fome} com fome</span><span class="tempo">${b.come} ração cada</span></li>`;
       h += '</ul>';
       h += '<div class="painel-acoes">';
-      if (prontos) h += `<button type="button" class="cassino-botao verde" data-bicho="${bTipo}" data-bicho-acao="recolher">Recolher ${prontos} ${R.ITENS[b.da].nome.toLowerCase()}(s)</button>`;
+      if (prontos) h += `<button type="button" class="cassino-botao verde" data-bicho="${bTipo}" data-bicho-acao="recolher">Recolher ${prontos * R.qtdBicho(bTipo)} ${R.ITENS[b.da].nome.toLowerCase()}(s)</button>`;
       if (fome) h += `<button type="button" class="cassino-botao ouro" data-bicho="${bTipo}" data-bicho-acao="alimentar" ${podeAlimentar ? '' : 'disabled'}>Dar ração (${fome})</button>`;
       h += '</div>';
       h += `<p class="painel-dica">${fome && !podeAlimentar ? `Falta ração na despensa (tem ${fmt(racao)}). Faça ração no moinho.` : `Você tem ${fmt(racao)} ração(ões) na despensa.`}</p>`;
@@ -1953,8 +1953,9 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     // tratador: anda entre os cercados e as fábricas
     if (x.niveis.tratador) novo('tratador', ...livreMaisPerto(x, [200, FRENTE + 40]));
     // 5.2: um sprite por bicho comprado, andando dentro da posição atual do galinheiro/curral
-    const galinhas = Math.min(6, x.bichos?.galinha?.length || 0), vacas = Math.min(4, x.bichos?.vaca?.length || 0);
-    const abelhas = Math.min(4, x.bichos?.abelha?.length || 0), porcos = Math.min(4, x.bichos?.porco?.length || 0);
+    const qtdSprite = id => Math.min(R.BICHOS[id].max, x.bichos?.[id]?.length || 0);
+    const galinhas = qtdSprite('galinha'), vacas = qtdSprite('vaca');
+    const abelhas = qtdSprite('abelha'), porcos = qtdSprite('porco');
     const ag = areaCercado(x, 'galinheiro'), ac = areaCercado(x, 'curral');
     const aa = areaCercado(x, 'apiario'), ap = areaCercado(x, 'chiqueiro');
     if (ag && galinhas) {

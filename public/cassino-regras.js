@@ -20,7 +20,7 @@ export const VENDA_DIRETA = 0.5; // a feira (vender direto) paga metade do preç
 export const precoVenda = c => CULTURAS[c].preco * VENDA_DIRETA;
 
 export const MAQUINAS = {
-  caca:   { nome: 'Caça-níquel',   taxa: 20, custo: 200,   max: 11, mesa: false }, // 11 + 8 + 4 + 2 = 25, o salão cheio
+  caca:   { nome: 'Caça-níquel',   taxa: 20, custo: 200,   max: 12, mesa: false }, // 12 + 8 + 4 + 2 = 26, o salão cheio (5.2.6: 11 → 12)
   roleta: { nome: 'Roleta',        taxa: 40, custo: 1000,  max: 8,  mesa: false },
   vinte:  { nome: 'Mesa de 21',    taxa: 110, custo: 4000,  max: 4,  mesa: true },
   poker:  { nome: 'Mesa de poker', taxa: 250, custo: 10000, max: 2,  mesa: true },
@@ -32,7 +32,7 @@ export const DEVOLVE = 0.7;  // vender devolve 70% do que a última custou
 
 // Melhorias com níveis: custo[n] é o preço pra ir do nível n pro n+1.
 export const MELHORIAS = {
-  salao:     { nome: 'Ampliar o salão',   valores: [6, 10, 14, 18, 21, 25],    custo: [800, 1800, 7000, 10000, 15000], unidade: 'lugares' }, // 5.1.5: mais degraus, começo mais leve
+  salao:     { nome: 'Ampliar o salão',   valores: [6, 10, 14, 18, 21, 26],    custo: [800, 1800, 7000, 10000, 15000], unidade: 'lugares' }, // 5.1.5: mais degraus, começo mais leve
   cofre:     { nome: 'Cofre maior',       valores: [6, 8, 10, 12],             custo: [800, 4000, 15000],           unidade: 'h' },
   canteiros: { nome: 'Mais canteiros',    valores: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], custo: [200, 250, 315, 390, 490, 610, 765, 955, 1200, 1500, 1850, 2350, 2900, 3650, 4550, 5700, 7100], unidade: 'canteiros' }, // +25% por canteiro
   // 5.1.6: com tudo vendendo (feira), o adubo vai até 20% (era 40%) e o celeiro sobe em
@@ -734,7 +734,7 @@ export function avancar(e, agora) {
 // Tratador: recolhe o que ficou pronto (se couber na despensa) e dá ração a quem tem fome.
 function tratar(e, t) {
   for (const [tipo, b] of Object.entries(BICHOS)) for (const bicho of e.bichos?.[tipo] || []) {
-    if (bichoPronto(bicho, tipo, t) && guardar(e, b.da, 1)) bicho.comeu = null;
+    if (bichoPronto(bicho, tipo, t) && livreDespensa(e) >= qtdBicho(tipo)) { guardar(e, b.da, qtdBicho(tipo)); bicho.comeu = null; }
     if (bicho.comeu == null && quanto(e, 'racao') >= b.come) { tirar(e, 'racao', b.come); bicho.comeu = t; }
   }
 }
@@ -1136,12 +1136,16 @@ export const ITENS = {
   pizza:          { nome: 'Pizza da roça',      valor: 285, icone: 'food_pizza' },
 };
 // come: ração por refeição; tempo: da comida até o produto ficar pronto.
+// Quanto sai de cada refeição (1 se a espécie não disser).
 export const BICHOS = {
   galinha: { nome: 'Galinha', come: 1, tempo: 15 * MIN, da: 'ovo',   custo: [250, 400, 600, 850, 1200, 1700], max: 6 },
   abelha:  { nome: 'Abelha',  come: 1, tempo: 25 * MIN, da: 'mel',   custo: [600, 950, 1400, 2000],           max: 4 },
-  vaca:    { nome: 'Vaca',    come: 2, tempo: 40 * MIN, da: 'leite', custo: [1800, 2600, 3600, 5000],         max: 4 },
+  // qtd: quanto sai por refeição. 5.2.6: a vaca dá 3 leites (com 1 rendia igual a uma galinha
+  // custando até 7×; com 3 rende ~135/h, umas 3× a galinha) e vai até 5 vacas.
+  vaca:    { nome: 'Vaca',    come: 2, tempo: 40 * MIN, da: 'leite', qtd: 3, custo: [1800, 2600, 3600, 5000, 7000], max: 5 },
   porco:   { nome: 'Porco',   come: 2, tempo: 60 * MIN, da: 'trufa', custo: [2400, 3400, 4800, 6500],         max: 4 },
 };
+export const qtdBicho = tipo => BICHOS[tipo].qtd ?? 1;
 export const FABRICAS = {
   moinho:      { nome: 'Moinho de ração',   custo: 300 },
   padaria:     { nome: 'Padaria',           custo: 1500 },
@@ -1217,6 +1221,7 @@ export const nomeDe = k => ehCultura(k) ? CULTURAS[k].nome : ehItem(k) ? ITENS[k
 export const capacidadeDespensa = e => nivel(e, 'despensa');
 export const totalDespensa = e => Object.values(e.despensa || {}).reduce((a, b) => a + b, 0);
 export const quanto = (e, k) => ehCultura(k) ? (e.estoque[k] || 0) : ehMaterial(k) ? (e.materiais?.[k] || 0) : (e.despensa?.[k] || 0);
+const livreDespensa = e => Math.floor(capacidadeDespensa(e) - totalDespensa(e) + 1e-9);
 function tirar(e, k, q) {
   if (ehCultura(k)) e.estoque[k] -= q;
   else if (ehMaterial(k)) { e.materiais ??= { tabua: 0, prego: 0, corda: 0 }; e.materiais[k] -= q; }
@@ -1537,8 +1542,10 @@ Object.assign(acoes, {
     for (const k of lista) {
       const bicho = e.bichos[tipo][k];
       if (!bicho || !bichoPronto(bicho, tipo, agora)) continue;
-      if (!guardar(e, BICHOS[tipo].da, 1)) return n ? { ok: true, recolhidos: n, cheia: true } : { ok: false, erro: 'Despensa cheia.' };
-      bicho.comeu = null; n++;
+      // só recolhe se couber a leva inteira (senão sobrava leite pela metade sumindo)
+      const q = qtdBicho(tipo);
+      if (livreDespensa(e) < q) return n ? { ok: true, recolhidos: n, cheia: true } : { ok: false, erro: 'Despensa cheia.' };
+      guardar(e, BICHOS[tipo].da, q); bicho.comeu = null; n += q;
     }
     if (!n) return { ok: false, erro: 'Nada pronto ainda.' };
     const drop = tentarDropMaterial(e, agora, 0.25, false, 'bicho');
