@@ -358,10 +358,10 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   const fmtCurto = v => v >= 1e6 ? `${String(+(v / 1e6).toFixed(1)).replace('.', ',')} mi` : v >= 1e4 ? `${fmt(v / 1e3)} mil` : fmt(v);
   function textoFama(id) {
     const f = R.FAMA[id], n = R.nivelFama(e, id), feito = e.fama?.[id] || 0;
-    const dica = `Fama: ${f.maos ? 'jogue poker valendo coins' : `aposte ${f.jogo}`} pra subir de nível. Cada nível dá +${R.FAMA_BONUS * 100}% nesta máquina. Zera na temporada.`;
+    const dica = `Fama: ${f.maos ? 'jogue poker valendo coins' : `aposte ${f.jogo}`} pra subir de nível. Cada nível dá +${Math.round(R.FAMA_BONUS * 100)}% nesta máquina. Zera na temporada.`;
     const falta = n >= f.metas.length ? 'máximo'
       : f.maos ? `${fmt(feito)}/${fmt(f.metas[n])} mãos` : `${fmtCurto(feito)}/${fmtCurto(f.metas[n])} ${f.jogo}`;
-    return `<div class="loja-fama" title="${dica}" aria-label="${dica}"><span class="cassino-fama">${'★'.repeat(n)}<i>${'★'.repeat(f.metas.length - n)}</i></span><span class="loja-fama-meta">${n ? `+${n * R.FAMA_BONUS * 100}% · ` : ''}${falta}</span></div>`;
+    return `<div class="loja-fama" title="${dica}" aria-label="${dica}"><span class="cassino-fama">${'★'.repeat(n)}<i>${'★'.repeat(f.metas.length - n)}</i></span><span class="loja-fama-meta">${n ? `+${Math.round(n * R.FAMA_BONUS * 100)}% · ` : ''}${falta}</span></div>`;
   }
 
   function desenharLoja() {
@@ -1936,7 +1936,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   // Subiu a fama de um tipo de máquina apostando no jogo dele.
   socket.on('cassino-fama', d => {
     if (!R.MAQUINAS[d.tipo]) return;
-    showToast(`Fama ${'★'.repeat(d.nivel)}: seus ${R.MAQUINAS[d.tipo].nome.toLowerCase()}s rendem +${d.nivel * R.FAMA_BONUS * 100}% no Seu cassino.`, 'success', 5000);
+    showToast(`Fama ${'★'.repeat(d.nivel)}: seus ${R.MAQUINAS[d.tipo].nome.toLowerCase()}s rendem +${Math.round(d.nivel * R.FAMA_BONUS * 100)}% no Seu cassino.`, 'success', 5000);
     ver();
   });
   socket.on('cassino-barraca', d => {
