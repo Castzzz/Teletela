@@ -1269,7 +1269,4 @@
 .amigo-tag.feira { background: color-mix(in srgb, #23a55a 20%, transparent); color: #4ade80; }
 .amigo-tag.troca { background: color-mix(in srgb, #5865f2 22%, transparent); color: #93c5fd; }
 
-.faz-sprite-cafeteria { filter: hue-rotate(-32deg) saturate(1.15); }
-.faz-sprite-confeitaria { filter: hue-rotate(305deg) saturate(1.22); }
-.faz-sprite-cozinha { filter: hue-rotate(18deg) contrast(1.08); }
 .arvore-murcha { filter: grayscale(0.88) brightness(0.75) sepia(0.35); }

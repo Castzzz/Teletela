@@ -7,9 +7,9 @@ export const MIN = 60e3, HORA = 3600e3, DIA = 86400e3;
 // Cada plantio rende porções proporcionais ao tempo (1 porção a cada 5 min).
 // preco = quanto o bar cobra por porção: semente cara vale mais por canteiro.
 export const CULTURAS = {
-  trigo:   { nome: 'Trigo',   tempo: 2 * MIN,  porcoes: 1,  preco: 1,  produto: 'Torrada',          icone: 'pastry_bread',       desbloqueio: 0,      folha: [0, 0] },
+  trigo:   { nome: 'Trigo',   tempo: 2 * MIN,  porcoes: 1,  preco: 1,  produto: 'Torrada',          icone: 'pastry_bread',       desbloqueio: 0,      folha: [5, 0] },
   milho:   { nome: 'Milho',   tempo: 5 * MIN,  porcoes: 1,  preco: 2,  produto: 'Pipoca',           icone: 'snack_popcorn',      desbloqueio: 0,      folha: [9, 0] },
-  cana:    { nome: 'Cana',    tempo: 12 * MIN, porcoes: 2,  preco: 3,  produto: 'Caldo de cana',    icone: 'soymilk_strawberry', desbloqueio: 150,    folha: [1, 0] },
+  cana:    { nome: 'Cana',    tempo: 12 * MIN, porcoes: 2,  preco: 3,  produto: 'Caldo de cana',    icone: 'food_sugar',         desbloqueio: 150,    folha: [4, 1] },
   morango: { nome: 'Morango', tempo: 20 * MIN, porcoes: 4,  preco: 3,  produto: 'Bolo de morango',  icone: 'cake_strawberry',    desbloqueio: 300,    folha: [6, 0] },
   laranja: { nome: 'Laranja', tempo: 1 * HORA, porcoes: 12, preco: 4,  produto: 'Suco de laranja',  icone: 'fruit_orange_slice', desbloqueio: 1500,   folha: [8, 0] },
   cafe:    { nome: 'Café',    tempo: 2 * HORA, porcoes: 24, preco: 6,  produto: 'Expresso',         icone: 'coffee_espresso',    desbloqueio: 5000,   folha: [7, 1] },
@@ -1103,23 +1103,23 @@ export function tentarDropMaterial(e, agora, chance = 0.25, ignorarCooldown = fa
 export const ITENS = {
   // Base / Moinho
   racao:          { nome: 'Ração',              valor: 1,   icone: 'feno' },
-  farinha:        { nome: 'Farinha',            valor: 6,   icone: 'pastry_bread' },
-  acucar:         { nome: 'Açúcar',             valor: 10,  icone: 'snack_popcorn' },
+  farinha:        { nome: 'Farinha',            valor: 6,   icone: 'food_flour' },
+  acucar:         { nome: 'Açúcar',             valor: 10,  icone: 'food_sugar' },
   // Animais
   ovo:            { nome: 'Ovo',                valor: 12,  icone: 'eggs_brown' },
-  mel:            { nome: 'Mel',                valor: 24,  icone: 'soymilk_strawberry' },
+  mel:            { nome: 'Mel',                valor: 24,  icone: 'food_honey' },
   leite:          { nome: 'Leite',              valor: 30,  icone: 'coffee_milkjug' },
-  trufa:          { nome: 'Trufa',              valor: 50,  icone: 'cheese_gouda' },
+  trufa:          { nome: 'Trufa',              valor: 50,  icone: 'food_truffle' },
   // Laticínio
-  manteiga:       { nome: 'Manteiga',           valor: 72,  icone: 'cheese_gouda' },
-  creme:          { nome: 'Creme doce',         valor: 52,  icone: 'coffee_milkjug' },
+  manteiga:       { nome: 'Manteiga',           valor: 72,  icone: 'food_butter' },
+  creme:          { nome: 'Creme doce',         valor: 52,  icone: 'food_cream' },
   iogurte:        { nome: 'Iogurte de morango', valor: 60,  icone: 'soymilk_strawberry' },
   queijo:         { nome: 'Queijo',             valor: 120, icone: 'cheese_gouda' },
   // Padaria
   pao:            { nome: 'Pão de milho',       valor: 28,  icone: 'pastry_bread' },
   croissant:      { nome: 'Croissant',          valor: 85,  icone: 'pastry_croissant' },
-  pao_mel:        { nome: 'Pão de mel',         valor: 68,  icone: 'pastry_bread' },
-  focaccia:       { nome: 'Focaccia de trufa',  valor: 225, icone: 'pastry_croissant' },
+  pao_mel:        { nome: 'Pão de mel',         valor: 68,  icone: 'food_honeybread' },
+  focaccia:       { nome: 'Focaccia de trufa',  valor: 225, icone: 'food_focaccia' },
   // Cafeteria & Sucos
   suco_laranja:   { nome: 'Suco de laranja',    valor: 46,  icone: 'fruit_orange_slice' },
   cappuccino:     { nome: 'Cappuccino',         valor: 115, icone: 'coffee_espresso' },
@@ -1127,13 +1127,13 @@ export const ITENS = {
   vitamina:       { nome: 'Vitamina tropical',  valor: 210, icone: 'drink_pinacolada' },
   // Confeitaria
   bolo_morango:   { nome: 'Bolo de morango',    valor: 125, icone: 'cake_strawberry' },
-  bolo_cafe:      { nome: 'Bolo de café e mel', valor: 235, icone: 'cake_strawberry' },
-  geleia_uva:     { nome: 'Geleia de uva',      valor: 195, icone: 'drink_wine' },
-  torta_tropical: { nome: 'Torta tropical',     valor: 340, icone: 'cake_strawberry' },
+  bolo_cafe:      { nome: 'Bolo de café e mel', valor: 235, icone: 'food_cake_coffee' },
+  geleia_uva:     { nome: 'Geleia de uva',      valor: 195, icone: 'food_jam' },
+  torta_tropical: { nome: 'Torta tropical',     valor: 340, icone: 'food_pie' },
   // Cozinha Rústica
-  omelete:        { nome: 'Omelete c/ queijo',  valor: 185, icone: 'eggs_brown' },
-  tabua_frios:    { nome: 'Tábua de frios',     valor: 300, icone: 'cheese_gouda' },
-  pizza:          { nome: 'Pizza da roça',      valor: 285, icone: 'pastry_croissant' },
+  omelete:        { nome: 'Omelete c/ queijo',  valor: 185, icone: 'food_omelette' },
+  tabua_frios:    { nome: 'Tábua de frios',     valor: 300, icone: 'food_cheeseboard' },
+  pizza:          { nome: 'Pizza da roça',      valor: 285, icone: 'food_pizza' },
 };
 // come: ração por refeição; tempo: da comida até o produto ficar pronto.
 export const BICHOS = {

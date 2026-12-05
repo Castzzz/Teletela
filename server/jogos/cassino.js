@@ -679,6 +679,20 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           R.avancar(j.estado, t);
           salvar();
           break;
+        case 'injetarTeste':
+          if (!teste) return cb({ erro: 'Só no servidor de teste.' });
+          if (p.tipo === 'coins') {
+            fichas.ajustar(chave, 50000);
+            aoMudarFichas();
+          } else if (p.tipo === 'recursos') {
+            j.estado.materiais ??= { tabua: 0, prego: 0, corda: 0 };
+            j.estado.materiais.tabua = (j.estado.materiais.tabua || 0) + 20;
+            j.estado.materiais.prego = (j.estado.materiais.prego || 0) + 20;
+            j.estado.materiais.corda = (j.estado.materiais.corda || 0) + 20;
+            j.estado.vales = (j.estado.vales || 0) + 30;
+          }
+          salvarJa();
+          break;
         case 'encerrarTemporada': {
           if (!teste) return cb({ erro: 'Só no servidor de teste.' });
           const { novas, estado } = R.fimTemporada(j.estado, t);

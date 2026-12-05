@@ -9,3 +9,10 @@ Sprites do cassino e da roça (atividade idle):
 - Kyrise's Free 16x16 RPG Icon Pack V1.3, de Kyrise (CC BY 4.0) — https://kyrise.itch.io/ → gorjeta-moeda.png (em public/cassino-local/)
 O salão do cassino (public/cassino-local/) é do "2D Top Down Pixel Art Tileset Casino", de Jephed / Game Between
 The Lines; fica fora do git até o autor confirmar que pode redistribuir. As fotos dos amigos também ficam fora.
+
+Novos sprites da Fazenda 6.0 (CC0 / CC BY):
+- 16x16 Food, de ARoachIFoundOnMyPillow (CC0) — https://opengameart.org/content/16x16-food → food_honey.png, food_butter.png, food_truffle.png, food_pizza.png, food_omelette.png, food_pie.png, food_cake_coffee.png, food_focaccia.png, food_honeybread.png, food_cream.png, food_cheeseboard.png
+- 64 16x16 Food Sprites, de Sanglorian (CC0) — https://opengameart.org/content/64-16x16-food-sprites → food_jam.png
+- LPC Style Farm Animals, de Daniel Eddeland (CC BY 3.0) — https://opengameart.org/content/lpc-style-farm-animals → porco.png (recortado e reordenado pra 3×4, 24×24)
+- 16x16 Pigeon, Shrimp, Bee, Snail Pack (CC BY 4.0) — https://opengameart.org/content/16x16-pigeon-shrimp-bee-snail-pack → abelha.png (montado em 3×4, 16×16)
+- food_flour.png e food_sugar.png: desenhados em 16×16 pra Teletela na mesma paleta.
