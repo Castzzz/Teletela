@@ -307,7 +307,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   function htmlAjudaBar(x, t) {
     const porProd = Math.round((x.funcionarios.neves ? R.BONUS_BARMAN : R.BONUS_BAR) * 100);
     const barman = x.funcionarios.neves ? ' (com o Barman)' : ` (${Math.round(R.BONUS_BARMAN * 100)}% com o Barman)`;
-    const secao = (n, titulo, texto, agoraTxt) => `<section class="ajuda-bar-parte"><span class="ajuda-bar-n">${n}</span><div><h4>${titulo}</h4><p>${texto}</p>${agoraTxt ? `<p class="ajuda-bar-agora">${agoraTxt}</p>` : ''}</div></section>`;
+    const secao = (n, titulo, texto, agoraTxt, extra = '') => `<section class="ajuda-bar-parte"><span class="ajuda-bar-n">${n}</span><div><h4>${titulo}</h4><p>${texto}</p>${agoraTxt ? `<p class="ajuda-bar-agora">${agoraTxt}</p>` : ''}${extra}</div></section>`;
     const capricho = `<div class="ajuda-bar-destaque"><h4>E a Cozinha caprichada?</h4><p>Ela aumenta <b>só o preço dos pratos da cozinha</b>: de ${dec(R.COZINHA_PRECO)}× pra ${dec(R.COZINHA_CAPRICHADA)}× o valor do item. <b>Não</b> muda o bônus das máquinas nem as vendas da colheita. Sem ovo, leite, pão, croissant, iogurte ou queijo na despensa, ela não rende nada.</p>`;
     if (!x.niveis.bar) {
       return secao(1, 'Bônus nas máquinas', `Cada produto diferente guardado no celeiro aumenta em <b>+${porProd}%</b> tudo o que as máquinas rendem${barman}.`)
@@ -328,7 +328,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       tipos ? `Agora: ${tipos} produto(s) → <b>+${Math.round(R.bonusBar(x) * 100)}%</b> nas máquinas = <b>+${fmt(ganhoBonus)} coins/h</b>.` : 'Agora: celeiro vazio, sem bônus.');
     h += secao(2, 'Vendas da colheita',
       `Os clientes pedem <b>${dec(R.consumoBar(x))} porções por hora de cada produto</b> do celeiro (4 fixas + 1 por canteiro + mais quanto mais máquinas) e pagam o preço do bar. Isso gasta o celeiro: produto que acaba sai do bar e o bônus dele some.`,
-      prods.length ? `Agora: ${nomesProd.join(', ')} → <b>+${fmt(vendas)} coins/h</b>.` : 'Agora: nada no celeiro, nada pra vender.');
+      prods.length ? `Agora: ${nomesProd.join(', ')} → <b>+${fmt(vendas)} coins/h</b>.` : 'Agora: nada no celeiro, nada pra vender.',
+      balancoCeleiro(x, prods));
     h += secao(3, 'Cozinha (pratos da despensa)',
       `Com mais de ${R.COZINHA_RESERVA} de ovo, leite, pão, croissant, iogurte ou queijo na despensa, o bar vende <b>${dec(R.porHoraCozinha(x))} pratos por hora de cada</b>, a ${dec(R.precoCozinha(x))}× o valor do item. Sempre sobram ${R.COZINHA_RESERVA} de cada pro balcão e pras receitas.`,
       pratos.length ? `Agora: ${pratos.map(k => R.COZINHA[k].nome.toLowerCase()).join(', ')} → <b>+${fmt(cozinha)} coins/h</b>.` : 'Agora: nenhum prato na despensa.');
@@ -340,6 +341,27 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     const doBar = ganhoBonus + vendas + cozinha;
     h += `<p class="ajuda-bar-total">Bar inteiro agora: <b>+${fmt(doBar)} coins/h</b> de ${fmt(R.taxaHora(x, t) / ins)} coins/h do cassino todo.${ins > 1 ? ` Na inauguração tudo vale em dobro: +${fmt(doBar * ins)} de ${fmt(R.taxaHora(x, t))} coins/h.` : ''}</p>`;
     return h;
+  }
+  // Quanto de cada cultura entra (canteiros, com o adubo) e quanto o bar gasta por hora,
+  // pra conferir se o celeiro sobe ou desce sem fazer conta.
+  function balancoCeleiro(x, prods) {
+    const plantado = {};
+    for (const cant of x.canteiros) if (cant?.cultura) plantado[cant.cultura] = (plantado[cant.cultura] || 0) + 1;
+    const culturas = Object.keys(R.CULTURAS).filter(c => plantado[c] || prods.includes(c));
+    if (!culturas.length) return '';
+    const gasto = R.consumoBar(x);
+    const linhas = culturas.map(c => {
+      const entra = (plantado[c] || 0) * R.CULTURAS[c].porcoes * R.HORA / R.tempoCultura(x, c);
+      const sai = prods.includes(c) ? gasto : 0;
+      const d = entra - sai;
+      const saldo = Math.abs(d) < 0.05 ? '<span>empata</span>'
+        : d > 0 ? `<span class="sobe">sobe ${dec(d)}/h</span>` : `<span class="desce">desce ${dec(-d)}/h</span>`;
+      const canteiros = plantado[c] ? `${plantado[c]} canteiro${plantado[c] > 1 ? 's' : ''}` : 'sem canteiro';
+      return `<li><b>${R.CULTURAS[c].nome}</b> <small>(${canteiros})</small>: entra ${dec(entra)}/h · bar gasta ${dec(sai)}/h → ${saldo}</li>`;
+    }).join('');
+    const adubo = R.nivel(x, 'adubo');
+    return `<ul class="ajuda-bar-balanco">${linhas}</ul>`
+      + `<p class="ajuda-bar-agora">Cada canteiro dá as porções da colheita a cada ciclo${adubo ? `, ${adubo}% mais rápido com o adubo (por isso pode entrar mais do que a conta sem adubo)` : ''}. Produto sem estoque não é vendido nem gasto. <b>Com o cofre cheio o bar fecha e não gasta nada</b>, mas o fazendeiro continua colhendo: aí o celeiro sobe até você coletar.</p>`;
   }
   function abrirAjudaBar(origem) {
     ajudaAberta = true;
@@ -1242,7 +1264,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   function desenharCeleiro(x) {
     const cap = R.capacidadeCeleiro(x), total = R.totalEstoque(x), cheio = celeiroCheio(x);
     const resumo = x.niveis.bar
-      ? `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Bar vende ${R.consumoBar(x).toFixed(1).replace('.', ',')}/h (${fmt(R.rendaBar(x))} coins/h)${R.pratosNoBar(x).length ? ` · Cozinha ${fmt(R.rendaCozinha(x))} coins/h` : ''}.`
+      ? `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Bar vende ${R.consumoBar(x).toFixed(1).replace('.', ',')}/h de cada (${fmt(R.rendaBar(x))} coins/h)${R.pratosNoBar(x).length ? ` · Cozinha ${fmt(R.rendaCozinha(x))} coins/h` : ''}.`
       : `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Sem bar, venda nas encomendas ou na feira.`;
     let h = `<div class="cassino-cartao-topo"><h3>Celeiro</h3><span>${porcoesNoCeleiro(x)} de ${fmt(cap)} porções</span></div>`
       + `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div>`

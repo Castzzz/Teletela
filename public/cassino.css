@@ -1204,3 +1204,7 @@
   border-radius: 10px; background: var(--loja-cartao);
 }
 .ajuda-bar-total { padding-top: .2rem; border-top: 1px solid var(--loja-borda); }
+.ajuda-bar-balanco { list-style: none; margin: .35rem 0 0; padding: 0; display: grid; gap: .15rem; font-size: .82rem; }
+.ajuda-bar-balanco small { color: var(--text-muted); }
+.ajuda-bar-balanco .sobe { color: var(--text-primary); font-weight: 600; }
+.ajuda-bar-balanco .desce { color: var(--text-muted); font-weight: 600; }
