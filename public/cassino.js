@@ -1305,16 +1305,29 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   // Celeiro na coluna da direita, enquanto a aba Fazenda está aberta.
   function desenharCeleiro(x) {
     const cap = R.capacidadeCeleiro(x), total = R.totalEstoque(x), cheio = celeiroCheio(x);
+    const res = R.reservaCeleiro(x), minBar = res + 1;
     const resumo = x.niveis.bar
-      ? `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Bar vende ${R.consumoBar(x).toFixed(1).replace('.', ',')}/h (${fmt(R.rendaBar(x))} coins/h)${R.pratosNoBar(x).length ? ` · Cozinha ${fmt(R.rendaCozinha(x))} coins/h` : ''}.`
-      : `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Sem bar, venda nas encomendas ou na feira.`;
+      ? `Fazendeiro ${R.nivel(x, 'fazendeiro')} h offline · Bar ${fmt(R.rendaBar(x))} coins/h${R.pratosNoBar(x).length ? ` · Cozinha ${fmt(R.rendaCozinha(x))} coins/h` : ''}. `
+        + (res > 0 ? `<b>Bar vende acima de ${res}</b> (guarda ${res} pras fábricas).` : 'Bar vende desde 1 porção.')
+      : `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Sem bar, venda nas cargas ou na feira.`;
     let h = `<div class="cassino-cartao-topo"><h3>Celeiro</h3><span>${porcoesNoCeleiro(x)} de ${fmt(cap)} porções</span></div>`
       + `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div>`
       + `<p>${resumo}</p><ul>`;
     for (const [c, cu] of Object.entries(R.CULTURAS)) {
       if (!x.culturas[c]) continue;
-      const q = x.estoque[c] || 0, valor = Math.floor(Math.floor(q) * R.precoVenda(c) + (x.troco || 0) + 1e-6);
-      h += `<li><span class="mini" style="${iconePlanta(c, 1.5)}"></span><span>${cu.nome}</span><b>${fmt(q)}</b>`
+      const q = x.estoque[c] || 0, qInt = Math.floor(q), valor = Math.floor(qInt * R.precoVenda(c) + (x.troco || 0) + 1e-6);
+      let barTag = '';
+      if (x.niveis.bar) {
+        const upg = R.upgradeBarDe(x, c);
+        if (upg) {
+          barTag = `<span class="bar-tag art" title="${R.nomeDe(upg)} está substituindo ${cu.nome} no Bar (dá bônus maior e guarda suas ${cu.nome.toLowerCase()}s pras fábricas)">★ ${R.nomeDe(upg)}</span>`;
+        } else if (q > res + 0.01) {
+          barTag = `<span class="bar-tag ok" title="Vendendo no Bar${res > 0 ? ` (guardando ${res} de reserva pras fábricas)` : ''}">No Bar</span>`;
+        } else if (res > 0) {
+          barTag = `<span class="bar-tag res" title="Guarda ${res} pras fábricas — precisa de ${minBar} pra começar a vender no Bar">${qInt}/${minBar} p/ Bar</span>`;
+        }
+      }
+      h += `<li><span class="mini" style="${iconePlanta(c, 1.5)}"></span><span class="cel-nome">${cu.nome}${barTag}</span><b>${fmt(q)}</b>`
         + (visitando ? '<span></span>' : `<button type="button" class="cassino-botao pequeno" data-vender="${c}" ${valor >= 1 ? '' : 'disabled'}>Vender ${fmt(valor)}</button>`) + '</li>';
     }
     if (cheio) h = h.replace('<ul>', '<p class="cassino-aviso">Celeiro cheio: o que não cabe vai pra feira, pela metade do preço, e cai no cofre.</p><ul>');
@@ -1777,6 +1790,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     if (visitando || !x.despensa) return;
     const el = $('.cassino-despensa');
     const cap = R.capacidadeDespensa(x), total = R.totalDespensa(x);
+    const minCoz = R.COZINHA_RESERVA + 1;
+    const upgradeItens = new Set(Object.values(R.UPGRADE_BAR).flat());
     let chips = '', lista = '', algum = false;
     for (const [k, it] of Object.entries(R.ITENS)) {
       const q = Math.floor(x.despensa[k] || 0);
@@ -1784,13 +1799,24 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       algum = true;
       chips += `<span class="despensa-chip" title="${it.nome}: ${fmt(q)}"><span class="mini" style="${iconeItem(k, 1.1)}"></span><b>${fmt(q)}</b></span>`;
       const valor = Math.floor(q * it.valor * R.VENDA_DIRETA + (x.troco || 0) + 1e-6);
-      lista += `<li><span class="mini" style="${iconeItem(k)}"></span><span>${it.nome}</span><b>${fmt(q)}</b><button type="button" class="cassino-botao pequeno" data-vender-item="${k}" aria-label="Vender ${q} ${it.nome} na feira por ${fmt(valor)}">Vender ${fmt(valor)}</button></li>`;
+      let barTag = '';
+      if (x.niveis.bar && Object.hasOwn(R.COZINHA, k)) {
+        if (q >= minCoz) {
+          barTag = upgradeItens.has(k)
+            ? `<span class="bar-tag art" title="Substitui a fruta crua no Bar com bônus maior (+8% / +10% c/ barman) e guarda ${R.COZINHA_RESERVA} de reserva">★ No Bar</span>`
+            : `<span class="bar-tag ok" title="Vendendo na Cozinha do Bar (guarda ${R.COZINHA_RESERVA} de reserva)">No Bar</span>`;
+        } else {
+          barTag = `<span class="bar-tag res" title="A Cozinha do Bar sempre guarda ${R.COZINHA_RESERVA} — começa a vender a partir de ${minCoz}">${q}/${minCoz} p/ Bar</span>`;
+        }
+      }
+      lista += `<li><span class="mini" style="${iconeItem(k)}"></span><span class="cel-nome">${it.nome}${barTag}</span><b>${fmt(q)}</b><button type="button" class="cassino-botao pequeno" data-vender-item="${k}" aria-label="Vender ${q} ${it.nome} na feira por ${fmt(valor)}">Vender ${fmt(valor)}</button></li>`;
     }
     if (!algum) lista = '<li class="vazio">Vazia. Clique no moinho ou cercado na fazenda pra produzir.</li>';
     const aviso = total >= cap ? '<p class="cassino-aviso">Despensa cheia: o que fica pronto espera no bicho ou na fábrica.</p>' : '';
+    const dicaBar = x.niveis.bar ? `<p class="despensa-bar-dica">Cozinha do Bar: guarda <b>${R.COZINHA_RESERVA}</b> de cada item — vende no Bar a partir de <b>${minCoz}</b>.</p>` : '';
     const sumario = `<span class="despensa-titulo"><b>Despensa</b><small>${fmt(total)}/${fmt(cap)}</small></span>`
       + (chips ? `<span class="despensa-chips">${chips}</span>` : '<span class="despensa-vazio-tag">vazia</span>');
-    const corpo = `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div>${aviso}<ul>${lista}</ul>`;
+    const corpo = `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div>${dicaBar}${aviso}<ul>${lista}</ul>`;
     let det = el.querySelector('.cassino-despensa-det');
     if (!det) {
       el.innerHTML = `<details class="cassino-despensa-det"><summary></summary><div class="despensa-corpo"></div></details>`;

@@ -7,14 +7,14 @@ export const MIN = 60e3, HORA = 3600e3, DIA = 86400e3;
 // Cada plantio rende porções proporcionais ao tempo (1 porção a cada 5 min).
 // preco = quanto o bar cobra por porção: semente cara vale mais por canteiro.
 export const CULTURAS = {
-  trigo:   { nome: 'Trigo',   tempo: 2 * MIN,  porcoes: 1,  preco: 1,  produto: 'Torrada',          icone: 'pastry_bread',       desbloqueio: 0,      folha: [5, 0] },
-  milho:   { nome: 'Milho',   tempo: 5 * MIN,  porcoes: 1,  preco: 2,  produto: 'Pipoca',           icone: 'snack_popcorn',      desbloqueio: 0,      folha: [9, 0] },
-  cana:    { nome: 'Cana',    tempo: 12 * MIN, porcoes: 2,  preco: 3,  produto: 'Caldo de cana',    icone: 'food_sugar',         desbloqueio: 150,    folha: [4, 1] },
-  morango: { nome: 'Morango', tempo: 20 * MIN, porcoes: 4,  preco: 3,  produto: 'Bolo de morango',  icone: 'cake_strawberry',    desbloqueio: 300,    folha: [6, 0] },
-  laranja: { nome: 'Laranja', tempo: 1 * HORA, porcoes: 12, preco: 4,  produto: 'Suco de laranja',  icone: 'fruit_orange_slice', desbloqueio: 1500,   folha: [8, 0] },
-  cafe:    { nome: 'Café',    tempo: 2 * HORA, porcoes: 24, preco: 6,  produto: 'Expresso',         icone: 'coffee_espresso',    desbloqueio: 5000,   folha: [7, 1] },
-  uva:     { nome: 'Uva',     tempo: 4 * HORA, porcoes: 48, preco: 8,  produto: 'Vinho',            icone: 'drink_wine',         desbloqueio: 15000,  folha: [5, 1] },
-  abacaxi: { nome: 'Abacaxi', tempo: 8 * HORA, porcoes: 96, preco: 10, produto: 'Piña colada',      icone: 'drink_pinacolada',   desbloqueio: 35000,  folha: [4, 0] },
+  trigo:   { nome: 'Trigo',   tempo: 2 * MIN,  porcoes: 1,  preco: 1,  produto: 'Grãos de trigo',   icone: 'pastry_bread',       desbloqueio: 0,      folha: [5, 0] },
+  milho:   { nome: 'Milho',   tempo: 5 * MIN,  porcoes: 1,  preco: 2,  produto: 'Milho cozido',     icone: 'snack_popcorn',      desbloqueio: 0,      folha: [9, 0] },
+  cana:    { nome: 'Cana',    tempo: 12 * MIN, porcoes: 2,  preco: 3,  produto: 'Cana fresca',      icone: 'food_sugar',         desbloqueio: 150,    folha: [4, 1] },
+  morango: { nome: 'Morango', tempo: 20 * MIN, porcoes: 4,  preco: 3,  produto: 'Morangos frescos', icone: 'cake_strawberry',    desbloqueio: 300,    folha: [6, 0] },
+  laranja: { nome: 'Laranja', tempo: 1 * HORA, porcoes: 12, preco: 4,  produto: 'Laranjas frescas', icone: 'fruit_orange_slice', desbloqueio: 1500,   folha: [8, 0] },
+  cafe:    { nome: 'Café',    tempo: 2 * HORA, porcoes: 24, preco: 6,  produto: 'Grãos de café',    icone: 'coffee_espresso',    desbloqueio: 5000,   folha: [7, 1] },
+  uva:     { nome: 'Uva',     tempo: 4 * HORA, porcoes: 48, preco: 8,  produto: 'Cacho de uva',     icone: 'drink_wine',         desbloqueio: 15000,  folha: [5, 1] },
+  abacaxi: { nome: 'Abacaxi', tempo: 8 * HORA, porcoes: 96, preco: 10, produto: 'Abacaxi fresco',   icone: 'drink_pinacolada',   desbloqueio: 35000,  folha: [4, 0] },
 };
 export const VENDA_DIRETA = 0.5; // a feira (vender direto) paga metade do preço do bar (40% até a 5.1.6)
 export const precoVenda = c => CULTURAS[c].preco * VENDA_DIRETA;
@@ -87,7 +87,19 @@ export function registrarFama(e, id, quanto, agora) {
   return depois > antes ? depois : 0;
 }
 
-export const BONUS_BAR = 0.05, BONUS_BARMAN = 0.07; // por produto diferente no bar, sem e com o Barman
+export const BONUS_BAR = 0.05, BONUS_BARMAN = 0.07; // por produto simples no bar, sem e com o Barman
+export const BONUS_BAR_ARTESANAL = 0.08, BONUS_BARMAN_ARTESANAL = 0.10; // quando a cultura tem upgrade artesanal no bar
+export const CELEIRO_RESERVA = 10; // porções guardadas pras fábricas quando já existe alguma fábrica construída
+// Receitas artesanais que fazem upgrade do slot da cultura no Bar (substituem a fruta crua e pagam bônus maior).
+export const UPGRADE_BAR = {
+  milho:   ['pao', 'pizza'],
+  morango: ['bolo_morango', 'iogurte'],
+  laranja: ['suco_laranja'],
+  cafe:    ['cappuccino', 'bolo_cafe'],
+  uva:     ['vinho_art', 'geleia_uva', 'tabua_frios'],
+  abacaxi: ['vitamina', 'torta_tropical'],
+};
+export const reservaCeleiro = e => Object.keys(e.fabricas || {}).length > 0 ? CELEIRO_RESERVA : 0;
 
 // Equipe contratável (corpo = boneco de cassino/corpo0N.png). Só o cargo aparece;
 // as chaves antigas (neves, ll…) ficam porque estão nos saves.
@@ -561,15 +573,29 @@ export function multiplicadorGeral(e) {
   if (e.funcionarios.cast) m *= 1.10;
   return m;
 }
+export function upgradeBarDe(e, cultura) {
+  if (!e.niveis.bar || !UPGRADE_BAR[cultura]) return null;
+  return UPGRADE_BAR[cultura].find(k => (e.despensa?.[k] || 0) > COZINHA_RESERVA + 0.01) || null;
+}
+export function upgradesBarAtivos(e) {
+  if (!e.niveis.bar) return [];
+  return Object.keys(UPGRADE_BAR).filter(c => Boolean(upgradeBarDe(e, c)));
+}
 export function produtosNoBar(e) {
   if (!e.niveis.bar) return [];
-  return Object.keys(e.estoque).filter(c => e.estoque[c] >= 0.01);
+  const res = reservaCeleiro(e);
+  return Object.keys(e.estoque).filter(c => !upgradeBarDe(e, c) && (e.estoque[c] || 0) > res + 0.01);
 }
-// Cada produto da colheita no bar dá o bônus; a cozinha inteira conta como um só
-// (senão os 6 pratos dariam +30% só por ter um de cada guardado).
+// Cada cultura simples no bar dá +5% (+7% com Barman); cada cultura elevada pra artesanal
+// dá +8% (+10% com Barman) e para de consumir a fruta crua. Outros pratos da cozinha dão +1 bônus.
 export function bonusBar(e) {
-  const tipos = produtosNoBar(e).length + (pratosNoBar(e).length ? 1 : 0);
-  return tipos * (e.funcionarios.neves ? BONUS_BARMAN : BONUS_BAR);
+  const simples = produtosNoBar(e).length;
+  const artesanais = upgradesBarAtivos(e).length;
+  const usadosEmUpgrade = new Set(upgradesBarAtivos(e).map(c => upgradeBarDe(e, c)));
+  const temOutrosPratos = pratosNoBar(e).some(k => !usadosEmUpgrade.has(k));
+  const bSimples = e.funcionarios.neves ? BONUS_BARMAN : BONUS_BAR;
+  const bArt = e.funcionarios.neves ? BONUS_BARMAN_ARTESANAL : BONUS_BAR_ARTESANAL;
+  return (simples + (temOutrosPratos ? 1 : 0)) * bSimples + artesanais * bArt;
 }
 // ---- Cozinha do bar (5.2) ----
 // O bar também serve pratos feitos com o que está na despensa. Cada prato vendido paga
@@ -695,7 +721,11 @@ export function avancar(e, agora) {
     // Bar vende um pouco de cada produto (com o cofre cheio ele fecha e não gasta).
     if (e.niveis.bar && !cheio) {
       const gasto = consumoBar(e) * h;
-      for (const c of produtosNoBar(e)) e.estoque[c] = Math.max(0, e.estoque[c] - gasto);
+      const resCel = reservaCeleiro(e);
+      for (const c of produtosNoBar(e)) {
+        const resta = e.estoque[c] - gasto;
+        e.estoque[c] = resta < resCel + 0.01 ? resCel : resta;
+      }
       // cozinha: tira os pratos vendidos da despensa, sem passar da reserva
       for (const k of pratosNoBar(e)) {
         const resta = e.despensa[k] - porHoraCozinha(e) * h;

@@ -1538,3 +1538,33 @@ test('6.0 pós-playtest: virada de temporada mantém perfis assimétricos distin
   const pC = c.pedir('ver').estado.perfilDrop[0];
   assert.equal(new Set([pA, pB, pC]).size, 3, 'perfis continuam heterogêneos na Temporada 2');
 });
+
+test('6.0 bar artesanal: reserva de 10 no celeiro com fábrica e upgrade artesanal substitui a fruta com bônus maior', () => {
+  const t = Date.UTC(2026, 11, 5, 12);
+  const e = R.novoEstado(t);
+  e.niveis.bar = 1;
+  e.culturas.laranja = true;
+  e.estoque.laranja = 20;
+  // Sem fábrica: vende desde 1 (reserva = 0), bônus 5%
+  assert.equal(R.reservaCeleiro(e), 0);
+  assert.deepEqual(R.produtosNoBar(e), ['laranja']);
+  assert.ok(Math.abs(R.bonusBar(e) - R.BONUS_BAR) < 1e-9);
+  // Com fábrica construída: reserva de 10 no celeiro
+  e.fabricas.cafeteria = { fila: [] };
+  assert.equal(R.reservaCeleiro(e), R.CELEIRO_RESERVA);
+  e.estoque.laranja = 10;
+  assert.deepEqual(R.produtosNoBar(e), [], 'com 10 fica na reserva pras fábricas');
+  e.estoque.laranja = 20;
+  assert.deepEqual(R.produtosNoBar(e), ['laranja'], 'acima de 10 vende no bar');
+  // Avança 5h: nunca desce abaixo da reserva de 10
+  R.avancar(e, t + 5 * R.HORA);
+  assert.ok(e.estoque.laranja >= R.CELEIRO_RESERVA - 1e-6, 'bar preserva a reserva de 10');
+  // Com Suco de laranja (>= 5 na despensa): faz upgrade artesanal, para de gastar laranja crua e sobe bônus pra +8%
+  e.estoque.laranja = 20;
+  e.despensa.suco_laranja = R.COZINHA_RESERVA + 3;
+  assert.equal(R.upgradeBarDe(e, 'laranja'), 'suco_laranja');
+  assert.deepEqual(R.produtosNoBar(e), [], 'laranja crua sai do bar quando suco artesanal está ativo');
+  assert.ok(Math.abs(R.bonusBar(e) - R.BONUS_BAR_ARTESANAL) < 1e-9, 'bônus artesanal +8%');
+  e.funcionarios.neves = true;
+  assert.ok(Math.abs(R.bonusBar(e) - R.BONUS_BARMAN_ARTESANAL) < 1e-9, 'bônus artesanal +10% com barman');
+});
