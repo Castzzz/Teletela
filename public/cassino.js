@@ -2595,10 +2595,14 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       if (!d.ajudas.length) {
         h += '<p class="cassino-vazio">Tudo tranquilo na vizinhança! Marque caixas da sua Carga ou árvores murchas com ! pra pedir ajuda aqui.</p>';
       } else {
-        h += '<ul class="jornal-lista">' + d.ajudas.map(a => {
+        // teto diário de caixas de amigos (CARGA.ajudasDia); o contador zera na virada do dia
+        const restam = Math.max(0, R.CARGA.ajudasDia - (e.dia === R.diaDe(agora()) ? e.caixasHoje || 0 : 0));
+        const temCaixa = d.ajudas.some(a => a.tipo === 'caixa');
+        h += (temCaixa ? `<p class="painel-dica">${restam ? `Você ainda pode encher ${restam} de ${R.CARGA.ajudasDia} caixas de amigos hoje.` : `Você já encheu ${R.CARGA.ajudasDia} caixas de amigos hoje. Amanhã tem mais.`}</p>` : '')
+          + '<ul class="jornal-lista">' + d.ajudas.map(a => {
           if (a.tipo === 'caixa') {
             const tem = Math.floor(R.quanto(e, a.item));
-            const pode = tem >= a.qtd;
+            const pode = tem >= a.qtd && restam > 0;
             return `<li class="jornal-card ajuda"><span class="mini-moldura"><span class="mini" style="${iconeItem(a.item, 2)}"></span></span>`
               + `<div class="jornal-info"><strong><span class="selo-urgente">!</span> ${esc(a.nome)}: ${a.qtd}× ${R.nomeDe(a.item)}</strong>`
               + `<small>Carga Cooperativa · Você tem <b>${fmt(tem)}</b> · +${fmt(a.paga)} coins + 2 Vales</small></div>`
@@ -3128,12 +3132,6 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       return;
     }
     if (d.roca === 'plantar') return abrirSementes(e.canteiros.some(c => !c) ? 'vazios' : 'todos', null, b);
-    if (d.entregar != null) {
-      const r = await acao('entregar', { i: Number(d.entregar) }, ev, x => `+${fmt(x.valor)}`);
-      if (r) showToast(`Encomenda entregue: +${fmt(r.valor)} coins.`, 'success', 1800);
-      return;
-    }
-    if (d.trocarEncomenda != null) return acao('trocarEncomenda', { i: Number(d.trocarEncomenda) });
     // ---- Fazenda 5.2 ----
     if (d.bicho) {
       const b2 = R.BICHOS[d.bicho];

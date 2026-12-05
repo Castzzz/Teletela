@@ -152,7 +152,7 @@ export function diaDe(ms) { return Math.floor((ms + BRASILIA) / DIA); }
 // legado: o que foi comprado na lojinha das estrelas; culturas só passam com o Banco de sementes.
 // decoracao: cosmético do salão; por padrão zera na temporada (passar e.decoracao em fimTemporada se virar legado).
 export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, culturas = { milho: true, trigo: true }, decoracao = null) {
-  return garantirEncomendas(garantirFazenda(garantirLayout(aplicarLegado({
+  return garantirFazenda(garantirLayout(aplicarLegado({
     versao: 1, salao2: true, salao3: true, fazenda2: true, fazenda4: true, fazenda5: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, visto: agora, inauguracao: novaInauguracao(agora),
     fichas: FICHAS_TEMPORADA, cofre: 0, ganhoTemporada: 0,
     maquinas: { caca: 0, roleta: 0, vinte: 0, poker: 0 },
@@ -165,9 +165,8 @@ export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, cult
     fazendaLayout: {},
     dia: diaDe(agora), cliquesHoje: 0, visitasHoje: 0, ajudasHoje: {},
     cliquesRecentes: [],
-    encomendas: [], encomendasN: 0,
     fama: {}, famaHoje: {},
-  })), agora), agora);
+  })), agora);
 }
 
 export const nivel = (e, id) => MELHORIAS[id].valores[e.niveis[id]];
@@ -519,51 +518,16 @@ export function migrarFazenda(e) {
   const devolve = e.niveis.irrigacao ? 6000 : 0;
   delete e.niveis.irrigacao;
   if (e.legado) delete e.legado.irrigacao;
-  e.encomendas ??= []; e.encomendasN ??= 0; e.visto ??= e.ultimo; e.niveis.fazendeiro ??= 0;
+  e.visto ??= e.ultimo; e.niveis.fazendeiro ??= 0;
   e.fazenda2 = true;
-  garantirEncomendas(e, e.ultimo);
   return devolve;
 }
 
-// ---- Encomendas ----
-// Quadro com 3 pedidos que pagam 1,75× o preço do bar. Entregou ou trocou, a vaga
-// espera um pouco e chega outro; pedido parado vence em 6 h (senão ficava pra sempre o
-// mesmo, sem as culturas novas). O tamanho acompanha o celeiro (10% a 30% dele por
-// pedido), pra valer no começo e no fim. Pensadas pra somar uns 5% da renda de quem
-// entrega 3 a 5 por dia. O sorteio é fixo pela conta e pelo número do pedido, então o
-// app e o servidor mostram o mesmo pedido sem combinar.
-export const ENCOMENDAS = { vagas: 3, premio: 1.75, espera: 3 * HORA, troca: 30 * MIN, validade: 6 * HORA };
+// Sorteio com semente (mesmo resultado no app e no servidor).
 function sorteador(semente) {
   let a = semente >>> 0;
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-function novaEncomenda(e, agora) {
-  const n = e.encomendasN++;
-  const rnd = sorteador(Math.floor(e.inicio / 1000) ^ Math.imul(n + 1, 2654435761));
-  const liberadas = Object.keys(CULTURAS).filter(c => e.culturas[c]);
-  const tipos = liberadas.length > 1 && rnd() < 0.5 ? 2 : 1;
-  const itens = {};
-  let valor = 0;
-  for (let k = 0; k < tipos; k++) {
-    const opcoes = liberadas.filter(c => !itens[c]);
-    const c = opcoes[Math.floor(rnd() * opcoes.length)];
-    const q = Math.max(5, Math.round(capacidadeCeleiro(e) * (0.10 + rnd() * 0.20) / tipos / 5) * 5);
-    itens[c] = q; valor += q * CULTURAS[c].preco;
-  }
-  // Proporcional ao pedido: arredondar pra 5 fazia 5 milhos pagarem mais por milho que 10.
-  return { itens, paga: Math.max(5, Math.round(valor * ENCOMENDAS.premio * multiplicadorGeral(e))), vence: agora + ENCOMENDAS.validade };
-}
-export function garantirEncomendas(e, agora) {
-  e.encomendas ??= []; e.encomendasN ??= 0;
-  for (let i = 0; i < ENCOMENDAS.vagas; i++) {
-    const v = e.encomendas[i];
-    // Pedido de antes da 5.2.3 (sem prazo) ganha 1 h antes de vencer.
-    if (v?.itens && v.vence == null) v.vence = agora + HORA;
-    if (!v || (v.volta != null && v.volta <= agora) || (v.vence != null && v.vence <= agora)) e.encomendas[i] = novaEncomenda(e, agora);
-  }
-  return e;
-}
-export const podeEntregar = (e, enc) => Boolean(enc?.itens) && Object.entries(enc.itens).every(([c, q]) => (e.estoque[c] || 0) >= q - 1e-9);
 
 export const usados = e => Object.values(e.maquinas).reduce((a, b) => a + b, 0);
 // Preço redondo: de 5 em 5 até 1.000, de 50 em 50 até 10.000, depois de 100 em 100.
@@ -675,7 +639,7 @@ export function taxaHora(e, agora) {
 
 function virarDia(e, agora) {
   const d = diaDe(agora);
-  if (d !== e.dia) { e.dia = d; e.cliquesHoje = 0; e.visitasHoje = 0; e.ajudasHoje = {}; e.famaHoje = {}; e.gorjetasHoje = 0; e.valesHoje = 0; }
+  if (d !== e.dia) { e.dia = d; e.cliquesHoje = 0; e.visitasHoje = 0; e.ajudasHoje = {}; e.famaHoje = {}; e.gorjetasHoje = 0; e.valesHoje = 0; e.caixasHoje = 0; }
 }
 
 // Na colheita o canteiro é replantado: a "próxima" escolhida pelo jogador, ou a mesma.
@@ -768,7 +732,7 @@ export function avancar(e, agora) {
   virarDia(e, agora);
   garantirBalcao(e, agora);
   garantirCarga(e, agora);
-  return garantirEncomendas(e, agora);
+  return e;
 }
 
 // Tratador: recolhe o que ficou pronto (se couber na despensa) e dá ração a quem tem fome.
@@ -822,22 +786,6 @@ export const acoes = {
   arrancar(e, i) {
     if (!e.canteiros[i]) return { ok: false, erro: 'Canteiro já está vazio.' };
     e.canteiros[i] = null;
-    return { ok: true };
-  },
-  // Entrega uma encomenda com o que tem no celeiro.
-  entregar(e, i, agora) {
-    const enc = e.encomendas?.[i];
-    if (!enc?.itens) return { ok: false, erro: 'Esse pedido ainda não chegou.' };
-    if (!podeEntregar(e, enc)) return { ok: false, erro: 'Falta coisa no celeiro.' };
-    for (const [c, q] of Object.entries(enc.itens)) e.estoque[c] -= q;
-    ganhar(e, enc.paga);
-    e.encomendas[i] = { volta: agora + ENCOMENDAS.espera };
-    return { ok: true, valor: enc.paga };
-  },
-  // Descarta o pedido; outro chega em meia hora.
-  trocarEncomenda(e, i, agora) {
-    if (!e.encomendas?.[i]?.itens) return { ok: false, erro: 'Esse pedido ainda não chegou.' };
-    e.encomendas[i] = { volta: agora + ENCOMENDAS.troca };
     return { ok: true };
   },
   // n: quantas porções (5.2.4); sem n vende tudo, como antes.
@@ -1065,7 +1013,6 @@ export function recuarTempo(e, ms) {
   // a inauguração anda junto, senão o tempo pulado cai antes dela e rende sem o ×2
   if (e.inauguracao) { e.inauguracao.de -= ms; e.inauguracao.ate -= ms; }
   for (const c of e.canteiros) if (c) c.plantado -= ms;
-  for (const v of e.encomendas || []) { if (v.volta != null) v.volta -= ms; if (v.vence != null) v.vence -= ms; }
   for (const lista of Object.values(e.bichos || {})) for (const b of lista) if (b.comeu != null) b.comeu -= ms;
   for (const f of Object.values(e.fabricas || {})) for (const p of f.fila) p.fim -= ms;
   for (const v of e.balcao || []) { if (v.ate != null) v.ate -= ms; if (v.volta != null) v.volta -= ms; }
@@ -1344,6 +1291,7 @@ export function garantirFazenda(e, agora = e.ultimo) {
   }
   // 6.0 (fazenda5): novos bichos, materiais assimétricos, vales, carga coop, maestria, filas, trocas, pomar e decoração
   if (!e.fazenda5) {
+    delete e.encomendas; delete e.encomendasN; // 6.0: a Carga substituiu as encomendas
     e.culturas ??= { milho: true };
     e.culturas.trigo = true;
     e.fazenda5 = true;
@@ -1470,7 +1418,9 @@ export const podeAtender = (e, p) => Boolean(p?.itens) && temTudo(e, p.itens);
 // 3 a 6 caixas misturando culturas + produtos das fábricas liberadas.
 // O dono pode marcar até 2 caixas com `!` (Pedir Ajuda); amigos enchem e ganham coins + 2 Vales.
 // Quando todas as caixas estão cheias, despachar dá Bônus de Carga Completa + 1 a 2 Materiais garantidos!
-export const CARGA = { prazo: 8 * HORA, espera: 90 * MIN, troca: 30 * MIN, premio: 2.2, premioAjuda: 1.8, bonusCompleto: 0.35, maxAjudas: 2 };
+// ajudasDia: quantas caixas de amigos cada pessoa pode encher por dia (ajudar paga 1,8× o valor e a feira 0,5×:
+// sem teto, dois amigos combinando trocavam produto por coin o dia todo).
+export const CARGA = { prazo: 8 * HORA, espera: 90 * MIN, troca: 30 * MIN, premio: 2.2, premioAjuda: 1.8, bonusCompleto: 0.35, maxAjudas: 2, ajudasDia: 5 };
 function gerarCaixasCarga(e, n) {
   const rnd = sorteador(Math.floor((e.inicio || 1) / 1000) ^ Math.imul(n + 31, 2654435761));
   const opcoes = possiveis(e);
@@ -1752,8 +1702,11 @@ Object.assign(acoes, {
   // Amigo enche a caixa `!` de outro jogador: roda na conta do ajudante pra validar/tirar estoque e pagar.
   ajudarCaixa(e, caixa, agora) {
     if (!caixa || caixa.cheia || !caixa.ajuda) return { ok: false, erro: 'Essa caixa não precisa mais de ajuda.' };
+    virarDia(e, agora);
+    if ((e.caixasHoje || 0) >= CARGA.ajudasDia) return { ok: false, erro: `Você já encheu ${CARGA.ajudasDia} caixas de amigos hoje. Amanhã tem mais.` };
     if (quanto(e, caixa.item) < caixa.qtd - 1e-9) return { ok: false, erro: `Você não tem ${caixa.qtd}× ${nomeDe(caixa.item)}.` };
     tirar(e, caixa.item, caixa.qtd);
+    e.caixasHoje = (e.caixasHoje || 0) + 1;
     const valor = Math.max(10, Math.round(caixa.qtd * valorDe(caixa.item) * CARGA.premioAjuda * multiplicadorGeral(e)));
     ganhar(e, valor);
     const vales = darVales(e, 2, agora);

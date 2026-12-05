@@ -404,67 +404,9 @@ test('fazenda de antes da 5.1.6: celeiro sobe pro degrau novo e a irrigação vo
   const a = conectar('Ana'), b = conectar('Bia');
   const r = a.pedir('ver');
   assert.equal(r.estado.niveis.irrigacao, undefined);
-  assert.equal(r.estado.encomendas.length, 3);
+  assert.equal(r.estado.encomendas, undefined, '6.0: a Carga substituiu as encomendas');
   assert.equal(a.saldo - b.saldo, 6000, 'só quem tinha irrigação recebe');
   fs.rmSync(dir, { recursive: true, force: true });
-});
-
-test('encomendas: entregar paga 1,75× o bar, trocar espera meia hora, e o pedido é o mesmo no app', () => {
-  const { conectar, passar } = montar();
-  const a = conectar('Ana');
-  let r = a.pedir('ver');
-  assert.equal(r.estado.encomendas.length, 3);
-  // o app sorteia igual ao servidor
-  const copia = structuredClone(r.estado);
-  copia.encomendas = []; copia.encomendasN = 0; R.garantirEncomendas(copia, r.agora);
-  assert.deepEqual(copia.encomendas, r.estado.encomendas);
-  const enc = r.estado.encomendas[0];
-  const culturasEnc = Object.keys(enc.itens);
-  assert.ok(culturasEnc.every(c => c === 'milho' || c === 'trigo'));
-  const valorEsperado = culturasEnc.reduce((s, c) => s + enc.itens[c] * R.CULTURAS[c].preco, 0);
-  assert.equal(enc.paga, Math.max(5, Math.round(valorEsperado * 1.75)));
-  assert.equal(a.pedir('entregar', { i: 0 }).erro, 'Falta coisa no celeiro.');
-  for (const c of culturasEnc) {
-    a.pedir('plantarVazios', { cultura: c });
-    passar(20 * R.MIN); a.pedir('ver');
-    for (let k = 0; k < 3; k++) a.pedir('arrancar', { i: k });
-  }
-  const antes = a.saldo;
-  r = a.pedir('entregar', { i: 0 });
-  assert.equal(r.resultado.valor, enc.paga);
-  assert.equal(a.saldo, antes + enc.paga);
-  assert.ok(r.estado.encomendas[0].volta > r.agora);
-  assert.ok(a.pedir('entregar', { i: 0 }).erro);
-  r = a.pedir('trocarEncomenda', { i: 1 });
-  assert.equal(r.estado.encomendas[1].volta, r.agora + R.ENCOMENDAS.troca);
-  passar(R.ENCOMENDAS.troca);
-  r = a.pedir('ver');
-  assert.ok(r.estado.encomendas[1].itens, 'chegou outro');
-  assert.ok(!r.estado.encomendas[0].itens, 'o entregue ainda espera');
-  passar(R.ENCOMENDAS.espera);
-  assert.ok(a.pedir('ver').estado.encomendas[0].itens);
-  assert.ok(a.pedir('entregar', { i: 'x' }).erro);
-});
-
-test('encomendas: pedido parado vence e chega outro com as culturas liberadas', () => {
-  const t = Date.UTC(2026, 0, 5, 12);
-  const e = R.novoEstado(t);
-  e.encomendas = [{ itens: { milho: 5 }, paga: 20 }, { itens: { milho: 5 }, paga: 20 }, { itens: { milho: 10 }, paga: 35 }];
-  e.culturas.morango = true;
-  R.garantirEncomendas(e, t);
-  assert.equal(e.encomendas[0].vence, t + R.HORA, 'pedido antigo ganha 1 h');
-  R.garantirEncomendas(e, t + R.HORA);
-  assert.ok(e.encomendas.every(v => v.vence === t + R.HORA + R.ENCOMENDAS.validade), 'trocou os três');
-  // proporcional ao valor base de cada cultura
-  const porValor = [];
-  for (let n = 0; n < 40; n++) {
-    const x = R.novoEstado(t); x.encomendasN = n; x.encomendas = []; R.garantirEncomendas(x, t);
-    for (const v of x.encomendas) {
-      const base = Object.entries(v.itens).reduce((s, [c, q]) => s + q * R.CULTURAS[c].preco, 0);
-      porValor.push(v.paga / base);
-    }
-  }
-  assert.ok(Math.max(...porValor) - Math.min(...porValor) < 0.3, JSON.stringify([Math.min(...porValor), Math.max(...porValor)]));
 });
 
 test('ajuda: quem recebe ganha metade da renda por hora de quem ajudou', () => {
@@ -1606,4 +1548,43 @@ test('5.2.6: a vaca dá 3 leites por refeição, até 5 vacas; recolhe só se co
   assert.equal(e.despensa.leite, 6);
   assert.notEqual(e.bichos.vaca[0].comeu, null);
   function totalDesp(x) { return Object.values(x.despensa).reduce((a, b) => a + b, 0); }
+});
+
+test('6.0: cada pessoa enche no máximo CARGA.ajudasDia caixas de amigos por dia', () => {
+  const t = Date.UTC(2026, 11, 5, 15);
+  const eb = R.novoEstado(t);
+  const caixa = () => ({ item: 'milho', qtd: 1, ajuda: true, cheia: false });
+  eb.estoque.milho = 50;
+  for (let i = 0; i < R.CARGA.ajudasDia; i++) assert.equal(R.acoes.ajudarCaixa(eb, caixa(), t).ok, true, `ajuda ${i + 1}`);
+  const recusa = R.acoes.ajudarCaixa(eb, caixa(), t);
+  assert.match(recusa.erro, /caixas de amigos hoje/);
+  assert.equal(eb.estoque.milho, 50 - R.CARGA.ajudasDia, 'a recusada não tira estoque');
+  // no dia seguinte (Brasília) zera
+  assert.equal(R.acoes.ajudarCaixa(eb, caixa(), t + R.DIA).ok, true);
+});
+
+test('6.0: a meta do mutirão conta só quem mexeu no cassino nos últimos 7 dias', () => {
+  const { conectar, passar } = montar();
+  const minimos = [25, 35, 10, 50]; // MUTIROES[*].min: meta de 1 pessoa ativa
+  const a = conectar('Ana'), b = conectar('Beto'), c = conectar('Caio');
+  b.pedir('ver'); c.pedir('ver');
+  passar(7 * R.DIA); // semana nova com os 3 ativos (vistos há exatamente 7 dias)
+  a.pedir('ver'); b.pedir('ver'); c.pedir('ver');
+  const com3 = a.pedir('jornal').jornal.mutirao.meta;
+  assert.ok(!minimos.includes(com3), `com 3 ativos a meta cresce (${com3})`);
+  passar(8 * R.DIA); // só a Ana volta: Beto e Caio estão parados há 8 dias
+  const com1 = a.pedir('jornal').jornal.mutirao.meta;
+  assert.ok(minimos.includes(com1), `só a Ana ativa: meta mínima (${com1})`);
+});
+
+test('6.0: save da 5.2 com encomendas perde elas na migração (a Carga ocupa o lugar)', () => {
+  const t = Date.UTC(2026, 11, 5, 15);
+  const e = R.novoEstado(t);
+  delete e.fazenda5;
+  e.encomendas = [{ itens: { milho: 5 }, paga: 20, vence: t + R.HORA }]; e.encomendasN = 7;
+  R.garantirFazenda(e, t);
+  assert.equal(e.encomendas, undefined);
+  assert.equal(e.encomendasN, undefined);
+  assert.ok(e.fazenda5);
+  assert.ok(e.carga, 'tem Carga');
 });

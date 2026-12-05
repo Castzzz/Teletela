@@ -103,7 +103,6 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       if (c.troca) e.trocas = [{ id: 1, da: { ...c.troca.da }, quer: { ...c.troca.quer } }];
       if (c.arvoreMurcha) e.arvores = [{ tipo: c.arvoreMurcha, colheitas: 0, murcha: true, revivida: false, ajuda: true, pronto: null }];
       R.garantirFazendaLayout(e);
-      e.encomendas = []; R.garantirEncomendas(e, t);
       e.carga = null; R.garantirCarga(e, t);
       if (e.carga?.caixas?.[0]) e.carga.caixas[0].ajuda = true;
       e.ultimo = t; e.ganhoTemporada = c.ganho;
@@ -193,7 +192,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       }
       const idx = Math.abs(Math.floor(sem / (7 * R.DIA))) % MUTIROES.length;
       const cfg = MUTIROES[idx];
-      const ativos = Math.max(1, [...jogadores.keys()].filter(k => !Object.hasOwn(DEMOS, k)).length);
+      // Só quem mexeu no cassino nos últimos 7 dias (e.visto): conta parada não sobe a meta da turma.
+      const ativos = Math.max(1, [...jogadores].filter(([k, j]) => !Object.hasOwn(DEMOS, k) && (j.estado.visto ?? j.estado.ultimo ?? 0) >= t - 7 * R.DIA).length);
       mutirao = {
         semana: sem,
         fim: sem + 7 * R.DIA,
@@ -407,12 +407,6 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = porcoes || venda ? { ok: true, porcoes, venda, drop: drops[0] || null } : { ok: false, erro: 'Nada pronto ainda.' };
           break;
         }
-        case 'entregar':
-          if (!inteiro(p.i)) return cb({ erro: 'Escolha o pedido.' });
-          r = rodar(e => R.acoes.entregar(e, p.i, t)); break;
-        case 'trocarEncomenda':
-          if (!inteiro(p.i)) return cb({ erro: 'Escolha o pedido.' });
-          r = rodar(e => R.acoes.trocarEncomenda(e, p.i, t)); break;
         case 'vender':
           if (!de(R.CULTURAS, p.cultura) || (p.n != null && !(Number.isSafeInteger(p.n) && p.n > 0))) return cb({ erro: 'Escolha o que vender.' });
           r = rodar(e => R.acoes.vender(e, p.cultura, p.n ?? null)); break;
