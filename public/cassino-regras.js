@@ -39,7 +39,7 @@ export const MELHORIAS = {
   fazendeiro: { nome: 'Fazendeiro',       valores: [6, 8, 10, 12],             custo: [800, 4000, 15000],           unidade: 'h' },
   adubo:     { nome: 'Adubo',             valores: [0, 5, 10, 15, 20],         custo: [1500, 5000, 12000, 30000],   unidade: '% mais rápido' },
   celeiro:   { nome: 'Celeiro',           valores: [60, 100, 150, 200, 300, 400, 550, 750, 1000, 1250, 1500], custo: [300, 500, 800, 1200, 1700, 2400, 3300, 4500, 6000, 8000], unidade: 'porções' },
-  // 5.2: nível 2 (Cozinha caprichada) sobe os pratos da cozinha pra 3× o valor do item (1,5× sem ela; 1,2× até a 5.2.6)
+  // 5.2: nível 2 (Cozinha caprichada) sobe os pratos da cozinha pra 3× o valor do item (1,4× sem ela; 1,2× até a 5.2.6)
   bar:       { nome: 'Abrir o bar',       valores: [0, 1, 2],                  custo: [1500, 20000],                unidade: '' },
   // 5.2: a despensa guarda o que vem dos bichos e das fábricas (o celeiro segue só pra colheita).
   // 5.2: fila maior só no moinho (com o Tratador, a ração vira o gargalo dos bichos)
@@ -535,7 +535,7 @@ const fatorBarman = e => e.funcionarios.neves ? BARMAN : 1;
 export const precoBar = (e, c) => (CULTURAS[c].preco + BAR_EXTRA) * fatorBarman(e);
 // ---- Cozinha do bar (5.2) ----
 // O bar também serve pratos feitos com o que está na despensa. Cada prato vendido paga
-// o valor do item × 1,5 (1,2 até a 5.2.6, quando a cozinha ainda dava bônus) e o
+// o valor do item × 1,4 (1,2 até a 5.2.6, quando a cozinha ainda dava bônus) e o
 // bar sempre deixa 3 de cada guardados pro balcão e pras receitas.
 export const COZINHA = {
   ovo:       { nome: 'Ovos mexidos' },
@@ -545,7 +545,7 @@ export const COZINHA = {
   croissant: { nome: 'Croissant' },
   queijo:    { nome: 'Porção de queijo' },
 };
-export const COZINHA_PRECO = 1.5, COZINHA_CAPRICHADA = 3, COZINHA_RESERVA = 3;
+export const COZINHA_PRECO = 1.4, COZINHA_CAPRICHADA = 3, COZINHA_RESERVA = 3;
 export const precoCozinha = e => e.niveis.bar >= 2 ? COZINHA_CAPRICHADA : COZINHA_PRECO;
 // pratos de cada tipo por hora: um terço do movimento do bar, no mínimo 4
 export const porHoraCozinha = e => Math.max(4, consumoBar(e) / 3);
@@ -570,7 +570,9 @@ export function taxaBase(e) {
 // pela fazenda vende mais) e o resto cresce com o movimento do cassino.
 // 5.1.4: a renda dobrou; o /120 mantém o gasto do celeiro igual ao de antes.
 // 5.1.6: cada canteiro traz 1 porção/h de pedido (era 0,5), pra os canteiros caros valerem.
-export function consumoBar(e) { return 4 + e.canteiros.length + taxaBase(e) / 120; }
+// 5.2.7: /90 (era /120) pra o bar-loja render no fim do jogo o mesmo que o bar com bônus.
+export const BAR_MOV = 90;
+export function consumoBar(e) { return 4 + e.canteiros.length + taxaBase(e) / BAR_MOV; }
 // Fichas por hora que o bar fatura vendendo o que tem no celeiro.
 export function rendaBar(e) {
   const pedido = consumoBar(e);
