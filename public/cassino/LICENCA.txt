@@ -16,4 +16,5 @@ Novos sprites da Fazenda 6.0 (CC0 / CC BY):
 - Pumpkin Garden Tiles (CC0) — https://opengameart.org/content/pumpkin-garden-tiles → decor_espantalho.png
 - Tiny Town, de Kenney (CC0) — https://kenney.nl → decor_poco.png e colmeia.png (recortados de cidade.png)
 - 16x16 Pigeon, Shrimp, Bee, Snail Pack (CC BY 4.0) — https://opengameart.org/content/16x16-pigeon-shrimp-bee-snail-pack → abelha.png (montado em 3×4, 16×16)
-- porco.png, decor_chafariz.png, food_flour.png e food_sugar.png: desenhados em pixel art pra Teletela na paleta da fazenda.
+- CC0 Tool Icons, de 7Soul1 (CC0) — https://opengameart.org/content/cc0-tool-icons → mat_corda.png
+- porco.png, decor_chafariz.png, mat_tabua.png, mat_prego.png, food_flour.png e food_sugar.png: desenhados em pixel art pra Teletela na paleta da fazenda.

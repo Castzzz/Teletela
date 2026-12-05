@@ -28,14 +28,9 @@ const folha = (src, col, lin, q, w, h, k) =>
   `background-image:url(${src});background-size:${w * k}px ${h * k}px;background-position:-${col * q * k}px -${lin * q * k}px;background-repeat:no-repeat`;
 const iconePlanta = (c, k = 2) => { const [lin, lado] = R.CULTURAS[c].folha; return folha('cassino/plantas.png', lado * 6, lin, 16, 192, 160, k); };
 const img = src => `background-image:url(${src})`;
-// Ícone de qualquer coisa da fazenda: planta (colheita), material (SVG), feno (ração) ou comida (despensa).
-const ICONE_MATERIAL = {
-  tabua: `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect x="1" y="4" width="14" height="8" rx="1.5" fill="#b97a45" stroke="#5c3618" stroke-width="1.3"/><path d="M2 7h12M2 10h12" stroke="#8b5528" stroke-width="1"/><circle cx="3.5" cy="8" r=".8" fill="#5c3618"/><circle cx="12.5" cy="8" r=".8" fill="#5c3618"/></svg>')}")`,
-  prego: `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M4 3h8v2.5H9.5V13l-1.5 2-1.5-2V5.5H4z" fill="#b8c4d0" stroke="#475569" stroke-width="1.2" stroke-linejoin="round"/></svg>')}")`,
-  corda: `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="none" stroke="#d4a76a" stroke-width="3"/><circle cx="8" cy="8" r="5.5" fill="none" stroke="#7c5323" stroke-width="1" stroke-dasharray="2 2"/></svg>')}")`,
-};
+// Ícone de qualquer coisa da fazenda: planta (colheita), material (pixel art), feno (ração) ou comida (despensa).
 const iconeItem = (k, esc = 1.5) => R.ehCultura(k) ? iconePlanta(k, esc)
-  : R.ehMaterial(k) ? `background-image:${ICONE_MATERIAL[k]};background-size:contain;background-repeat:no-repeat;background-position:center`
+  : R.ehMaterial(k) ? `${img(`cassino/mat_${k}.png`)};background-size:contain;background-repeat:no-repeat;background-position:center`
   : `${img(k === 'racao' ? 'cassino-local/fazenda/feno-pequeno.png' : `cassino/${R.ITENS[k].icone}.png`)};background-size:contain;background-repeat:no-repeat;background-position:center`;
 const ICONE_FECHAR = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const ICONE_RELOGIO = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
