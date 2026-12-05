@@ -262,11 +262,11 @@ test('salão em grade: máquina nova ganha lugar, nada se sobrepõe e mover resp
   };
   let r = a.pedir('maquina', { id: 'caca' });
   assert.equal(r.estado.layout.caca.length, 1);
-  // salão cheio: 25 lugares com as maiores peças
+  // salão cheio: 26 lugares com as maiores peças
   for (let i = 0; i < 5; i++) a.pedir('melhorar', { id: 'salao' });
-  for (const [id, n] of [['roleta', 8], ['vinte', 4], ['poker', 2], ['caca', 10]]) for (let i = 0; i < n; i++) r = a.pedir('maquina', { id });
+  for (const [id, n] of [['roleta', 8], ['vinte', 4], ['poker', 2], ['caca', 11]]) for (let i = 0; i < n; i++) r = a.pedir('maquina', { id });
   const e = r.estado;
-  assert.deepEqual([e.layout.caca.length, e.layout.roleta.length, e.layout.vinte.length, e.layout.poker.length], [11, 8, 4, 2]);
+  assert.deepEqual([e.layout.caca.length, e.layout.roleta.length, e.layout.vinte.length, e.layout.poker.length], [12, 8, 4, 2]);
   assert.ok(!sobrepoe(e), 'peças sobrepostas');
   for (const p of R.retangulos(e)) assert.ok(R.cabe(e, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }), `${p.tipo} fora do lugar`);
   // mover: pra cima de outra peça, pra porta ou pra fora não pode; pra um vazio pode
@@ -372,7 +372,7 @@ test('salão de antes da 5.1.5 sobe pro degrau novo sem perder lugar', () => {
     delete e.salao2; e.niveis.salao = antigo;
     return R.lugares(R.migrarSalao(R.migrarSalao(e)));
   };
-  assert.deepEqual([0, 1, 2, 3, 4].map(lugaresDe), [6, 10, 14, 21, 25]);
+  assert.deepEqual([0, 1, 2, 3, 4].map(lugaresDe), [6, 10, 14, 21, 26]);
 });
 
 test('qualquer combinação de máquinas cabe na sala, comprando uma de cada vez', () => {
@@ -1034,7 +1034,7 @@ test('barraquinha na cena: padrão, móvel, não removível, e migração encaix
   }
 });
 
-test('cozinha do bar: vende os pratos da despensa até a reserva e o bônus conta uma vez só', () => {
+test('cozinha do bar: vende os pratos da despensa até a reserva', () => {
   const H = 3600e3;
   const e = R.novoEstado(0);
   e.maquinas.caca = 1; e.niveis.bar = 1; e.niveis.cofre = 3; e.estoque = {};
@@ -1043,8 +1043,7 @@ test('cozinha do bar: vende os pratos da despensa até a reserva e o bônus cont
   const antes = { ...e.despensa }, cofre = e.cofre;
   // queijo, ovo e leite estão acima da reserva; pão (2) fica guardado pro balcão
   assert.deepEqual(R.pratosNoBar(e).sort(), ['leite', 'ovo', 'queijo']);
-  assert.equal(R.bonusBar(e), R.BONUS_BAR, 'três pratos valem um bônus só');
-  const esperado = R.porHoraCozinha(e) * (R.ITENS.queijo.valor + R.ITENS.ovo.valor + R.ITENS.leite.valor) * R.precoCozinha(e);
+  const esperado = R.porHoraCozinha(e) * (R.precoPrato(e, 'queijo') + R.precoPrato(e, 'ovo') + R.precoPrato(e, 'leite'));
   assert.ok(Math.abs(R.rendaCozinha(e) - esperado) < 1e-9);
   const porHora = R.porHoraCozinha(e);
   R.avancar(e, R.INAUGURACAO + H / 6); // 10 min de cozinha
@@ -1054,7 +1053,24 @@ test('cozinha do bar: vende os pratos da despensa até a reserva e o bônus cont
   R.avancar(e, R.INAUGURACAO + 10 * H);
   for (const k of ['queijo', 'ovo', 'leite']) assert.equal(e.despensa[k], R.COZINHA_RESERVA);
   assert.deepEqual(R.pratosNoBar(e), []);
-  assert.equal(R.bonusBar(e), 0);
+});
+
+test('bar é só uma loja: não mexe nas máquinas, vende cada produto pelo preço do bar, Barman deixa tudo mais caro', () => {
+  const e = R.novoEstado(0);
+  e.maquinas.caca = 4; e.niveis.bar = 1; e.niveis.cofre = 3;
+  const t = R.INAUGURACAO;
+  const soMaquinas = R.taxaHora(e, t);
+  e.estoque = { milho: 50, laranja: 50 }; e.despensa = { queijo: 10 };
+  const n = R.consumoBar(e);
+  assert.equal(R.precoBar(e, 'milho'), R.CULTURAS.milho.preco + R.BAR_EXTRA);
+  const vendas = n * (R.precoBar(e, 'milho') + R.precoBar(e, 'laranja'));
+  assert.ok(Math.abs(R.rendaBar(e) - vendas) < 1e-9);
+  assert.ok(Math.abs(R.taxaHora(e, t) - (soMaquinas + vendas + R.rendaCozinha(e))) < 1e-9, 'máquinas rendem o mesmo com ou sem bar');
+  const bar = R.rendaBar(e), cozinha = R.rendaCozinha(e);
+  e.funcionarios.neves = true;
+  assert.ok(Math.abs(R.rendaBar(e) - bar * R.BARMAN) < 1e-9);
+  assert.ok(Math.abs(R.rendaCozinha(e) - cozinha * R.BARMAN) < 1e-9);
+  assert.equal(R.taxaBase(e), 4 * R.MAQUINAS.caca.taxa, 'Barman não mexe nas máquinas');
 });
 
 test('celeiro cheio: a colheita tira lugar do produto que tem mais, até igualar (vai pra feira)', () => {
@@ -1539,16 +1555,16 @@ test('6.0 pós-playtest: virada de temporada mantém perfis assimétricos distin
   assert.equal(new Set([pA, pB, pC]).size, 3, 'perfis continuam heterogêneos na Temporada 2');
 });
 
-test('6.0 bar artesanal: reserva de 10 no celeiro com fábrica e upgrade artesanal substitui a fruta com bônus maior', () => {
+test('6.0 bar artesanal + 5.2.7 bar-loja: reserva de 10 no celeiro com fábrica e upgrade artesanal preserva a fruta', () => {
   const t = Date.UTC(2026, 11, 5, 12);
   const e = R.novoEstado(t);
   e.niveis.bar = 1;
   e.culturas.laranja = true;
   e.estoque.laranja = 20;
-  // Sem fábrica: vende desde 1 (reserva = 0), bônus 5%
+  // Sem fábrica: vende desde 1 (reserva = 0), preço de bar = cultura + BAR_EXTRA
   assert.equal(R.reservaCeleiro(e), 0);
   assert.deepEqual(R.produtosNoBar(e), ['laranja']);
-  assert.ok(Math.abs(R.bonusBar(e) - R.BONUS_BAR) < 1e-9);
+  assert.equal(R.precoBar(e, 'laranja'), R.CULTURAS.laranja.preco + R.BAR_EXTRA);
   // Com fábrica construída: reserva de 10 no celeiro
   e.fabricas.cafeteria = { fila: [] };
   assert.equal(R.reservaCeleiro(e), R.CELEIRO_RESERVA);
@@ -1559,12 +1575,35 @@ test('6.0 bar artesanal: reserva de 10 no celeiro com fábrica e upgrade artesan
   // Avança 5h: nunca desce abaixo da reserva de 10
   R.avancar(e, t + 5 * R.HORA);
   assert.ok(e.estoque.laranja >= R.CELEIRO_RESERVA - 1e-6, 'bar preserva a reserva de 10');
-  // Com Suco de laranja (>= 5 na despensa): faz upgrade artesanal, para de gastar laranja crua e sobe bônus pra +8%
+  // Com Suco de laranja (>= 5 na despensa): faz upgrade artesanal, para de gastar laranja crua e vende o suco na cozinha
   e.estoque.laranja = 20;
   e.despensa.suco_laranja = R.COZINHA_RESERVA + 3;
   assert.equal(R.upgradeBarDe(e, 'laranja'), 'suco_laranja');
   assert.deepEqual(R.produtosNoBar(e), [], 'laranja crua sai do bar quando suco artesanal está ativo');
-  assert.ok(Math.abs(R.bonusBar(e) - R.BONUS_BAR_ARTESANAL) < 1e-9, 'bônus artesanal +8%');
+  assert.equal(R.rendaBar(e), 0);
+  const cozinhaSemBarman = R.rendaCozinha(e);
+  assert.ok(cozinhaSemBarman > 0, 'suco artesanal rende na cozinha do bar');
   e.funcionarios.neves = true;
-  assert.ok(Math.abs(R.bonusBar(e) - R.BONUS_BARMAN_ARTESANAL) < 1e-9, 'bônus artesanal +10% com barman');
+  assert.ok(Math.abs(R.rendaCozinha(e) - cozinhaSemBarman * R.BARMAN) < 1e-9, 'Barman aumenta em 25% o prato artesanal');
+});
+
+test('5.2.6: a vaca dá 3 leites por refeição, até 5 vacas; recolhe só se couber a leva inteira', () => {
+  assert.equal(R.BICHOS.vaca.max, 5);
+  assert.equal(R.BICHOS.vaca.custo.length, R.BICHOS.vaca.max, 'um preço por vaca');
+  assert.equal(R.MAQUINAS.caca.max, 12);
+  const t = Date.UTC(2026, 11, 5, 15);
+  const e = R.novoEstado(t);
+  e.bichos.vaca = [{ comeu: t - R.BICHOS.vaca.tempo }, { comeu: t - R.BICHOS.vaca.tempo }];
+  let r = R.acoes.recolher(e, 'vaca', null, t);
+  assert.equal(r.recolhidos, 6);
+  assert.equal(e.despensa.leite, 6);
+  assert.ok(e.bichos.vaca.every(b => b.comeu === null));
+  // despensa com só 2 de espaço: não recolhe (não perde leite) e a vaca continua pronta
+  e.despensa.racao = R.capacidadeDespensa(e) - totalDesp(e) - 2;
+  e.bichos.vaca = [{ comeu: t - R.BICHOS.vaca.tempo }];
+  r = R.acoes.recolher(e, 'vaca', null, t);
+  assert.match(r.erro, /cheia/);
+  assert.equal(e.despensa.leite, 6);
+  assert.notEqual(e.bichos.vaca[0].comeu, null);
+  function totalDesp(x) { return Object.values(x.despensa).reduce((a, b) => a + b, 0); }
 });
