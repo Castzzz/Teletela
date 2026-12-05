@@ -1163,3 +1163,113 @@
   .loja-vitrine { height: 92px; }
 }
 
+
+/* ---- Fazenda 6.0: Jornal da Turma, Cargas (!), Materiais, Vales, Maestria, Pomar e Trocas ---- */
+.cassino-abrir-jornal { position: relative; display: inline-flex; align-items: center; gap: .3rem; }
+.cassino-jornal-badge {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 1.1rem; height: 1.1rem; padding: 0 .28rem;
+  border-radius: 999px; background: var(--px-ouro, #e6b422); color: #2a1d05; font-size: .7rem; font-weight: 800; line-height: 1;
+}
+.cassino-jornal-modal {
+  position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 1rem;
+  background: rgb(0 0 0 / 55%); backdrop-filter: blur(2px);
+}
+.cassino-jornal-modal[hidden] { display: none; }
+.cassino-jornal-caixa { max-width: 720px; width: min(720px, 100%); max-height: min(82dvh, 680px); display: flex; flex-direction: column; }
+.cassino-jornal-corpo { flex: 1; overflow-y: auto; padding: .9rem 1rem; display: flex; flex-direction: column; gap: .75rem; }
+.jornal-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.jornal-card {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .65rem; padding: .6rem .75rem; border-radius: 10px;
+  background: var(--bg-tertiary); border: 1px solid var(--border-subtle);
+}
+.jornal-card.destaque { border-color: color-mix(in srgb, var(--px-ouro) 60%, transparent); background: color-mix(in srgb, var(--px-ouro) 10%, var(--bg-tertiary)); }
+.jornal-card.ajuda { border-color: color-mix(in srgb, var(--px-ouro) 45%, transparent); }
+.jornal-card .mini { width: 32px; height: 32px; image-rendering: pixelated; }
+.jornal-info { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.jornal-info strong { font-size: .88rem; color: var(--text-header); display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.jornal-info small { font-size: .76rem; color: var(--text-muted); }
+.selo-dest { padding: .05rem .35rem; border-radius: 5px; background: var(--px-ouro); color: #2a1d05; font-size: .68rem; font-weight: 800; }
+.jornal-acoes { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; justify-content: flex-end; }
+.jornal-tag { font-size: .75rem; color: var(--text-muted); font-style: italic; }
+
+.troca-form { padding: .7rem .8rem; border-radius: 10px; background: var(--bg-secondary); border: 1px solid var(--border-subtle); display: grid; gap: .5rem; }
+.troca-form h4 { margin: 0; font-size: .86rem; color: var(--text-header); }
+.troca-campos { display: flex; flex-wrap: wrap; gap: .45rem; align-items: flex-end; }
+.troca-campos label { display: grid; gap: .18rem; font-size: .74rem; color: var(--text-muted); }
+.troca-campos select, .troca-campos input {
+  padding: .3rem .45rem; border-radius: 7px; border: 1px solid var(--border-subtle);
+  background: var(--bg-tertiary); color: var(--text-normal); font: inherit; font-size: .8rem;
+}
+.troca-campos input[type="number"] { width: 3.8rem; }
+
+.mutirao-box { display: grid; gap: .65rem; padding: .8rem .9rem; border-radius: 12px; background: var(--bg-tertiary); border: 1px solid var(--border-subtle); }
+.mutirao-box h4, .mutirao-box h5 { margin: 0; color: var(--text-header); }
+.mutirao-titulo { margin: 0; font-size: .92rem; color: var(--text-normal); }
+.mutirao-nums { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .4rem; font-size: .8rem; color: var(--text-muted); }
+.mutirao-top { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.mutirao-top li { display: flex; justify-content: space-between; padding: .35rem .55rem; border-radius: 7px; background: var(--bg-secondary); font-size: .82rem; }
+
+/* Cartão Materiais & Vales na coluna direita */
+.mats-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; margin: .35rem 0; }
+.mat-chip {
+  display: grid; justify-items: center; gap: .1rem; padding: .35rem .2rem; border-radius: 8px;
+  background: var(--bg-tertiary); border: 1px solid var(--border-subtle);
+}
+.mat-chip.comum { border-color: color-mix(in srgb, var(--px-ouro) 45%, transparent); }
+.mat-chip .mini { width: 20px; height: 20px; }
+.mat-chip b { font-size: .85rem; color: var(--text-header); font-variant-numeric: tabular-nums; }
+.mat-chip small { font-size: .68rem; color: var(--text-muted); }
+.vales-pill { font-size: .8rem; color: var(--px-ouro, #e6b422); font-weight: 700; }
+.turbo-aviso { margin: .25rem 0; padding: .28rem .5rem; border-radius: 7px; background: color-mix(in srgb, #23a55a 18%, transparent); color: var(--text-header); font-size: .76rem; font-weight: 650; }
+.mats-rodape { display: flex; align-items: center; justify-content: space-between; gap: .4rem; margin-top: .25rem; font-size: .75rem; color: var(--text-muted); }
+.loja-mats { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .25rem; }
+.mat-pill { display: inline-flex; align-items: center; gap: .2rem; padding: .1rem .35rem; border-radius: 6px; font-size: .72rem; background: var(--bg-tertiary); color: var(--text-normal); }
+.mat-pill.falta { color: #f87171; border: 1px solid rgb(248 113 113 / 35%); }
+.mat-pill.ok { color: #4ade80; border: 1px solid rgb(74 222 128 / 30%); }
+.mat-pill .mini { width: 14px; height: 14px; }
+
+/* Carga Cooperativa e Correio na Barraquinha */
+.carga-topo { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .78rem; color: var(--text-muted); margin-bottom: .4rem; }
+.carga-caixas { list-style: none; margin: 0; padding: 0; display: grid; gap: .38rem; }
+.carga-caixa {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .5rem; padding: .42rem .55rem; border-radius: 9px;
+  background: var(--bg-tertiary); border: 1px solid var(--border-subtle);
+}
+.carga-caixa.pronto { border-color: color-mix(in srgb, #23a55a 55%, transparent); }
+.carga-caixa.ajuda { border-color: color-mix(in srgb, var(--px-ouro) 60%, transparent); background: color-mix(in srgb, var(--px-ouro) 8%, var(--bg-tertiary)); }
+.carga-caixa.cheia { opacity: .75; }
+.carga-caixa .mini { width: 28px; height: 28px; image-rendering: pixelated; }
+.caixa-info { display: flex; flex-direction: column; min-width: 0; }
+.caixa-info b { font-size: .8rem; color: var(--text-header); }
+.caixa-info small { font-size: .72rem; color: var(--text-muted); }
+.caixa-acoes { display: flex; align-items: center; gap: .28rem; }
+.caixa-ok { font-size: .74rem; color: #4ade80; font-weight: 700; }
+.caixa-badge-ajuda { display: inline-flex; align-items: center; justify-content: center; width: 1.4rem; height: 1.4rem; border-radius: 6px; background: var(--px-ouro); color: #2a1d05; font-weight: 900; font-size: .8rem; }
+.carga-despachar { width: 100%; margin-top: .55rem; }
+.carga-previa { margin-top: .45rem; }
+
+.correio-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.correio-card {
+  display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .55rem .65rem; border-radius: 9px;
+  background: var(--bg-tertiary); border: 1px solid var(--border-subtle);
+}
+.correio-card.pronto { border-color: color-mix(in srgb, var(--px-ouro) 55%, transparent); }
+.correio-card strong { display: block; font-size: .84rem; color: var(--text-header); }
+.correio-card small { font-size: .73rem; color: var(--text-muted); }
+
+/* Barraquinha botões (Anunciar + Tirar), Maestria, Badges de Amigos e Sprites das novas fábricas */
+.banca-btns { display: flex; gap: .25rem; width: 100%; }
+.banca-btns .cassino-botao { flex: 1; padding-inline: .25rem; font-size: .7rem; }
+.banca-vaga.destaque { box-shadow: inset 0 0 0 1.5px var(--px-ouro); }
+.maestria-est { color: var(--px-ouro, #e6b422); font-size: .82rem; letter-spacing: 1px; }
+.maestria-est i { font-style: normal; opacity: .28; }
+.amigo-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin: .15rem 0; }
+.amigo-tag { font-size: .72rem; padding: .1rem .4rem; border-radius: 999px; font-weight: 700; }
+.amigo-tag.ajuda { background: color-mix(in srgb, var(--px-ouro) 22%, transparent); color: var(--px-ouro, #e6b422); }
+.amigo-tag.feira { background: color-mix(in srgb, #23a55a 20%, transparent); color: #4ade80; }
+.amigo-tag.troca { background: color-mix(in srgb, #5865f2 22%, transparent); color: #93c5fd; }
+
+.faz-sprite-cafeteria { filter: hue-rotate(-32deg) saturate(1.15); }
+.faz-sprite-confeitaria { filter: hue-rotate(305deg) saturate(1.22); }
+.faz-sprite-cozinha { filter: hue-rotate(18deg) contrast(1.08); }
+.arvore-murcha { filter: grayscale(0.88) brightness(0.75) sepia(0.35); }

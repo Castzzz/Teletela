@@ -9,12 +9,27 @@ import * as R from '../../public/cassino-regras.js';
 
 const texto = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
 
-// Amigos de mentira, só no servidor de teste, pra dar pra visitar e ajudar sozinho.
+// Amigos de mentira, só no servidor de teste, pra dar pra visitar, trocar e ajudar sozinho.
 const DEMOS = {
-  'demo-ll': { nome: 'LL', dias: 24, maq: { caca: 10, roleta: 5, vinte: 3, poker: 1 }, niv: { salao: 4, cofre: 3, canteiros: 5, bar: 1, celeiro: 7, adubo: 1 }, func: { ll: true, neves: true }, culturas: ['milho', 'morango', 'laranja', 'cafe'], estoque: { laranja: 30, cafe: 40, morango: 8 }, bichos: { galinha: 4, vaca: 2 }, fabricas: ['moinho', 'padaria'], barraca: [{ item: 'pao', qtd: 2, preco: 45 }, { item: 'ovo', qtd: 4, preco: 32 }, null, null], ganho: 98000 },
-  'demo-neves': { nome: 'Neves', dias: 9, maq: { caca: 8, roleta: 2 }, niv: { salao: 1, cofre: 1, canteiros: 2, bar: 1, celeiro: 3 }, func: {}, culturas: ['milho', 'morango', 'laranja'], estoque: { morango: 12 }, bichos: { galinha: 2, vaca: 0 }, fabricas: ['moinho'], barraca: [{ item: 'racao', qtd: 5, preco: 5 }, null, null, null], ganho: 21000 },
-  'demo-gg': { nome: 'GG', dias: 41, maq: { caca: 10, roleta: 8, vinte: 4, poker: 2 }, niv: { salao: 5, cofre: 3, canteiros: 9, bar: 1, celeiro: 10, adubo: 3, moinho: 2, tratador: 1 }, func: { ll: true, neves: true, gg: true }, culturas: ['milho', 'morango', 'laranja', 'cafe', 'uva', 'abacaxi'], estoque: { laranja: 200, cafe: 300, uva: 400, abacaxi: 300, morango: 90 }, bichos: { galinha: 6, vaca: 4 }, fabricas: ['moinho', 'padaria', 'laticinio'], barraca: [{ item: 'queijo', qtd: 2, preco: 160 }, { item: 'croissant', qtd: 3, preco: 180 }, { item: 'leite', qtd: 4, preco: 80 }, null], ganho: 412000 },
+  'demo-ll': { nome: 'LL', dias: 24, maq: { caca: 10, roleta: 5, vinte: 3, poker: 1 }, niv: { salao: 4, cofre: 3, canteiros: 5, bar: 1, celeiro: 7, adubo: 1 }, func: { ll: true, neves: true }, culturas: ['trigo', 'milho', 'cana', 'morango', 'laranja', 'cafe'], estoque: { laranja: 30, cafe: 40, morango: 8, trigo: 12 }, bichos: { galinha: 4, vaca: 2, abelha: 2 }, fabricas: ['moinho', 'padaria', 'cafeteria'], barraca: [{ item: 'pao', qtd: 2, preco: 45 }, { item: 'ovo', qtd: 4, preco: 32 }, { item: 'prego', qtd: 2, preco: 90 }, null], materiais: { tabua: 1, prego: 6, corda: 2 }, perfilDrop: ['prego', 'corda', 'tabua'], troca: { da: { item: 'prego', qtd: 2 }, quer: { item: 'tabua', qtd: 2 } }, arvoreMurcha: 'laranjeira', ganho: 98000 },
+  'demo-neves': { nome: 'Neves', dias: 9, maq: { caca: 8, roleta: 2 }, niv: { salao: 1, cofre: 1, canteiros: 2, bar: 1, celeiro: 3 }, func: {}, culturas: ['trigo', 'milho', 'cana', 'morango', 'laranja'], estoque: { morango: 12, milho: 10 }, bichos: { galinha: 2, vaca: 0 }, fabricas: ['moinho'], barraca: [{ item: 'racao', qtd: 5, preco: 5 }, { item: 'corda', qtd: 2, preco: 85 }, null, null], materiais: { tabua: 1, prego: 1, corda: 5 }, perfilDrop: ['corda', 'tabua', 'prego'], troca: { da: { item: 'corda', qtd: 1 }, quer: { item: 'milho', qtd: 5 } }, ganho: 21000 },
+  'demo-gg': { nome: 'GG', dias: 41, maq: { caca: 10, roleta: 8, vinte: 4, poker: 2 }, niv: { salao: 5, cofre: 3, canteiros: 9, bar: 1, celeiro: 10, adubo: 3, moinho: 2, tratador: 1 }, func: { ll: true, neves: true, gg: true }, culturas: ['trigo', 'milho', 'cana', 'morango', 'laranja', 'cafe', 'uva', 'abacaxi'], estoque: { laranja: 200, cafe: 300, uva: 400, abacaxi: 300, morango: 90 }, bichos: { galinha: 6, vaca: 4, abelha: 3, porco: 2 }, fabricas: ['moinho', 'padaria', 'laticinio', 'cafeteria', 'confeitaria'], barraca: [{ item: 'queijo', qtd: 2, preco: 160 }, { item: 'croissant', qtd: 3, preco: 180 }, { item: 'leite', qtd: 4, preco: 80 }, { item: 'tabua', qtd: 2, preco: 90 }], materiais: { tabua: 7, prego: 2, corda: 1 }, perfilDrop: ['tabua', 'prego', 'corda'], ganho: 412000 },
 };
+
+const MUTIROES = [
+  { tipo: 'entregas',  titulo: 'Entregar pedidos no Balcão ou Caixas de Carga', base: 18, min: 25 },
+  { tipo: 'producoes', titulo: 'Recolher produtos prontos nas fábricas',        base: 25, min: 35 },
+  { tipo: 'ajudas',    titulo: 'Ajudar amigos (caixas !, árvores ! e visitas)', base: 6,  min: 10 },
+  { tipo: 'colheitas', titulo: 'Colher canteiros na fazenda',                   base: 35, min: 50 },
+];
+function semanaDe(ms) {
+  // Segunda-feira 03h BRT (06h UTC)
+  const d = new Date(ms - 6 * R.HORA);
+  const dia = (d.getUTCDay() + 6) % 7; // 0 = segunda
+  d.setUTCDate(d.getUTCDate() - dia);
+  d.setUTCHours(6, 0, 0, 0);
+  return d.getTime();
+}
 
 export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, relancamento = null, aoMudarFichas = () => {}, aoGanhar = () => {}, perfilDe = () => null }) {
   const arquivo = diretorio ? path.join(diretorio, 'cassino.json') : null;
@@ -23,6 +38,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   // Temporada global: todo mundo joga a mesma. Dura DIAS_TEMPORADA e acaba às 03h de
   // Brasília (06h UTC), na janela de manutenção, quando quase ninguém está jogando.
   let temporada = null;
+  let mutirao = null;
   // Relançamento feito (ex.: '5.2.0'): fica gravado pra não rodar de novo.
   let relancado = null;
   let relancar = false;
@@ -41,6 +57,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     for (const [chave, j] of jogadores) { const devolve = R.migrarFazenda(j.estado); if (devolve) { fichas.pegar(chave, j.nome); fichas.mover(chave, devolve); } }
     const t = dados.temporada;
     if (Number.isSafeInteger(t?.numero) && Number.isFinite(t.inicio) && Number.isFinite(t.fim)) temporada = t;
+    if (dados.mutirao && Number.isFinite(dados.mutirao.semana)) mutirao = dados.mutirao;
   }
 
   let timerSalvar = null;
@@ -48,7 +65,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     timerSalvar = null;
     if (!arquivo) return;
     const tmp = arquivo + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify({ version: 1, relancamento: relancado, temporada, jogadores: Object.fromEntries(jogadores) }), { mode: 0o600 });
+    fs.writeFileSync(tmp, JSON.stringify({ version: 1, relancamento: relancado, temporada, mutirao, jogadores: Object.fromEntries(jogadores) }), { mode: 0o600 });
     fs.renameSync(tmp, arquivo);
   }
   // Clique de alavanca vem em rajada: junta as gravações num segundo.
@@ -74,11 +91,19 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       if (c.bichos) {
         e.bichos.galinha = Array.from({ length: c.bichos.galinha || 0 }, () => ({ comeu: t }));
         e.bichos.vaca = Array.from({ length: c.bichos.vaca || 0 }, () => ({ comeu: t }));
+        e.bichos.abelha = Array.from({ length: c.bichos.abelha || 0 }, () => ({ comeu: t }));
+        e.bichos.porco = Array.from({ length: c.bichos.porco || 0 }, () => ({ comeu: t }));
       }
       for (const f of c.fabricas || []) e.fabricas[f] = { fila: [] };
       if (c.barraca) e.barraca = c.barraca.map(o => o ? { ...o } : null);
+      if (c.materiais) e.materiais = { ...c.materiais };
+      if (c.perfilDrop) e.perfilDrop = [...c.perfilDrop];
+      if (c.troca) e.trocas = [{ id: 1, da: { ...c.troca.da }, quer: { ...c.troca.quer } }];
+      if (c.arvoreMurcha) e.arvores = [{ tipo: c.arvoreMurcha, colheitas: 0, murcha: true, revivida: false, ajuda: true, pronto: null }];
       R.garantirFazendaLayout(e);
-      e.encomendas = []; R.garantirEncomendas(e, t); // do tamanho do celeiro do amigo
+      e.encomendas = []; R.garantirEncomendas(e, t);
+      e.carga = null; R.garantirCarga(e, t);
+      if (e.carga?.caixas?.[0]) e.carga.caixas[0].ajuda = true;
       e.ultimo = t; e.ganhoTemporada = c.ganho;
       delete e.fichas;
       jogadores.set(chave, { nome: c.nome, estado: e });
@@ -141,10 +166,68 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   const relogio = setInterval(verificarTemporada, 60e3);
   relogio.unref?.();
 
+  function atribuirPerfilDropBalanceado(e) {
+    const contagem = { tabua: 0, prego: 0, corda: 0 };
+    for (const [k, j] of jogadores) {
+      if (Object.hasOwn(DEMOS, k)) continue;
+      const comum = j.estado?.perfilDrop?.[0];
+      if (comum && Object.hasOwn(contagem, comum)) contagem[comum]++;
+    }
+    const ordem = Object.entries(contagem).sort((a, b) => a[1] - b[1]).map(([m]) => m);
+    e.perfilDrop = ordem;
+  }
+
+  function garantirMutirao() {
+    const t = agora();
+    const sem = semanaDe(t);
+    if (!mutirao || mutirao.semana !== sem) {
+      const idx = Math.abs(Math.floor(sem / (7 * R.DIA))) % MUTIROES.length;
+      const cfg = MUTIROES[idx];
+      const ativos = Math.max(1, [...jogadores.keys()].filter(k => !Object.hasOwn(DEMOS, k)).length);
+      mutirao = {
+        semana: sem,
+        fim: sem + 7 * R.DIA,
+        tipo: cfg.tipo,
+        titulo: cfg.titulo,
+        meta: Math.max(cfg.min, cfg.base * ativos),
+        progresso: 0,
+        contribuicoes: {},
+        resgatados: {},
+      };
+      salvar();
+    }
+    return mutirao;
+  }
+  function somarMutirao(chave, tipo, qtd = 1) {
+    if (!(qtd > 0) || Object.hasOwn(DEMOS, chave)) return;
+    const m = garantirMutirao();
+    if (m.tipo !== tipo) return;
+    m.progresso += qtd;
+    m.contribuicoes[chave] = (m.contribuicoes[chave] || 0) + qtd;
+    salvar();
+  }
+  function resumoMutirao(chave) {
+    const m = garantirMutirao();
+    const top = Object.entries(m.contribuicoes)
+      .map(([k, v]) => ({ chave: k, nome: jogadores.get(k)?.nome || 'Alguém', qtd: v }))
+      .sort((a, b) => b.qtd - a.qtd)
+      .slice(0, 6);
+    const minha = m.contribuicoes[chave] || 0;
+    return {
+      semana: m.semana, fim: m.fim, tipo: m.tipo, titulo: m.titulo,
+      meta: m.meta, progresso: m.progresso, minha,
+      concluido: m.progresso >= m.meta,
+      resgatado: Boolean(m.resgatados[chave]),
+      podeResgatar: m.progresso >= m.meta && minha >= 1 && !m.resgatados[chave],
+      top,
+    };
+  }
+
   function pegar(chave, nome) {
     let j = jogadores.get(chave);
     if (!j) {
       j = { nome: texto(nome, 40), estado: R.novoEstado(agora(), 0, temporada.numero) };
+      atribuirPerfilDropBalanceado(j.estado);
       delete j.estado.fichas;
       jogadores.set(chave, j);
       salvar();
@@ -195,12 +278,47 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       R.avancar(j.estado, t);
       const e = j.estado;
       const p = perfilDe(k);
+      const temBarraca = (e.barraca || []).filter(Boolean).length;
+      const temAjuda = R.ajudasAbertasCarga(e).length + (e.arvores || []).filter(a => a.murcha && a.ajuda && !a.revivida).length;
+      const temTroca = (e.trocas || []).length;
       const item = { chave: k, nome: j.nome || 'Alguém', taxa: Math.floor(R.taxaHora(e, t)), dia: R.diaTemporada(e, t), maquinas: R.usados(e),
-        canteiros: e.canteiros.length, equipe: Object.keys(e.funcionarios).length, ganho: Math.floor(e.ganhoTemporada), ajudouHoje: Boolean(eu.estado.ajudasHoje[k]) };
+        canteiros: e.canteiros.length, equipe: Object.keys(e.funcionarios).length, ganho: Math.floor(e.ganhoTemporada), ajudouHoje: Boolean(eu.estado.ajudasHoje[k]),
+        temBarraca, temAjuda, temTroca };
       if (p?.cor) item.cor = p.cor;
       if (p?.avatarV) { item.avatarV = p.avatarV; if (p.avatarCrop) item.avatarCrop = p.avatarCrop; }
       return item;
     }).sort((a, b) => b.ganho - a.ganho);
+  }
+
+  function jornal(chave) {
+    const t = agora();
+    const ofertas = [], ajudas = [], trocas = [];
+    for (const [k, j] of jogadores) {
+      R.avancar(j.estado, t);
+      const e = j.estado;
+      const ehEu = k === chave;
+      const p = perfilDe(k);
+      const nomeJ = j.nome || 'Alguém';
+      const meta = { chave: k, nome: nomeJ, ehEu, ...(p?.cor ? { cor: p.cor } : {}) };
+      (e.barraca || []).forEach((o, vaga) => {
+        if (!o) return;
+        const destaque = Boolean(e.barracaDestaque && e.barracaDestaque.vaga === vaga && t - e.barracaDestaque.em < 15 * R.MIN);
+        ofertas.push({ ...meta, vaga, item: o.item, qtd: o.qtd, preco: o.preco, destaque });
+      });
+      if (!ehEu) {
+        for (const c of R.ajudasAbertasCarga(e)) {
+          ajudas.push({ ...meta, tipo: 'caixa', i: c.i, item: c.item, qtd: c.qtd, paga: Math.max(10, Math.round(c.qtd * R.valorDe(c.item) * R.CARGA.premioAjuda)) });
+        }
+        (e.arvores || []).forEach((a, i) => {
+          if (a.murcha && a.ajuda && !a.revivida) ajudas.push({ ...meta, tipo: 'arvore', i, arvore: a.tipo });
+        });
+      }
+      for (const tr of e.trocas || []) {
+        trocas.push({ ...meta, id: tr.id, da: tr.da, quer: tr.quer });
+      }
+    }
+    ofertas.sort((a, b) => Number(b.destaque) - Number(a.destaque) || Number(a.ehEu) - Number(b.ehEu));
+    return { ofertas, ajudas, trocas, mutirao: resumoMutirao(chave), agora: t };
   }
 
   const inteiro = v => Number.isSafeInteger(v) && v >= 0 && v < 100;
@@ -258,13 +376,20 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = rodar(e => R.acoes.arrancar(e, p.i)); break;
         case 'colher':
           if (!inteiro(p.i)) return cb({ erro: 'Escolha o canteiro.' });
-          r = rodar(e => R.acoes.colher(e, p.i, t)); break;
+          r = rodar(e => R.acoes.colher(e, p.i, t));
+          if (r.ok) somarMutirao(chave, 'colheitas', 1);
+          break;
         case 'colherTudo': {
-          let porcoes = 0, venda = 0;
+          let porcoes = 0, venda = 0, colhidos = 0;
+          const drops = [];
           rodar(e => e.canteiros.forEach((c, i) => {
-            if (c && c.plantado + R.tempoCultura(e, c.cultura) <= t) { const x = R.acoes.colher(e, i, t); if (x.ok) { porcoes += x.porcoes; venda += x.venda; } }
+            if (c && c.plantado + R.tempoCultura(e, c.cultura, t) <= t) {
+              const x = R.acoes.colher(e, i, t);
+              if (x.ok) { porcoes += x.porcoes; venda += x.venda; colhidos++; if (x.drop) drops.push(x.drop); }
+            }
           }));
-          r = porcoes || venda ? { ok: true, porcoes, venda } : { ok: false, erro: 'Nada pronto ainda.' };
+          if (colhidos) somarMutirao(chave, 'colheitas', colhidos);
+          r = porcoes || venda ? { ok: true, porcoes, venda, drop: drops[0] || null } : { ok: false, erro: 'Nada pronto ainda.' };
           break;
         }
         case 'entregar':
@@ -338,20 +463,148 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = rodar(e => R.acoes.produzir(e, p.receita, t)); break;
         case 'recolherFabrica':
           if (!de(R.FABRICAS, p.id)) return cb({ erro: 'Escolha a fábrica.' });
-          r = rodar(e => R.acoes.recolherFabrica(e, p.id, t)); break;
+          r = rodar(e => R.acoes.recolherFabrica(e, p.id, t));
+          if (r.ok) somarMutirao(chave, 'producoes', r.recolhidos || 1);
+          break;
+        case 'expandirFila':
+          if (!de(R.FABRICAS, p.id)) return cb({ erro: 'Escolha a fábrica.' });
+          r = rodar(e => R.acoes.expandirFila(e, p.id)); break;
         case 'venderItem':
           if (!de(R.ITENS, p.item) || (p.n != null && !(Number.isSafeInteger(p.n) && p.n > 0))) return cb({ erro: 'Escolha o que vender.' });
           r = rodar(e => R.acoes.venderItem(e, p.item, p.n ?? null)); break;
         case 'atender': case 'dispensar':
           if (!inteiro(p.i)) return cb({ erro: 'Escolha o pedido.' });
-          // O índice sozinho não basta (outra janela pode ter atendido e chegado outro
-          // vizinho na vaga): o número do pedido que a pessoa viu identifica ele.
-          // Pedido salvo antes da 5.2 não tem número: vale o índice, como era.
           if ((j.estado.balcao?.[p.i]?.n ?? null) !== (p.n ?? null)) { r = { ok: false, erro: 'Esse vizinho já foi atendido.' }; break; }
-          r = rodar(e => R.acoes[p.acao](e, p.i, t)); break;
+          r = rodar(e => R.acoes[p.acao](e, p.i, t));
+          if (p.acao === 'atender' && r.ok) somarMutirao(chave, 'entregas', 1);
+          break;
         case 'porNaBarraca':
-          if (!inteiro(p.vaga) || !(de(R.ITENS, p.item) || de(R.CULTURAS, p.item))) return cb({ erro: 'Escolha o que vender.' });
+          if (!inteiro(p.vaga) || !R.ehNegociavel(p.item)) return cb({ erro: 'Escolha o que vender.' });
           r = rodar(e => R.acoes.porNaBarraca(e, p.vaga, p.item, p.qtd, p.preco)); break;
+        case 'destacarBarraca':
+          if (!inteiro(p.vaga)) return cb({ erro: 'Escolha a vaga.' });
+          r = rodar(e => R.acoes.destacarBarraca(e, p.vaga, t), { gravarJa: false });
+          if (r.ok) {
+            for (const [k, sockets] of conectados) {
+              if (k === chave) continue;
+              for (const s of sockets) s.emit('cassino-jornal', { tipo: 'destaque', nome: nome || 'Alguém', item: r.oferta.item, qtd: r.oferta.qtd, preco: r.oferta.preco });
+            }
+          }
+          break;
+        // ---- Fazenda 6.0: Cargas Cooperativas, Correio/Vales, Pomar, Trocas 1:1, Decoração e Jornal ----
+        case 'jornal': return cb({ jornal: jornal(chave) });
+        case 'encherCaixa':
+          if (!inteiro(p.i)) return cb({ erro: 'Escolha a caixa.' });
+          r = rodar(e => R.acoes.encherCaixa(e, p.i, t));
+          if (r.ok) somarMutirao(chave, 'entregas', 1);
+          break;
+        case 'pedirAjudaCaixa':
+          if (!inteiro(p.i)) return cb({ erro: 'Escolha a caixa.' });
+          r = rodar(e => R.acoes.pedirAjudaCaixa(e, p.i, t), { gravarJa: false });
+          if (r.ok) {
+            const c = j.estado.carga?.caixas?.[p.i];
+            for (const [k, sockets] of conectados) {
+              if (k === chave) continue;
+              for (const s of sockets) s.emit('cassino-jornal', { tipo: 'ajuda', nome: nome || 'Alguém', item: c?.item, qtd: c?.qtd });
+            }
+          }
+          break;
+        case 'ajudarCaixa': {
+          const outro = typeof p.chave === 'string' && p.chave !== chave ? jogadores.get(p.chave) : null;
+          if (!outro || !inteiro(p.i)) return cb({ erro: 'Essa carga não existe.' });
+          R.avancar(outro.estado, t);
+          const caixa = outro.estado.carga?.caixas?.[p.i];
+          if (!caixa || caixa.cheia || !caixa.ajuda) return cb({ erro: 'Essa caixa não precisa mais de ajuda.' });
+          r = rodar(e => R.acoes.ajudarCaixa(e, caixa, t), { gravarJa: false });
+          if (r.ok) {
+            R.concluirAjudaCaixaDono(outro.estado, p.i, nome || 'Alguém');
+            somarMutirao(chave, 'ajudas', 1);
+            somarMutirao(chave, 'entregas', 1);
+            salvarJa();
+            for (const s of conectados.get(p.chave) || []) s.emit('cassino-caixa', { nome: nome || 'Alguém', item: caixa.item, qtd: caixa.qtd });
+            r.amigo = { chave: p.chave, nome: outro.nome, estado: visao(outro) };
+          }
+          break;
+        }
+        case 'despacharCarga':
+          r = rodar(e => R.acoes.despacharCarga(e, t)); break;
+        case 'trocarCarga':
+          r = rodar(e => R.acoes.trocarCarga(e, t), { gravarJa: false }); break;
+        case 'abrirPacote':
+          if (!de(R.PACOTES_VALES, p.tipo)) return cb({ erro: 'Escolha o pacote.' });
+          r = rodar(e => R.acoes.abrirPacote(e, p.tipo, t)); break;
+        case 'plantarArvore': {
+          if (!de(R.ARVORES, p.tipo)) return cb({ erro: 'Escolha a árvore.' });
+          const pos = Number.isSafeInteger(p.x) && Number.isSafeInteger(p.y) ? [p.x, p.y] : null;
+          r = rodar(e => R.acoes.plantarArvore(e, p.tipo, t, pos)); break;
+        }
+        case 'colherArvore':
+          if (!inteiro(p.i)) return cb({ erro: 'Escolha a árvore.' });
+          r = rodar(e => R.acoes.colherArvore(e, p.i, t));
+          if (r.ok) somarMutirao(chave, 'colheitas', 1);
+          break;
+        case 'pedirAjudaArvore':
+          if (!inteiro(p.i)) return cb({ erro: 'Escolha a árvore.' });
+          r = rodar(e => R.acoes.pedirAjudaArvore(e, p.i), { gravarJa: false }); break;
+        case 'cortarArvore':
+          if (!inteiro(p.i)) return cb({ erro: 'Escolha a árvore.' });
+          r = rodar(e => R.acoes.cortarArvore(e, p.i), { gravarJa: false }); break;
+        case 'reviverArvore': {
+          const outro = typeof p.chave === 'string' && p.chave !== chave ? jogadores.get(p.chave) : null;
+          if (!outro || !inteiro(p.i)) return cb({ erro: 'Esse pomar não existe.' });
+          R.avancar(outro.estado, t);
+          const ar = R.reviverArvoreDono(outro.estado, p.i, t);
+          if (!ar) return cb({ erro: 'Essa árvore não precisa mais de ajuda.' });
+          r = rodar(e => ({ ok: true, ...R.recompensarReviverArvore(e, t) }), { gravarJa: false });
+          somarMutirao(chave, 'ajudas', 1);
+          salvarJa();
+          for (const s of conectados.get(p.chave) || []) s.emit('cassino-arvore', { nome: nome || 'Alguém', arvore: ar.tipo });
+          r.amigo = { chave: p.chave, nome: outro.nome, estado: visao(outro) };
+          break;
+        }
+        case 'proporTroca':
+          if (!R.ehNegociavel(p.daItem) || !R.ehNegociavel(p.querItem)) return cb({ erro: 'Escolha os itens da troca.' });
+          r = rodar(e => R.acoes.proporTroca(e, p.daItem, p.daQtd, p.querItem, p.querQtd), { gravarJa: false }); break;
+        case 'cancelarTroca':
+          if (!Number.isSafeInteger(p.id)) return cb({ erro: 'Escolha a troca.' });
+          r = rodar(e => R.acoes.cancelarTroca(e, p.id), { gravarJa: false }); break;
+        case 'aceitarTroca': {
+          const outro = typeof p.chave === 'string' && p.chave !== chave ? jogadores.get(p.chave) : null;
+          if (!outro || !Number.isSafeInteger(p.id)) return cb({ erro: 'Troca não encontrada.' });
+          R.avancar(outro.estado, t);
+          const oferta = (outro.estado.trocas || []).find(tr => tr.id === p.id);
+          if (!oferta) return cb({ erro: 'Essa troca já foi fechada ou cancelada.' });
+          r = rodar(e => R.acoes.aceitarTroca(e, oferta), { renda: false, gravarJa: false });
+          if (r.ok) {
+            R.concluirTrocaDono(outro.estado, p.id);
+            salvarJa();
+            for (const s of conectados.get(p.chave) || []) s.emit('cassino-troca', { nome: nome || 'Alguém', da: oferta.da, quer: oferta.quer });
+            r.troca = oferta;
+          }
+          break;
+        }
+        case 'decoracaoFazenda':
+          if (!de(R.DECOR_FAZENDA, p.id)) return cb({ erro: 'Decoração desconhecida.' });
+          r = rodar(e => R.acoes.decoracaoFazenda(e, p.id)); break;
+        case 'resgatarMutirao': {
+          const m = garantirMutirao();
+          if (m.progresso < m.meta) { r = { ok: false, erro: 'A meta do mutirão ainda não foi batida.' }; break; }
+          if (!(m.contribuicoes[chave] >= 1)) { r = { ok: false, erro: 'Participe do mutirão pra resgatar o baú.' }; break; }
+          if (m.resgatados[chave]) { r = { ok: false, erro: 'Você já resgatou o baú desta semana.' }; break; }
+          m.resgatados[chave] = true;
+          r = rodar(e => {
+            const valor = Math.max(500, Math.floor(R.taxaHora(e, t) * 2));
+            e.fichas += valor; e.ganhoTemporada += valor;
+            const mats = [];
+            for (let k = 0; k < 3; k++) {
+              const mat = R.sortearMaterial(e, Math.floor(t / 1000) ^ Math.imul(k + 5, 2654435761));
+              e.materiais[mat] = (e.materiais[mat] || 0) + 1;
+              mats.push(mat);
+            }
+            return { ok: true, valor, materiais: mats };
+          }, { gravarJa: true });
+          break;
+        }
         case 'tirarDaBarraca':
           if (!inteiro(p.vaga)) return cb({ erro: 'Escolha a vaga.' });
           r = rodar(e => R.acoes.tirarDaBarraca(e, p.vaga)); break;
@@ -391,6 +644,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (r.ok) {
             const nomeOutro = outro.nome;
             const recebeu = comFichas(p.chave, nomeOutro, pegar(p.chave, nomeOutro), e => R.receberAjuda(e, r.valor), { gravarJa: false });
+            somarMutirao(chave, 'ajudas', 1);
             salvarJa();
             r.amigo = { nome: nomeOutro, valor: recebeu };
             for (const s of conectados.get(p.chave) || []) s.emit('cassino-ajuda', { nome: nome || 'Alguém', valor: recebeu });
