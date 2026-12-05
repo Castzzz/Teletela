@@ -878,6 +878,21 @@
                 <div class="cassino-loja-corpo cassino-jornal-corpo"></div>
               </div>
             </div>
+            <!-- "?" do bar: explica as vendas do bar com os números do cassino aberto -->
+            <div class="cassino-ajuda-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cassino-ajuda-titulo">
+              <div class="cassino-loja-caixa cassino-ajuda-caixa">
+                <header class="cassino-loja-cabeca">
+                  <div class="cassino-loja-cabeca-esq">
+                    <h3 id="cassino-ajuda-titulo" class="cassino-loja-titulo">Como o bar funciona</h3>
+                    <span class="cassino-loja-sub">Os números são deste cassino, agora.</span>
+                  </div>
+                  <div class="cassino-loja-cabeca-dir">
+                    <button type="button" class="cassino-loja-fechar" data-fechar-ajuda aria-label="Fechar"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                  </div>
+                </header>
+                <div class="cassino-ajuda-corpo"></div>
+              </div>
+            </div>
             <div class="cassino-sementes" hidden></div>
             <div class="cassino-painel-faz" hidden role="dialog" aria-label="Construção da fazenda"></div>
           </div>
@@ -1412,9 +1427,17 @@
 
       <div class="modal-body">
         <ul class="whats-new-list">
+          <li><strong>Bar novo, sem conta difícil.</strong> O bar agora é só uma lojinha: cada produto do celeiro sai N por hora pelo preço do bar, e cada prato da despensa também. Ele não dá mais % nas máquinas. Pra ninguém perder renda, os preços subiram: pipoca 3, bolo 4, suco 5, expresso 7, vinho 9 e piña colada 11 (era 2 a 10), e o bar recebe mais clientes quanto mais máquinas você tem. Os pratos saem a 1,4× o valor do item (era 1,2×).</li>
+          <li><strong>Barman e Cozinha caprichada.</strong> O Barman deixa tudo do bar 25% mais caro. A Cozinha caprichada continua só nos pratos (3× o valor do item).</li>
+          <li><strong>Botão ? do bar.</strong> No salão, no celeiro e na loja: mostra a tabela do que o bar vende (quanto por hora × preço) e, por produto, se o celeiro sobe ou desce, já com o adubo. Com o cofre cheio o bar fecha e não gasta nada.</li>
+        </ul>
+        <div id="whats-new-5-2-6" class="whats-new-older hidden">
+          <h4>E o que chegou na 5.2.6</h4>
+        <ul class="whats-new-list">
           <li><strong>Vaca que dá leite de verdade.</strong> Cada vaca agora dá 3 leites por refeição (antes era 1), e dá pra ter até 5 vacas no curral.</li>
           <li><strong>Mais um caça-níquel.</strong> O salão no tamanho máximo ganhou mais um lugar, e o Seu cassino agora vai até 12 caça-níqueis.</li>
         </ul>
+        </div>
         <div id="whats-new-5-2-5" class="whats-new-older hidden">
           <h4>E o que chegou na 5.2.5</h4>
         <ul class="whats-new-list">

@@ -32,6 +32,9 @@ const img = src => `background-image:url(${src})`;
 const iconeItem = (k, esc = 1.5) => R.ehCultura(k) ? iconePlanta(k, esc)
   : R.ehMaterial(k) ? `${img(`cassino/mat_${k}.png`)};background-size:contain;background-repeat:no-repeat;background-position:center`
   : `${img(k === 'racao' ? 'cassino-local/fazenda/feno-pequeno.png' : `cassino/${R.ITENS[k].icone}.png`)};background-size:contain;background-repeat:no-repeat;background-position:center`;
+// "?" que abre a explicação do bar (o amigo achava que a Cozinha caprichada triplicava o bar inteiro)
+const BOTAO_AJUDA_BAR = (cls = '') => `<button type="button" class="cassino-ajuda-btn${cls ? ' ' + cls : ''}" data-ajuda-bar aria-label="Como o bar funciona" title="Como o bar funciona">?</button>`;
+const LINK_AJUDA_BAR = '<button type="button" class="cassino-link-ajuda" data-ajuda-bar>Como o bar funciona?</button>';
 const ICONE_FECHAR = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const ICONE_RELOGIO = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const ICONE_GIRAR = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
@@ -336,6 +339,86 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     if (retornarFoco) $('.cassino-abrir-loja')?.focus();
   }
 
+  // ---------- "?" do bar ----------
+  // O bar rende de 3 jeitos e a Cozinha caprichada só mexe num deles; a janela mostra cada
+  // parte com os números do cassino aberto (o seu ou o do amigo que você visita).
+  let ajudaAberta = false, ajudaVoltar = null;
+  const dec = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
+  // 5.2.7: o bar é só uma loja. A janela mostra a conta de cada produto (vende N/h × preço)
+  // e se o celeiro sobe ou desce, com os números do cassino aberto.
+  function htmlAjudaBar(x, t) {
+    const barman = Math.round((R.BARMAN - 1) * 100);
+    const resCel = R.reservaCeleiro(x);
+    const regras = `<h4 class="ajuda-bar-sub">As regras</h4><ul class="ajuda-bar-regras">
+      <li>Cada produto do celeiro vende <b>${dec(R.consumoBar(x))} por hora</b>, o mesmo número pra todos (4 + 1 por canteiro + mais quanto mais máquinas).${resCel > 0 ? ` Com fábricas construídas, o bar guarda <b>${resCel} de reserva</b> de cada cultura (só vende a partir de ${resCel + 1}).` : ''}</li>
+      <li>Pratos da despensa (ovo, leite, suco, pão…) vendem <b>${dec(R.porHoraCozinha(x))} por hora</b> cada, e sempre sobram <b>${R.COZINHA_RESERVA}</b> de cada (vende a partir de ${R.COZINHA_RESERVA + 1}).</li>
+      <li><b>Upgrade artesanal:</b> quando você tem um prato artesanal pronto pro bar (ex.: Suco de laranja), o bar para de gastar a fruta crua e serve o prato no lugar.</li>
+      <li><b>Barman:</b> tudo ${barman}% mais caro${x.funcionarios.neves ? ' (você tem)' : ''}. <b>Cozinha caprichada:</b> só os pratos, ${dec(R.COZINHA_CAPRICHADA / R.COZINHA_PRECO)}× mais caros${x.niveis.bar >= 2 ? ' (você tem)' : ''}.</li>
+      <li>Produto que acaba sai do bar. <b>Com o cofre cheio o bar fecha</b> e não gasta nada; colete pra ele voltar a vender.</li>
+    </ul>`;
+    if (!x.niveis.bar) {
+      return '<p class="ajuda-bar-intro">O bar é uma lojinha: os clientes compram o que está no celeiro e na despensa, toda hora, e o dinheiro cai no cofre.</p>'
+        + regras + '<p class="ajuda-bar-total">Este bar ainda está fechado. Abra na Loja do cassino, aba Prédio.</p>';
+    }
+    const ins = R.emInauguracao(x, t) ? R.INAUGURACAO_FATOR : 1, mult = R.multiplicadorGeral(x);
+    const prods = R.produtosNoBar(x), pratos = R.pratosNoBar(x);
+    const linha = (icone, nome, porHora, preco) => `<tr><td><img src="cassino/${icone}.png" alt=""> ${nome}</td><td>${dec(porHora)}/h</td><td>× ${dec(preco)}</td><td><b>${fmt(porHora * preco)}/h</b></td></tr>`;
+    const linhas = prods.map(c => linha(R.CULTURAS[c].icone, R.CULTURAS[c].produto, R.consumoBar(x), R.precoBar(x, c)))
+      .concat(pratos.map(k => linha(R.ITENS[k].icone, R.COZINHA[k].nome, R.porHoraCozinha(x), R.precoPrato(x, k)))).join('');
+    // sem a inauguração, pra bater com a etiqueta do bar no salão (o dobro aparece só no total)
+    const total = R.rendaBar(x) + R.rendaCozinha(x);
+    let h = '<p class="ajuda-bar-intro">O bar é uma lojinha: os clientes compram o que está no celeiro e na despensa, toda hora, e o dinheiro cai no cofre. É só isso, ele não mexe nas máquinas.</p>';
+    h += linhas
+      ? `<table class="ajuda-bar-tabela"><thead><tr><th>Produto</th><th>Vende</th><th>Preço</th><th>Rende</th></tr></thead><tbody>${linhas}</tbody></table>`
+        + (mult > 1 ? `<p class="ajuda-bar-agora">Fama da casa e Gerente: +${Math.round((mult - 1) * 100)}% em cima disso.</p>` : '')
+      : '<p class="ajuda-bar-agora">Agora o bar não tem nada pra vender: plante e deixe o celeiro encher.</p>';
+    h += balancoCeleiro(x, prods);
+    h += regras;
+    h += `<p class="ajuda-bar-total">O bar rende <b>${fmt(total)} coins/h</b>.${ins > 1 ? ` Na inauguração tudo vale em dobro: <b>${fmt(total * ins)} coins/h</b>.` : ''}</p>`;
+    return h;
+  }
+  // Quanto de cada cultura entra (canteiros, com o adubo) e quanto o bar gasta por hora,
+  // pra conferir se o celeiro sobe ou desce sem fazer conta.
+  function balancoCeleiro(x, prods) {
+    const plantado = {};
+    for (const cant of x.canteiros) if (cant?.cultura) plantado[cant.cultura] = (plantado[cant.cultura] || 0) + 1;
+    const culturas = Object.keys(R.CULTURAS).filter(c => plantado[c] || prods.includes(c));
+    if (!culturas.length) return '';
+    const gasto = R.consumoBar(x);
+    const resCel = R.reservaCeleiro(x);
+    const linhas = culturas.map(c => {
+      const entra = (plantado[c] || 0) * R.CULTURAS[c].porcoes * R.HORA / R.tempoCultura(x, c);
+      const upg = R.upgradeBarDe(x, c);
+      const sai = prods.includes(c) ? gasto : 0;
+      const d = entra - sai;
+      const saldo = Math.abs(d) < 0.05 ? '<span>empata</span>'
+        : d > 0 ? `<span class="sobe">sobe ${dec(d)}/h</span>` : `<span class="desce">desce ${dec(-d)}/h</span>`;
+      const canteiros = plantado[c] ? `${plantado[c]} canteiro${plantado[c] > 1 ? 's' : ''}` : 'sem canteiro';
+      const notaBar = upg ? `★ ${R.nomeDe(upg)} no Bar (fruta preservada)`
+        : !prods.includes(c) && resCel > 0 ? `guardado pras fábricas (≤${resCel})`
+        : `bar gasta ${dec(sai)}/h`;
+      return `<li><b>${R.CULTURAS[c].nome}</b> <small>(${canteiros})</small>: entra ${dec(entra)}/h · ${notaBar} → ${saldo}</li>`;
+    }).join('');
+    const adubo = R.nivel(x, 'adubo');
+    return `<h4 class="ajuda-bar-sub">O celeiro sobe ou desce?</h4><ul class="ajuda-bar-balanco">${linhas}</ul>`
+      + `<p class="ajuda-bar-agora">Entra = canteiros × porções de cada colheita${adubo ? `, ${adubo}% mais rápido com o adubo` : ''}. Com o cofre cheio o bar não gasta, mas o fazendeiro continua colhendo.</p>`;
+  }
+  function abrirAjudaBar(origem) {
+    ajudaAberta = true;
+    ajudaVoltar = origem || null;
+    const modal = $('.cassino-ajuda-modal');
+    por($('.cassino-ajuda-corpo'), htmlAjudaBar(vendo(), agora()));
+    modal.hidden = false;
+    modal.querySelector('[data-fechar-ajuda]').focus();
+  }
+  function fecharAjudaBar() {
+    if (!ajudaAberta) return;
+    ajudaAberta = false;
+    $('.cassino-ajuda-modal').hidden = true;
+    if (ajudaVoltar?.isConnected) ajudaVoltar.focus();
+    ajudaVoltar = null;
+  }
+
   function cartaoLoja({ arte, temaVitrine = 'vitrine-cassino', selo = '', nome, texto, extra = '', preco, tipo, id, feito, semLugar = false, dica = '', rotulo, venda, btnHtml = null, amostra = false }) {
     const pode = preco != null && saldo != null && saldo >= preco;
     let botao = btnHtml;
@@ -364,15 +447,15 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       return `<span class="mat-pill${tem >= q ? ' ok' : ' falta'}" title="${R.MATERIAIS[k].nome}: tem ${tem} de ${q}"><span class="mini" style="${iconeItem(k, 1)}"></span>${tem}/${q}</span>`;
     }).join('') + '</div>';
   }
-  function melhoria(id, arte, texto, rotulo, temaVitrine = 'vitrine-cassino') {
+  function melhoria(id, arte, texto, rotulo, temaVitrine = 'vitrine-cassino', extra = '') {
     const m = R.MELHORIAS[id], n = e.niveis[id] || 0, preco = R.custoMelhoria(e, id);
-    const varios = m.valores.length > 2 && id !== 'bar';
+    const varios = m.valores.length > 2 && id !== 'bar'; // o bar tem nível 2, mas ele aparece como outro cartão
     const t = preco == null ? texto(m.valores[n]) : rotulo ? texto(m.valores[n + 1]) : `${texto(m.valores[n])} → ${m.valores[n + 1]}`;
     const mat = preco != null ? R.materiaisMelhoria(e, id) : null;
     const faltaMat = mat && !R.temMateriais(e, mat);
     return cartaoLoja({
       arte, temaVitrine, selo: varios ? `Nível ${n + 1}/${m.valores.length}` : (preco == null ? 'Aberto' : ''),
-      nome: m.nome, texto: t, extra: htmlMateriaisReq(e, mat),
+      nome: m.nome, texto: t, extra: htmlMateriaisReq(e, mat) + extra,
       dica: faltaMat ? 'Faltam materiais (troque no Jornal!)' : '',
       preco, tipo: 'melhoria', id,
       feito: preco == null ? (varios ? 'Máximo' : 'Feito') : null, rotulo,
@@ -456,11 +539,12 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       } else if (abaAtiva === 'predio') {
         h += melhoria('salao', arteImg('cassino-local/mesinha.png', 54, 75), v => `${v} lugares`);
         h += melhoria('cofre', arteImg('cassino-local/saco.png', 36, 90), v => `Guarda ${v} h de produção`);
-        if (!e.niveis.bar) h += melhoria('bar', arteImg('cassino-local/balcao.png', 144, 44), () => `Vende o que a fazenda colhe e dá +${Math.round((e.funcionarios.neves ? R.BONUS_BARMAN : R.BONUS_BAR) * 100)}% por produto`, 'Abrir');
-        // nível 2: a cozinha caprichada (pratos a 3× em vez de 1,2×)
+        if (!e.niveis.bar) h += melhoria('bar', arteImg('cassino-local/balcao.png', 144, 44), () => 'Uma lojinha que vende o que a fazenda colhe e os pratos da despensa', 'Abrir', 'vitrine-cassino', LINK_AJUDA_BAR);
+        // nível 2: a cozinha caprichada (pratos a 3× em vez de 1,4×)
         else h += cartaoLoja({
           arte: arteImg('cassino-local/balcao.png', 144, 44), temaVitrine: 'vitrine-cassino', selo: e.niveis.bar >= 2 ? 'Feito' : '',
-          nome: 'Cozinha caprichada', texto: `Os pratos da cozinha saem a ${String(R.COZINHA_CAPRICHADA).replace('.', ',')}× o valor do item (hoje ${String(R.precoCozinha(e)).replace('.', ',')}×)`,
+          nome: 'Cozinha caprichada', texto: `Só os pratos da cozinha (ovo, leite, pão…) saem a ${String(R.COZINHA_CAPRICHADA).replace('.', ',')}× o valor do item (hoje ${String(R.precoCozinha(e)).replace('.', ',')}×). A colheita continua no mesmo preço.`,
+          extra: LINK_AJUDA_BAR,
           preco: R.custoMelhoria(e, 'bar'), tipo: 'melhoria', id: 'bar', feito: e.niveis.bar >= 2 ? 'Feito' : null, rotulo: 'Melhorar',
         });
       } else if (abaAtiva === 'equipe') {
@@ -713,10 +797,13 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       if (editando) for (const o of raiz.querySelectorAll('.cassino-obj')) o.tabIndex = 0;
     }
     const info = $('.cassino-bar-info');
-    if (info) por(info, '<span class="cassino-produtos">' + Object.entries(R.CULTURAS).filter(([c]) => x.culturas[c]).map(([c, cu]) =>
-      `<img src="cassino/${cu.icone}.png" class="${(x.estoque[c] || 0) >= 0.01 ? '' : 'vazio'}" title="${cu.produto}: ${fmt(x.estoque[c] || 0)} porções" alt="${cu.produto}">`).join('')
-      + R.pratosNoBar(x).map(k => `<img src="cassino/${R.ITENS[k].icone}.png" title="${R.COZINHA[k].nome} (cozinha): ${fmt(Math.floor(x.despensa[k]))} na despensa" alt="${R.COZINHA[k].nome}">`).join('')
-      + `</span><span class="cassino-aviso">+${Math.round(R.bonusBar(x) * 100)}% · ${fmt(R.rendaBar(x) + R.rendaCozinha(x))}/h</span>`);
+    if (info) {
+      const ativos = new Set(R.produtosNoBar(x));
+      por(info, '<span class="cassino-produtos">' + Object.entries(R.CULTURAS).filter(([c]) => x.culturas[c] && !R.upgradeBarDe(x, c)).map(([c, cu]) =>
+        `<img src="cassino/${cu.icone}.png" class="${ativos.has(c) ? '' : 'vazio'}" title="${cu.produto}: ${fmt(x.estoque[c] || 0)} porções${!ativos.has(c) && R.reservaCeleiro(x) > 0 ? ` (precisa de ${R.reservaCeleiro(x) + 1} p/ vender no bar)` : ''}" alt="${cu.produto}">`).join('')
+        + R.pratosNoBar(x).map(k => `<img src="cassino/${R.ITENS[k].icone}.png" title="${R.COZINHA[k].nome} (cozinha): ${fmt(Math.floor(x.despensa[k]))} na despensa" alt="${R.COZINHA[k].nome}">`).join('')
+        + `</span><span class="cassino-aviso">${fmt(R.rendaBar(x) + R.rendaCozinha(x))}/h</span>` + BOTAO_AJUDA_BAR());
+    }
     atualizarGente(x);
     desenharGorjetas(x);
   }
@@ -1305,16 +1392,29 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   // Celeiro na coluna da direita, enquanto a aba Fazenda está aberta.
   function desenharCeleiro(x) {
     const cap = R.capacidadeCeleiro(x), total = R.totalEstoque(x), cheio = celeiroCheio(x);
+    const res = R.reservaCeleiro(x), minBar = res + 1;
     const resumo = x.niveis.bar
-      ? `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Bar vende ${R.consumoBar(x).toFixed(1).replace('.', ',')}/h (${fmt(R.rendaBar(x))} coins/h)${R.pratosNoBar(x).length ? ` · Cozinha ${fmt(R.rendaCozinha(x))} coins/h` : ''}.`
-      : `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Sem bar, venda na Carga, no balcão ou na feira.`;
+      ? `Fazendeiro ${R.nivel(x, 'fazendeiro')} h offline · Bar vende ${R.consumoBar(x).toFixed(1).replace('.', ',')}/h de cada (${fmt(R.rendaBar(x))} coins/h)${R.pratosNoBar(x).length ? ` · Cozinha ${fmt(R.rendaCozinha(x))} coins/h` : ''}. `
+        + (res > 0 ? `<b>Vende acima de ${res}</b> (guarda ${res} pras fábricas).` : 'Vende desde 1 porção.')
+      : `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Sem bar, venda nas cargas ou na feira.`;
     let h = `<div class="cassino-cartao-topo"><h3>Celeiro</h3><span>${porcoesNoCeleiro(x)} de ${fmt(cap)} porções</span></div>`
       + `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div>`
-      + `<p>${resumo}</p><ul>`;
+      + `<p>${resumo}${x.niveis.bar ? ' ' + BOTAO_AJUDA_BAR('pequeno') : ''}</p><ul>`;
     for (const [c, cu] of Object.entries(R.CULTURAS)) {
       if (!x.culturas[c]) continue;
-      const q = x.estoque[c] || 0, valor = Math.floor(Math.floor(q) * R.precoVenda(c) + (x.troco || 0) + 1e-6);
-      h += `<li><span class="mini" style="${iconePlanta(c, 1.5)}"></span><span>${cu.nome}</span><b>${fmt(q)}</b>`
+      const q = x.estoque[c] || 0, qInt = Math.floor(q), valor = Math.floor(qInt * R.precoVenda(c) + (x.troco || 0) + 1e-6);
+      let barTag = '';
+      if (x.niveis.bar) {
+        const upg = R.upgradeBarDe(x, c);
+        if (upg) {
+          barTag = `<span class="bar-tag art" title="${R.nomeDe(upg)} está substituindo ${cu.nome} no Bar (vende o prato e guarda suas ${cu.nome.toLowerCase()}s pras fábricas)">★ ${R.nomeDe(upg)}</span>`;
+        } else if (q > res + 0.01) {
+          barTag = `<span class="bar-tag ok" title="Vendendo no Bar${res > 0 ? ` (guardando ${res} de reserva pras fábricas)` : ''}">No Bar</span>`;
+        } else if (res > 0) {
+          barTag = `<span class="bar-tag res" title="Guarda ${res} pras fábricas — precisa de ${minBar} pra começar a vender no Bar">${qInt}/${minBar} p/ Bar</span>`;
+        }
+      }
+      h += `<li><span class="mini" style="${iconePlanta(c, 1.5)}"></span><span class="cel-nome">${cu.nome}${barTag}</span><b>${fmt(q)}</b>`
         + (visitando ? '<span></span>' : `<button type="button" class="cassino-botao pequeno" data-vender="${c}" ${valor >= 1 ? '' : 'disabled'}>Vender ${fmt(valor)}</button>`) + '</li>';
     }
     if (cheio) h = h.replace('<ul>', '<p class="cassino-aviso">Celeiro cheio: o que não cabe vai pra feira, pela metade do preço, e cai no cofre.</p><ul>');
@@ -1700,7 +1800,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       const podeAlimentar = fome > 0 && racao >= b.come;
       const custoMais = R.custoBicho(x, bTipo);
       const podeMais = custoMais != null && saldo != null && saldo >= custoMais;
-      h += `<div class="cassino-painel-faz-topo"><span class="icone" style="${ICONE_CONSTRUCAO[tipo]}"></span><div><h4>${p.nome}</h4><small>${lista.length} de ${b.max} · dá ${R.qtdBicho(bTipo) > 1 ? R.qtdBicho(bTipo) + ' ' : ''}${R.ITENS[b.da].nome.toLowerCase()}${R.qtdBicho(bTipo) > 1 ? 's' : ''} em ${fmtTempo(b.tempo)}</small></div>`
+      h += `<div class="cassino-painel-faz-topo"><span class="icone" style="${ICONE_CONSTRUCAO[tipo]}"></span><div><h4>${p.nome}</h4><small>${lista.length} de ${b.max} ${b.nome.toLowerCase()}s · dá ${R.qtdBicho(bTipo) > 1 ? R.qtdBicho(bTipo) + ' ' : ''}${R.ITENS[b.da].nome.toLowerCase()}${R.qtdBicho(bTipo) > 1 ? 's' : ''} em ${fmtTempo(b.tempo)}</small></div>`
         + `<button type="button" class="cassino-botao pequeno so-icone" data-fechar-painel-faz aria-label="Fechar">${ICONE_FECHAR}</button></div>`;
       h += '<ul class="bicho-resumo">';
       if (prontos) h += `<li class="pronto"><span class="mini" style="${iconeItem(b.da, 1.1)}"></span><strong>${prontos * R.qtdBicho(bTipo)} ${R.ITENS[b.da].nome.toLowerCase()}(s) pronto(s)</strong><span class="tempo">pronto</span></li>`;
@@ -1777,6 +1877,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     if (visitando || !x.despensa) return;
     const el = $('.cassino-despensa');
     const cap = R.capacidadeDespensa(x), total = R.totalDespensa(x);
+    const minCoz = R.COZINHA_RESERVA + 1;
+    const upgradeItens = new Set(Object.values(R.UPGRADE_BAR).flat());
     let chips = '', lista = '', algum = false;
     for (const [k, it] of Object.entries(R.ITENS)) {
       const q = Math.floor(x.despensa[k] || 0);
@@ -1784,13 +1886,24 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       algum = true;
       chips += `<span class="despensa-chip" title="${it.nome}: ${fmt(q)}"><span class="mini" style="${iconeItem(k, 1.1)}"></span><b>${fmt(q)}</b></span>`;
       const valor = Math.floor(q * it.valor * R.VENDA_DIRETA + (x.troco || 0) + 1e-6);
-      lista += `<li><span class="mini" style="${iconeItem(k)}"></span><span>${it.nome}</span><b>${fmt(q)}</b><button type="button" class="cassino-botao pequeno" data-vender-item="${k}" aria-label="Vender ${q} ${it.nome} na feira por ${fmt(valor)}">Vender ${fmt(valor)}</button></li>`;
+      let barTag = '';
+      if (x.niveis.bar && Object.hasOwn(R.COZINHA, k)) {
+        if (q >= minCoz) {
+          barTag = upgradeItens.has(k)
+            ? `<span class="bar-tag art" title="Substitui a fruta crua no Bar com bônus maior (+8% / +10% c/ barman) e guarda ${R.COZINHA_RESERVA} de reserva">★ No Bar</span>`
+            : `<span class="bar-tag ok" title="Vendendo na Cozinha do Bar (guarda ${R.COZINHA_RESERVA} de reserva)">No Bar</span>`;
+        } else {
+          barTag = `<span class="bar-tag res" title="A Cozinha do Bar sempre guarda ${R.COZINHA_RESERVA} — começa a vender a partir de ${minCoz}">${q}/${minCoz} p/ Bar</span>`;
+        }
+      }
+      lista += `<li><span class="mini" style="${iconeItem(k)}"></span><span class="cel-nome">${it.nome}${barTag}</span><b>${fmt(q)}</b><button type="button" class="cassino-botao pequeno" data-vender-item="${k}" aria-label="Vender ${q} ${it.nome} na feira por ${fmt(valor)}">Vender ${fmt(valor)}</button></li>`;
     }
     if (!algum) lista = '<li class="vazio">Vazia. Clique no moinho ou cercado na fazenda pra produzir.</li>';
     const aviso = total >= cap ? '<p class="cassino-aviso">Despensa cheia: o que fica pronto espera no bicho ou na fábrica.</p>' : '';
+    const dicaBar = x.niveis.bar ? `<p class="despensa-bar-dica">Cozinha do Bar: guarda <b>${R.COZINHA_RESERVA}</b> de cada item — vende no Bar a partir de <b>${minCoz}</b>.</p>` : '';
     const sumario = `<span class="despensa-titulo"><b>Despensa</b><small>${fmt(total)}/${fmt(cap)}</small></span>`
       + (chips ? `<span class="despensa-chips">${chips}</span>` : '<span class="despensa-vazio-tag">vazia</span>');
-    const corpo = `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div>${aviso}<ul>${lista}</ul>`;
+    const corpo = `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div>${dicaBar}${aviso}<ul>${lista}</ul>`;
     let det = el.querySelector('.cassino-despensa-det');
     if (!det) {
       el.innerHTML = `<details class="cassino-despensa-det"><summary></summary><div class="despensa-corpo"></div></details>`;
@@ -1953,9 +2066,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     // tratador: anda entre os cercados e as fábricas
     if (x.niveis.tratador) novo('tratador', ...livreMaisPerto(x, [200, FRENTE + 40]));
     // 5.2: um sprite por bicho comprado, andando dentro da posição atual do galinheiro/curral
-    const qtdSprite = id => Math.min(R.BICHOS[id].max, x.bichos?.[id]?.length || 0);
-    const galinhas = qtdSprite('galinha'), vacas = qtdSprite('vaca');
-    const abelhas = qtdSprite('abelha'), porcos = qtdSprite('porco');
+    const galinhas = Math.min(R.BICHOS.galinha.max, x.bichos?.galinha?.length || 0), vacas = Math.min(R.BICHOS.vaca.max, x.bichos?.vaca?.length || 0);
+    const abelhas = Math.min(R.BICHOS.abelha.max, x.bichos?.abelha?.length || 0), porcos = Math.min(R.BICHOS.porco.max, x.bichos?.porco?.length || 0);
     const ag = areaCercado(x, 'galinheiro'), ac = areaCercado(x, 'curral');
     const aa = areaCercado(x, 'apiario'), ap = areaCercado(x, 'chiqueiro');
     if (ag && galinhas) {
@@ -2399,6 +2511,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
 
   // ---------- Cliques ----------
   raiz.addEventListener('click', async ev => {
+    if (ev.target === $('.cassino-ajuda-modal')) return fecharAjudaBar();
     if (ev.target === $('.cassino-loja-modal')) return fecharLoja(true);
     if (ev.target === $('.cassino-jornal-modal')) return fecharJornal();
     const b = ev.target.closest('button');
@@ -2413,6 +2526,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
     if (!b) return;
     const d = b.dataset;
+    if (d.ajudaBar != null) return abrirAjudaBar(b);
+    if (d.fecharAjuda != null) return fecharAjudaBar();
     if (d.abrirLoja != null) return abrirLoja();
     if (d.fecharLoja != null) return fecharLoja(true);
     if (d.abrirJornal != null) return abrirJornal();
@@ -2708,6 +2823,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   document.addEventListener('keydown', ev => {
     if (ev.key === 'Escape') {
       if (jornalAberto) return fecharJornal();
+      if (ajudaAberta) return fecharAjudaBar();
       if (lojaAberta) return fecharLoja(true);
       const pop = $('.cassino-sementes');
       if (!pop.hidden) { pop.hidden = true; return; }

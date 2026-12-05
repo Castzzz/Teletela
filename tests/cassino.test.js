@@ -976,7 +976,7 @@ test('barraquinha na cena: padrão, móvel, não removível, e migração encaix
   }
 });
 
-test('cozinha do bar: vende os pratos da despensa até a reserva e o bônus conta uma vez só', () => {
+test('cozinha do bar: vende os pratos da despensa até a reserva', () => {
   const H = 3600e3;
   const e = R.novoEstado(0);
   e.maquinas.caca = 1; e.niveis.bar = 1; e.niveis.cofre = 3; e.estoque = {};
@@ -985,8 +985,7 @@ test('cozinha do bar: vende os pratos da despensa até a reserva e o bônus cont
   const antes = { ...e.despensa }, cofre = e.cofre;
   // queijo, ovo e leite estão acima da reserva; pão (2) fica guardado pro balcão
   assert.deepEqual(R.pratosNoBar(e).sort(), ['leite', 'ovo', 'queijo']);
-  assert.equal(R.bonusBar(e), R.BONUS_BAR, 'três pratos valem um bônus só');
-  const esperado = R.porHoraCozinha(e) * (R.ITENS.queijo.valor + R.ITENS.ovo.valor + R.ITENS.leite.valor) * R.precoCozinha(e);
+  const esperado = R.porHoraCozinha(e) * (R.precoPrato(e, 'queijo') + R.precoPrato(e, 'ovo') + R.precoPrato(e, 'leite'));
   assert.ok(Math.abs(R.rendaCozinha(e) - esperado) < 1e-9);
   const porHora = R.porHoraCozinha(e);
   R.avancar(e, R.INAUGURACAO + H / 6); // 10 min de cozinha
@@ -996,7 +995,24 @@ test('cozinha do bar: vende os pratos da despensa até a reserva e o bônus cont
   R.avancar(e, R.INAUGURACAO + 10 * H);
   for (const k of ['queijo', 'ovo', 'leite']) assert.equal(e.despensa[k], R.COZINHA_RESERVA);
   assert.deepEqual(R.pratosNoBar(e), []);
-  assert.equal(R.bonusBar(e), 0);
+});
+
+test('bar é só uma loja: não mexe nas máquinas, vende cada produto pelo preço do bar, Barman deixa tudo mais caro', () => {
+  const e = R.novoEstado(0);
+  e.maquinas.caca = 4; e.niveis.bar = 1; e.niveis.cofre = 3;
+  const t = R.INAUGURACAO;
+  const soMaquinas = R.taxaHora(e, t);
+  e.estoque = { milho: 50, laranja: 50 }; e.despensa = { queijo: 10 };
+  const n = R.consumoBar(e);
+  assert.equal(R.precoBar(e, 'milho'), R.CULTURAS.milho.preco + R.BAR_EXTRA);
+  const vendas = n * (R.precoBar(e, 'milho') + R.precoBar(e, 'laranja'));
+  assert.ok(Math.abs(R.rendaBar(e) - vendas) < 1e-9);
+  assert.ok(Math.abs(R.taxaHora(e, t) - (soMaquinas + vendas + R.rendaCozinha(e))) < 1e-9, 'máquinas rendem o mesmo com ou sem bar');
+  const bar = R.rendaBar(e), cozinha = R.rendaCozinha(e);
+  e.funcionarios.neves = true;
+  assert.ok(Math.abs(R.rendaBar(e) - bar * R.BARMAN) < 1e-9);
+  assert.ok(Math.abs(R.rendaCozinha(e) - cozinha * R.BARMAN) < 1e-9);
+  assert.equal(R.taxaBase(e), 4 * R.MAQUINAS.caca.taxa, 'Barman não mexe nas máquinas');
 });
 
 test('celeiro cheio: a colheita tira lugar do produto que tem mais, até igualar (vai pra feira)', () => {
@@ -1479,6 +1495,38 @@ test('6.0 pós-playtest: virada de temporada mantém perfis assimétricos distin
   const pB = b.pedir('ver').estado.perfilDrop[0];
   const pC = c.pedir('ver').estado.perfilDrop[0];
   assert.equal(new Set([pA, pB, pC]).size, 3, 'perfis continuam heterogêneos na Temporada 2');
+});
+
+test('6.0 bar artesanal + 5.2.7 bar-loja: reserva de 10 no celeiro com fábrica e upgrade artesanal preserva a fruta', () => {
+  const t = Date.UTC(2026, 11, 5, 12);
+  const e = R.novoEstado(t);
+  e.niveis.bar = 1;
+  e.culturas.laranja = true;
+  e.estoque.laranja = 20;
+  // Sem fábrica: vende desde 1 (reserva = 0), preço de bar = cultura + BAR_EXTRA
+  assert.equal(R.reservaCeleiro(e), 0);
+  assert.deepEqual(R.produtosNoBar(e), ['laranja']);
+  assert.equal(R.precoBar(e, 'laranja'), R.CULTURAS.laranja.preco + R.BAR_EXTRA);
+  // Com fábrica construída: reserva de 10 no celeiro
+  e.fabricas.cafeteria = { fila: [] };
+  assert.equal(R.reservaCeleiro(e), R.CELEIRO_RESERVA);
+  e.estoque.laranja = 10;
+  assert.deepEqual(R.produtosNoBar(e), [], 'com 10 fica na reserva pras fábricas');
+  e.estoque.laranja = 20;
+  assert.deepEqual(R.produtosNoBar(e), ['laranja'], 'acima de 10 vende no bar');
+  // Avança 5h: nunca desce abaixo da reserva de 10
+  R.avancar(e, t + 5 * R.HORA);
+  assert.ok(e.estoque.laranja >= R.CELEIRO_RESERVA - 1e-6, 'bar preserva a reserva de 10');
+  // Com Suco de laranja (>= 5 na despensa): faz upgrade artesanal, para de gastar laranja crua e vende o suco na cozinha
+  e.estoque.laranja = 20;
+  e.despensa.suco_laranja = R.COZINHA_RESERVA + 3;
+  assert.equal(R.upgradeBarDe(e, 'laranja'), 'suco_laranja');
+  assert.deepEqual(R.produtosNoBar(e), [], 'laranja crua sai do bar quando suco artesanal está ativo');
+  assert.equal(R.rendaBar(e), 0);
+  const cozinhaSemBarman = R.rendaCozinha(e);
+  assert.ok(cozinhaSemBarman > 0, 'suco artesanal rende na cozinha do bar');
+  e.funcionarios.neves = true;
+  assert.ok(Math.abs(R.rendaCozinha(e) - cozinhaSemBarman * R.BARMAN) < 1e-9, 'Barman aumenta em 25% o prato artesanal');
 });
 
 test('5.2.6: a vaca dá 3 leites por refeição, até 5 vacas; recolhe só se couber a leva inteira', () => {
