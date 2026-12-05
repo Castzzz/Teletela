@@ -103,7 +103,6 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       if (c.troca) e.trocas = [{ id: 1, da: { ...c.troca.da }, quer: { ...c.troca.quer } }];
       if (c.arvoreMurcha) e.arvores = [{ tipo: c.arvoreMurcha, colheitas: 0, murcha: true, revivida: false, ajuda: true, pronto: null }];
       R.garantirFazendaLayout(e);
-      e.encomendas = []; R.garantirEncomendas(e, t);
       e.carga = null; R.garantirCarga(e, t);
       if (e.carga?.caixas?.[0]) e.carga.caixas[0].ajuda = true;
       e.ultimo = t; e.ganhoTemporada = c.ganho;
@@ -408,12 +407,6 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = porcoes || venda ? { ok: true, porcoes, venda, drop: drops[0] || null } : { ok: false, erro: 'Nada pronto ainda.' };
           break;
         }
-        case 'entregar':
-          if (!inteiro(p.i)) return cb({ erro: 'Escolha o pedido.' });
-          r = rodar(e => R.acoes.entregar(e, p.i, t)); break;
-        case 'trocarEncomenda':
-          if (!inteiro(p.i)) return cb({ erro: 'Escolha o pedido.' });
-          r = rodar(e => R.acoes.trocarEncomenda(e, p.i, t)); break;
         case 'vender':
           if (!de(R.CULTURAS, p.cultura) || (p.n != null && !(Number.isSafeInteger(p.n) && p.n > 0))) return cb({ erro: 'Escolha o que vender.' });
           r = rodar(e => R.acoes.vender(e, p.cultura, p.n ?? null)); break;

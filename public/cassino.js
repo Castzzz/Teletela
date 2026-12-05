@@ -1307,7 +1307,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     const cap = R.capacidadeCeleiro(x), total = R.totalEstoque(x), cheio = celeiroCheio(x);
     const resumo = x.niveis.bar
       ? `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Bar vende ${R.consumoBar(x).toFixed(1).replace('.', ',')}/h (${fmt(R.rendaBar(x))} coins/h)${R.pratosNoBar(x).length ? ` · Cozinha ${fmt(R.rendaCozinha(x))} coins/h` : ''}.`
-      : `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Sem bar, venda nas encomendas ou na feira.`;
+      : `Fazendeiro trabalha ${R.nivel(x, 'fazendeiro')} h offline · Sem bar, venda na Carga, no balcão ou na feira.`;
     let h = `<div class="cassino-cartao-topo"><h3>Celeiro</h3><span>${porcoesNoCeleiro(x)} de ${fmt(cap)} porções</span></div>`
       + `<div class="cassino-barra"><div style="width:${Math.min(100, total / cap * 100)}%"></div></div>`
       + `<p>${resumo}</p><ul>`;
@@ -2623,12 +2623,6 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       return;
     }
     if (d.roca === 'plantar') return abrirSementes(e.canteiros.some(c => !c) ? 'vazios' : 'todos', null, b);
-    if (d.entregar != null) {
-      const r = await acao('entregar', { i: Number(d.entregar) }, ev, x => `+${fmt(x.valor)}`);
-      if (r) showToast(`Encomenda entregue: +${fmt(r.valor)} coins.`, 'success', 1800);
-      return;
-    }
-    if (d.trocarEncomenda != null) return acao('trocarEncomenda', { i: Number(d.trocarEncomenda) });
     // ---- Fazenda 5.2 ----
     if (d.bicho) {
       const b2 = R.BICHOS[d.bicho];
