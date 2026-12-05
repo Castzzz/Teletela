@@ -117,6 +117,7 @@ function aplicarLegado(e) {
   if (legado(e, 'bar')) e.niveis.bar = Math.max(e.niveis.bar, 1);
   e.niveis.celeiro = Math.max(e.niveis.celeiro, legado(e, 'celeiro') * 2);
   while (e.niveis.canteiros < legado(e, 'canteiros') * 2) { e.niveis.canteiros++; e.canteiros.push(null); }
+  if (Array.isArray(e.barraca)) garantirBarracaVagas(e);
   return e;
 }
 
@@ -394,19 +395,19 @@ export function terrenoFazenda(e) {
   return { w, h, topo: FAZ_TOPO, fixos: FIXOS_FAZENDA };
 }
 const PREF_FAZENDA = {
-  celeiro:     [42, 3], // onde ficava quando era fixo
+  celeiro:     [42, 3], // posição clássica da 5.2
   moinho:      [33, 5],
-  galinheiro:  [2, 17],
-  curral:      [2, 27],
-  padaria:     [35, 22],
-  laticinio:   [47, 24],
   barraquinha: [25, 19],
-  apiario:     [25, 28],
-  cafeteria:   [38, 34],
-  chiqueiro:   [2, 36],
-  confeitaria: [50, 34],
-  cozinha:     [60, 22],
-  pomar:       [58, 4],
+  galinheiro:  [2, 16],
+  curral:      [2, 25],
+  padaria:     [34, 18],
+  laticinio:   [44, 21],
+  cafeteria:   [54, 21],
+  chiqueiro:   [2, 35],
+  apiario:     [18, 35],
+  confeitaria: [30, 33],
+  cozinha:     [40, 33],
+  pomar:       [50, 35],
 };
 const quantasPecasFazenda = e => ({
   celeiro:     1,
@@ -432,6 +433,12 @@ function lugarLivreFazenda(e, tipo) {
   const pref = PREF_FAZENDA[tipo];
   if (pref && cabeFazenda(e, tipo, pref[0], pref[1])) return [...pref];
   return lugarLivreNaGrade(terrenoFazenda(e), e.fazendaLayout, PECAS_FAZENDA, tipo);
+}
+// Se o terreno fragmentou mas a nova construção cabe reorganizando, confirma antes de recusar.
+function cabeComCompactacaoFazenda(e, tipoExtra) {
+  const q = quantasPecasFazenda(e);
+  q[tipoExtra] = 1;
+  return encaixarNaGrade(terrenoFazenda(e), {}, PECAS_FAZENDA, q, FAZ_PELO_TAMANHO, null, PREF_FAZENDA);
 }
 export function garantirFazendaLayout(e) {
   if (!e.fazendaLayout || typeof e.fazendaLayout !== 'object') e.fazendaLayout = {};
@@ -572,6 +579,9 @@ export const COZINHA = {
   ovo:           { nome: 'Ovos mexidos' },
   leite:         { nome: 'Copo de leite' },
   mel:           { nome: 'Pote de mel' },
+  trufa:         { nome: 'Porção de trufa' },
+  manteiga:      { nome: 'Torrada c/ manteiga' },
+  creme:         { nome: 'Taça de creme' },
   pao:           { nome: 'Pão na chapa' },
   iogurte:       { nome: 'Milkshake de morango' },
   croissant:     { nome: 'Croissant' },
@@ -590,7 +600,7 @@ export const COZINHA = {
   tabua_frios:   { nome: 'Tábua de frios' },
   pizza:         { nome: 'Pizza da roça' },
 };
-export const COZINHA_PRECO = 1.2, COZINHA_CAPRICHADA = 1.8, COZINHA_RESERVA = 3;
+export const COZINHA_PRECO = 1.2, COZINHA_CAPRICHADA = 1.8, COZINHA_RESERVA = 4;
 export const precoCozinha = e => e.niveis.bar >= 2 ? COZINHA_CAPRICHADA : COZINHA_PRECO;
 // pratos de cada tipo por hora: um terço do movimento do bar, no mínimo 4
 export const porHoraCozinha = e => Math.max(4, consumoBar(e) / 3);
@@ -757,7 +767,7 @@ export const acoes = {
     let venda = sobra ? venderPorcoes(e, cant.cultura, sobra) : 0;
     for (const [k, q] of Object.entries(saiu)) venda += venderPorcoes(e, k, q);
     e.canteiros[i] = replantar({ ...cant, plantado: agora });
-    const drop = tentarDropMaterial(e, agora, 0.22);
+    const drop = tentarDropMaterial(e, agora, 0.22, false, 'colheita');
     return { ok: true, porcoes: CULTURAS[cant.cultura].porcoes - sobra, venda, drop };
   },
   // Escolhe o que entra no lugar quando este canteiro for colhido (null volta pra mesma).
@@ -993,7 +1003,10 @@ export function estrelasGanhas(e) {
 export function fimTemporada(e, agora) {
   const novas = estrelasGanhas(e);
   const culturas = legado(e, 'sementes') ? e.culturas : undefined;
-  return { novas, estado: novoEstado(agora, e.estrelas + novas, e.temporada + 1, e.legado, culturas) };
+  const estado = novoEstado(agora, e.estrelas + novas, e.temporada + 1, e.legado, culturas);
+  // Preserva o perfil assimétrico como padrão (o servidor também rebalanceia entre jogadores).
+  if (Array.isArray(e.perfilDrop) && e.perfilDrop.length === 3) estado.perfilDrop = [...e.perfilDrop];
+  return { novas, estado };
 }
 export function diaTemporada(e, agora) { return Math.floor((agora - e.inicio) / DIA) + 1; }
 
@@ -1020,6 +1033,7 @@ export function recuarTempo(e, ms) {
   for (const a of e.arvores || []) if (a.pronto != null) a.pronto -= ms;
   if (e.turboAte != null) e.turboAte -= ms;
   if (e.dropAte != null) e.dropAte -= ms;
+  if (e.dropAteCat) for (const k of Object.keys(e.dropAteCat)) e.dropAteCat[k] -= ms;
   if (e.barracaDestaque?.em != null) e.barracaDestaque.em -= ms;
 }
 
@@ -1048,9 +1062,9 @@ export function perfilDropPadrao(e) {
 export function materiaisMelhoria(e, id) {
   const n = e.niveis?.[id] || 0;
   if (id === 'terreno') return [{ tabua: 2, prego: 2, corda: 2 }, { tabua: 4, prego: 4, corda: 4 }][n] || null;
-  if (id === 'barraca') return [{ tabua: 1, prego: 1, corda: 1 }, { tabua: 2, prego: 2, corda: 1 }, { tabua: 3, prego: 2, corda: 2 }, { tabua: 4, prego: 3, corda: 3 }][n] || null;
-  if (id === 'celeiro' && n >= 5 && n < MELHORIAS.celeiro.custo.length) {
-    const q = n - 4;
+  if (id === 'barraca') return [{ tabua: 1, prego: 1 }, { tabua: 2, prego: 1, corda: 1 }, { tabua: 2, prego: 2, corda: 1 }, { tabua: 3, prego: 3, corda: 2 }][n] || null;
+  if (id === 'celeiro' && n >= 6 && n < MELHORIAS.celeiro.custo.length) {
+    const q = n - 5;
     return { tabua: q, prego: q, corda: Math.max(1, q - 1) };
   }
   if (id === 'despensa' && n >= 4 && n < MELHORIAS.despensa.custo.length) {
@@ -1071,14 +1085,15 @@ export function sortearMaterial(e, semente = null) {
   if (rnd < DROP_PESOS[0] + DROP_PESOS[1]) return perfil[1];
   return perfil[2];
 }
-export function tentarDropMaterial(e, agora, chance = 0.25, ignorarCooldown = false) {
-  if (!ignorarCooldown && e.dropAte && agora < e.dropAte) return null;
+export function tentarDropMaterial(e, agora, chance = 0.25, ignorarCooldown = false, cat = 'geral') {
+  e.dropAteCat ??= {};
+  if (!ignorarCooldown && e.dropAteCat[cat] && agora < e.dropAteCat[cat]) return null;
   const efetiva = Math.min(0.95, chance * (legado(e, 'mao_boa') ? 1.25 : 1));
   const n = (e.dropN || 0) + 1;
   const rnd = sorteador(Math.floor((e.inicio || 1) / 1000) ^ Math.imul(n, 1597334677) ^ Math.floor(agora / 1000));
   if (rnd() >= efetiva) return null;
   e.dropN = n;
-  if (!ignorarCooldown) e.dropAte = agora + DROP_COOLDOWN;
+  if (!ignorarCooldown) e.dropAteCat[cat] = agora + DROP_COOLDOWN;
   const mat = sortearMaterial(e, Math.floor(agora / 1000) ^ Math.imul(n + 19, 2246822519));
   e.materiais ??= { tabua: 0, prego: 0, corda: 0 };
   e.materiais[mat] = (e.materiais[mat] || 0) + 1;
@@ -1264,16 +1279,24 @@ export function garantirFazenda(e, agora = e.ultimo) {
   return e;
 }
 
-// Coletor automático de fábricas (Auxiliar de Coleta): roda nas horas do fazendeiro.
+// Coletor automático de fábricas (Auxiliar de Coleta): roda nas horas do fazendeiro,
+// respeita Maestria ★★★ (15% dobro) e contabiliza produções pro Mutirão semanal.
 function coletarFabricasAuto(e, t) {
   for (const [id, f] of Object.entries(e.fabricas || {})) {
+    const mestre3 = nivelMaestria(e, id) >= 3;
+    let seq = 0;
     while (f.fila[0]?.fim <= t) {
       const p = f.fila[0];
-      const faz = fazDe(e, p.receita);
-      if (capacidadeDespensa(e) - totalDespensa(e) < faz) break;
+      const espaco = capacidadeDespensa(e) - totalDespensa(e);
+      let faz = fazDe(e, p.receita);
+      if (espaco < faz) break;
+      if (mestre3 && espaco >= faz * 2 && sorteador(Math.floor(p.fim / 1000) ^ Math.imul(++seq + 3, 2654435761))() < 0.15) {
+        faz *= 2;
+      }
       guardar(e, p.receita, faz);
       e.maestria ??= {};
       e.maestria[id] = (e.maestria[id] || 0) + RECEITAS[p.receita].tempo;
+      e.autoProducoes = (e.autoProducoes || 0) + faz;
       f.fila.shift();
     }
   }
@@ -1329,7 +1352,7 @@ function possiveis(e) {
 
 // ---- Balcão: vizinhos chegam com pedidos rápidos e esperam um pouco ----
 // 6.0: sobe pra 2,0× (mais que a Cozinha Caprichada passiva) + 25% chance de Material.
-export const BALCAO = { vagas: 3, prazo: 10 * MIN, espera: 90e3, premio: 2.0 };
+export const BALCAO = { vagas: 3, prazo: 25 * MIN, espera: 90e3, premio: 2.0 };
 function novoPedido(e, chega) {
   const n = e.balcaoN++;
   const rnd = sorteador(Math.floor(e.inicio / 1000) ^ Math.imul(n + 7, 2246822519));
@@ -1448,7 +1471,7 @@ export const DECOR_FAZENDA = {
 };
 
 // ---- Barraquinha: você põe à venda e os amigos que visitam ou veem no Jornal compram ----
-export const BARRACA = { vagas: 4, maxQtd: 20, min: 0, max: 10, destaqueCooldown: 5 * MIN };
+export const BARRACA = { vagas: 4, maxQtd: 20, min: 0, max: 10, destaqueCooldown: 5 * MIN, destaqueDura: 35 * MIN };
 export const faixaPreco = (k, qtd) => [Math.max(1, Math.ceil(valorDe(k) * qtd * BARRACA.min)), Math.max(1, Math.floor(valorDe(k) * qtd * BARRACA.max))];
 
 // ---- Gorjetas do salão: clientes chamam com uma moeda e quem clica leva ----
@@ -1482,7 +1505,7 @@ Object.assign(acoes, {
       garantirFazendaLayout(e);
       if (pos) {
         if (!cabeFazenda(e, cercado, pos[0], pos[1])) return { ok: false, erro: 'Não cabe aí.' };
-      } else if (!lugarLivreFazenda(e, cercado)) {
+      } else if (!lugarLivreFazenda(e, cercado) && !cabeComCompactacaoFazenda(e, cercado)) {
         return { ok: false, erro: 'Sem espaço na fazenda. Amplie o terreno.' };
       }
     }
@@ -1518,7 +1541,7 @@ Object.assign(acoes, {
       bicho.comeu = null; n++;
     }
     if (!n) return { ok: false, erro: 'Nada pronto ainda.' };
-    const drop = tentarDropMaterial(e, agora, 0.25);
+    const drop = tentarDropMaterial(e, agora, 0.25, false, 'bicho');
     return { ok: true, recolhidos: n, item: BICHOS[tipo].da, drop };
   },
   construir(e, id, pos = null) {
@@ -1528,7 +1551,7 @@ Object.assign(acoes, {
     garantirFazendaLayout(e);
     if (pos) {
       if (!cabeFazenda(e, id, pos[0], pos[1])) return { ok: false, erro: 'Não cabe aí.' };
-    } else if (!lugarLivreFazenda(e, id)) {
+    } else if (!lugarLivreFazenda(e, id) && !cabeComCompactacaoFazenda(e, id)) {
       return { ok: false, erro: 'Sem espaço na fazenda. Amplie o terreno.' };
     }
     if (e.fichas < f.custo) return { ok: false, erro: 'Coins insuficientes.' };
@@ -1583,7 +1606,7 @@ Object.assign(acoes, {
       f.fila.shift(); n += faz;
     }
     if (!n) return { ok: false, erro: cheia ? 'Despensa cheia.' : 'Nada pronto ainda.' };
-    const drop = tentarDropMaterial(e, agora, 0.28);
+    const drop = tentarDropMaterial(e, agora, 0.28, false, 'fabrica');
     return { ok: true, recolhidos: n, extras, cheia, drop };
   },
   venderItem(e, item, n) {
@@ -1698,7 +1721,7 @@ Object.assign(acoes, {
       garantirFazendaLayout(e);
       if (pos) {
         if (!cabeFazenda(e, 'pomar', pos[0], pos[1])) return { ok: false, erro: 'Não cabe aí.' };
-      } else if (!lugarLivreFazenda(e, 'pomar')) {
+      } else if (!lugarLivreFazenda(e, 'pomar') && !cabeComCompactacaoFazenda(e, 'pomar')) {
         return { ok: false, erro: 'Sem espaço na fazenda. Amplie o terreno.' };
       }
     }
@@ -1727,7 +1750,7 @@ Object.assign(acoes, {
     } else {
       ar.pronto = agora + cfg.tempo;
     }
-    const drop = tentarDropMaterial(e, agora, 0.30);
+    const drop = tentarDropMaterial(e, agora, 0.30, false, 'arvore');
     return { ok: true, porcoes: cfg.rende - sobra, venda, murcha: ar.murcha, drop };
   },
   pedirAjudaArvore(e, i) {

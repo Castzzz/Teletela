@@ -39,6 +39,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   // Brasília (06h UTC), na janela de manutenção, quando quase ninguém está jogando.
   let temporada = null;
   let mutirao = null;
+  let mutiraoAnterior = null;
   // Relançamento feito (ex.: '5.2.0'): fica gravado pra não rodar de novo.
   let relancado = null;
   let relancar = false;
@@ -58,6 +59,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     const t = dados.temporada;
     if (Number.isSafeInteger(t?.numero) && Number.isFinite(t.inicio) && Number.isFinite(t.fim)) temporada = t;
     if (dados.mutirao && Number.isFinite(dados.mutirao.semana)) mutirao = dados.mutirao;
+    if (dados.mutiraoAnterior && Number.isFinite(dados.mutiraoAnterior.semana)) mutiraoAnterior = dados.mutiraoAnterior;
   }
 
   let timerSalvar = null;
@@ -65,7 +67,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     timerSalvar = null;
     if (!arquivo) return;
     const tmp = arquivo + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify({ version: 1, relancamento: relancado, temporada, mutirao, jogadores: Object.fromEntries(jogadores) }), { mode: 0o600 });
+    fs.writeFileSync(tmp, JSON.stringify({ version: 1, relancamento: relancado, temporada, mutirao, mutiraoAnterior, jogadores: Object.fromEntries(jogadores) }), { mode: 0o600 });
     fs.renameSync(tmp, arquivo);
   }
   // Clique de alavanca vem em rajada: junta as gravações num segundo.
@@ -143,6 +145,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   // conta volta pra 5.000. Os amigos de mentira do servidor de teste ficam como estão.
   function encerrarTemporada() {
     const fim = temporada.fim, t = agora();
+    const reais = [];
     for (const [chave, j] of jogadores) {
       if (Object.hasOwn(DEMOS, chave)) continue;
       R.avancar(j.estado, fim);
@@ -152,7 +155,11 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       estado.temporada = temporada.numero + 1;
       j.estado = estado;
       j.fimTemporada = { numero: temporada.numero, novas, ganho };
+      reais.push(j.estado);
     }
+    // Rebalanceia os perfis assimétricos na temporada nova (rotacionando pra variar entre temporadas).
+    const baseRot = temporada.numero % R.PERFIS_DROP.length;
+    reais.forEach((est, idx) => { est.perfilDrop = [...R.PERFIS_DROP[(baseRot + idx * 2) % R.PERFIS_DROP.length]]; });
     fichas.resetarTodas(R.FICHAS_TEMPORADA);
     // Com o servidor desligado na hora do fim, a próxima conta a partir de agora.
     const inicio = t - fim > R.DIA ? t : fim;
@@ -181,6 +188,9 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     const t = agora();
     const sem = semanaDe(t);
     if (!mutirao || mutirao.semana !== sem) {
+      if (mutirao && mutirao.progresso >= mutirao.meta) {
+        mutiraoAnterior = { ...mutirao, carenciaAte: sem + 48 * R.HORA };
+      }
       const idx = Math.abs(Math.floor(sem / (7 * R.DIA))) % MUTIROES.length;
       const cfg = MUTIROES[idx];
       const ativos = Math.max(1, [...jogadores.keys()].filter(k => !Object.hasOwn(DEMOS, k)).length);
@@ -196,6 +206,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       };
       salvar();
     }
+    if (mutiraoAnterior && t >= mutiraoAnterior.carenciaAte) { mutiraoAnterior = null; salvar(); }
     return mutirao;
   }
   function somarMutirao(chave, tipo, qtd = 1) {
@@ -213,12 +224,14 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       .sort((a, b) => b.qtd - a.qtd)
       .slice(0, 6);
     const minha = m.contribuicoes[chave] || 0;
+    const podeResgatarAnterior = Boolean(mutiraoAnterior && (mutiraoAnterior.contribuicoes?.[chave] || 0) >= 1 && !mutiraoAnterior.resgatados?.[chave]);
     return {
       semana: m.semana, fim: m.fim, tipo: m.tipo, titulo: m.titulo,
       meta: m.meta, progresso: m.progresso, minha,
       concluido: m.progresso >= m.meta,
       resgatado: Boolean(m.resgatados[chave]),
-      podeResgatar: m.progresso >= m.meta && minha >= 1 && !m.resgatados[chave],
+      podeResgatar: (m.progresso >= m.meta && minha >= 1 && !m.resgatados[chave]) || podeResgatarAnterior,
+      podeResgatarAnterior,
       top,
     };
   }
@@ -231,12 +244,14 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       delete j.estado.fichas;
       jogadores.set(chave, j);
       salvar();
-      // A temporada começa com 5.000 na carteira. Por enquanto só no servidor de teste:
-      // a troca de 1.000 pra 5.000 pra todo mundo vem junto com as temporadas de verdade.
       if (teste) { const c = fichas.pegar(chave, nome); if (c.saldo < R.FICHAS_TEMPORADA) fichas.ajustar(chave, R.FICHAS_TEMPORADA - c.saldo); }
     }
     if (nome && j.nome !== nome) j.nome = texto(nome, 40);
     R.avancar(j.estado, agora());
+    if (j.estado.autoProducoes > 0) {
+      somarMutirao(chave, 'producoes', j.estado.autoProducoes);
+      j.estado.autoProducoes = 0;
+    }
     return j;
   }
 
@@ -302,7 +317,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       const meta = { chave: k, nome: nomeJ, ehEu, ...(p?.cor ? { cor: p.cor } : {}) };
       (e.barraca || []).forEach((o, vaga) => {
         if (!o) return;
-        const destaque = Boolean(e.barracaDestaque && e.barracaDestaque.vaga === vaga && t - e.barracaDestaque.em < 15 * R.MIN);
+        const destaque = Boolean(e.barracaDestaque && e.barracaDestaque.vaga === vaga && t - e.barracaDestaque.em < R.BARRACA.destaqueDura);
         ofertas.push({ ...meta, vaga, item: o.item, qtd: o.qtd, preco: o.preco, destaque });
       });
       if (!ehEu) {
@@ -587,11 +602,13 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (!de(R.DECOR_FAZENDA, p.id)) return cb({ erro: 'Decoração desconhecida.' });
           r = rodar(e => R.acoes.decoracaoFazenda(e, p.id)); break;
         case 'resgatarMutirao': {
-          const m = garantirMutirao();
-          if (m.progresso < m.meta) { r = { ok: false, erro: 'A meta do mutirão ainda não foi batida.' }; break; }
-          if (!(m.contribuicoes[chave] >= 1)) { r = { ok: false, erro: 'Participe do mutirão pra resgatar o baú.' }; break; }
-          if (m.resgatados[chave]) { r = { ok: false, erro: 'Você já resgatou o baú desta semana.' }; break; }
-          m.resgatados[chave] = true;
+          const mAtual = garantirMutirao();
+          const alvo = (mutiraoAnterior && (mutiraoAnterior.contribuicoes?.[chave] || 0) >= 1 && !mutiraoAnterior.resgatados?.[chave])
+            ? mutiraoAnterior : mAtual;
+          if (alvo.progresso < alvo.meta) { r = { ok: false, erro: 'A meta do mutirão ainda não foi batida.' }; break; }
+          if (!(alvo.contribuicoes[chave] >= 1)) { r = { ok: false, erro: 'Participe do mutirão pra resgatar o baú.' }; break; }
+          if (alvo.resgatados[chave]) { r = { ok: false, erro: 'Você já resgatou o baú desta semana.' }; break; }
+          alvo.resgatados[chave] = true;
           r = rodar(e => {
             const valor = Math.max(500, Math.floor(R.taxaHora(e, t) * 2));
             e.fichas += valor; e.ganhoTemporada += valor;
@@ -643,7 +660,10 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = rodar(e => R.acoes.ajudar(e, p.chave, t), { gravarJa: false });
           if (r.ok) {
             const nomeOutro = outro.nome;
-            const recebeu = comFichas(p.chave, nomeOutro, pegar(p.chave, nomeOutro), e => R.receberAjuda(e, r.valor), { gravarJa: false });
+            const jOutro = pegar(p.chave, nomeOutro);
+            const tetoReceptor = Math.max(120, Math.floor(R.taxaHora(jOutro.estado, t) * 0.8));
+            const valorReceptor = Math.max(15, Math.min(r.valor, tetoReceptor));
+            const recebeu = comFichas(p.chave, nomeOutro, jOutro, e => R.receberAjuda(e, valorReceptor), { gravarJa: false });
             somarMutirao(chave, 'ajudas', 1);
             salvarJa();
             r.amigo = { nome: nomeOutro, valor: recebeu };

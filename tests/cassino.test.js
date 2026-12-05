@@ -1498,3 +1498,43 @@ test('6.0: pomar com árvore murcha (!), reviver por amigo e trocas diretas 1:1 
   assert.equal(a.pedir('ver').estado.trocas.length, 0);
   assert.ok(a.avisos.some(([ev]) => ev === 'cassino-troca'), 'Ana foi avisada da troca');
 });
+
+test('6.0 pós-playtest: todas as 13 construções cabem em 64×44 em qualquer ordem, legado oficina imediato e cooldown por categoria', () => {
+  const t = Date.UTC(2026, 11, 5, 12);
+  const e = R.novoEstado(t, 2);
+  e.fichas = 200000;
+  for (const c of Object.keys(R.CULTURAS)) e.culturas[c] = true;
+  // Ordem que antes fragmentava o terreno (apiario -> padaria -> pomar -> laticinio -> demais)
+  assert.equal(R.acoes.construir(e, 'moinho').ok, true);
+  assert.equal(R.acoes.comprarBicho(e, 'abelha').ok, true);
+  assert.equal(R.acoes.construir(e, 'padaria').ok, true);
+  assert.equal(R.acoes.plantarArvore(e, 'laranjeira', t).ok, true);
+  assert.equal(R.acoes.construir(e, 'laticinio').ok, true);
+  assert.equal(R.acoes.comprarBicho(e, 'galinha').ok, true);
+  assert.equal(R.acoes.comprarBicho(e, 'vaca').ok, true);
+  assert.equal(R.acoes.comprarBicho(e, 'porco').ok, true);
+  assert.equal(R.acoes.construir(e, 'cafeteria').ok, true);
+  assert.equal(R.acoes.construir(e, 'confeitaria').ok, true);
+  assert.equal(R.acoes.construir(e, 'cozinha').ok, true);
+  assert.equal(R.retangulosFazenda(e).length, 13, 'todas as 13 peças cabem em 64x44');
+  // Legado oficina expande barraca na hora sem precisar de avancar()
+  assert.equal(e.barraca.length, 4);
+  assert.equal(R.acoes.legado(e, 'oficina').ok, true);
+  assert.equal(e.barraca.length, 5);
+  // Cooldown separado por categoria: fábrica em cooldown não bloqueia colheita
+  e.dropAteCat = { fabrica: t + R.DROP_COOLDOWN };
+  const dropColheita = R.tentarDropMaterial(e, t, 1, false, 'colheita');
+  assert.ok(dropColheita, 'cooldown de fabrica não bloqueia colheita');
+});
+
+test('6.0 pós-playtest: virada de temporada mantém perfis assimétricos distintos entre jogadores', () => {
+  const { conectar, cassino, passar } = montar();
+  const a = conectar('Ana'), b = conectar('Beto'), c = conectar('Caio');
+  a.pedir('ver'); b.pedir('ver'); c.pedir('ver');
+  passar((R.DIAS_TEMPORADA + 1) * R.DIA);
+  cassino.verificarTemporada();
+  const pA = a.pedir('ver').estado.perfilDrop[0];
+  const pB = b.pedir('ver').estado.perfilDrop[0];
+  const pC = c.pedir('ver').estado.perfilDrop[0];
+  assert.equal(new Set([pA, pB, pC]).size, 3, 'perfis continuam heterogêneos na Temporada 2');
+});

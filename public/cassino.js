@@ -1505,7 +1505,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         return;
       }
       const pode = dono && saldo != null && saldo >= o.preco;
-      const destaque = !dono && x.barracaDestaque?.vaga === vaga && (t - x.barracaDestaque.em < 15 * R.MIN);
+      const destaque = !dono && x.barracaDestaque?.vaga === vaga && (t - x.barracaDestaque.em < R.BARRACA.destaqueDura);
       h += `<li class="banca-vaga${destaque ? ' destaque' : ''}"><span class="caixote"></span><span class="item" style="${iconeItem(o.item, 2.5)}" role="img" aria-label="${R.nomeDe(o.item)}"></span>`
         + `<span class="qtd">×${fmt(o.qtd)}</span><span class="etiqueta" title="${fmt(o.qtd)} ${R.nomeDe(o.item)} por ${fmt(o.preco)} coins">${fmt(o.preco)}</span>`
         + `<small class="nome">${R.nomeDe(o.item)}</small>`
@@ -2221,7 +2221,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       h = `<div class="mutirao-box"><h4>Mutirão da Semana</h4><p class="mutirao-titulo">${esc(m.titulo)}</p>`
         + `<div class="cassino-barra"><div style="width:${pct}%"></div></div>`
         + `<div class="mutirao-nums"><b>${fmt(m.progresso)} / ${fmt(m.meta)} (${pct}%)</b><span>Sua parte: <b>${fmt(m.minha)}</b> · acaba em ${fmtTempo(Math.max(0, m.fim - agora()))}</span></div>`
-        + (m.podeResgatar ? '<button type="button" class="cassino-botao verde" data-resgatar-mutirao>Resgatar Baú do Mutirão (+Coins + 3 Materiais!)</button>'
+        + (m.podeResgatar ? `<button type="button" class="cassino-botao verde" data-resgatar-mutirao>${m.podeResgatarAnterior ? 'Resgatar Baú da Semana Passada (+Coins + 3 Materiais!)' : 'Resgatar Baú do Mutirão (+Coins + 3 Materiais!)'}</button>`
           : m.resgatado ? '<p class="painel-dica">✓ Baú desta semana já resgatado!</p>'
           : m.concluido ? '<p class="painel-dica">Meta batida! Contribua com pelo menos 1 ação pra resgatar o baú.</p>' : '')
         + `<h5>Quem mais ajudou</h5>${topHtml}</div>`;
