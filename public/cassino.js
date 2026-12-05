@@ -293,9 +293,9 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     moinho: arteImg('cassino-local/fazenda/moinho.png', 60, 96),
     padaria: arteImg('cassino-local/fazenda/padaria.png', 78, 93),
     laticinio: arteImg('cassino-local/fazenda/laticinio.png', 78, 75),
-    cafeteria: arteImg('cassino-local/fazenda/cafeteria.png', 78, 75),
-    confeitaria: arteImg('cassino-local/fazenda/confeitaria.png', 78, 93),
-    cozinha: arteImg('cassino-local/fazenda/cozinha.png', 78, 93),
+    cafeteria: `<img class="loja-sprite" src="cassino-local/fazenda/cafeteria.png" onerror="this.src='cassino-local/fazenda/laticinio.png'" width="78" height="75" alt="" draggable="false">`,
+    confeitaria: `<img class="loja-sprite" src="cassino-local/fazenda/confeitaria.png" onerror="this.src='cassino-local/fazenda/padaria.png'" width="78" height="93" alt="" draggable="false">`,
+    cozinha: `<img class="loja-sprite" src="cassino-local/fazenda/cozinha.png" onerror="this.src='cassino-local/fazenda/padaria.png'" width="78" height="93" alt="" draggable="false">`,
   };
   const ARTE_MAQ = {
     caca: arteImg('cassino-local/slot.png', 64, 96),
@@ -1160,10 +1160,12 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       for (let k = 0; k < Math.min(4, x.niveis.adubo || 0); k++) dentro += imgFaz('caixote', 36 + (k % 2) * 16, 126 - Math.floor(k / 2) * 13, 16, 16);
       dentro += imgFaz('lenha', 72, 127, 16, 15) + imgFaz('caixa-venda', 92, 117, 26, 25);
     } else {
-      dentro = `<img class="faz-sprite" src="${VA}${tipo}.png" alt="">`;
+      const fbFab = { cafeteria: 'laticinio', confeitaria: 'padaria', cozinha: 'padaria' }[tipo];
+      dentro = `<img class="faz-sprite" src="${VA}${tipo}.png"${fbFab ? ` onerror="this.onerror=null;this.src='${VA}${fbFab}.png'"` : ''} alt="">`;
       if (tipo === 'moinho') dentro += `<span class="faz-pas" style="--fx:${p.w * C / 2 - 32};--fy:-16"></span>`;
       const placa = { padaria: 'placa-pao', laticinio: 'placa-leite', cafeteria: 'placa-cafe', confeitaria: 'placa-bolo', cozinha: 'placa-pizza' }[tipo];
-      if (placa) dentro += imgFaz(placa, p.w * C - 16, p.h * C - 14, 16, 15, 'faz-placa');
+      const fbPlaca = { cafeteria: 'coffee_espresso', confeitaria: 'cake_strawberry', cozinha: 'food_pizza' }[tipo];
+      if (placa) dentro += `<img class="faz-img faz-placa" src="${VA}${placa}.png"${fbPlaca ? ` onerror="this.onerror=null;this.src='cassino/${fbPlaca}.png'"` : ''} alt="" style="--fx:${p.w * C - 16};--fy:${p.h * C - 14};--fw:16;--fh:15">`;
     }
     const cercaFrente = tipo === 'galinheiro' ? 'cerca-frente-galinheiro' : tipo === 'curral' ? 'cerca-frente-curral' : tipo === 'chiqueiro' ? 'cerca-frente-galinheiro' : 'cerca-frente';
     const frente = ehCercado
