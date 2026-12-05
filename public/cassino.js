@@ -304,42 +304,35 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   // parte com os números do cassino aberto (o seu ou o do amigo que você visita).
   let ajudaAberta = false, ajudaVoltar = null;
   const dec = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
+  // 5.2.7: o bar é só uma loja. A janela mostra a conta de cada produto (vende N/h × preço)
+  // e se o celeiro sobe ou desce, com os números do cassino aberto.
   function htmlAjudaBar(x, t) {
-    const porProd = Math.round((x.funcionarios.neves ? R.BONUS_BARMAN : R.BONUS_BAR) * 100);
-    const barman = x.funcionarios.neves ? ' (com o Barman)' : ` (${Math.round(R.BONUS_BARMAN * 100)}% com o Barman)`;
-    const secao = (n, titulo, texto, agoraTxt, extra = '') => `<section class="ajuda-bar-parte"><span class="ajuda-bar-n">${n}</span><div><h4>${titulo}</h4><p>${texto}</p>${agoraTxt ? `<p class="ajuda-bar-agora">${agoraTxt}</p>` : ''}${extra}</div></section>`;
-    const capricho = `<div class="ajuda-bar-destaque"><h4>E a Cozinha caprichada?</h4><p>Ela aumenta <b>só o preço dos pratos da cozinha</b>: de ${dec(R.COZINHA_PRECO)}× pra ${dec(R.COZINHA_CAPRICHADA)}× o valor do item. <b>Não</b> muda o bônus das máquinas nem as vendas da colheita. Sem ovo, leite, pão, croissant, iogurte ou queijo na despensa, ela não rende nada.</p>`;
+    const barman = Math.round((R.BARMAN - 1) * 100);
+    const regras = `<h4 class="ajuda-bar-sub">As regras</h4><ul class="ajuda-bar-regras">
+      <li>Cada produto do celeiro vende <b>${dec(R.consumoBar(x))} por hora</b>, o mesmo número pra todos (4 + 1 por canteiro + mais quanto mais máquinas).</li>
+      <li>Pratos da despensa (ovo, leite, pão…) vendem <b>${dec(R.porHoraCozinha(x))} por hora</b> cada, e sempre sobram ${R.COZINHA_RESERVA} de cada.</li>
+      <li><b>Barman:</b> tudo ${barman}% mais caro${x.funcionarios.neves ? ' (você tem)' : ''}. <b>Cozinha caprichada:</b> só os pratos, ${dec(R.COZINHA_CAPRICHADA / R.COZINHA_PRECO)}× mais caros${x.niveis.bar >= 2 ? ' (você tem)' : ''}.</li>
+      <li>Produto que acaba sai do bar. <b>Com o cofre cheio o bar fecha</b> e não gasta nada; colete pra ele voltar a vender.</li>
+    </ul>`;
     if (!x.niveis.bar) {
-      return secao(1, 'Bônus nas máquinas', `Cada produto diferente guardado no celeiro aumenta em <b>+${porProd}%</b> tudo o que as máquinas rendem${barman}.`)
-        + secao(2, 'Vendas da colheita', 'Os clientes compram o que está no celeiro, toda hora, pelo preço do bar. Isso vai gastando o estoque.')
-        + secao(3, 'Cozinha', `Ovo, leite, pão e o resto da despensa viram pratos vendidos a ${dec(R.COZINHA_PRECO)}× o valor do item.`)
-        + capricho + '</div><p class="ajuda-bar-total">Este bar ainda está fechado. Abra na Loja do cassino, aba Prédio.</p>';
+      return '<p class="ajuda-bar-intro">O bar é uma lojinha: os clientes compram o que está no celeiro e na despensa, toda hora, e o dinheiro cai no cofre.</p>'
+        + regras + '<p class="ajuda-bar-total">Este bar ainda está fechado. Abra na Loja do cassino, aba Prédio.</p>';
     }
     const ins = R.emInauguracao(x, t) ? R.INAUGURACAO_FATOR : 1, mult = R.multiplicadorGeral(x);
     const prods = R.produtosNoBar(x), pratos = R.pratosNoBar(x);
+    const linha = (icone, nome, porHora, preco) => `<tr><td><img src="cassino/${icone}.png" alt=""> ${nome}</td><td>${dec(porHora)}/h</td><td>× ${dec(preco)}</td><td><b>${fmt(porHora * preco)}/h</b></td></tr>`;
+    const linhas = prods.map(c => linha(R.CULTURAS[c].icone, R.CULTURAS[c].produto, R.consumoBar(x), R.precoBar(x, c)))
+      .concat(pratos.map(k => linha(R.ITENS[k].icone, R.COZINHA[k].nome, R.porHoraCozinha(x), R.precoPrato(x, k)))).join('');
     // sem a inauguração, pra bater com a etiqueta do bar no salão (o dobro aparece só no total)
-    const ganhoBonus = R.taxaBase(x) * R.bonusBar(x) * mult;
-    const vendas = R.rendaBar(x), cozinha = R.rendaCozinha(x);
-    const caprichada = x.niveis.bar >= 2;
-    const nomesProd = prods.map(c => R.CULTURAS[c].produto.toLowerCase());
-    const tipos = prods.length + (pratos.length ? 1 : 0);
-    let h = secao(1, 'Bônus nas máquinas',
-      `Cada produto diferente no bar aumenta em <b>+${porProd}%</b> tudo o que as máquinas rendem${barman}. A cozinha conta como 1 produto, não importa quantos pratos tenha.`,
-      tipos ? `Agora: ${tipos} produto(s) → <b>+${Math.round(R.bonusBar(x) * 100)}%</b> nas máquinas = <b>+${fmt(ganhoBonus)} coins/h</b>.` : 'Agora: celeiro vazio, sem bônus.');
-    h += secao(2, 'Vendas da colheita',
-      `Os clientes pedem <b>${dec(R.consumoBar(x))} porções por hora de cada produto</b> do celeiro (4 fixas + 1 por canteiro + mais quanto mais máquinas) e pagam o preço do bar. Isso gasta o celeiro: produto que acaba sai do bar e o bônus dele some.`,
-      prods.length ? `Agora: ${nomesProd.join(', ')} → <b>+${fmt(vendas)} coins/h</b>.` : 'Agora: nada no celeiro, nada pra vender.',
-      balancoCeleiro(x, prods));
-    h += secao(3, 'Cozinha (pratos da despensa)',
-      `Com mais de ${R.COZINHA_RESERVA} de ovo, leite, pão, croissant, iogurte ou queijo na despensa, o bar vende <b>${dec(R.porHoraCozinha(x))} pratos por hora de cada</b>, a ${dec(R.precoCozinha(x))}× o valor do item. Sempre sobram ${R.COZINHA_RESERVA} de cada pro balcão e pras receitas.`,
-      pratos.length ? `Agora: ${pratos.map(k => R.COZINHA[k].nome.toLowerCase()).join(', ')} → <b>+${fmt(cozinha)} coins/h</b>.` : 'Agora: nenhum prato na despensa.');
-    let suaCozinha;
-    if (caprichada) suaCozinha = `Este bar já tem: pratos a ${dec(R.COZINHA_CAPRICHADA)}×.`;
-    else if (pratos.length) suaCozinha = `Neste bar a cozinha rende ${fmt(cozinha)} coins/h; com a caprichada renderia <b>${fmt(cozinha * R.COZINHA_CAPRICHADA / R.COZINHA_PRECO)} coins/h</b>. O resto do bar continua igual.`;
-    else suaCozinha = 'Hoje este bar não tem pratos na despensa, então a caprichada não mudaria nada agora.';
-    h += capricho + `<p class="ajuda-bar-agora">${suaCozinha}</p></div>`;
-    const doBar = ganhoBonus + vendas + cozinha;
-    h += `<p class="ajuda-bar-total">Bar inteiro agora: <b>+${fmt(doBar)} coins/h</b> de ${fmt(R.taxaHora(x, t) / ins)} coins/h do cassino todo.${ins > 1 ? ` Na inauguração tudo vale em dobro: +${fmt(doBar * ins)} de ${fmt(R.taxaHora(x, t))} coins/h.` : ''}</p>`;
+    const total = R.rendaBar(x) + R.rendaCozinha(x);
+    let h = '<p class="ajuda-bar-intro">O bar é uma lojinha: os clientes compram o que está no celeiro e na despensa, toda hora, e o dinheiro cai no cofre. É só isso, ele não mexe nas máquinas.</p>';
+    h += linhas
+      ? `<table class="ajuda-bar-tabela"><thead><tr><th>Produto</th><th>Vende</th><th>Preço</th><th>Rende</th></tr></thead><tbody>${linhas}</tbody></table>`
+        + (mult > 1 ? `<p class="ajuda-bar-agora">Fama da casa e Gerente: +${Math.round((mult - 1) * 100)}% em cima disso.</p>` : '')
+      : '<p class="ajuda-bar-agora">Agora o bar não tem nada pra vender: plante e deixe o celeiro encher.</p>';
+    h += balancoCeleiro(x, prods);
+    h += regras;
+    h += `<p class="ajuda-bar-total">O bar rende <b>${fmt(total)} coins/h</b>.${ins > 1 ? ` Na inauguração tudo vale em dobro: <b>${fmt(total * ins)} coins/h</b>.` : ''}</p>`;
     return h;
   }
   // Quanto de cada cultura entra (canteiros, com o adubo) e quanto o bar gasta por hora,
@@ -360,8 +353,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       return `<li><b>${R.CULTURAS[c].nome}</b> <small>(${canteiros})</small>: entra ${dec(entra)}/h · bar gasta ${dec(sai)}/h → ${saldo}</li>`;
     }).join('');
     const adubo = R.nivel(x, 'adubo');
-    return `<ul class="ajuda-bar-balanco">${linhas}</ul>`
-      + `<p class="ajuda-bar-agora">Cada canteiro dá as porções da colheita a cada ciclo${adubo ? `, ${adubo}% mais rápido com o adubo (por isso pode entrar mais do que a conta sem adubo)` : ''}. Produto sem estoque não é vendido nem gasto. <b>Com o cofre cheio o bar fecha e não gasta nada</b>, mas o fazendeiro continua colhendo: aí o celeiro sobe até você coletar.</p>`;
+    return `<h4 class="ajuda-bar-sub">O celeiro sobe ou desce?</h4><ul class="ajuda-bar-balanco">${linhas}</ul>`
+      + `<p class="ajuda-bar-agora">Entra = canteiros × porções de cada colheita${adubo ? `, ${adubo}% mais rápido com o adubo` : ''}. Com o cofre cheio o bar não gasta, mas o fazendeiro continua colhendo.</p>`;
   }
   function abrirAjudaBar(origem) {
     ajudaAberta = true;
@@ -488,11 +481,11 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       } else if (abaAtiva === 'predio') {
         h += melhoria('salao', arteImg('cassino-local/mesinha.png', 54, 75), v => `${v} lugares`);
         h += melhoria('cofre', arteImg('cassino-local/saco.png', 36, 90), v => `Guarda ${v} h de produção`);
-        if (!e.niveis.bar) h += melhoria('bar', arteImg('cassino-local/balcao.png', 144, 44), () => `Vende o que a fazenda colhe e dá +${Math.round((e.funcionarios.neves ? R.BONUS_BARMAN : R.BONUS_BAR) * 100)}% por produto`, 'Abrir', 'vitrine-cassino', LINK_AJUDA_BAR);
-        // nível 2: a cozinha caprichada (pratos a 3× em vez de 1,2×)
+        if (!e.niveis.bar) h += melhoria('bar', arteImg('cassino-local/balcao.png', 144, 44), () => 'Uma lojinha que vende o que a fazenda colhe e os pratos da despensa', 'Abrir', 'vitrine-cassino', LINK_AJUDA_BAR);
+        // nível 2: a cozinha caprichada (pratos a 3× em vez de 1,5×)
         else h += cartaoLoja({
           arte: arteImg('cassino-local/balcao.png', 144, 44), temaVitrine: 'vitrine-cassino', selo: e.niveis.bar >= 2 ? 'Feito' : '',
-          nome: 'Cozinha caprichada', texto: `Só os pratos da cozinha (ovo, leite, pão…) saem a ${String(R.COZINHA_CAPRICHADA).replace('.', ',')}× o valor do item (hoje ${String(R.precoCozinha(e)).replace('.', ',')}×). As vendas da colheita e o bônus não mudam.`,
+          nome: 'Cozinha caprichada', texto: `Só os pratos da cozinha (ovo, leite, pão…) saem a ${String(R.COZINHA_CAPRICHADA).replace('.', ',')}× o valor do item (hoje ${String(R.precoCozinha(e)).replace('.', ',')}×). A colheita continua no mesmo preço.`,
           extra: LINK_AJUDA_BAR,
           preco: R.custoMelhoria(e, 'bar'), tipo: 'melhoria', id: 'bar', feito: e.niveis.bar >= 2 ? 'Feito' : null, rotulo: 'Melhorar',
         });
@@ -705,7 +698,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     if (info) por(info, '<span class="cassino-produtos">' + Object.entries(R.CULTURAS).filter(([c]) => x.culturas[c]).map(([c, cu]) =>
       `<img src="cassino/${cu.icone}.png" class="${(x.estoque[c] || 0) >= 0.01 ? '' : 'vazio'}" title="${cu.produto}: ${fmt(x.estoque[c] || 0)} porções" alt="${cu.produto}">`).join('')
       + R.pratosNoBar(x).map(k => `<img src="cassino/${R.ITENS[k].icone}.png" title="${R.COZINHA[k].nome} (cozinha): ${fmt(Math.floor(x.despensa[k]))} na despensa" alt="${R.COZINHA[k].nome}">`).join('')
-      + `</span><span class="cassino-aviso">+${Math.round(R.bonusBar(x) * 100)}% · ${fmt(R.rendaBar(x) + R.rendaCozinha(x))}/h</span>` + BOTAO_AJUDA_BAR());
+      + `</span><span class="cassino-aviso">${fmt(R.rendaBar(x) + R.rendaCozinha(x))}/h</span>` + BOTAO_AJUDA_BAR());
     atualizarGente(x);
     desenharGorjetas(x);
   }

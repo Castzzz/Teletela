@@ -39,7 +39,7 @@ export const MELHORIAS = {
   fazendeiro: { nome: 'Fazendeiro',       valores: [6, 8, 10, 12],             custo: [800, 4000, 15000],           unidade: 'h' },
   adubo:     { nome: 'Adubo',             valores: [0, 5, 10, 15, 20],         custo: [1500, 5000, 12000, 30000],   unidade: '% mais rápido' },
   celeiro:   { nome: 'Celeiro',           valores: [60, 100, 150, 200, 300, 400, 550, 750, 1000, 1250, 1500], custo: [300, 500, 800, 1200, 1700, 2400, 3300, 4500, 6000, 8000], unidade: 'porções' },
-  // 5.2: nível 2 (Cozinha caprichada) sobe os pratos da cozinha de 1,2× pra 3× o valor do item
+  // 5.2: nível 2 (Cozinha caprichada) sobe os pratos da cozinha pra 3× o valor do item (1,5× sem ela; 1,2× até a 5.2.6)
   bar:       { nome: 'Abrir o bar',       valores: [0, 1, 2],                  custo: [1500, 20000],                unidade: '' },
   // 5.2: a despensa guarda o que vem dos bichos e das fábricas (o celeiro segue só pra colheita).
   // 5.2: fila maior só no moinho (com o Tratador, a ração vira o gargalo dos bichos)
@@ -79,12 +79,15 @@ export function registrarFama(e, id, quanto, agora) {
   return depois > antes ? depois : 0;
 }
 
-export const BONUS_BAR = 0.05, BONUS_BARMAN = 0.07; // por produto diferente no bar, sem e com o Barman
+// 5.2.7: o bar virou só uma loja (antes dava +5%/+7% nas máquinas por produto, e ninguém entendia).
+// Cada produto sai pelo preço do bar = valor da cultura + BAR_EXTRA (o extra repõe o bônus antigo);
+// o Barman faz o bar inteiro (colheita e pratos) vender BARMAN× mais caro.
+export const BAR_EXTRA = 1, BARMAN = 1.25;
 
 // Equipe contratável (corpo = boneco de cassino/corpo0N.png). Só o cargo aparece;
 // as chaves antigas (neves, ll…) ficam porque estão nos saves.
 export const FUNCIONARIOS = {
-  neves:   { cargo: 'Barman',    custo: 5000,  corpo: 1, efeito: 'Cada produto no bar dá +7% em vez de +5%' },
+  neves:   { cargo: 'Barman',    custo: 5000,  corpo: 1, efeito: `O bar vende tudo ${Math.round((BARMAN - 1) * 100)}% mais caro` },
   ll:      { cargo: 'Crupiê',    custo: 15000, corpo: 2, efeito: '+20% nas mesas de 21 e poker' },
   gg:      { cargo: 'Segurança', custo: 20000, corpo: 3, efeito: '+30% nos caça-níqueis e roletas' }, // 5.2: era +4 h de cofre (quase ninguém aproveitava)
   cast:    { cargo: 'Gerente',   custo: 50000, corpo: 1, efeito: '+10% em tudo' },
@@ -527,15 +530,12 @@ export function produtosNoBar(e) {
   if (!e.niveis.bar) return [];
   return Object.keys(e.estoque).filter(c => e.estoque[c] >= 0.01);
 }
-// Cada produto da colheita no bar dá o bônus; a cozinha inteira conta como um só
-// (senão os 6 pratos dariam +30% só por ter um de cada guardado).
-export function bonusBar(e) {
-  const tipos = produtosNoBar(e).length + (pratosNoBar(e).length ? 1 : 0);
-  return tipos * (e.funcionarios.neves ? BONUS_BARMAN : BONUS_BAR);
-}
+const fatorBarman = e => e.funcionarios.neves ? BARMAN : 1;
+// Preço de uma porção no bar (já com o Barman, sem a fama/gerente e a inauguração).
+export const precoBar = (e, c) => (CULTURAS[c].preco + BAR_EXTRA) * fatorBarman(e);
 // ---- Cozinha do bar (5.2) ----
 // O bar também serve pratos feitos com o que está na despensa. Cada prato vendido paga
-// o valor do item × 1,2 (menos que o balcão, 1,6×, mas sem precisar estar online) e o
+// o valor do item × 1,5 (1,2 até a 5.2.6, quando a cozinha ainda dava bônus) e o
 // bar sempre deixa 3 de cada guardados pro balcão e pras receitas.
 export const COZINHA = {
   ovo:       { nome: 'Ovos mexidos' },
@@ -545,16 +545,17 @@ export const COZINHA = {
   croissant: { nome: 'Croissant' },
   queijo:    { nome: 'Porção de queijo' },
 };
-export const COZINHA_PRECO = 1.2, COZINHA_CAPRICHADA = 3, COZINHA_RESERVA = 3;
+export const COZINHA_PRECO = 1.5, COZINHA_CAPRICHADA = 3, COZINHA_RESERVA = 3;
 export const precoCozinha = e => e.niveis.bar >= 2 ? COZINHA_CAPRICHADA : COZINHA_PRECO;
 // pratos de cada tipo por hora: um terço do movimento do bar, no mínimo 4
 export const porHoraCozinha = e => Math.max(4, consumoBar(e) / 3);
+export const precoPrato = (e, k) => ITENS[k].valor * precoCozinha(e) * fatorBarman(e);
 export function pratosNoBar(e) {
   if (!e.niveis.bar) return [];
   return Object.keys(COZINHA).filter(k => (e.despensa?.[k] || 0) > COZINHA_RESERVA + 0.01);
 }
 export function rendaCozinha(e) {
-  return pratosNoBar(e).reduce((t, k) => t + porHoraCozinha(e) * ITENS[k].valor * precoCozinha(e), 0) * multiplicadorGeral(e);
+  return pratosNoBar(e).reduce((t, k) => t + porHoraCozinha(e) * precoPrato(e, k), 0) * multiplicadorGeral(e);
 }
 export function taxaBase(e) {
   let t = 0;
@@ -573,12 +574,12 @@ export function consumoBar(e) { return 4 + e.canteiros.length + taxaBase(e) / 12
 // Fichas por hora que o bar fatura vendendo o que tem no celeiro.
 export function rendaBar(e) {
   const pedido = consumoBar(e);
-  return produtosNoBar(e).reduce((t, c) => t + pedido * CULTURAS[c].preco, 0) * multiplicadorGeral(e);
+  return produtosNoBar(e).reduce((t, c) => t + pedido * precoBar(e, c), 0) * multiplicadorGeral(e);
 }
-// Fichas por hora: cassino com o bônus do bar, mais as vendas do bar. Com "agora",
+// Fichas por hora: as máquinas mais as vendas do bar. Com "agora",
 // conta também a inauguração (×2 nas primeiras 48 h).
 export function taxaHora(e, agora) {
-  const t = taxaBase(e) * (1 + bonusBar(e)) * multiplicadorGeral(e) + rendaBar(e) + rendaCozinha(e);
+  const t = taxaBase(e) * multiplicadorGeral(e) + rendaBar(e) + rendaCozinha(e);
   return emInauguracao(e, agora) ? t * INAUGURACAO_FATOR : t;
 }
 
