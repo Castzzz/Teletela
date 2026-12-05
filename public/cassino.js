@@ -588,6 +588,12 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         }
       } else if (abaAtiva === 'decoracao_faz') {
         faixa = '<span>Decoração cosmética pra sua fazenda (não trava a estrela da temporada).</span>';
+        const ARTE_DEC_FAZ = {
+          flores: arteImg('cassino-local/fazenda/flor-rosa.png', 48, 48),
+          espantalho: arteImg('cassino/decor_espantalho.png', 48, 58),
+          poco: arteImg('cassino/decor_poco.png', 42, 62),
+          chafariz: arteImg('cassino/decor_chafariz.png', 56, 56),
+        };
         for (const [id, d] of Object.entries(R.DECOR_FAZENDA)) {
           const tem = Boolean(e.fazendaDecor?.[id]);
           const pode = !tem && saldo != null && saldo >= d.custo;
@@ -595,7 +601,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
             ? '<button type="button" class="cassino-preco feito" disabled>Na fazenda</button>'
             : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-decor-faz="${id}" ${pode ? '' : 'aria-disabled="true"'}>${ICONE_COIN}<span>${fmt(d.custo)}</span></button>`;
           h += cartaoLoja({
-            arte: arteImg(id === 'flores' ? 'cassino-local/fazenda/flor-rosa.png' : id === 'espantalho' ? 'cassino-local/fazenda/feno.png' : 'cassino-local/fazenda/cocho-agua.png', 48, 48),
+            arte: ARTE_DEC_FAZ[id],
             temaVitrine: 'vitrine-fazenda', selo: tem ? 'Colocada' : '',
             nome: d.nome, texto: 'Enfeite permanente nesta temporada',
             feito: tem ? 'Na fazenda' : null, btnHtml,
@@ -1103,9 +1109,9 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         h += imgFaz(nome, fx, fy, ...TAM_FLOR[nome]);
       }
     }
-    if (x.fazendaDecor?.espantalho) h += imgFaz('feno', 256, 86, 24, 22);
-    if (x.fazendaDecor?.poco) h += imgFaz('cocho-agua', 196, 122, 34, 12);
-    if (x.fazendaDecor?.chafariz) h += imgFaz('arvore-rosa', f.w - 46, f.h - 52, 34, 42);
+    if (x.fazendaDecor?.espantalho) h += `<img class="faz-img" src="cassino/decor_espantalho.png" alt="" style="--fx:252;--fy:82;--fw:24;--fh:29">`;
+    if (x.fazendaDecor?.poco) h += `<img class="faz-img" src="cassino/decor_poco.png" alt="" style="--fx:210;--fy:122;--fw:16;--fh:24">`;
+    if (x.fazendaDecor?.chafariz) h += `<img class="faz-img" src="cassino/decor_chafariz.png" alt="" style="--fx:${f.w - 44};--fy:${f.h - 40};--fw:28;--fh:28">`;
     return h;
   }
 
@@ -1130,7 +1136,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     } else if (tipo === 'apiario') {
       const n = Math.max(1, x.bichos?.abelha?.length || 1);
       dentro = `<img class="faz-sprite" src="${VA}cerca-fundo.png" alt="">`
-        + Array.from({ length: n }, (_, k) => imgFaz('caixote', 10 + k * 19, 12 + (k % 2) * 8, 16, 16)).join('')
+        + Array.from({ length: n }, (_, k) => `<img class="faz-img" src="cassino/colmeia.png" alt="" style="--fx:${10 + k * 19};--fy:${12 + (k % 2) * 8};--fw:16;--fh:16">`).join('')
         + imgFaz('flor-amarela', 12, ph - 20, 11, 11) + imgFaz('flor-rosa', pw - 36, ph - 22, 11, 14)
         + imgFaz('placa-mel', pw - 18, ph - 17, 14, 13)
         + `<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente.png" alt="">`;
