@@ -510,17 +510,22 @@ test('fazenda 5.2: começa sem construções; constrói moinho e galinheiro, gal
   assert.equal(ana.saldo, s + R.ITENS.ovo.valor / 2);
 });
 
-test('fazenda 5.2: a fila da fábrica anda uma receita de cada vez e trava em 3', () => {
+test('fazenda 6.0: a fábrica produz em paralelo nos espaços disponíveis e trava em 3', () => {
   const e = R.novoEstado(0);
   R.acoes.construir(e, 'moinho');
-  e.estoque.milho = 20;
-  for (let i = 0; i < 3; i++) assert.ok(R.acoes.produzir(e, 'racao', 0).ok);
-  assert.match(R.acoes.produzir(e, 'racao', 0).erro, /fila/);
-  assert.deepEqual(e.fabricas.moinho.fila.map(p => p.fim), [1, 2, 3].map(n => n * R.RECEITAS.racao.tempo));
-  assert.equal(R.acoes.recolherFabrica(e, 'moinho', 2 * R.RECEITAS.racao.tempo).recolhidos, 6);
+  e.estoque.milho = 20; e.estoque.trigo = 20;
+  // coloca farinha (3m) e 2 rações (2m): todas começam juntas no t=0!
+  assert.ok(R.acoes.produzir(e, 'farinha', 0).ok);
+  assert.ok(R.acoes.produzir(e, 'racao', 0).ok);
+  assert.ok(R.acoes.produzir(e, 'racao', 0).ok);
+  assert.match(R.acoes.produzir(e, 'racao', 0).erro, /espaços|ocupados/);
+  assert.deepEqual(e.fabricas.moinho.fila.map(p => p.fim), [R.RECEITAS.farinha.tempo, R.RECEITAS.racao.tempo, R.RECEITAS.racao.tempo]);
+  // aos 2 min, as 2 rações já saem mesmo tendo sido postas depois da farinha (3m)!
+  assert.equal(R.acoes.recolherFabrica(e, 'moinho', R.RECEITAS.racao.tempo).recolhidos, 6);
+  assert.equal(e.fabricas.moinho.fila.length, 1, 'farinha continua rodando até 3m');
   // despensa cheia: o que não cabe espera na fábrica
   e.despensa.ovo = R.capacidadeDespensa(e) - R.totalDespensa(e) - 1;
-  assert.match(R.acoes.recolherFabrica(e, 'moinho', 9 * R.MIN).erro, /cheia/);
+  assert.match(R.acoes.recolherFabrica(e, 'moinho', 5 * R.MIN).erro, /cheia/);
   assert.equal(e.fabricas.moinho.fila.length, 1);
 });
 
@@ -1587,4 +1592,35 @@ test('6.0: save da 5.2 com encomendas perde elas na migração (a Carga ocupa o 
   assert.equal(e.encomendasN, undefined);
   assert.ok(e.fazenda5);
   assert.ok(e.carga, 'tem Carga');
+});
+
+test('6.0: baú misterioso em visitas, conquistas e reviver árvore contando ajuda', () => {
+  const t = Date.UTC(2026, 11, 5, 15);
+  const e = R.novoEstado(t);
+  // bauVisitaEm é determinístico e não lança erro
+  const pos1 = R.bauVisitaEm('chave-amigo-1', t);
+  const pos2 = R.bauVisitaEm('chave-amigo-1', t);
+  assert.deepEqual(pos1, pos2);
+  assert.equal(typeof pos1.x, 'number');
+  assert.equal(typeof pos1.y, 'number');
+  // Abre até 2 baús por dia, 1 por amigo
+  const b1 = R.acoes.abrirBau(e, 'amigo-1', t);
+  assert.equal(b1.ok, true);
+  assert.equal(e.stats.baus, 1);
+  assert.equal(R.acoes.abrirBau(e, 'amigo-1', t).ok, false, 'não abre 2x no mesmo amigo');
+  assert.equal(R.acoes.abrirBau(e, 'amigo-2', t).ok, true);
+  assert.equal(R.acoes.abrirBau(e, 'amigo-3', t).ok, false, 'limite de 2 baús por dia');
+  // Dia seguinte zera
+  assert.equal(R.acoes.abrirBau(e, 'amigo-1', t + R.DIA).ok, true);
+  // Conquista pronta e resgate
+  e.stats.baus = 15;
+  assert.ok(R.conquistasProntas(e) >= 1);
+  const cRes = R.acoes.resgatarConquista(e, 'baus', t);
+  assert.equal(cRes.ok, true);
+  assert.equal(e.conquistas.baus, true);
+  assert.equal(R.acoes.resgatarConquista(e, 'baus', t).ok, false, 'não resgata 2x');
+  // Reviver árvore conta na estatística de ajudas
+  const ajudasAntes = e.stats.ajudas || 0;
+  R.recompensarReviverArvore(e, t);
+  assert.equal(e.stats.ajudas, ajudasAntes + 1);
 });

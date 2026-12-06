@@ -7,14 +7,14 @@ export const MIN = 60e3, HORA = 3600e3, DIA = 86400e3;
 // Cada plantio rende porções proporcionais ao tempo (1 porção a cada 5 min).
 // preco = quanto o bar cobra por porção: semente cara vale mais por canteiro.
 export const CULTURAS = {
-  trigo:   { nome: 'Trigo',   tempo: 2 * MIN,  porcoes: 1,  preco: 1,  produto: 'Grãos de trigo',   icone: 'pastry_bread',       desbloqueio: 0,      folha: [5, 0] },
-  milho:   { nome: 'Milho',   tempo: 5 * MIN,  porcoes: 1,  preco: 2,  produto: 'Milho cozido',     icone: 'snack_popcorn',      desbloqueio: 0,      folha: [9, 0] },
-  cana:    { nome: 'Cana',    tempo: 12 * MIN, porcoes: 2,  preco: 3,  produto: 'Cana fresca',      icone: 'food_sugar',         desbloqueio: 150,    folha: [4, 1] },
-  morango: { nome: 'Morango', tempo: 20 * MIN, porcoes: 4,  preco: 3,  produto: 'Morangos frescos', icone: 'cake_strawberry',    desbloqueio: 300,    folha: [6, 0] },
-  laranja: { nome: 'Laranja', tempo: 1 * HORA, porcoes: 12, preco: 4,  produto: 'Laranjas frescas', icone: 'fruit_orange_slice', desbloqueio: 1500,   folha: [8, 0] },
-  cafe:    { nome: 'Café',    tempo: 2 * HORA, porcoes: 24, preco: 6,  produto: 'Grãos de café',    icone: 'coffee_espresso',    desbloqueio: 5000,   folha: [7, 1] },
-  uva:     { nome: 'Uva',     tempo: 4 * HORA, porcoes: 48, preco: 8,  produto: 'Cacho de uva',     icone: 'drink_wine',         desbloqueio: 15000,  folha: [5, 1] },
-  abacaxi: { nome: 'Abacaxi', tempo: 8 * HORA, porcoes: 96, preco: 10, produto: 'Abacaxi fresco',   icone: 'drink_pinacolada',   desbloqueio: 35000,  folha: [4, 0] },
+  trigo:   { nome: 'Trigo',   tempo: 2 * MIN,  porcoes: 1,  preco: 1,  produto: 'Chopp de trigo',      icone: 'bar_cerveja',        desbloqueio: 0,      folha: [5, 0] },
+  milho:   { nome: 'Milho',   tempo: 5 * MIN,  porcoes: 1,  preco: 2,  produto: 'Pipoca de balcão',    icone: 'snack_popcorn',      desbloqueio: 0,      folha: [9, 0] },
+  cana:    { nome: 'Cana',    tempo: 12 * MIN, porcoes: 2,  preco: 3,  produto: 'Caldo de cana',       icone: 'bar_garapa',         desbloqueio: 150,    folha: [4, 1] },
+  morango: { nome: 'Morango', tempo: 20 * MIN, porcoes: 4,  preco: 3,  produto: 'Batida de morango',   icone: 'soymilk_strawberry', desbloqueio: 300,    folha: [6, 0] },
+  laranja: { nome: 'Laranja', tempo: 1 * HORA, porcoes: 12, preco: 4,  produto: 'Refresco de laranja', icone: 'fruit_orange_slice', desbloqueio: 1500,   folha: [8, 0] },
+  cafe:    { nome: 'Café',    tempo: 2 * HORA, porcoes: 24, preco: 6,  produto: 'Cafezinho coado',     icone: 'coffee_espresso',    desbloqueio: 5000,   folha: [7, 1] },
+  uva:     { nome: 'Uva',     tempo: 4 * HORA, porcoes: 48, preco: 8,  produto: 'Vinho da casa',       icone: 'drink_wine',         desbloqueio: 15000,  folha: [5, 1] },
+  abacaxi: { nome: 'Abacaxi', tempo: 8 * HORA, porcoes: 96, preco: 10, produto: 'Drink de abacaxi',    icone: 'drink_pinacolada',   desbloqueio: 35000,  folha: [4, 0] },
 };
 export const VENDA_DIRETA = 0.5; // a feira (vender direto) paga metade do preço do bar (40% até a 5.1.6)
 export const precoVenda = c => CULTURAS[c].preco * VENDA_DIRETA;
@@ -93,14 +93,16 @@ export const BAR_EXTRA = 1, BARMAN = 1.25;
 export const CELEIRO_RESERVA = 10; // porções guardadas pras fábricas quando já existe alguma fábrica construída
 // Receitas artesanais que substituem a fruta crua no Bar (o bar para de consumir a fruta e serve o prato).
 export const UPGRADE_BAR = {
-  milho:   ['pao', 'pizza'],
+  trigo:   ['pao_mel', 'focaccia'],
+  milho:   ['pao', 'croissant', 'pizza'],
+  cana:    ['creme', 'suco_laranja'],
   morango: ['bolo_morango', 'iogurte'],
   laranja: ['suco_laranja'],
   cafe:    ['cappuccino', 'bolo_cafe'],
   uva:     ['vinho_art', 'geleia_uva', 'tabua_frios'],
   abacaxi: ['vitamina', 'torta_tropical'],
 };
-export const reservaCeleiro = e => Object.keys(e.fabricas || {}).length > 0 ? CELEIRO_RESERVA : 0;
+export const reservaCeleiro = e => Object.keys(e.fabricas || {}).length > 0 ? CELEIRO_RESERVA + (e.niveis?.moinho || 0) * 5 : 0;
 
 // Equipe contratável (corpo = boneco de cassino/corpo0N.png). Só o cargo aparece;
 // as chaves antigas (neves, ll…) ficam porque estão nos saves.
@@ -163,7 +165,9 @@ export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, cult
     funcionarios: {},
     decoracao: decoracao ? structuredClone(decoracao) : novaDecoracao(),
     fazendaLayout: {},
-    dia: diaDe(agora), cliquesHoje: 0, visitasHoje: 0, ajudasHoje: {},
+    dia: diaDe(agora), cliquesHoje: 0, visitasHoje: 0, ajudasHoje: {}, bausHoje: {},
+    stats: { colheitas: 0, bichos: 0, fabricas: 0, cargas: 0, ajudas: 0, baus: 0, trocas: 0 },
+    conquistas: {},
     cliquesRecentes: [],
     fama: {}, famaHoje: {},
   })), agora);
@@ -425,7 +429,7 @@ const PREF_FAZENDA = {
   confeitaria: [30, 33],
   cozinha:     [40, 33],
   pomar:       [50, 35],
-  decor_flores:     [31, 14],
+  decor_flores:     [22, 15],
   decor_espantalho: [28, 15],
   decor_poco:       [25, 15],
   decor_chafariz:   [58, 14],
@@ -597,10 +601,10 @@ export const COZINHA = {
   tabua_frios:   { nome: 'Tábua de frios' },
   pizza:         { nome: 'Pizza da roça' },
 };
-export const COZINHA_PRECO = 1.4, COZINHA_CAPRICHADA = 2.2, COZINHA_RESERVA = 4;
+export const COZINHA_PRECO = 1.4, COZINHA_CAPRICHADA = 1.8, COZINHA_RESERVA = 2;
 export const precoCozinha = e => e.niveis.bar >= 2 ? COZINHA_CAPRICHADA : COZINHA_PRECO;
-// pratos de cada tipo por hora: um terço do movimento do bar, no mínimo 4
-export const porHoraCozinha = e => Math.max(4, consumoBar(e) / 3);
+// pratos de cada tipo por hora: sustentável pra 1 leva da fábrica alimentar o Bar por horas (1 a 3/h)
+export const porHoraCozinha = e => Math.min(3, Math.max(1, consumoBar(e) / 15));
 export const precoPrato = (e, k) => ITENS[k].valor * precoCozinha(e) * fatorBarman(e);
 export function pratosNoBar(e) {
   if (!e.niveis.bar) return [];
@@ -639,7 +643,12 @@ export function taxaHora(e, agora) {
 
 function virarDia(e, agora) {
   const d = diaDe(agora);
-  if (d !== e.dia) { e.dia = d; e.cliquesHoje = 0; e.visitasHoje = 0; e.ajudasHoje = {}; e.famaHoje = {}; e.gorjetasHoje = 0; e.valesHoje = 0; e.caixasHoje = 0; }
+  if (d !== e.dia) { e.dia = d; e.cliquesHoje = 0; e.visitasHoje = 0; e.ajudasHoje = {}; e.bausHoje = {}; e.famaHoje = {}; e.gorjetasHoje = 0; e.valesHoje = 0; e.caixasHoje = 0; }
+}
+function contarStat(e, k, q = 1) {
+  if (!q) return;
+  e.stats ??= {};
+  e.stats[k] = (e.stats[k] || 0) + q;
 }
 
 // Na colheita o canteiro é replantado: a "próxima" escolhida pelo jogador, ou a mesma.
@@ -722,6 +731,9 @@ export function avancar(e, agora) {
           if (sobra) e.cofre += sobra * precoVenda(cant.cultura);
           for (const [k, q] of Object.entries(saiu)) e.cofre += q * precoVenda(k);
           const pronto = cant.plantado + dur;
+          contarStat(e, 'colheitas', 1);
+          e.autoColheitas = (e.autoColheitas || 0) + 1;
+          tentarDropMaterial(e, pronto, 0.04, false, 'colheita_auto', DROP_COOLDOWN_AUTO);
           cant.plantado = pronto < retomou ? retomou : pronto;
           replantar(cant);
         }
@@ -738,8 +750,17 @@ export function avancar(e, agora) {
 // Tratador: recolhe o que ficou pronto (se couber na despensa) e dá ração a quem tem fome.
 function tratar(e, t) {
   for (const [tipo, b] of Object.entries(BICHOS)) for (const bicho of e.bichos?.[tipo] || []) {
-    if (bichoPronto(bicho, tipo, t) && livreDespensa(e) >= qtdBicho(tipo)) { guardar(e, b.da, qtdBicho(tipo)); bicho.comeu = null; }
-    if (bicho.comeu == null && quanto(e, 'racao') >= b.come) { tirar(e, 'racao', b.come); bicho.comeu = t; }
+    if (bichoPronto(bicho, tipo, t) && livreDespensa(e) >= qtdBicho(tipo)) {
+      guardar(e, b.da, qtdBicho(tipo));
+      bicho.comeu = null;
+      contarStat(e, 'bichos', 1);
+      tentarDropMaterial(e, t, 0.05, false, 'bicho_auto', DROP_COOLDOWN_AUTO);
+    }
+    if (bicho.comeu == null && quanto(e, 'racao') >= b.come) {
+      tirar(e, 'racao', b.come);
+      bicho.comeu = t;
+      contarStat(e, 'bichos', 1);
+    }
   }
 }
 
@@ -772,6 +793,7 @@ export const acoes = {
     for (const [k, q] of Object.entries(saiu)) venda += venderPorcoes(e, k, q);
     e.canteiros[i] = replantar({ ...cant, plantado: agora });
     const drop = tentarDropMaterial(e, agora, 0.22, false, 'colheita');
+    contarStat(e, 'colheitas', 1);
     return { ok: true, porcoes: CULTURAS[cant.cultura].porcoes - sobra, venda, drop };
   },
   // Escolhe o que entra no lugar quando este canteiro for colhido (null volta pra mesma).
@@ -1040,8 +1062,9 @@ export const PERFIS_DROP = [
   ['corda', 'tabua', 'prego'],
   ['corda', 'prego', 'tabua'],
 ];
-export const DROP_PESOS = [0.55, 0.30, 0.15]; // Comum, Médio, Raro
+export const DROP_PESOS = [0.45, 0.33, 0.22]; // Comum, Médio, Raro
 export const DROP_COOLDOWN = 2 * MIN;
+export const DROP_COOLDOWN_AUTO = 12 * MIN;
 export function perfilDropPadrao(e) {
   const s = Math.abs(Math.floor((e.inicio || 1) / 1000)) % PERFIS_DROP.length;
   return [...PERFIS_DROP[s]];
@@ -1072,7 +1095,7 @@ export function sortearMaterial(e, semente = null) {
   if (rnd < DROP_PESOS[0] + DROP_PESOS[1]) return perfil[1];
   return perfil[2];
 }
-export function tentarDropMaterial(e, agora, chance = 0.25, ignorarCooldown = false, cat = 'geral') {
+export function tentarDropMaterial(e, agora, chance = 0.25, ignorarCooldown = false, cat = 'geral', cooldownMs = DROP_COOLDOWN) {
   e.dropAteCat ??= {};
   if (!ignorarCooldown && e.dropAteCat[cat] && agora < e.dropAteCat[cat]) return null;
   const efetiva = Math.min(0.95, chance * (legado(e, 'mao_boa') ? 1.25 : 1));
@@ -1080,11 +1103,15 @@ export function tentarDropMaterial(e, agora, chance = 0.25, ignorarCooldown = fa
   const rnd = sorteador(Math.floor((e.inicio || 1) / 1000) ^ Math.imul(n, 1597334677) ^ Math.floor(agora / 1000));
   if (rnd() >= efetiva) return null;
   e.dropN = n;
-  if (!ignorarCooldown) e.dropAteCat[cat] = agora + DROP_COOLDOWN;
+  if (!ignorarCooldown) e.dropAteCat[cat] = agora + cooldownMs;
   const mat = sortearMaterial(e, Math.floor(agora / 1000) ^ Math.imul(n + 19, 2246822519));
   e.materiais ??= { tabua: 0, prego: 0, corda: 0 };
   e.materiais[mat] = (e.materiais[mat] || 0) + 1;
   return mat;
+}
+function materialMaisEscasso(e) {
+  const m = e.materiais || {};
+  return Object.keys(MATERIAIS).sort((a, b) => (m[a] || 0) - (m[b] || 0))[0];
 }
 
 export const ITENS = {
@@ -1126,11 +1153,11 @@ export const ITENS = {
 // Quanto sai de cada refeição (1 se a espécie não disser).
 export const BICHOS = {
   galinha: { nome: 'Galinha', come: 1, tempo: 15 * MIN, da: 'ovo',   custo: [250, 400, 600, 850, 1200, 1700], max: 6 },
-  abelha:  { nome: 'Abelha',  come: 1, tempo: 25 * MIN, da: 'mel',   custo: [600, 950, 1400, 2000],           max: 4 },
+  abelha:  { nome: 'Abelha',  come: 1, tempo: 25 * MIN, da: 'mel',   qtd: 2, custo: [600, 950, 1400, 2000],           max: 4 },
   // qtd: quanto sai por refeição. 5.2.6: a vaca dá 3 leites (com 1 rendia igual a uma galinha
   // custando até 7×; com 3 rende ~135/h, umas 3× a galinha) e vai até 5 vacas.
   vaca:    { nome: 'Vaca',    come: 2, tempo: 40 * MIN, da: 'leite', qtd: 3, custo: [1800, 2600, 3600, 5000, 7000], max: 5 },
-  porco:   { nome: 'Porco',   come: 2, tempo: 60 * MIN, da: 'trufa', custo: [2400, 3400, 4800, 6500],         max: 4 },
+  porco:   { nome: 'Porco',   come: 2, tempo: 60 * MIN, da: 'trufa', qtd: 2, custo: [2400, 3400, 4800, 6500],         max: 4 },
 };
 export const qtdBicho = tipo => BICHOS[tipo].qtd ?? 1;
 export const NOMES_BICHOS = {
@@ -1160,18 +1187,21 @@ export function nomeBicho(bicho, tipo, idx = 0) {
   const pool = NOMES_BICHOS[tipo] || [];
   return pool[idx % pool.length] || `${BICHOS[tipo]?.nome || 'Bicho'} #${idx + 1}`;
 }
-function sortearNomeBicho(e, tipo) {
+function sortearNomeBicho(e, tipo, semente = null) {
   const pool = NOMES_BICHOS[tipo] || [];
   const usados = new Set((e.bichos?.[tipo] || []).map(b => b.nome).filter(Boolean));
   const livres = pool.filter(n => !usados.has(n));
   const base = livres.length ? livres : pool;
-  return base[Math.floor(Math.random() * base.length)] || BICHOS[tipo].nome;
+  const r = semente != null ? sorteador(semente)() : Math.random();
+  return base[Math.floor(r * base.length)] || BICHOS[tipo].nome;
 }
 function garantirNomesBichos(e) {
   if (!e?.bichos) return;
+  let seq = 0;
   for (const tipo of Object.keys(BICHOS)) {
     for (const b of e.bichos[tipo] || []) {
-      if (!b.nome) b.nome = sortearNomeBicho(e, tipo);
+      seq++;
+      if (!b.nome) b.nome = sortearNomeBicho(e, tipo, Math.floor((e.inicio || 1) / 1000) ^ Math.imul(seq, 2654435761));
     }
   }
 }
@@ -1307,6 +1337,9 @@ export function garantirFazenda(e, agora = e.ultimo) {
   e.trocas ??= []; e.trocasN ??= 0;
   e.arvores ??= [];
   e.fazendaDecor ??= {};
+  e.bausHoje ??= {};
+  e.stats ??= { colheitas: 0, bichos: 0, fabricas: 0, cargas: 0, ajudas: 0, baus: 0, trocas: 0 };
+  e.conquistas ??= {};
   e.cargaN ??= 0;
   garantirBarracaVagas(e);
   garantirCarga(e, agora);
@@ -1320,20 +1353,23 @@ function coletarFabricasAuto(e, t) {
   for (const [id, f] of Object.entries(e.fabricas || {})) {
     const mestre3 = nivelMaestria(e, id) >= 3;
     let seq = 0;
-    while (f.fila[0]?.fim <= t) {
-      const p = f.fila[0];
-      const espaco = capacidadeDespensa(e) - totalDespensa(e);
+    const restantes = [];
+    for (const p of f.fila) {
+      if (p.fim > t) { restantes.push(p); continue; }
+      const espaco = livreDespensa(e);
       let faz = fazDe(e, p.receita);
-      if (espaco < faz) break;
+      if (espaco < faz) { restantes.push(p); continue; }
       if (mestre3 && espaco >= faz * 2 && sorteador(Math.floor(p.fim / 1000) ^ Math.imul(++seq + 3, 2654435761))() < 0.15) {
         faz *= 2;
       }
       guardar(e, p.receita, faz);
       e.maestria ??= {};
       e.maestria[id] = (e.maestria[id] || 0) + RECEITAS[p.receita].tempo;
-      e.autoProducoes = (e.autoProducoes || 0) + faz;
-      f.fila.shift();
+      e.autoProducoes = (e.autoProducoes || 0) + 1;
+      contarStat(e, 'fabricas', 1);
+      tentarDropMaterial(e, p.fim, 0.06, false, 'fabrica_auto', DROP_COOLDOWN_AUTO);
     }
+    f.fila = restantes;
   }
 }
 
@@ -1424,29 +1460,23 @@ export const CARGA = { prazo: 8 * HORA, espera: 90 * MIN, troca: 30 * MIN, premi
 function gerarCaixasCarga(e, n) {
   const rnd = sorteador(Math.floor((e.inicio || 1) / 1000) ^ Math.imul(n + 31, 2654435761));
   const opcoes = possiveis(e);
+  const emEstoque = opcoes.filter(c => quanto(e, c) >= (ehCultura(c) ? 4 : 1));
   const qtdTipos = opcoes.length >= 6 ? 3 : opcoes.length >= 3 ? 2 : 1;
   const escolhidos = [];
-  for (let k = 0; k < qtdTipos; k++) {
+  if (emEstoque.length) escolhidos.push(emEstoque[Math.floor(rnd() * emEstoque.length)]);
+  while (escolhidos.length < qtdTipos) {
     const livres = opcoes.filter(c => !escolhidos.includes(c));
     if (!livres.length) break;
     escolhidos.push(livres[Math.floor(rnd() * livres.length)]);
   }
-  const caixasPorTipo = Object.keys(e.fabricas || {}).length >= 3 ? 2 : 1;
+  const maxCaixas = Object.keys(e.fabricas || {}).length >= 3 ? 4 : 3;
   const caixas = [];
-  for (const item of escolhidos) {
+  for (let idx = 0; caixas.length < maxCaixas; idx++) {
+    const item = escolhidos[idx % escolhidos.length] || 'milho';
     const baseQ = ehCultura(item)
-      ? Math.max(4, Math.min(35, Math.round(capacidadeCeleiro(e) * (0.04 + rnd() * 0.06))))
-      : item === 'racao' ? 4 + Math.floor(rnd() * 5) : 1 + Math.floor(rnd() * 3);
-    for (let c = 0; c < caixasPorTipo && caixas.length < 6; c++) {
-      const paga = Math.max(10, Math.round(baseQ * valorDe(item) * bonusMaestriaItem(e, item) * CARGA.premio * multiplicadorGeral(e)));
-      caixas.push({ item, qtd: baseQ, paga, cheia: false, ajuda: false, ajudouPor: null });
-    }
-  }
-  // Garante pelo menos 3 caixas mesmo no início da fazenda
-  while (caixas.length < 3) {
-    const item = escolhidos[caixas.length % escolhidos.length] || 'milho';
-    const baseQ = ehCultura(item) ? 5 : 1;
-    const paga = Math.max(10, Math.round(baseQ * valorDe(item) * CARGA.premio * multiplicadorGeral(e)));
+      ? Math.max(4, Math.min(30, Math.round(capacidadeCeleiro(e) * (0.04 + rnd() * 0.05))))
+      : item === 'racao' ? 4 + Math.floor(rnd() * 4) : 1 + Math.floor(rnd() * 2);
+    const paga = Math.max(10, Math.round(baseQ * valorDe(item) * bonusMaestriaItem(e, item) * CARGA.premio * multiplicadorGeral(e)));
     caixas.push({ item, qtd: baseQ, paga, cheia: false, ajuda: false, ajudouPor: null });
   }
   return caixas;
@@ -1472,9 +1502,9 @@ export const ajudasAbertasCarga = e => (e.carga?.caixas || []).map((c, i) => ({ 
 // ---- Vales-Agradecimento & Correio da Fazenda ----
 export const VALES_DIA = 15;
 export const PACOTES_VALES = {
-  pequeno: { nome: 'Pacote Simples',  custo: 5,  materiais: 1, turboMin: 0,  horasCoins: 0.5, minCoins: 150 },
+  pequeno: { nome: 'Pacote Simples',    custo: 5,  materiais: 1, turboMin: 10, horasCoins: 0.5, minCoins: 150 },
   medio:   { nome: 'Pacote Caprichado', custo: 12, materiais: 2, turboMin: 30, horasCoins: 1.0, minCoins: 350 },
-  grande:  { nome: 'Caixa Dourada',   custo: 25, materiais: 4, turboMin: 60, horasCoins: 1.8, minCoins: 750 },
+  grande:  { nome: 'Caixa Dourada',     custo: 25, materiais: 4, turboMin: 60, horasCoins: 1.8, minCoins: 750 },
 };
 export function darVales(e, n, agora) {
   virarDia(e, agora);
@@ -1500,6 +1530,58 @@ export const arvorePronta = (a, agora) => Boolean(a && !a.murcha && a.pronto <= 
 export const TROCAS_MAX = 2;
 
 // ---- Decoração da Fazenda (cosmético que não bloqueia a estrela) ----
+// ---- Baú Misterioso nas visitas (estilo Mystery Box do Hay Day) ----
+export const BAU_DIA = 2;
+function hashStr(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h;
+}
+export function podeAbrirBau(eVisitante, chaveAmigo, agora) {
+  if (!eVisitante || !chaveAmigo) return false;
+  const mesmoDia = eVisitante.dia === diaDe(agora);
+  const baus = mesmoDia ? (eVisitante.bausHoje || {}) : {};
+  return Object.keys(baus).length < BAU_DIA && !baus[chaveAmigo];
+}
+export function bauVisitaEm(eVisitado, chaveVisitado, dia) {
+  if (!eVisitado || !chaveVisitado) return null;
+  const ter = terrenoFazenda(eVisitado);
+  const s = hashStr(`${chaveVisitado}:${dia}:bau`);
+  // Tenta achar uma célula livre no gramado (longe do topo dos pinheiros e dos canteiros)
+  const ocup = new Set();
+  for (const r of [...ter.fixos, ...retangulosFazenda(eVisitado)]) {
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) ocup.add(y * ter.w + x);
+  }
+  for (let k = 0; k < 40; k++) {
+    const h = Math.imul(s ^ (k * 2654435761), 1597334677) >>> 0;
+    const gx = 2 + (h % Math.max(1, ter.w - 6));
+    const gy = 15 + ((h >>> 8) % Math.max(1, ter.h - 18));
+    if (!ocup.has(gy * ter.w + gx) && !ocup.has(gy * ter.w + gx + 1) && !ocup.has((gy + 1) * ter.w + gx)) {
+      return { x: gx * CELULA + 8, y: gy * CELULA + 8 };
+    }
+  }
+  return { x: 264, y: 136 };
+}
+
+// ---- Conquistas / Medalhas da Fazenda ----
+export const CONQUISTAS = [
+  { id: 'safra',    nome: 'Primeira Safra',      desc: 'Colha 500 vezes na fazenda',                 meta: 500, coins: 400,  vales: 2, prog: e => e.stats?.colheitas || 0 },
+  { id: 'bichos',   nome: 'Amigo dos Bichos',    desc: 'Alimente ou recolha 20 vezes nos cercados',  meta: 20,  coins: 500,  vales: 2, prog: e => e.stats?.bichos || 0 },
+  { id: 'fabricas', nome: 'Mão na Massa',        desc: 'Produza 100 receitas nas fábricas',          meta: 100, coins: 700,  vales: 3, prog: e => e.stats?.fabricas || 0 },
+  { id: 'cargas',   nome: 'Despachante da Roça', desc: 'Despache 3 Cargas Cooperativas completas',   meta: 3,   coins: 1200, vales: 5, prog: e => e.stats?.cargas || 0 },
+  { id: 'ajudas',   nome: 'Bom Vizinho',         desc: 'Ajude 4 caixas (!) ou árvores de amigos',    meta: 4,   coins: 1000, vales: 5, prog: e => e.stats?.ajudas || 0 },
+  { id: 'baus',     nome: 'Caçador de Baús',     desc: 'Abra 15 Baús Misteriosos em visitas',        meta: 15,  coins: 900,  vales: 4, prog: e => e.stats?.baus || 0 },
+  { id: 'trocas',   nome: 'Rei do Escambo',      desc: 'Conclua 10 trocas 1:1 no Jornal',            meta: 10,  coins: 900,  vales: 4, prog: e => e.stats?.trocas || 0 },
+  { id: 'maestria', nome: 'Mestre Artesão',      desc: 'Alcance Maestria ★ em qualquer fábrica',     meta: 1,   coins: 1000, vales: 5, prog: e => Object.keys(FABRICAS).some(f => nivelMaestria(e, f) >= 1) ? 1 : 0 },
+];
+export function conquistasProntas(e) {
+  if (!e) return 0;
+  return CONQUISTAS.filter(c => !e.conquistas?.[c.id] && c.prog(e) >= c.meta).length;
+}
+
 export const DECOR_FAZENDA = {
   flores:     { nome: 'Canteiro de flores', custo: 250 },
   espantalho: { nome: 'Espantalho',         custo: 600 },
@@ -1566,22 +1648,24 @@ Object.assign(acoes, {
       if (quanto(e, 'racao') < b.come) return n ? { ok: true, alimentados: n, faltou: true } : { ok: false, erro: 'Falta ração. Faça no moinho.' };
       tirar(e, 'racao', b.come); bicho.comeu = agora; n++;
     }
+    if (n) contarStat(e, 'bichos', n);
     return n ? { ok: true, alimentados: n } : { ok: false, erro: 'Ninguém com fome agora.' };
   },
   recolher(e, tipo, i, agora) {
     if (!BICHOS[tipo]) return { ok: false, erro: 'Bicho desconhecido.' };
     const lista = i == null ? e.bichos[tipo].map((_, k) => k) : [i];
-    let n = 0;
+    let n = 0, bichosRec = 0;
     for (const k of lista) {
       const bicho = e.bichos[tipo][k];
       if (!bicho || !bichoPronto(bicho, tipo, agora)) continue;
       // só recolhe se couber a leva inteira (senão sobrava leite pela metade sumindo)
       const q = qtdBicho(tipo);
       if (livreDespensa(e) < q) return n ? { ok: true, recolhidos: n, cheia: true } : { ok: false, erro: 'Despensa cheia.' };
-      guardar(e, BICHOS[tipo].da, q); bicho.comeu = null; n += q;
+      guardar(e, BICHOS[tipo].da, q); bicho.comeu = null; n += q; bichosRec++;
     }
     if (!n) return { ok: false, erro: 'Nada pronto ainda.' };
     const drop = tentarDropMaterial(e, agora, 0.25, false, 'bicho');
+    contarStat(e, 'bichos', bichosRec);
     return { ok: true, recolhidos: n, item: BICHOS[tipo].da, drop };
   },
   construir(e, id, pos = null) {
@@ -1617,24 +1701,25 @@ Object.assign(acoes, {
     if (!r) return { ok: false, erro: 'Receita desconhecida.' };
     const f = e.fabricas[r.fabrica];
     if (!f) return { ok: false, erro: `Construa ${FABRICAS[r.fabrica].nome.toLowerCase()} primeiro.` };
-    if (f.fila.length >= filaDe(e, r.fabrica)) return { ok: false, erro: 'A fila está cheia. Recolha o que ficou pronto.' };
+    if (f.fila.length >= filaDe(e, r.fabrica)) return { ok: false, erro: 'Todos os espaços estão ocupados. Recolha o que ficou pronto.' };
     if (!temTudo(e, r.pede)) return { ok: false, erro: 'Faltam ingredientes.' };
     for (const [k, q] of Object.entries(r.pede)) tirar(e, k, q);
-    const inicio = Math.max(agora, f.fila.at(-1)?.fim ?? agora);
-    f.fila.push({ receita, fim: inicio + tempoReceita(e, receita) });
+    // Produção paralela: cada espaço da fábrica começa a produzir na hora!
+    f.fila.push({ receita, fim: agora + tempoReceita(e, receita) });
     return { ok: true };
   },
-  // Tira da fábrica o que ficou pronto (o que não couber fica esperando lá). Acumula Maestria!
+  // Tira da fábrica tudo o que ficou pronto (o que não couber fica esperando lá). Acumula Maestria!
   recolherFabrica(e, id, agora) {
     const f = e.fabricas[id];
     if (!f) return { ok: false, erro: 'Fábrica não construída.' };
-    let n = 0, cheia = false, extras = 0;
+    let n = 0, receitasRec = 0, cheia = false, extras = 0;
     const mestre3 = nivelMaestria(e, id) >= 3;
-    while (f.fila[0]?.fim <= agora) {
-      const p = f.fila[0];
-      const espaco = capacidadeDespensa(e) - totalDespensa(e);
+    const restantes = [];
+    for (const p of f.fila) {
+      if (p.fim > agora) { restantes.push(p); continue; }
+      const espaco = livreDespensa(e);
       let faz = fazDe(e, p.receita);
-      if (espaco < faz) { cheia = true; break; }
+      if (espaco < faz) { cheia = true; restantes.push(p); continue; }
       // ★★★ de Maestria: 15% de chance de sair em dobro (se couber)
       if (mestre3 && espaco >= faz * 2 && sorteador(Math.floor(p.fim / 1000) ^ Math.imul(n + 3, 2654435761))() < 0.15) {
         extras += faz;
@@ -1643,11 +1728,13 @@ Object.assign(acoes, {
       guardar(e, p.receita, faz);
       e.maestria ??= {};
       e.maestria[id] = (e.maestria[id] || 0) + RECEITAS[p.receita].tempo;
-      f.fila.shift(); n += faz;
+      n += faz; receitasRec++;
     }
+    f.fila = restantes;
     if (!n) return { ok: false, erro: cheia ? 'Despensa cheia.' : 'Nada pronto ainda.' };
     const drop = tentarDropMaterial(e, agora, 0.28, false, 'fabrica');
-    return { ok: true, recolhidos: n, extras, cheia, drop };
+    contarStat(e, 'fabricas', receitasRec);
+    return { ok: true, recolhidos: n, receitas: receitasRec, extras, cheia, drop };
   },
   venderItem(e, item, n) {
     const tem = Math.floor(quanto(e, item));
@@ -1711,6 +1798,7 @@ Object.assign(acoes, {
     ganhar(e, valor);
     const vales = darVales(e, 2, agora);
     const drop = tentarDropMaterial(e, agora, 0.30, true);
+    contarStat(e, 'ajudas', 1);
     return { ok: true, valor, vales, drop };
   },
   despacharCarga(e, agora) {
@@ -1726,12 +1814,12 @@ Object.assign(acoes, {
       mats.push(m);
     }
     e.carga = { volta: agora + CARGA.espera, proxima: e.carga.proxima };
+    contarStat(e, 'cargas', 1);
     return { ok: true, bonus, materiais: mats };
   },
   trocarCarga(e, agora) {
     garantirCarga(e, agora);
     if (!e.carga?.caixas) return { ok: false, erro: 'Nenhuma carga ativa.' };
-    if (e.carga.caixas.some(x => x.cheia)) return { ok: false, erro: 'Não dá pra dispensar depois de começar a encher.' };
     e.carga = { volta: agora + CARGA.troca, proxima: e.carga.proxima };
     return { ok: true };
   },
@@ -1745,7 +1833,8 @@ Object.assign(acoes, {
     ganhar(e, valor);
     const mats = [];
     for (let k = 0; k < p.materiais; k++) {
-      const m = sortearMaterial(e, Math.floor(agora / 1000) ^ Math.imul(e.vales + k + 13, 1597334677));
+      // Primeiro material do pacote prioriza o que o jogador menos tem (evita travar na 3ª estrela!)
+      const m = k === 0 ? materialMaisEscasso(e) : sortearMaterial(e, Math.floor(agora / 1000) ^ Math.imul(e.vales + k + 13, 1597334677));
       guardar(e, m, 1);
       mats.push(m);
     }
@@ -1794,6 +1883,7 @@ Object.assign(acoes, {
       ar.pronto = agora + cfg.tempo;
     }
     const drop = tentarDropMaterial(e, agora, 0.30, false, 'arvore');
+    contarStat(e, 'colheitas', 1);
     return { ok: true, porcoes: cfg.rende - sobra, venda, murcha: ar.murcha, drop };
   },
   pedirAjudaArvore(e, i) {
@@ -1845,7 +1935,47 @@ Object.assign(acoes, {
     }
     tirar(e, oferta.quer.item, oferta.quer.qtd);
     guardar(e, oferta.da.item, oferta.da.qtd);
+    contarStat(e, 'trocas', 1);
     return { ok: true };
+  },
+  // ---- Baú Misterioso & Conquistas ----
+  abrirBau(e, chaveAmigo, agora) {
+    virarDia(e, agora);
+    if (!chaveAmigo || typeof chaveAmigo !== 'string') return { ok: false, erro: 'Amigo inválido.' };
+    e.bausHoje ??= {};
+    if (e.bausHoje[chaveAmigo]) return { ok: false, erro: 'Você já abriu o baú desta fazenda hoje.' };
+    if (Object.keys(e.bausHoje).length >= BAU_DIA) return { ok: false, erro: `Você já abriu ${BAU_DIA} baús hoje. Amanhã tem mais!` };
+    e.bausHoje[chaveAmigo] = true;
+    contarStat(e, 'baus', 1);
+    const r = Math.random();
+    if (r < 0.40) {
+      const mat = sortearMaterial(e, Math.floor(agora / 1000) ^ Math.floor(Math.random() * 1e9));
+      e.materiais ??= { tabua: 0, prego: 0, corda: 0 };
+      e.materiais[mat] = (e.materiais[mat] || 0) + 1;
+      return { ok: true, premio: { tipo: 'material', item: mat } };
+    }
+    if (r < 0.65) {
+      e.vales = (e.vales || 0) + 2;
+      return { ok: true, premio: { tipo: 'vales', vales: 2 } };
+    }
+    if (r < 0.85) {
+      e.turboAte = Math.max(agora, e.turboAte || 0) + 15 * MIN;
+      return { ok: true, premio: { tipo: 'turbo', turboMin: 15 } };
+    }
+    const valor = Math.max(150, Math.round(taxaHora(e, agora) * 0.4));
+    ganhar(e, valor);
+    return { ok: true, premio: { tipo: 'coins', valor } };
+  },
+  resgatarConquista(e, id) {
+    const c = CONQUISTAS.find(x => x.id === id);
+    if (!c) return { ok: false, erro: 'Conquista desconhecida.' };
+    e.conquistas ??= {};
+    if (e.conquistas[id]) return { ok: false, erro: 'Conquista já resgatada.' };
+    if (c.prog(e) < c.meta) return { ok: false, erro: 'Meta ainda não alcançada.' };
+    e.conquistas[id] = true;
+    ganhar(e, c.coins);
+    e.vales = (e.vales || 0) + c.vales;
+    return { ok: true, id, nome: c.nome, coins: c.coins, vales: c.vales };
   },
   // ---- Decoração da Fazenda (peças móveis na grade) ----
   decoracaoFazenda(e, id) {
@@ -1953,6 +2083,7 @@ export function recompensarReviverArvore(e, agora) {
   ganhar(e, valor);
   const vales = darVales(e, 1, agora);
   const drop = tentarDropMaterial(e, agora, 0.25, true);
+  contarStat(e, 'ajudas', 1);
   return { valor, vales, drop };
 }
 // No dono da troca 1:1, remove a oferta e entrega o item que ele pediu (se não couber, ainda cabe material ou guarda o máximo).
@@ -1970,5 +2101,6 @@ export function concluirTrocaDono(e, id) {
   } else {
     e.despensa[t.quer.item] = (e.despensa[t.quer.item] || 0) + t.quer.qtd;
   }
+  contarStat(e, 'trocas', 1);
   return t;
 }

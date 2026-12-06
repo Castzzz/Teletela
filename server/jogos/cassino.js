@@ -139,6 +139,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     fichas.garantirMinimo(R.FICHAS_TEMPORADA);
     gravar();
   }
+  let cacheJornal = null; // { em, ofertas, ajudas, trocas }
+  const invalidarJornal = () => { cacheJornal = null; };
   // Fim da temporada: cada um fecha o cofre até a hora do fim, ganha as estrelas (3 com
   // tudo no máximo, senão 1) e recomeça com o que comprou na lojinha; toda carteira de
   // conta volta pra 5.000. Os amigos de mentira do servidor de teste ficam como estão.
@@ -163,6 +165,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     // Com o servidor desligado na hora do fim, a próxima conta a partir de agora.
     const inicio = t - fim > R.DIA ? t : fim;
     temporada = { numero: temporada.numero + 1, inicio, fim: fimDaTemporada(inicio) };
+    invalidarJornal();
     gravar();
     aoMudarFichas();
     for (const sockets of conectados.values()) for (const s of sockets) s.emit('cassino-temporada');
@@ -252,6 +255,10 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       somarMutirao(chave, 'producoes', j.estado.autoProducoes);
       j.estado.autoProducoes = 0;
     }
+    if (j.estado.autoColheitas > 0) {
+      somarMutirao(chave, 'colheitas', j.estado.autoColheitas);
+      j.estado.autoColheitas = 0;
+    }
     return j;
   }
 
@@ -290,11 +297,12 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     const eu = pegar(chave);
     const t = agora();
     return [...jogadores].filter(([k]) => k !== chave).map(([k, j]) => {
-      R.avancar(j.estado, t);
+      // Só lê a fazenda em memória (sem rodar R.avancar em todas as fazendas)
       const e = j.estado;
       const p = perfilDe(k);
       const temBarraca = (e.barraca || []).filter(Boolean).length;
-      const temAjuda = R.ajudasAbertasCarga(e).length + (e.arvores || []).filter(a => a.murcha && a.ajuda && !a.revivida).length;
+      const cargaAtiva = e.carga && !(e.carga.vence != null && e.carga.vence <= t);
+      const temAjuda = (cargaAtiva ? R.ajudasAbertasCarga(e).length : 0) + (e.arvores || []).filter(a => a.murcha && a.ajuda && !a.revivida).length;
       const temTroca = (e.trocas || []).length;
       const item = { chave: k, nome: j.nome || 'Alguém', taxa: Math.floor(R.taxaHora(e, t)), dia: R.diaTemporada(e, t), maquinas: R.usados(e),
         canteiros: e.canteiros.length, equipe: Object.keys(e.funcionarios).length, ganho: Math.floor(e.ganhoTemporada), ajudouHoje: Boolean(eu.estado.ajudasHoje[k]),
@@ -305,34 +313,45 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     }).sort((a, b) => b.ganho - a.ganho);
   }
 
-  function jornal(chave) {
-    const t = agora();
+  const ACOES_JORNAL = new Set(['porNaBarraca', 'tirarDaBarraca', 'comprarBarraca', 'destacarBarraca', 'encherCaixa', 'pedirAjudaCaixa', 'ajudarCaixa', 'despacharCarga', 'trocarCarga', 'pedirAjudaArvore', 'reviverArvore', 'cortarArvore', 'proporTroca', 'cancelarTroca', 'aceitarTroca', 'encerrarTemporada', 'pular']);
+  const JORNAL_TTL = 3000;
+  function montarBaseJornal(t) {
+    if (cacheJornal && t - cacheJornal.em < JORNAL_TTL) return cacheJornal;
     const ofertas = [], ajudas = [], trocas = [];
     for (const [k, j] of jogadores) {
-      R.avancar(j.estado, t);
       const e = j.estado;
-      const ehEu = k === chave;
       const p = perfilDe(k);
       const nomeJ = j.nome || 'Alguém';
-      const meta = { chave: k, nome: nomeJ, ehEu, ...(p?.cor ? { cor: p.cor } : {}) };
+      const meta = { chave: k, nome: nomeJ, ...(p?.cor ? { cor: p.cor } : {}) };
       (e.barraca || []).forEach((o, vaga) => {
         if (!o) return;
         const destaque = Boolean(e.barracaDestaque && e.barracaDestaque.vaga === vaga && t - e.barracaDestaque.em < R.BARRACA.destaqueDura);
         ofertas.push({ ...meta, vaga, item: o.item, qtd: o.qtd, preco: o.preco, destaque });
       });
-      if (!ehEu) {
+      // Só lê a carga em memória (sem rodar R.avancar em todas as fazendas!) — ignora se já venceu
+      if (e.carga && !(e.carga.vence != null && e.carga.vence <= t)) {
         for (const c of R.ajudasAbertasCarga(e)) {
           ajudas.push({ ...meta, tipo: 'caixa', i: c.i, item: c.item, qtd: c.qtd, paga: Math.max(10, Math.round(c.qtd * R.valorDe(c.item) * R.CARGA.premioAjuda)) });
         }
-        (e.arvores || []).forEach((a, i) => {
-          if (a.murcha && a.ajuda && !a.revivida) ajudas.push({ ...meta, tipo: 'arvore', i, arvore: a.tipo });
-        });
       }
+      (e.arvores || []).forEach((a, i) => {
+        if (a.murcha && a.ajuda && !a.revivida) ajudas.push({ ...meta, tipo: 'arvore', i, arvore: a.tipo });
+      });
       for (const tr of e.trocas || []) {
         trocas.push({ ...meta, id: tr.id, da: tr.da, quer: tr.quer });
       }
     }
-    ofertas.sort((a, b) => Number(b.destaque) - Number(a.destaque) || Number(a.ehEu) - Number(b.ehEu));
+    ofertas.sort((a, b) => Number(b.destaque) - Number(a.destaque));
+    cacheJornal = { em: t, ofertas: ofertas.slice(0, 60), ajudas: ajudas.slice(0, 40), trocas: trocas.slice(0, 40) };
+    return cacheJornal;
+  }
+  function jornal(chave) {
+    const t = agora();
+    const base = montarBaseJornal(t);
+    const ofertas = base.ofertas.map(o => ({ ...o, ehEu: o.chave === chave }))
+      .sort((a, b) => Number(b.destaque) - Number(a.destaque) || Number(a.ehEu) - Number(b.ehEu));
+    const ajudas = base.ajudas.filter(a => a.chave !== chave).map(a => ({ ...a, ehEu: false }));
+    const trocas = base.trocas.map(tr => ({ ...tr, ehEu: tr.chave === chave }));
     return { ofertas, ajudas, trocas, mutirao: resumoMutirao(chave), agora: t };
   }
 
@@ -341,13 +360,19 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
 
   function conectar(socket, user) {
     let registrado = null;
-    socket.on('disconnect', () => { if (registrado) conectados.get(registrado)?.delete(socket); });
+    const desvincular = k => {
+      const set = conectados.get(k);
+      if (!set) return;
+      set.delete(socket);
+      if (!set.size) conectados.delete(k);
+    };
+    socket.on('disconnect', () => { if (registrado) desvincular(registrado); });
     socket.on('cassino', (pedido, cb) => {
       if (typeof cb !== 'function') return;
       const chave = user.accountId ? user.accessId : null;
       if (!chave) return cb({ erro: 'Entre na sua conta pra ter seu cassino.' });
       if (registrado !== chave) {
-        if (registrado) conectados.get(registrado)?.delete(socket);
+        if (registrado) desvincular(registrado);
         registrado = chave;
         if (!conectados.has(chave)) conectados.set(chave, new Set());
         conectados.get(chave).add(socket);
@@ -595,6 +620,15 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         case 'decoracaoFazenda':
           if (!de(R.DECOR_FAZENDA, p.id)) return cb({ erro: 'Decoração desconhecida.' });
           r = rodar(e => R.acoes.decoracaoFazenda(e, p.id)); break;
+        case 'abrirBau': {
+          const outro = typeof p.chave === 'string' && p.chave !== chave ? jogadores.get(p.chave) : null;
+          if (!outro) return cb({ erro: 'Essa fazenda não existe.' });
+          r = rodar(e => R.acoes.abrirBau(e, p.chave, t), { gravarJa: true });
+          break;
+        }
+        case 'resgatarConquista':
+          if (typeof p.id !== 'string') return cb({ erro: 'Conquista inválida.' });
+          r = rodar(e => R.acoes.resgatarConquista(e, p.id), { gravarJa: true }); break;
         case 'resgatarMutirao': {
           const mAtual = garantirMutirao();
           const alvo = (mutiraoAnterior && (mutiraoAnterior.contribuicoes?.[chave] || 0) >= 1 && !mutiraoAnterior.resgatados?.[chave])
@@ -703,6 +737,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         default: return cb({ erro: 'Ação desconhecida.' });
       }
       if (!r.ok) return cb({ erro: r.erro, ...resposta(chave, nome) });
+      if (ACOES_JORNAL.has(p.acao)) invalidarJornal();
       const { ok, erro, ...extra } = r;
       cb({ ...resposta(chave, nome), resultado: extra });
     });

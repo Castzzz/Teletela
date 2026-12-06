@@ -13,6 +13,9 @@ The Lines; fica fora do git até o autor confirmar que pode redistribuir. As fot
 Novos sprites da Fazenda 6.0 (CC0 / CC BY):
 - 16x16 Food, de ARoachIFoundOnMyPillow (CC0) — https://opengameart.org/content/16x16-food → food_honey.png, food_butter.png, food_truffle.png, food_pizza.png, food_omelette.png, food_pie.png, food_cake_coffee.png, food_focaccia.png, food_honeybread.png, food_cream.png, food_cheeseboard.png
 - 64 16x16 Food Sprites, de Sanglorian (CC0) — https://opengameart.org/content/64-16x16-food-sprites → food_jam.png
+- Mug of Beer, de NiceGraphic (CC0) — https://opengameart.org/content/mug-of-beer → bar_cerveja.png
+- CC0 Food Icons, de Fleurman (CC0) — https://opengameart.org/content/cc0-food-icons → bar_garapa.png
+- Gold Treasure Icons 16x16, de Bonsaiheldin (CC0) — https://opengameart.org/content/gold-treasure-icons-16x16 → bau.png e trofeu.png
 - Recycle Items Set, de Clint Bellanger (CC BY 3.0) — https://opengameart.org/content/recycle-items-set → jornal.png
 - Scare Crow, de tanbh0009 (CC BY 3.0) — https://opengameart.org/content/scare-crow → decor_espantalho.png
 - Tiny Farm e Tiny Town, de Kenney (CC0) — https://kenney.nl → decor_poco.png, colmeia.png (recortados de cidade.png), adubo.png e coletor.png (recortados de fazenda.png)

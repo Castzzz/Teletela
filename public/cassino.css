@@ -329,6 +329,8 @@
   filter: drop-shadow(0 calc(var(--k) * 2px) 0 rgb(0 0 0 / 25%));
 }
 .faz-obj.faz-cercado-obj > img.faz-sprite { left: 0; top: 0; bottom: auto; transform: none; }
+.faz-obj.faz-decor { cursor: default; }
+.faz-obj.faz-decor:hover:not(.arrastando) { filter: none; }
 .faz-obj .faz-cerca-frente-edit { display: none; }
 .faz-obj:hover:not(.arrastando) { filter: brightness(1.06); }
 .faz-obj:focus-visible { outline: 2px solid var(--px-ouro); outline-offset: 2px; border-radius: 3px; }
@@ -370,8 +372,10 @@
 .cassino-fazenda.editando .faz-obj.nao-cabe::after { border-color: #ed4245; background: rgb(237 66 69 / 32%); }
 .cassino-fazenda.visitando .faz-obj { cursor: default; }
 .cassino-fazenda.visitando .faz-obj:hover { filter: none; }
-.cassino-fazenda.visitando .faz-obj.obj-barraquinha { cursor: pointer; }
-.cassino-fazenda.visitando .faz-obj.obj-barraquinha:hover { filter: brightness(1.06); }
+.cassino-fazenda.visitando .faz-obj.obj-barraquinha,
+.cassino-fazenda.visitando .faz-obj.obj-pomar { cursor: pointer; }
+.cassino-fazenda.visitando .faz-obj.obj-barraquinha:hover,
+.cassino-fazenda.visitando .faz-obj.obj-pomar:hover { filter: brightness(1.06); }
 /* Bichos e fazendeiro: sprite animado quadro a quadro pelo JS (--qx/--qy), na escala
    da cena; a posição e o virar ficam no transform. */
 .faz-bicho {
@@ -830,6 +834,7 @@
   box-shadow: 0 2px 0 #6b4300, 0 0 8px rgb(245 195 75 / 65%);
   animation: faz-pula .75s ease-in-out infinite alternate;
 }
+.faz-balao.pronto:hover { animation-play-state: paused; }
 .faz-balao.pronto::after { border-top-color: #6b4300; }
 .faz-balao.fome { --balao-bg: #dff6e4; background: var(--balao-bg); border-color: #1f6435; color: #164826; }
 .faz-balao.fome::after { border-top-color: #1f6435; }
@@ -1322,6 +1327,11 @@
 .selo-urgente {
   padding: .08rem .35rem; border-radius: 2px; background: var(--px-ouro, #e6b422); color: #241700;
   font: 900 .62rem/1 var(--fonte-titulo, inherit); letter-spacing: .05em; text-transform: uppercase;
+}
+.selo-feita {
+  padding: .08rem .35rem; border-radius: 2px; background: rgb(46 139 87 / 18%); color: #2e8b57;
+  border: 1px solid rgb(46 139 87 / 35%);
+  font: 800 .62rem/1 var(--fonte-titulo, inherit); letter-spacing: .04em; text-transform: uppercase;
 }
 .jornal-acoes {
   display: flex; align-items: center; gap: .35rem; flex-wrap: wrap;
@@ -1861,3 +1871,24 @@
 }
 .sementes-grade button b { font-size: .8rem; }
 .sementes-grade button small { font-size: .68rem; }
+
+/* Baú Misterioso nas visitas de amigos (estilo Mystery Box do Hay Day) */
+.faz-bau-misterio {
+  position: absolute; left: calc(var(--fx) * var(--k) * 1px); top: calc(var(--fy) * var(--k) * 1px);
+  transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer;
+  padding: 0; border: 0; background: none;
+  width: calc(var(--k) * 20px); height: calc(var(--k) * 20px);
+  display: grid; place-items: center;
+  animation: faz-bau-pulo 1.1s ease-in-out infinite alternate;
+}
+.faz-bau-misterio img {
+  width: calc(var(--k) * 18px); height: calc(var(--k) * 18px); image-rendering: pixelated;
+  filter: drop-shadow(0 0 calc(var(--k) * 3px) rgb(245 197 66 / 85%)) drop-shadow(0 calc(var(--k) * 1.5px) 0 rgb(0 0 0 / 40%));
+  transition: transform .14s;
+}
+.faz-bau-misterio:hover img { transform: scale(1.18); }
+@keyframes faz-bau-pulo {
+  from { transform: translate(-50%, -50%); }
+  to { transform: translate(-50%, calc(-50% - var(--k) * 3px)); }
+}
+@media (prefers-reduced-motion: reduce) { .faz-bau-misterio { animation: none; } }
