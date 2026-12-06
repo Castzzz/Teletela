@@ -1968,3 +1968,52 @@
   .cassino-loja-caixa { width: min(92rem, calc(100vw - 3rem)); height: min(64rem, calc(100vh - 3rem)); }
   .cassino-jornal-caixa { width: min(76rem, calc(100vw - 3rem)); max-height: min(86dvh, 64rem); }
 }
+
+/* ---- Mestres de Fábrica (Painel de Ordens) & Trava "Guardar do Bar" ---- */
+.esp-box {
+  display: grid; gap: .45rem; padding: .55rem .65rem; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--px-ouro, #e6b422) 35%, var(--border-subtle));
+  background: color-mix(in srgb, var(--px-ouro, #e6b422) 6%, var(--bg-tertiary));
+}
+.esp-box.ativo { border-color: color-mix(in srgb, var(--px-ouro, #e6b422) 60%, var(--border-subtle)); }
+.esp-topo { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.esp-topo strong { display: flex; align-items: center; gap: .35rem; font-size: .84rem; color: var(--text-header); }
+.esp-topo small { display: block; font-size: .7rem; color: var(--text-muted); line-height: 1.25; }
+.esp-vagas {
+  padding: .08rem .35rem; border-radius: 99px; font-size: .66rem; font-weight: 800;
+  background: color-mix(in srgb, var(--px-ouro, #e6b422) 22%, transparent); color: var(--px-ouro, #e6b422);
+}
+.esp-sec { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.esp-lbl { font-size: .7rem; font-weight: 700; color: var(--text-muted); }
+.esp-recs, .esp-metas { display: flex; flex-wrap: wrap; gap: .25rem; }
+.esp-chip {
+  display: inline-flex; align-items: center; gap: .22rem; padding: .2rem .42rem;
+  border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-secondary);
+  color: var(--text-muted); font-size: .7rem; font-weight: 700; cursor: pointer;
+}
+.esp-chip .mini { width: 14px; height: 14px; }
+.esp-chip.ativo {
+  border-color: var(--px-ouro, #e6b422); color: var(--text-header);
+  background: color-mix(in srgb, var(--px-ouro, #e6b422) 18%, var(--bg-secondary));
+}
+.esp-meta-btn {
+  min-width: 28px; padding: .16rem .4rem; border-radius: 6px;
+  border: 1px solid var(--border-subtle); background: var(--bg-secondary);
+  color: var(--text-muted); font-size: .72rem; font-weight: 800; cursor: pointer;
+}
+.esp-meta-btn.ativo {
+  border-color: #3ba55d; background: color-mix(in srgb, #3ba55d 22%, var(--bg-secondary)); color: var(--text-header);
+}
+.hd-slot-wrap { position: relative; display: flex; }
+.hd-slot-wrap .hd-slot { flex: 1; }
+.hd-trava-bar {
+  position: absolute; left: 4px; top: 4px; z-index: 2;
+  width: 22px; height: 22px; padding: 0; border-radius: 6px;
+  display: grid; place-items: center; cursor: pointer;
+  border: 1px solid var(--border-subtle); background: color-mix(in srgb, var(--bg-secondary) 88%, transparent);
+  color: var(--text-muted); opacity: .78;
+}
+.hd-trava-bar .icon-svg { width: 13px; height: 13px; }
+.hd-trava-bar:hover, .hd-trava-bar.ativo { opacity: 1; }
+.hd-trava-bar.ativo { border-color: var(--px-ouro, #e6b422); color: var(--px-ouro, #e6b422); background: color-mix(in srgb, var(--px-ouro, #e6b422) 16%, var(--bg-secondary)); }
+.bar-tag.travado { background: color-mix(in srgb, var(--px-ouro, #e6b422) 18%, transparent); color: var(--px-ouro, #e6b422); }

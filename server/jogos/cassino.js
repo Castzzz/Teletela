@@ -662,6 +662,15 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         case 'tirarDaBarraca':
           if (!inteiro(p.vaga)) return cb({ erro: 'Escolha a vaga.' });
           r = rodar(e => R.acoes.tirarDaBarraca(e, p.vaga)); break;
+        case 'contratarEspecialista':
+          if (!de(R.ESPECIALISTAS, p.fabrica)) return cb({ erro: 'Escolha a fábrica.' });
+          r = rodar(e => R.acoes.contratarEspecialista(e, p.fabrica, t)); break;
+        case 'configurarEspecialista':
+          if (!de(R.ESPECIALISTAS, p.fabrica)) return cb({ erro: 'Escolha a fábrica.' });
+          r = rodar(e => R.acoes.configurarEspecialista(e, p.fabrica, { pausado: p.pausado, receitas: p.receitas, meta: p.meta }, t), { gravarJa: false }); break;
+        case 'travarBar':
+          if (!de(R.COZINHA, p.item)) return cb({ erro: 'Escolha o prato.' });
+          r = rodar(e => R.acoes.travarBar(e, p.item), { gravarJa: false }); break;
         case 'comprarBarraca': {
           // Compra na barraquinha de um amigo: só vale a oferta que a pessoa viu.
           const outro = typeof p.chave === 'string' && p.chave !== chave ? jogadores.get(p.chave) : null;

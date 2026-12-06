@@ -1684,3 +1684,44 @@ test('6.0: conjuntos móveis de canteiros (2×5 cada) e seleção/ação em lote
   assert.equal(srvRes.erro, undefined);
   assert.equal(srvRes.resultado.plantados, 2);
 });
+
+test('6.0: Mestres de Fábrica (Maestria ★/★★/★★★ + Supervisor + meta de estoque) e trava Guardar do Bar', () => {
+  const t = Date.UTC(2026, 11, 6, 12);
+  const e = R.novoEstado(t);
+  e.fichas = 50000;
+  e.estoque.trigo = 100;
+  e.estoque.milho = 100;
+  assert.equal(R.acoes.construir(e, 'moinho').ok, true);
+  // Sem Maestria ★ recusa contratar Moleiro
+  assert.match(R.acoes.contratarEspecialista(e, 'moinho', t).erro, /Maestria/);
+  // Com Maestria ★ mas sem Vales recusa
+  e.maestria.moinho = R.MAESTRIA_METAS[0];
+  assert.match(R.acoes.contratarEspecialista(e, 'moinho', t).erro, /Vales/);
+  // Com Vales contrata e já começa operando 1 vaga automática
+  e.vales = 10;
+  assert.equal(R.acoes.contratarEspecialista(e, 'moinho', t).ok, true);
+  assert.equal(e.vales, 10 - R.ESPECIALISTAS.moinho.vales);
+  assert.equal(R.vagasAutoEspecialista(e, 'moinho'), 1);
+  assert.equal(e.fabricas.moinho.fila.length, 1, 'já inicia 1 receita automática ao contratar');
+  // Maestria ★★ -> 2 vagas auto; + Supervisor (coletor) -> 3 vagas auto
+  e.maestria.moinho = R.MAESTRIA_METAS[1];
+  assert.equal(R.vagasAutoEspecialista(e, 'moinho'), 2);
+  e.niveis.coletor = 1;
+  assert.equal(R.vagasAutoEspecialista(e, 'moinho'), 3);
+  // Configura meta de 5 farinhas e avança 1h: respeita a meta e não queima todo o trigo!
+  e.fabricas.moinho.fila = [];
+  assert.equal(R.acoes.configurarEspecialista(e, 'moinho', { receitas: ['farinha'], meta: 5, pausado: false }, t).ok, true);
+  R.avancar(e, t + R.HORA);
+  assert.ok(e.despensa.farinha >= 5 && e.despensa.farinha <= 10, `respeita a meta de estoque (${e.despensa.farinha})`);
+  assert.ok(e.estoque.trigo > 50, 'não queima todo o trigo');
+  // Trava "Guardar do Bar" impede o Bar de vender o prato e restaura o produto cru
+  e.niveis.bar = 1;
+  e.despensa.pao = 6;
+  assert.ok(R.pratosNoBar(e).includes('pao'));
+  assert.equal(R.upgradeBarDe(e, 'trigo'), 'pao');
+  assert.equal(R.acoes.travarBar(e, 'pao').travado, true);
+  assert.equal(R.pratosNoBar(e).includes('pao'), false);
+  assert.equal(R.upgradeBarDe(e, 'trigo'), null);
+  assert.equal(R.acoes.travarBar(e, 'pao').travado, false);
+  assert.ok(R.pratosNoBar(e).includes('pao'));
+});

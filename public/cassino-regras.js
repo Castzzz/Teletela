@@ -48,8 +48,8 @@ export const MELHORIAS = {
   moinho:    { nome: 'Moinho maior',      valores: [3, 6, 10, 15],             custo: [1200, 4000, 10000],          unidade: 'receitas na fila' },
   // 5.2: dá ração e recolhe ovo e leite sozinho, nas mesmas horas do fazendeiro (não faz ração)
   tratador:  { nome: 'Tratador',          valores: [0, 1],                     custo: [6000],                       unidade: '' },
-  // 6.0: recolhe produtos prontos das fábricas durante as horas do fazendeiro (não enfileira sozinho)
-  coletor:   { nome: 'Auxiliar de coleta', valores: [0, 1],                    custo: [10000],                      unidade: '' },
+  // 6.0: recolhe produtos prontos de todas as fábricas e dá +1 espaço automático pros Mestres de Fábrica
+  coletor:   { nome: 'Supervisor',         valores: [0, 1],                    custo: [10000],                      unidade: '' },
   despensa:  { nome: 'Despensa',          valores: [30, 50, 80, 120, 170, 230, 300], custo: [400, 900, 1800, 3500, 6000, 10000], unidade: 'itens' },
   // 6.0: terreno da fazenda cresce pra direita e pra baixo (como o salão), abrindo espaço pras novas fábricas e cercados
   terreno:   { nome: 'Ampliar terreno',   valores: [0, 1, 2],                  custo: [4000, 14000],                unidade: '' },
@@ -587,7 +587,7 @@ export function multiplicadorGeral(e) {
 }
 export function upgradeBarDe(e, cultura) {
   if (!e.niveis.bar || !UPGRADE_BAR[cultura]) return null;
-  return UPGRADE_BAR[cultura].find(k => (e.despensa?.[k] || 0) > COZINHA_RESERVA + 0.01) || null;
+  return UPGRADE_BAR[cultura].find(k => !e.barTravados?.[k] && (e.despensa?.[k] || 0) > COZINHA_RESERVA + 0.01) || null;
 }
 export function upgradesBarAtivos(e) {
   if (!e.niveis.bar) return [];
@@ -637,7 +637,7 @@ export const porHoraCozinha = e => Math.min(3, Math.max(1, consumoBar(e) / 15));
 export const precoPrato = (e, k) => ITENS[k].valor * precoCozinha(e) * fatorBarman(e);
 export function pratosNoBar(e) {
   if (!e.niveis.bar) return [];
-  return Object.keys(COZINHA).filter(k => (e.despensa?.[k] || 0) > COZINHA_RESERVA + 0.01);
+  return Object.keys(COZINHA).filter(k => !e.barTravados?.[k] && (e.despensa?.[k] || 0) > COZINHA_RESERVA + 0.01);
 }
 export function rendaCozinha(e) {
   return pratosNoBar(e).reduce((t, k) => t + porHoraCozinha(e) * precoPrato(e, k), 0) * multiplicadorGeral(e);
@@ -751,7 +751,8 @@ export function avancar(e, agora) {
     if (t <= fazendeiroAte(e)) {
       const retomou = e.visto ?? e.ultimo;
       if (e.niveis.tratador) tratar(e, t);
-      if (e.niveis.coletor) coletarFabricasAuto(e, t);
+      if (e.niveis.coletor || Object.keys(e.especialistas || {}).length) coletarFabricasAuto(e, t);
+      if (Object.keys(e.especialistas || {}).length) operarEspecialistas(e, t);
       e.canteiros.forEach(cant => {
         if (!cant) return;
         const dur = tempoCultura(e, cant.cultura, t);
@@ -1287,6 +1288,22 @@ export const FABRICAS = {
   confeitaria: { nome: 'Confeitaria',       custo: 6000 },
   cozinha:     { nome: 'Cozinha Rústica',   custo: 8000 },
 };
+// Mestres de Fábrica: 1 especialista por fábrica, liberado em Maestria ★ (4h).
+// Opera 1/2/3 espaços automáticos em ★/★★/★★★ (+1 com Supervisor), respeitando a meta de estoque.
+export const ESPECIALISTAS = {
+  moinho:      { nome: 'Moleiro',      custo: 2500,  vales: 2, corpo: 1, hue: 0 },
+  padaria:     { nome: 'Padeiro',      custo: 4000,  vales: 3, corpo: 2, hue: 30 },
+  cafeteria:   { nome: 'Barista',      custo: 5500,  vales: 4, corpo: 3, hue: 195 },
+  laticinio:   { nome: 'Queijeiro',    custo: 7000,  vales: 5, corpo: 1, hue: 115 },
+  confeitaria: { nome: 'Confeiteiro',  custo: 9500,  vales: 6, corpo: 2, hue: 315 },
+  cozinha:     { nome: 'Chef da Roça', custo: 12000, vales: 8, corpo: 3, hue: 350 },
+};
+export const METAS_ESTOQUE = [5, 10, 20, 0]; // 0 = sem limite
+export function vagasAutoEspecialista(e, fabricaId) {
+  if (!e?.especialistas?.[fabricaId] || !e?.fabricas?.[fabricaId]) return 0;
+  const base = Math.max(1, nivelMaestria(e, fabricaId));
+  return Math.min(filaDe(e, fabricaId), base + (e.niveis?.coletor ? 1 : 0));
+}
 // pede: da colheita (celeiro) ou da despensa; faz: quantos saem de uma vez.
 export const RECEITAS = {
   // Moinho
@@ -1416,6 +1433,8 @@ export function garantirFazenda(e, agora = e.ultimo) {
   e.bausHoje ??= {};
   e.stats ??= { colheitas: 0, bichos: 0, fabricas: 0, cargas: 0, ajudas: 0, baus: 0, trocas: 0 };
   e.conquistas ??= {};
+  e.especialistas ??= {};
+  e.barTravados ??= {};
   e.cargaN ??= 0;
   garantirBarracaVagas(e);
   garantirCarga(e, agora);
@@ -1423,10 +1442,11 @@ export function garantirFazenda(e, agora = e.ultimo) {
   return e;
 }
 
-// Coletor automático de fábricas (Auxiliar de Coleta): roda nas horas do fazendeiro,
-// respeita Maestria ★★★ (15% dobro) e contabiliza produções pro Mutirão semanal.
+// Coletor automático de fábricas (Supervisor ou Mestre contratado na fábrica):
+// roda nas horas do fazendeiro, respeita Maestria ★★★ (15% dobro) e contabiliza pro Mutirão.
 function coletarFabricasAuto(e, t) {
   for (const [id, f] of Object.entries(e.fabricas || {})) {
+    if (!e.niveis?.coletor && !e.especialistas?.[id]) continue;
     const mestre3 = nivelMaestria(e, id) >= 3;
     let seq = 0;
     const restantes = [];
@@ -1446,6 +1466,33 @@ function coletarFabricasAuto(e, t) {
       tentarDropMaterial(e, p.fim, 0.06, false, 'fabrica_auto', DROP_COOLDOWN_AUTO);
     }
     f.fila = restantes;
+  }
+}
+// Mestres de Fábrica: iniciam receitas automaticamente nas vagas disponíveis respeitando
+// a lista de receitas escolhidas e a meta de estoque definida pelo jogador.
+function operarEspecialistas(e, t) {
+  for (const [id, cfg] of Object.entries(e.especialistas || {})) {
+    const f = e.fabricas?.[id];
+    if (!f || cfg.pausado || !Array.isArray(cfg.receitas) || !cfg.receitas.length) continue;
+    const vagas = vagasAutoEspecialista(e, id);
+    const meta = cfg.meta || 0;
+    while (f.fila.length < vagas) {
+      // Prioriza a receita configurada com menor estoque (+ em produção) que ainda está abaixo da meta.
+      let escolhida = null, menorQtd = Infinity;
+      for (const rec of cfg.receitas) {
+        const r = RECEITAS[rec];
+        if (!r || r.fabrica !== id) continue;
+        if (!Object.entries(r.pede).every(([k, q]) => quanto(e, k) >= q)) continue;
+        const emFila = f.fila.filter(p => p.receita === rec).length * fazDe(e, rec);
+        const total = Math.floor(quanto(e, rec)) + emFila;
+        if (meta > 0 && total >= meta) continue;
+        if (total < menorQtd) { menorQtd = total; escolhida = rec; }
+      }
+      if (!escolhida) break;
+      const r = RECEITAS[escolhida];
+      for (const [k, q] of Object.entries(r.pede)) tirar(e, k, q);
+      f.fila.push({ receita: escolhida, fim: t + tempoReceita(e, escolhida), auto: true });
+    }
   }
 }
 
@@ -2052,6 +2099,43 @@ Object.assign(acoes, {
     ganhar(e, c.coins);
     e.vales = (e.vales || 0) + c.vales;
     return { ok: true, id, nome: c.nome, coins: c.coins, vales: c.vales };
+  },
+  // ---- Mestres de Fábrica (Especialistas) & Trava do Bar ----
+  contratarEspecialista(e, fabricaId, agora) {
+    const esp = ESPECIALISTAS[fabricaId];
+    if (!esp || !e.fabricas?.[fabricaId]) return { ok: false, erro: 'Construa essa fábrica primeiro.' };
+    e.especialistas ??= {};
+    if (e.especialistas[fabricaId]) return { ok: false, erro: `${esp.nome} já trabalha aqui.` };
+    if (nivelMaestria(e, fabricaId) < 1) return { ok: false, erro: 'Alcance Maestria ★ (4h) nessa fábrica primeiro.' };
+    if (e.fichas < esp.custo) return { ok: false, erro: 'Coins insuficientes.' };
+    if ((e.vales || 0) < esp.vales) return { ok: false, erro: `Faltam Vales-Agradecimento (precisa de ${esp.vales} — ajude amigos no Jornal!).` };
+    e.fichas -= esp.custo;
+    e.vales -= esp.vales;
+    const primeira = Object.entries(RECEITAS).find(([, r]) => r.fabrica === fabricaId)?.[0];
+    e.especialistas[fabricaId] = { pausado: false, receitas: primeira ? [primeira] : [], meta: 10 };
+    if (agora != null) operarEspecialistas(e, agora);
+    return { ok: true, fabrica: fabricaId, nome: esp.nome };
+  },
+  configurarEspecialista(e, fabricaId, cfg, agora) {
+    const atual = e.especialistas?.[fabricaId];
+    if (!atual) return { ok: false, erro: 'Contrate o especialista dessa fábrica primeiro.' };
+    if (typeof cfg?.pausado === 'boolean') atual.pausado = cfg.pausado;
+    if (Array.isArray(cfg?.receitas)) {
+      const validas = [...new Set(cfg.receitas.filter(r => RECEITAS[r]?.fabrica === fabricaId))].slice(0, 4);
+      atual.receitas = validas;
+    }
+    if (cfg?.meta != null && METAS_ESTOQUE.includes(Number(cfg.meta))) {
+      atual.meta = Number(cfg.meta);
+    }
+    if (agora != null && !atual.pausado) operarEspecialistas(e, agora);
+    return { ok: true, config: { ...atual } };
+  },
+  travarBar(e, item) {
+    if (!COZINHA[item]) return { ok: false, erro: 'Esse item não é servido na cozinha do Bar.' };
+    e.barTravados ??= {};
+    if (e.barTravados[item]) delete e.barTravados[item];
+    else e.barTravados[item] = true;
+    return { ok: true, item, travado: Boolean(e.barTravados[item]) };
   },
   // ---- Decoração da Fazenda (peças móveis na grade) ----
   decoracaoFazenda(e, id) {
