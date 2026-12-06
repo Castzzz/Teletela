@@ -1947,10 +1947,9 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
             + `<button type="button" class="cassino-preco${podeUp ? ' pode' : ''}" data-tipo="melhoria" data-id="despensa" ${podeUp ? '' : 'aria-disabled="true"'}>${ICONE_COIN}<span>${fmt(precoUp)}</span></button></div>`;
         }
       } else {
-        const comum = x.perfilDrop?.[0];
         const cards = Object.entries(R.MATERIAIS).map(([k, m]) => {
           const q = x.materiais?.[k] || 0;
-          return `<div class="hd-slot${k === comum ? ' comum' : ''}"><span class="hd-qtd">${fmt(q)}</span><span class="hd-ic" style="${iconeItem(k, 2)}"></span><span class="hd-nome">${m.nome}</span><span class="hd-sub">${k === comum ? 'Seu drop comum' : 'Troque no Jornal'}</span></div>`;
+          return `<div class="hd-slot"><span class="hd-qtd">${fmt(q)}</span><span class="hd-ic" style="${iconeItem(k, 2)}"></span><span class="hd-nome">${m.nome}</span><span class="hd-sub">Troque no Jornal</span></div>`;
         }).join('');
         h += `<div class="hd-grade">${cards}</div>`;
         h += `<div class="hd-upgrade"><div class="hd-upgrade-info"><strong>Vales-Agradecimento: ✉ ${fmt(x.vales || 0)}</strong><small>Troque materiais sobrando no Jornal ou abra pacotes no Correio</small></div>`
@@ -2095,15 +2094,14 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     el.hidden = cena !== 'roca' || Boolean(visitando);
     if (el.hidden) return;
     const mats = x.materiais || {};
-    const comum = x.perfilDrop?.[0];
     const turboFalta = x.turboAte && x.turboAte > t ? x.turboAte - t : 0;
     const itens = Object.entries(R.MATERIAIS).map(([k, m]) =>
-      `<span class="mat-chip${k === comum ? ' comum' : ''}" title="${m.nome}${k === comum ? ' (seu drop comum — troque sobras no Jornal!)' : ''}"><span class="mini" style="${iconeItem(k, 1.2)}"></span><b>${fmt(mats[k] || 0)}</b><small>${m.nome}</small></span>`
+      `<span class="mat-chip" title="${m.nome} — usado em melhorias e trocável no Jornal"><span class="mini" style="${iconeItem(k, 1.2)}"></span><b>${fmt(mats[k] || 0)}</b><small>${m.nome}</small></span>`
     ).join('');
     por(el, `<div class="cassino-cartao-topo"><h3>Materiais & Vales</h3><span class="vales-pill" title="Vales-Agradecimento (${x.valesHoje || 0}/${R.VALES_DIA} hoje)">✉ <b>${fmt(x.vales || 0)}</b></span></div>`
       + `<div class="mats-grade">${itens}</div>`
       + (turboFalta ? `<p class="turbo-aviso">⚡ Adubo Turbo 2× ativo por ${fmtTempo(turboFalta)}</p>` : '')
-      + `<div class="mats-rodape"><small>Seu drop comum: <b>${comum ? R.MATERIAIS[comum].nome : '—'}</b></small><button type="button" class="cassino-botao pequeno ouro" data-abrir-correio>Correio</button></div>`);
+      + `<div class="mats-rodape"><small>Troque sobras com amigos no Jornal</small><button type="button" class="cassino-botao pequeno ouro" data-abrir-correio>Correio</button></div>`);
   }
 
   // Despensa compacta na coluna da direita (as fábricas ficam no painel de cada construção).
