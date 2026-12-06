@@ -1624,3 +1624,51 @@ test('6.0: baú misterioso em visitas, conquistas e reviver árvore contando aju
   R.recompensarReviverArvore(e, t);
   assert.equal(e.stats.ajudas, ajudasAntes + 1);
 });
+
+test('6.0: hortas extras (+5 canteiros móveis cada) e seleção/ação em lote de canteiros', () => {
+  const t = Date.UTC(2026, 11, 5, 16);
+  const e = R.novoEstado(t);
+  e.fichas = 50000;
+  e.materiais = { tabua: 10, prego: 10, corda: 10 };
+  e.culturas.cafe = true;
+  // Compra Horta Extra 1 (+5 canteiros móveis)
+  assert.equal(R.acoes.melhorar(e, 'horta').ok, true);
+  assert.equal(e.canteiros.length, 3 + 5);
+  assert.equal(e.fazendaLayout.horta.length, 1);
+  let conj = R.conjuntosCanteiros(e);
+  assert.deepEqual(conj.principal, [0, 1, 2]);
+  assert.deepEqual(conj.hortas[0], [3, 4, 5, 6, 7]);
+  // Planta café nos 5 canteiros da Horta 1 via lote
+  const r1 = R.acoes.loteCanteiros(e, conj.hortas[0], 'semente', 'cafe', t);
+  assert.equal(r1.ok, true);
+  assert.equal(r1.plantados, 5);
+  assert.equal(r1.trocados, 0);
+  // Compra +1 canteiro no Campo Principal: deve entrar no índice 3 sem deslocar o café da Horta 1!
+  assert.equal(R.acoes.melhorar(e, 'canteiros').ok, true);
+  conj = R.conjuntosCanteiros(e);
+  assert.deepEqual(conj.principal, [0, 1, 2, 3]);
+  assert.deepEqual(conj.hortas[0], [4, 5, 6, 7, 8]);
+  assert.equal(e.canteiros[3], null, 'novo canteiro do campo entra vazio no índice 3');
+  assert.equal(e.canteiros[4].cultura, 'cafe', 'café da Horta 1 continua intacto na Horta 1');
+  // Lote misto (vazio + ocupado): planta nos vazios e define próxima nos ocupados
+  const r2 = R.acoes.loteCanteiros(e, [0, 4, 5], 'semente', 'trigo', t);
+  assert.equal(r2.ok, true);
+  assert.equal(r2.plantados, 1);
+  assert.equal(r2.trocados, 2);
+  assert.equal(e.canteiros[0].cultura, 'trigo');
+  assert.equal(e.canteiros[4].proxima, 'trigo');
+  assert.equal(e.canteiros[5].proxima, 'trigo');
+  // Arrancar em lote
+  const r3 = R.acoes.loteCanteiros(e, [0, 4, 5], 'arrancar', null, t);
+  assert.equal(r3.ok, true);
+  assert.equal(r3.arrancados, 3);
+  assert.equal(e.canteiros[0], null);
+  assert.equal(e.canteiros[4], null);
+  // Servidor aceita loteCanteiros
+  const { conectar } = montar();
+  const a = conectar('Ana');
+  a.pedir('ver');
+  const srvRes = a.pedir('loteCanteiros', { indices: [0, 1], modo: 'semente', cultura: 'trigo' });
+  assert.equal(srvRes.erro, undefined);
+  assert.equal(srvRes.resultado.plantados, 2);
+});

@@ -414,6 +414,15 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         case 'arrancar':
           if (!inteiro(p.i)) return cb({ erro: 'Escolha o canteiro.' });
           r = rodar(e => R.acoes.arrancar(e, p.i)); break;
+        case 'loteCanteiros': {
+          if (!Array.isArray(p.indices) || !p.indices.length || p.indices.length > 40 || !p.indices.every(inteiro)) {
+            return cb({ erro: 'Selecione pelo menos um canteiro.' });
+          }
+          if (p.modo !== 'semente' && p.modo !== 'arrancar') return cb({ erro: 'Ação inválida.' });
+          if (p.modo === 'semente' && !de(R.CULTURAS, p.cultura)) return cb({ erro: 'Escolha a semente.' });
+          r = rodar(e => R.acoes.loteCanteiros(e, p.indices, p.modo, p.cultura, t));
+          break;
+        }
         case 'colher':
           if (!inteiro(p.i)) return cb({ erro: 'Escolha o canteiro.' });
           r = rodar(e => R.acoes.colher(e, p.i, t));

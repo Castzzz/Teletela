@@ -103,7 +103,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     decoracao: () => tocar('fichas', 0, .5), removerDecoracao: () => tocar(somDeFicha(), 0, .5),
     girar: () => tocar.tom([[520, 0], [660, .04]], { onda: 'sine', dura: .09, volume: .1 }),
   };
-  Object.assign(SOM, { plantarVazios: SOM.plantar, colherTudo: SOM.colher, proximaTodos: SOM.proxima });
+  Object.assign(SOM, { plantarVazios: SOM.plantar, colherTudo: SOM.colher, proximaTodos: SOM.proxima, loteCanteiros: SOM.proxima });
   Object.assign(SOM, {
     alimentar: SOM.plantar, recolher: SOM.colher, recolherFabrica: SOM.colher, produzir: SOM.proxima,
     comprarBicho: SOM.maquina, construir: SOM.maquina, expandirFila: SOM.melhorar, venderItem: SOM.vender, atender: SOM.coletar, comprarBarraca: SOM.vender,
@@ -643,6 +643,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         if (e.niveis.tratador) h += melhoria('coletor', arteImg('cassino/coletor.png', 64, 64), () => `Recolhe produtos prontos das fábricas durante as horas do fazendeiro`, 'Contratar', 'vitrine-fazenda');
         if (e.fabricas?.moinho) h += melhoria('moinho', ARTE_FABRICA.moinho, v => `Fila de ${v} receitas e ${3 + R.MELHORIAS.moinho.valores.indexOf(v)} rações por receita`, 'Melhorar', 'vitrine-fazenda');
         h += melhoria('canteiros', arteImg('cassino/terra.png', 64, 64), v => `${v} canteiros`, null, 'vitrine-fazenda');
+        h += melhoria('horta', arteImg('cassino/terra.png', 64, 64), v => v === 0 ? 'Nenhum conjunto extra (+5 canteiros móveis por horta)' : `${v} horta${v > 1 ? 's' : ''} (+${v * R.HORTA_CANTEIROS} canteiros móveis)`, 'Construir', 'vitrine-fazenda');
         h += melhoria('adubo', arteImg('cassino/adubo.png', 64, 64), v => `Plantas ${v}% mais rápidas`, null, 'vitrine-fazenda');
         h += melhoria('celeiro', arteImg('cassino-local/fazenda/celeiro.png', 84, 96), v => `Guarda ${v} porções`, null, 'vitrine-fazenda');
         h += melhoria('despensa', arteImg('cassino/cheese_gouda.png', 64, 64), v => `Guarda ${v} itens das fábricas e bichos`, null, 'vitrine-fazenda');
@@ -1132,8 +1133,18 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   // e móveis no modo "Editar fazenda". Sem bordas verdes em volta da cena.
   const terrenoAtual = (x = vendo()) => R.terrenoFazenda(x);
   const fazDim = (x = vendo()) => { const t = terrenoAtual(x); return { w: t.w * C, h: t.h * C }; };
-  const CANT = i => ({ x: 14 + (i % 10) * 23, y: 38 + Math.floor(i / 10) * 34 }); // canteiro 22×22, 10 por fileira
+  const CANT = (i, x = vendo()) => {
+    const nCampo = x ? R.conjuntosCanteiros(x).principal.length : 20;
+    if (i < nCampo) return { x: 14 + (i % 10) * 23, y: 38 + Math.floor(i / 10) * 34 }; // campo principal: 10 por fileira
+    const hIdx = Math.floor((i - nCampo) / R.HORTA_CANTEIROS);
+    const slot = (i - nCampo) % R.HORTA_CANTEIROS;
+    const pos = x?.fazendaLayout?.horta?.[hIdx];
+    if (pos) return { x: pos[0] * C + 7 + slot * 23, y: pos[1] * C + 11 };
+    return { x: 14 + (i % 10) * 23, y: 38 + Math.floor(i / 10) * 34 };
+  };
   let kFaz = 2, assinaturaFaz = '', editandoFaz = false, arrastoFaz = null, construcaoAberta = null, abaBarraca = 'barraca', abaCeleiro = 'colheita';
+  let selecionandoCanteiros = false, arrastoSel = null, ignorarClickCant = false;
+  const canteirosSel = new Set();
   const ABAS_CELEIRO = [
     { id: 'colheita', nome: 'Colheita' },
     { id: 'despensa', nome: 'Despensa' },
@@ -1199,10 +1210,17 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   function htmlPecaFazenda(x, tipo, i, [px, py]) {
     const p = R.PECAS_FAZENDA[tipo];
     const ehCercado = tipo === 'galinheiro' || tipo === 'curral' || tipo === 'apiario' || tipo === 'chiqueiro' || tipo === 'pomar';
-    const z = ehCercado ? py * C : (py + p.h) * C;
+    const z = tipo === 'horta' ? 2 : ehCercado ? py * C : (py + p.h) * C;
     let dentro = '';
     const [pw, ph] = p.px;
-    if (tipo === 'galinheiro') {
+    if (tipo === 'horta') {
+      // Base de terra arada (8×2 tiles) sob os 5 canteiros da horta extra + etiqueta clicável
+      for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 8; tx++) {
+        const col = tx === 0 ? 0 : tx === 7 ? 2 : 1, lin = ty === 0 ? 1 : 3;
+        dentro += tile(CD, col, lin, tx * 16, 4 + ty * 16, 'chao');
+      }
+      dentro += `<span class="faz-horta-tag">Horta ${i + 1}</span>`;
+    } else if (tipo === 'galinheiro') {
       dentro = `<img class="faz-sprite" src="${VA}cerca-fundo-galinheiro.png" alt="">`
         + tileG(2, 4, pw - 26, 4) + tileG(3, 3, 46, 4) + tileG(4, 3, 68, 4)
         + imgFaz('feno-pequeno', 10, 4, 16, 16)
@@ -1340,13 +1358,15 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       }
     }
     let h = '';
-    for (let i = 0; i < R.MELHORIAS.canteiros.valores.at(-1); i++) {
-      const { x: px, y: py } = CANT(i), pos = `style="--fx:${px};--fy:${py}"`;
-      if (i >= x.canteiros.length) { h += `<span class="faz-canteiro bloqueado" ${pos}></span>`; continue; }
+    const nCampo = R.conjuntosCanteiros(x).principal.length;
+    const maxCampo = R.MELHORIAS.canteiros.valores.at(-1);
+    const renderCanteiro = i => {
+      const { x: px, y: py } = CANT(i, x), pos = `style="--fx:${px};--fy:${py}"`;
       const c = x.canteiros[i];
       const pop = popCanteiros.get(i);
       const popCls = pop && pop.ate > agoraPerf ? ` ${pop.cls}` : '';
-      if (!c) { h += `<button type="button" class="faz-canteiro vazio${popCls}" data-canteiro="${i}" ${pos} aria-label="Canteiro vazio"><span class="tempo">plantar</span></button>`; continue; }
+      const selCls = selecionandoCanteiros && canteirosSel.has(i) ? ' selecionado' : '';
+      if (!c) return `<button type="button" class="faz-canteiro vazio${popCls}${selCls}" data-canteiro="${i}" ${pos} aria-label="Canteiro vazio"><span class="tempo">plantar</span></button>`;
       const dur = R.tempoCultura(x, c.cultura, t), falta = c.plantado + dur - t, p = Math.min(1, (t - c.plantado) / dur);
       const vis = visualCanteiro.get(i);
       const segurando = vis && vis.ate > agoraPerf;
@@ -1354,10 +1374,19 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       const cultVis = segurando ? vis.cultura : c.cultura;
       const col = segurando || falta <= 0 ? 1 : p < 0.15 ? 5 : p < 0.4 ? 4 : p < 0.7 ? 3 : 2;
       const [lin, lado] = R.CULTURAS[cultVis].folha;
-      h += `<button type="button" class="faz-canteiro${segurando || falta <= 0 ? ' pronto' : ''}${popCls}" data-canteiro="${i}" ${pos} aria-label="${R.CULTURAS[cultVis].nome}${segurando ? ', colhendo' : falta <= 0 ? ', pronto' : ', falta ' + fmtTempo(falta)}${c.proxima ? ', depois ' + R.CULTURAS[c.proxima].nome : ''}">`
+      return `<button type="button" class="faz-canteiro${segurando || falta <= 0 ? ' pronto' : ''}${popCls}${selCls}" data-canteiro="${i}" ${pos} aria-label="${R.CULTURAS[cultVis].nome}${segurando ? ', colhendo' : falta <= 0 ? ', pronto' : ', falta ' + fmtTempo(falta)}${c.proxima ? ', depois ' + R.CULTURAS[c.proxima].nome : ''}">`
         + `<span class="planta" style="--tx:${lado * 6 + col};--ty:${lin}"></span><span class="tempo">${segurando ? 'colhendo' : falta > 0 ? fmtTempo(falta).replace(/ h /, 'h').replace(/ (min|s)$/, '$1') : 'colher'}</span>`
         + (c.proxima ? `<span class="proxima" title="Depois: ${R.CULTURAS[c.proxima].nome}" style="${iconePlanta(c.proxima, 1.25)}"></span>` : '') + '</button>';
+    };
+    for (let i = 0; i < maxCampo; i++) {
+      if (i >= nCampo) {
+        const { x: px, y: py } = { x: 14 + (i % 10) * 23, y: 38 + Math.floor(i / 10) * 34 };
+        h += `<span class="faz-canteiro bloqueado" style="--fx:${px};--fy:${py}"></span>`;
+        continue;
+      }
+      h += renderCanteiro(i);
     }
+    for (let i = nCampo; i < x.canteiros.length; i++) h += renderCanteiro(i);
     por($('.cassino-fazenda-canteiros'), h);
     // Atualiza o estado visual de cada bicho no cercado (pronto pra recolher / com fome)
     for (const b of bichos) {
@@ -1370,16 +1399,63 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
     $('.cassino-acoes-fazenda').hidden = Boolean(visitando);
     $('.cassino-acoes-fazenda [data-roca="plantar"]').textContent = x.canteiros.some(c => !c) ? 'Plantar nos vazios…' : 'Trocar todos…';
+    const btSel = $('.cassino-acoes-fazenda [data-roca="selecionar"]');
+    if (btSel) {
+      btSel.classList.toggle('ouro', selecionandoCanteiros);
+      btSel.textContent = selecionandoCanteiros ? 'Concluir seleção' : 'Selecionar';
+    }
+    desenharBarraSelecao(x);
     desenharCeleiro(x);
     desenharDespensa(x);
     desenharMateriais(x, t);
     desenharBaloesFazenda(x, t); desenharPainelFaz(x, t);
   }
 
+  // ---------- Seleção múltipla de canteiros (por arrasto ou conjuntos) ----------
+  function alternarSelecaoCanteiros(ligar = !selecionandoCanteiros) {
+    selecionandoCanteiros = Boolean(ligar) && !visitando && !editandoFaz;
+    if (!selecionandoCanteiros) {
+      canteirosSel.clear();
+      arrastoSel = null;
+      const pop = $('.cassino-sementes');
+      if (pop && !pop.hidden && pop.dataset.modo === 'lote') pop.hidden = true;
+    } else {
+      fecharPainelFaz();
+    }
+    desenharRoca();
+  }
+  function desenharBarraSelecao(x) {
+    const bar = $('.cassino-selecao-canteiros');
+    if (!bar) return;
+    if (!selecionandoCanteiros || visitando || editandoFaz) { bar.hidden = true; return; }
+    // Limpa índices fora do alcance caso o estado tenha mudado
+    for (const i of [...canteirosSel]) if (i >= x.canteiros.length) canteirosSel.delete(i);
+    bar.hidden = false;
+    const conj = R.conjuntosCanteiros(x);
+    const nSel = canteirosSel.size;
+    const temOcupado = [...canteirosSel].some(i => x.canteiros[i]);
+    const grupos = [
+      conj.fileira1.length ? '<button type="button" class="cassino-botao pequeno" data-sel-grupo="f1">Fileira 1</button>' : '',
+      conj.fileira2.length ? '<button type="button" class="cassino-botao pequeno" data-sel-grupo="f2">Fileira 2</button>' : '',
+      ...conj.hortas.map((_, hi) => `<button type="button" class="cassino-botao pequeno" data-sel-grupo="h${hi}">Horta ${hi + 1}</button>`),
+      x.canteiros.some(c => !c) ? '<button type="button" class="cassino-botao pequeno" data-sel-grupo="vazios">Vazios</button>' : '',
+      '<button type="button" class="cassino-botao pequeno" data-sel-grupo="todos">Todos</button>',
+      nSel ? '<button type="button" class="cassino-botao pequeno" data-sel-grupo="limpar">Limpar</button>' : '',
+    ].filter(Boolean).join('');
+    por(bar, `<span class="sel-cont">${nSel} selecionado${nSel === 1 ? '' : 's'}</span>`
+      + `<span class="sel-grupos">${grupos}</span>`
+      + `<span class="sel-acoes">`
+      + `<button type="button" class="cassino-botao pequeno verde" data-sel-acao="plantar" ${nSel ? '' : 'disabled'}>Plantar / Trocar…</button>`
+      + `<button type="button" class="cassino-botao pequeno" data-sel-acao="arrancar" ${temOcupado ? '' : 'disabled'}>Arrancar</button>`
+      + `<button type="button" class="cassino-botao pequeno" data-sel-acao="fechar">✕</button>`
+      + `</span>`
+      + `<span class="sel-dica">Clique ou arraste nos canteiros pra marcar (ou segure Shift fora deste modo).</span>`);
+  }
+
   // ---------- Editar a fazenda (mesmo esquema do salão: arrastar ou foco + setas) ----------
   function alternarEdicaoFaz(ligar = !editandoFaz) {
     editandoFaz = Boolean(ligar) && !visitando && R.retangulosFazenda(e).length > 0;
-    if (editandoFaz) fecharPainelFaz();
+    if (editandoFaz) { fecharPainelFaz(); alternarSelecaoCanteiros(false); }
     assinaturaFaz = '';
     desenharRoca();
   }
@@ -2529,8 +2605,14 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   // colheita), 'vazios' (todos os vazios) ou 'todos' (próxima de todos).
   function abrirSementes(modo, i, alvo) {
     const pop = $('.cassino-sementes');
+    pop.dataset.modo = modo;
     const cant = i != null ? e.canteiros[i] : null;
     let h = '';
+    if (modo === 'lote') {
+      const nSel = canteirosSel.size;
+      h += `<p class="pop-titulo">${nSel} canteiro${nSel === 1 ? '' : 's'} selecionado${nSel === 1 ? '' : 's'}</p>`;
+      h += '<p class="pop-dica">Planta nos vazios e muda a próxima dos ocupados:</p>';
+    }
     if (modo === 'proxima' || (cant && modo === 'arrancar')) {
       const falta = cant.plantado + R.tempoCultura(e, cant.cultura) - agora();
       h += `<p class="pop-titulo">${R.CULTURAS[cant.cultura].nome} · falta ${fmtTempo(falta)}</p>`;
@@ -2836,17 +2918,43 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     else if (nova === 'roca') medirFazenda();
   }
 
-  // Arrastar pra colher canteiros prontos em sequência (estilo Hay Day)
+  // Arrastar pra colher canteiros prontos em sequência (estilo Hay Day) ou selecionar vários canteiros
   let arrastandoColheita = false;
   const colhidosNoArrasto = new Set();
+  const aplicarSelCanteiro = (bt, modo) => {
+    const i = Number(bt.dataset.canteiro);
+    if (!Number.isSafeInteger(i)) return;
+    const mudou = modo === 'add' ? !canteirosSel.has(i) : canteirosSel.has(i);
+    if (!mudou) return;
+    if (modo === 'add') canteirosSel.add(i); else canteirosSel.delete(i);
+    bt.classList.toggle('selecionado', modo === 'add');
+    desenharBarraSelecao(e);
+  };
   $('.cassino-fazenda-canteiros').addEventListener('pointerdown', ev => {
     if (visitando || editandoFaz || ev.button !== 0) return;
+    const btAny = ev.target.closest('.faz-canteiro:not(.bloqueado)');
+    if (btAny && (selecionandoCanteiros || ev.shiftKey)) {
+      ev.preventDefault();
+      if (!selecionandoCanteiros) { selecionandoCanteiros = true; fecharPainelFaz(); }
+      const i = Number(btAny.dataset.canteiro);
+      arrastoSel = canteirosSel.has(i) ? 'del' : 'add';
+      ignorarClickCant = true;
+      aplicarSelCanteiro(btAny, arrastoSel);
+      const btSel = $('.cassino-acoes-fazenda [data-roca="selecionar"]');
+      if (btSel) { btSel.classList.add('ouro'); btSel.textContent = 'Concluir seleção'; }
+      return;
+    }
     const bt = ev.target.closest('.faz-canteiro.pronto');
     if (!bt) return;
     arrastandoColheita = true;
     colhidosNoArrasto.clear();
   });
   $('.cassino-fazenda-canteiros').addEventListener('pointermove', ev => {
+    if (arrastoSel) {
+      const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.faz-canteiro:not(.bloqueado)');
+      if (el) aplicarSelCanteiro(el, arrastoSel);
+      return;
+    }
     if (!arrastandoColheita) return;
     const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.faz-canteiro.pronto');
     if (!el) return;
@@ -2870,7 +2978,10 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       }
     });
   });
-  window.addEventListener('pointerup', () => { arrastandoColheita = false; colhidosNoArrasto.clear(); });
+  window.addEventListener('pointerup', () => {
+    arrastandoColheita = false; colhidosNoArrasto.clear();
+    if (arrastoSel) { arrastoSel = null; setTimeout(() => { ignorarClickCant = false; }, 0); }
+  });
 
   // ---------- Cliques ----------
   raiz.addEventListener('click', async ev => {
@@ -2880,10 +2991,22 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     const b = ev.target.closest('button');
     const pop = $('.cassino-sementes');
     const painelFaz = $('.cassino-painel-faz');
-    if (!pop.hidden && !ev.target.closest('.cassino-sementes') && !ev.target.closest('[data-canteiro]') && !ev.target.closest('[data-barraca-vaga]') && !ev.target.closest('[data-vender], [data-vender-item]')) pop.hidden = true;
+    if (!pop.hidden && !ev.target.closest('.cassino-sementes') && !ev.target.closest('[data-canteiro]') && !ev.target.closest('[data-barraca-vaga]') && !ev.target.closest('[data-vender], [data-vender-item]') && !ev.target.closest('[data-sel-acao="plantar"]') && !ev.target.closest('.faz-obj.obj-horta')) pop.hidden = true;
     const objFaz = ev.target.closest('.faz-obj');
     if (!painelFaz.hidden && !ev.target.closest('.cassino-painel-faz') && !ev.target.closest('.cassino-sementes') && !objFaz && !ev.target.closest('[data-abrir-construcao]')) fecharPainelFaz();
     if (!b && objFaz) {
+      if (!editandoFaz && !visitando && objFaz.dataset.fazTipo === 'horta') {
+        const hi = Number(objFaz.dataset.fazI);
+        const idxs = R.conjuntosCanteiros(e).hortas[hi] || [];
+        if (idxs.length) {
+          selecionandoCanteiros = true;
+          canteirosSel.clear();
+          for (const idx of idxs) canteirosSel.add(idx);
+          desenharRoca();
+          abrirSementes('lote', null, objFaz);
+        }
+        return;
+      }
       if (!editandoFaz && (!visitando || objFaz.dataset.fazTipo === 'barraquinha' || objFaz.dataset.fazTipo === 'pomar')) abrirPainelFaz(objFaz.dataset.fazTipo, objFaz);
       return;
     }
@@ -3177,6 +3300,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
     if (d.canteiro != null) {
       if (visitando) return showToast(`Essa fazenda é de ${visitando.nome}.`);
+      if (selecionandoCanteiros || ignorarClickCant) return;
       const i = Number(d.canteiro), c = e.canteiros[i];
       if (!c) return abrirSementes('plantar', i, b);
       const falta = c.plantado + R.tempoCultura(e, c.cultura, agora()) - agora();
@@ -3199,6 +3323,18 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
     if (d.semente) {
       ultimaSemente = d.semente; pop.hidden = true;
+      if (d.modo === 'lote') {
+        const indices = [...canteirosSel];
+        if (!indices.length) return;
+        const r = await acao('loteCanteiros', { indices, modo: 'semente', cultura: d.semente });
+        if (r) {
+          const partes = [];
+          if (r.plantados) partes.push(`${r.plantados} plantado(s)`);
+          if (r.trocados) partes.push(`${r.trocados} marcado(s) pra virar ${R.CULTURAS[d.semente].nome}`);
+          if (partes.length) showToast(partes.join(' · ') + '.', 'success', 2600);
+        }
+        return;
+      }
       if (d.modo === 'plantar') return acao('plantar', { i: Number(d.i), cultura: d.semente });
       if (d.modo === 'vazios') return acao('plantarVazios', { cultura: d.semente });
       if (d.modo === 'todos') {
@@ -3233,6 +3369,37 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       return;
     }
     if (d.roca === 'plantar') return abrirSementes(e.canteiros.some(c => !c) ? 'vazios' : 'todos', null, b);
+    if (d.roca === 'selecionar') return alternarSelecaoCanteiros();
+    if (d.selGrupo) {
+      const conj = R.conjuntosCanteiros(e);
+      if (d.selGrupo === 'limpar') { canteirosSel.clear(); return desenharRoca(); }
+      const alvo = d.selGrupo === 'f1' ? conj.fileira1
+        : d.selGrupo === 'f2' ? conj.fileira2
+        : d.selGrupo === 'vazios' ? e.canteiros.map((c, i) => !c ? i : -1).filter(i => i >= 0)
+        : d.selGrupo === 'todos' ? e.canteiros.map((_, i) => i)
+        : d.selGrupo.startsWith('h') ? (conj.hortas[Number(d.selGrupo.slice(1))] || [])
+        : [];
+      const todosJa = alvo.length > 0 && alvo.every(i => canteirosSel.has(i));
+      if (todosJa) { for (const i of alvo) canteirosSel.delete(i); }
+      else { for (const i of alvo) canteirosSel.add(i); }
+      return desenharRoca();
+    }
+    if (d.selAcao) {
+      if (d.selAcao === 'fechar') return alternarSelecaoCanteiros(false);
+      if (d.selAcao === 'plantar') return canteirosSel.size ? abrirSementes('lote', null, b) : null;
+      if (d.selAcao === 'arrancar') {
+        const ocupados = [...canteirosSel].filter(i => e.canteiros[i]);
+        if (!ocupados.length) return;
+        if (!b.classList.contains('confirmando')) {
+          b.classList.add('confirmando'); b.textContent = `Confirmar (${ocupados.length})?`;
+          setTimeout(() => { if (b.isConnected) { b.classList.remove('confirmando'); b.textContent = 'Arrancar'; } }, 3000);
+          return;
+        }
+        const r = await acao('loteCanteiros', { indices: ocupados, modo: 'arrancar' });
+        if (r) showToast(`${r.arrancados} canteiro(s) arrancado(s).`, 'success', 2000);
+        return;
+      }
+    }
     // ---- Fazenda 5.2 ----
     if (d.bicho) {
       const b2 = R.BICHOS[d.bicho];
@@ -3339,6 +3506,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       if (lojaAberta) return fecharLoja(true);
       const pop = $('.cassino-sementes');
       if (!pop.hidden) { pop.hidden = true; return; }
+      if (selecionandoCanteiros) return alternarSelecaoCanteiros(false);
       fecharPainelFaz();
     }
   });
@@ -3375,6 +3543,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       fecharLoja();
       fecharJornal();
       fecharPainelFaz();
+      alternarSelecaoCanteiros(false);
       $('.cassino-sementes').hidden = true;
     }
   });

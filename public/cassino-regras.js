@@ -55,7 +55,10 @@ export const MELHORIAS = {
   terreno:   { nome: 'Ampliar terreno',   valores: [0, 1, 2],                  custo: [4000, 14000],                unidade: '' },
   // 6.0: mais vagas pra anunciar itens na barraquinha (de 4 até 8)
   barraca:   { nome: 'Vagas na barraquinha', valores: [4, 5, 6, 7, 8],         custo: [800, 1800, 3500, 6500],      unidade: 'vagas' },
+  // 6.0: conjuntos extras de 5 canteiros móveis na fazenda (até +10 canteiros = 30 no total)
+  horta:     { nome: 'Horta extra',       valores: [0, 1, 2],                  custo: [4500, 11000],                unidade: 'hortas' },
 };
+export const HORTA_CANTEIROS = 5;
 
 // Fama das mesas (5.1.6): apostar no jogo de verdade dá fama ao tipo de máquina daquele
 // jogo, +5% por nível na renda dela. Conta o apostado (Colheita → caça-níquel, roleta,
@@ -158,7 +161,7 @@ export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, cult
     versao: 1, salao2: true, salao3: true, fazenda2: true, fazenda4: true, fazenda5: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, visto: agora, inauguracao: novaInauguracao(agora),
     fichas: FICHAS_TEMPORADA, cofre: 0, ganhoTemporada: 0,
     maquinas: { caca: 0, roleta: 0, vinte: 0, poker: 0 },
-    niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: 0, fazendeiro: 0, despensa: 0, moinho: 0, tratador: 0, coletor: 0, terreno: 0, barraca: 0 },
+    niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: 0, fazendeiro: 0, despensa: 0, moinho: 0, tratador: 0, coletor: 0, terreno: 0, barraca: 0, horta: 0 },
     culturas: { ...culturas, milho: true, trigo: true },
     canteiros: [null, null, null], // { cultura, plantado }
     estoque: {},                    // porções por cultura (fração conta)
@@ -400,6 +403,8 @@ export const PECAS_FAZENDA = {
   chiqueiro:   { nome: 'Chiqueiro',         w: 16, h: 8,  px: [128, 63] },
   pomar:       { nome: 'Pomar',             w: 14, h: 8,  px: [112, 63] },
   barraquinha: { nome: 'Barraquinha',       w: 8,  h: 7,  px: [64, 56] },
+  // 6.0: conjuntos extras de 5 canteiros móveis na grade da fazenda
+  horta:       { nome: 'Horta extra',       w: 16, h: 5,  px: [128, 40], horta: true },
   // 6.0: decorações da fazenda são peças móveis na grade (dá pra arrastar em "Editar fazenda")
   decor_flores:     { nome: 'Canteiro de flores', w: 4, h: 3, px: [32, 24], decor: true },
   decor_espantalho: { nome: 'Espantalho',         w: 3, h: 4, px: [24, 32], decor: true },
@@ -429,6 +434,7 @@ const PREF_FAZENDA = {
   confeitaria: [30, 33],
   cozinha:     [40, 33],
   pomar:       [50, 35],
+  horta:       [18, 16],
   decor_flores:     [22, 15],
   decor_espantalho: [28, 15],
   decor_poco:       [25, 15],
@@ -448,6 +454,7 @@ const quantasPecasFazenda = e => ({
   chiqueiro:   (e.bichos?.porco?.length || 0) > 0 ? 1 : 0,
   pomar:       (e.arvores?.length || 0) > 0 ? 1 : 0,
   barraquinha: 1,
+  horta:       e.niveis?.horta || 0,
   decor_flores:     e.fazendaDecor?.flores ? 1 : 0,
   decor_espantalho: e.fazendaDecor?.espantalho ? 1 : 0,
   decor_poco:       e.fazendaDecor?.poco ? 1 : 0,
@@ -466,8 +473,24 @@ function lugarLivreFazenda(e, tipo) {
 // Se o terreno fragmentou mas a nova construção cabe reorganizando, confirma antes de recusar.
 function cabeComCompactacaoFazenda(e, tipoExtra) {
   const q = quantasPecasFazenda(e);
-  q[tipoExtra] = 1;
+  q[tipoExtra] = (q[tipoExtra] || 0) + 1;
   return encaixarNaGrade(terrenoFazenda(e), {}, PECAS_FAZENDA, q, FAZ_PELO_TAMANHO, null, PREF_FAZENDA);
+}
+// Conjuntos de canteiros: Campo Principal (até 20, em 2 fileiras de 10) + Hortas Extras (5 cada).
+export function conjuntosCanteiros(e) {
+  const nCampo = Math.min(e.canteiros.length, nivel(e, 'canteiros'));
+  const nHortas = e.niveis?.horta || 0;
+  const principal = Array.from({ length: nCampo }, (_, i) => i);
+  const fileira1 = principal.slice(0, 10);
+  const fileira2 = principal.slice(10);
+  const hortas = [];
+  for (let h = 0; h < nHortas; h++) {
+    const ini = nCampo + h * HORTA_CANTEIROS;
+    const idxs = [];
+    for (let k = 0; k < HORTA_CANTEIROS && ini + k < e.canteiros.length; k++) idxs.push(ini + k);
+    if (idxs.length) hortas.push(idxs);
+  }
+  return { principal, fileira1, fileira2, hortas };
 }
 export function garantirFazendaLayout(e) {
   if (!e.fazendaLayout || typeof e.fazendaLayout !== 'object') e.fazendaLayout = {};
@@ -810,6 +833,37 @@ export const acoes = {
     e.canteiros[i] = null;
     return { ok: true };
   },
+  // Ação em lote sobre vários canteiros selecionados (plantar vazios + trocar próxima dos ocupados, ou arrancar).
+  loteCanteiros(e, indices, modo, cultura, agora) {
+    if (!Array.isArray(indices) || !indices.length) return { ok: false, erro: 'Selecione pelo menos um canteiro.' };
+    const unicos = [...new Set(indices.filter(i => Number.isSafeInteger(i) && i >= 0 && i < e.canteiros.length))];
+    if (!unicos.length) return { ok: false, erro: 'Nenhum canteiro válido selecionado.' };
+    if (modo === 'semente') {
+      if (!CULTURAS[cultura]) return { ok: false, erro: 'Escolha uma semente.' };
+      if (!e.culturas[cultura]) return { ok: false, erro: 'Semente ainda não liberada.' };
+      let plantados = 0, trocados = 0;
+      for (const i of unicos) {
+        if (!e.canteiros[i]) {
+          e.canteiros[i] = { cultura, plantado: agora };
+          plantados++;
+        } else {
+          const cant = e.canteiros[i];
+          if (cultura === cant.cultura) delete cant.proxima;
+          else cant.proxima = cultura;
+          trocados++;
+        }
+      }
+      return { ok: true, plantados, trocados };
+    }
+    if (modo === 'arrancar') {
+      let arrancados = 0;
+      for (const i of unicos) {
+        if (e.canteiros[i]) { e.canteiros[i] = null; arrancados++; }
+      }
+      return arrancados ? { ok: true, arrancados } : { ok: false, erro: 'Os canteiros selecionados já estão vazios.' };
+    }
+    return { ok: false, erro: 'Ação em lote desconhecida.' };
+  },
   // n: quantas porções (5.2.4); sem n vende tudo, como antes.
   vender(e, cultura, quantas = null) {
     const tem = Math.floor(e.estoque[cultura] || 0);
@@ -850,13 +904,24 @@ export const acoes = {
     if (c == null) return { ok: false, erro: 'Já está no máximo.' };
     if (id === 'moinho' && !e.fabricas?.moinho) return { ok: false, erro: 'Construa o moinho primeiro.' };
     if (id === 'coletor' && !e.niveis.tratador) return { ok: false, erro: 'Contrate o Tratador primeiro.' };
+    if (id === 'horta' && !lugarLivreFazenda(e, 'horta') && !cabeComCompactacaoFazenda(e, 'horta')) {
+      return { ok: false, erro: 'Sem espaço na fazenda. Amplie o terreno na Loja!' };
+    }
     const mat = materiaisMelhoria(e, id);
     if (mat && !temMateriais(e, mat)) return { ok: false, erro: 'Faltam materiais de construção (troque com amigos!).' };
     if (e.fichas < c) return { ok: false, erro: 'Coins insuficientes.' };
+    const nCampoAntes = nivel(e, 'canteiros');
     e.fichas -= c;
     if (mat) gastarMateriais(e, mat);
     e.niveis[id] = (e.niveis[id] || 0) + 1;
-    if (id === 'canteiros') e.canteiros.push(null);
+    if (id === 'canteiros') {
+      // Insere no final do Campo Principal pra não deslocar os canteiros das Hortas Extras.
+      e.canteiros.splice(Math.min(e.canteiros.length, nCampoAntes), 0, null);
+    }
+    if (id === 'horta') {
+      for (let k = 0; k < HORTA_CANTEIROS; k++) e.canteiros.push(null);
+      garantirFazendaLayout(e);
+    }
     if (id === 'barraca') garantirBarracaVagas(e);
     if (id === 'terreno') garantirFazendaLayout(e);
     garantirLayout(e);
@@ -987,7 +1052,7 @@ export const acoes = {
 export const ESTRELAS_MAXIMO = 3, ESTRELAS_LADO = 2, ESTRELAS_BASE = 1;
 // Melhorias que ficam no salão; melhorias opcionais de conforto/expansão não travam a estrela.
 const MELHORIAS_CASSINO = new Set(['salao', 'cofre', 'bar']);
-const MELHORIAS_OPCIONAIS = new Set(['terreno', 'barraca', 'coletor']);
+const MELHORIAS_OPCIONAIS = new Set(['terreno', 'barraca', 'coletor', 'horta']);
 export function faltamPorLado(e) {
   let cassino = 0, fazenda = 0;
   for (const [id, m] of Object.entries(MAQUINAS)) cassino += m.max - e.maquinas[id];
@@ -1072,6 +1137,7 @@ export function perfilDropPadrao(e) {
 export function materiaisMelhoria(e, id) {
   const n = e.niveis?.[id] || 0;
   if (id === 'terreno') return [{ tabua: 2, prego: 2, corda: 2 }, { tabua: 4, prego: 4, corda: 4 }][n] || null;
+  if (id === 'horta') return [{ tabua: 2, prego: 1 }, { tabua: 4, prego: 2, corda: 1 }][n] || null;
   if (id === 'barraca') return [{ tabua: 1, prego: 1 }, { tabua: 2, prego: 1, corda: 1 }, { tabua: 2, prego: 2, corda: 1 }, { tabua: 3, prego: 3, corda: 2 }][n] || null;
   if (id === 'celeiro' && n >= 6 && n < MELHORIAS.celeiro.custo.length) {
     const q = n - 5;
@@ -1309,6 +1375,8 @@ function garantirBarracaVagas(e) {
 
 export function garantirFazenda(e, agora = e.ultimo) {
   for (const id of Object.keys(MELHORIAS)) if (!Number.isFinite(e.niveis[id])) e.niveis[id] = 0;
+  const esperadoCanteiros = nivel(e, 'canteiros') + (e.niveis.horta || 0) * HORTA_CANTEIROS;
+  while (e.canteiros.length < esperadoCanteiros) e.canteiros.push(null);
   if (!e.fazenda3) {
     e.despensa ??= {};
     e.bichos ??= { galinha: [], vaca: [], abelha: [], porco: [] };
