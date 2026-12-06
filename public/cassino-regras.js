@@ -18,13 +18,15 @@ export const VENDA_DIRETA = 0.5; // a feira (vender direto) paga metade do preç
 export const precoVenda = c => CULTURAS[c].preco * VENDA_DIRETA;
 
 export const MAQUINAS = {
-  caca:   { nome: 'Caça-níquel',   taxa: 20, custo: 200,   max: 12, mesa: false }, // 12 + 8 + 4 + 2 = 26, o salão cheio (5.2.6: 11 → 12)
-  roleta: { nome: 'Roleta',        taxa: 40, custo: 1000,  max: 8,  mesa: false },
-  vinte:  { nome: 'Mesa de 21',    taxa: 110, custo: 4000,  max: 4,  mesa: true },
-  poker:  { nome: 'Mesa de poker', taxa: 250, custo: 10000, max: 2,  mesa: true },
+  caca:   { nome: 'Caça-níquel',   taxa: 26, custo: 200,   max: 12, mesa: false }, // 12 + 8 + 4 + 2 = 26, o salão cheio (5.2.6: 11 → 12)
+  roleta: { nome: 'Roleta',        taxa: 52, custo: 1000,  max: 8,  mesa: false },
+  vinte:  { nome: 'Mesa de 21',    taxa: 143, custo: 4000,  max: 4,  mesa: true },
+  poker:  { nome: 'Mesa de poker', taxa: 325, custo: 10000, max: 2,  mesa: true },
 };
 // 5.1.6: a máquina barata se paga mais rápido e a cara rende mais por lugar; cada tipo
 // cheio rende parecido (220 a 500/h), pra fama de qualquer jogo valer.
+// 5.2.8: +30% em todas (20/40/110/250 → 26/52/143/325): o cassino volta a ser a renda fixa
+// e o bar (que vende mais devagar) fica como extra.
 export const CRESCE = 1.20; // cada máquina igual custa 20% a mais que a anterior (15% até a 5.1.6)
 export const DEVOLVE = 0.7;  // vender devolve 70% do que a última custou
 
@@ -80,14 +82,14 @@ export function registrarFama(e, id, quanto, agora) {
 }
 
 // 5.2.7: o bar virou só uma loja (antes dava +5%/+7% nas máquinas por produto, e ninguém entendia).
-// Cada produto sai pelo preço do bar = valor da cultura + BAR_EXTRA (o extra repõe o bônus antigo);
-// o Barman faz o bar inteiro (colheita e pratos) vender BARMAN× mais caro.
-export const BAR_EXTRA = 1, BARMAN = 1.25;
+// Cada produto da colheita sai pelo valor da cultura; o Barman faz a colheita vender BARMAN× mais
+// caro (5.2.8: os pratos não, senão a cozinha passava as máquinas; o bônus antigo foi pras máquinas).
+export const BARMAN = 1.25;
 
 // Equipe contratável (corpo = boneco de cassino/corpo0N.png). Só o cargo aparece;
 // as chaves antigas (neves, ll…) ficam porque estão nos saves.
 export const FUNCIONARIOS = {
-  neves:   { cargo: 'Barman',    custo: 5000,  corpo: 1, efeito: `O bar vende tudo ${Math.round((BARMAN - 1) * 100)}% mais caro` },
+  neves:   { cargo: 'Barman',    custo: 5000,  corpo: 1, efeito: `O bar vende a colheita ${Math.round((BARMAN - 1) * 100)}% mais cara` },
   ll:      { cargo: 'Crupiê',    custo: 15000, corpo: 2, efeito: '+20% nas mesas de 21 e poker' },
   gg:      { cargo: 'Segurança', custo: 20000, corpo: 3, efeito: '+30% nos caça-níqueis e roletas' }, // 5.2: era +4 h de cofre (quase ninguém aproveitava)
   cast:    { cargo: 'Gerente',   custo: 50000, corpo: 1, efeito: '+10% em tudo' },
@@ -532,11 +534,13 @@ export function produtosNoBar(e) {
 }
 const fatorBarman = e => e.funcionarios.neves ? BARMAN : 1;
 // Preço de uma porção no bar (já com o Barman, sem a fama/gerente e a inauguração).
-export const precoBar = (e, c) => (CULTURAS[c].preco + BAR_EXTRA) * fatorBarman(e);
+export const precoBar = (e, c) => CULTURAS[c].preco * fatorBarman(e);
 // ---- Cozinha do bar (5.2) ----
 // O bar também serve pratos feitos com o que está na despensa. Cada prato vendido paga
 // o valor do item × 1,4 (1,2 até a 5.2.6, quando a cozinha ainda dava bônus) e o
 // bar sempre deixa 3 de cada guardados pro balcão e pras receitas.
+// 5.2.8: vende devagar e sem parar: 1/COZINHA_HORAS do que tem a mais que a reserva, por hora.
+// Antes eram ~15 de cada por hora, a despensa zerava em 1 h e o coin/h nunca era de verdade.
 export const COZINHA = {
   ovo:       { nome: 'Ovos mexidos' },
   leite:     { nome: 'Copo de leite' },
@@ -545,17 +549,17 @@ export const COZINHA = {
   croissant: { nome: 'Croissant' },
   queijo:    { nome: 'Porção de queijo' },
 };
-export const COZINHA_PRECO = 1.4, COZINHA_CAPRICHADA = 3, COZINHA_RESERVA = 3;
+export const COZINHA_PRECO = 1.4, COZINHA_CAPRICHADA = 3, COZINHA_RESERVA = 3, COZINHA_HORAS = 4;
 export const precoCozinha = e => e.niveis.bar >= 2 ? COZINHA_CAPRICHADA : COZINHA_PRECO;
-// pratos de cada tipo por hora: um terço do movimento do bar, no mínimo 4
-export const porHoraCozinha = e => Math.max(4, consumoBar(e) / 3);
-export const precoPrato = (e, k) => ITENS[k].valor * precoCozinha(e) * fatorBarman(e);
+// quantos pratos daquele item saem por hora (cai junto com o estoque, nunca zera)
+export const porHoraPrato = (e, k) => Math.max(0, (e.despensa?.[k] || 0) - COZINHA_RESERVA) / COZINHA_HORAS;
+export const precoPrato = (e, k) => ITENS[k].valor * precoCozinha(e);
 export function pratosNoBar(e) {
   if (!e.niveis.bar) return [];
   return Object.keys(COZINHA).filter(k => (e.despensa?.[k] || 0) > COZINHA_RESERVA + 0.01);
 }
 export function rendaCozinha(e) {
-  return pratosNoBar(e).reduce((t, k) => t + porHoraCozinha(e) * precoPrato(e, k), 0) * multiplicadorGeral(e);
+  return pratosNoBar(e).reduce((t, k) => t + porHoraPrato(e, k) * precoPrato(e, k), 0) * multiplicadorGeral(e);
 }
 export function taxaBase(e) {
   let t = 0;
@@ -570,8 +574,8 @@ export function taxaBase(e) {
 // pela fazenda vende mais) e o resto cresce com o movimento do cassino.
 // 5.1.4: a renda dobrou; o /120 mantém o gasto do celeiro igual ao de antes.
 // 5.1.6: cada canteiro traz 1 porção/h de pedido (era 0,5), pra os canteiros caros valerem.
-// 5.2.7: /90 (era /120) pra o bar-loja render no fim do jogo o mesmo que o bar com bônus.
-export const BAR_MOV = 90;
+// 5.2.8: /120 de novo (na 5.2.7 foi /90); o que o bar perdeu foi pras máquinas.
+export const BAR_MOV = 120;
 export function consumoBar(e) { return 4 + e.canteiros.length + taxaBase(e) / BAR_MOV; }
 // Fichas por hora que o bar fatura vendendo o que tem no celeiro.
 export function rendaBar(e) {
@@ -583,6 +587,23 @@ export function rendaBar(e) {
 export function taxaHora(e, agora) {
   const t = taxaBase(e) * multiplicadorGeral(e) + rendaBar(e) + rendaCozinha(e);
   return emInauguracao(e, agora) ? t * INAUGURACAO_FATOR : t;
+}
+// 5.2.8: o coin/h que aparece na tela é a média das próximas PREVISAO_HORAS se você não voltar,
+// com as regras de verdade (prato vendendo menos, celeiro esvaziando, fazendeiro, inauguração).
+// A taxaHora é a deste minuto e continua valendo pro cofre, as gorjetas e as ajudas.
+// bar = só o bar (colheita + cozinha), sem a inauguração, como a etiqueta do bar no salão.
+export const PREVISAO_HORAS = 3;
+export function previsao(e, agora) {
+  const x = structuredClone(e);
+  avancar(x, agora);
+  x.cofre = 0;
+  const passo = 10 * MIN, fim = agora + PREVISAO_HORAS * HORA;
+  let bar = 0;
+  for (let t = agora; t < fim; t += passo) {
+    bar += (rendaBar(x) + rendaCozinha(x)) * passo / HORA;
+    avancar(x, t + passo);
+  }
+  return { total: x.cofre / PREVISAO_HORAS, bar: bar / PREVISAO_HORAS };
 }
 
 function virarDia(e, agora) {
@@ -646,7 +667,7 @@ export function avancar(e, agora) {
       for (const c of produtosNoBar(e)) e.estoque[c] = Math.max(0, e.estoque[c] - gasto);
       // cozinha: tira os pratos vendidos da despensa, sem passar da reserva
       for (const k of pratosNoBar(e)) {
-        const resta = e.despensa[k] - porHoraCozinha(e) * h;
+        const resta = e.despensa[k] - porHoraPrato(e, k) * h;
         e.despensa[k] = resta < COZINHA_RESERVA + 0.01 ? COZINHA_RESERVA : resta;
       }
     }

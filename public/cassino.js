@@ -65,6 +65,15 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
 
   let aba = 'salao';            // qual jogo o salão está mostrando
   let e = null;                 // seu estado (vindo do servidor)
+  // Previsão do coin/h (simula as próximas horas): guardada uns segundos pra não refazer a cada desenho.
+  const cachePrev = new WeakMap(); // por estado (o seu e o do amigo visitado)
+  function prev(x, t) {
+    const c = cachePrev.get(x);
+    if (c && c.f === x.fichas && Math.abs(t - c.t) < 5000) return c.v;
+    const v = R.previsao(x, t);
+    cachePrev.set(x, { f: x.fichas, t, v });
+    return v;
+  }
   let saldo = null;             // carteira
   let diferenca = 0;            // relógio do servidor - relógio daqui
   let teste = false, erroConta = null, temporada = null;
@@ -174,7 +183,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     if (!e) { status.textContent = 'Rende coins até com o app fechado'; return; }
     R.avancar(e, agora());
     const taxa = R.taxaHora(e, agora()), cheio = taxa > 0 && e.cofre >= taxa * R.cofreHoras(e) - 0.01;
-    status.textContent = !taxa ? 'Compre a primeira máquina' : cheio ? 'Cofre cheio! Venha coletar' : `${fmt(e.cofre)} no cofre · ${fmt(taxa)}/h`;
+    status.textContent = !taxa ? 'Compre a primeira máquina' : cheio ? 'Cofre cheio! Venha coletar' : `${fmt(e.cofre)} no cofre · ${fmt(prev(e, agora()).total)}/h`;
     cartao.dataset.vivo = taxa ? '1' : '';
     cartao.classList.toggle('chamando', cheio);
     cartao.setAttribute('aria-label', 'Seu cassino. ' + status.textContent);
@@ -202,7 +211,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   function desenharTopo() {
     const t = agora(), taxa = R.taxaHora(e, t), horas = R.cofreHoras(e), limite = taxa * horas;
     const pct = limite ? Math.min(100, e.cofre / limite * 100) : 0;
-    $('.cassino-taxa').textContent = fmt(taxa);
+    $('.cassino-taxa').textContent = fmt(prev(e, t).total);
     // Selo da inauguração do lado da taxa (criado aqui pra não mexer no HTML da tela)
     let selo = $('.cassino-inaug');
     if (!selo) { selo = document.createElement('span'); selo.className = 'cassino-inaug'; $('.cassino-taxa').parentElement.append(selo); }
@@ -310,8 +319,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     const barman = Math.round((R.BARMAN - 1) * 100);
     const regras = `<h4 class="ajuda-bar-sub">As regras</h4><ul class="ajuda-bar-regras">
       <li>Cada produto do celeiro vende <b>${dec(R.consumoBar(x))} por hora</b>, o mesmo número pra todos (4 + 1 por canteiro + mais quanto mais máquinas).</li>
-      <li>Pratos da despensa (ovo, leite, pão…) vendem <b>${dec(R.porHoraCozinha(x))} por hora</b> cada, e sempre sobram ${R.COZINHA_RESERVA} de cada.</li>
-      <li><b>Barman:</b> tudo ${barman}% mais caro${x.funcionarios.neves ? ' (você tem)' : ''}. <b>Cozinha caprichada:</b> só os pratos, ${dec(R.COZINHA_CAPRICHADA / R.COZINHA_PRECO)}× mais caros${x.niveis.bar >= 2 ? ' (você tem)' : ''}.</li>
+      <li>Pratos da despensa (ovo, leite, pão…) vendem devagar e sem parar: <b>1/${R.COZINHA_HORAS} do que tem por hora</b>. Com mais na despensa vende mais, e sempre sobram ${R.COZINHA_RESERVA} de cada.</li>
+      <li><b>Barman:</b> a colheita ${barman}% mais cara${x.funcionarios.neves ? ' (você tem)' : ''}. <b>Cozinha caprichada:</b> só os pratos, ${dec(R.COZINHA_CAPRICHADA / R.COZINHA_PRECO)}× mais caros${x.niveis.bar >= 2 ? ' (você tem)' : ''}.</li>
       <li>Produto que acaba sai do bar. <b>Com o cofre cheio o bar fecha</b> e não gasta nada; colete pra ele voltar a vender.</li>
     </ul>`;
     if (!x.niveis.bar) {
@@ -322,9 +331,9 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     const prods = R.produtosNoBar(x), pratos = R.pratosNoBar(x);
     const linha = (icone, nome, porHora, preco) => `<tr><td><img src="cassino/${icone}.png" alt=""> ${nome}</td><td>${dec(porHora)}/h</td><td>× ${dec(preco)}</td><td><b>${fmt(porHora * preco)}/h</b></td></tr>`;
     const linhas = prods.map(c => linha(R.CULTURAS[c].icone, R.CULTURAS[c].produto, R.consumoBar(x), R.precoBar(x, c)))
-      .concat(pratos.map(k => linha(R.ITENS[k].icone, R.COZINHA[k].nome, R.porHoraCozinha(x), R.precoPrato(x, k)))).join('');
+      .concat(pratos.map(k => linha(R.ITENS[k].icone, R.COZINHA[k].nome, R.porHoraPrato(x, k), R.precoPrato(x, k)))).join('');
     // sem a inauguração, pra bater com a etiqueta do bar no salão (o dobro aparece só no total)
-    const total = R.rendaBar(x) + R.rendaCozinha(x);
+    const total = prev(x, t).bar;
     let h = '<p class="ajuda-bar-intro">O bar é uma lojinha: os clientes compram o que está no celeiro e na despensa, toda hora, e o dinheiro cai no cofre. É só isso, ele não mexe nas máquinas.</p>';
     h += linhas
       ? `<table class="ajuda-bar-tabela"><thead><tr><th>Produto</th><th>Vende</th><th>Preço</th><th>Rende</th></tr></thead><tbody>${linhas}</tbody></table>`
@@ -332,7 +341,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       : '<p class="ajuda-bar-agora">Agora o bar não tem nada pra vender: plante e deixe o celeiro encher.</p>';
     h += balancoCeleiro(x, prods);
     h += regras;
-    h += `<p class="ajuda-bar-total">O bar rende <b>${fmt(total)} coins/h</b>.${ins > 1 ? ` Na inauguração tudo vale em dobro: <b>${fmt(total * ins)} coins/h</b>.` : ''}</p>`;
+    h += `<p class="ajuda-bar-total">O bar rende <b>${fmt(total)} coins/h</b> nas próximas ${R.PREVISAO_HORAS} h (a tabela é agora; a média já conta o que vai acabar).${ins > 1 ? ` Na inauguração tudo vale em dobro: <b>${fmt(total * ins)} coins/h</b>.` : ''}</p>`;
     return h;
   }
   // Quanto de cada cultura entra (canteiros, com o adubo) e quanto o bar gasta por hora,
@@ -698,7 +707,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     if (info) por(info, '<span class="cassino-produtos">' + Object.entries(R.CULTURAS).filter(([c]) => x.culturas[c]).map(([c, cu]) =>
       `<img src="cassino/${cu.icone}.png" class="${(x.estoque[c] || 0) >= 0.01 ? '' : 'vazio'}" title="${cu.produto}: ${fmt(x.estoque[c] || 0)} porções" alt="${cu.produto}">`).join('')
       + R.pratosNoBar(x).map(k => `<img src="cassino/${R.ITENS[k].icone}.png" title="${R.COZINHA[k].nome} (cozinha): ${fmt(Math.floor(x.despensa[k]))} na despensa" alt="${R.COZINHA[k].nome}">`).join('')
-      + `</span><span class="cassino-aviso">${fmt(R.rendaBar(x) + R.rendaCozinha(x))}/h</span>` + BOTAO_AJUDA_BAR());
+      + `</span><span class="cassino-aviso" title="Média das próximas ${R.PREVISAO_HORAS} h">${fmt(prev(x, agora()).bar)}/h</span>` + BOTAO_AJUDA_BAR());
     atualizarGente(x);
     desenharGorjetas(x);
   }

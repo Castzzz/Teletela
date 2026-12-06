@@ -195,7 +195,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       R.avancar(j.estado, t);
       const e = j.estado;
       const p = perfilDe(k);
-      const item = { chave: k, nome: j.nome || 'Alguém', taxa: Math.floor(R.taxaHora(e, t)), dia: R.diaTemporada(e, t), maquinas: R.usados(e),
+      const item = { chave: k, nome: j.nome || 'Alguém', taxa: Math.floor(R.previsao(e, t).total), dia: R.diaTemporada(e, t), maquinas: R.usados(e),
         canteiros: e.canteiros.length, equipe: Object.keys(e.funcionarios).length, ganho: Math.floor(e.ganhoTemporada), ajudouHoje: Boolean(eu.estado.ajudasHoje[k]) };
       if (p?.cor) item.cor = p.cor;
       if (p?.avatarV) { item.avatarV = p.avatarV; if (p.avatarCrop) item.avatarCrop = p.avatarCrop; }
