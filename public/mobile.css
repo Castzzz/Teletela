@@ -244,4 +244,64 @@ html.android-pip .android-pip-tile video { width: 100% !important; height: 100% 
   .salao-grupo-topo { flex-wrap: wrap; row-gap: .2rem; }
   .salao-grupo-meta { white-space: normal; }
   #fichas-roleta { flex-wrap: wrap; justify-content: center; row-gap: .5rem; }
+
+  /* 21 e poker no celular: a mesa e as jogadas precisam caber sem rolar. A fileira
+     Reagir/Clipar some (Atividades e Clipar continuam no menu "…" do topo) e os
+     controles da call viram só os ícones, menores. */
+  body:has(#mesa-21:not([hidden]):is([data-jogo="21"], [data-jogo="poker"])) { --mobile-controls-size: calc(60px + var(--mobile-safe-bottom)); }
+  body:has(#mesa-21:not([hidden]):is([data-jogo="21"], [data-jogo="poker"])) #stage-controls-bar { display: none !important; }
+  body:has(#mesa-21:not([hidden]):is([data-jogo="21"], [data-jogo="poker"])) .mobile-call-controls { padding: 8px 28px calc(8px + var(--mobile-safe-bottom)); }
+  body:has(#mesa-21:not([hidden]):is([data-jogo="21"], [data-jogo="poker"])) .mobile-call-action { gap: 0; }
+  body:has(#mesa-21:not([hidden]):is([data-jogo="21"], [data-jogo="poker"])) .mobile-call-action > span:not(.mobile-action-icon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body:has(#mesa-21:not([hidden]):is([data-jogo="21"], [data-jogo="poker"])) .mobile-action-icon { width: 44px; height: 44px; }
+  body:has(#mesa-21:not([hidden]):is([data-jogo="21"], [data-jogo="poker"])) .mobile-action-icon .icon-svg { width: 21px; height: 21px; }
+
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) { padding: .5rem .6rem 0; }
+  /* Cabeçalho em duas linhas baixas: voltar + título + "Voltar à call" em cima,
+     carteira e ícones embaixo (Apostas, Mãos e Ranking sem o texto). */
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) .cabecalho-21 { flex-wrap: nowrap; flex-direction: column; align-items: stretch; gap: .35rem; margin-bottom: .5rem; }
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) .titulo-21 { display: flex; align-items: center; gap: .35rem; min-width: 0; padding-right: 7.5rem; }
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) h2 { font-size: 1.05rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) #voltar-salao { width: 36px; min-height: 36px; padding: 0; justify-content: center; font-size: 0; flex: none; }
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) #voltar-salao .icon-svg { margin: 0; width: 20px; height: 20px; }
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) .navegar-21 { flex-wrap: nowrap; gap: .3rem; }
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) .navegar-21 button { min-height: 36px; }
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) #voltar-21 { position: absolute; top: .5rem; right: .6rem; }
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) #carteira-21 { margin-right: auto; }
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) :is(#apostas-21-botao, #maos-poker-botao, #ranking-21-botao) { width: 40px; padding: 0; justify-content: center; font-size: 0; }
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) :is(#apostas-21-botao, #maos-poker-botao, #ranking-21-botao) .icon-svg { margin: 0; width: 18px; height: 18px; }
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) #apostas-21-botao > span { display: none; }
+
+  /* A mesa encolhe pra caber; as jogadas ficam grudadas embaixo, sempre à vista. */
+  /* A mesa nunca corta as cartas: se não couber, rola e as jogadas continuam grudadas
+     embaixo. Pra caber, sai a faixa impressa e os vãos diminuem. */
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) .feltro-21 { padding: .9rem .5rem 1rem; }
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) :is(#faixa-21, .faixa-poker) { display: none; }
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) #maos-21 { gap: .6rem .35rem; }
+  #mesa-21[data-jogo="poker"] #lugares-poker { gap: .7rem .35rem; }
+  #mesa-21[data-jogo="poker"] .centro-poker { gap: .5rem; }
+  /* Sua mão no poker: cartas ao lado do nome, como no desktop; empilhadas comiam a altura. */
+  #mesa-21[data-jogo="poker"] .lugar-21.lugar-poker.ao-redor.minha-mao { flex-direction: row; }
+  /* Amigos no poker: as cartas entram atrás da placa até a metade, como no desktop. */
+  #mesa-21[data-jogo="poker"] .lugar-poker.ao-redor.amigo-21 .leque-21 { margin-bottom: calc(var(--largura) * -.5); }
+  /* Valor da aposta mais baixo: a sua vez cabe com a mesa inteira à vista. */
+  #mesa-21[data-jogo="poker"] #valor-poker { padding: .4rem .55rem; gap: .4rem .6rem; }
+  #mesa-21[data-jogo="poker"] .valor-poker-rapidos .atalho-mesa { min-height: 34px; padding-inline: .4rem; }
+  #mesa-21[data-jogo="poker"] .painel-poker { gap: .5rem; }
+  #mesa-21[data-jogo="poker"] .valor-poker-rapidos { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; }
+  #mesa-21[data-jogo="poker"] .valor-poker-rapidos .atalho-mesa { gap: .2rem; font-size: .8rem; }
+  /* Na sua vez a mão já aparece na sua placa; o resumo de cima sai. */
+  #mesa-21[data-jogo="poker"] .painel-poker[data-vez] #info-poker { display: none; }
+  /* 21 na sua vez: as abas das mesas numa linha só em cima, o aviso com "Sair da mesa"
+     ao lado e as jogadas embaixo (antes as abas caíam em cima do aviso). */
+  #mesa-21[data-jogo="21"] .painel-21[data-vez] #abas-21 { grid-column: 1 / -1; grid-row: 1; flex-wrap: nowrap; overflow-x: auto; }
+  #mesa-21[data-jogo="21"] .painel-21[data-vez] .estado-21 { grid-row: 2; }
+  #mesa-21[data-jogo="21"] .painel-21[data-vez] #acoes-21 > :not(.jogadas-mesa) { grid-row: 2; white-space: nowrap; }
+  #mesa-21[data-jogo="21"] .painel-21[data-vez] .jogadas-mesa { grid-row: 3; }
+  /* Montar a aposta: fichas um pouco menores pra caberem em duas linhas. */
+  #mesa-21[data-jogo="21"] #montar-21 { gap: .4rem; padding: .5rem .6rem; }
+  #mesa-21[data-jogo="21"] #montar-21 .ficha-botao-21 { width: 2.55rem; height: 2.55rem; font-size: .8rem; }
+  /* Contra a banca são três jogadas (com Dobrar): cabem numa linha só. */
+  #mesa-21[data-jogo="21"] .jogadas-mesa { grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); }
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) .painel-21 { position: sticky; bottom: 0; z-index: 4; margin-top: .5rem; padding: .5rem 0 .6rem; background: var(--bg-primary); }
 }

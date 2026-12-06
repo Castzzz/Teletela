@@ -6,6 +6,16 @@ const MENOR_FICHA = 5;
 
 export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = () => null) {
   const palco = document.querySelector('#mesa-21');
+  // Celular: a mesa pode não caber na tela; quando chega a sua vez, rola até a sua mão
+  // e as jogadas (o cabeçalho sai de vista, as jogadas ficam grudadas embaixo).
+  let vezVista = false;
+  function rolarNaVez(vez) {
+    // Espera as cartas pousarem: a mesa ainda cresce logo depois de desenhada.
+    if (vez && !vezVista && matchMedia('(max-width: 760px)').matches) {
+      setTimeout(() => { if (palco.scrollHeight > palco.clientHeight) palco.scrollTo({ top: palco.scrollHeight, behavior: 'smooth' }); }, 400);
+    }
+    vezVista = vez;
+  }
   const linhaBanca = document.querySelector('#jogo-21 .lucro-banca');
   const titulo = document.querySelector('#titulo-21');
   const aviso = document.querySelector('#aviso-21');
@@ -495,6 +505,7 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     // Sua vez: parar, pedir e dobrar, sempre nessa ordem e com a cor de cada uma.
     const vez = Boolean(eu && jogando && !eu.parou);
     painel.toggleAttribute('data-vez', vez);
+    rolarNaVez(vez);
     if (vez) {
       botao('Parar', 'parar', undefined, true, 'vermelho');
       botao('Pedir carta', 'pedir', undefined, false, 'verde');
