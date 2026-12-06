@@ -1541,7 +1541,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       if (x.niveis.bar) {
         const upg = R.upgradeBarDe(x, c);
         if (upg) {
-          barTag = `<span class="bar-tag art" title="${R.nomeDe(upg)} está substituindo ${cu.nome} no Bar (vende o prato e guarda suas ${cu.nome.toLowerCase()}s pras fábricas)">★ ${R.nomeDe(upg)}</span>`;
+          barTag = `<span class="bar-tag art" title="O Bar está servindo ${R.nomeDe(upg)} no lugar de ${cu.produto}; seu ${cu.nome.toLowerCase()} fica poupado pras fábricas">Poupado · Bar</span>`;
         } else if (q > res + 0.01) {
           barTag = `<span class="bar-tag ok" title="Vendendo no Bar${res > 0 ? ` (guardando ${res} de reserva pras fábricas)` : ''}">No Bar</span>`;
         } else if (res > 0) {
@@ -1910,7 +1910,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
           let tag = '';
           if (x.niveis.bar) {
             const upg = R.upgradeBarDe(x, c);
-            if (upg) tag = `<span class="bar-tag art">★ ${R.nomeDe(upg)}</span>`;
+            if (upg) tag = `<span class="bar-tag art" title="O Bar está servindo ${R.nomeDe(upg)} no lugar de ${cu.produto}; seu ${cu.nome.toLowerCase()} fica poupado pras fábricas">Poupado · Bar</span>`;
             else if ((x.estoque[c] || 0) > resCel + 0.01) tag = '<span class="bar-tag ok">No Bar</span>';
             else if (resCel > 0) tag = `<span class="bar-tag res">${q}/${minBarCel} p/ Bar</span>`;
           }
