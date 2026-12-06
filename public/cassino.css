@@ -47,6 +47,15 @@
   /* contorno de destaque neutro: o dourado fica só no que é ação (preço, ampliar) */
   --loja-borda-forte: color-mix(in srgb, var(--text-muted) 42%, var(--loja-borda));
   --loja-destaque-texto: var(--px-ouro);
+  /* Identidade visual rústica da Fazenda (madeira quente, pergaminho, verde-campo e ouro) */
+  --faz-madeira: #6b4423;
+  --faz-madeira-escura: #3c2412;
+  --faz-madeira-borda: #8a5d34;
+  --faz-papel: color-mix(in srgb, #6b4423 15%, var(--bg-secondary));
+  --faz-cabeca: color-mix(in srgb, #6b4423 30%, var(--bg-tertiary));
+  --faz-card: color-mix(in srgb, #7c522c 10%, var(--bg-tertiary));
+  --faz-verde: #45a049;
+  --faz-ouro: #f5c542;
   container: cassino / inline-size;
 }
 :root[data-theme="preto"] #jogo-cassino {
@@ -55,6 +64,12 @@
   --loja-cartao: #161311;
   --loja-borda: #342519;
   --loja-borda-forte: #4d4038;
+  --faz-madeira: #52331a;
+  --faz-madeira-escura: #24150a;
+  --faz-madeira-borda: #694425;
+  --faz-papel: #130f0c;
+  --faz-cabeca: #1f1610;
+  --faz-card: #1a1410;
 }
 :root[data-theme="claro"] #jogo-cassino {
   --loja-superficie: #f8f4ec;
@@ -63,6 +78,12 @@
   --loja-borda: #d6c5a9;
   --loja-borda-forte: #b5a283;
   --loja-destaque-texto: #7d5200;
+  --faz-madeira: #8c5a30;
+  --faz-madeira-escura: #5a371a;
+  --faz-madeira-borda: #b88b5a;
+  --faz-papel: #fbf5e8;
+  --faz-cabeca: #efe2c8;
+  --faz-card: #fffdf7;
 }
 /* Ocupa a altura que sobra na mesa, sem a página rolar: o salão encolhe pra caber e
    a loja rola por dentro. No celular (uma coluna) volta a rolar a página. */
@@ -284,7 +305,9 @@
     #97c25d url(cassino-local/fazenda/grama.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 48px);
   image-rendering: pixelated;
 }
-.cassino-cena[data-cena="roca"] > * { position: relative; z-index: 1; }
+.cassino-cena[data-cena="roca"] > .cassino-fazenda { z-index: 1; }
+.cassino-cena[data-cena="roca"] > .cassino-dica-edicao,
+.cassino-cena[data-cena="roca"] > .cassino-selecao-canteiros { z-index: 20; }
 .cassino-cena[data-cena="roca"][hidden] { display: none; }
 .cassino-fazenda {
   --k: 2; --c: calc(var(--k) * 8px);
@@ -339,7 +362,8 @@
 .faz-obj.faz-cercado-obj > img.faz-sprite { left: 0; top: 0; bottom: auto; transform: none; }
 .faz-obj.faz-decor { cursor: default; }
 .faz-obj.faz-decor:hover:not(.arrastando) { filter: none; }
-.faz-obj .faz-cerca-frente-edit { display: none; }
+.faz-obj .faz-cerca-frente-edit,
+.faz-obj .faz-cerca-placa-edit { display: none; }
 .faz-obj:hover:not(.arrastando) { filter: brightness(1.06); }
 .faz-obj:focus-visible { outline: 2px solid var(--px-ouro); outline-offset: 2px; border-radius: 3px; }
 .faz-cerca-frente {
@@ -347,6 +371,12 @@
   width: calc(var(--pw) * var(--k) * 1px); height: calc(var(--ph) * var(--k) * 1px);
   image-rendering: pixelated; pointer-events: none;
   filter: drop-shadow(0 calc(var(--k) * 1px) 0 rgb(0 0 0 / 20%));
+}
+.faz-cerca-placa {
+  position: absolute; left: calc(var(--fx) * var(--k) * 1px); top: calc(var(--fy) * var(--k) * 1px);
+  width: calc(var(--fw) * var(--k) * 1px); height: calc(var(--fh) * var(--k) * 1px);
+  image-rendering: pixelated; pointer-events: none;
+  filter: drop-shadow(0 calc(var(--k) * 1.5px) 0 rgb(0 0 0 / 28%));
 }
 .faz-fixo {
   display: none; position: absolute; left: calc(var(--x) * var(--c)); top: calc(var(--y) * var(--c));
@@ -362,11 +392,13 @@
 }
 .cassino-fazenda.editando .faz-bicho,
 .cassino-fazenda.editando .faz-cerca-frente,
+.cassino-fazenda.editando .faz-cerca-placa,
 .cassino-fazenda.editando .cassino-fazenda-cercados { display: none; }
 .cassino-fazenda.editando .faz-canteiro { pointer-events: none; opacity: .75; }
 .cassino-fazenda.editando .faz-fixo { display: block; }
 .cassino-fazenda.editando .faz-obj { cursor: grab; }
-.cassino-fazenda.editando .faz-obj .faz-cerca-frente-edit { display: block; }
+.cassino-fazenda.editando .faz-obj .faz-cerca-frente-edit,
+.cassino-fazenda.editando .faz-obj .faz-cerca-placa-edit { display: block; }
 .cassino-fazenda.editando .faz-obj::after {
   content: ''; position: absolute; inset: 0;
   box-sizing: border-box; border: 2px dashed rgb(255 255 255 / 65%); border-radius: 3px; background: rgb(255 255 255 / 10%);
@@ -415,7 +447,8 @@
   display: grid; place-items: center; background: #ffe066; color: #241700;
   font: 900 calc(var(--k) * 5px)/1 inherit; pointer-events: none;
 }
-.faz-obj.obj-campo:hover:not(.arrastando) { filter: brightness(1.04); }
+.faz-obj.obj-campo { cursor: default; }
+.faz-obj.obj-campo:hover:not(.arrastando) { filter: none; }
 .cassino-selecao-canteiros {
   display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .45rem;
   padding: .4rem .6rem; margin-bottom: .35rem; border-radius: 6px;
@@ -585,6 +618,26 @@
   background: var(--bg-tertiary); border: 1px solid var(--border-subtle);
 }
 .loja-barra-mini i { display: block; height: 100%; background: var(--px-ouro); }
+.loja-marco { display: flex; flex-direction: column; gap: .4rem; width: 100%; }
+.loja-marco.completo { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.loja-marco-topo { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.loja-marco-tag {
+  display: inline-flex; align-items: center; gap: .3rem; padding: .16rem .55rem;
+  border-radius: 999px; background: color-mix(in srgb, var(--px-ouro) 18%, var(--bg-tertiary));
+  border: 1px solid color-mix(in srgb, var(--px-ouro) 45%, transparent);
+  color: var(--text-header); font-size: .76rem; font-weight: 750;
+}
+.loja-marco-prox { font-size: .8rem; color: var(--text-muted); }
+.loja-marco-reqs { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.loja-marco-req {
+  padding: .15rem .5rem; border-radius: 999px; font-size: .75rem; font-weight: 650;
+  background: var(--bg-tertiary); border: 1px solid var(--border-subtle); color: var(--text-muted);
+}
+.loja-marco-req.ok {
+  background: color-mix(in srgb, #3ba55c 18%, var(--bg-tertiary));
+  border-color: color-mix(in srgb, #3ba55c 45%, transparent);
+  color: var(--text-header);
+}
 
 /* Grade de cartões da vitrine */
 .cassino-loja-lista {
@@ -607,6 +660,8 @@
 }
 .loja-cartao:hover { border-color: var(--loja-borda-forte); box-shadow: 0 8px 20px -4px rgb(0 0 0 / 28%); }
 .loja-cartao.concluido { opacity: .88; }
+.loja-cartao.bloqueado { opacity: .72; }
+.loja-cartao.bloqueado .loja-vitrine { filter: grayscale(.65) brightness(.85); }
 
 /* Palco pixel art no topo de cada cartão */
 .loja-vitrine {
@@ -650,6 +705,10 @@
   border: 1px solid rgb(255 255 255 / 18%); border-radius: 999px;
   background: rgb(15 10 8 / 74%); color: #f6efe2;
   font-size: .72rem; font-weight: 750; line-height: 1.25; font-variant-numeric: tabular-nums;
+}
+.loja-selo.bloqueado {
+  background: rgb(42 28 10 / 88%); border-color: color-mix(in srgb, var(--px-ouro) 65%, transparent);
+  color: var(--px-ouro);
 }
 
 /* Conteúdo e rodapé do cartão */
@@ -892,18 +951,18 @@
 @keyframes faz-pula { to { transform: translate(-50%, calc(-100% - 4px)); } }
 @keyframes faz-pula-grupo { to { transform: translateY(-4px); } }
 
-/* Painel flutuante ao clicar numa construção da fazenda (inclui a barraquinha com abas) */
+/* Painel flutuante ao clicar numa construção da fazenda (identidade rústica de madeira e pergaminho) */
 .cassino-painel-faz {
   position: fixed; z-index: 1000; display: grid; gap: .55rem; width: min(21rem, calc(100vw - 16px));
   max-height: calc(100vh - 16px); overflow-y: auto;
-  padding: .75rem .85rem; border: 1px solid var(--border-subtle); border-radius: 13px;
-  background: var(--bg-floating, var(--bg-secondary)); color: var(--text-normal);
-  box-shadow: 0 16px 36px rgb(0 0 0 / 50%);
+  padding: .75rem .85rem; border: 2px solid var(--faz-madeira-borda); border-radius: 15px;
+  background: var(--faz-papel); color: var(--text-normal);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 52%), inset 0 1px 0 rgb(255 245 210 / 16%);
 }
 .cassino-painel-faz.painel-barraquinha { width: min(24.5rem, calc(100vw - 16px)); }
 .painel-faz-abas {
-  display: flex; gap: .25rem; padding: .22rem; border-radius: 10px;
-  background: var(--bg-tertiary); border: 1px solid var(--border-subtle);
+  display: flex; gap: .25rem; padding: .24rem; border-radius: 11px;
+  background: var(--faz-cabeca); border: 1px solid var(--faz-madeira-borda);
 }
 .painel-faz-abas button {
   flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: .3rem;
@@ -928,12 +987,17 @@
 .painel-aba-corpo .mini { width: 24px; height: 24px; }
 .cassino-painel-faz[hidden] { display: none; }
 .cassino-painel-faz-topo {
-  display: flex; align-items: center; gap: .5rem; padding-bottom: .45rem;
-  border-bottom: 1px solid var(--border-subtle);
+  display: flex; align-items: center; gap: .55rem;
+  margin: -.75rem -.85rem 0; padding: .6rem .85rem .55rem;
+  background: linear-gradient(180deg, var(--faz-cabeca) 0%, color-mix(in srgb, var(--faz-cabeca) 55%, var(--faz-papel)) 100%);
+  border-bottom: 1.5px solid var(--faz-madeira-borda);
+  border-radius: 13px 13px 0 0;
 }
 .cassino-painel-faz-topo .icone {
-  width: 34px; height: 34px; flex: none; border-radius: 8px;
-  background: var(--bg-tertiary) center / contain no-repeat; image-rendering: pixelated;
+  width: 36px; height: 36px; flex: none; border-radius: 9px;
+  border: 1.5px solid var(--faz-madeira-borda);
+  background: linear-gradient(180deg, #74a85a 0%, #52823f 100%) center / contain no-repeat;
+  image-rendering: pixelated; box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%);
 }
 .cassino-painel-faz-topo > div { flex: 1; min-width: 0; }
 .cassino-painel-faz-topo h4 { margin: 0; color: var(--text-header); font-size: .96rem; line-height: 1.2; }
@@ -2043,43 +2107,48 @@
 .cassino-fazenda[data-estacao="outono"] .faz-obj.obj-campo .faz-tile.chao {
   filter: hue-rotate(-52deg) saturate(1.16) brightness(.94);
 }
-.cassino-fazenda[data-estacao="outono"]::after {
-  content: ''; position: absolute; inset: -40px 0 0 0; z-index: 600; pointer-events: none; opacity: .75;
-  background-image:
-    radial-gradient(3px 2px at 12% 18%, #e67e22 90%, transparent),
-    radial-gradient(3px 2px at 34% 42%, #d35400 90%, transparent),
-    radial-gradient(2.5px 2px at 58% 12%, #f39c12 90%, transparent),
-    radial-gradient(3px 2px at 78% 36%, #c0392b 90%, transparent),
-    radial-gradient(2.5px 2px at 90% 62%, #e67e22 90%, transparent),
-    radial-gradient(3px 2px at 22% 76%, #f1c40f 90%, transparent),
-    radial-gradient(2.5px 2px at 66% 82%, #d35400 90%, transparent);
-  background-size: 220px 180px;
-  animation: faz-estacao-cair 11s linear infinite;
-}
 .cassino-cena[data-cena="roca"][data-estacao="inverno"]::before,
 .cassino-fazenda[data-estacao="inverno"] .cassino-fazenda-fundo,
 .cassino-fazenda[data-estacao="inverno"] .faz-obj.obj-campo .faz-tile.chao {
   filter: saturate(.16) brightness(1.42) contrast(.92) hue-rotate(115deg);
 }
-.cassino-fazenda[data-estacao="inverno"]::after {
-  content: ''; position: absolute; inset: -40px 0 0 0; z-index: 600; pointer-events: none; opacity: .88;
-  background-image:
-    radial-gradient(2.5px 2.5px at 14% 20%, #fff 95%, transparent),
-    radial-gradient(2px 2px at 38% 52%, #eef8ff 95%, transparent),
-    radial-gradient(3px 3px at 62% 16%, #fff 95%, transparent),
-    radial-gradient(2px 2px at 84% 40%, #dff0ff 95%, transparent),
-    radial-gradient(2.5px 2.5px at 26% 78%, #fff 95%, transparent),
-    radial-gradient(2px 2px at 72% 84%, #fff 95%, transparent);
-  background-size: 180px 160px;
-  animation: faz-estacao-cair 8s linear infinite;
+/* Partículas individuais de clima (folhas de outono balançando + flocos de neve) */
+.cassino-fazenda-clima {
+  position: absolute; inset: 0; z-index: 600; pointer-events: none; overflow: hidden;
 }
-@keyframes faz-estacao-cair {
-  from { background-position: 0 0; }
-  to { background-position: 60px 160px; }
+.cassino-fazenda-clima .clima-p {
+  position: absolute; left: var(--x); top: -12px; pointer-events: none;
+  will-change: transform, opacity;
+}
+.cassino-fazenda-clima .clima-p.outono {
+  width: var(--tam); height: calc(var(--tam) * 1.35);
+  background: var(--cor, #e67e22);
+  border-radius: 80% 0 80% 0;
+  box-shadow: inset -1px -1px 0 rgb(0 0 0 / 22%);
+  animation: faz-folha-cair var(--dur) ease-in-out var(--del) infinite;
+}
+.cassino-fazenda-clima .clima-p.inverno {
+  width: var(--tam); height: var(--tam);
+  border-radius: 50%; background: rgb(255 255 255 / 90%);
+  box-shadow: 0 0 3px rgb(200 230 255 / 70%);
+  animation: faz-neve-cair var(--dur) linear var(--del) infinite;
+}
+@keyframes faz-folha-cair {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  10%  { opacity: .92; }
+  35%  { transform: translate3d(var(--sway), 34vh, 0) rotate(130deg); }
+  70%  { transform: translate3d(calc(var(--sway) * -0.7), 68vh, 0) rotate(260deg); opacity: .88; }
+  100% { transform: translate3d(calc(var(--sway) * 0.5), 102vh, 0) rotate(390deg); opacity: 0; }
+}
+@keyframes faz-neve-cair {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  12%  { opacity: .88; }
+  50%  { transform: translate3d(var(--sway), 50vh, 0); }
+  88%  { opacity: .82; }
+  100% { transform: translate3d(calc(var(--sway) * 0.6), 102vh, 0); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cassino-fazenda[data-estacao="outono"]::after,
-  .cassino-fazenda[data-estacao="inverno"]::after { animation: none; }
+  .cassino-fazenda-clima { display: none; }
 }
 .vitrine-estacao {
   display: block; width: 64px; height: 48px; border-radius: 10px;
@@ -2089,3 +2158,545 @@
 .vitrine-estacao.estacao-verao { background: linear-gradient(135deg, #f6c945 0%, #a9cf4e 55%, #5db85b 100%); }
 .vitrine-estacao.estacao-outono { background: linear-gradient(135deg, #d97a2b 0%, #c89643 55%, #9e3d24 100%); }
 .vitrine-estacao.estacao-inverno { background: linear-gradient(135deg, #e8f4fc 0%, #b5d3e7 55%, #7ea3bd 100%); }
+
+/* Faixa do Bônus Diário no Jornal */
+.jornal-bonus-dia {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .55rem;
+  padding: .45rem .65rem; margin-bottom: .55rem; border-radius: 6px;
+  border: 1px dashed color-mix(in srgb, var(--px-ouro, #e6b422) 65%, var(--linha));
+  background: color-mix(in srgb, var(--px-ouro, #e6b422) 10%, var(--papel-esc));
+}
+.jornal-bonus-dia strong { font-size: .84rem; color: var(--tinta); }
+.jornal-bonus-dia small { font-size: .75rem; color: var(--tinta-suave); }
+
+/* Controle compacto da música suave da fazenda */
+.cassino-musica-ctrl {
+  display: inline-flex; align-items: center; gap: .3rem;
+  padding: 0 .45rem 0 .15rem; border-radius: 8px;
+  border: 1px solid var(--border-subtle); background: var(--bg-tertiary);
+}
+.cassino-musica-ctrl .cassino-botao { border: 0; background: transparent; min-height: 26px; padding: .15rem .3rem; }
+.cassino-musica-ctrl .cassino-botao[aria-pressed="false"] { opacity: .45; }
+.cassino-musica-vol {
+  width: 56px; height: 4px; accent-color: var(--px-ouro, #e9c15a); cursor: pointer;
+}
+@media (max-width: 960px) { .cassino-musica-vol { width: 42px; } }
+
+/* ==== Popups de Marcos da Fazenda (estilo Hay Day) ==== */
+.cassino-marco-prog {
+  position: fixed; top: 4.5rem; left: 50%; z-index: 65; pointer-events: none;
+  display: flex; align-items: center; gap: .7rem;
+  min-width: 250px; max-width: min(360px, 90vw); padding: .5rem .85rem .55rem .55rem;
+  border-radius: 14px; border: 2px solid color-mix(in srgb, var(--px-ouro, #e9c15a) 72%, #7a5210);
+  background: color-mix(in srgb, var(--bg-secondary, #1c1b22) 94%, #2d200a);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 45%), inset 0 1px 0 rgb(255 245 200 / 18%);
+  transform: translate(-50%, -18px) scale(.92); opacity: 0;
+  transition: transform .36s cubic-bezier(.34, 1.56, .64, 1), opacity .24s ease;
+}
+.cassino-marco-prog[hidden] { display: none; }
+.cassino-marco-prog.visivel { transform: translate(-50%, 0) scale(1); opacity: 1; }
+.cassino-marco-prog.concluido {
+  border-color: #52c41a;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 45%), 0 0 18px rgb(82 196 26 / 28%);
+}
+.marco-prog-brasao {
+  position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 30%, #ffe58f, #d48806 78%);
+  border: 2px solid #fff3c4; box-shadow: 0 3px 8px rgb(0 0 0 / 35%);
+  color: #3d2400; font-weight: 850;
+}
+.marco-prog-brasao span { position: absolute; top: -6px; font-size: .7rem; color: #ffe58f; text-shadow: 0 1px 2px #523000; }
+.marco-prog-brasao b { font-size: 1.05rem; line-height: 1; }
+.marco-prog-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .22rem; }
+.marco-prog-topo { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .74rem; }
+.marco-prog-meta { color: var(--loja-destaque-texto); font-weight: 750; letter-spacing: .01em; }
+.marco-prog-num { color: var(--text-header); font-variant-numeric: tabular-nums; }
+.marco-prog-delta { color: #73d13d; font-weight: 800; }
+.marco-prog-txt { font-size: .82rem; font-weight: 700; color: var(--text-header); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.marco-prog-trilha {
+  height: 7px; border-radius: 999px; overflow: hidden;
+  background: rgb(0 0 0 / 32%); border: 1px solid rgb(255 255 255 / 12%);
+}
+.marco-prog-barra {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #e9c15a, #ffd666);
+  transition: width .55s cubic-bezier(.22, 1, .36, 1);
+}
+.marco-prog-barra.ok { background: linear-gradient(90deg, #3ba55c, #73d13d); }
+
+/* Modal celebratório de Subir de Marco */
+.cassino-marco-modal {
+  position: fixed; inset: 0; z-index: 80;
+  display: grid; place-items: center; padding: 1rem;
+  background: rgb(10 8 6 / 70%); backdrop-filter: blur(4px);
+  opacity: 0; transition: opacity .25s ease;
+}
+.cassino-marco-modal[hidden] { display: none; }
+.cassino-marco-modal.aberto { opacity: 1; }
+.cassino-marco-confete { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.marco-conf {
+  position: absolute; top: -24px; width: 9px; height: 14px; border-radius: 2px;
+  background: var(--cor); opacity: 0; font-style: normal;
+  animation: marcoConfeteCair 2.6s linear forwards;
+}
+.marco-conf.estrela {
+  width: auto; height: auto; background: transparent; color: var(--cor);
+  font-size: 16px; text-shadow: 0 2px 6px rgb(0 0 0 / 45%);
+}
+@keyframes marcoConfeteCair {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  12%  { opacity: 1; }
+  85%  { opacity: 1; }
+  100% { transform: translate3d(28px, 105vh, 0) rotate(540deg); opacity: 0; }
+}
+.cassino-marco-caixa {
+  position: relative; z-index: 1; width: min(500px, 94vw);
+  padding: 2.7rem 1.4rem 1.35rem; border-radius: 20px; text-align: center;
+  border: 2.5px solid var(--faz-madeira-borda);
+  background: var(--faz-papel);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 60%), inset 0 0 0 1px color-mix(in srgb, var(--faz-ouro) 35%, transparent), inset 0 1px 0 rgb(255 245 200 / 22%);
+  transform: scale(.86) translateY(16px); opacity: 0;
+  transition: transform .42s cubic-bezier(.34, 1.56, .64, 1), opacity .28s ease;
+}
+.cassino-marco-modal.aberto .cassino-marco-caixa { transform: scale(1) translateY(0); opacity: 1; }
+.cassino-marco-raios {
+  position: absolute; top: -72px; left: 50%; width: 220px; height: 220px; margin-left: -110px;
+  border-radius: 50%; pointer-events: none; z-index: -1;
+  background: repeating-conic-gradient(from 0deg, rgb(245 197 66 / 26%) 0deg 15deg, transparent 15deg 30deg);
+  mask-image: radial-gradient(circle, #000 18%, transparent 70%);
+  -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 70%);
+  animation: marcoRaios 18s linear infinite;
+}
+@keyframes marcoRaios { to { transform: rotate(360deg); } }
+.cassino-marco-brasao {
+  position: absolute; top: -40px; left: 50%; transform: translateX(-50%);
+  width: 78px; height: 78px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 28%, #fff1b8, #f5c542 52%, #b87300 100%);
+  border: 3px solid #fff8dc;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 45%), 0 0 22px rgb(245 197 66 / 45%);
+  color: #3d2400;
+}
+.cassino-marco-modal.aberto .cassino-marco-brasao { animation: marcoBrasaoPop .55s cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes marcoBrasaoPop {
+  0%   { transform: translateX(-50%) scale(.35) rotate(-18deg); }
+  70%  { transform: translateX(-50%) scale(1.12) rotate(4deg); }
+  100% { transform: translateX(-50%) scale(1) rotate(0deg); }
+}
+.cassino-marco-estrela {
+  position: absolute; top: -11px; font-size: 1.15rem; color: #ffe58f;
+  text-shadow: 0 2px 4px #6b3f00;
+}
+.cassino-marco-num { font: 900 2rem/1 var(--fonte-titulo, inherit); }
+.cassino-marco-etiqueta {
+  margin: 0; font-size: .74rem; font-weight: 850; letter-spacing: .12em;
+  color: var(--loja-destaque-texto);
+}
+.cassino-marco-titulo {
+  margin: .18rem 0 .35rem; color: var(--text-header);
+  font: 850 1.55rem/1.15 var(--fonte-titulo, inherit);
+}
+.cassino-marco-sub { margin: 0 0 .85rem; color: var(--text-muted); font-size: .86rem; }
+.cassino-marco-desbloqueios {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: .6rem;
+  margin: 0 0 .95rem; padding: 0; list-style: none;
+}
+.marco-card {
+  display: flex; flex-direction: column; align-items: center; gap: .25rem;
+  padding: .45rem .35rem .55rem; border-radius: 12px;
+  border: 1px solid var(--loja-borda, var(--border-subtle));
+  background: var(--loja-cartao, var(--bg-tertiary));
+  opacity: 0; transform: translateY(10px) scale(.88);
+}
+.cassino-marco-modal.aberto .marco-card {
+  animation: marcoItemPop .38s cubic-bezier(.34, 1.56, .64, 1) var(--stagger, 0ms) forwards;
+}
+@keyframes marcoItemPop {
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.marco-card-vitrine {
+  width: 100%; height: 64px; border-radius: 8px;
+  display: grid; place-items: center; overflow: hidden; image-rendering: pixelated;
+  background: linear-gradient(180deg, #74a85a 0%, #5c8f47 70%, #477136 100%);
+}
+.marco-card-vitrine img, .marco-card-vitrine .loja-sprite {
+  max-width: 54px; max-height: 54px; object-fit: contain; image-rendering: pixelated;
+}
+.marco-card-vitrine .loja-sprite-folha {
+  width: 54px !important; height: 54px !important; image-rendering: pixelated;
+}
+.marco-card-tipo { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); font-weight: 700; }
+.marco-card strong { font-size: .78rem; color: var(--text-header); line-height: 1.2; }
+.cassino-marco-prox { margin: 0 0 .9rem; font-size: .82rem; color: var(--text-muted); }
+.cassino-marco-prox b { color: var(--text-header); }
+.cassino-marco-ok {
+  min-width: 168px; padding: .62rem 1.4rem; border-radius: 12px; cursor: pointer;
+  border: 2px solid #fff0b3;
+  background: linear-gradient(180deg, #f5c542 0%, #d48806 100%);
+  color: #2b1800; font: 850 .95rem/1 var(--fonte-titulo, inherit);
+  box-shadow: 0 4px 0 #8c5500, 0 8px 18px rgb(0 0 0 / 35%);
+  transition: transform .1s ease, box-shadow .1s ease;
+}
+.cassino-marco-ok:hover { filter: brightness(1.06); }
+.cassino-marco-ok:active { transform: translateY(2px); box-shadow: 0 2px 0 #8c5500, 0 4px 10px rgb(0 0 0 / 35%); }
+
+/* ==== Pomar aprimorado (cena viva + painel estilo Hay Day) ==== */
+.pomar-arv {
+  position: absolute; left: calc(var(--fx) * var(--k) * 1px); top: calc(var(--fy) * var(--k) * 1px);
+  width: calc(var(--fw) * var(--k) * 1px); height: calc(var(--fh) * var(--k) * 1px);
+  pointer-events: none; transform-origin: 50% 92%;
+  animation: pomarVento 4.2s ease-in-out var(--d, 0s) infinite alternate;
+}
+.pomar-arv > img {
+  position: relative; z-index: 1; width: 100%; height: 100%; display: block; image-rendering: pixelated;
+  filter: drop-shadow(0 calc(var(--k) * 1.5px) 0 rgb(0 0 0 / 22%));
+  transition: transform .3s ease, filter .3s ease;
+}
+.pomar-sombra {
+  position: absolute; left: 18%; bottom: 4%; width: 64%; height: 18%; border-radius: 50%;
+  background: radial-gradient(ellipse, rgb(52 34 14 / 45%), transparent 72%);
+  z-index: 0;
+}
+.pomar-arv.crescendo > img { transform: scale(.86); transform-origin: 50% 92%; }
+.pomar-arv.murcha { animation: none; }
+.pomar-arv.murcha > img { filter: sepia(.85) saturate(.45) brightness(.85) drop-shadow(0 calc(var(--k) * 1px) 0 rgb(0 0 0 / 22%)); }
+.pomar-arv.revivida > img { filter: drop-shadow(0 0 calc(var(--k) * 2.5px) rgb(255 214 102 / 78%)) drop-shadow(0 calc(var(--k) * 1.5px) 0 rgb(0 0 0 / 22%)); }
+.pomar-frutos {
+  position: absolute; inset: 14% 16% 36% 16%; z-index: 2; display: none;
+}
+.pomar-arv.pronta .pomar-frutos { display: block; }
+.pomar-frutos i {
+  position: absolute; width: calc(var(--k) * 3.2px); height: calc(var(--k) * 3.2px);
+  border-radius: 50%; border: 1px solid rgb(0 0 0 / 35%);
+  box-shadow: 0 0 calc(var(--k) * 2px) rgb(255 240 160 / 80%);
+  animation: pomarBrilho 1.6s ease-in-out infinite alternate;
+}
+.pomar-frutos i:nth-child(1) { left: 16%; top: 18%; }
+.pomar-frutos i:nth-child(2) { right: 14%; top: 34%; animation-delay: .45s; }
+.pomar-frutos i:nth-child(3) { left: 42%; bottom: 10%; animation-delay: .9s; }
+.pomar-arv.arv-laranjeira .pomar-frutos i { background: #ff9800; }
+.pomar-arv.arv-cafeeiro .pomar-frutos i { background: #d93829; }
+.pomar-arv.arv-parreira .pomar-frutos i { background: #9c4dcc; }
+.pomar-ajuda {
+  position: absolute; top: 2%; left: 50%; transform: translateX(-50%); z-index: 3;
+  display: none; min-width: calc(var(--k) * 6.5px); height: calc(var(--k) * 6.5px);
+  border-radius: 999px; background: #ffd666; border: 1.5px solid #6b4300;
+  color: #3d2400; font: 900 calc(var(--k) * 4.8px)/1 system-ui, sans-serif;
+  place-items: center; box-shadow: 0 2px 5px rgb(0 0 0 / 40%);
+  animation: faz-bicho-pulo .75s ease-in-out infinite alternate;
+}
+.pomar-arv.ajuda .pomar-ajuda { display: grid; }
+.pomar-arv.pomar-shake { animation: pomarShake .42s ease-in-out !important; }
+@keyframes pomarVento {
+  from { transform: rotate(-1.6deg); }
+  to   { transform: rotate(1.6deg); }
+}
+@keyframes pomarBrilho {
+  from { transform: scale(.9); opacity: .88; }
+  to   { transform: scale(1.18); opacity: 1; }
+}
+@keyframes pomarShake {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-7deg) scale(1.05); }
+  50% { transform: rotate(6deg) scale(.97); }
+  75% { transform: rotate(-4deg) scale(1.02); }
+}
+
+/* Painel do Pomar (grade 2x3 + plantio direto) */
+.hd-pomar-topo-acao { display: flex; justify-content: flex-end; }
+.hd-pomar-grade {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem;
+  margin: 0; padding: 0; list-style: none;
+}
+.hd-pomar-card {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: .25rem;
+  padding: .45rem .35rem; border-radius: 11px; text-align: center;
+  border: 1px solid var(--border-subtle); background: var(--bg-tertiary);
+}
+.hd-pomar-rm {
+  position: absolute; top: 4px; right: 4px; z-index: 2;
+  min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px;
+  border: 1px solid transparent; background: transparent; color: var(--text-muted);
+  font: 750 .78rem/1 inherit; cursor: pointer; opacity: .65;
+  transition: opacity .15s, background .15s, color .15s;
+}
+.hd-pomar-rm:hover { opacity: 1; background: rgb(220 53 69 / 18%); color: #ff6b78; }
+.hd-pomar-rm.confirmando {
+  opacity: 1; padding: 0 6px; font-size: .68rem;
+  background: #c9343e; color: #fff; border-color: #ff8a93;
+}
+.hd-pomar-card.pronto {
+  border-color: #3ba55c;
+  background: color-mix(in srgb, #3ba55c 12%, var(--bg-tertiary));
+}
+.hd-pomar-card.revivida {
+  border-color: var(--px-ouro, #e9c15a);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--px-ouro, #e9c15a) 35%, transparent);
+}
+.hd-pomar-card.murcha { border-style: dashed; opacity: .9; }
+.hd-pomar-card.vazio {
+  justify-content: center; min-height: 112px; border-style: dashed; opacity: .55;
+  color: var(--text-muted);
+}
+.hd-pomar-vazio-ic { font-size: 1.35rem; line-height: 1; font-weight: 700; }
+.hd-pomar-av {
+  position: relative; width: 42px; height: 42px; border-radius: 10px;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--bg-secondary) 75%, transparent);
+}
+.hd-pomar-av img { max-width: 34px; max-height: 36px; object-fit: contain; image-rendering: pixelated; }
+.hd-pomar-card.murcha .hd-pomar-av img { filter: sepia(.85) saturate(.45) brightness(.85); }
+.hd-pomar-badge-ajuda {
+  position: absolute; top: -4px; right: -4px; width: 17px; height: 17px; border-radius: 999px;
+  display: grid; place-items: center; background: #ffd666; border: 1.5px solid #6b4300;
+  color: #3d2400; font: 900 .7rem/1 inherit;
+}
+.hd-pomar-vidas { font-size: .7rem; color: var(--loja-destaque-texto); letter-spacing: .04em; line-height: 1.1; }
+.hd-pomar-card.murcha .hd-pomar-vidas { color: var(--text-muted); }
+.hd-pomar-acoes { display: flex; gap: .25rem; flex-wrap: wrap; justify-content: center; }
+.hd-pomar-plantar {
+  display: flex; flex-direction: column; gap: .38rem;
+  padding-top: .5rem; border-top: 1px solid var(--border-subtle);
+}
+.hd-pomar-plantar-tit { font-size: .76rem; font-weight: 750; color: var(--text-muted); }
+.hd-pomar-plantar-lista { display: flex; flex-direction: column; gap: .32rem; }
+.hd-pomar-opt {
+  display: flex; align-items: center; gap: .5rem; padding: .3rem .45rem;
+  border-radius: 10px; border: 1px solid var(--border-subtle); background: var(--bg-tertiary);
+}
+.hd-pomar-opt.bloq { opacity: .62; }
+.hd-pomar-opt img { width: 28px; height: 32px; object-fit: contain; image-rendering: pixelated; flex: none; }
+.hd-pomar-opt > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hd-pomar-opt b { font-size: .8rem; color: var(--text-header); }
+.hd-pomar-opt small { font-size: .72rem; color: var(--text-muted); }
+
+/* Receitas de Marcos futuros no painel da fábrica */
+.receita.bloqueada { opacity: .62; border-style: dashed; }
+.receita.bloqueada .mini { filter: grayscale(.7); }
+.receita-marco-tag {
+  display: inline-block; padding: .08rem .4rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--px-ouro, #e9c15a) 18%, var(--bg-secondary));
+  border: 1px solid color-mix(in srgb, var(--px-ouro, #e9c15a) 55%, transparent);
+  color: var(--loja-destaque-texto); font-size: .68rem; font-weight: 750;
+}
+
+/* Banquete Gourmet da Vila (Marco 5) */
+.cassino-banquete { display: flex; flex-direction: column; gap: .55rem; }
+.banquete-cabeca {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .45rem .6rem; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--px-ouro, #e9c15a) 45%, var(--border-subtle));
+  background: color-mix(in srgb, var(--px-ouro, #e9c15a) 12%, var(--bg-tertiary));
+}
+.banquete-cabeca > div { display: flex; flex-direction: column; gap: .12rem; }
+.banquete-titulo { font-size: .92rem; color: var(--loja-destaque-texto); }
+.banquete-cabeca small { font-size: .74rem; color: var(--text-muted); }
+.banquete-lista { display: flex; flex-direction: column; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+.banquete-item {
+  display: flex; align-items: center; gap: .5rem; padding: .38rem .5rem;
+  border-radius: 10px; border: 1px solid var(--border-subtle); background: var(--bg-tertiary);
+}
+.banquete-item.pronto { border-color: #3ba55c; background: color-mix(in srgb, #3ba55c 12%, var(--bg-tertiary)); }
+.banquete-item.ok { opacity: .78; border-color: color-mix(in srgb, #3ba55c 45%, var(--border-subtle)); }
+.banquete-item-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.banquete-item-info b { font-size: .82rem; color: var(--text-header); }
+.banquete-item-info small { font-size: .72rem; color: var(--text-muted); }
+.banquete-ok { font-weight: 900; color: #52c41a; font-size: 1rem; padding: 0 .35rem; }
+.banquete-premio {
+  display: flex; flex-direction: column; gap: .15rem; padding: .45rem .6rem;
+  border-radius: 10px; border: 1px dashed color-mix(in srgb, var(--px-ouro, #e9c15a) 50%, var(--border-subtle));
+  background: var(--bg-tertiary); font-size: .75rem; color: var(--text-muted);
+}
+.banquete-premio b { color: var(--text-header); font-size: .78rem; }
+
+/* Identidade visual rústica quando a aba Fazenda está ativa */
+.cassino-palco:has(> .cassino-cena[data-cena="roca"]:not([hidden])) {
+  border-color: var(--faz-madeira-borda);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--faz-madeira) 25%, transparent);
+}
+.cassino-palco:has(> .cassino-cena[data-cena="roca"]:not([hidden])) .cassino-abas {
+  background: linear-gradient(180deg, var(--faz-cabeca) 0%, var(--faz-papel) 100%);
+  border-bottom-color: var(--faz-madeira-borda);
+}
+.cassino-palco:has(> .cassino-cena[data-cena="roca"]:not([hidden])) .cassino-abas > button[data-cena-aba="roca"][aria-selected="true"] {
+  background: color-mix(in srgb, var(--faz-verde) 22%, var(--faz-card));
+  color: var(--text-header);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--faz-verde) 50%, var(--faz-madeira-borda));
+}
+.cassino-painel-faz .hd-pomar-card,
+.cassino-painel-faz .banquete-item,
+.cassino-painel-faz .correio-card,
+.cassino-painel-faz .hd-pomar-opt {
+  background: var(--faz-card);
+  border-color: color-mix(in srgb, var(--faz-madeira-borda) 45%, var(--border-subtle));
+}
+
+/* Check-in Diário (7 dias — barra, Correio e Popup estilo Hay Day) */
+.cassino-checkin-btn {
+  animation: faz-pula-suave 1.6s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes faz-pula-suave {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-2px); }
+}
+.correio-checkin {
+  display: flex; flex-direction: column; gap: .45rem; padding: .5rem .6rem;
+  border-radius: 10px; border: 1.5px solid color-mix(in srgb, var(--faz-ouro) 55%, var(--faz-madeira-borda));
+  background: color-mix(in srgb, var(--faz-ouro) 10%, var(--faz-card));
+}
+.correio-checkin-topo { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.correio-checkin-topo > div { display: flex; flex-direction: column; gap: .1rem; }
+.correio-checkin-topo strong { font-size: .84rem; color: var(--text-header); }
+.correio-checkin-topo small { font-size: .73rem; color: var(--text-muted); }
+.checkin-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .25rem; }
+.checkin-dia {
+  display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .28rem .1rem;
+  border-radius: 8px; border: 1px solid color-mix(in srgb, var(--faz-madeira-borda) 45%, var(--border-subtle));
+  background: var(--faz-papel); font-size: .7rem; color: var(--text-muted);
+}
+.checkin-dia.ok { border-color: #3ba55c; color: #52c41a; background: color-mix(in srgb, #3ba55c 14%, var(--faz-papel)); }
+.checkin-dia.hoje { border-color: var(--faz-ouro); color: var(--text-header); background: color-mix(in srgb, var(--faz-ouro) 22%, var(--faz-papel)); }
+
+/* Popup de Check-in Diário estilo Hay Day */
+.cassino-checkin-modal {
+  position: fixed; inset: 0; z-index: 82;
+  display: grid; place-items: center; padding: 1rem;
+  background: rgb(14 10 6 / 72%); backdrop-filter: blur(4px);
+  opacity: 0; transition: opacity .24s ease;
+}
+.cassino-checkin-modal[hidden] { display: none; }
+.cassino-checkin-modal.aberto { opacity: 1; }
+.cassino-checkin-confete { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.cassino-checkin-caixa {
+  position: relative; z-index: 1; width: min(560px, 95vw);
+  padding: 2.35rem 1.25rem 1.2rem; border-radius: 20px; text-align: center;
+  border: 3px solid var(--faz-madeira-borda);
+  background: var(--faz-papel);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 62%), inset 0 0 0 2px color-mix(in srgb, var(--faz-ouro) 28%, transparent);
+  transform: scale(.88) translateY(16px); opacity: 0;
+  transition: transform .38s cubic-bezier(.34, 1.56, .64, 1), opacity .25s ease;
+}
+.cassino-checkin-modal.aberto .cassino-checkin-caixa { transform: scale(1) translateY(0); opacity: 1; }
+.cassino-checkin-fechar {
+  position: absolute; top: 10px; right: 10px; width: 32px; height: 32px;
+  display: grid; place-items: center; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid var(--faz-madeira-borda); background: var(--faz-cabeca); color: var(--text-muted);
+}
+.cassino-checkin-fechar:hover { color: var(--text-header); filter: brightness(1.08); }
+.cassino-checkin-fechar .icon-svg { width: 16px; height: 16px; }
+.cassino-checkin-fita {
+  position: absolute; top: -26px; left: 50%; transform: translateX(-50%);
+  min-width: min(320px, 82%); padding: .42rem 1.4rem .5rem; border-radius: 14px;
+  border: 2.5px solid #fff0b3;
+  background: linear-gradient(180deg, #8b5a2b 0%, #5c3718 100%);
+  box-shadow: 0 6px 0 #3a210d, 0 12px 24px rgb(0 0 0 / 48%);
+  color: #fff8e6;
+}
+.cassino-checkin-fita-tag {
+  display: block; font-size: .64rem; font-weight: 850; letter-spacing: .14em;
+  color: #ffe58f; line-height: 1.1;
+}
+.cassino-checkin-fita h3 {
+  margin: .1rem 0 0; font: 900 1.18rem/1.1 var(--fonte-titulo, inherit);
+  color: #fffdf5; text-shadow: 0 2px 3px rgb(0 0 0 / 45%);
+}
+.cassino-checkin-sub {
+  margin: .35rem 0 .85rem; font-size: .83rem; color: var(--text-muted);
+}
+.cassino-checkin-sub b { color: var(--text-header); }
+.cassino-checkin-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem;
+  margin: 0 0 1rem; padding: 0; list-style: none;
+}
+@media (max-width: 480px) {
+  .cassino-checkin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.checkin-card {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: .3rem;
+  padding: .5rem .45rem .58rem; border-radius: 13px; overflow: hidden;
+  border: 2px solid color-mix(in srgb, var(--faz-madeira-borda) 55%, var(--border-subtle));
+  background: var(--faz-card);
+  transition: transform .2s ease, border-color .2s ease;
+}
+.checkin-card-topo {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: .25rem;
+  font-size: .72rem; font-weight: 850; letter-spacing: .03em; text-transform: uppercase;
+  color: var(--text-muted);
+}
+.checkin-card-selo {
+  padding: .08rem .38rem; border-radius: 999px; font-size: .62rem; font-weight: 900;
+  letter-spacing: .05em;
+}
+.checkin-card-selo.hoje { background: #f5c542; color: #3a2100; }
+.checkin-card-selo.ok { background: #3ba55c; color: #fff; }
+.checkin-card-selo.amanha { background: var(--faz-cabeca); color: var(--text-header); border: 1px solid var(--faz-madeira-borda); }
+.checkin-card-vitrine {
+  position: relative; width: 100%; height: 56px; border-radius: 9px;
+  display: grid; place-items: center; image-rendering: pixelated;
+  background: linear-gradient(180deg, #79b05d 0%, #5b9144 72%, #487536 100%);
+  border: 1px solid rgb(0 0 0 / 18%);
+  box-shadow: inset 0 2px 6px rgb(255 255 255 / 16%);
+}
+.checkin-card-vitrine.misterio {
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--faz-ouro) 22%, var(--faz-madeira)) 0%, var(--faz-madeira-escura) 100%);
+  border: 1px dashed color-mix(in srgb, var(--faz-ouro) 55%, transparent);
+}
+.checkin-misterio-ic {
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(180deg, #ffe58f 0%, #d48806 100%);
+  color: #3a2100; font: 900 1.25rem/1 var(--fonte-titulo, inherit);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 40%), inset 0 1px 0 #fff8d6;
+}
+.checkin-card-vitrine img, .checkin-card-vitrine .loja-sprite { max-width: 42px; max-height: 42px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 35%)); }
+.checkin-card-vitrine .checkin-coin-ic { width: 34px; height: 34px; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 35%)); }
+.checkin-card-titulo {
+  font-size: .74rem; font-weight: 800; color: var(--text-header); line-height: 1.15;
+}
+.checkin-card-desc {
+  font-size: .76rem; font-weight: 850; color: var(--faz-verde); line-height: 1.15;
+}
+.checkin-card-dica {
+  font-size: .68rem; color: var(--text-muted); line-height: 1.15;
+}
+.checkin-card.misterio:not(.dia7) { opacity: .88; }
+.checkin-card.ok {
+  border-color: #3ba55c; opacity: .78;
+}
+.checkin-card.ok .checkin-card-vitrine { filter: saturate(.65); }
+.checkin-card.hoje {
+  border-color: #f5c542;
+  background: color-mix(in srgb, #f5c542 14%, var(--faz-card));
+  box-shadow: 0 0 0 2px rgb(245 197 66 / 32%), 0 8px 18px rgb(0 0 0 / 28%);
+  transform: translateY(-2px);
+}
+.checkin-card.hoje .checkin-card-topo { color: var(--text-header); }
+.checkin-card.recem-ok { animation: checkinPop .48s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes checkinPop {
+  0%   { transform: scale(.92); }
+  55%  { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+/* Dia 7: Caixa Fartus em destaque total na base */
+.checkin-card.dia7 {
+  grid-column: 1 / -1; flex-direction: row; text-align: left; gap: .75rem;
+  padding: .65rem .8rem;
+  border-color: color-mix(in srgb, #f5c542 75%, var(--faz-madeira-borda));
+  background: linear-gradient(135deg, color-mix(in srgb, #f5c542 16%, var(--faz-card)) 0%, var(--faz-card) 100%);
+}
+.checkin-card.dia7 .checkin-card-vitrine {
+  width: 78px; height: 68px; flex: none;
+  background: radial-gradient(circle at 50% 45%, #ffe58f 0%, #d48806 62%, #7c4a00 100%);
+}
+.checkin-card.dia7 .checkin-card-vitrine img { max-width: 54px; max-height: 54px; }
+.checkin-card.dia7 .checkin-card-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .25rem; }
+.checkin-card-pilulas { display: flex; flex-wrap: wrap; gap: .28rem; }
+.checkin-card-pilulas span {
+  display: inline-flex; align-items: center; gap: .22rem;
+  padding: .14rem .45rem; border-radius: 999px; font-size: .72rem; font-weight: 750;
+  background: var(--faz-cabeca); border: 1px solid color-mix(in srgb, var(--faz-madeira-borda) 55%, transparent);
+  color: var(--text-header);
+}
+.cassino-checkin-rodape { display: flex; justify-content: center; gap: .5rem; }
+.cassino-checkin-resgatar { min-width: 220px; }

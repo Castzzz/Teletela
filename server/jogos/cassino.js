@@ -573,6 +573,15 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = rodar(e => R.acoes.despacharCarga(e, t)); break;
         case 'trocarCarga':
           r = rodar(e => R.acoes.trocarCarga(e, t), { gravarJa: false }); break;
+        case 'entregarPratoBanquete':
+          if (!inteiro(p.i)) return cb({ erro: 'Escolha o prato.' });
+          r = rodar(e => R.acoes.entregarPratoBanquete(e, p.i, t));
+          if (r.ok && r.completo) somarMutirao(chave, 'entregas', 3);
+          break;
+        case 'trocarBanquete':
+          r = rodar(e => R.acoes.trocarBanquete(e, t), { gravarJa: false }); break;
+        case 'resgatarCheckin':
+          r = rodar(e => R.acoes.resgatarCheckin(e, t)); break;
         case 'abrirPacote':
           if (!de(R.PACOTES_VALES, p.tipo)) return cb({ erro: 'Escolha o pacote.' });
           r = rodar(e => R.acoes.abrirPacote(e, p.tipo, t)); break;
@@ -586,12 +595,29 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = rodar(e => R.acoes.colherArvore(e, p.i, t));
           if (r.ok) somarMutirao(chave, 'colheitas', 1);
           break;
+        case 'colherTodasArvores': {
+          let porcoes = 0, venda = 0, colhidas = 0, bonus = 0;
+          const drops = [];
+          rodar(e => (e.arvores || []).forEach((a, i) => {
+            if (R.arvorePronta(a, t)) {
+              const x = R.acoes.colherArvore(e, i, t);
+              if (x.ok) {
+                porcoes += x.porcoes; venda += x.venda; colhidas++;
+                if (x.bonusRevivida) bonus++;
+                if (x.drop) drops.push(x.drop);
+              }
+            }
+          }));
+          if (colhidas) somarMutirao(chave, 'colheitas', colhidas);
+          r = colhidas ? { ok: true, porcoes, venda, colhidas, bonus, drop: drops[0] || null } : { ok: false, erro: 'Nenhuma árvore pronta ainda.' };
+          break;
+        }
         case 'pedirAjudaArvore':
           if (!inteiro(p.i)) return cb({ erro: 'Escolha a árvore.' });
           r = rodar(e => R.acoes.pedirAjudaArvore(e, p.i), { gravarJa: false }); break;
         case 'cortarArvore':
           if (!inteiro(p.i)) return cb({ erro: 'Escolha a árvore.' });
-          r = rodar(e => R.acoes.cortarArvore(e, p.i), { gravarJa: false }); break;
+          r = rodar(e => R.acoes.cortarArvore(e, p.i, t), { gravarJa: false }); break;
         case 'reviverArvore': {
           const outro = typeof p.chave === 'string' && p.chave !== chave ? jogadores.get(p.chave) : null;
           if (!outro || !inteiro(p.i)) return cb({ erro: 'Esse pomar não existe.' });
@@ -742,6 +768,83 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           }
           salvarJa();
           break;
+        case 'maximizarTeste': {
+          if (!teste) return cb({ erro: 'Só no servidor de teste.' });
+          const e = j.estado;
+          for (const [id, m] of Object.entries(R.MELHORIAS)) e.niveis[id] = m.valores.length - 1;
+          for (const c of Object.keys(R.CULTURAS)) e.culturas[c] = true;
+          const totalCants = R.nivel(e, 'canteiros') + (e.niveis.horta || 0) * R.HORTA_CANTEIROS;
+          while (e.canteiros.length < totalCants) e.canteiros.push(null);
+          const listaCult = Object.keys(R.CULTURAS);
+          for (let i = 0; i < e.canteiros.length; i++) {
+            if (!e.canteiros[i]) e.canteiros[i] = { cultura: listaCult[i % listaCult.length], plantado: t };
+          }
+          e.fabricas ??= {};
+          e.filas ??= {};
+          e.maestria ??= {};
+          e.especialistas ??= {};
+          for (const id of Object.keys(R.FABRICAS)) {
+            e.fabricas[id] ??= { fila: [] };
+            if (id !== 'moinho') e.filas[id] = R.FILA_EXTRA_MAX;
+            e.maestria[id] = Math.max(e.maestria[id] || 0, R.MAESTRIA_METAS[2]);
+            if (!e.especialistas[id]) {
+              const recs = Object.entries(R.RECEITAS).filter(([, rec]) => rec.fabrica === id).map(([k]) => k);
+              e.especialistas[id] = { pausado: false, receitas: recs.slice(0, 2), meta: 10 };
+            }
+          }
+          e.bichos ??= {};
+          for (const [tipo, b] of Object.entries(R.BICHOS)) {
+            e.bichos[tipo] ??= [];
+            while (e.bichos[tipo].length < b.max) {
+              const idx = e.bichos[tipo].length;
+              e.bichos[tipo].push({ comeu: t, nome: R.NOMES_BICHOS[tipo]?.[idx] || `${b.nome} ${idx + 1}` });
+            }
+          }
+          e.arvores ??= [];
+          const tiposArv = Object.keys(R.ARVORES);
+          while (e.arvores.length < R.POMAR_MAX) {
+            const tipo = tiposArv[e.arvores.length % tiposArv.length];
+            e.arvores.push({ tipo, colheitas: R.ARVORES[tipo].colheitas, murcha: false, revivida: false, ajuda: false, pronto: t });
+          }
+          e.fazendaDecor ??= {};
+          for (const id of Object.keys(R.DECOR_FAZENDA)) e.fazendaDecor[id] = true;
+          e.fazendaTemas ??= { primavera: true };
+          for (const id of Object.keys(R.TEMAS_FAZENDA)) e.fazendaTemas[id] = true;
+          for (const [id, m] of Object.entries(R.MAQUINAS)) e.maquinas[id] = m.max;
+          e.funcionarios ??= {};
+          for (const id of Object.keys(R.FUNCIONARIOS)) e.funcionarios[id] = true;
+          R.garantirDecoracao(e);
+          for (const id of Object.keys(R.CHAOS)) e.decoracao.chaos[id] = true;
+          for (const id of Object.keys(R.PAREDES)) e.decoracao.paredes[id] = true;
+          e.estoque ??= {};
+          for (const c of listaCult) e.estoque[c] = Math.max(e.estoque[c] || 0, 50);
+          e.despensa ??= {};
+          const baseDesp = { racao: 30, farinha: 15, acucar: 15, ovo: 12, mel: 10, leite: 12, trufa: 10 };
+          for (const [k, q] of Object.entries(baseDesp)) e.despensa[k] = Math.max(e.despensa[k] || 0, q);
+          for (const k of Object.keys(R.COZINHA)) {
+            if (baseDesp[k]) continue;
+            const atual = e.despensa[k] || 0;
+            if (atual < 3 && R.totalDespensa(e) + (3 - atual) <= R.capacidadeDespensa(e)) e.despensa[k] = 3;
+          }
+          e.materiais ??= { tabua: 0, prego: 0, corda: 0 };
+          for (const m of Object.keys(R.MATERIAIS)) e.materiais[m] = Math.max(e.materiais[m] || 0, 50);
+          e.vales = Math.max(e.vales || 0, 50);
+          e.stats ??= { colheitas: 0, bichos: 0, fabricas: 0, cargas: 0, ajudas: 0, baus: 0, trocas: 0 };
+          e.stats.colheitas = Math.max(e.stats.colheitas || 0, 100);
+          e.stats.fabricas = Math.max(e.stats.fabricas || 0, 100);
+          e.stats.cargas = Math.max(e.stats.cargas || 0, 20);
+          const faltamCoins = Math.max(0, 250000 - fichas.pegar(chave, nome).saldo);
+          if (faltamCoins > 0) {
+            fichas.ajustar(chave, faltamCoins);
+            aoMudarFichas();
+          }
+          R.garantirFazenda(e, t);
+          R.garantirLayout(e);
+          R.garantirFazendaLayout(e);
+          invalidarJornal();
+          salvarJa();
+          break;
+        }
         case 'encerrarTemporada': {
           if (!teste) return cb({ erro: 'Só no servidor de teste.' });
           const { novas, estado } = R.fimTemporada(j.estado, t);

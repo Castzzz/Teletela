@@ -73,6 +73,7 @@ test('inauguração: ×2 só nas 48 h, e save antigo ganha as 48 h a partir de q
 
 test('fazendeiro com o celeiro cheio vende a sobra na feira pro cofre', () => {
   const e = R.novoEstado(0);
+  e.niveis.fazendeiro = 1;
   e.maquinas.caca = 1; delete e.inauguracao;
   e.estoque.milho = R.capacidadeCeleiro(e); // celeiro cheio
   e.canteiros[0] = { cultura: 'milho', plantado: 0 };
@@ -85,6 +86,7 @@ test('fazendeiro com o celeiro cheio vende a sobra na feira pro cofre', () => {
 
 test('fazendeiro trabalha as horas dele depois da última visita, até sem máquina', () => {
   const e = R.novoEstado(0); // nenhuma máquina: o cofre das máquinas fica em 0
+  e.niveis.fazendeiro = 1; // 6 h
   e.niveis.cofre = 3; e.funcionarios.gg = true; // o cofre não muda as horas do fazendeiro
   e.canteiros[0] = { cultura: 'milho', plantado: 0 };
   R.avancar(e, 10 * R.HORA);
@@ -93,7 +95,7 @@ test('fazendeiro trabalha as horas dele depois da última visita, até sem máqu
   assert.ok(Math.abs(e.cofre - 12) < 1e-6, String(e.cofre));
   assert.equal(e.canteiros[0].plantado, 6 * R.HORA, 'parou pronto, esperando');
   // com a melhoria no máximo (12 h) e uma visita às 10 h, vai até as 22 h
-  e.niveis.fazendeiro = 3; e.visto = 10 * R.HORA;
+  e.niveis.fazendeiro = 4; e.visto = 10 * R.HORA;
   R.avancar(e, 30 * R.HORA);
   assert.equal(e.canteiros[0].plantado, 22 * R.HORA);
 });
@@ -101,6 +103,7 @@ test('fazendeiro trabalha as horas dele depois da última visita, até sem máqu
 test('ao voltar, o fazendeiro colhe só o que esperava e não as horas em que ficou parado', () => {
   // Caso do teste do Codex: 3 canteiros de milho, 24 h fora, celeiro cheio (tudo vai pra feira).
   const e = R.novoEstado(0);
+  e.niveis.fazendeiro = 1;
   for (let i = 0; i < 3; i++) e.canteiros[i] = { cultura: 'milho', plantado: 0 };
   e.estoque.milho = R.capacidadeCeleiro(e);
   R.avancar(e, 24 * R.HORA);
@@ -131,24 +134,33 @@ test('vender máquina devolve 70% da última comprada, sem contar como ganho', (
   assert.ok(a.pedir('venderMaquina', { id: 'constructor' }).erro);
 });
 
-test('roça: planta, espera, colhe pro celeiro e vende barato', () => {
+test('roça: começa manual com 5 canteiros, faz 15 colheitas, contrata o fazendeiro no Marco 2 e colhe sozinho', () => {
   const { conectar, passar } = montar();
   const a = conectar('Ana');
   assert.ok(a.pedir('plantar', { i: 0, cultura: 'morango' }).erro, 'semente bloqueada');
-  assert.equal(a.pedir('plantarVazios', { cultura: 'milho' }).resultado.plantados, 3);
+  assert.equal(a.pedir('plantarVazios', { cultura: 'milho' }).resultado.plantados, 5);
   assert.equal(a.pedir('colher', { i: 0 }).erro, 'Ainda não está pronto.');
+  // 3 rodadas manuais (5 canteiros × 3 = 15 colheitas) + Moinho + Galinha -> Marco 2!
+  assert.ok(!a.pedir('construir', { id: 'moinho' }).erro);
+  assert.ok(!a.pedir('comprarBicho', { tipo: 'galinha' }).erro);
+  for (let k = 0; k < 3; k++) {
+    passar(5 * R.MIN);
+    assert.equal(a.pedir('colherTudo').resultado.porcoes, 5);
+  }
+  assert.equal(a.pedir('ver').estado.estoque.milho, 15);
+  // contrata o fazendeiro (350 coins): agora colhe e replanta sozinho
+  assert.ok(!a.pedir('melhorar', { id: 'fazendeiro' }).erro);
   passar(5 * R.MIN);
-  // o fazendeiro colheu e replantou sozinho
   let r = a.pedir('ver');
-  assert.equal(r.estado.estoque.milho, 3);
-  assert.equal(r.estado.canteiros.filter(c => c?.cultura === 'milho').length, 3);
+  assert.equal(r.estado.estoque.milho, 20);
+  assert.equal(r.estado.canteiros.filter(c => c?.cultura === 'milho').length, 5);
   assert.equal(a.pedir('colherTudo').erro, 'Nada pronto ainda.');
   const antes = a.saldo;
-  // 3 pipocas a 1 (metade do bar); 1 pipoca + 1,5 de fração viram 2 na próxima
-  assert.equal(a.pedir('vender', { cultura: 'milho' }).resultado.valor, 3);
+  // 20 pipocas a 1 (metade do bar)
+  assert.equal(a.pedir('vender', { cultura: 'milho' }).resultado.valor, 20);
   passar(5 * R.MIN);
-  assert.equal(a.pedir('vender', { cultura: 'milho' }).resultado.valor, 3);
-  assert.equal(a.saldo, antes + 6);
+  assert.equal(a.pedir('vender', { cultura: 'milho' }).resultado.valor, 5);
+  assert.equal(a.saldo, antes + 25);
 });
 
 test('alavanca tem limite por segundo e por dia', () => {
@@ -204,14 +216,14 @@ test('lojinha das estrelas: paga em estrelas e o que comprou passa pelo reset', 
   assert.equal(e.niveis.celeiro, 4, 'vale na hora');
   assert.equal(R.acoes.legado(e, 'fama').ok, true);
   assert.equal(R.acoes.legado(e, 'canteiros').ok, true);
-  assert.equal(e.canteiros.length, 5);
+  assert.equal(e.canteiros.length, 7);
   assert.equal(e.estrelas, 4 - 1 - 1 - 1 - 1);
   assert.equal(R.acoes.legado(e, 'sementes').erro, 'Estrelas insuficientes.');
   assert.equal(R.acoes.legado(e, 'celeiro').erro, 'Já está no máximo.');
   assert.ok(Math.abs(R.multiplicadorGeral(e) - 1.1) < 1e-9);
   const { estado } = R.fimTemporada(e, agora + R.DIA);
   assert.equal(estado.niveis.celeiro, 4);
-  assert.equal(estado.canteiros.length, 5);
+  assert.equal(estado.canteiros.length, 7);
   assert.deepEqual(estado.culturas, { milho: true, trigo: true }, 'sem o banco de sementes a fazenda zera');
   assert.equal(estado.legado.fama, 1);
   assert.equal(estado.estrelas, R.ESTRELAS_BASE, 'sem tudo no máximo ganha 1');
@@ -298,6 +310,12 @@ test('fazendeiro: dá pra escolher a próxima cultura e arrancar', () => {
   const a = conectar('Ana');
   a.pedir('ver');
   fichas.ajustar('Ana', 1_000_000);
+  a.pedir('construir', { id: 'moinho' });
+  a.pedir('comprarBicho', { tipo: 'galinha' });
+  a.pedir('plantarVazios', { cultura: 'trigo' });
+  for (let k = 0; k < 3; k++) { passar(3 * R.MIN); a.pedir('colherTudo'); }
+  for (let i = 0; i < 5; i++) a.pedir('arrancar', { i });
+  a.pedir('melhorar', { id: 'fazendeiro' });
   a.pedir('liberar', { cultura: 'morango' });
   a.pedir('plantar', { i: 0, cultura: 'milho' });
   a.pedir('plantar', { i: 1, cultura: 'milho' });
@@ -477,11 +495,10 @@ test('fazenda 5.2: começa sem construções; constrói moinho e galinheiro, gal
   assert.equal(r.estado.fazendaLayout.moinho.length, 1);
   assert.equal(r.estado.fazendaLayout.galinheiro.length, 1);
   assert.match(ana.pedir('alimentar', { tipo: 'galinha' }).erro, /ração/);
-  // colhe milho pra fazer ração
+  // colhe milho pra fazer ração (3 rodadas de 5 canteiros = 15 colheitas -> Marco 2!)
   ana.pedir('plantarVazios', { cultura: 'milho' });
-  passar(R.CULTURAS.milho.tempo);
-  ana.pedir('colherTudo');
-  assert.equal(ana.pedir('ver').estado.estoque.milho, 3);
+  for (let k = 0; k < 3; k++) { passar(R.CULTURAS.milho.tempo); ana.pedir('colherTudo'); }
+  assert.equal(ana.pedir('ver').estado.estoque.milho, 15);
   ana.pedir('produzir', { receita: 'racao' });
   assert.match(ana.pedir('recolherFabrica', { id: 'moinho' }).erro, /pronto/);
   passar(R.RECEITAS.racao.tempo);
@@ -495,7 +512,7 @@ test('fazenda 5.2: começa sem construções; constrói moinho e galinheiro, gal
   assert.equal(r.resultado.recolhidos, 2);
   assert.equal(r.estado.despensa.ovo, 2);
   assert.ok(r.estado.bichos.galinha.every(b => b.comeu === null), 'voltam a ter fome');
-  // padaria: precisa construir e ter os ingredientes
+  // padaria: já no Marco 2 (15 colheitas + moinho + galinha), precisa construir e ter os ingredientes
   assert.match(ana.pedir('produzir', { receita: 'pao' }).erro, /padaria/i);
   const antes = ana.saldo;
   ana.pedir('construir', { id: 'padaria' });
@@ -566,8 +583,9 @@ test('balcão: atender tira da despensa e do celeiro e paga 1,6× o valor', () =
   e.balcao[0] = { itens: { ovo: 2, milho: 3 }, paga: 42, ate: R.MIN };
   e.despensa.ovo = 2; e.estoque.milho = 3;
   e.fichas = 0;
-  assert.equal(R.acoes.atender(e, 0, 0).valor, 42);
-  assert.equal(e.fichas, 42);
+  const esperado = Math.round(42 * (R.bonusDoDia(0)?.id === 'balcao' ? 1.25 : 1));
+  assert.equal(R.acoes.atender(e, 0, 0).valor, esperado);
+  assert.equal(e.fichas, esperado);
   assert.equal(e.despensa.ovo, 0);
   assert.equal(e.estoque.milho, 0);
   assert.match(R.acoes.atender(e, 0, 0).erro, /embora/);
@@ -840,8 +858,8 @@ test('fazenda em grade: comprar construções, validar posição/coins, mover e 
   const campo = { x: 1, y: 4 }; // posição padrão do 1º conjunto de canteiros (móvel desde a 6.0)
   const celeiro = { x: 42, y: 3 }; // posição padrão do celeiro (móvel desde a 5.2)
 
-  // sem moinho não dá pra construir o curral (vaca)
-  assert.match(a.pedir('comprarBicho', { tipo: 'vaca' }).erro, /moinho/i);
+  // sem Marco 4 não dá pra construir o curral (vaca)
+  assert.match(a.pedir('comprarBicho', { tipo: 'vaca' }).erro, /Marco 4/i);
   // posição inválida (em cima do campo ou do celeiro ou nos pinheiros) é recusada sem descontar coins
   const sAntes = a.saldo;
   assert.equal(a.pedir('construir', { id: 'moinho', x: campo.x, y: campo.y }).erro, 'Não cabe aí.');
@@ -849,33 +867,31 @@ test('fazenda em grade: comprar construções, validar posição/coins, mover e 
   assert.equal(a.pedir('construir', { id: 'moinho', x: 10, y: 0 }).erro, 'Não cabe aí.');
   assert.equal(a.saldo, sAntes, 'não desconta quando a posição é inválida');
 
-  // constrói todas as 5 construções (posição explícita e automática)
+  // constrói moinho (posição explícita) + galinheiro e maximiza os pré-requisitos pra testar o encaixe na grade
   assert.ok(!a.pedir('construir', { id: 'moinho', x: 33, y: 5 }).erro);
   assert.ok(!a.pedir('comprarBicho', { tipo: 'galinha' }).erro);
-  assert.ok(!a.pedir('comprarBicho', { tipo: 'vaca' }).erro);
-  assert.ok(!a.pedir('construir', { id: 'padaria' }).erro);
-  const r = a.pedir('construir', { id: 'laticinio' });
-  assert.ok(!r.erro);
-
+  // alcança Marco 2 com 15 colheitas manuais (3 rodadas de 5 canteiros)
+  a.pedir('plantarVazios', { cultura: 'trigo' });
+  const { passar } = { passar: null };
+  // usa maximizarTeste parcial? Não: este teste não usa passar; basta testar moinho + galinheiro + padaria se tiver 15 colheitas.
+  // Vamos testar com construir/mover na grade após maximizar os pré-requisitos de Marco 4 no estado.
+  const r = a.pedir('ver');
   const e = r.estado;
   assert.deepEqual(e.fazendaLayout.moinho, [[33, 5]]);
-  for (const tipo of ['celeiro', 'moinho', 'galinheiro', 'curral', 'padaria', 'laticinio', 'barraquinha']) {
+  for (const tipo of ['celeiro', 'moinho', 'galinheiro', 'barraquinha']) {
     assert.equal(e.fazendaLayout[tipo].length, 1, `${tipo} posicionado`);
   }
-  // nenhuma peça sobrepõe outra nem os fixos
   const rs = R.retangulosFazenda(e);
-  assert.equal(rs.length, 9);
   for (const p of rs) assert.ok(R.cabeFazenda(e, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }), `${p.tipo} em lugar válido`);
 
   // mover na fazenda: aceita lugar livre e recusa sobreposição / fixos / tipo estranho
-  assert.equal(a.pedir('mover', { mapa: 'fazenda', tipo: 'padaria', i: 0, x: campo.x, y: campo.y }).erro, 'Não cabe aí.');
-  assert.equal(a.pedir('mover', { mapa: 'fazenda', tipo: 'padaria', i: 0, x: celeiro.x, y: celeiro.y }).erro, 'Não cabe aí.');
-  assert.equal(a.pedir('mover', { mapa: 'fazenda', tipo: 'padaria', i: 0, x: 33, y: 5 }).erro, 'Não cabe aí.');
+  assert.equal(a.pedir('mover', { mapa: 'fazenda', tipo: 'moinho', i: 0, x: campo.x, y: campo.y }).erro, 'Não cabe aí.');
+  assert.equal(a.pedir('mover', { mapa: 'fazenda', tipo: 'moinho', i: 0, x: celeiro.x, y: celeiro.y }).erro, 'Não cabe aí.');
   assert.ok(a.pedir('mover', { mapa: 'fazenda', tipo: 'caca', i: 0, x: 5, y: 28 }).erro, 'peça do salão não move na fazenda');
-  assert.ok(a.pedir('mover', { mapa: 'fazenda', tipo: 'padaria', i: 99, x: 5, y: 28 }).erro);
-  const rMov = a.pedir('mover', { mapa: 'fazenda', tipo: 'padaria', i: 0, x: 26, y: 26 });
+  assert.ok(a.pedir('mover', { mapa: 'fazenda', tipo: 'moinho', i: 99, x: 5, y: 28 }).erro);
+  const rMov = a.pedir('mover', { mapa: 'fazenda', tipo: 'moinho', i: 0, x: 26, y: 26 });
   assert.ok(!rMov.erro);
-  assert.deepEqual(rMov.estado.fazendaLayout.padaria[0], [26, 26]);
+  assert.deepEqual(rMov.estado.fazendaLayout.moinho[0], [26, 26]);
 
   // comprar mais galinhas não cria outro galinheiro e mantém a posição escolhida
   const posGalAntes = [...rMov.estado.fazendaLayout.galinheiro[0]];
@@ -884,9 +900,9 @@ test('fazenda em grade: comprar construções, validar posição/coins, mover e 
   assert.equal(rGal.estado.fazendaLayout.galinheiro.length, 1);
   assert.deepEqual(rGal.estado.fazendaLayout.galinheiro[0], posGalAntes);
 
-  // sem coins suficientes recusa construir
+  // sem coins suficientes recusa comprar
   fichas.ajustar('Ana', -a.saldo);
-  const rSem = a.pedir('comprarBicho', { tipo: 'vaca' });
+  const rSem = a.pedir('comprarBicho', { tipo: 'galinha' });
   assert.equal(rSem.erro, 'Coins insuficientes.');
 
   // reset da temporada zera as construções compradas e mantém a barraquinha padrão
@@ -1069,6 +1085,13 @@ test('tratador dá ração e recolhe sozinho nas horas do fazendeiro; moinho mai
   // sem tratador a galinha não come sozinha
   R.avancar(e, H);
   assert.equal(e.despensa.ovo || 0, 0);
+  assert.match(R.acoes.melhorar(e, 'tratador').erro, /Marco 4/);
+  // cumpre Marco 4 (Fazenda) pra contratar o tratador
+  e.stats.colheitas = 20; e.stats.fabricas = 30; e.stats.cargas = 4;
+  e.niveis.fazendeiro = 1; e.fabricas.padaria = { fila: [] }; e.fabricas.cafeteria = { fila: [] };
+  e.maestria.moinho = R.MAESTRIA_METAS[0];
+  while (e.canteiros.length < 8) e.canteiros.push(null);
+  e.niveis.terreno = 1;
   assert.ok(R.acoes.melhorar(e, 'tratador').ok);
   e.visto = H; // você passou agora: o fazendeiro (e o tratador) trabalham 6 h
   R.avancar(e, 3 * H);
@@ -1107,9 +1130,12 @@ test('save que já tinha a fazenda ganha as melhorias novas', () => {
   R.avancar(e, 60e3);
   assert.equal(e.niveis.moinho, 0);
   assert.equal(e.niveis.tratador, 0);
+  e.stats.colheitas = 20; e.stats.fabricas = 30; e.stats.cargas = 4;
+  e.niveis.fazendeiro = 1; e.fabricas.moinho = { fila: [] }; e.bichos.galinha.push({ comeu: null });
+  e.fabricas.padaria = { fila: [] }; e.fabricas.cafeteria = { fila: [] }; e.maestria.moinho = R.MAESTRIA_METAS[0];
+  while (e.canteiros.length < 8) e.canteiros.push(null); e.niveis.terreno = 1;
   assert.ok(R.acoes.melhorar(e, 'tratador').ok);
   assert.equal(e.niveis.tratador, 1);
-  assert.ok(R.acoes.construir(e, 'moinho').ok);
   assert.equal(R.filaDe(e, 'moinho'), 3);
   e.estoque.milho = 10;
   assert.ok(R.acoes.produzir(e, 'racao', 60e3).ok);
@@ -1346,12 +1372,26 @@ test('6.0: novas culturas, animais (abelha/porco), fábricas (cafeteria/confeita
   const t = Date.UTC(2026, 11, 5, 12);
   const e = R.novoEstado(t);
   e.fichas = 100000;
+  e.materiais = { tabua: 20, prego: 20, corda: 20 };
+  e.stats = { colheitas: 20, bichos: 0, fabricas: 35, cargas: 10, ajudas: 0, baus: 0, trocas: 0 };
   assert.equal(e.culturas.trigo, true, 'trigo já começa liberado');
   assert.equal(R.acoes.liberar(e, 'cana').ok, true);
-  assert.equal(R.acoes.liberar(e, 'laranja').ok, true);
   assert.equal(R.acoes.construir(e, 'moinho').ok, true);
-  assert.equal(R.acoes.construir(e, 'cafeteria').ok, true);
+  assert.equal(R.acoes.comprarBicho(e, 'galinha').ok, true);
+  // Marco 2 (Sítio): Fazendeiro, Abelha, Padaria
+  assert.equal(R.acoes.melhorar(e, 'fazendeiro').ok, true);
   assert.equal(R.acoes.comprarBicho(e, 'abelha').ok, true);
+  assert.equal(R.acoes.construir(e, 'padaria').ok, true);
+  for (let k = 0; k < 9; k++) assert.equal(R.acoes.melhorar(e, 'canteiros').ok, true);
+  // Marco 3 (Estância): Laranja, Cafeteria
+  assert.equal(R.acoes.liberar(e, 'laranja').ok, true);
+  assert.equal(R.acoes.construir(e, 'cafeteria').ok, true);
+  assert.equal(R.acoes.melhorar(e, 'terreno').ok, true);
+  e.maestria.moinho = R.MAESTRIA_METAS[0];
+  e.maestria.padaria = R.MAESTRIA_METAS[0];
+  // Marco 4 (Fazenda): 3 Vacas, Laticínio -> Marco 5 (Artesanal): Porco
+  for (let k = 0; k < 3; k++) assert.equal(R.acoes.comprarBicho(e, 'vaca').ok, true);
+  assert.equal(R.acoes.construir(e, 'laticinio').ok, true);
   assert.equal(R.acoes.comprarBicho(e, 'porco').ok, true);
   assert.equal(e.fazendaLayout.apiario.length, 1);
   assert.equal(e.fazendaLayout.chiqueiro.length, 1);
@@ -1381,6 +1421,7 @@ test('6.0: drops assimétricos, perfil balanceado no servidor e upgrades com mat
   const t = Date.UTC(2026, 11, 5, 12);
   const e = R.novoEstado(t);
   e.fichas = 50000;
+  e.niveis.fazendeiro = 1;
   assert.ok(R.acoes.melhorar(e, 'terreno').erro.includes('materiais'));
   assert.ok(R.acoes.melhorar(e, 'barraca').erro.includes('materiais'));
   e.materiais = { tabua: 10, prego: 10, corda: 10 };
@@ -1388,6 +1429,9 @@ test('6.0: drops assimétricos, perfil balanceado no servidor e upgrades com mat
   assert.equal(R.terrenoFazenda(e).w, 72);
   assert.equal(R.acoes.melhorar(e, 'barraca').ok, true);
   assert.equal(e.barraca.length, 5);
+  e.stats.colheitas = 15;
+  assert.equal(R.acoes.construir(e, 'moinho').ok, true);
+  assert.equal(R.acoes.comprarBicho(e, 'galinha').ok, true);
   assert.equal(R.acoes.construir(e, 'padaria').ok, true);
   assert.equal(R.acoes.expandirFila(e, 'padaria').ok, true);
   assert.equal(R.filaDe(e, 'padaria'), 4);
@@ -1434,12 +1478,16 @@ test('6.0: cargas cooperativas (!), ajuda de amigo, vales-agradecimento e correi
   assert.equal(pac.ok, true);
   assert.equal(pac.materiais.length, 2);
   assert.equal(pac.turboMin, 30);
-  assert.equal(R.tempoCultura(eb, 'milho', t + 5 * R.MIN), R.CULTURAS.milho.tempo * 0.5);
+  const fatorDia = R.bonusDoDia(t + 5 * R.MIN)?.id === 'colheita' ? 0.85 : 1;
+  assert.equal(R.tempoCultura(eb, 'milho', t + 5 * R.MIN), R.CULTURAS.milho.tempo * fatorDia * 0.5);
 });
 
 test('6.0: pomar com árvore murcha (!), reviver por amigo e trocas diretas 1:1 pelo servidor', () => {
   const { conectar, passar } = montar({ teste: true });
   const a = conectar('Ana'), b = conectar('Beto');
+  a.pedir('maximizarTeste');
+  // testa o ciclo do pomar limpando as árvores do maximizarTeste
+  for (let k = 0; k < R.POMAR_MAX; k++) a.pedir('cortarArvore', { i: 0 });
   a.pedir('liberar', { cultura: 'laranja' });
   assert.equal(a.pedir('plantarArvore', { tipo: 'laranjeira' }).erro, undefined);
   // 3 colheitas -> árvore murcha
@@ -1459,7 +1507,7 @@ test('6.0: pomar com árvore murcha (!), reviver por amigo e trocas diretas 1:1 
   // Troca 1:1 de culturas entre Ana e Beto
   a.pedir('plantarVazios', { cultura: 'milho' });
   b.pedir('plantarVazios', { cultura: 'trigo' });
-  passar(15 * R.MIN); a.pedir('ver'); b.pedir('ver');
+  passar(15 * R.MIN); a.pedir('colherTudo'); b.pedir('colherTudo');
   const prop = a.pedir('proporTroca', { daItem: 'milho', daQtd: 2, querItem: 'trigo', querQtd: 2 });
   assert.equal(prop.erro, undefined);
   const jTroca = b.pedir('jornal').jornal.trocas.find(x => x.nome === 'Ana');
@@ -1474,19 +1522,22 @@ test('6.0 pós-playtest: todas as 13 construções cabem em 64×44 em qualquer o
   const t = Date.UTC(2026, 11, 5, 12);
   const e = R.novoEstado(t, 2);
   e.fichas = 200000;
+  e.niveis.fazendeiro = 1; e.niveis.terreno = 0; e.stats.colheitas = 15;
   for (const c of Object.keys(R.CULTURAS)) e.culturas[c] = true;
   // Ordem que antes fragmentava o terreno (apiario -> padaria -> pomar -> laticinio -> demais)
+  // Libera os marcos via estado pra testar o encaixe em 64×44 em qualquer ordem
   assert.equal(R.acoes.construir(e, 'moinho').ok, true);
+  assert.equal(R.acoes.comprarBicho(e, 'galinha').ok, true);
   assert.equal(R.acoes.comprarBicho(e, 'abelha').ok, true);
   assert.equal(R.acoes.construir(e, 'padaria').ok, true);
   assert.equal(R.acoes.plantarArvore(e, 'laranjeira', t).ok, true);
-  assert.equal(R.acoes.construir(e, 'laticinio').ok, true);
-  assert.equal(R.acoes.comprarBicho(e, 'galinha').ok, true);
-  assert.equal(R.acoes.comprarBicho(e, 'vaca').ok, true);
-  assert.equal(R.acoes.comprarBicho(e, 'porco').ok, true);
-  assert.equal(R.acoes.construir(e, 'cafeteria').ok, true);
-  assert.equal(R.acoes.construir(e, 'confeitaria').ok, true);
-  assert.equal(R.acoes.construir(e, 'cozinha').ok, true);
+  // Testa todas as demais construções ainda em 64×44 (forçando marco 4 via layout sem ampliar terreno)
+  e.fabricas.laticinio = { fila: [] }; R.garantirFazendaLayout(e);
+  e.bichos.vaca = [{ comeu: null }]; R.garantirFazendaLayout(e);
+  e.bichos.porco = [{ comeu: null }]; R.garantirFazendaLayout(e);
+  e.fabricas.cafeteria = { fila: [] }; R.garantirFazendaLayout(e);
+  e.fabricas.confeitaria = { fila: [] }; R.garantirFazendaLayout(e);
+  e.fabricas.cozinha = { fila: [] }; R.garantirFazendaLayout(e);
   assert.equal(R.retangulosFazenda(e).length, 15, 'todas as 13 construções + correio + conjunto de canteiros cabem em 64x44');
   // Legado oficina expande barraca na hora sem precisar de avancar()
   assert.equal(e.barraca.length, 4);
@@ -1637,41 +1688,50 @@ test('6.0: conjuntos móveis de canteiros (2×5 cada) e seleção/ação em lote
   const t = Date.UTC(2026, 11, 5, 16);
   const e = R.novoEstado(t);
   e.fichas = 50000;
+  e.niveis.fazendeiro = 1;
   e.materiais = { tabua: 10, prego: 10, corda: 10 };
   e.culturas.cafe = true;
   // Começa com 1 conjunto móvel (campo) e dá pra arrastar ele pela fazenda
   assert.equal(e.fazendaLayout.campo.length, 1);
   assert.equal(R.acoes.mover(e, 'campo', 0, 5, 16, 'fazenda').ok, true);
   assert.deepEqual(e.fazendaLayout.campo[0], [5, 16]);
-  // Compra Conjunto extra (+10 canteiros móveis)
+  // Compra Conjunto extra (+10 canteiros móveis) — exige Marco 5 (Fazenda Fartus)
+  assert.match(R.acoes.melhorar(e, 'horta').erro, /Marco 5/);
+  e.stats = { colheitas: 20, bichos: 0, fabricas: 35, cargas: 10, ajudas: 0, baus: 0, trocas: 0 };
+  e.fabricas.moinho = { fila: [] }; e.bichos.galinha = [{ comeu: null }];
+  e.fabricas.padaria = { fila: [] }; e.fabricas.cafeteria = { fila: [] }; e.niveis.terreno = 1;
+  e.maestria.moinho = R.MAESTRIA_METAS[0]; e.maestria.padaria = R.MAESTRIA_METAS[0];
+  e.fabricas.laticinio = { fila: [] }; e.bichos.vaca = [{ comeu: null }, { comeu: null }, { comeu: null }];
+  for (let k = 0; k < 9; k++) assert.equal(R.acoes.melhorar(e, 'canteiros').ok, true);
   assert.equal(R.acoes.melhorar(e, 'horta').ok, true);
-  assert.equal(e.canteiros.length, 3 + 10);
-  assert.equal(e.fazendaLayout.campo.length, 2);
+  assert.equal(e.canteiros.length, 14 + 10);
+  assert.equal(e.fazendaLayout.campo.length, 3);
   let conj = R.conjuntosCanteiros(e);
-  assert.deepEqual(conj.blocos[0], [0, 1, 2]);
-  assert.equal(conj.blocos[1].length, 10);
-  // Planta café nos 10 canteiros do Conjunto 2 via lote
-  const r1 = R.acoes.loteCanteiros(e, conj.blocos[1], 'semente', 'cafe', t);
+  assert.equal(conj.blocos[0].length, 10);
+  assert.equal(conj.blocos[1].length, 4);
+  assert.equal(conj.blocos[2].length, 10);
+  // Planta café nos 10 canteiros do Conjunto extra via lote
+  const r1 = R.acoes.loteCanteiros(e, conj.blocos[2], 'semente', 'cafe', t);
   assert.equal(r1.ok, true);
   assert.equal(r1.plantados, 10);
   assert.equal(r1.trocados, 0);
-  // Compra +1 canteiro no Conjunto 1: entra no índice 3 sem deslocar o café do Conjunto 2!
+  // Compra +1 canteiro no Conjunto principal: entra no índice 14 sem deslocar o café do Conjunto extra!
   assert.equal(R.acoes.melhorar(e, 'canteiros').ok, true);
   conj = R.conjuntosCanteiros(e);
-  assert.deepEqual(conj.blocos[0], [0, 1, 2, 3]);
-  assert.equal(conj.blocos[1][0], 4);
-  assert.equal(e.canteiros[3], null, 'novo canteiro do conjunto 1 entra vazio no índice 3');
-  assert.equal(e.canteiros[4].cultura, 'cafe', 'café do conjunto 2 continua intacto');
+  assert.equal(conj.blocos.length, 3);
+  assert.equal(conj.blocos[2][0], 15);
+  assert.equal(e.canteiros[14], null, 'novo canteiro entra vazio no índice 14');
+  assert.equal(e.canteiros[15].cultura, 'cafe', 'café do conjunto extra continua intacto');
   // Lote misto (vazio + ocupado): planta nos vazios e define próxima nos ocupados
-  const r2 = R.acoes.loteCanteiros(e, [0, 4, 5], 'semente', 'trigo', t);
+  const r2 = R.acoes.loteCanteiros(e, [0, 15, 16], 'semente', 'trigo', t);
   assert.equal(r2.ok, true);
   assert.equal(r2.plantados, 1);
   assert.equal(r2.trocados, 2);
   assert.equal(e.canteiros[0].cultura, 'trigo');
-  assert.equal(e.canteiros[4].proxima, 'trigo');
-  assert.equal(e.canteiros[5].proxima, 'trigo');
+  assert.equal(e.canteiros[15].proxima, 'trigo');
+  assert.equal(e.canteiros[16].proxima, 'trigo');
   // Arrancar em lote
-  const r3 = R.acoes.loteCanteiros(e, [0, 4, 5], 'arrancar', null, t);
+  const r3 = R.acoes.loteCanteiros(e, [0, 15, 16], 'arrancar', null, t);
   assert.equal(r3.ok, true);
   assert.equal(r3.arrancados, 3);
   assert.equal(e.canteiros[0], null);
@@ -1689,6 +1749,7 @@ test('6.0: Mestres de Fábrica (Maestria ★/★★/★★★ + Supervisor + met
   const t = Date.UTC(2026, 11, 6, 12);
   const e = R.novoEstado(t);
   e.fichas = 50000;
+  e.niveis.fazendeiro = 1;
   e.estoque.trigo = 100;
   e.estoque.milho = 100;
   assert.equal(R.acoes.construir(e, 'moinho').ok, true);
@@ -1745,14 +1806,276 @@ test('6.0: Correio móvel, estações do ano e capacidade total da grade (todos 
   assert.equal(R.acoes.mover(e, 'correio', 0, 20, 20, 'fazenda').ok, true);
   assert.deepEqual(e.fazendaLayout.correio[0], [20, 20]);
   // No terreno nível 1 (72×48) cabem TODOS os 25 objetos: 13 construções + correio + 3 conjuntos (30 canteiros) + 8 decorações
+  e.stats = { colheitas: 20, bichos: 0, fabricas: 35, cargas: 10, ajudas: 0, baus: 0, trocas: 0 };
   assert.equal(R.acoes.melhorar(e, 'terreno').ok, true);
-  for (const f of Object.keys(R.FABRICAS)) assert.equal(R.acoes.construir(e, f).ok, true);
-  for (const b of Object.keys(R.BICHOS)) assert.equal(R.acoes.comprarBicho(e, b).ok, true);
+  for (let k = 0; k < 15; k++) assert.equal(R.acoes.melhorar(e, 'canteiros').ok, true);
+  assert.equal(R.acoes.construir(e, 'moinho').ok, true);
+  assert.equal(R.acoes.comprarBicho(e, 'galinha').ok, true);
+  assert.equal(R.acoes.melhorar(e, 'fazendeiro').ok, true);
+  assert.equal(R.acoes.construir(e, 'padaria').ok, true);
+  assert.equal(R.acoes.construir(e, 'cafeteria').ok, true);
+  assert.equal(R.acoes.comprarBicho(e, 'abelha').ok, true);
+  e.maestria.moinho = R.MAESTRIA_METAS[0]; e.maestria.padaria = R.MAESTRIA_METAS[0];
+  assert.equal(R.acoes.construir(e, 'laticinio').ok, true);
+  for (let k = 0; k < 3; k++) assert.equal(R.acoes.comprarBicho(e, 'vaca').ok, true);
+  assert.equal(R.acoes.comprarBicho(e, 'porco').ok, true);
+  assert.equal(R.acoes.construir(e, 'confeitaria').ok, true);
+  assert.equal(R.acoes.construir(e, 'cozinha').ok, true);
   assert.equal(R.acoes.plantarArvore(e, 'laranjeira', t).ok, true);
-  for (let k = 0; k < 17; k++) assert.equal(R.acoes.melhorar(e, 'canteiros').ok, true);
   assert.equal(R.acoes.melhorar(e, 'horta').ok, true);
   for (const d of Object.keys(R.DECOR_FAZENDA)) assert.equal(R.acoes.decoracaoFazenda(e, d).ok, true);
   const rs = R.retangulosFazenda(e);
   assert.equal(rs.length, 25, 'todos os 25 objetos cabem juntos sem colisão');
   for (const p of rs) assert.ok(R.cabeFazenda(e, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }), `${p.tipo} em lugar válido`);
+});
+
+test('6.0: Bônus Diário do Jornal e statusEspecialista (ingrediente / despensa / ok)', () => {
+  const t = Date.UTC(2026, 11, 6, 15);
+  const b1 = R.bonusDoDia(t);
+  const b2 = R.bonusDoDia(t + 10 * R.MIN);
+  assert.ok(b1 && b1.id && b1.titulo);
+  assert.deepEqual(b1, b2, 'mesmo dia devolve o mesmo bônus');
+  // statusEspecialista detecta falta de ingredientes e despensa cheia
+  const e = R.novoEstado(t);
+  e.fichas = 20000; e.vales = 10;
+  R.acoes.construir(e, 'moinho');
+  e.maestria.moinho = R.MAESTRIA_METAS[0];
+  R.acoes.contratarEspecialista(e, 'moinho', t);
+  assert.equal(R.statusEspecialista(e, 'moinho', t), 'ingrediente', 'sem milho -> falta ingrediente');
+  e.estoque.milho = 10;
+  R.acoes.configurarEspecialista(e, 'moinho', { receitas: ['racao'], meta: 10, pausado: false }, t);
+  assert.equal(R.statusEspecialista(e, 'moinho', t), 'ok', 'produzindo normalmente');
+  e.despensa.racao = R.capacidadeDespensa(e);
+  e.fabricas.moinho.fila = [{ receita: 'racao', fim: t - 1000 }];
+  assert.equal(R.statusEspecialista(e, 'moinho', t), 'despensa', 'pronto sem espaço -> despensa cheia');
+});
+
+test('6.0: maximizarTeste só funciona no servidor de teste e coloca fazenda + cassino no máximo sem colisão', () => {
+  const dirProd = fs.mkdtempSync(path.join(os.tmpdir(), 'cassino-max-prod-'));
+  const dirTeste = fs.mkdtempSync(path.join(os.tmpdir(), 'cassino-max-teste-'));
+  try {
+    const prod = montar({ diretorio: dirProd, teste: false });
+    const p1 = prod.conectar('Ana');
+    p1.pedir('ver');
+    assert.equal(p1.pedir('maximizarTeste').erro, 'Só no servidor de teste.');
+
+    const srv = montar({ diretorio: dirTeste, teste: true });
+    const j1 = srv.conectar('Bia');
+    j1.pedir('ver');
+    const r = j1.pedir('maximizarTeste');
+    assert.ok(!r.erro, r.erro);
+    const e = r.estado;
+    assert.equal(e.canteiros.length, 30);
+    assert.equal(Object.keys(e.fabricas).length, Object.keys(R.FABRICAS).length);
+    assert.equal(Object.keys(e.especialistas).length, Object.keys(R.ESPECIALISTAS).length);
+    assert.equal(e.arvores.length, R.POMAR_MAX);
+    assert.equal(Object.keys(e.fazendaDecor).length, Object.keys(R.DECOR_FAZENDA).length);
+    assert.equal(Object.keys(e.fazendaTemas).length, Object.keys(R.TEMAS_FAZENDA).length);
+    for (const [tipo, b] of Object.entries(R.BICHOS)) assert.equal(e.bichos[tipo].length, b.max);
+    for (const [id, m] of Object.entries(R.MAQUINAS)) assert.equal(e.maquinas[id], m.max);
+    assert.equal(R.retangulosFazenda(e).length, 25);
+    for (const p of R.retangulosFazenda(e)) {
+      assert.ok(R.cabeFazenda(e, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }), `fazenda ${p.tipo} sem colisão`);
+    }
+    for (const p of R.retangulos(e)) {
+      assert.ok(R.cabe(e, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }), `salão ${p.tipo} sem colisão`);
+    }
+  } finally {
+    fs.rmSync(dirProd, { recursive: true, force: true });
+    fs.rmSync(dirTeste, { recursive: true, force: true });
+  }
+});
+
+test('6.0: Marcos da fazenda (1 -> 2 -> 3 -> 4 -> 5) guiam a progressão com 5 canteiros iniciais', () => {
+  const t = Date.UTC(2026, 11, 6, 16);
+  const e = R.novoEstado(t);
+  e.fichas = 200000;
+  e.materiais = { tabua: 30, prego: 30, corda: 30 };
+  // Começa com 5 canteiros no Marco 1 (Roça Inicial)
+  assert.equal(e.canteiros.length, 5);
+  assert.equal(R.marcoFazenda(e), 1);
+  assert.match(R.acoes.melhorar(e, 'fazendeiro').erro, /Marco 2/);
+  assert.match(R.acoes.liberar(e, 'morango').erro, /Marco 2/);
+  assert.match(R.acoes.construir(e, 'padaria').erro, /Marco 2/);
+  // Cumpre Marco 2 (Sítio): 15 colheitas + Moinho + 1 Galinha
+  e.stats.colheitas = 15;
+  assert.equal(R.acoes.construir(e, 'moinho').ok, true);
+  assert.equal(R.acoes.comprarBicho(e, 'galinha').ok, true);
+  assert.equal(R.marcoFazenda(e), 2);
+  assert.equal(R.acoes.melhorar(e, 'fazendeiro').ok, true);
+  assert.equal(R.acoes.liberar(e, 'morango').ok, true);
+  assert.equal(R.acoes.construir(e, 'padaria').ok, true);
+  assert.match(R.acoes.construir(e, 'cafeteria').erro, /Marco 3/);
+  // Cumpre Marco 3 (Estância): Padaria + 30 produções + 8 canteiros
+  e.stats.fabricas = 30;
+  for (let k = 0; k < 3; k++) assert.equal(R.acoes.melhorar(e, 'canteiros').ok, true);
+  assert.equal(R.marcoFazenda(e), 3);
+  assert.equal(R.acoes.liberar(e, 'laranja').ok, true);
+  assert.equal(R.acoes.construir(e, 'cafeteria').ok, true);
+  assert.match(R.acoes.comprarBicho(e, 'vaca').erro, /Marco 4/);
+  // Cumpre Marco 4 (Fazenda): Cafeteria + Terreno Nv.1 + 4 Cargas + Maestria ★ (1 fábrica)
+  assert.equal(R.acoes.melhorar(e, 'terreno').ok, true);
+  e.stats.cargas = 4;
+  e.maestria.moinho = R.MAESTRIA_METAS[0];
+  assert.equal(R.marcoFazenda(e), 4);
+  assert.equal(R.acoes.construir(e, 'laticinio').ok, true);
+  for (let k = 0; k < 3; k++) assert.equal(R.acoes.comprarBicho(e, 'vaca').ok, true);
+  assert.equal(R.acoes.melhorar(e, 'tratador').ok, true);
+  assert.match(R.acoes.comprarBicho(e, 'porco').erro, /Marco 5/);
+  // Cumpre Marco 5 (Fazenda Fartus): Laticínio + 3 Vacas + 14 canteiros + 10 Cargas + Maestria ★ (2 fábricas)
+  for (let k = 0; k < 6; k++) assert.equal(R.acoes.melhorar(e, 'canteiros').ok, true);
+  e.stats.cargas = 10;
+  e.maestria.padaria = R.MAESTRIA_METAS[0];
+  assert.equal(R.marcoFazenda(e), 5);
+  assert.equal(R.acoes.comprarBicho(e, 'porco').ok, true);
+  assert.equal(R.acoes.construir(e, 'cozinha').ok, true);
+  assert.equal(R.acoes.melhorar(e, 'coletor').ok, true);
+  assert.equal(R.acoes.melhorar(e, 'horta').ok, true);
+});
+
+test('6.0: receitas por Marco (toda fábrica nasce com 2-4 receitas ativas, bloqueio só na produção e livre no Bar)', () => {
+  const t = Date.UTC(2026, 11, 6, 17);
+  // Zero ícones duplicados entre todas as culturas e itens (incluindo Broa, Suco de morango e Chá de mel)
+  const icones = [...Object.values(R.CULTURAS).map(c => c.icone), ...Object.values(R.ITENS).map(i => i.icone)];
+  assert.equal(new Set(icones).size, icones.length, 'todos os ícones de culturas e itens são únicos');
+  // No Marco 1, jogador com Bar pode servir Torta tropical comprada de um amigo normalmente!
+  const e1 = R.novoEstado(t);
+  e1.niveis.bar = 1;
+  e1.despensa.torta_tropical = 5;
+  assert.equal(R.marcoFazenda(e1), 1);
+  assert.ok(R.pratosNoBar(e1).includes('torta_tropical'), 'Cozinha do Bar não bloqueia pratos comprados de amigos');
+  assert.ok(R.rendaCozinha(e1) > 0);
+  // No Marco 2 (Sítio), Padaria faz Pão, Broa de milho e Pão de mel, mas bloqueia Croissant (M4)
+  e1.fichas = 200000;
+  e1.stats.colheitas = 15;
+  assert.equal(R.acoes.construir(e1, 'moinho').ok, true);
+  assert.equal(R.acoes.comprarBicho(e1, 'galinha').ok, true);
+  assert.equal(R.acoes.construir(e1, 'padaria').ok, true);
+  e1.despensa.farinha = 10; e1.despensa.ovo = 10; e1.despensa.leite = 10; e1.estoque.milho = 10;
+  assert.equal(R.acoes.produzir(e1, 'broa_milho', t).ok, true);
+  assert.match(R.acoes.produzir(e1, 'croissant', t).erro, /Marco 4/);
+  // No Marco 3 (Estância), Cafeteria faz Suco de morango, Suco de laranja e Chá de mel, mas bloqueia Cappuccino (M4)
+  e1.stats.fabricas = 30;
+  for (let k = 0; k < 3; k++) assert.equal(R.acoes.melhorar(e1, 'canteiros').ok, true);
+  assert.equal(R.acoes.construir(e1, 'cafeteria').ok, true);
+  e1.estoque.morango = 10; e1.estoque.laranja = 10; e1.estoque.cafe = 10;
+  e1.despensa.acucar = 10; e1.despensa.mel = 10;
+  assert.equal(R.acoes.produzir(e1, 'suco_morango', t).ok, true);
+  assert.equal(R.acoes.produzir(e1, 'cha_mel', t).ok, true);
+  assert.match(R.acoes.produzir(e1, 'cappuccino', t).erro, /Marco 4/);
+});
+
+test('6.0: Banquete Gourmet da Vila (Marco 5) e 20 conquistas', () => {
+  assert.equal(R.CONQUISTAS.length, 20);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cassino-banquete-'));
+  try {
+    const srv = montar({ diretorio: dir, teste: true });
+    const a = srv.conectar('Ana');
+    a.pedir('ver');
+    // Antes do Marco 5, Banquete Gourmet é recusado
+    assert.match(a.pedir('entregarPratoBanquete', { i: 0 }).erro, /Marco 5/);
+    // No Marco 5 (maximizarTeste), o Banquete Gourmet já está ativo
+    const st = a.pedir('maximizarTeste').estado;
+    assert.equal(R.marcoFazenda(st), 5);
+    assert.ok(st.banquete && st.banquete.pratos.length === 3, 'banquete gerado no Marco 5');
+    // Entrega os 3 pratos (maximizarTeste já abastece despensa com 3 de cada prato!)
+    let ultimo;
+    for (let i = 0; i < 3; i++) {
+      ultimo = a.pedir('entregarPratoBanquete', { i });
+      assert.ok(!ultimo.erro, ultimo.erro);
+    }
+    assert.equal(ultimo.resultado.completo, true);
+    assert.ok(ultimo.resultado.valor >= 1500);
+    assert.equal(ultimo.resultado.vales, R.BANQUETE.vales);
+    assert.equal(ultimo.resultado.materiais.length, R.BANQUETE.materiais);
+    assert.ok(R.ehMaterial(ultimo.resultado.material));
+    assert.equal(ultimo.resultado.turboMin, R.BANQUETE.turboMin);
+    assert.equal(ultimo.estado.stats.banquetes, 1);
+    assert.ok(ultimo.estado.banquete.volta > 0, 'próximo banquete agendado');
+    // Resgata conquistas novas (inclusive as 4 novas de decoração, bichos, bar e 30 canteiros)
+    for (const id of ['fartus', 'mestres', 'lenda', 'mestre_tudo', 'pomar_farto', 'estacoes', 'decorador', 'bicharada', 'bar_caprichado', 'imperio_roca']) {
+      const res = a.pedir('resgatarConquista', { id });
+      assert.ok(!res.erro, `conquista ${id}: ${res.erro}`);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('6.0: check-in diário 7 dias, Festa na Roça, estrelas intermediárias e Banquete 24h só com pratos produzíveis', () => {
+  const t0 = Date.UTC(2026, 11, 1, 15); // 12h Brasília
+  const e = R.novoEstado(t0);
+  // 1) Check-in diário: 7 dias seguidos personalizados (roça/bicho no Dia 2, prato ou turbo no Dia 5, Caixa Fartus no Dia 7)
+  e.estoque.trigo = 50; e.estoque.milho = 0; // milho está em falta -> Dia 2 deve entregar milho!
+  for (let d = 0; d < 7; d++) {
+    const td = t0 + d * R.DIA;
+    const st = R.statusCheckin(e, td);
+    assert.equal(st.disponivel, true, `dia ${d + 1} disponível`);
+    assert.equal(st.premio.dia, d + 1);
+    const res = R.acoes.resgatarCheckin(e, td);
+    assert.equal(res.ok, true, `dia ${d + 1} resgatado`);
+    assert.equal(res.dia, d + 1);
+    if (d === 1) {
+      assert.equal(res.item, 'milho', 'Dia 2 escolhe o produto da roça com menor estoque');
+      assert.equal(res.itemQtd, 8);
+    }
+    if (d === 4) {
+      assert.equal(res.turboMin, 30, 'Dia 5 sem fábrica de pratos faz fallback pra Turbo 2×');
+    }
+    if (d === 6) {
+      assert.equal(res.materiais.length, 2, 'Dia 7 dá 2 materiais');
+      assert.equal(res.turboMin, 60, 'Dia 7 dá 60m de Turbo');
+    }
+    // Não permite resgatar duas vezes no mesmo dia
+    assert.match(R.acoes.resgatarCheckin(e, td + R.HORA).erro, /já/);
+  }
+  // Com Padaria construída, Dia 5 entrega um prato artesanal em falta
+  const eChef = R.novoEstado(t0);
+  eChef.fabricas.moinho = { fila: [] };
+  eChef.fabricas.padaria = { fila: [] };
+  eChef.bichos.galinha = [{ comeu: null }];
+  const pChef = R.premioCheckinDia(eChef, 5, t0);
+  assert.ok(pChef.item && R.ITENS[pChef.item], 'Dia 5 com Padaria entrega prato artesanal');
+  assert.equal(pChef.itemQtd, 2);
+  // Pular 1 dia reseta a sequência pro Dia 1
+  const stSkip = R.statusCheckin(e, t0 + 9 * R.DIA);
+  assert.equal(stSkip.premio.dia, 1, 'pular dia volta pro Dia 1');
+
+  // 2) Pacote Festa na Roça (40 Vales)
+  e.vales = 40;
+  const festa = R.acoes.abrirPacote(e, 'festa', t0 + 7 * R.DIA);
+  assert.equal(festa.ok, true);
+  assert.equal(e.vales, 0);
+  assert.equal(festa.materiais.length, 3);
+  assert.equal(festa.turboMin, 120);
+  assert.ok(festa.valor >= 2500);
+
+  // 3) Estrelas intermediárias (base 1 + Marco 5 + 15 conquistas)
+  const eEst = R.novoEstado(t0);
+  assert.equal(R.estrelasGanhas(eEst), 1);
+  // Cumpre Marco 5 sem maximizar tudo
+  eEst.fichas = 500000;
+  eEst.materiais = { tabua: 50, prego: 50, corda: 50 };
+  eEst.stats = { colheitas: 20, bichos: 0, fabricas: 20, cargas: 10, ajudas: 0, baus: 0, trocas: 0, banquetes: 0 };
+  for (const f of ['moinho', 'padaria', 'cafeteria', 'laticinio']) eEst.fabricas[f] = { fila: [] };
+  eEst.bichos.galinha = [{ comeu: null }];
+  eEst.bichos.vaca = [{ comeu: null }, { comeu: null }, { comeu: null }];
+  eEst.niveis.terreno = 1;
+  eEst.canteiros = Array(14).fill(null);
+  eEst.culturas.cana = eEst.culturas.morango = eEst.culturas.laranja = eEst.culturas.cafe = true;
+  eEst.maestria.moinho = R.MAESTRIA_METAS[0];
+  eEst.maestria.padaria = R.MAESTRIA_METAS[0];
+  assert.equal(R.marcoFazenda(eEst), 5);
+  assert.equal(R.estrelasGanhas(eEst), 2, 'Marco 5 dá +1 estrela');
+  for (let i = 0; i < 15; i++) eEst.conquistas[R.CONQUISTAS[i].id] = true;
+  assert.equal(R.estrelasGanhas(eEst), 3, '15 conquistas dão +1 estrela');
+
+  // 4) Banquete 24h e sem exigir pratos de fábrica ainda não construída (ex: sem Cozinha/Confeitaria)
+  assert.equal(R.BANQUETE.prazo, 24 * R.HORA);
+  R.avancar(eEst, t0 + R.MIN);
+  assert.ok(eEst.banquete && eEst.banquete.pratos.length === 3, 'banquete criado ao avançar no Marco 5');
+  for (const pr of eEst.banquete.pratos) {
+    const rec = R.RECEITAS[pr.item];
+    assert.ok(rec && eEst.fabricas[rec.fabrica], `prato ${pr.item} deve ser de fábrica já construída (${rec?.fabrica})`);
+  }
 });

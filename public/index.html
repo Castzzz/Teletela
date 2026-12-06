@@ -815,7 +815,7 @@
                 <button type="button" role="tab" data-cena-aba="roca" aria-selected="false">Fazenda</button>
                 <button type="button" role="tab" data-cena-aba="amigos" aria-selected="false">Amigos</button>
                 <div class="cassino-abas-acoes">
-                  <span class="cassino-acoes-fazenda" hidden><button type="button" class="cassino-botao pequeno verde" data-roca="colher">Colher tudo</button><button type="button" class="cassino-botao pequeno" data-roca="plantar">Plantar nos vazios</button><button type="button" class="cassino-botao pequeno" data-roca="selecionar" title="Selecionar vários canteiros (ou segure Shift e arraste)">Selecionar</button><button type="button" class="cassino-botao pequeno cassino-abrir-jornal" data-abrir-jornal aria-haspopup="dialog"><img class="jornal-btn-ic" src="cassino/jornal.png" alt="" draggable="false"><span>Jornal</span><b class="cassino-jornal-badge" hidden>0</b></button><button type="button" class="cassino-botao pequeno cassino-editar-faz">Editar fazenda</button></span>
+                  <span class="cassino-acoes-fazenda" hidden><button type="button" class="cassino-botao pequeno ouro cassino-checkin-btn" data-abrir-checkin hidden title="Calendário de bônus diário (7 dias)">🎁 Dia 1</button><span class="cassino-musica-ctrl" title="Música suave da fazenda"><button type="button" class="cassino-botao pequeno so-icone" data-musica-toggle aria-label="Ligar ou silenciar música da fazenda" aria-pressed="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button><input type="range" class="cassino-musica-vol" min="0" max="100" step="1" value="22" aria-label="Volume da música da fazenda"></span><button type="button" class="cassino-botao pequeno" data-roca="selecionar" title="Selecionar vários canteiros (ou segure Shift e arraste)">Selecionar</button><button type="button" class="cassino-botao pequeno cassino-abrir-jornal" data-abrir-jornal aria-haspopup="dialog"><img class="jornal-btn-ic" src="cassino/jornal.png" alt="" draggable="false"><span>Jornal</span><b class="cassino-jornal-badge" hidden>0</b></button><button type="button" class="cassino-botao pequeno cassino-editar-faz">Editar fazenda</button></span>
                   <button type="button" class="cassino-botao pequeno cassino-editar">Editar salão</button>
                   <button type="button" class="cassino-botao pequeno ouro cassino-abrir-loja" data-abrir-loja aria-haspopup="dialog"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/></svg><span>Loja</span></button>
                 </div>
@@ -841,6 +841,7 @@
                 <h3>Servidor de teste</h3>
                 <div class="cassino-fileira"><button type="button" class="cassino-botao" data-pular="3600000">+1 hora</button><button type="button" class="cassino-botao" data-pular="86400000">+1 dia</button><button type="button" class="cassino-botao cassino-encerrar">Encerrar temporada</button></div>
                 <div class="cassino-fileira" style="margin-top:.4rem"><button type="button" class="cassino-botao ouro" data-injetar-teste="coins">+50k coins</button><button type="button" class="cassino-botao verde" data-injetar-teste="recursos">+20 Materiais &amp; 30 Vales</button></div>
+                <div class="cassino-fileira" style="margin-top:.4rem"><button type="button" class="cassino-botao ouro cassino-maximizar">Evolução completa (Máximo)</button></div>
               </div>
             </aside>
             <div class="cassino-loja-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cassino-loja-titulo">
@@ -902,6 +903,38 @@
             </div>
             <div class="cassino-sementes" hidden></div>
             <div class="cassino-painel-faz" hidden role="dialog" aria-label="Construção da fazenda"></div>
+            <div class="cassino-marco-prog" hidden aria-live="polite"></div>
+            <div class="cassino-marco-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cassino-marco-titulo">
+              <div class="cassino-marco-confete" aria-hidden="true"></div>
+              <div class="cassino-marco-caixa">
+                <div class="cassino-marco-raios" aria-hidden="true"></div>
+                <div class="cassino-marco-brasao">
+                  <span class="cassino-marco-estrela" aria-hidden="true">★</span>
+                  <b class="cassino-marco-num">2</b>
+                </div>
+                <p class="cassino-marco-etiqueta">NOVO MARCO ALCANÇADO!</p>
+                <h3 id="cassino-marco-titulo" class="cassino-marco-titulo">Sítio</h3>
+                <p class="cassino-marco-sub">Novos itens desbloqueados na Loja da fazenda:</p>
+                <ul class="cassino-marco-desbloqueios"></ul>
+                <p class="cassino-marco-prox"></p>
+                <button type="button" class="cassino-marco-ok" data-fechar-marco>Continuar!</button>
+              </div>
+            </div>
+            <div class="cassino-checkin-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cassino-checkin-titulo">
+              <div class="cassino-checkin-confete" aria-hidden="true"></div>
+              <div class="cassino-checkin-caixa">
+                <button type="button" class="cassino-checkin-fechar" data-fechar-checkin aria-label="Fechar calendário diário"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                <div class="cassino-checkin-fita">
+                  <span class="cassino-checkin-fita-tag">RECOMPENSA DIÁRIA</span>
+                  <h3 id="cassino-checkin-titulo">Calendário da Fazenda</h3>
+                </div>
+                <p class="cassino-checkin-sub"></p>
+                <ul class="cassino-checkin-grid"></ul>
+                <div class="cassino-checkin-rodape">
+                  <button type="button" class="cassino-marco-ok cassino-checkin-resgatar" data-resgatar-checkin-modal>Resgatar</button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
         <!-- Poker (poker.js): Texas Hold'em, blinds 5/10 -->

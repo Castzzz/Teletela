@@ -12,7 +12,7 @@ The Lines; fica fora do git até o autor confirmar que pode redistribuir. As fot
 
 Novos sprites da Fazenda 6.0 (CC0 / CC BY):
 - 16x16 Food, de ARoachIFoundOnMyPillow (CC0) — https://opengameart.org/content/16x16-food → food_honey.png, food_butter.png, food_truffle.png, food_pizza.png, food_omelette.png, food_pie.png, food_cake_coffee.png, food_focaccia.png, food_honeybread.png, food_cream.png, food_cheeseboard.png
-- 64 16x16 Food Sprites, de Sanglorian (CC0) — https://opengameart.org/content/64-16x16-food-sprites → food_jam.png
+- 64 16x16 Food Sprites, de Sanglorian (CC0) — https://opengameart.org/content/64-16x16-food-sprites → food_jam.png, food_broa.png, food_suco_morango.png e food_cha_mel.png
 - Mug of Beer, de NiceGraphic (CC0) — https://opengameart.org/content/mug-of-beer → bar_cerveja.png
 - CC0 Food Icons, de Fleurman (CC0) — https://opengameart.org/content/cc0-food-icons → bar_garapa.png
 - Gold Treasure Icons 16x16, de Bonsaiheldin (CC0) — https://opengameart.org/content/gold-treasure-icons-16x16 → bau.png e trofeu.png
@@ -27,3 +27,17 @@ Novos sprites da Fazenda 6.0 (CC0 / CC BY):
 - decor_fogueira.png: OpenGameArt 16x16 Campfire (CC0).
 - decor_banco.png: bluecarrot16 / AntumDeluge (Bench with Flowers, OpenGameArt, CC-BY-SA 3.0).
 - decor_barris.png: MedicineStorm / AntumDeluge (Barrels Mage City Arcanos Remix, OpenGameArt, CC0).
+- food_iogurte.png, food_suco_laranja.png, food_cappuccino.png, bar_vinho_casa.png e food_vitamina.png: Wish (Drinks and Beverages 32x32, OpenGameArt, OGA-BY 4.0).
+- sons/musica.ogg: Zane Little Music (Apple Cider, OpenGameArt, CC0).
+- sons/plantar.ogg: OpenGameArt Shovel Sound (CC0).
+- sons/jornal.ogg: Sorth / MedicineStorm (Book Flip Sounds, OpenGameArt, CC0).
+- sons/galinha.ogg: OpenGameArt Chicken Sound Effect (CC-BY 3.0).
+- sons/porco.ogg: OpenGameArt Pig SFX Pack (CC-BY 3.0).
+- sons/sino.ogg: Spring Spring (Pleasing Bell Sound Effect, OpenGameArt, CC0).
+- sons/comer.ogg: Virtual Nomad (7 Eating Crunches, OpenGameArt, CC0).
+- sons/vaca.ogg: MichaeltheFox8621 (Single Cow Moo, Wikimedia Commons, CC BY-SA 4.0).
+- sons/abelha.ogg: Serg Childed (Buzzing bees, Wikimedia Commons, CC BY-SA 4.0).
+- sons/fab_padaria.ogg: PFNienow (Catching Fire, OpenGameArt, CC0).
+- sons/fab_cafeteria.ogg e sons/fab_laticinio.ogg: ATMANAN / rockseller (40 CC0 Water Splash & Slime SFX, OpenGameArt, CC0).
+- sons/fab_moinho.ogg, sons/fab_confeitaria.ogg e sons/fab_cozinha.ogg: MedicineStorm / Barina (100 CC0 Metal and Wood SFX, OpenGameArt, CC0).
+- sons/marco_subiu.ogg e sons/marco_prog.ogg: wobbleboxx (Level Up, Power Up, Coin Get, OpenGameArt, CC0).
