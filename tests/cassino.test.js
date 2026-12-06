@@ -465,7 +465,7 @@ test('fazenda 5.2: começa sem construções; constrói moinho e galinheiro, gal
   let r = ana.pedir('ver');
   assert.equal(r.estado.bichos.galinha.length, 0, 'começa só com celeiro, canteiros e barraquinha');
   assert.equal(r.estado.fabricas.moinho, undefined, 'moinho é comprado na loja');
-  assert.deepEqual(R.retangulosFazenda(r.estado).map(p => p.tipo), ['celeiro', 'barraquinha']);
+  assert.deepEqual(R.retangulosFazenda(r.estado).map(p => p.tipo), ['celeiro', 'barraquinha', 'campo']);
   // constrói moinho e galinheiro (1ª + 2ª galinha)
   const s0 = ana.saldo;
   assert.ok(!ana.pedir('construir', { id: 'moinho' }).erro);
@@ -651,7 +651,7 @@ test('save de antes da 5.2 ganha a estrutura da fazenda nova (despensa, balcão,
   assert.equal(e.bichos.galinha.length, 0, 'só celeiro e canteiros vêm de padrão');
   assert.equal(Object.keys(e.fabricas).length, 0);
   assert.equal(e.fazenda4, true);
-  assert.deepEqual(R.retangulosFazenda(e).map(p => p.tipo), ['celeiro', 'barraquinha']);
+  assert.deepEqual(R.retangulosFazenda(e).map(p => p.tipo), ['celeiro', 'barraquinha', 'campo']);
   assert.equal(R.capacidadeDespensa(e), R.MELHORIAS.despensa.valores[0]);
   assert.equal(e.balcao.filter(v => v.itens).length, R.BALCAO.vagas);
 });
@@ -837,7 +837,7 @@ test('fazenda em grade: comprar construções, validar posição/coins, mover e 
   a.pedir('ver');
   fichas.ajustar('Ana', 50_000);
   const terreno = R.terrenoFazenda();
-  const [campo] = terreno.fixos;
+  const campo = { x: 1, y: 4 }; // posição padrão do 1º conjunto de canteiros (móvel desde a 6.0)
   const celeiro = { x: 42, y: 3 }; // posição padrão do celeiro (móvel desde a 5.2)
 
   // sem moinho não dá pra construir o curral (vaca)
@@ -864,7 +864,7 @@ test('fazenda em grade: comprar construções, validar posição/coins, mover e 
   }
   // nenhuma peça sobrepõe outra nem os fixos
   const rs = R.retangulosFazenda(e);
-  assert.equal(rs.length, 7);
+  assert.equal(rs.length, 8);
   for (const p of rs) assert.ok(R.cabeFazenda(e, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }), `${p.tipo} em lugar válido`);
 
   // mover na fazenda: aceita lugar livre e recusa sobreposição / fixos / tipo estranho
@@ -891,7 +891,7 @@ test('fazenda em grade: comprar construções, validar posição/coins, mover e 
 
   // reset da temporada zera as construções compradas e mantém a barraquinha padrão
   const fim = a.pedir('encerrarTemporada');
-  assert.deepEqual(R.retangulosFazenda(fim.estado).map(p => p.tipo), ['celeiro', 'barraquinha']);
+  assert.deepEqual(R.retangulosFazenda(fim.estado).map(p => p.tipo), ['celeiro', 'barraquinha', 'campo']);
   assert.equal(fim.estado.bichos.galinha.length, 0);
   assert.equal(Object.keys(fim.estado.fabricas).length, 0);
 });
@@ -953,7 +953,7 @@ test('barraquinha na cena: padrão, móvel, não removível, e migração encaix
   assert.equal(r.estado.fazendaLayout.barraquinha.length, 1);
   const [bx, by] = r.estado.fazendaLayout.barraquinha[0];
   const terreno = R.terrenoFazenda();
-  const [campo] = terreno.fixos;
+  const campo = { x: 1, y: 4 }; // posição padrão do 1º conjunto de canteiros (móvel desde a 6.0)
   const celeiro = { x: 42, y: 3 }; // posição padrão do celeiro (móvel desde a 5.2)
 
   // mover barraquinha: aceita lugar livre, recusa fixos, topo, fora do terreno e índice inválido
@@ -1487,7 +1487,7 @@ test('6.0 pós-playtest: todas as 13 construções cabem em 64×44 em qualquer o
   assert.equal(R.acoes.construir(e, 'cafeteria').ok, true);
   assert.equal(R.acoes.construir(e, 'confeitaria').ok, true);
   assert.equal(R.acoes.construir(e, 'cozinha').ok, true);
-  assert.equal(R.retangulosFazenda(e).length, 13, 'todas as 13 peças cabem em 64x44');
+  assert.equal(R.retangulosFazenda(e).length, 14, 'todas as 13 construções + conjunto de canteiros cabem em 64x44');
   // Legado oficina expande barraca na hora sem precisar de avancar()
   assert.equal(e.barraca.length, 4);
   assert.equal(R.acoes.legado(e, 'oficina').ok, true);
@@ -1633,31 +1633,35 @@ test('6.0: baú misterioso em visitas, conquistas e reviver árvore contando aju
   assert.equal(e.stats.ajudas, ajudasAntes + 1);
 });
 
-test('6.0: hortas extras (+5 canteiros móveis cada) e seleção/ação em lote de canteiros', () => {
+test('6.0: conjuntos móveis de canteiros (2×5 cada) e seleção/ação em lote de canteiros', () => {
   const t = Date.UTC(2026, 11, 5, 16);
   const e = R.novoEstado(t);
   e.fichas = 50000;
   e.materiais = { tabua: 10, prego: 10, corda: 10 };
   e.culturas.cafe = true;
-  // Compra Horta Extra 1 (+5 canteiros móveis)
+  // Começa com 1 conjunto móvel (campo) e dá pra arrastar ele pela fazenda
+  assert.equal(e.fazendaLayout.campo.length, 1);
+  assert.equal(R.acoes.mover(e, 'campo', 0, 5, 16, 'fazenda').ok, true);
+  assert.deepEqual(e.fazendaLayout.campo[0], [5, 16]);
+  // Compra Conjunto extra (+10 canteiros móveis)
   assert.equal(R.acoes.melhorar(e, 'horta').ok, true);
-  assert.equal(e.canteiros.length, 3 + 5);
-  assert.equal(e.fazendaLayout.horta.length, 1);
+  assert.equal(e.canteiros.length, 3 + 10);
+  assert.equal(e.fazendaLayout.campo.length, 2);
   let conj = R.conjuntosCanteiros(e);
-  assert.deepEqual(conj.principal, [0, 1, 2]);
-  assert.deepEqual(conj.hortas[0], [3, 4, 5, 6, 7]);
-  // Planta café nos 5 canteiros da Horta 1 via lote
-  const r1 = R.acoes.loteCanteiros(e, conj.hortas[0], 'semente', 'cafe', t);
+  assert.deepEqual(conj.blocos[0], [0, 1, 2]);
+  assert.equal(conj.blocos[1].length, 10);
+  // Planta café nos 10 canteiros do Conjunto 2 via lote
+  const r1 = R.acoes.loteCanteiros(e, conj.blocos[1], 'semente', 'cafe', t);
   assert.equal(r1.ok, true);
-  assert.equal(r1.plantados, 5);
+  assert.equal(r1.plantados, 10);
   assert.equal(r1.trocados, 0);
-  // Compra +1 canteiro no Campo Principal: deve entrar no índice 3 sem deslocar o café da Horta 1!
+  // Compra +1 canteiro no Conjunto 1: entra no índice 3 sem deslocar o café do Conjunto 2!
   assert.equal(R.acoes.melhorar(e, 'canteiros').ok, true);
   conj = R.conjuntosCanteiros(e);
-  assert.deepEqual(conj.principal, [0, 1, 2, 3]);
-  assert.deepEqual(conj.hortas[0], [4, 5, 6, 7, 8]);
-  assert.equal(e.canteiros[3], null, 'novo canteiro do campo entra vazio no índice 3');
-  assert.equal(e.canteiros[4].cultura, 'cafe', 'café da Horta 1 continua intacto na Horta 1');
+  assert.deepEqual(conj.blocos[0], [0, 1, 2, 3]);
+  assert.equal(conj.blocos[1][0], 4);
+  assert.equal(e.canteiros[3], null, 'novo canteiro do conjunto 1 entra vazio no índice 3');
+  assert.equal(e.canteiros[4].cultura, 'cafe', 'café do conjunto 2 continua intacto');
   // Lote misto (vazio + ocupado): planta nos vazios e define próxima nos ocupados
   const r2 = R.acoes.loteCanteiros(e, [0, 4, 5], 'semente', 'trigo', t);
   assert.equal(r2.ok, true);

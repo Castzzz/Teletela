@@ -407,13 +407,7 @@
   display: grid; place-items: center; background: #ffe066; color: #241700;
   font: 900 calc(var(--k) * 5px)/1 inherit; pointer-events: none;
 }
-.faz-obj.obj-horta .faz-horta-tag {
-  position: absolute; left: calc(var(--k) * 4px); top: calc(var(--k) * -2px); z-index: 2;
-  padding: 0 calc(var(--k) * 2.5px); border-radius: calc(var(--k) * 1.5px);
-  background: rgb(43 33 22 / 86%); color: #ffe78a; border: 1px solid rgb(233 193 90 / 55%);
-  font: 800 calc(var(--k) * 4.5px)/1.35 var(--fonte-titulo, inherit); letter-spacing: .02em;
-  white-space: nowrap; pointer-events: none;
-}
+.faz-obj.obj-campo:hover:not(.arrastando) { filter: brightness(1.04); }
 .cassino-selecao-canteiros {
   display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .45rem;
   padding: .4rem .6rem; margin-bottom: .35rem; border-radius: 6px;
