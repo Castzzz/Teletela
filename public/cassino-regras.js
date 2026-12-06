@@ -1725,9 +1725,9 @@ export function conquistasProntas(e) {
 
 export const TEMAS_FAZENDA = {
   primavera: { nome: 'Primavera', custo: 0,    desc: 'Grama verde clássica e flores pelo campo' },
-  verao:     { nome: 'Verão',     custo: 1200, desc: 'Sol quente e gramado vibrante de tarde ensolarada' },
-  outono:    { nome: 'Outono',    custo: 1800, desc: 'Folhas alaranjadas de outono caindo suavemente' },
-  inverno:   { nome: 'Inverno',   custo: 2500, desc: 'Clima gelado com flocos de neve sobre a fazenda' },
+  verao:     { nome: 'Verão',     custo: 1500, desc: 'Sol quente e gramado vibrante de tarde ensolarada' },
+  outono:    { nome: 'Outono',    custo: 1500, desc: 'Folhas alaranjadas de outono caindo suavemente' },
+  inverno:   { nome: 'Inverno',   custo: 1500, desc: 'Clima gelado com flocos de neve sobre a fazenda' },
 };
 export const DECOR_FAZENDA = {
   flores:     { nome: 'Canteiro de flores',   custo: 250 },
