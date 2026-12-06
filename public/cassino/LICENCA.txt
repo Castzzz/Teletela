@@ -22,3 +22,4 @@ Novos sprites da Fazenda 6.0 (CC0 / CC BY):
 - 16x16 Pigeon, Shrimp, Bee, Snail Pack (CC BY 4.0) — https://opengameart.org/content/16x16-pigeon-shrimp-bee-snail-pack → abelha.png (montado em 3×4, 16×16)
 - CC0 Tool Icons, de 7Soul1 (CC0) — https://opengameart.org/content/cc0-tool-icons → mat_corda.png
 - porco.png, decor_chafariz.png, mat_tabua.png, mat_prego.png, food_flour.png e food_sugar.png: desenhados em pixel art pra Teletela na paleta da fazenda.
+- correio.png: Molly "Cougarmint" Willits (Mailbox Sprite Pack, OpenGameArt, CC-BY 3.0).

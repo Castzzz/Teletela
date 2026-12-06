@@ -283,6 +283,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     chiqueiro: ICONE_BICHO.porco,
     pomar: img('cassino-local/fazenda/arvore-laranja.png'),
     barraquinha: img('cassino-local/fazenda/barraquinha.png'),
+    correio: img('cassino/correio.png'),
     celeiro: img('cassino-local/fazenda/celeiro.png'),
   };
   const ARTE_BICHO = {
@@ -1190,7 +1191,6 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     { id: 'barraca', nome: 'Barraquinha' },
     { id: 'balcao', nome: 'Balcão' },
     { id: 'encomendas', nome: 'Carga (!)' },
-    { id: 'correio', nome: 'Correio' },
   ];
   const fazEl = () => $('.cassino-fazenda');
   // tile de uma folha 192×176: coluna, linha, posição e tamanho em pixel da arte
@@ -1287,6 +1287,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         + imgFaz('flor-amarela', 18, 2, ...TAM_FLOR['flor-amarela'])
         + imgFaz('flor-vermelha', 6, 11, ...TAM_FLOR['flor-vermelha'])
         + imgFaz('flor-branca', 20, 12, ...TAM_FLOR['flor-branca']);
+    } else if (tipo === 'correio') {
+      dentro = '<img class="faz-sprite" src="cassino/correio.png" alt="">';
     } else if (p.decor) {
       dentro = `<img class="faz-sprite" src="cassino/${tipo}.png" alt="">`;
     } else if (tipo === 'celeiro') {
@@ -2021,9 +2023,12 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
           + '</div>';
         if (abaBarraca === 'balcao') h += htmlBalcao(x, t);
         else if (abaBarraca === 'encomendas') h += htmlCarga(x, t);
-        else if (abaBarraca === 'correio') h += htmlCorreio(x);
         else h += htmlBarraca(x);
       }
+    } else if (tipo === 'correio') {
+      h += `<div class="cassino-painel-faz-topo"><span class="icone" style="${ICONE_CONSTRUCAO.correio}"></span><div><h4>Correio</h4><small>Troque Vales-Agradecimento por pacotes de materiais e Adubo Turbo</small></div>`
+        + `<button type="button" class="cassino-botao pequeno so-icone" data-fechar-painel-faz aria-label="Fechar">${ICONE_FECHAR}</button></div>`
+        + htmlCorreio(x);
     } else if (tipo === 'pomar') {
       const arvs = x.arvores || [];
       h += `<div class="cassino-painel-faz-topo"><span class="icone" style="${ICONE_CONSTRUCAO.pomar}"></span><div><h4>${visitando ? `Pomar de ${esc(visitando.nome)}` : 'Pomar'}</h4><small>${arvs.length} de ${R.POMAR_MAX} árvores · árvores murchas podem ser revividas (!)</small></div>`
@@ -3121,7 +3126,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     if (d.fecharJornal != null) return fecharJornal();
     if (d.atualizarJornal != null) return carregarJornal();
     if (d.jornalAba && ABAS_JORNAL.some(a => a.id === d.jornalAba)) { abaJornal = d.jornalAba; return desenharJornal(); }
-    if (d.abrirCorreio != null) return abrirPainelFaz('barraquinha', null, 'correio');
+    if (d.abrirCorreio != null) return abrirPainelFaz('correio');
     if (d.visitarFaz) return visitar(d.visitarFaz, 'roca');
     if (d.jornalComprar) {
       const r = await acao('comprarBarraca', { chave: d.jornalComprar, vaga: Number(d.vaga), item: d.item, qtd: Number(d.qtd), preco: Number(d.preco) }, ev, x => `-${fmt(x.valor)}`);

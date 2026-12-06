@@ -465,7 +465,7 @@ test('fazenda 5.2: começa sem construções; constrói moinho e galinheiro, gal
   let r = ana.pedir('ver');
   assert.equal(r.estado.bichos.galinha.length, 0, 'começa só com celeiro, canteiros e barraquinha');
   assert.equal(r.estado.fabricas.moinho, undefined, 'moinho é comprado na loja');
-  assert.deepEqual(R.retangulosFazenda(r.estado).map(p => p.tipo), ['celeiro', 'barraquinha', 'campo']);
+  assert.deepEqual(R.retangulosFazenda(r.estado).map(p => p.tipo), ['celeiro', 'barraquinha', 'correio', 'campo']);
   // constrói moinho e galinheiro (1ª + 2ª galinha)
   const s0 = ana.saldo;
   assert.ok(!ana.pedir('construir', { id: 'moinho' }).erro);
@@ -651,7 +651,7 @@ test('save de antes da 5.2 ganha a estrutura da fazenda nova (despensa, balcão,
   assert.equal(e.bichos.galinha.length, 0, 'só celeiro e canteiros vêm de padrão');
   assert.equal(Object.keys(e.fabricas).length, 0);
   assert.equal(e.fazenda4, true);
-  assert.deepEqual(R.retangulosFazenda(e).map(p => p.tipo), ['celeiro', 'barraquinha', 'campo']);
+  assert.deepEqual(R.retangulosFazenda(e).map(p => p.tipo), ['celeiro', 'barraquinha', 'correio', 'campo']);
   assert.equal(R.capacidadeDespensa(e), R.MELHORIAS.despensa.valores[0]);
   assert.equal(e.balcao.filter(v => v.itens).length, R.BALCAO.vagas);
 });
@@ -864,7 +864,7 @@ test('fazenda em grade: comprar construções, validar posição/coins, mover e 
   }
   // nenhuma peça sobrepõe outra nem os fixos
   const rs = R.retangulosFazenda(e);
-  assert.equal(rs.length, 8);
+  assert.equal(rs.length, 9);
   for (const p of rs) assert.ok(R.cabeFazenda(e, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }), `${p.tipo} em lugar válido`);
 
   // mover na fazenda: aceita lugar livre e recusa sobreposição / fixos / tipo estranho
@@ -891,7 +891,7 @@ test('fazenda em grade: comprar construções, validar posição/coins, mover e 
 
   // reset da temporada zera as construções compradas e mantém a barraquinha padrão
   const fim = a.pedir('encerrarTemporada');
-  assert.deepEqual(R.retangulosFazenda(fim.estado).map(p => p.tipo), ['celeiro', 'barraquinha', 'campo']);
+  assert.deepEqual(R.retangulosFazenda(fim.estado).map(p => p.tipo), ['celeiro', 'barraquinha', 'correio', 'campo']);
   assert.equal(fim.estado.bichos.galinha.length, 0);
   assert.equal(Object.keys(fim.estado.fabricas).length, 0);
 });
@@ -1487,7 +1487,7 @@ test('6.0 pós-playtest: todas as 13 construções cabem em 64×44 em qualquer o
   assert.equal(R.acoes.construir(e, 'cafeteria').ok, true);
   assert.equal(R.acoes.construir(e, 'confeitaria').ok, true);
   assert.equal(R.acoes.construir(e, 'cozinha').ok, true);
-  assert.equal(R.retangulosFazenda(e).length, 14, 'todas as 13 construções + conjunto de canteiros cabem em 64x44');
+  assert.equal(R.retangulosFazenda(e).length, 15, 'todas as 13 construções + correio + conjunto de canteiros cabem em 64x44');
   // Legado oficina expande barraca na hora sem precisar de avancar()
   assert.equal(e.barraca.length, 4);
   assert.equal(R.acoes.legado(e, 'oficina').ok, true);
@@ -1724,4 +1724,27 @@ test('6.0: Mestres de Fábrica (Maestria ★/★★/★★★ + Supervisor + met
   assert.equal(R.upgradeBarDe(e, 'trigo'), null);
   assert.equal(R.acoes.travarBar(e, 'pao').travado, false);
   assert.ok(R.pratosNoBar(e).includes('pao'));
+});
+
+test('6.0: Correio móvel na fazenda e capacidade total da grade (todos os 21 objetos)', () => {
+  const t = Date.UTC(2026, 11, 6, 12);
+  const e = R.novoEstado(t);
+  e.fichas = 999999;
+  e.materiais = { tabua: 99, prego: 99, corda: 99 };
+  for (const c of Object.keys(R.CULTURAS)) e.culturas[c] = true;
+  // Correio nasce na grade e pode ser movido livremente
+  assert.equal(e.fazendaLayout.correio.length, 1);
+  assert.equal(R.acoes.mover(e, 'correio', 0, 20, 20, 'fazenda').ok, true);
+  assert.deepEqual(e.fazendaLayout.correio[0], [20, 20]);
+  // No terreno nível 1 (72×48) cabem TODOS os 21 objetos: 13 construções + correio + 3 conjuntos (30 canteiros) + 4 decorações
+  assert.equal(R.acoes.melhorar(e, 'terreno').ok, true);
+  for (const f of Object.keys(R.FABRICAS)) assert.equal(R.acoes.construir(e, f).ok, true);
+  for (const b of Object.keys(R.BICHOS)) assert.equal(R.acoes.comprarBicho(e, b).ok, true);
+  assert.equal(R.acoes.plantarArvore(e, 'laranjeira', t).ok, true);
+  for (let k = 0; k < 17; k++) assert.equal(R.acoes.melhorar(e, 'canteiros').ok, true);
+  assert.equal(R.acoes.melhorar(e, 'horta').ok, true);
+  for (const d of Object.keys(R.DECOR_FAZENDA)) assert.equal(R.acoes.decoracaoFazenda(e, d).ok, true);
+  const rs = R.retangulosFazenda(e);
+  assert.equal(rs.length, 21, 'todos os 21 objetos cabem juntos sem colisão');
+  for (const p of rs) assert.ok(R.cabeFazenda(e, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }), `${p.tipo} em lugar válido`);
 });

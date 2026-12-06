@@ -403,6 +403,7 @@ export const PECAS_FAZENDA = {
   chiqueiro:   { nome: 'Chiqueiro',         w: 16, h: 8,  px: [128, 63] },
   pomar:       { nome: 'Pomar',             w: 14, h: 8,  px: [112, 63] },
   barraquinha: { nome: 'Barraquinha',       w: 8,  h: 7,  px: [64, 56] },
+  correio:     { nome: 'Correio',           w: 3,  h: 4,  px: [13, 30] },
   // 6.0: todos os canteiros são conjuntos móveis de 10 (2×5) na grade da fazenda
   campo:       { nome: 'Conjunto de canteiros', w: 16, h: 10, px: [128, 80], campo: true },
   // 6.0: decorações da fazenda são peças móveis na grade (dá pra arrastar em "Editar fazenda")
@@ -424,6 +425,7 @@ const PREF_FAZENDA = {
   celeiro:     [42, 3], // posição clássica da 5.2
   moinho:      [33, 5],
   barraquinha: [25, 19],
+  correio:     [21, 19],
   galinheiro:  [2, 16],
   curral:      [2, 25],
   padaria:     [34, 18],
@@ -454,6 +456,7 @@ const quantasPecasFazenda = e => ({
   chiqueiro:   (e.bichos?.porco?.length || 0) > 0 ? 1 : 0,
   pomar:       (e.arvores?.length || 0) > 0 ? 1 : 0,
   barraquinha: 1,
+  correio:     1,
   campo:       Math.max(1, Math.ceil(nivel(e, 'canteiros') / 10)) + (e.niveis?.horta || 0),
   decor_flores:     e.fazendaDecor?.flores ? 1 : 0,
   decor_espantalho: e.fazendaDecor?.espantalho ? 1 : 0,
