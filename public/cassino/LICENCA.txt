@@ -23,3 +23,7 @@ Novos sprites da Fazenda 6.0 (CC0 / CC BY):
 - CC0 Tool Icons, de 7Soul1 (CC0) — https://opengameart.org/content/cc0-tool-icons → mat_corda.png
 - porco.png, decor_chafariz.png, mat_tabua.png, mat_prego.png, food_flour.png e food_sugar.png: desenhados em pixel art pra Teletela na paleta da fazenda.
 - correio.png: Molly "Cougarmint" Willits (Mailbox Sprite Pack, OpenGameArt, CC-BY 3.0).
+- gerente.png: isaiah658 (Green Cap Character 16x18, OpenGameArt, CC0).
+- decor_fogueira.png: OpenGameArt 16x16 Campfire (CC0).
+- decor_banco.png: bluecarrot16 / AntumDeluge (Bench with Flowers, OpenGameArt, CC-BY-SA 3.0).
+- decor_barris.png: MedicineStorm / AntumDeluge (Barrels Mage City Arcanos Remix, OpenGameArt, CC0).

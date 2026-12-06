@@ -403,14 +403,18 @@ export const PECAS_FAZENDA = {
   chiqueiro:   { nome: 'Chiqueiro',         w: 16, h: 8,  px: [128, 63] },
   pomar:       { nome: 'Pomar',             w: 14, h: 8,  px: [112, 63] },
   barraquinha: { nome: 'Barraquinha',       w: 8,  h: 7,  px: [64, 56] },
-  correio:     { nome: 'Correio',           w: 3,  h: 4,  px: [13, 30] },
+  correio:     { nome: 'Correio',           w: 3,  h: 4,  px: [16, 34] },
   // 6.0: todos os canteiros são conjuntos móveis de 10 (2×5) na grade da fazenda
   campo:       { nome: 'Conjunto de canteiros', w: 16, h: 10, px: [128, 80], campo: true },
   // 6.0: decorações da fazenda são peças móveis na grade (dá pra arrastar em "Editar fazenda")
-  decor_flores:     { nome: 'Canteiro de flores', w: 4, h: 3, px: [32, 24], decor: true },
-  decor_espantalho: { nome: 'Espantalho',         w: 3, h: 4, px: [24, 32], decor: true },
-  decor_poco:       { nome: 'Poço de pedra',      w: 3, h: 3, px: [20, 28], decor: true },
-  decor_chafariz:   { nome: 'Chafariz',           w: 4, h: 4, px: [28, 28], decor: true },
+  decor_flores:     { nome: 'Canteiro de flores',   w: 4, h: 3, px: [32, 24], decor: true },
+  decor_espantalho: { nome: 'Espantalho',           w: 3, h: 4, px: [24, 32], decor: true },
+  decor_barris:     { nome: 'Barris de grãos',      w: 3, h: 3, px: [24, 24], decor: true },
+  decor_banco:      { nome: 'Banco com flores',     w: 5, h: 3, px: [40, 22], decor: true },
+  decor_fogueira:   { nome: 'Fogueira da roça',     w: 3, h: 3, px: [20, 20], decor: true },
+  decor_poco:       { nome: 'Poço de pedra',        w: 3, h: 3, px: [20, 28], decor: true },
+  decor_cerejeira:  { nome: 'Cerejeira ornamental', w: 4, h: 4, px: [30, 38], decor: true },
+  decor_chafariz:   { nome: 'Chafariz',             w: 4, h: 4, px: [28, 28], decor: true },
 };
 // Área da fazenda em células de 8 px: cresce só pra direita e pra baixo com "Ampliar terreno",
 // mantendo todas as posições salvas válidas.
@@ -439,7 +443,11 @@ const PREF_FAZENDA = {
   campo:       [1, 4],
   decor_flores:     [22, 15],
   decor_espantalho: [28, 15],
+  decor_barris:     [36, 14],
+  decor_banco:      [20, 24],
+  decor_fogueira:   [26, 28],
   decor_poco:       [25, 15],
+  decor_cerejeira:  [56, 3],
   decor_chafariz:   [58, 14],
 };
 const quantasPecasFazenda = e => ({
@@ -460,7 +468,11 @@ const quantasPecasFazenda = e => ({
   campo:       Math.max(1, Math.ceil(nivel(e, 'canteiros') / 10)) + (e.niveis?.horta || 0),
   decor_flores:     e.fazendaDecor?.flores ? 1 : 0,
   decor_espantalho: e.fazendaDecor?.espantalho ? 1 : 0,
+  decor_barris:     e.fazendaDecor?.barris ? 1 : 0,
+  decor_banco:      e.fazendaDecor?.banco ? 1 : 0,
+  decor_fogueira:   e.fazendaDecor?.fogueira ? 1 : 0,
   decor_poco:       e.fazendaDecor?.poco ? 1 : 0,
+  decor_cerejeira:  e.fazendaDecor?.cerejeira ? 1 : 0,
   decor_chafariz:   e.fazendaDecor?.chafariz ? 1 : 0,
 });
 const FAZ_PELO_TAMANHO = Object.keys(PECAS_FAZENDA).sort((a, b) => PECAS_FAZENDA[b].w * PECAS_FAZENDA[b].h - PECAS_FAZENDA[a].w * PECAS_FAZENDA[a].h);
@@ -1433,6 +1445,9 @@ export function garantirFazenda(e, agora = e.ultimo) {
   e.trocas ??= []; e.trocasN ??= 0;
   e.arvores ??= [];
   e.fazendaDecor ??= {};
+  e.fazendaTema ??= 'primavera';
+  e.fazendaTemas ??= { primavera: true };
+  e.fazendaTemas.primavera = true;
   e.bausHoje ??= {};
   e.stats ??= { colheitas: 0, bichos: 0, fabricas: 0, cargas: 0, ajudas: 0, baus: 0, trocas: 0 };
   e.conquistas ??= {};
@@ -1708,11 +1723,21 @@ export function conquistasProntas(e) {
   return CONQUISTAS.filter(c => !e.conquistas?.[c.id] && c.prog(e) >= c.meta).length;
 }
 
+export const TEMAS_FAZENDA = {
+  primavera: { nome: 'Primavera', custo: 0,    desc: 'Grama verde clássica e flores pelo campo' },
+  verao:     { nome: 'Verão',     custo: 1200, desc: 'Sol quente e gramado vibrante de tarde ensolarada' },
+  outono:    { nome: 'Outono',    custo: 1800, desc: 'Folhas alaranjadas de outono caindo suavemente' },
+  inverno:   { nome: 'Inverno',   custo: 2500, desc: 'Clima gelado com flocos de neve sobre a fazenda' },
+};
 export const DECOR_FAZENDA = {
-  flores:     { nome: 'Canteiro de flores', custo: 250 },
-  espantalho: { nome: 'Espantalho',         custo: 600 },
-  poco:       { nome: 'Poço de pedra',      custo: 1400 },
-  chafariz:   { nome: 'Chafariz da praça',  custo: 3500 },
+  flores:     { nome: 'Canteiro de flores',   custo: 250 },
+  espantalho: { nome: 'Espantalho',           custo: 600 },
+  barris:     { nome: 'Barris de grãos',      custo: 800 },
+  banco:      { nome: 'Banco com flores',     custo: 950 },
+  fogueira:   { nome: 'Fogueira da roça',     custo: 1100 },
+  poco:       { nome: 'Poço de pedra',        custo: 1400 },
+  cerejeira:  { nome: 'Cerejeira ornamental', custo: 1800 },
+  chafariz:   { nome: 'Chafariz da praça',    custo: 3500 },
 };
 
 // ---- Barraquinha: você põe à venda e os amigos que visitam ou veem no Jornal compram ----
@@ -2145,6 +2170,9 @@ Object.assign(acoes, {
     const d = DECOR_FAZENDA[id];
     if (!d) return { ok: false, erro: 'Decoração desconhecida.' };
     e.fazendaDecor ??= {};
+  e.fazendaTema ??= 'primavera';
+  e.fazendaTemas ??= { primavera: true };
+  e.fazendaTemas.primavera = true;
     if (e.fazendaDecor[id]) return { ok: false, erro: 'Já comprada.' };
     if (e.fichas < d.custo) return { ok: false, erro: 'Coins insuficientes.' };
     const peca = `decor_${id}`;
@@ -2156,6 +2184,21 @@ Object.assign(acoes, {
     e.fazendaDecor[id] = true;
     garantirFazendaLayout(e);
     return { ok: true };
+  },
+  temaFazenda(e, id) {
+    const t = TEMAS_FAZENDA[id];
+    if (!t) return { ok: false, erro: 'Estação desconhecida.' };
+    e.fazendaTemas ??= { primavera: true };
+    e.fazendaTemas.primavera = true;
+    if (e.fazendaTemas[id]) {
+      e.fazendaTema = id;
+      return { ok: true, id, comprou: false };
+    }
+    if (e.fichas < t.custo) return { ok: false, erro: 'Coins insuficientes.' };
+    e.fichas -= t.custo;
+    e.fazendaTemas[id] = true;
+    e.fazendaTema = id;
+    return { ok: true, id, comprou: true };
   },
   // ---- Barraquinha ----
   porNaBarraca(e, vaga, item, qtd, preco) {

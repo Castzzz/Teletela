@@ -629,6 +629,9 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         case 'decoracaoFazenda':
           if (!de(R.DECOR_FAZENDA, p.id)) return cb({ erro: 'Decoração desconhecida.' });
           r = rodar(e => R.acoes.decoracaoFazenda(e, p.id)); break;
+        case 'temaFazenda':
+          if (!de(R.TEMAS_FAZENDA, p.id)) return cb({ erro: 'Estação desconhecida.' });
+          r = rodar(e => R.acoes.temaFazenda(e, p.id)); break;
         case 'abrirBau': {
           const outro = typeof p.chave === 'string' && p.chave !== chave ? jogadores.get(p.chave) : null;
           if (!outro) return cb({ erro: 'Essa fazenda não existe.' });

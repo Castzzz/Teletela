@@ -1726,17 +1726,25 @@ test('6.0: Mestres de Fábrica (Maestria ★/★★/★★★ + Supervisor + met
   assert.ok(R.pratosNoBar(e).includes('pao'));
 });
 
-test('6.0: Correio móvel na fazenda e capacidade total da grade (todos os 21 objetos)', () => {
+test('6.0: Correio móvel, estações do ano e capacidade total da grade (todos os 25 objetos)', () => {
   const t = Date.UTC(2026, 11, 6, 12);
   const e = R.novoEstado(t);
   e.fichas = 999999;
   e.materiais = { tabua: 99, prego: 99, corda: 99 };
   for (const c of Object.keys(R.CULTURAS)) e.culturas[c] = true;
+  // Estações da fazenda: compra e troca de graça depois
+  assert.equal(e.fazendaTema, 'primavera');
+  assert.equal(R.acoes.temaFazenda(e, 'outono').ok, true);
+  assert.equal(e.fazendaTema, 'outono');
+  const fichasDepois = e.fichas;
+  assert.equal(R.acoes.temaFazenda(e, 'primavera').ok, true);
+  assert.equal(R.acoes.temaFazenda(e, 'outono').ok, true);
+  assert.equal(e.fichas, fichasDepois, 'trocar pra estação já comprada é grátis');
   // Correio nasce na grade e pode ser movido livremente
   assert.equal(e.fazendaLayout.correio.length, 1);
   assert.equal(R.acoes.mover(e, 'correio', 0, 20, 20, 'fazenda').ok, true);
   assert.deepEqual(e.fazendaLayout.correio[0], [20, 20]);
-  // No terreno nível 1 (72×48) cabem TODOS os 21 objetos: 13 construções + correio + 3 conjuntos (30 canteiros) + 4 decorações
+  // No terreno nível 1 (72×48) cabem TODOS os 25 objetos: 13 construções + correio + 3 conjuntos (30 canteiros) + 8 decorações
   assert.equal(R.acoes.melhorar(e, 'terreno').ok, true);
   for (const f of Object.keys(R.FABRICAS)) assert.equal(R.acoes.construir(e, f).ok, true);
   for (const b of Object.keys(R.BICHOS)) assert.equal(R.acoes.comprarBicho(e, b).ok, true);
@@ -1745,6 +1753,6 @@ test('6.0: Correio móvel na fazenda e capacidade total da grade (todos os 21 ob
   assert.equal(R.acoes.melhorar(e, 'horta').ok, true);
   for (const d of Object.keys(R.DECOR_FAZENDA)) assert.equal(R.acoes.decoracaoFazenda(e, d).ok, true);
   const rs = R.retangulosFazenda(e);
-  assert.equal(rs.length, 21, 'todos os 21 objetos cabem juntos sem colisão');
+  assert.equal(rs.length, 25, 'todos os 25 objetos cabem juntos sem colisão');
   for (const p of rs) assert.ok(R.cabeFazenda(e, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }), `${p.tipo} em lugar válido`);
 });

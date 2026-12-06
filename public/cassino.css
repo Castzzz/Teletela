@@ -2017,3 +2017,71 @@
 .hd-trava-bar:hover, .hd-trava-bar.ativo { opacity: 1; }
 .hd-trava-bar.ativo { border-color: var(--px-ouro, #e6b422); color: var(--px-ouro, #e6b422); background: color-mix(in srgb, var(--px-ouro, #e6b422) 16%, var(--bg-secondary)); }
 .bar-tag.travado { background: color-mix(in srgb, var(--px-ouro, #e6b422) 18%, transparent); color: var(--px-ouro, #e6b422); }
+
+/* ---- Temas de Estações do Ano na Fazenda ---- */
+.cassino-cena[data-cena="roca"][data-estacao="verao"],
+.cassino-fazenda[data-estacao="verao"] {
+  background-color: #a9cf4e;
+}
+.cassino-fazenda[data-estacao="verao"] .cassino-fazenda-fundo {
+  filter: saturate(1.18) brightness(1.06) hue-rotate(-6deg);
+}
+.cassino-fazenda[data-estacao="verao"]::before {
+  content: ''; position: absolute; inset: 0; z-index: 600; pointer-events: none;
+  background: radial-gradient(circle at 88% 12%, rgb(255 232 120 / 26%), transparent 45%);
+}
+.cassino-cena[data-cena="roca"][data-estacao="outono"],
+.cassino-fazenda[data-estacao="outono"] {
+  background-color: #b78d4a;
+}
+.cassino-fazenda[data-estacao="outono"] .cassino-fazenda-fundo {
+  filter: hue-rotate(-46deg) saturate(1.12) brightness(.96);
+}
+.cassino-fazenda[data-estacao="outono"]::after {
+  content: ''; position: absolute; inset: -40px 0 0 0; z-index: 600; pointer-events: none; opacity: .75;
+  background-image:
+    radial-gradient(3px 2px at 12% 18%, #e67e22 90%, transparent),
+    radial-gradient(3px 2px at 34% 42%, #d35400 90%, transparent),
+    radial-gradient(2.5px 2px at 58% 12%, #f39c12 90%, transparent),
+    radial-gradient(3px 2px at 78% 36%, #c0392b 90%, transparent),
+    radial-gradient(2.5px 2px at 90% 62%, #e67e22 90%, transparent),
+    radial-gradient(3px 2px at 22% 76%, #f1c40f 90%, transparent),
+    radial-gradient(2.5px 2px at 66% 82%, #d35400 90%, transparent);
+  background-size: 220px 180px;
+  animation: faz-estacao-cair 11s linear infinite;
+}
+.cassino-cena[data-cena="roca"][data-estacao="inverno"],
+.cassino-fazenda[data-estacao="inverno"] {
+  background-color: #cfe0ec;
+}
+.cassino-fazenda[data-estacao="inverno"] .cassino-fazenda-fundo {
+  filter: saturate(.22) brightness(1.34) hue-rotate(115deg);
+}
+.cassino-fazenda[data-estacao="inverno"]::after {
+  content: ''; position: absolute; inset: -40px 0 0 0; z-index: 600; pointer-events: none; opacity: .88;
+  background-image:
+    radial-gradient(2.5px 2.5px at 14% 20%, #fff 95%, transparent),
+    radial-gradient(2px 2px at 38% 52%, #eef8ff 95%, transparent),
+    radial-gradient(3px 3px at 62% 16%, #fff 95%, transparent),
+    radial-gradient(2px 2px at 84% 40%, #dff0ff 95%, transparent),
+    radial-gradient(2.5px 2.5px at 26% 78%, #fff 95%, transparent),
+    radial-gradient(2px 2px at 72% 84%, #fff 95%, transparent);
+  background-size: 180px 160px;
+  animation: faz-estacao-cair 8s linear infinite;
+}
+@keyframes faz-estacao-cair {
+  from { background-position: 0 0; }
+  to { background-position: 60px 160px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cassino-fazenda[data-estacao="outono"]::after,
+  .cassino-fazenda[data-estacao="inverno"]::after { animation: none; }
+}
+.vitrine-estacao {
+  display: block; width: 64px; height: 48px; border-radius: 10px;
+  border: 2px solid rgb(255 255 255 / 25%); box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
+}
+.vitrine-estacao.estacao-primavera { background: linear-gradient(135deg, #7cc75a 0%, #9fd86b 55%, #f28fb1 100%); }
+.vitrine-estacao.estacao-verao { background: linear-gradient(135deg, #f6c945 0%, #a9cf4e 55%, #5db85b 100%); }
+.vitrine-estacao.estacao-outono { background: linear-gradient(135deg, #d97a2b 0%, #c89643 55%, #9e3d24 100%); }
+.vitrine-estacao.estacao-inverno { background: linear-gradient(135deg, #e8f4fc 0%, #b5d3e7 55%, #7ea3bd 100%); }

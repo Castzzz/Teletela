@@ -111,7 +111,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     encherCaixa: SOM.coletar, ajudarCaixa: SOM.coletar, despacharCarga: SOM.legado, pedirAjudaCaixa: SOM.proxima,
     abrirPacote: SOM.legado, plantarArvore: SOM.plantar, colherArvore: SOM.colher, reviverArvore: SOM.coletar,
     cortarArvore: SOM.arrancar, abrirBau: SOM.legado, resgatarConquista: SOM.legado,
-    contratarEspecialista: SOM.legado, configurarEspecialista: SOM.proxima, travarBar: SOM.proxima,
+    contratarEspecialista: SOM.legado, configurarEspecialista: SOM.proxima, travarBar: SOM.proxima, temaFazenda: SOM.decoracao,
     proporTroca: SOM.proxima, cancelarTroca: SOM.proxima, aceitarTroca: SOM.coletar, decoracaoFazenda: SOM.decoracao, resgatarMutirao: SOM.legado,
     gorjeta: () => { tocar(somDeFicha(), 0, .45); tocar.tom([[1319, 0], [1760, .06]], { atraso: 60, volume: .06 }); },
   });
@@ -672,11 +672,32 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
           });
         }
       } else if (abaAtiva === 'decoracao_faz') {
-        faixa = '<span>Decoração cosmética pra sua fazenda (não trava a estrela da temporada).</span>';
+        faixa = '<span>Estações do ano e decorações móveis pra deixar sua fazenda única (não travam a estrela da temporada).</span>';
+        const temaAtual = e.fazendaTema || 'primavera';
+        for (const [id, tm] of Object.entries(R.TEMAS_FAZENDA)) {
+          const tem = Boolean(e.fazendaTemas?.[id] || id === 'primavera');
+          const ativoTema = temaAtual === id;
+          const pode = !tem && saldo != null && saldo >= tm.custo;
+          const btnHtml = ativoTema
+            ? '<button type="button" class="cassino-preco feito" disabled>Em uso</button>'
+            : tem
+              ? `<button type="button" class="cassino-preco pode" data-tema-faz="${id}"><span>Usar</span></button>`
+              : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-tema-faz="${id}" ${pode ? '' : 'aria-disabled="true"'}>${ICONE_COIN}<span>${fmt(tm.custo)}</span></button>`;
+          h += cartaoLoja({
+            arte: `<span class="vitrine-estacao estacao-${id}" aria-hidden="true"></span>`,
+            temaVitrine: 'vitrine-fazenda', selo: ativoTema ? 'Estação ativa' : 'Estação',
+            nome: tm.nome, texto: tm.desc,
+            feito: ativoTema ? 'Em uso' : null, btnHtml,
+          });
+        }
         const ARTE_DEC_FAZ = {
           flores: arteImg('cassino-local/fazenda/flor-rosa.png', 48, 48),
           espantalho: arteImg('cassino/decor_espantalho.png', 48, 58),
+          barris: arteImg('cassino/decor_barris.png', 52, 50),
+          banco: arteImg('cassino/decor_banco.png', 72, 38),
+          fogueira: arteImg('cassino/decor_fogueira.png', 48, 48),
           poco: arteImg('cassino/decor_poco.png', 42, 62),
+          cerejeira: arteImg('cassino-local/fazenda/arvore-rosa.png', 52, 64),
           chafariz: arteImg('cassino/decor_chafariz.png', 56, 56),
         };
         for (const [id, d] of Object.entries(R.DECOR_FAZENDA)) {
@@ -687,7 +708,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
             : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-decor-faz="${id}" ${pode ? '' : 'aria-disabled="true"'}>${ICONE_COIN}<span>${fmt(d.custo)}</span></button>`;
           h += cartaoLoja({
             arte: ARTE_DEC_FAZ[id],
-            temaVitrine: 'vitrine-fazenda', selo: tem ? 'Colocada' : '',
+            temaVitrine: 'vitrine-fazenda', selo: tem ? 'Colocada' : 'Decoração',
             nome: d.nome, texto: 'Peça móvel — arraste onde quiser em Editar fazenda',
             feito: tem ? 'Na fazenda' : null, btnHtml,
           });
@@ -1289,6 +1310,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         + imgFaz('flor-branca', 20, 12, ...TAM_FLOR['flor-branca']);
     } else if (tipo === 'correio') {
       dentro = '<img class="faz-sprite" src="cassino/correio.png" alt="">';
+    } else if (tipo === 'decor_cerejeira') {
+      dentro = `<img class="faz-sprite" src="${VA}arvore-rosa.png" alt="">`;
     } else if (p.decor) {
       dentro = `<img class="faz-sprite" src="cassino/${tipo}.png" alt="">`;
     } else if (tipo === 'celeiro') {
@@ -1327,6 +1350,9 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     const el = fazEl(), ter = terrenoAtual(x);
     el.style.setProperty('--fw-grid', ter.w);
     el.style.setProperty('--fh-grid', ter.h);
+    const estacao = x.fazendaTema || 'primavera';
+    el.dataset.estacao = estacao;
+    $('.cassino-cena[data-cena="roca"]').dataset.estacao = estacao;
     el.classList.toggle('editando', editandoFaz && !visitando);
     el.classList.toggle('visitando', Boolean(visitando));
     el.classList.toggle('turbo', Boolean(x.turboAte && x.turboAte > t));
@@ -2336,17 +2362,14 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       parado: { url: `${VA}tratador-andar.png`, folha: [96, 128], q: [1], ms: 400 },
       gesto: { url: `${VA}tratador-enxada.png`, folha: [96, 128], q: [0, 1, 2], ms: 160, vezes: 3 },
     },
-    // Mestres de Fábrica: sprites pixel-art reais do pacote do cassino (64×96, 4×4 quadros de 16×24)
-    ...[1, 2, 3].reduce((acc, n) => {
-      const dir = { baixo: 0, esquerda: 1, direita: 2, cima: 3 };
-      acc[`esp${n}`] = {
-        w: 16, h: 24, pe: [8, 22], direcoes: dir, vel: 16,
-        andar: { url: `cassino/corpo0${n}.png`, folha: [64, 96], q: [0, 1, 2, 3], ms: 160 },
-        parado: { url: `cassino/corpo0${n}.png`, folha: [64, 96], q: [0], ms: 500 },
-        gesto: { url: `cassino/corpo0${n}.png`, folha: [64, 96], q: [0, 2, 0], ms: 220, vezes: 2 },
-      };
-      return acc;
-    }, {}),
+    // Mestres de Fábrica: sprite dedicado CC0 (48×72 = 3 quadros × 4 direções de 16×18)
+    gerente: {
+      w: 16, h: 18, esc: 1.25, pe: [8, 17],
+      direcoes: { baixo: 0, cima: 1, esquerda: 2, direita: 3 }, vel: 16,
+      andar: { url: 'cassino/gerente.png', folha: [48, 72], q: [0, 1, 0, 2], ms: 160 },
+      parado: { url: 'cassino/gerente.png', folha: [48, 72], q: [0], ms: 500 },
+      gesto: { url: 'cassino/gerente.png', folha: [48, 72], q: [1, 2, 0], ms: 200, vezes: 2 },
+    },
     ...bichoVA('pintinho', 'pintinho', 16, 'galinheiro', 10),
     ...bichoVA('vaca', 'vaca', 24, 'pasto', 7),
     ...bichoVA('vaca-marrom', 'vaca-marrom', 24, 'pasto', 7),
@@ -2470,7 +2493,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       if (!pos) continue;
       const p = R.PECAS_FAZENDA[fabId];
       const [fx, fy] = livreMaisPerto(x, [pos[0] * C + p.px[0] / 2 - 8, (pos[1] + p.h) * C + 5]);
-      novo(`esp${esp.corpo}`, fx, fy);
+      novo('gerente', fx, fy);
       const npc = bichos.at(-1);
       npc.fabrica = fabId;
       npc.el.title = `${esp.nome} (${R.FABRICAS[fabId].nome})`;
@@ -3310,6 +3333,12 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       if (b.getAttribute('aria-disabled') === 'true') return showToast('Coins insuficientes.', 'error');
       const r = await acao('decoracaoFazenda', { id: d.decorFaz });
       if (r) showToast(`${R.DECOR_FAZENDA[d.decorFaz].nome} colocada na fazenda!`, 'success', 2000);
+      return;
+    }
+    if (d.temaFaz) {
+      if (b.getAttribute('aria-disabled') === 'true') return showToast('Coins insuficientes.', 'error');
+      const r = await acao('temaFazenda', { id: d.temaFaz });
+      if (r) showToast(`Estação alterada pra ${R.TEMAS_FAZENDA[d.temaFaz].nome}!`, 'success', 2000);
       return;
     }
     if (d.lojaAba) {
