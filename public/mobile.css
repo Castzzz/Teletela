@@ -234,4 +234,14 @@ html.android-pip .android-pip-tile video { width: 100% !important; height: 100% 
   }
   body[data-mobile-view="chat"].mobile-keyboard .app-layout.text-with-stream #stage-section { display: none !important; }
   body.stage-fullscreen:not(:has(:fullscreen)) #stage-controls-bar { padding: 8px; }
+  /* 5.2.8: no celular a fileira Reagir/Atividades/Clipar/Sons passava da tela dos dois lados
+     (flex centralizado corta o começo). Só ícones, e o "safe" nunca esconde o primeiro. */
+  .stage-controls-bar:not(.has-streams) { justify-content: safe center; gap: 8px; padding-inline: 8px; }
+  .stage-controls-bar .stage-controls-right .control-label { display: none !important; }
+  .stage-controls-bar .stage-controls-right .btn-control-icon:has(.control-label) { width: 44px !important; padding: 0 !important; justify-content: center; }
+  /* Barra de cima das atividades (carteira, apostas, ranking, som, tela cheia, voltar) quebra linha. */
+  .navegar-21 { flex-wrap: wrap; }
+  .salao-grupo-topo { flex-wrap: wrap; row-gap: .2rem; }
+  .salao-grupo-meta { white-space: normal; }
+  #fichas-roleta { flex-wrap: wrap; justify-content: center; row-gap: .5rem; }
 }

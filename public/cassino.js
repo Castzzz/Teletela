@@ -628,7 +628,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   }
   // Escala que encosta a grade nas bordas do espaço (5.2: antes era múltiplo de 1/4, que
   // deixava até ~190 px de tapete de enfeite dos lados, onde não dava pra pôr nada).
-  const escalaQueCabe = (larg, alt, w, h, max) => Math.max(0.5, Math.min(max, Math.floor(Math.min(larg / w, alt / h) * 100) / 100));
+  // Piso 0,3 (era 0,5): o salão cheio (768 px) passava da tela no celular.
+  const escalaQueCabe = (larg, alt, w, h, max) => Math.max(0.3, Math.min(max, Math.floor(Math.min(larg / w, alt / h) * 100) / 100));
 
   function medirEscala() {
     const cenaEl = $('.cassino-cena[data-cena="cassino"]');

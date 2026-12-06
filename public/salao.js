@@ -171,7 +171,11 @@ export function configurarSalao({ socket, appState }) {
     if (!el || el.getAttribute('aria-disabled') === 'true') return;
     // As apostas abrem no painel lateral, por cima do salão.
     if (el.dataset.jogo === 'apostas') document.querySelector('#apostas-21-botao').click();
-    else escolher(el.dataset.jogo, true);
+    else {
+      // No celular o painel das apostas cobre só o topo e dava pra tocar num jogo embaixo: fecha antes.
+      if (!document.querySelector('#apostas-21').hidden) document.querySelector('#fechar-apostas-21').click();
+      escolher(el.dataset.jogo, true);
+    }
   });
   voltar.onclick = () => escolher('salao', true);
 
