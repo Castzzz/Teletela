@@ -2028,7 +2028,8 @@
 
 /* ---- Temas de Estações do Ano na Fazenda ---- */
 .cassino-cena[data-cena="roca"][data-estacao="verao"]::before,
-.cassino-fazenda[data-estacao="verao"] .cassino-fazenda-fundo {
+.cassino-fazenda[data-estacao="verao"] .cassino-fazenda-fundo,
+.cassino-fazenda[data-estacao="verao"] .faz-obj.obj-campo .faz-tile.chao {
   filter: hue-rotate(-24deg) saturate(1.42) brightness(1.12);
 }
 .cassino-fazenda[data-estacao="verao"]::before {
@@ -2038,7 +2039,8 @@
     linear-gradient(155deg, rgb(255 232 140 / 12%) 0%, transparent 45%);
 }
 .cassino-cena[data-cena="roca"][data-estacao="outono"]::before,
-.cassino-fazenda[data-estacao="outono"] .cassino-fazenda-fundo {
+.cassino-fazenda[data-estacao="outono"] .cassino-fazenda-fundo,
+.cassino-fazenda[data-estacao="outono"] .faz-obj.obj-campo .faz-tile.chao {
   filter: hue-rotate(-52deg) saturate(1.16) brightness(.94);
 }
 .cassino-fazenda[data-estacao="outono"]::after {
@@ -2055,7 +2057,8 @@
   animation: faz-estacao-cair 11s linear infinite;
 }
 .cassino-cena[data-cena="roca"][data-estacao="inverno"]::before,
-.cassino-fazenda[data-estacao="inverno"] .cassino-fazenda-fundo {
+.cassino-fazenda[data-estacao="inverno"] .cassino-fazenda-fundo,
+.cassino-fazenda[data-estacao="inverno"] .faz-obj.obj-campo .faz-tile.chao {
   filter: saturate(.16) brightness(1.42) contrast(.92) hue-rotate(115deg);
 }
 .cassino-fazenda[data-estacao="inverno"]::after {
