@@ -987,12 +987,39 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
     p.espera = performance.now() + 1500;
   }
-  let ultimoQuadro = 0;
+  let ultimoQuadro = 0, ultimoTickFazenda = 0;
+  const fazendaVisivel = () => ativo() && cena === 'roca' && !document.hidden;
+  function adiantarFazenda(tAgora) {
+    if (!ultimoTickFazenda || !bichos.length || editandoFaz) { ultimoTickFazenda = tAgora; return; }
+    const ausente = (tAgora - ultimoTickFazenda) / 1000;
+    if (ausente <= 0.35) return;
+    // Limpa filas visuais acumuladas enquanto o jogador não estava olhando (sem replay atrasado).
+    filaFazendeiro = []; filaTratador = [];
+    visualCanteiro.clear();
+    for (const b of bichos) {
+      if (b.tarefa) { b.tarefa = null; atualizarBadgeTarefa(b, null); }
+    }
+    // Catch-up leve em memória (até 15s simulados em passos de 0.25s, sem tocar no DOM nem no servidor).
+    const total = Math.min(15, ausente);
+    const passo = 0.25;
+    let tSim = tAgora - total * 1000;
+    for (let rest = total; rest > 0.01; rest -= passo) {
+      const dtSim = Math.min(passo, rest);
+      tSim += dtSim * 1000;
+      animarFazenda(tSim, dtSim, true);
+    }
+    for (const b of bichos) { quadroBicho(b, tAgora); colocarBicho(b); }
+    ultimoTickFazenda = tAgora;
+  }
   function quadro(t) {
     requestAnimationFrame(quadro);
     const dt = Math.min(0.1, (t - ultimoQuadro) / 1000); ultimoQuadro = t;
     if (!ativo() || document.hidden) return;
-    if (cena === 'roca') return animarFazenda(t, dt);
+    if (cena === 'roca') {
+      adiantarFazenda(t);
+      ultimoTickFazenda = t;
+      return animarFazenda(t, dt, false);
+    }
     if (cena !== 'cassino' || editando || !grade) return;
     const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
     for (const p of gente) {
@@ -1323,25 +1350,28 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       visualCanteiro.clear();
     }
     const agoraPerf = performance.now();
+    const animandoAgora = fazendaVisivel() && ultimoTickFazenda > 0 && (agoraPerf - ultimoTickFazenda) < 1500;
     x.canteiros.forEach((c, i) => {
       const antes = plantios.de[i];
-      if (antes && (!c || antes.plantado !== c.plantado)) {
-        const manual = (colhidosManual.get(i) || 0) > agoraPerf;
-        if (!manual && c) {
-          // Congela visualmente como maduro até o fazendeiro chegar e dar a enxada (máx 2,8s),
-          // sem atrasar o cronômetro real do novo plantio!
-          visualCanteiro.set(i, { cultura: antes.cultura, ate: agoraPerf + 2800 });
+      if (animandoAgora) {
+        if (antes && (!c || antes.plantado !== c.plantado)) {
+          const manual = (colhidosManual.get(i) || 0) > agoraPerf;
+          if (!manual && c) {
+            // Congela visualmente como maduro até o fazendeiro chegar e dar a enxada (máx 2,8s),
+            // sem atrasar o cronômetro real do novo plantio!
+            visualCanteiro.set(i, { cultura: antes.cultura, ate: agoraPerf + 2800 });
+          }
+          enfileirarFazendeiro('colher', i, antes.cultura);
+        } else if (!antes && c) {
+          enfileirarFazendeiro('plantar', i, c.cultura);
+          marcarPopCanteiro(i, 'pop-plantar');
+          const pt = CANT(i);
+          particulasFazenda(pt.x + 11, pt.y + 12, 'terra', 4);
+        } else if (c && !visitando) {
+          // Antecipação: se falta <= 3,5s pra ficar pronto e o fazendeiro está livre, ele já vai indo!
+          const faltaPre = c.plantado + R.tempoCultura(x, c.cultura, t) - t;
+          if (faltaPre > 0 && faltaPre <= 3500) enfileirarFazendeiro('esperar', i, c.cultura);
         }
-        enfileirarFazendeiro('colher', i, antes.cultura);
-      } else if (!antes && c) {
-        enfileirarFazendeiro('plantar', i, c.cultura);
-        marcarPopCanteiro(i, 'pop-plantar');
-        const pt = CANT(i);
-        particulasFazenda(pt.x + 11, pt.y + 12, 'terra', 4);
-      } else if (c && !visitando) {
-        // Antecipação: se falta <= 3,5s pra ficar pronto e o fazendeiro está livre, ele já vai indo!
-        const faltaPre = c.plantado + R.tempoCultura(x, c.cultura, t) - t;
-        if (faltaPre > 0 && faltaPre <= 3500) enfileirarFazendeiro('esperar', i, c.cultura);
       }
       plantios.de[i] = c ? { plantado: c.plantado, cultura: c.cultura } : null;
     });
@@ -1352,7 +1382,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         const lista = x.bichos[bTipo] || [];
         const comendo = lista.filter(a => a.comeu != null).length;
         const prev = plantios.bichos[bTipo];
-        if (prev != null && comendo !== prev) {
+        if (animandoAgora && prev != null && comendo !== prev) {
           enfileirarTratador(comendo > prev ? 'alimentar' : 'recolher', cerc, comendo > prev ? 'racao' : R.BICHOS[bTipo].da);
         }
         plantios.bichos[bTipo] = comendo;
@@ -2376,7 +2406,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       animacao(b, 'parado', performance.now() - Math.random() * 2000);
       colocarBicho(b); bichos.push(b);
     };
-    novo('fazendeiro', 140, FRENTE);
+    novo('fazendeiro', ...livreMaisPerto(x, [140, FRENTE]));
     // tratador: anda entre os cercados e as fábricas
     if (x.niveis.tratador) novo('tratador', ...livreMaisPerto(x, [200, FRENTE + 40]));
     // 5.2: um sprite por bicho comprado, andando dentro da posição atual do galinheiro/curral
@@ -2397,6 +2427,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     if (ap && porcos) {
       for (let i = 0; i < porcos; i++) novo('porco', ap[0] + (i % 3) * 26 + 4, ap[1] + Math.floor(i / 3) * 10, 0, ['porco', i]);
     }
+    ultimoTickFazenda = performance.now();
   }
   function animacao(b, nome, t) {
     if (b.anim === nome) return;
@@ -2486,22 +2517,23 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     if (!passos?.length) return [alvo];
     return [...passos.slice(0, -1).map(([cx, cy]) => [cx * C + C / 2 - 8, cy * C + C - 2 - 16]), alvo];
   }
-  function animarFazenda(t, dt) {
+  function animarFazenda(t, dt, silencioso = false) {
     if (editandoFaz) return;
     const x = vendo();
     for (const b of bichos) {
-      // Fazendeiro: pega tarefa real (colher ou plantar) e vai até o pé exato do canteiro!
-      if (b.papel === 'fazendeiro' && !b.tarefa && filaFazendeiro.length && b.anim !== 'gesto') {
+      // Fazendeiro: pega tarefa real (colher ou plantar) e vai até o pé do canteiro com pathing real!
+      if (!silencioso && b.papel === 'fazendeiro' && !b.tarefa && filaFazendeiro.length && b.anim !== 'gesto') {
         const tar = filaFazendeiro.shift();
         b.tarefa = tar;
-        const pt = CANT(tar.i);
-        b.alvo = [pt.x + 3, pt.y + 18];
-        b.rota = null;
+        const pt = CANT(tar.i, x);
+        const dest = livreMaisPerto(x, [pt.x + 11, pt.y + 24]);
+        b.rota = rotaFazenda(x, b, dest);
+        b.alvo = b.rota.shift();
         atualizarBadgeTarefa(b, tar.cultura);
         animacao(b, 'andar', t);
       }
       // Tratador: vai cuidar do cercado/fábrica que teve atividade recente
-      if (b.papel === 'tratador' && !b.tarefa && filaTratador.length && b.anim !== 'gesto') {
+      if (!silencioso && b.papel === 'tratador' && !b.tarefa && filaTratador.length && b.anim !== 'gesto') {
         const tar = filaTratador.shift();
         const pos = x.fazendaLayout?.[tar.alvoTipo]?.[0];
         if (pos) {
@@ -2516,13 +2548,14 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       }
       if (!b.alvo) {
         if (b.anim === 'gesto') {
-          if (quadroBicho(b, t)) {
-            atualizarBadgeTarefa(b, null);
+          const terminou = silencioso ? (t - b.t0) >= (b.sp.gesto.q.length * b.sp.gesto.ms * (b.sp.gesto.vezes || 1)) : quadroBicho(b, t);
+          if (terminou) {
+            if (!silencioso) atualizarBadgeTarefa(b, null);
             animacao(b, 'parado', t);
           }
           continue;
         }
-        quadroBicho(b, t);
+        if (!silencioso) quadroBicho(b, t);
         if (t < b.espera) continue;
         // Depois de colher, o fazendeiro dá uma passada no celeiro pra "guardar"
         if (b.papel === 'fazendeiro' && b.irCeleiro) {
@@ -2532,7 +2565,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         } else {
           b.alvo = alvoBicho(b);
         }
-        if (b.papel === 'tratador') { b.rota = rotaFazenda(x, b, b.alvo); b.alvo = b.rota.shift(); }
+        if (b.papel === 'tratador' || b.papel === 'fazendeiro') { b.rota = rotaFazenda(x, b, b.alvo); b.alvo = b.rota.shift(); }
         animacao(b, 'andar', t);
       }
       const [ax, ay] = b.alvo, dx = ax - b.fx, dy = ay - b.fy, d = Math.hypot(dx, dy);
@@ -2547,15 +2580,15 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         b.fx = ax; b.fy = ay; b.alvo = b.rota.shift();
       } else if (d <= passo) {
         b.fx = ax; b.fy = ay; b.alvo = null;
-        const temMais = b.papel === 'fazendeiro' ? filaFazendeiro.length > 0 : b.papel === 'tratador' ? filaTratador.length > 0 : false;
+        const temMais = !silencioso && (b.papel === 'fazendeiro' ? filaFazendeiro.length > 0 : b.papel === 'tratador' ? filaTratador.length > 0 : false);
         b.espera = t + (temMais ? 160 : b.papel === 'fazendeiro' ? 2200 + Math.random() * 3500 : 1500 + Math.random() * 4500);
         let fazGesto = Math.random() < 0.7;
         if (b.papel === 'fazendeiro') {
           if (b.tarefa) {
             const tar = b.tarefa; b.tarefa = null;
             b.dir = 'cima';
-            const pt = CANT(tar.i);
-            if (tar.tipo === 'colher') {
+            const pt = CANT(tar.i, x);
+            if (!silencioso && tar.tipo === 'colher') {
               fazGesto = true;
               const tinhaCongelado = visualCanteiro.delete(tar.i);
               marcarPopCanteiro(tar.i, tinhaCongelado ? 'pop-plantar' : 'pop-colher');
@@ -2563,7 +2596,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
               voarItemFazenda(tar.cultura, pt.x + 11, pt.y + 10, 'celeiro', 1);
               if (tinhaCongelado) desenharRoca();
               if (!filaFazendeiro.length) b.irCeleiro = true;
-            } else if (tar.tipo === 'plantar') {
+            } else if (!silencioso && tar.tipo === 'plantar') {
               fazGesto = true;
               marcarPopCanteiro(tar.i, 'pop-plantar');
               particulasFazenda(pt.x + 11, pt.y + 12, 'terra', 4);
@@ -2574,9 +2607,9 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
             }
           } else {
             fazGesto = false;
-            b.dir = ay <= FRENTE + 2 ? 'cima' : 'baixo';
+            b.dir = 'cima';
           }
-        } else if (b.papel === 'tratador' && b.tarefa) {
+        } else if (!silencioso && b.papel === 'tratador' && b.tarefa) {
           const tar = b.tarefa; b.tarefa = null;
           fazGesto = true; b.dir = 'cima';
           const ctr = centroPeca(x, tar.alvoTipo);
@@ -2588,13 +2621,15 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
             }
           }
         }
-        if (!fazGesto) atualizarBadgeTarefa(b, null);
+        if (!silencioso && !fazGesto) atualizarBadgeTarefa(b, null);
         animacao(b, fazGesto ? 'gesto' : 'parado', t);
       } else {
         b.fx += dx / d * passo; b.fy += dy / d * passo;
       }
-      quadroBicho(b, t);
-      colocarBicho(b);
+      if (!silencioso) {
+        quadroBicho(b, t);
+        colocarBicho(b);
+      }
     }
   }
 
