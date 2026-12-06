@@ -500,9 +500,17 @@ test('fazenda 5.2: começa sem construções; constrói moinho e galinheiro, gal
   const antes = ana.saldo;
   ana.pedir('construir', { id: 'padaria' });
   assert.equal(ana.saldo, antes - R.FABRICAS.padaria.custo);
-  // o fazendeiro colheu milho enquanto as galinhas comiam: dá pro pão (3 milho + 1 ovo)
+  // colhe trigo e mói farinha pro pão caseiro (2 farinha + 1 ovo)
+  ana.pedir('loteCanteiros', { indices: [0, 1, 2], modo: 'arrancar' });
+  ana.pedir('plantarVazios', { cultura: 'trigo' });
+  passar(R.CULTURAS.trigo.tempo);
+  ana.pedir('colherTudo');
+  ana.pedir('produzir', { receita: 'farinha' });
+  passar(R.RECEITAS.farinha.tempo);
+  ana.pedir('recolherFabrica', { id: 'moinho' });
   r = ana.pedir('produzir', { receita: 'pao' });
   assert.equal(r.estado.despensa.ovo, 1);
+  assert.equal(r.estado.despensa.farinha, 0);
   assert.equal(r.estado.fabricas.padaria.fila[0].receita, 'pao');
   // vender na feira paga metade do valor
   const s = ana.saldo;

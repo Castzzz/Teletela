@@ -96,10 +96,10 @@ export const BAR_EXTRA = 1, BARMAN = 1.25;
 export const CELEIRO_RESERVA = 10; // porções guardadas pras fábricas quando já existe alguma fábrica construída
 // Receitas artesanais que substituem a fruta crua no Bar (o bar para de consumir a fruta e serve o prato).
 export const UPGRADE_BAR = {
-  trigo:   ['pao_mel', 'focaccia'],
-  milho:   ['pao', 'croissant', 'pizza'],
+  trigo:   ['pao', 'croissant', 'pao_mel', 'focaccia'],
+  milho:   ['pizza'],
   cana:    ['creme', 'suco_laranja'],
-  morango: ['bolo_morango', 'iogurte'],
+  morango: ['iogurte', 'bolo_morango'],
   laranja: ['suco_laranja'],
   cafe:    ['cappuccino', 'bolo_cafe'],
   uva:     ['vinho_art', 'geleia_uva', 'tabua_frios'],
@@ -1196,10 +1196,10 @@ export const ITENS = {
   iogurte:        { nome: 'Iogurte de morango', valor: 60,  icone: 'soymilk_strawberry' },
   queijo:         { nome: 'Queijo',             valor: 120, icone: 'cheese_gouda' },
   // Padaria
-  pao:            { nome: 'Pão de milho',       valor: 28,  icone: 'pastry_bread' },
-  croissant:      { nome: 'Croissant',          valor: 85,  icone: 'pastry_croissant' },
-  pao_mel:        { nome: 'Pão de mel',         valor: 68,  icone: 'food_honeybread' },
-  focaccia:       { nome: 'Focaccia de trufa',  valor: 225, icone: 'food_focaccia' },
+  pao:            { nome: 'Pão caseiro',        valor: 30,  icone: 'pastry_bread' },
+  croissant:      { nome: 'Croissant',          valor: 92,  icone: 'pastry_croissant' },
+  pao_mel:        { nome: 'Pão de mel',         valor: 72,  icone: 'food_honeybread' },
+  focaccia:       { nome: 'Focaccia de trufa',  valor: 235, icone: 'food_focaccia' },
   // Cafeteria & Sucos
   suco_laranja:   { nome: 'Suco de laranja',    valor: 46,  icone: 'fruit_orange_slice' },
   cappuccino:     { nome: 'Cappuccino',         valor: 115, icone: 'coffee_espresso' },
@@ -1285,10 +1285,10 @@ export const RECEITAS = {
   racao:          { fabrica: 'moinho',      tempo: 2 * MIN,  faz: 3, pede: { milho: 2 } },
   farinha:        { fabrica: 'moinho',      tempo: 3 * MIN,  faz: 2, pede: { trigo: 3 } },
   acucar:         { fabrica: 'moinho',      tempo: 4 * MIN,  faz: 2, pede: { cana: 2 } },
-  // Padaria
-  pao:            { fabrica: 'padaria',     tempo: 5 * MIN,  faz: 1, pede: { milho: 3, ovo: 1 } },
-  croissant:      { fabrica: 'padaria',     tempo: 15 * MIN, faz: 1, pede: { milho: 2, leite: 2 } },
+  // Padaria (toda baseada em Farinha desde o início: Trigo → Farinha + bichos/laticínio)
+  pao:            { fabrica: 'padaria',     tempo: 5 * MIN,  faz: 1, pede: { farinha: 2, ovo: 1 } },
   pao_mel:        { fabrica: 'padaria',     tempo: 15 * MIN, faz: 1, pede: { farinha: 2, mel: 1, ovo: 1 } },
+  croissant:      { fabrica: 'padaria',     tempo: 15 * MIN, faz: 1, pede: { farinha: 2, leite: 2 } },
   focaccia:       { fabrica: 'padaria',     tempo: 20 * MIN, faz: 1, pede: { farinha: 2, trufa: 1, queijo: 1 } },
   // Laticínio
   manteiga:       { fabrica: 'laticinio',   tempo: 6 * MIN,  faz: 1, pede: { leite: 2 } },
