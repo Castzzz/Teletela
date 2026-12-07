@@ -1699,6 +1699,9 @@ export function garantirBarracaVagas(e) {
   const v = vagasBarraca(e);
   e.barraca ??= [];
   while (e.barraca.length < v) e.barraca.push(null);
+  // Vaga que deixou de existir (ex.: a Vila caiu de nível ou virou a temporada): some quando
+  // ficar vazia; a oferta que estiver lá continua até vender ou ser tirada.
+  while (e.barraca.length > v && e.barraca.at(-1) == null) e.barraca.pop();
 }
 
 export function garantirFazenda(e, agora = e.ultimo) {
@@ -2447,7 +2450,9 @@ function avancarBarracaNpc(e, agora) {
     if (agora - o.em < BARRACA.npcApos) continue;
     if (o.preco > tetoNpcBarraca(o.item, o.qtd)) continue;
     const npc = NPCS_BALCAO[Math.abs(Math.floor(o.em / 1000) + vaga * 7) % NPCS_BALCAO.length]?.nome || 'Um morador';
-    ganhar(e, o.preco);
+    // Vai pro cofre (como a feira do fazendeiro): o avancar roda fora da carteira no servidor,
+    // e e.fichas aqui não existe; com ganhar() as coins sumiam.
+    e.cofre += o.preco;
     e.barraca[vaga] = null;
     if (e.barracaDestaque?.vaga === vaga) e.barracaDestaque = null;
     e.barracaVendasNpc ??= [];
@@ -3068,7 +3073,7 @@ Object.assign(acoes, {
   // ---- Barraquinha ----
   porNaBarraca(e, vaga, item, qtd, preco, agora = Date.now()) {
     garantirBarracaVagas(e);
-    if (!(vaga >= 0 && vaga < e.barraca.length) || e.barraca[vaga]) return { ok: false, erro: 'Essa vaga está ocupada.' };
+    if (!(vaga >= 0 && vaga < vagasBarraca(e)) || e.barraca[vaga]) return { ok: false, erro: 'Essa vaga está ocupada.' };
     if (!ehNegociavel(item) || !Number.isInteger(qtd) || qtd < 1 || qtd > BARRACA.maxQtd) return { ok: false, erro: 'Escolha o que vender.' };
     const [min, max] = faixaPreco(item, qtd);
     if (!Number.isInteger(preco) || preco < min || preco > max) return { ok: false, erro: `O preço vai de ${min} a ${max}.` };
@@ -3193,11 +3198,13 @@ export const COOPERATIVA_ESTAGIOS = [
   { nivel: 4, nome: 'Praça da Vila',       sprite: 'cassino/vila_4_praca.png',     metaBase: 1000, buff: '+8% velocidade nas fábricas pra todos' },
   { nivel: 5, nome: 'Monumento Fartus',    sprite: 'cassino/vila_5_monumento.png', metaBase: 1500, buff: '+1 ★ bônus no fim da temporada (≥ 150 pts)' },
 ];
-export function estagioVila(pontos, ativos = 1) {
+// nivelMin: o maior nível já alcançado na temporada. A meta cresce com quem está ativo,
+// então sem isso a Vila descia de nível (e perdia os bônus) quando mais amigos voltavam a jogar.
+export function estagioVila(pontos, ativos = 1, nivelMin = 0) {
   const n = Math.max(1, Math.min(10, Math.floor(ativos || 1)));
-  let atual = COOPERATIVA_ESTAGIOS[0];
+  let atual = COOPERATIVA_ESTAGIOS[Math.max(0, Math.min(COOPERATIVA_ESTAGIOS.length - 1, Math.floor(nivelMin) || 0))];
   for (const st of COOPERATIVA_ESTAGIOS) {
-    if (pontos >= st.metaBase * n) atual = st;
+    if (st.nivel > atual.nivel && pontos >= st.metaBase * n) atual = st;
   }
   const prox = COOPERATIVA_ESTAGIOS[atual.nivel + 1] || null;
   const metaAtual = atual.metaBase * n;
@@ -3260,15 +3267,18 @@ export function doarParaVila(e, item, agora) {
   return { ok: true, item, qtd, pts: ganhoPts, vales: 0, restanteHoje: VILA_DOACAO_DIA - e.vilaDoacaoHoje };
 }
 
-export function doarNoPedido(e, item, qtd, agora) {
+// jaDoado: quanto esse doador já tinha posto nesse pedido. Doar aos poucos rende o mesmo
+// que doar tudo de uma vez: coins pelo total, e o Vale e a ajuda só na primeira doação.
+export function doarNoPedido(e, item, qtd, agora, jaDoado = 0) {
   virarDia(e, agora);
   if (!ehNegociavel(item) || !Number.isInteger(qtd) || qtd < 1) return { ok: false, erro: 'Quantidade inválida.' };
   if (quanto(e, item) < qtd - 1e-9) return { ok: false, erro: `Você não tem ${qtd}× ${nomeDe(item)}.` };
   tirar(e, item, qtd);
-  const valor = coinsDoacaoPedido(item, qtd);
-  ganhar(e, valor);
-  const vales = darVales(e, 1, agora);
-  contarStat(e, 'ajudas', 1);
+  const valor = coinsDoacaoPedido(item, jaDoado + qtd) - (jaDoado > 0 ? coinsDoacaoPedido(item, jaDoado) : 0);
+  if (valor > 0) ganhar(e, valor);
+  const primeira = !(jaDoado > 0);
+  const vales = primeira ? darVales(e, 1, agora) : 0;
+  if (primeira) contarStat(e, 'ajudas', 1);
   return { ok: true, valor, vales };
 }
 export function entregarNoPedidoDono(e, item, qtd) {

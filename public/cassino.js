@@ -233,7 +233,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       } else if (ult.id > ultVendaNpcBarraca) {
         for (const v of e.barracaVendasNpc) {
           if (v.id > ultVendaNpcBarraca && ativo() && !visitando) {
-            showToast(`🛒 ${v.npc} comprou ${v.qtd}× ${R.nomeDe(v.item)} da sua Barraquinha (+${fmt(v.preco)} coins)!`, 'success', 4500);
+            showToast(`🛒 ${v.npc} comprou ${v.qtd}× ${R.nomeDe(v.item)} da sua Barraquinha (+${fmt(v.preco)} no cofre)!`, 'success', 4500);
           }
         }
         ultVendaNpcBarraca = ult.id;

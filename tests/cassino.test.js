@@ -2364,11 +2364,11 @@ test('barraquinha: morador da vila compra oferta encalhada após 12h se preço f
   assert.ok(e.barraca[0] && e.barraca[1], 'antes de 12h ambas as ofertas seguem lá');
 
   // 12h depois: morador compra a oferta justa (vaga 0), mas deixa a cara (vaga 1) pros amigos
-  const fichasAntes = e.fichas;
+  const cofreAntes = e.cofre;
   R.avancar(e, t0 + 12 * R.HORA);
   assert.equal(e.barraca[0], null, 'oferta justa foi comprada pelo morador');
   assert.ok(e.barraca[1], 'oferta acima de 2x não é comprada por NPC');
-  assert.equal(e.fichas - fichasAntes, tetoJusto, 'coins creditados corretamente');
+  assert.ok(e.cofre - cofreAntes >= tetoJusto, 'o valor da venda cai no cofre');
   assert.equal(e.barracaVendasNpc.length, 1);
   assert.equal(e.barracaVendasNpc[0].preco, tetoJusto);
 });
@@ -2397,4 +2397,78 @@ test('melhorar moinho acelera todas as 3 receitas (-10%/-20%/-30%) e dá +1 Fari
   assert.equal(R.fazDe(e, 'racao'), 6);
   assert.equal(R.fazDe(e, 'farinha'), 3);
   assert.equal(R.fazDe(e, 'acucar'), 3);
+});
+
+test('morador da vila: no servidor o valor da venda chega (cai no cofre e vira coin ao coletar)', () => {
+  const { conectar, passar } = montar();
+  const a = conectar('Ana');
+  for (let k = 0; k < 2; k++) {
+    for (let i = 0; i < 5; i++) a.pedir('plantar', { i, cultura: 'trigo' });
+    passar(3 * R.MIN);
+    for (let i = 0; i < 5; i++) a.pedir('colher', { i });
+  }
+  const preco = R.tetoNpcBarraca('trigo', 5);
+  assert.ok(!a.pedir('porNaBarraca', { vaga: 0, item: 'trigo', qtd: 5, preco }).erro);
+  const cofreAntes = a.pedir('ver').estado.cofre;
+  passar(13 * R.HORA);
+  const v = a.pedir('ver');
+  assert.equal(v.estado.barraca[0], null);
+  assert.ok(v.estado.cofre - cofreAntes >= preco, 'a venda entrou no cofre');
+  const antes = a.saldo;
+  a.pedir('coletar');
+  assert.ok(a.saldo - antes >= preco, 'e vira coin ao coletar');
+});
+
+test('pedido da vizinhança: doar de 1 em 1 rende igual a doar tudo de uma vez', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cassino-pedido-'));
+  try {
+    const rodada = (aos1) => {
+      const { conectar } = montar({ diretorio: fs.mkdtempSync(path.join(dir, 'x')), teste: true });
+      const a = conectar('Ana'), b = conectar('Beto');
+      a.pedir('maximizarTeste'); b.pedir('maximizarTeste');
+      const id = b.pedir('criarPedido', { item: 'milho', qtd: 8 }).resultado.pedido.id;
+      const valesAntes = a.pedir('ver').estado.vales;
+      const saldoAntes = a.saldo;
+      const vilaAntes = a.pedir('jornal').jornal.vila.meusPontos;
+      if (aos1) for (let k = 0; k < 8; k++) assert.ok(!a.pedir('doarPedido', { id, qtd: 1 }).erro);
+      else assert.ok(!a.pedir('doarPedido', { id, qtd: 8 }).erro);
+      const j = a.pedir('jornal').jornal;
+      return { vales: a.pedir('ver').estado.vales - valesAntes, coins: a.saldo - saldoAntes, vila: j.vila.meusPontos - vilaAntes, mutirao: j.mutirao };
+    };
+    const aos1 = rodada(true), deUmaVez = rodada(false);
+    assert.equal(aos1.vales, deUmaVez.vales, 'mesmos Vales');
+    assert.equal(aos1.vila, deUmaVez.vila, 'mesmos pontos da Vila');
+    assert.equal(aos1.vila, R.VILA_PONTOS.pedidoMax);
+    assert.equal(aos1.coins, deUmaVez.coins, 'mesmas coins');
+    assert.deepEqual(aos1.mutirao, deUmaVez.mutirao, 'mesmo mutirão');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Vila não desce de nível quando mais gente fica ativa', () => {
+  assert.equal(R.estagioVila(R.COOPERATIVA_ESTAGIOS[3].metaBase * 2, 2).nivel, 3);
+  assert.equal(R.estagioVila(R.COOPERATIVA_ESTAGIOS[3].metaBase * 2, 6).nivel, 1, 'sem piso, cairia');
+  const st = R.estagioVila(R.COOPERATIVA_ESTAGIOS[3].metaBase * 2, 6, 3);
+  assert.equal(st.nivel, 3, 'com o nível já alcançado, fica');
+  assert.equal(st.pct, 0);
+  assert.equal(R.estagioVila(R.COOPERATIVA_ESTAGIOS[4].metaBase * 6, 6, 3).nivel, 4, 'e ainda sobe');
+});
+
+test('vaga extra da barraquinha some quando a Vila perde o bônus (e a oferta nela fica até sair)', () => {
+  const t0 = 1_700_000_000_000;
+  const e = R.novoEstado(t0);
+  e.estoque.trigo = 20;
+  const base = R.vagasBarraca(e);
+  e.vilaNivel = 3;
+  R.garantirBarracaVagas(e);
+  assert.equal(e.barraca.length, base + 1);
+  assert.ok(R.acoes.porNaBarraca(e, base, 'trigo', 2, 2, t0).ok, 'usa a vaga extra');
+  e.vilaNivel = 0;
+  R.garantirBarracaVagas(e);
+  assert.equal(e.barraca.length, base + 1, 'a oferta continua lá');
+  assert.ok(R.acoes.tirarDaBarraca(e, base).ok);
+  R.garantirBarracaVagas(e);
+  assert.equal(e.barraca.length, base, 'vazia, a vaga some');
+  assert.ok(!R.acoes.porNaBarraca(e, base, 'trigo', 2, 2, t0).ok, 'não dá pra anunciar fora das vagas');
 });

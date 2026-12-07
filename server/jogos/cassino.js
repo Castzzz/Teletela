@@ -278,7 +278,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   }
   function sincronizarVilaNoEstado(chave, e) {
     const v = garantirVila();
-    const st = R.estagioVila(v.pontos, ativosVila());
+    const st = R.estagioVila(v.pontos, ativosVila(), v.nivel);
     e.vilaNivel = st.nivel;
     e.vilaPontos = v.contribuicoes[chave] || 0;
     R.garantirBarracaVagas(e);
@@ -296,10 +296,10 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     if (exigirMarco && (!j || R.marcoFazenda(j.estado) < R.VILA_MARCO)) return null;
     const v = garantirVila();
     const ativos = ativosVila();
-    const antes = R.estagioVila(v.pontos, ativos).nivel;
+    const antes = R.estagioVila(v.pontos, ativos, v.nivel).nivel;
     v.pontos += pts;
     v.contribuicoes[chave] = (v.contribuicoes[chave] || 0) + pts;
-    const depois = R.estagioVila(v.pontos, ativos);
+    const depois = R.estagioVila(v.pontos, ativos, v.nivel);
     v.nivel = depois.nivel;
     if (j) sincronizarVilaNoEstado(chave, j.estado);
     invalidarJornal();
@@ -321,7 +321,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   function resumoVila(chave) {
     const v = garantirVila();
     const ativos = ativosVila();
-    const st = R.estagioVila(v.pontos, ativos);
+    const st = R.estagioVila(v.pontos, ativos, v.nivel);
     const j = jogadores.get(chave);
     const marco = j ? R.marcoFazenda(j.estado) : 1;
     const top = Object.entries(v.contribuicoes)
@@ -376,7 +376,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     const t = agora();
     limparPedidosExpirados(t);
     const v = garantirVila();
-    const st = R.estagioVila(v.pontos, ativosVila());
+    const st = R.estagioVila(v.pontos, ativosVila(), v.nivel);
     const m = garantirMutirao();
     const pedidosAbertos = pedidos.filter(pd => pd.chave !== chave && pd.recebido < pd.qtd).length;
     const base = montarBaseJornal(t);
@@ -968,15 +968,18 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (!outro) return cb({ erro: 'Vizinho não encontrado.' });
           const falta = pd.qtd - pd.recebido;
           const qtd = Math.max(1, Math.min(falta, Math.floor(Number(p.qtd) || 1)));
-          r = rodar(e => R.doarNoPedido(e, pd.item, qtd, t), { gravarJa: false });
+          // Pontos, Vale e mutirão contam pelo total do doador nesse pedido (de 1 em 1 rendia mais).
+          const dExist = pd.doadores.find(x => x.chave === chave);
+          const jaDoado = dExist?.qtd || 0;
+          r = rodar(e => R.doarNoPedido(e, pd.item, qtd, t, jaDoado), { gravarJa: false });
           if (r.ok) {
             R.entregarNoPedidoDono(outro.estado, pd.item, qtd);
             pd.recebido += qtd;
-            const dExist = pd.doadores.find(x => x.chave === chave);
             if (dExist) dExist.qtd += qtd; else pd.doadores.push({ chave, nome: nome || 'Alguém', qtd });
-            const ptsVila = Math.min(R.VILA_PONTOS.pedidoMax, qtd * R.VILA_PONTOS.pedido);
-            somarVila(chave, nome, ptsVila);
-            somarMutirao(chave, 'ajudas', 1);
+            const ptsDe = n => Math.min(R.VILA_PONTOS.pedidoMax, n * R.VILA_PONTOS.pedido);
+            const ptsVila = ptsDe(jaDoado + qtd) - ptsDe(jaDoado);
+            if (ptsVila > 0) somarVila(chave, nome, ptsVila);
+            if (!jaDoado) somarMutirao(chave, 'ajudas', 1);
             const completou = pd.recebido >= pd.qtd;
             if (completou) {
               pedidos = pedidos.filter(x => x.id !== pd.id);
