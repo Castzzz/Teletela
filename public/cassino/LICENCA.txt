@@ -47,3 +47,4 @@ Novos sprites da Fazenda 6.0 (CC0 / CC BY):
 - fab_cafeteria.png, fab_cozinha.png e vila_1_poco.png: Ivan Voirol ("Slates v.2 [32x32px orthogonal tileset]", OpenGameArt, CC BY 4.0 — https://opengameart.org/content/slates-32x32px-orthogonal-tileset-by-ivan-voirol).
 - vila_2_fonte.png e vila_5_monumento.png: "Statues & Fountains Collection" (OpenGameArt, CC0 — https://opengameart.org/content/statues-fountains-collection).
 - vila_4_praca.png: Open Pixel Project ("OPP2017 Village and Room", OpenGameArt, CC0 — https://opengameart.org/content/opp2017-village-and-room).
+- cerc_galinheiro.png, cerc_apiario.png, cerc_curral.png e cerc_chiqueiro.png: bluecarrot16, TheraHedwig e Ivan Voirol ("[LPC] Farm", OpenGameArt, CC BY 4.0 — https://opengameart.org/content/lpc-farm).

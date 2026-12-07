@@ -1751,7 +1751,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         + imgFaz('feno-pequeno', 10, 4, 16, 16)
         + (R.nivelCercado(x, 'galinha') >= 1 ? imgFaz('flor-amarela', -12, 8, 11, 11) : '')
         + (R.nivelCercado(x, 'galinha') >= 2 ? imgFaz('caixote', -14, ph - 16, 16, 16) : '')
-        + (R.nivelCercado(x, 'galinha') >= 3 ? imgFaz('feno-pequeno', pw - 2, 4, 16, 16) : '')
+        + (R.nivelCercado(x, 'galinha') >= 3 ? `<img class="faz-img" src="cassino/cerc_galinheiro.png" alt="" style="--fx:${pw - 36};--fy:-24;--fw:36;--fh:56">` : '')
         + (R.nivelCercado(x, 'galinha') >= 4 ? `<img class="faz-img" src="cassino/decor_barris.png" alt="" style="--fx:-14;--fy:${ph - 32};--fw:16;--fh:16">` : '')
         + `<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente-galinheiro.png" alt="">`
         + imgFaz('placa-galinha', pw - 18, ph - 17, 14, 13, 'faz-placa faz-cerca-placa-edit');
@@ -1762,8 +1762,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         + imgFaz('cocho-feno', 10, 5, 44, 16)
         + (nvV >= 1 ? imgFaz('flor-branca', -12, 8, 11, 11) : '')
         + (nvV >= 2 ? imgFaz('feno-pequeno', -14, ph - 16, 16, 16) : '')
-        + (nvV >= 3 ? `<img class="faz-img" src="cassino/decor_barris.png" alt="" style="--fx:${pw - 2};--fy:${ph - 16};--fw:16;--fh:16">` : '')
-        + (nvV >= 4 ? imgFaz('caixote', -14, ph - 32, 16, 16) : '')
+        + (nvV >= 3 ? `<img class="faz-img" src="cassino/cerc_curral.png" alt="" style="--fx:${Math.round(pw / 2 - 24)};--fy:-26;--fw:48;--fh:60">` : '')
+        + (nvV >= 4 ? `<img class="faz-img" src="cassino/decor_barris.png" alt="" style="--fx:${pw - 2};--fy:${ph - 16};--fw:16;--fh:16">` + imgFaz('caixote', -14, ph - 32, 16, 16) : '')
         + `<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente-curral.png" alt="">`
         + imgFaz('placa-vaca', pw - 18, ph - 17, 14, 13, 'faz-placa faz-cerca-placa-edit');
     } else if (tipo === 'apiario') {
@@ -1773,8 +1773,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         + Array.from({ length: n }, (_, k) => `<img class="faz-img" src="cassino/colmeia.png" alt="" style="--fx:${10 + k * 19};--fy:${12 + (k % 2) * 8};--fw:16;--fh:16">`).join('')
         + imgFaz('flor-amarela', 12, ph - 20, 11, 11) + imgFaz('flor-rosa', pw - 36, ph - 22, 11, 14)
         + (nvA >= 1 ? imgFaz('flor-vermelha', pw - 18, ph - 20, 11, 12) : '')
-        + (nvA >= 2 ? imgFaz('flor-branca', -12, 8, 11, 11) : '')
-        + (nvA >= 3 ? imgFaz('caixote', -14, ph - 16, 16, 16) : '')
+        + (nvA >= 2 ? imgFaz('flor-branca', -12, 8, 11, 11) + imgFaz('caixote', -14, ph - 16, 16, 16) : '')
+        + (nvA >= 3 ? `<img class="faz-img" src="cassino/cerc_apiario.png" alt="" style="--fx:${Math.round(pw / 2 - 24)};--fy:-18;--fw:48;--fh:34">` : '')
         + (nvA >= 4 ? `<img class="faz-img" src="cassino/decor_barris.png" alt="" style="--fx:${pw - 2};--fy:${ph - 16};--fw:16;--fh:16">` : '')
         + `<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente.png" alt="">`
         + imgFaz('placa-mel', pw - 18, ph - 17, 14, 13, 'faz-placa faz-cerca-placa-edit');
@@ -1785,8 +1785,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         + imgFaz('feno-pequeno', 10, 6, 16, 16)
         + (nvP >= 1 ? imgFaz('lenha', -14, ph - 15, 16, 15) : '')
         + (nvP >= 2 ? imgFaz('caixote', pw - 2, ph - 16, 16, 16) : '')
-        + (nvP >= 3 ? imgFaz('flor-amarela', -12, 8, 11, 11) + imgFaz('feno-pequeno', pw - 2, 6, 16, 16) : '')
-        + (nvP >= 4 ? `<img class="faz-img" src="cassino/decor_barris.png" alt="" style="--fx:${pw - 2};--fy:${ph - 32};--fw:16;--fh:16">` : '')
+        + (nvP >= 3 ? `<img class="faz-img" src="cassino/cerc_chiqueiro.png" alt="" style="--fx:${Math.round(pw / 2 - 22)};--fy:-24;--fw:44;--fh:55">` : '')
+        + (nvP >= 4 ? `<img class="faz-img" src="cassino/decor_barris.png" alt="" style="--fx:${pw - 2};--fy:${ph - 32};--fw:16;--fh:16">` + imgFaz('flor-amarela', -12, 8, 11, 11) : '')
         + `<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente-galinheiro.png" alt="">`
         + imgFaz('placa-trufa', pw - 18, ph - 17, 14, 13, 'faz-placa faz-cerca-placa-edit');
     } else if (tipo === 'pomar') {
@@ -1912,7 +1912,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
     $('.cassino-dica-edicao-faz').hidden = !editandoFaz || Boolean(visitando);
 
-    const nova = `${visitando?.chave}|${x.niveis.terreno}|${x.canteiros.length}|${x.niveis.adubo}|${x.niveis.celeiro}|${x.bichos?.galinha?.length}|${x.bichos?.vaca?.length}|${x.bichos?.abelha?.length}|${x.bichos?.porco?.length}|${(x.arvores || []).map(a => a.tipo + (a.murcha ? 'm' : '')).join(',')}|${JSON.stringify(x.fazendaDecor || {})}|${x.niveis.fazendeiro > 0 ? 1 : 0}|${x.niveis.tratador}|${Object.keys(x.especialistas || {}).sort().join(',')}|${JSON.stringify(x.fazendaLayout)}|${editandoFaz}`;
+    const nova = `${visitando?.chave}|${x.niveis.terreno}|${x.canteiros.length}|${x.niveis.adubo}|${x.niveis.celeiro}|${x.niveis.moinho}|${JSON.stringify(x.cercados || {})}|${R.ministroAtivo(x, t) ? 1 : 0}|${x.bichos?.galinha?.length}|${x.bichos?.vaca?.length}|${x.bichos?.abelha?.length}|${x.bichos?.porco?.length}|${(x.arvores || []).map(a => a.tipo + (a.murcha ? 'm' : '')).join(',')}|${JSON.stringify(x.fazendaDecor || {})}|${x.niveis.fazendeiro > 0 ? 1 : 0}|${x.niveis.tratador}|${Object.keys(x.especialistas || {}).sort().join(',')}|${JSON.stringify(x.fazendaLayout)}|${editandoFaz}`;
     if (nova !== assinaturaFaz && !arrastoFaz) {
       assinaturaFaz = nova;
       $('.cassino-fazenda-fundo').innerHTML = fundoFazenda(x);
