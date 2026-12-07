@@ -49,8 +49,8 @@ export const MELHORIAS = {
   // 6.0: recolhe produtos prontos de todas as fábricas e dá +1 espaço automático pros Mestres de Fábrica
   coletor:   { nome: 'Supervisor',         valores: [0, 1],                    custo: [10000],                      unidade: '' },
   despensa:  { nome: 'Despensa',          valores: [30, 50, 80, 120, 170, 230, 300, 400, 520, 650], custo: [400, 900, 1800, 3500, 6000, 10000, 15000, 22000, 32000], unidade: 'itens' },
-  // 6.0: terreno da fazenda cresce pra direita e pra baixo (como o salão), abrindo espaço pras novas fábricas e cercados
-  terreno:   { nome: 'Ampliar terreno',   valores: [0, 1, 2],                  custo: [4000, 14000],                unidade: '' },
+  // 6.0: terreno da fazenda cresce pra direita e pra baixo (como o salão), abrindo espaço pras novas fábricas, cercados e decoração
+  terreno:   { nome: 'Ampliar terreno',   valores: [0, 1, 2, 3, 4],            custo: [4000, 14000, 28000, 50000],  unidade: '' },
   // 6.0: mais vagas pra anunciar itens na barraquinha (de 4 até 8)
   barraca:   { nome: 'Vagas na barraquinha', valores: [4, 5, 6, 7, 8],         custo: [800, 1800, 3500, 6500],      unidade: 'vagas' },
   // 6.0: conjunto extra móvel de 10 canteiros (2×5) na fazenda (total até 30 canteiros)
@@ -489,7 +489,7 @@ export const PECAS_FAZENDA = {
 };
 // Área da fazenda em células de 8 px: cresce só pra direita e pra baixo com "Ampliar terreno",
 // mantendo todas as posições salvas válidas.
-const TERRENOS_FAZENDA = [[64, 44], [72, 48], [78, 52]];
+const TERRENOS_FAZENDA = [[64, 44], [72, 48], [78, 52], [86, 58], [96, 64]];
 const FIXOS_FAZENDA = [];
 export function terrenoFazenda(e) {
   const n = Math.min(e?.niveis?.terreno || 0, TERRENOS_FAZENDA.length - 1);
@@ -1361,7 +1361,12 @@ export function perfilDropPadrao(e) {
 }
 export function materiaisMelhoria(e, id) {
   const n = e.niveis?.[id] || 0;
-  if (id === 'terreno') return [{ tabua: 2, prego: 2, corda: 2 }, { tabua: 4, prego: 4, corda: 4 }][n] || null;
+  if (id === 'terreno') return [
+    { tabua: 2, prego: 2, corda: 2 },
+    { tabua: 4, prego: 4, corda: 4 },
+    { tabua: 6, prego: 6, corda: 6 },
+    { tabua: 8, prego: 8, corda: 8 },
+  ][n] || null;
   if (id === 'horta') return [{ tabua: 3, prego: 2, corda: 1 }][n] || null;
   if (id === 'barraca') return [{ tabua: 1, prego: 1 }, { tabua: 2, prego: 1, corda: 1 }, { tabua: 2, prego: 2, corda: 1 }, { tabua: 3, prego: 3, corda: 2 }][n] || null;
   if (id === 'celeiro' && n >= 6 && n < MELHORIAS.celeiro.custo.length) {

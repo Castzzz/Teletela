@@ -1173,7 +1173,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         addMelh('adubo', arteImg('cassino/adubo.png', 64, 64), v => `Plantas ${v}% mais rápidas`, null, 'vitrine-fazenda');
         addMelh('celeiro', arteImg('cassino-local/fazenda/celeiro.png', 84, 96), v => `Guarda ${v} porções`, null, 'vitrine-fazenda');
         addMelh('despensa', arteImg('cassino/cheese_gouda.png', 64, 64), v => `Guarda ${v} itens das fábricas e bichos`, null, 'vitrine-fazenda');
-        addMelh('terreno', arteImg('cassino-local/fazenda/grama.png', 64, 64), v => v === 0 ? 'Terreno padrão (64×44)' : v === 1 ? 'Terreno grande (72×48)' : 'Terreno gigante (78×52)', 'Ampliar', 'vitrine-fazenda');
+        addMelh('terreno', arteImg('cassino-local/fazenda/grama.png', 64, 64), v => ['Terreno padrão (64×44)', 'Terreno grande (72×48)', 'Terreno gigante (78×52)', 'Fazenda espaçosa (86×58)', 'Estância monumental (96×64)'][v] || 'Estância monumental (96×64)', 'Ampliar', 'vitrine-fazenda');
         addMelh('barraca', arteImg('cassino-local/fazenda/barraquinha.png', 64, 56), v => `${v} vagas pra anunciar na barraquinha`, null, 'vitrine-fazenda');
       } else if (abaAtiva === 'pomar') {
         const qtdArv = (e.arvores || []).length;
@@ -1729,29 +1729,37 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
     return { x: 14 + (i % 5) * 23, y: 38 + Math.floor(i / 5) * 34 };
   };
-  let kFaz = 2, zoomFaz = 1, panFaz = { x: 0, y: 0 }, arrastoPanFaz = null, assinaturaFaz = '', editandoFaz = false, rascunhoFaz = null, salvandoLayoutFaz = false, arrastoFaz = null, construcaoAberta = null, abaBarraca = 'barraca', abaCeleiro = 'colheita';
+  const ZOOM_FAZ_MIN = 1.35, ZOOM_FAZ_MAX = 2.45;
+  let kFaz = 2, zoomFaz = ZOOM_FAZ_MIN, panFaz = { x: 0, y: 0 }, camAntesEdicaoFaz = null, arrastoPanFaz = null, assinaturaFaz = '', editandoFaz = false, rascunhoFaz = null, salvandoLayoutFaz = false, arrastoFaz = null, construcaoAberta = null, abaBarraca = 'barraca', abaCeleiro = 'colheita';
   function aplicarCameraFaz() {
     const el = fazEl(), cenaEl = $('.cassino-cena[data-cena="roca"]');
     if (!el || !cenaEl) return;
-    zoomFaz = Math.max(1, Math.min(2.4, Math.round(zoomFaz * 100) / 100));
-    if (zoomFaz <= 1.001) {
-      zoomFaz = 1;
-      panFaz.x = 0; panFaz.y = 0;
-    } else {
-      const w = el.offsetWidth * zoomFaz, h = el.offsetHeight * zoomFaz;
-      const maxX = Math.max(40, (w - cenaEl.clientWidth) / 2 + 48);
-      const maxY = Math.max(40, (h - cenaEl.clientHeight) / 2 + 48);
-      panFaz.x = Math.max(-maxX, Math.min(maxX, panFaz.x));
-      panFaz.y = Math.max(-maxY, Math.min(maxY, panFaz.y));
-    }
+    const minZ = editandoFaz ? 1 : ZOOM_FAZ_MIN;
+    zoomFaz = Math.max(minZ, Math.min(ZOOM_FAZ_MAX, Math.round(zoomFaz * 100) / 100));
+    const f = fazDim();
+    const kEf = kFaz * zoomFaz;
+    const fw = f.w * kEf, fh = f.h * kEf;
+    const W = cenaEl.clientWidth, H = cenaEl.clientHeight;
+    const maxX = Math.max(0, (fw - W) / 2);
+    const maxY = Math.max(0, (fh - H) / 2);
+    panFaz.x = Math.max(-maxX, Math.min(maxX, panFaz.x));
+    panFaz.y = Math.max(-maxY, Math.min(maxY, panFaz.y));
+    el.style.setProperty('--k', String(kFaz));
     el.style.setProperty('--zoom-faz', String(zoomFaz));
     el.style.setProperty('--pan-x', `${Math.round(panFaz.x)}px`);
     el.style.setProperty('--pan-y', `${Math.round(panFaz.y)}px`);
-    cenaEl.classList.toggle('com-zoom', zoomFaz > 1.001);
+    // Alinha o fundo externo (pinheiros e grama) à escala e posição exatas da fazenda
+    const ox = (W - fw) / 2 + panFaz.x;
+    const oy = (H - fh) / 2 + panFaz.y;
+    cenaEl.style.setProperty('--k', String(kEf));
+    cenaEl.style.setProperty('--ox', `${Math.round(ox)}px`);
+    cenaEl.style.setProperty('--oy', `${Math.round(oy)}px`);
+    cenaEl.classList.toggle('com-zoom', maxX > 1 || maxY > 1);
+    const pctRel = editandoFaz && zoomFaz <= 1.01 ? 'Geral' : `${Math.round((zoomFaz / ZOOM_FAZ_MIN) * 100)}%`;
     const val = $('.cassino-zoom-faz .zoom-val');
-    if (val) val.textContent = `${Math.round(zoomFaz * 100)}%`;
+    if (val) val.textContent = pctRel;
     const rst = $('.cassino-zoom-faz .zoom-reset');
-    if (rst) rst.hidden = zoomFaz <= 1.001;
+    if (rst) rst.hidden = Math.abs(zoomFaz - minZ) < 0.02 && Math.abs(panFaz.x) < 4 && Math.abs(panFaz.y) < 4;
   }
   function clonarLayoutFaz(l) {
     const out = {};
@@ -1843,8 +1851,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     if (larg <= 0 || alt <= 0) return;
     const f = fazDim();
     const novo = escalaQueCabe(larg, alt, f.w, f.h, 6);
-    if (novo !== kFaz) { kFaz = novo; fazEl().style.setProperty('--k', kFaz); for (const b of bichos) colocarBicho(b); }
-    preencherCena(cenaEl, novo, f.w, f.h);
+    if (novo !== kFaz) { kFaz = novo; for (const b of bichos) colocarBicho(b); }
+    fazEl().style.setProperty('--k', kFaz);
     aplicarCameraFaz();
   }
 
@@ -1862,17 +1870,12 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
 
   function htmlPecaFazenda(x, tipo, i, [px, py]) {
     const p = R.PECAS_FAZENDA[tipo];
-    const ehCercado = tipo === 'galinheiro' || tipo === 'curral' || tipo === 'apiario' || tipo === 'chiqueiro' || tipo === 'pomar';
+    const ehCercado = tipo === 'galinheiro' || tipo === 'curral' || tipo === 'chiqueiro' || tipo === 'pomar';
     const z = tipo === 'campo' ? 2 : ehCercado ? py * C : (py + p.h) * C;
     let dentro = '';
     const [pw, ph] = p.px;
     const prop = (nome, fx, fy, fw = 16, fh = 16) => `<img class="faz-img" src="cassino/prop_${nome}.png" alt="" style="--fx:${fx};--fy:${fy};--fw:${fw};--fh:${fh}">`;
-    const estiloCerca = (bTipo, nv) => {
-      if (bTipo === 'galinha') return nv >= 3 ? 'dou' : 'mad';
-      if (bTipo === 'abelha')  return nv >= 2 ? 'dou' : 'mad';
-      if (bTipo === 'vaca')    return nv >= 3 ? 'tro' : 'mad';
-      return nv >= 3 ? 'dou' : 'tro'; // porco
-    };
+    const estiloCerca = (bTipo, nv) => (nv >= 2 ? 'tro' : 'mad');
     const bTipoCerc = { galinheiro: 'galinha', curral: 'vaca', apiario: 'abelha', chiqueiro: 'porco' }[tipo];
     const stCerc = bTipoCerc ? estiloCerca(bTipoCerc, R.nivelCercado(x, bTipoCerc)) : null;
     const srcCercaFundo = stCerc ? `cassino/cerca_${stCerc}_${pw}_fundo.png` : '';
@@ -1912,14 +1915,17 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     } else if (tipo === 'apiario') {
       const n = Math.max(1, x.bichos?.abelha?.length || 1);
       const nvA = R.nivelCercado(x, 'abelha');
-      dentro = `<img class="faz-sprite" src="${srcCercaFundo}" alt="">`
-        + Array.from({ length: n }, (_, k) => `<img class="faz-img" src="cassino/colmeia.png" alt="" style="--fx:${16 + k * 16};--fy:15;--fw:16;--fh:16">`).join('')
-        + (nvA >= 4 ? prop('girassol', 16, 31) : imgFaz('flor-amarela', 18, 35, 11, 11))
-        + (nvA >= 1 ? prop('girassol', 32, 31) : '')
-        + (nvA >= 2 ? prop('arbusto', 48, 31) : '')
-        + (nvA >= 3 ? prop('barril', 64, 31) : '')
-        + `<img class="faz-sprite faz-cerca-frente-edit" src="${srcCercaFrente}" alt="">`
-        + imgFaz('placa-mel', pw - 18, ph - 17, 14, 13, 'faz-placa faz-cerca-placa-edit');
+      const largColm = n * 18 - 2;
+      const x0Colm = Math.round((pw - largColm) / 2);
+      dentro = Array.from({ length: n }, (_, k) => `<img class="faz-img" src="cassino/colmeia.png" alt="" style="--fx:${x0Colm + k * 18};--fy:12;--fw:16;--fh:16">`).join('')
+        + imgFaz('flor-amarela', 12, 34, 11, 11)
+        + imgFaz('flor-rosa', 30, 38, 12, 11)
+        + imgFaz('flor-branca', 62, 36, 12, 12)
+        + (nvA >= 1 ? prop('girassol', 6, 26) : '')
+        + (nvA >= 2 ? prop('arbusto', 74, 28) : '')
+        + (nvA >= 3 ? prop('barril', 44, 34) : '')
+        + (nvA >= 4 ? prop('girassol', 24, 30) + prop('girassol', 60, 26) : '')
+        + imgFaz('placa-mel', pw - 18, ph - 17, 14, 13, 'faz-placa');
     } else if (tipo === 'chiqueiro') {
       const nvP = R.nivelCercado(x, 'porco');
       const cochoP = nvP >= 3 ? prop('cocho_pedra', 80, 15, 32, 16)
@@ -2308,18 +2314,29 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   }
   function alternarEdicaoFaz(ligar = !editandoFaz) {
     const quer = Boolean(ligar) && !visitando && R.retangulosFazenda(e).length > 0;
+    const mudou = quer !== editandoFaz;
     editandoFaz = quer;
     arrastoFaz = null;
     if (editandoFaz) {
       setSementeNaMao(null);
+      if (mudou) {
+        camAntesEdicaoFaz = { zoom: zoomFaz, x: panFaz.x, y: panFaz.y };
+        zoomFaz = 1; panFaz = { x: 0, y: 0 };
+      }
       rascunhoFaz = clonarLayoutFaz(e.fazendaLayout);
       fecharPainelFaz();
       alternarSelecaoCanteiros(false);
     } else {
       rascunhoFaz = null;
+      if (mudou) {
+        zoomFaz = camAntesEdicaoFaz ? Math.max(ZOOM_FAZ_MIN, camAntesEdicaoFaz.zoom) : ZOOM_FAZ_MIN;
+        panFaz = camAntesEdicaoFaz ? { x: camAntesEdicaoFaz.x, y: camAntesEdicaoFaz.y } : { x: 0, y: 0 };
+        camAntesEdicaoFaz = null;
+      }
     }
     assinaturaFaz = '';
     desenharRoca();
+    aplicarCameraFaz();
   }
   async function salvarLayoutFazendaUI() {
     if (!editandoFaz || !rascunhoFaz || salvandoLayoutFaz) return;
@@ -2344,8 +2361,12 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     e.fazendaLayout = clonarLayoutFaz(rascunhoFaz);
     rascunhoFaz = null;
     editandoFaz = false;
+    zoomFaz = camAntesEdicaoFaz ? Math.max(ZOOM_FAZ_MIN, camAntesEdicaoFaz.zoom) : ZOOM_FAZ_MIN;
+    panFaz = camAntesEdicaoFaz ? { x: camAntesEdicaoFaz.x, y: camAntesEdicaoFaz.y } : { x: 0, y: 0 };
+    camAntesEdicaoFaz = null;
     assinaturaFaz = '';
     desenharRoca();
+    aplicarCameraFaz();
     showToast('Layout da fazenda salvo!', 'success', 2000);
   }
   $('.cassino-fazenda-pecas').addEventListener('pointerdown', ev => {
@@ -3633,7 +3654,10 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       for (let i = 0; i < vacas; i++) novo(i % 2 ? 'vaca-marrom' : 'vaca', ac[0] + i * (ac[2] - ac[0]) / Math.max(1, vacas - 1 || 1), ac[1] + (i % 2) * (ac[3] - ac[1]), 0, ['vaca', i]);
     }
     if (aa && abelhas) {
-      for (let i = 0; i < abelhas; i++) novo('abelha', aa[0] + (i % 2) * 28 + 6, aa[1] + Math.floor(i / 2) * 12, 0, ['abelha', i]);
+      for (let i = 0; i < abelhas; i++) {
+        novo('abelha', aa[0] + (i % 2) * 28 + 6, aa[1] + Math.floor(i / 2) * 10, 0, ['abelha', i]);
+        bichos.at(-1).polinizando = false;
+      }
     }
     if (ap && porcos) {
       for (let i = 0; i < porcos; i++) novo('porco', ap[0] + (i % 3) * 26 + 4, ap[1] + Math.floor(i / 3) * 10, 0, ['porco', i]);
@@ -3664,12 +3688,36 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   function colocarBicho(b) {
     // fx/fy: canto de cima de uma caixa de 16×16; os pés ficam no meio da base dela
     const vira = !b.sp.direcoes && b.esquerda;
-    const e = b.sp.esc || 1, x = (b.fx + 8 - b.sp.pe[0] * e) * kFaz, y = (b.fy + 16 - b.sp.pe[1] * e) * kFaz;
+    const e = b.sp.esc || 1, x = (b.fx + 8 - b.sp.pe[0] * e) * kFaz;
+    const flutuar = b.papel === 'abelha' && !semMovimento.matches ? Math.sin(performance.now() / 220 + (b.dono?.[1] || 0) * 1.7) * 2.2 * kFaz : 0;
+    const y = (b.fy + 16 - b.sp.pe[1] * e) * kFaz + flutuar;
     b.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)${vira ? ' scaleX(-1)' : ''}`;
-    b.el.style.zIndex = Math.round(b.fy + 16); // pelo pé (base da caixa), como as construções
+    b.el.style.zIndex = b.papel === 'abelha' ? 1500 : Math.round(b.fy + 16); // abelhas voam acima das plantações
   }
   function alvoBicho(b) {
     const x = vendo();
+    if (b.papel === 'abelha') {
+      const areaApi = areaCercado(x, 'apiario');
+      // Alterna entre sair pra polinizar um canteiro plantado / pomar e voltar pras colmeias
+      if (!b.polinizando) {
+        const destinos = [];
+        (x.canteiros || []).forEach((c, idx) => {
+          if (!c) return;
+          const pt = CANT(idx, x);
+          destinos.push([pt.x + 3 + (Math.random() - 0.5) * 6, pt.y - 4 + (Math.random() - 0.5) * 4]);
+        });
+        const pom = centroPeca(x, 'pomar');
+        if (pom && (x.arvores || []).length) {
+          destinos.push([pom[0] - 8 + (Math.random() - 0.5) * 44, pom[1] - 12 + (Math.random() - 0.5) * 16]);
+        }
+        if (destinos.length) {
+          b.polinizando = true;
+          return sorteio(destinos);
+        }
+      }
+      b.polinizando = false;
+      if (areaApi) return [areaApi[0] + Math.random() * (areaApi[2] - areaApi[0]), areaApi[1] + Math.random() * (areaApi[3] - areaApi[1])];
+    }
     if (b.fabrica) {
       const pos = x.fazendaLayout?.[b.fabrica]?.[0], p = R.PECAS_FAZENDA[b.fabrica];
       if (pos && p) {
@@ -3784,7 +3832,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
           }
           continue;
         }
-        if (!silencioso) quadroBicho(b, t);
+        if (!silencioso) { quadroBicho(b, t); if (b.papel === 'abelha') colocarBicho(b); }
         if (t < b.espera) continue;
         // Depois de colher, o fazendeiro dá uma passada no celeiro pra "guardar"
         if (b.papel === 'fazendeiro' && b.irCeleiro) {
@@ -3800,6 +3848,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       const [ax, ay] = b.alvo, dx = ax - b.fx, dy = ay - b.fy, d = Math.hypot(dx, dy);
       const vel = b.papel === 'fazendeiro' ? (b.tarefa ? 64 : 22)
         : b.papel === 'tratador' ? (b.tarefa ? 36 : 18)
+        : b.papel === 'abelha' ? 26
         : (b.sp.vel ?? 12);
       const passo = vel * dt;
       if (Math.abs(dx) > 0.5) b.esquerda = dx < 0;
@@ -3858,6 +3907,11 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
               else tocar.tom([[523, 0], [659, .05]], { dura: .14, volume: .035 });
             });
           }
+        }
+        if (!silencioso && b.papel === 'abelha' && b.polinizando) {
+          particulasFazenda(b.fx + 8, b.fy + 10, 'brilho', 3);
+          b.espera = t + 2200 + Math.random() * 1800;
+          fazGesto = false;
         }
         if (!silencioso && !fazGesto) atualizarBadgeTarefa(b, null);
         animacao(b, fazGesto ? 'gesto' : 'parado', t);
@@ -4314,7 +4368,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     if (editando) { editando = false; $('.cassino-dica-edicao').hidden = true; }
     if (editandoFaz) { editandoFaz = false; rascunhoFaz = null; $('.cassino-dica-edicao-faz').hidden = true; }
     setSementeNaMao(null);
-    if (nova !== 'roca' && zoomFaz > 1) { zoomFaz = 1; panFaz = { x: 0, y: 0 }; aplicarCameraFaz(); }
+    if (nova !== 'roca') { zoomFaz = ZOOM_FAZ_MIN; panFaz = { x: 0, y: 0 }; aplicarCameraFaz(); }
     fecharPainelFaz();
     if (nova === 'amigos' || visitando) { fecharLoja(); fecharJornal(); }
     $('.cassino-abrir-loja').hidden = nova === 'amigos' || Boolean(visitando);
@@ -4426,15 +4480,16 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       if (el) colherCanteiroArrasto(el, ev);
     }
   });
-  // Câmera da fazenda: scroll pra dar zoom suave, arrastar no fundo pra mover
+  // Câmera da fazenda: começa naturalmente mais próxima (135%), scroll dá zoom e arrastar na grama move
   const cenaRocaEl = $('.cassino-cena[data-cena="roca"]');
   if (cenaRocaEl) {
     cenaRocaEl.addEventListener('wheel', ev => {
       if (cena !== 'roca' || ev.target.closest('.cassino-painel-faz, .cassino-sementes')) return;
       ev.preventDefault();
       const antes = zoomFaz;
-      const passo = ev.deltaY < 0 ? 0.18 : -0.18;
-      zoomFaz = Math.max(1, Math.min(2.4, zoomFaz + passo));
+      const minZ = editandoFaz ? 1 : ZOOM_FAZ_MIN;
+      const passo = ev.deltaY < 0 ? 0.16 : -0.16;
+      zoomFaz = Math.max(minZ, Math.min(ZOOM_FAZ_MAX, zoomFaz + passo));
       if (zoomFaz !== antes) {
         const r = cenaRocaEl.getBoundingClientRect();
         const cx = ev.clientX - (r.left + r.width / 2);
@@ -4901,8 +4956,9 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       return;
     }
     if (d.zoomFaz != null) {
-      if (d.zoomFaz === 'reset') { zoomFaz = 1; panFaz = { x: 0, y: 0 }; }
-      else zoomFaz += Number(d.zoomFaz) || 0;
+      const minZ = editandoFaz ? 1 : ZOOM_FAZ_MIN;
+      if (d.zoomFaz === 'reset') { zoomFaz = minZ; panFaz = { x: 0, y: 0 }; }
+      else zoomFaz += (Number(d.zoomFaz) || 0) * ZOOM_FAZ_MIN;
       return aplicarCameraFaz();
     }
     if (d.soltarSemente != null) return setSementeNaMao(null);
