@@ -1738,7 +1738,7 @@ export const MINISTRO_DIRETRIZES = {
 export const ministroAtivo = (e, agora) => Boolean(e?.ministro?.ate && e.ministro.ate > agora);
 
 // Itens protegidos de venda pelo Ministro (faltam no Comboio/Banquete ou são insumos deles)
-function itensProtegidosMinistro(e) {
+function itensProtegidosMinistro(e, incluirBalcao = false) {
   const prot = new Set();
   const adicionar = (item, prof = 0) => {
     if (!item || prof > 2) return;
@@ -1752,6 +1752,11 @@ function itensProtegidosMinistro(e) {
   if (e.banquete && !e.banquete.entregue) {
     for (const it of e.banquete.itens || []) {
       if ((it.entregue || 0) < it.qtd) adicionar(it.item);
+    }
+  }
+  if (incluirBalcao && Array.isArray(e.balcao)) {
+    for (const ped of e.balcao) {
+      if (ped && quanto(e, ped.item) < ped.qtd) adicionar(ped.item);
     }
   }
   return prot;
@@ -1772,7 +1777,8 @@ function operarMinistro(e, t, forcar = false) {
   e.ministro.ultimoCiclo = t;
   const log = (e.ministro.log ??= { canteiros: 0, fabricas: 0, vendas: 0, coins: 0 });
   const dir = MINISTRO_DIRETRIZES[e.ministro.diretriz] ? e.ministro.diretriz : 'lucro';
-  const prot = itensProtegidosMinistro(e);
+  const prot = itensProtegidosMinistro(e, dir === 'entregas');
+  const diaBonus = bonusDoDia(t, e)?.id || '';
   const temInsumos = recId => Object.entries(RECEITAS[recId]?.pede || {}).every(([k, q]) => quanto(e, k) >= q);
 
   // 1) Cadeia de suprimentos: descobre o que as fábricas de ponta querem produzir e quais insumos estão faltando
@@ -1841,7 +1847,8 @@ function operarMinistro(e, t, forcar = false) {
       } else if (dir === 'equilibrio') {
         base = -est * 20 + dem * 15 + lucroHoraReceita(e, recId, t) * 0.25;
       } else {
-        base = lucroHoraReceita(e, recId, t) + dem * 20 - est * 2;
+        const multDiaFab = (diaBonus === 'fabricas' || diaBonus === fabId) ? 1.2 : 1;
+        base = lucroHoraReceita(e, recId, t) * multDiaFab + dem * 20 - est * 2;
       }
       // Prioriza receitas que já têm insumos disponíveis agora (evita Mestre ocioso!) e evita saturar 1 item
       return (podeAgora ? 10000 : 0) - (saturado ? 5000 : 0) + base;
@@ -1883,33 +1890,58 @@ function operarMinistro(e, t, forcar = false) {
     };
 
     const ranqueadas = desbloq.slice().sort((a, b) => scoreCultura(b) - scoreCultura(a));
-    // Distribui entre 3 a 5 culturas de topo (nunca 100% em 1 só produto!)
+    // Distribui entre 4 a 6 culturas de topo de forma estável (sem fica-troca inútil a cada 15 min)
     const qtdAlvos = Math.min(ranqueadas.length, dir === 'equilibrio' ? Math.min(6, ranqueadas.length) : Math.min(4, ranqueadas.length));
     const alvos = ranqueadas.slice(0, Math.max(1, qtdAlvos));
+    const setAlvos = new Set(alvos);
+    const cotaMax = Math.ceil(e.canteiros.length / alvos.length);
+    const contAlvo = Object.fromEntries(alvos.map(a => [a, 0]));
+    // 1ª passada: mantém canteiros que já apontam pra uma cultura válida dentro da cota
+    const pendentes = [];
     e.canteiros.forEach((cant, idx) => {
       if (!cant) return;
-      const nova = alvos[idx % alvos.length];
+      const atualProx = cant.proxima || cant.cultura;
+      if (setAlvos.has(atualProx) && contAlvo[atualProx] < cotaMax) {
+        contAlvo[atualProx]++;
+      } else {
+        pendentes.push(idx);
+      }
+    });
+    // 2ª passada: realoca só os canteiros fora do plano pro alvo com menos canteiros
+    for (const idx of pendentes) {
+      const cant = e.canteiros[idx];
+      const nova = alvos.slice().sort((a, b) => contAlvo[a] - contAlvo[b])[0];
+      contAlvo[nova]++;
       const atualProx = cant.proxima || cant.cultura;
       if (atualProx !== nova) {
         cant.proxima = nova;
         log.canteiros++;
       }
-    });
+    }
   }
 
-  // 4) Contabilidade Proativa da Despensa (acima de 75% escoa excedentes até 65%, nunca toca em itens protegidos)
+  // 4) Contabilidade Proativa da Despensa (acima de 75% escoa excedentes até 65%, preserva itens protegidos e pratos do Bar)
   if (totalDespensa(e) >= capD * 0.75) {
     let liberar = Math.max(1, Math.ceil(totalDespensa(e) - capD * 0.65));
     const insumosBase = new Set(['racao', 'farinha', 'acucar', 'ovo', 'leite', 'mel', 'trufa']);
+    const temBar = (e.niveis?.bar || 0) >= 1;
+    const reservaItem = k => {
+      if (insumosBase.has(k)) return 14;
+      if (demanda[k]) return 10;
+      if (temBar && (ITENS[k]?.valor || 0) >= 150) return 10;
+      return 6;
+    };
     const candidatos = Object.entries(e.despensa || {})
-      .filter(([k, q]) => {
-        const res = insumosBase.has(k) ? 14 : (demanda[k] ? 10 : 6);
-        return q > res && !prot.has(k) && ITENS[k];
-      })
-      .sort((a, b) => b[1] - a[1]);
+      .filter(([k, q]) => q > reservaItem(k) && !prot.has(k) && !e.barTravados?.[k] && ITENS[k])
+      // Escoa primeiro itens com maior excedente real (preferindo não sacrificar pratos nobres do Bar)
+      .sort((a, b) => {
+        const exA = a[1] - reservaItem(a[0]) - (temBar && ITENS[a[0]].valor >= 150 ? 6 : 0);
+        const exB = b[1] - reservaItem(b[0]) - (temBar && ITENS[b[0]].valor >= 150 ? 6 : 0);
+        return exB - exA;
+      });
     for (const [k, q] of candidatos) {
       if (liberar <= 0) break;
-      const res = insumosBase.has(k) ? 14 : (demanda[k] ? 10 : 6);
+      const res = reservaItem(k);
       const qtd = Math.min(liberar, Math.floor(q - res));
       if (qtd <= 0) continue;
       e.despensa[k] -= qtd;
