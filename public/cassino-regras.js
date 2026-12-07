@@ -1259,6 +1259,10 @@ export function recuarTempo(e, ms) {
   if (ms >= DIA) e.diasPuladosTeste = (e.diasPuladosTeste || 0) + Math.floor(ms / DIA);
   for (const a of e.arvores || []) if (a.pronto != null) a.pronto -= ms;
   if (e.turboAte != null) e.turboAte -= ms;
+  if (e.ministro) {
+    if (e.ministro.ate) e.ministro.ate -= ms;
+    if (e.ministro.ultimoCiclo) e.ministro.ultimoCiclo -= ms;
+  }
   if (e.dropAte != null) e.dropAte -= ms;
   if (e.dropAteCat) for (const k of Object.keys(e.dropAteCat)) e.dropAteCat[k] -= ms;
   if (e.barracaDestaque?.em != null) e.barracaDestaque.em -= ms;
