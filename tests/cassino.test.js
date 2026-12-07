@@ -1085,8 +1085,8 @@ test('tratador dá ração e recolhe sozinho nas horas do fazendeiro; moinho mai
   // sem tratador a galinha não come sozinha
   R.avancar(e, H);
   assert.equal(e.despensa.ovo || 0, 0);
-  assert.match(R.acoes.melhorar(e, 'tratador').erro, /Marco 4/);
-  // cumpre Marco 4 (Fazenda) pra contratar o tratador
+  assert.match(R.acoes.melhorar(e, 'tratador').erro, /Marco 3/);
+  // cumpre Marco 3 (Estância) pra contratar o tratador
   e.stats.colheitas = 20; e.stats.fabricas = 30; e.stats.cargas = 4;
   e.niveis.fazendeiro = 1; e.fabricas.padaria = { fila: [] }; e.fabricas.cafeteria = { fila: [] };
   e.maestria.moinho = R.MAESTRIA_METAS[0];
@@ -2298,4 +2298,103 @@ test('6.0: melhorias nos cercados (5 níveis com Marco por animal: Galinheiro M1
   const rec = R.acoes.recolher(e, 'galinha', 0, tPronto);
   assert.equal(rec.ok, true);
   assert.equal(rec.recolhidos, 2);
+});
+
+test('editor da fazenda em rascunho: conflitosLayoutFazenda, autoOrganizarFazenda e salvarLayoutFazenda', () => {
+  const { conectar } = montar({ teste: true });
+  const a = conectar('Ana');
+  const ini = a.pedir('ver');
+  const lay = structuredClone(ini.estado.fazendaLayout);
+
+  // Estado inicial sem conflitos
+  assert.equal(R.conflitosLayoutFazenda(ini.estado, lay).size, 0);
+
+  // Sobrepõe barraquinha exatamente em cima do celeiro -> detecta ambos em conflito e recusa salvar
+  const [cx, cy] = lay.celeiro[0];
+  const comConflito = structuredClone(lay);
+  comConflito.barraquinha[0] = [cx, cy];
+  const conf = R.conflitosLayoutFazenda(ini.estado, comConflito);
+  assert.ok(conf.has('celeiro:0') && conf.has('barraquinha:0'));
+  assert.match(a.pedir('salvarLayoutFazenda', { layout: comConflito }).erro, /sobrepostas|fora/);
+
+  // Layout adulterado (removendo uma peça ou adicionando peça inexistente) é recusado
+  const semCeleiro = structuredClone(lay);
+  semCeleiro.celeiro = [];
+  assert.ok(a.pedir('salvarLayoutFazenda', { layout: semCeleiro }).erro);
+  const comExtra = structuredClone(lay);
+  comExtra.fantasma = [[10, 10]];
+  assert.ok(a.pedir('salvarLayoutFazenda', { layout: comExtra }).erro);
+
+  // Troca direta de posição entre celeiro e campo (impossível em 1 passo no editor antigo) funciona no salvamento atômico
+  const trocado = structuredClone(lay);
+  const [fx, fy] = lay.campo[0];
+  trocado.celeiro[0] = [fx, fy];
+  trocado.campo[0] = [cx, cy];
+  assert.equal(R.conflitosLayoutFazenda(ini.estado, trocado).size, 0);
+  const ok = a.pedir('salvarLayoutFazenda', { layout: trocado });
+  assert.ok(!ok.erro);
+  assert.deepEqual(ok.estado.fazendaLayout.celeiro[0], [fx, fy]);
+  assert.deepEqual(ok.estado.fazendaLayout.campo[0], [cx, cy]);
+
+  // Auto-organizar gera um layout 100% válido e sem conflitos mesmo com muitas construções
+  const e = R.novoEstado(0);
+  e.fabricas.moinho = { fila: [] };
+  e.fabricas.padaria = { fila: [] };
+  e.fabricas.laticinio = { fila: [] };
+  e.bichos.galinha = [{ comeu: null, pronto: false }];
+  e.bichos.vaca = [{ comeu: null, pronto: false }];
+  R.garantirFazendaLayout(e);
+  const org = R.autoOrganizarFazenda(e);
+  assert.equal(R.conflitosLayoutFazenda(e, org).size, 0);
+  assert.equal(R.acoes.salvarLayoutFazenda(e, org).ok, true);
+});
+
+test('barraquinha: morador da vila compra oferta encalhada após 12h se preço for justo (<= 2x)', () => {
+  const t0 = 1_700_000_000_000;
+  const e = R.novoEstado(t0);
+  e.estoque.trigo = 20;
+  const tetoJusto = R.tetoNpcBarraca('trigo', 5);
+  const precoCaro = R.faixaPreco('trigo', 5)[1];
+  assert.ok(precoCaro > tetoJusto);
+  assert.equal(R.acoes.porNaBarraca(e, 0, 'trigo', 5, tetoJusto, t0).ok, true);
+  assert.equal(R.acoes.porNaBarraca(e, 1, 'trigo', 5, precoCaro, t0).ok, true);
+
+  // 11h depois: ninguém comprou ainda
+  R.avancar(e, t0 + 11 * R.HORA);
+  assert.ok(e.barraca[0] && e.barraca[1], 'antes de 12h ambas as ofertas seguem lá');
+
+  // 12h depois: morador compra a oferta justa (vaga 0), mas deixa a cara (vaga 1) pros amigos
+  const fichasAntes = e.fichas;
+  R.avancar(e, t0 + 12 * R.HORA);
+  assert.equal(e.barraca[0], null, 'oferta justa foi comprada pelo morador');
+  assert.ok(e.barraca[1], 'oferta acima de 2x não é comprada por NPC');
+  assert.equal(e.fichas - fichasAntes, tetoJusto, 'coins creditados corretamente');
+  assert.equal(e.barracaVendasNpc.length, 1);
+  assert.equal(e.barracaVendasNpc[0].preco, tetoJusto);
+});
+
+test('melhorar moinho acelera todas as 3 receitas (-10%/-20%/-30%) e dá +1 Farinha/Açúcar no Nv. 2 sem entupir despensa', () => {
+  const e = R.novoEstado(0);
+  const tFar0 = R.tempoReceita(e, 'farinha');
+  const tAcu0 = R.tempoReceita(e, 'acucar');
+  assert.equal(R.fazDe(e, 'racao'), 3);
+  assert.equal(R.fazDe(e, 'farinha'), 2);
+  assert.equal(R.fazDe(e, 'acucar'), 2);
+
+  e.niveis.moinho = 1;
+  assert.equal(R.tempoReceita(e, 'farinha'), Math.round(tFar0 * 0.9));
+  assert.equal(R.fazDe(e, 'racao'), 4);
+  assert.equal(R.fazDe(e, 'farinha'), 2);
+
+  e.niveis.moinho = 2;
+  assert.equal(R.tempoReceita(e, 'acucar'), Math.round(tAcu0 * 0.8));
+  assert.equal(R.fazDe(e, 'racao'), 5);
+  assert.equal(R.fazDe(e, 'farinha'), 3);
+  assert.equal(R.fazDe(e, 'acucar'), 3);
+
+  e.niveis.moinho = 3;
+  assert.equal(R.tempoReceita(e, 'farinha'), Math.round(tFar0 * 0.7));
+  assert.equal(R.fazDe(e, 'racao'), 6);
+  assert.equal(R.fazDe(e, 'farinha'), 3);
+  assert.equal(R.fazDe(e, 'acucar'), 3);
 });

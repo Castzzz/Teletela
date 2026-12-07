@@ -11,7 +11,7 @@ O salão do cassino (public/cassino-local/) é do "2D Top Down Pixel Art Tileset
 The Lines; fica fora do git até o autor confirmar que pode redistribuir. As fotos dos amigos também ficam fora.
 
 Novos sprites da Fazenda 6.0 (CC0 / CC BY):
-- 16x16 Food, de ARoachIFoundOnMyPillow (CC0) — https://opengameart.org/content/16x16-food → food_honey.png, food_butter.png, food_truffle.png, food_pizza.png, food_omelette.png, food_pie.png, food_cake_coffee.png, food_focaccia.png, food_honeybread.png, food_cream.png, food_cheeseboard.png, food_trufflesoup.png
+- 16x16 Food, de ARoachIFoundOnMyPillow (CC0) — https://opengameart.org/content/16x16-food → food_honey.png, food_butter.png, food_truffle.png, food_pizza.png, food_omelette.png, food_pie.png, food_cake_coffee.png, food_focaccia.png, food_honeybread.png, food_cream.png, food_cheeseboard.png, food_trufflesoup.png, food_cookie.png
 - 64 16x16 Food Sprites, de Sanglorian (CC0) — https://opengameart.org/content/64-16x16-food-sprites → food_jam.png, food_broa.png, food_suco_morango.png e food_cha_mel.png
 - Mug of Beer, de NiceGraphic (CC0) — https://opengameart.org/content/mug-of-beer → bar_cerveja.png
 - CC0 Food Icons, de Fleurman (CC0) — https://opengameart.org/content/cc0-food-icons → bar_garapa.png
@@ -47,4 +47,4 @@ Novos sprites da Fazenda 6.0 (CC0 / CC BY):
 - fab_cafeteria.png, fab_cozinha.png e vila_1_poco.png: Ivan Voirol ("Slates v.2 [32x32px orthogonal tileset]", OpenGameArt, CC BY 4.0 — https://opengameart.org/content/slates-32x32px-orthogonal-tileset-by-ivan-voirol).
 - vila_2_fonte.png e vila_5_monumento.png: "Statues & Fountains Collection" (OpenGameArt, CC0 — https://opengameart.org/content/statues-fountains-collection).
 - vila_4_praca.png: Open Pixel Project ("OPP2017 Village and Room", OpenGameArt, CC0 — https://opengameart.org/content/opp2017-village-and-room).
-- cerca_mad_*.png, cerca_ped_*.png e prop_*.png: Kenney ("Tiny Farm" e "Tiny Town", CC0 — https://kenney.nl).
+- cerca_mad_*.png e prop_*.png: Kenney ("Tiny Farm" e "Tiny Town", CC0 — https://kenney.nl).

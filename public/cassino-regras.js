@@ -77,7 +77,7 @@ export const MARCOS_FAZENDA = [
   },
   {
     nivel: 3, nome: 'Estância',
-    libera: 'Laranja, Cafeteria & Sucos e Pomar (Laranjeira)',
+    libera: 'Laranja, Cafeteria & Sucos, Tratador e Pomar (Laranjeira)',
     reqs: [
       { texto: 'Construir a Padaria', ok: e => Boolean(e.fabricas?.padaria) },
       { texto: '20 produções nas fábricas', prog: e => [Math.min(20, e.stats?.fabricas || 0), 20], rotulo: e => `20 produções (${Math.min(20, e.stats?.fabricas || 0)}/20)`, ok: e => (e.stats?.fabricas || 0) >= 20 },
@@ -86,7 +86,7 @@ export const MARCOS_FAZENDA = [
   },
   {
     nivel: 4, nome: 'Fazenda',
-    libera: 'Café, Vaca, Laticínio, Confeitaria, Tratador, Croissant e Cappuccino',
+    libera: 'Café, Vaca, Laticínio, Confeitaria, Supervisor, Croissant e Cappuccino',
     reqs: [
       { texto: 'Construir a Cafeteria', ok: e => Boolean(e.fabricas?.cafeteria) },
       { texto: 'Ampliar terreno (Nv. 1)', ok: e => (e.niveis?.terreno || 0) >= 1 },
@@ -110,7 +110,7 @@ export const MARCO_REQUERIDO = {
   cultura:  { morango: 2, laranja: 3, cafe: 4, uva: 5, abacaxi: 5 },
   bicho:    { abelha: 2, vaca: 4, porco: 5 },
   fabrica:  { padaria: 2, cafeteria: 3, laticinio: 4, confeitaria: 4, cozinha: 5 },
-  melhoria: { fazendeiro: 2, tratador: 4, coletor: 4, horta: 5 },
+  melhoria: { fazendeiro: 2, tratador: 3, coletor: 4, horta: 5 },
   receita:  { croissant: 4, cappuccino: 4, focaccia: 5, vinho_art: 5, vitamina: 5, geleia_uva: 5, torta_tropical: 5 },
 };
 export function marcoFazenda(e) {
@@ -167,9 +167,9 @@ export const BAR_EXTRA = 1, BARMAN = 1.25;
 export const CELEIRO_RESERVA = 10; // porções guardadas pras fábricas quando já existe alguma fábrica construída
 // Receitas artesanais que substituem a fruta crua no Bar (o bar para de consumir a fruta e serve o prato).
 export const UPGRADE_BAR = {
-  trigo:   ['pao', 'broa_milho', 'croissant', 'pao_mel', 'focaccia'],
+  trigo:   ['pao', 'broa_milho', 'biscoito', 'croissant', 'pao_mel', 'focaccia'],
   milho:   ['broa_milho', 'pizza'],
-  cana:    ['creme', 'suco_morango', 'suco_laranja'],
+  cana:    ['biscoito', 'creme', 'suco_morango', 'suco_laranja'],
   morango: ['suco_morango', 'iogurte', 'bolo_morango'],
   laranja: ['suco_laranja', 'cha_mel'],
   cafe:    ['cappuccino', 'bolo_cafe'],
@@ -551,6 +551,41 @@ export function retangulosFazenda(e, exceto = null) { return retangulosDe(e.faze
 export function cabeFazenda(e, tipo, x, y, exceto = null, folga = 0) {
   return cabeNaGrade(terrenoFazenda(e), e.fazendaLayout, PECAS_FAZENDA, tipo, x, y, exceto, folga);
 }
+// Devolve um Set com as chaves "tipo:i" de todas as peças fora do terreno ou sobrepostas.
+export function conflitosLayoutFazenda(e, layout = e.fazendaLayout) {
+  const area = terrenoFazenda(e);
+  const lista = retangulosDe(layout, PECAS_FAZENDA);
+  const conf = new Set();
+  for (let a = 0; a < lista.length; a++) {
+    const r = lista[a];
+    const kA = `${r.tipo}:${r.i}`;
+    if (!Number.isInteger(r.x) || !Number.isInteger(r.y)
+      || r.x < 0 || r.y < area.topo || r.x + r.w > area.w || r.y + r.h > area.h
+      || area.fixos.some(f => cruza(r, f))) {
+      conf.add(kA);
+    }
+    for (let b = a + 1; b < lista.length; b++) {
+      const o = lista[b];
+      if (cruza(r, o)) {
+        conf.add(kA);
+        conf.add(`${o.tipo}:${o.i}`);
+      }
+    }
+  }
+  return conf;
+}
+// Gera uma sugestão de layout limpo (sem conflitos) para todas as peças da fazenda, sem alterar o estado.
+export function autoOrganizarFazenda(e) {
+  const q = quantasPecasFazenda(e);
+  const area = terrenoFazenda(e);
+  const novo = {};
+  if (!encaixarNaGrade(area, novo, PECAS_FAZENDA, q, FAZ_PELO_TAMANHO, null, PREF_FAZENDA)) {
+    const fallback = {};
+    encaixarNaGrade(area, fallback, PECAS_FAZENDA, q, FAZ_PELO_TAMANHO, null, null);
+    return fallback;
+  }
+  return novo;
+}
 function lugarLivreFazenda(e, tipo) {
   const pref = PREF_FAZENDA[tipo];
   if (pref && cabeFazenda(e, tipo, pref[0], pref[1])) return [...pref];
@@ -723,6 +758,7 @@ export const COZINHA = {
   creme:         { nome: 'Taça de creme' },
   pao:           { nome: 'Pão na chapa' },
   broa_milho:    { nome: 'Broa quentinha' },
+  biscoito:      { nome: 'Biscoitos da roça' },
   iogurte:       { nome: 'Milkshake de morango' },
   croissant:     { nome: 'Croissant' },
   queijo:        { nome: 'Porção de queijo' },
@@ -903,6 +939,7 @@ export function avancar(e, agora) {
   garantirBalcao(e, agora);
   garantirCarga(e, agora);
   garantirBanquete(e, agora);
+  avancarBarracaNpc(e, agora);
   return e;
 }
 
@@ -1086,6 +1123,36 @@ export const acoes = {
     e.fichas -= f.custo; e.funcionarios[id] = true;
     return { ok: true };
   },
+  // Salva o layout completo da fazenda de uma vez (modo rascunho): só valida ao confirmar.
+  salvarLayoutFazenda(e, novoLayout) {
+    garantirFazendaLayout(e);
+    if (!novoLayout || typeof novoLayout !== 'object' || Array.isArray(novoLayout)) {
+      return { ok: false, erro: 'Layout inválido.' };
+    }
+    const q = quantasPecasFazenda(e);
+    const limpo = {};
+    for (const tipo of Object.keys(novoLayout)) {
+      if (!Object.hasOwn(PECAS_FAZENDA, tipo)) return { ok: false, erro: 'Construção desconhecida no layout.' };
+    }
+    for (const tipo of Object.keys(PECAS_FAZENDA)) {
+      const alvo = q[tipo] || 0;
+      const lista = Array.isArray(novoLayout[tipo]) ? novoLayout[tipo] : [];
+      if (lista.length !== alvo) return { ok: false, erro: 'O layout não bate com as construções atuais da fazenda.' };
+      if (!alvo) { limpo[tipo] = []; continue; }
+      limpo[tipo] = [];
+      for (const pos of lista) {
+        if (!Array.isArray(pos) || pos.length < 2 || !Number.isInteger(pos[0]) || !Number.isInteger(pos[1])) {
+          return { ok: false, erro: 'Posição inválida no layout.' };
+        }
+        limpo[tipo].push([pos[0], pos[1]]);
+      }
+    }
+    if (conflitosLayoutFazenda(e, limpo).size > 0) {
+      return { ok: false, erro: 'Ainda há peças sobrepostas ou fora do terreno.' };
+    }
+    e.fazendaLayout = limpo;
+    return { ok: true };
+  },
   // Arrastar uma peça no modo de editar o salão ou a fazenda.
   mover(e, tipo, i, x, y, mapa = 'cassino') {
     if (mapa === 'fazenda') {
@@ -1252,6 +1319,7 @@ export function recuarTempo(e, ms) {
   for (const lista of Object.values(e.bichos || {})) for (const b of lista) if (b.comeu != null) b.comeu -= ms;
   for (const f of Object.values(e.fabricas || {})) for (const p of f.fila) p.fim -= ms;
   for (const v of e.balcao || []) { if (v.ate != null) v.ate -= ms; if (v.volta != null) v.volta -= ms; }
+  for (const o of e.barraca || []) { if (o?.em != null) o.em -= ms; }
   if (e.carga) { if (e.carga.vence != null) e.carga.vence -= ms; if (e.carga.volta != null) e.carga.volta -= ms; if (e.carga.expressoAte != null) e.carga.expressoAte -= ms; }
   if (e.banquete) { if (e.banquete.vence != null) e.banquete.vence -= ms; if (e.banquete.volta != null) e.banquete.volta -= ms; }
   if (e.checkin?.ultimoDia != null && ms >= DIA) e.checkin.ultimoDia -= Math.floor(ms / DIA);
@@ -1356,6 +1424,7 @@ export const ITENS = {
   // Padaria
   pao:            { nome: 'Pão caseiro',        valor: 30,  icone: 'pastry_bread' },
   broa_milho:     { nome: 'Broa de milho',      valor: 42,  icone: 'food_broa' },
+  biscoito:       { nome: 'Biscoito doce',      valor: 54,  icone: 'food_cookie' },
   croissant:      { nome: 'Croissant',          valor: 108, icone: 'pastry_croissant' },
   pao_mel:        { nome: 'Pão de mel',         valor: 80,  icone: 'food_honeybread' },
   focaccia:       { nome: 'Focaccia de trufa',  valor: 270, icone: 'food_focaccia' },
@@ -1502,6 +1571,7 @@ export const RECEITAS = {
   // Padaria (toda baseada em Farinha desde o início: Trigo → Farinha + bichos/laticínio)
   pao:            { fabrica: 'padaria',     tempo: 5 * MIN,  faz: 1, pede: { farinha: 2, ovo: 1 } },
   broa_milho:     { fabrica: 'padaria',     tempo: 8 * MIN,  faz: 1, pede: { farinha: 2, milho: 2, ovo: 1 } },
+  biscoito:       { fabrica: 'padaria',     tempo: 10 * MIN, faz: 1, pede: { farinha: 2, acucar: 1, ovo: 1 } },
   pao_mel:        { fabrica: 'padaria',     tempo: 15 * MIN, faz: 1, pede: { farinha: 2, mel: 1, ovo: 1 } },
   croissant:      { fabrica: 'padaria',     tempo: 15 * MIN, faz: 1, pede: { farinha: 2, leite: 2 } },
   focaccia:       { fabrica: 'padaria',     tempo: 20 * MIN, faz: 1, pede: { farinha: 2, trufa: 1, queijo: 1 } },
@@ -1539,15 +1609,24 @@ export const MAT_FILA_EXTRA = [
 export const filaDe = (e, id) => (id === 'moinho' ? nivel(e, 'moinho') : FILA + (e.filas?.[id] || 0)) + legado(e, 'oficina');
 export const custoFila = (e, id) => id === 'moinho' ? null : (CUSTO_FILA_EXTRA[e.filas?.[id] || 0] ?? null);
 export const materiaisFila = (e, id) => id === 'moinho' ? null : (MAT_FILA_EXTRA[e.filas?.[id] || 0] ?? null);
-// ...e cada receita de ração rende mais: 3/4/5/6 (no máximo, 90+ rações por visita)
-export const fazDe = (e, receita) => RECEITAS[receita].faz + (receita === 'racao' ? e.niveis.moinho || 0 : 0);
+// Cada melhoria do moinho acelera tudo (-10%/-20%/-30%), aumenta ração (3/4/5/6)
+// e dá +1 Farinha e Açúcar a partir do Nv. 2 (2 -> 3, sem entupir a despensa).
+export const fazDe = (e, receita) => {
+  const nvM = e?.niveis?.moinho || 0;
+  const extra = receita === 'racao' ? nvM : ((receita === 'farinha' || receita === 'acucar') && nvM >= 2 ? 1 : 0);
+  return RECEITAS[receita].faz + extra;
+};
 
 // ---- Maestria de fábricas (★ / ★★ / ★★★) ----
 export const MAESTRIA_METAS = [4 * HORA, 16 * HORA, 40 * HORA];
 export const nivelMaestria = (e, id) => MAESTRIA_METAS.filter(m => (e.maestria?.[id] || 0) >= m).length;
 export const tempoReceita = (e, receita, agora = null) => {
   const r = RECEITAS[receita];
-  let t = nivelMaestria(e, r.fabrica) >= 2 ? Math.round(r.tempo * 0.85) : r.tempo;
+  let t = r.tempo;
+  if (r.fabrica === 'moinho' && (e?.niveis?.moinho || 0) > 0) {
+    t = Math.round(t * (1 - Math.min(3, e.niveis.moinho) * 0.1));
+  }
+  if (nivelMaestria(e, r.fabrica) >= 2) t = Math.round(t * 0.85);
   if ((e?.vilaNivel || 0) >= 4) t = Math.round(t * 0.92);
   if (agora != null && bonusDoDia(agora, e)?.id === 'artesao') t = Math.round(t * 0.85);
   return t;
@@ -1729,6 +1808,7 @@ export const MINISTRO = {
   nome: 'Ministro da Colheita',
   custoCoins: 7000,
   custoVales: 2,
+  renovarVales: 1, // renovação diária custa 1 Vale (1ª contratação custa 2)
   duracao: 24 * HORA,
   renovarAntes: 4 * HORA, // permite renovar quando faltam <= 4h (evita empilhar semanas sem entrar)
   marco: 5,
@@ -1924,9 +2004,9 @@ function operarMinistro(e, t, forcar = false) {
     }
   }
 
-  // 4) Contabilidade Proativa da Despensa (acima de 75% escoa excedentes até 65%, preserva itens protegidos e pratos do Bar)
-  if (totalDespensa(e) >= capD * 0.75) {
-    let liberar = Math.max(1, Math.ceil(totalDespensa(e) - capD * 0.65));
+  // 4) Contabilidade Proativa da Despensa (acima de 70% escoa excedentes até 60%, preserva itens protegidos e pratos do Bar)
+  if (totalDespensa(e) >= capD * 0.70) {
+    let liberar = Math.max(1, Math.ceil(totalDespensa(e) - capD * 0.60));
     const insumosBase = new Set(['racao', 'farinha', 'acucar', 'ovo', 'leite', 'mel', 'trufa']);
     const temBar = (e.niveis?.bar || 0) >= 1;
     const reservaItem = k => {
@@ -2348,8 +2428,28 @@ export const DECOR_FAZENDA = {
 };
 
 // ---- Barraquinha: você põe à venda e os amigos que visitam ou veem no Jornal compram ----
-export const BARRACA = { vagas: 4, maxQtd: 20, min: 0, max: 10, destaqueCooldown: 5 * MIN, destaqueDura: 35 * MIN };
+// Se ninguém comprar em 12h (e o preço for justo, até 2× o valor base), um morador da vila compra.
+export const BARRACA = { vagas: 4, maxQtd: 20, min: 0, max: 10, destaqueCooldown: 5 * MIN, destaqueDura: 35 * MIN, npcApos: 12 * HORA, npcMaxMult: 2 };
 export const faixaPreco = (k, qtd) => [Math.max(1, Math.ceil(valorDe(k) * qtd * BARRACA.min)), Math.max(1, Math.floor(valorDe(k) * qtd * BARRACA.max))];
+export const tetoNpcBarraca = (k, qtd) => Math.max(1, Math.ceil(valorDe(k) * qtd * BARRACA.npcMaxMult));
+
+function avancarBarracaNpc(e, agora) {
+  if (!Array.isArray(e.barraca)) return;
+  for (let vaga = 0; vaga < e.barraca.length; vaga++) {
+    const o = e.barraca[vaga];
+    if (!o) continue;
+    if (o.em == null) { o.em = agora; continue; }
+    if (agora - o.em < BARRACA.npcApos) continue;
+    if (o.preco > tetoNpcBarraca(o.item, o.qtd)) continue;
+    const npc = NPCS_BALCAO[Math.abs(Math.floor(o.em / 1000) + vaga * 7) % NPCS_BALCAO.length]?.nome || 'Um morador';
+    ganhar(e, o.preco);
+    e.barraca[vaga] = null;
+    if (e.barracaDestaque?.vaga === vaga) e.barracaDestaque = null;
+    e.barracaVendasNpc ??= [];
+    e.barracaVendasNpc.push({ id: Math.floor(agora) * 10 + vaga, npc, item: o.item, qtd: o.qtd, preco: o.preco, em: agora });
+    if (e.barracaVendasNpc.length > 5) e.barracaVendasNpc = e.barracaVendasNpc.slice(-5);
+  }
+}
 
 // ---- Gorjetas do salão: clientes chamam com uma moeda e quem clica leva ----
 export const GORJETA = { intervalo: 12e3, dura: 10e3, chance: 0.5, vip: 0.06, porDia: 250, folga: 3e3 };
@@ -2694,8 +2794,8 @@ Object.assign(acoes, {
     ganhar(e, valor);
     const mats = [];
     for (let k = 0; k < p.materiais; k++) {
-      // Primeiro material do pacote prioriza o que o jogador menos tem (evita travar na 3ª estrela!)
-      const m = k === 0 ? materialMaisEscasso(e) : sortearMaterial(e, Math.floor(agora / 1000) ^ Math.imul(e.vales + k + 13, 1597334677));
+      // Metade dos materiais do pacote prioriza o que o jogador menos tem (ajuda solo sem quebrar trocas no Jornal)
+      const m = k % 2 === 0 ? materialMaisEscasso(e) : sortearMaterial(e, Math.floor(agora / 1000) ^ Math.imul(e.vales + k + 13, 1597334677));
       guardar(e, m, 1);
       mats.push(m);
     }
@@ -2891,14 +2991,15 @@ Object.assign(acoes, {
     if (ativo && e.ministro.ate - agora > MINISTRO.renovarAntes) {
       return { ok: false, erro: 'O Ministro já está em expediente. Renove quando faltarem menos de 4h.' };
     }
-    if (e.fichas < MINISTRO.custoCoins) return { ok: false, erro: `Precisa de ${MINISTRO.custoCoins} coins.` };
-    if ((e.vales || 0) < MINISTRO.custoVales) {
-      return { ok: false, erro: `Precisa de ${MINISTRO.custoVales} Vales-Agradecimento (ajude amigos e a Vila!).` };
-    }
     const primeiraVez = !e.ministro?.contratado;
+    const custoV = primeiraVez ? MINISTRO.custoVales : MINISTRO.renovarVales;
+    if (e.fichas < MINISTRO.custoCoins) return { ok: false, erro: `Precisa de ${MINISTRO.custoCoins} coins.` };
+    if ((e.vales || 0) < custoV) {
+      return { ok: false, erro: `Precisa de ${custoV} ${custoV === 1 ? 'Vale' : 'Vales'}-Agradecimento (ajude amigos e a Vila!).` };
+    }
     const dir = MINISTRO_DIRETRIZES[diretriz] ? diretriz : (e.ministro?.diretriz || 'lucro');
     e.fichas -= MINISTRO.custoCoins;
-    e.vales -= MINISTRO.custoVales;
+    e.vales -= custoV;
     const base = ativo ? e.ministro.ate : agora;
     e.ministro = {
       contratado: true,
@@ -2960,7 +3061,7 @@ Object.assign(acoes, {
     return { ok: true, id, comprou: true };
   },
   // ---- Barraquinha ----
-  porNaBarraca(e, vaga, item, qtd, preco) {
+  porNaBarraca(e, vaga, item, qtd, preco, agora = Date.now()) {
     garantirBarracaVagas(e);
     if (!(vaga >= 0 && vaga < e.barraca.length) || e.barraca[vaga]) return { ok: false, erro: 'Essa vaga está ocupada.' };
     if (!ehNegociavel(item) || !Number.isInteger(qtd) || qtd < 1 || qtd > BARRACA.maxQtd) return { ok: false, erro: 'Escolha o que vender.' };
@@ -2968,7 +3069,7 @@ Object.assign(acoes, {
     if (!Number.isInteger(preco) || preco < min || preco > max) return { ok: false, erro: `O preço vai de ${min} a ${max}.` };
     if (quanto(e, item) < qtd - 1e-9) return { ok: false, erro: 'Você não tem isso tudo.' };
     tirar(e, item, qtd);
-    e.barraca[vaga] = { item, qtd, preco };
+    e.barraca[vaga] = { item, qtd, preco, em: agora };
     return { ok: true };
   },
   destacarBarraca(e, vaga, agora) {

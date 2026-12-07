@@ -608,13 +608,6 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         case 'melhorar':
           if (!de(R.MELHORIAS, p.id)) return cb({ erro: 'Escolha a melhoria.' });
           r = rodar(e => R.acoes.melhorar(e, p.id));
-          if (r.ok && ['terreno', 'fazendeiro', 'tratador', 'coletor', 'horta'].includes(p.id)) {
-            const nv = j.estado.niveis[p.id];
-            const txt = p.id === 'terreno' ? `ampliou o terreno da fazenda pro Nv. ${nv}!`
-              : p.id === 'horta' ? 'construiu a Horta Expandida!'
-              : `contratou ${R.MELHORIAS[p.id].nome} na fazenda!`;
-            registrarMural('compra', chave, nome, txt);
-          }
           break;
         case 'legado':
           if (!de(R.LEGADO, p.id)) return cb({ erro: 'Escolha o bônus.' });
@@ -628,6 +621,12 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (!de(pecas, p.tipo) || !inteiro(p.i)) return cb({ erro: 'Escolha a peça.' });
           r = R.acoes.mover(j.estado, p.tipo, p.i, p.x, p.y, faz ? 'fazenda' : 'cassino');
           if (r.ok) salvar();
+          break;
+        }
+        case 'salvarLayoutFazenda': {
+          if (!p.layout || typeof p.layout !== 'object' || Array.isArray(p.layout)) return cb({ erro: 'Layout inválido.' });
+          r = R.acoes.salvarLayoutFazenda(j.estado, p.layout);
+          if (r.ok) salvarJa();
           break;
         }
         case 'girar':
@@ -650,10 +649,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         // ---- Fazenda 5.2: bichos, fábricas, balcão, barraquinha e gorjetas ----
         case 'comprarBicho': {
           if (!de(R.BICHOS, p.tipo)) return cb({ erro: 'Escolha o bicho.' });
-          const primeiroBicho = (j.estado.bichos?.[p.tipo]?.length || 0) === 0;
           const pos = Number.isSafeInteger(p.x) && Number.isSafeInteger(p.y) ? [p.x, p.y] : null;
           r = rodar(e => R.acoes.comprarBicho(e, p.tipo, pos));
-          if (r.ok && primeiroBicho) registrarMural('compra', chave, nome, `adotou ${R.BICHOS[p.tipo].nome} na fazenda!`);
           break;
         }
         case 'alimentar': case 'recolher':
@@ -666,7 +663,6 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (!de(R.FABRICAS, p.id)) return cb({ erro: 'Escolha a fábrica.' });
           const pos = Number.isSafeInteger(p.x) && Number.isSafeInteger(p.y) ? [p.x, p.y] : null;
           r = rodar(e => R.acoes.construir(e, p.id, pos));
-          if (r.ok) registrarMural('compra', chave, nome, `inaugurou ${R.FABRICAS[p.id].nome}!`);
           break;
         }
         case 'produzir':
@@ -691,7 +687,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           break;
         case 'porNaBarraca':
           if (!inteiro(p.vaga) || !R.ehNegociavel(p.item)) return cb({ erro: 'Escolha o que vender.' });
-          r = rodar(e => R.acoes.porNaBarraca(e, p.vaga, p.item, p.qtd, p.preco)); break;
+          r = rodar(e => R.acoes.porNaBarraca(e, p.vaga, p.item, p.qtd, p.preco, t)); break;
         case 'destacarBarraca':
           if (!inteiro(p.vaga)) return cb({ erro: 'Escolha a vaga.' });
           r = rodar(e => R.acoes.destacarBarraca(e, p.vaga, t), { gravarJa: false });
@@ -834,7 +830,6 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         case 'temaFazenda':
           if (!de(R.TEMAS_FAZENDA, p.id)) return cb({ erro: 'Estação desconhecida.' });
           r = rodar(e => R.acoes.temaFazenda(e, p.id));
-          if (r.ok && r.comprou) registrarMural('compra', chave, nome, `trouxe o tema ${R.TEMAS_FAZENDA[p.id].nome} pra fazenda!`);
           break;
         case 'abrirBau': {
           const outro = typeof p.chave === 'string' && p.chave !== chave ? jogadores.get(p.chave) : null;
@@ -845,10 +840,6 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         case 'resgatarConquista':
           if (typeof p.id !== 'string') return cb({ erro: 'Conquista inválida.' });
           r = rodar(e => R.acoes.resgatarConquista(e, p.id), { gravarJa: true });
-          if (r.ok) {
-            const c = R.CONQUISTAS.find(x => x.id === p.id);
-            if (c) registrarMural('conquista', chave, nome, `desbloqueou "${c.nome}"!`);
-          }
           break;
         case 'resgatarMutirao': {
           const mAtual = garantirMutirao();
@@ -877,7 +868,6 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         case 'contratarEspecialista':
           if (!de(R.ESPECIALISTAS, p.fabrica)) return cb({ erro: 'Escolha a fábrica.' });
           r = rodar(e => R.acoes.contratarEspecialista(e, p.fabrica, t));
-          if (r.ok) registrarMural('compra', chave, nome, `contratou o Mestre de ${R.FABRICAS[p.fabrica].nome}!`);
           break;
         case 'configurarEspecialista':
           if (!de(R.ESPECIALISTAS, p.fabrica)) return cb({ erro: 'Escolha a fábrica.' });
@@ -990,7 +980,6 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
             const completou = pd.recebido >= pd.qtd;
             if (completou) {
               pedidos = pedidos.filter(x => x.id !== pd.id);
-              registrarMural('pedido', chave, nome, `completou o pedido de ${pd.nome} (${pd.qtd}× ${R.nomeDe(pd.item)})!`);
             }
             invalidarJornal();
             salvarJa();
@@ -1079,6 +1068,48 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           }
           salvarJa();
           break;
+        case 'subirMarcoTeste': {
+          if (!teste) return cb({ erro: 'Só no servidor de teste.' });
+          const e = j.estado;
+          const atual = R.marcoFazenda(e);
+          if (atual >= 5) return cb({ erro: 'Já está no Marco 5 (máximo)!' });
+          const prox = atual + 1;
+          e.stats ??= {};
+          e.fabricas ??= {};
+          e.bichos ??= { galinha: [], vaca: [], abelha: [], porco: [] };
+          e.maestria ??= {};
+          if (prox >= 2) {
+            e.fabricas.moinho ??= { fila: [] };
+            if (!e.bichos.galinha?.length) e.bichos.galinha = [{ comeu: null, nome: R.NOMES_BICHOS.galinha[0] }];
+            e.stats.colheitas = Math.max(e.stats.colheitas || 0, 15);
+          }
+          if (prox >= 3) {
+            e.fabricas.padaria ??= { fila: [] };
+            e.stats.fabricas = Math.max(e.stats.fabricas || 0, 30);
+            e.niveis.canteiros = Math.max(e.niveis.canteiros || 0, 3); // 8 canteiros
+          }
+          if (prox >= 4) {
+            e.fabricas.cafeteria ??= { fila: [] };
+            e.niveis.terreno = Math.max(e.niveis.terreno || 0, 1);
+            e.stats.cargas = Math.max(e.stats.cargas || 0, 4);
+            e.maestria.moinho = Math.max(e.maestria.moinho || 0, R.MAESTRIA_METAS[0]);
+          }
+          if (prox >= 5) {
+            e.fabricas.laticinio ??= { fila: [] };
+            e.bichos.vaca ??= [];
+            while (e.bichos.vaca.length < 3) e.bichos.vaca.push({ comeu: null, nome: R.NOMES_BICHOS.vaca[e.bichos.vaca.length] });
+            e.niveis.canteiros = Math.max(e.niveis.canteiros || 0, 9); // 14 canteiros
+            e.stats.cargas = Math.max(e.stats.cargas || 0, 10);
+            e.maestria.padaria = Math.max(e.maestria.padaria || 0, R.MAESTRIA_METAS[0]);
+          }
+          const totalC = R.nivel(e, 'canteiros') + (e.niveis.horta || 0) * R.HORTA_CANTEIROS;
+          while (e.canteiros.length < totalC) e.canteiros.push({ cultura: 'trigo', plantado: t });
+          R.garantirFazendaLayout(e);
+          R.avancar(e, t);
+          salvarJa();
+          r = { ok: true, marco: R.marcoFazenda(e) };
+          break;
+        }
         case 'maximizarTeste': {
           if (!teste) return cb({ erro: 'Só no servidor de teste.' });
           const e = j.estado;

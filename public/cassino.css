@@ -307,13 +307,39 @@
 }
 .cassino-cena[data-cena="roca"] > .cassino-fazenda { z-index: 1; }
 .cassino-cena[data-cena="roca"] > .cassino-dica-edicao,
+.cassino-cena[data-cena="roca"] > .cassino-edicao-faz-bar,
 .cassino-cena[data-cena="roca"] > .cassino-selecao-canteiros { z-index: 20; }
+.cassino-edicao-faz-bar {
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+  max-width: calc(100% - 16px); width: max-content;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .45rem .65rem;
+  padding: .45rem .78rem; border-radius: 12px;
+  background: linear-gradient(180deg, #5a381d, #3e2512);
+  border: 2px solid #c99245;
+  box-shadow: 0 5px 0 rgb(40 22 9 / 55%), 0 10px 22px rgb(0 0 0 / 45%), inset 0 1px 0 rgb(255 232 186 / 28%);
+  color: #fff6e3; font-size: .78rem;
+}
+.cassino-edicao-faz-bar[hidden] { display: none; }
+.edicao-faz-status {
+  display: inline-flex; align-items: center; gap: .3rem;
+  padding: .18rem .5rem; border-radius: 999px; font-weight: 700; white-space: nowrap;
+}
+.edicao-faz-status.ok { background: rgb(59 165 93 / 24%); color: #7ee79f; border: 1px solid rgb(59 165 93 / 50%); }
+.edicao-faz-status.erro { background: rgb(237 66 69 / 26%); color: #ff9a9c; border: 1px solid rgb(237 66 69 / 55%); }
+.edicao-faz-dica { opacity: .82; font-weight: 500; }
+.edicao-faz-acoes { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
 .cassino-cena[data-cena="roca"][hidden] { display: none; }
 .cassino-fazenda {
   --k: 2; --c: calc(var(--k) * 8px);
   position: relative; width: calc(var(--fw-grid, 64) * var(--c)); height: calc(var(--fh-grid, 44) * var(--c));
   image-rendering: pixelated; overflow: hidden; touch-action: none; isolation: isolate;
+  transform: translate(var(--pan-x, 0px), var(--pan-y, 0px)) scale(var(--zoom-faz, 1));
+  transform-origin: center center;
+  transition: transform .12s ease-out;
 }
+.cassino-cena[data-cena="roca"].com-zoom { cursor: grab; }
+.cassino-cena[data-cena="roca"].arrastando-pan { cursor: grabbing; }
+.cassino-cena[data-cena="roca"].arrastando-pan .cassino-fazenda { transition: none; }
 .cassino-fazenda-fundo {
   background: #97c25d url(cassino-local/fazenda/grama.png) 0 0 / calc(var(--k) * 48px);
 }
@@ -415,7 +441,12 @@
 .cassino-fazenda.editando .faz-obj:focus-visible { outline: none; }
 .cassino-fazenda.editando .faz-obj.arrastando { cursor: grabbing; }
 .cassino-fazenda.editando .faz-obj.arrastando::after { border: 2px solid #3ba55d; background: rgb(59 165 93 / 28%); }
-.cassino-fazenda.editando .faz-obj.nao-cabe::after { border-color: #ed4245; background: rgb(237 66 69 / 32%); }
+.cassino-fazenda.editando .faz-obj.conflito::after,
+.cassino-fazenda.editando .faz-obj.nao-cabe::after {
+  border: 2px solid #ed4245; background: rgb(237 66 69 / 34%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 35%), 0 0 10px rgb(237 66 69 / 55%);
+}
+.cassino-fazenda.editando .faz-obj.conflito:hover::after { border-color: #ff6b6e; }
 .cassino-fazenda.visitando .faz-obj { cursor: default; }
 .cassino-fazenda.visitando .faz-obj:hover { filter: none; }
 .cassino-fazenda.visitando .faz-obj.obj-barraquinha,
@@ -485,6 +516,7 @@
 .faz-canteiro.vazio .tempo { background: rgb(0 0 0 / 45%); }
 .faz-canteiro.pronto { animation: faz-pronto 1s ease-in-out infinite alternate; }
 .faz-canteiro.pronto .tempo { background: var(--px-ouro); color: #2a1d00; }
+.faz-canteiro.colhendo .tempo { background: rgb(59 165 93 / 88%); color: #fff; }
 @keyframes faz-pronto { to { box-shadow: inset 0 0 0 calc(var(--k) * 1px) var(--px-ouro), 0 0 calc(var(--k) * 4px) var(--px-ouro); } }
 
 /* próxima cultura escolhida (depois da colheita): iconezinho no canto */
@@ -2939,4 +2971,210 @@
 .cercado-max-tag {
   padding: .2rem .55rem; border-radius: 999px; font-size: .7rem; font-weight: 900;
   background: linear-gradient(180deg, #f5c542, #c98a12); color: #241608;
+}
+
+/* ---- Fluidez estilo Hay Day: semente na mão, zoom, atalhos de ingrediente e pulso artesanal ---- */
+.cassino-semente-mao {
+  position: absolute; z-index: 22; bottom: 10px; left: 50%; transform: translateX(-50%);
+  max-width: calc(100% - 110px); width: max-content;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .45rem .6rem;
+  padding: .42rem .75rem; border-radius: 14px;
+  background: linear-gradient(180deg, #fff8e8, #f2e2bf);
+  border: 2px solid #9e6b34;
+  box-shadow: 0 4px 0 #6b441d, 0 8px 18px rgb(0 0 0 / 38%), inset 0 1px 0 #fff;
+  color: #3d2511; font-size: .78rem; font-weight: 600;
+  animation: faz-pill-entrar .18s cubic-bezier(.22, 1.28, .36, 1);
+}
+.cassino-semente-mao[hidden] { display: none; }
+.semente-mao-ic { display: inline-block; flex: none; image-rendering: pixelated; }
+.semente-mao-txt b { color: #2a1707; font-weight: 850; }
+.semente-mao-acoes { display: inline-flex; gap: .32rem; align-items: center; }
+.cassino-semente-mao .cassino-botao.pequeno:not(.verde) {
+  background: #e9d4aa; color: #3d2511; border-color: #a8773f;
+}
+.cassino-semente-mao .cassino-botao.pequeno:not(.verde):hover { background: #dfc38d; }
+@keyframes faz-pill-entrar {
+  from { opacity: 0; transform: translate(-50%, 10px) scale(.94); }
+  to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+.cassino-fazenda.plantando-mao .faz-canteiro.vazio {
+  box-shadow: inset 0 0 0 calc(var(--k) * 1.4px) #ffe066, 0 0 8px rgb(255 224 102 / 55%);
+  cursor: crosshair;
+}
+.cassino-fazenda.plantando-mao .faz-canteiro.vazio:hover {
+  filter: brightness(1.14);
+}
+
+.cassino-zoom-faz {
+  position: absolute; z-index: 21; right: 10px; bottom: 10px;
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 3px; border-radius: 12px;
+  background: linear-gradient(180deg, #5a381d, #3e2512);
+  border: 2px solid #c99245;
+  box-shadow: 0 3px 0 rgb(40 22 9 / 55%), 0 6px 14px rgb(0 0 0 / 38%);
+  color: #fff6e3; font-size: .74rem; font-weight: 800;
+}
+.cassino-zoom-faz .zoom-btn {
+  width: 24px; height: 24px; padding: 0; border: 0; border-radius: 8px;
+  background: rgb(255 246 227 / 12%); color: #fff6e3; font: 900 .9rem/1 inherit;
+  cursor: pointer; display: grid; place-items: center;
+  transition: background .12s, transform .08s;
+}
+.cassino-zoom-faz .zoom-btn:hover { background: rgb(245 197 66 / 32%); color: #ffe699; }
+.cassino-zoom-faz .zoom-btn:active { transform: translateY(1px); }
+.cassino-zoom-faz .zoom-btn[hidden] { display: none; }
+.cassino-zoom-faz .zoom-val { min-width: 38px; text-align: center; font-variant-numeric: tabular-nums; opacity: .92; }
+
+/* Atalho clicável nos ingredientes faltantes */
+.pedido.falta-atalho {
+  cursor: pointer; border: 1.5px dashed #d97736 !important;
+  background: color-mix(in srgb, #e86b3a 14%, var(--faz-card)) !important;
+  color: var(--text-header); font: inherit; transition: transform .1s, border-color .15s, background .15s;
+}
+.pedido.falta-atalho:hover {
+  border-style: solid !important; border-color: #f5c542 !important;
+  background: color-mix(in srgb, #f5c542 22%, var(--faz-card)) !important;
+  transform: translateY(-1px);
+}
+.pedido.falta-atalho .ir-seta { font-weight: 900; opacity: .85; margin-left: 1px; }
+.falta-atalho-btn {
+  border: 1.5px dashed #d97736 !important;
+  background: color-mix(in srgb, #e86b3a 15%, var(--faz-card)) !important;
+  color: var(--text-header) !important;
+}
+.falta-atalho-btn:hover {
+  border-style: solid !important; border-color: #f5c542 !important;
+  background: color-mix(in srgb, #f5c542 24%, var(--faz-card)) !important;
+}
+.receita.indisponivel {
+  opacity: .78; border-style: dashed;
+}
+.receita.indisponivel:hover { opacity: .96; border-color: #d97736; }
+.ing.falta.clicavel {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 1px 5px; border-radius: 6px; cursor: pointer;
+  background: rgb(237 66 69 / 18%); border: 1px dashed rgb(237 66 69 / 58%);
+  transition: background .12s, border-color .12s, transform .08s;
+}
+.ing.falta.clicavel:hover {
+  background: rgb(245 197 66 / 26%); border-color: #f5c542; border-style: solid;
+  transform: translateY(-1px);
+}
+.receita.destaque-origem {
+  animation: faz-origem-pulso 1.1s ease-out;
+}
+@keyframes faz-origem-pulso {
+  0%   { box-shadow: 0 0 0 0 rgb(245 197 66 / 85%); border-color: #f5c542; }
+  45%  { box-shadow: 0 0 0 8px rgb(245 197 66 / 0%); border-color: #f5c542; }
+  100% { box-shadow: none; }
+}
+
+/* Seções recolhíveis de Marcos futuros (Loja e Fábricas) */
+.loja-futuros-det {
+  grid-column: 1 / -1; margin-top: .35rem;
+  border-radius: 12px; border: 1.5px dashed var(--faz-madeira-borda, var(--border));
+  background: color-mix(in srgb, var(--faz-papel, var(--bg-secondary)) 65%, transparent);
+  padding: .35rem .55rem;
+}
+.loja-futuros-det > summary {
+  cursor: pointer; font-size: .8rem; font-weight: 800; color: var(--text-muted);
+  list-style: none; display: flex; align-items: center; gap: .4rem; padding: .2rem .1rem;
+  user-select: none;
+}
+.loja-futuros-det > summary::-webkit-details-marker { display: none; }
+.loja-futuros-det > summary::after {
+  content: '▾'; margin-left: auto; transition: transform .15s; opacity: .75;
+}
+.loja-futuros-det[open] > summary::after { transform: rotate(180deg); }
+.loja-futuros-det > summary:hover { color: var(--text-header); }
+.cassino-loja-lista-sub {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  gap: .65rem; margin-top: .55rem;
+}
+.receitas-futuras-det {
+  grid-column: 1 / -1; margin-top: .2rem;
+  border-radius: 10px; border: 1px dashed var(--faz-madeira-borda, var(--border));
+  padding: .28rem .48rem; background: color-mix(in srgb, var(--faz-papel, var(--bg-secondary)) 55%, transparent);
+}
+.receitas-futuras-det > summary {
+  cursor: pointer; font-size: .74rem; font-weight: 750; color: var(--text-muted);
+  list-style: none; display: flex; align-items: center; justify-content: space-between;
+  user-select: none;
+}
+.receitas-futuras-det > summary::-webkit-details-marker { display: none; }
+.receitas-futuras-det > summary::after { content: '▾'; transition: transform .15s; }
+.receitas-futuras-det[open] > summary::after { transform: rotate(180deg); }
+.receitas-futuras-det .receitas { margin-top: .4rem; }
+
+/* Pulso tátil quando itens chegam no Celeiro / Despensa / Materiais / Cofre */
+.faz-pulso {
+  animation: faz-cartao-pulso .36s cubic-bezier(.22, 1.3, .36, 1);
+}
+@keyframes faz-cartao-pulso {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.03); filter: brightness(1.08); }
+  100% { transform: scale(1); }
+}
+
+/* Toque artesanal estilo Hay Day nos balões 1-clique da cena */
+.faz-balao.rapida {
+  background: linear-gradient(180deg, #fffaf0, #f5e6c8);
+  border: 2px solid #8a5624;
+  box-shadow: 0 3px 0 #5c3715, 0 5px 10px rgb(0 0 0 / 35%);
+  color: #3a220e;
+}
+.faz-balao.rapida:hover {
+  transform: translate(-50%, -108%) scale(1.1);
+  border-color: #f5c542;
+}
+.faz-balao.rapida:active {
+  transform: translate(-50%, -98%) scale(.96);
+}
+
+/* Vitrine viva da Barraquinha: mostra todos os itens anunciados em 1 ou 2 prateleiras */
+.barraca-prateleira-sup {
+  position: absolute;
+  left: calc(9 * var(--k) * 1px);
+  top: calc(25.5 * var(--k) * 1px);
+  width: calc(46 * var(--k) * 1px);
+  height: calc(2 * var(--k) * 1px);
+  background: linear-gradient(180deg, #b88146 0%, #8a5a29 65%, #3d220e 100%);
+  box-shadow: 0 calc(var(--k) * 1px) 0 rgb(0 0 0 / 35%);
+  pointer-events: none; z-index: 1;
+}
+.barraca-vitrine-item {
+  position: absolute;
+  left: calc(var(--fx) * var(--k) * 1px);
+  top: calc(var(--fy) * var(--k) * 1px);
+  width: calc(var(--fw) * var(--k) * 1px);
+  height: calc(var(--fh) * var(--k) * 1px);
+  display: grid; place-items: center; pointer-events: none;
+  filter: drop-shadow(0 calc(var(--k) * 1px) 0 rgb(0 0 0 / 55%));
+  animation: barraca-item-pop .22s cubic-bezier(.22, 1.35, .36, 1);
+}
+.barraca-vitrine-item.destaque {
+  filter: drop-shadow(0 0 calc(var(--k) * 2px) #ffe066) drop-shadow(0 calc(var(--k) * 1px) 0 rgb(0 0 0 / 55%));
+}
+.barraca-vitrine-ic {
+  display: block; width: 100%; height: 100%;
+  image-rendering: pixelated; background-repeat: no-repeat;
+}
+.barraca-vitrine-qtd {
+  position: absolute; right: calc(var(--k) * -2px); bottom: calc(var(--k) * -1.5px);
+  padding: 0 calc(var(--k) * 1.4px); border-radius: calc(var(--k) * 2px);
+  background: rgb(42 24 10 / 90%); border: 1px solid #e6b85c;
+  color: #fff6dc; font: 900 calc(var(--k) * 3.8px)/1.15 inherit;
+  pointer-events: none;
+}
+.barraca-vitrine-mais {
+  position: absolute; right: calc(var(--k) * 3px); top: calc(var(--k) * 16px);
+  padding: 0 calc(var(--k) * 1.6px); border-radius: 999px;
+  background: #f5c542; color: #2a1806; border: 1px solid #6b4114;
+  font: 900 calc(var(--k) * 4px)/1.2 inherit; pointer-events: none;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 45%);
+}
+@keyframes barraca-item-pop {
+  from { opacity: 0; transform: translateY(calc(var(--k) * -3px)) scale(.7); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
 }
