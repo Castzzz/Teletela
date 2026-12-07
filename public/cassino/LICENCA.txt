@@ -42,9 +42,9 @@ Novos sprites da Fazenda 6.0 (CC0 / CC BY):
 - sons/fab_moinho.ogg, sons/fab_confeitaria.ogg e sons/fab_cozinha.ogg: MedicineStorm / Barina (100 CC0 Metal and Wood SFX, OpenGameArt, CC0).
 - sons/marco_subiu.ogg e sons/marco_prog.ogg: wobbleboxx (Level Up, Power Up, Coin Get, OpenGameArt, CC0).
 - npcs.png, coletor.png, ministro.png e mestre_*.png: "Tiny Characters Set" (OpenGameArt, CC0).
-- fab_laticinio.png, vila_0_obra.png e vila_3_armazem.png: Ishtar Pixels ("Adventure Awaits Asset Pack 1.0", OpenGameArt, CC0 — https://opengameart.org/content/adventure-awaits-asset-pack-10).
-- fab_confeitaria.png: Ishtar Pixels ("Cozy Asset Pack 1.0", OpenGameArt, CC0 — https://opengameart.org/content/cozy-asset-pack-10).
+- fab_laticinio.png, vila_0_obra.png, vila_3_armazem.png e cerca_tro_*.png: Ishtar Pixels ("Adventure Awaits Asset Pack 1.0", OpenGameArt, CC0 — https://opengameart.org/content/adventure-awaits-asset-pack-10).
+- fab_confeitaria.png e cerca_dou_*.png: Ishtar Pixels ("Cozy Asset Pack 1.0", OpenGameArt, CC0 — https://opengameart.org/content/cozy-asset-pack-10).
 - fab_cafeteria.png, fab_cozinha.png e vila_1_poco.png: Ivan Voirol ("Slates v.2 [32x32px orthogonal tileset]", OpenGameArt, CC BY 4.0 — https://opengameart.org/content/slates-32x32px-orthogonal-tileset-by-ivan-voirol).
 - vila_2_fonte.png e vila_5_monumento.png: "Statues & Fountains Collection" (OpenGameArt, CC0 — https://opengameart.org/content/statues-fountains-collection).
 - vila_4_praca.png: Open Pixel Project ("OPP2017 Village and Room", OpenGameArt, CC0 — https://opengameart.org/content/opp2017-village-and-room).
-- cerc_galinheiro.png, cerc_apiario.png, cerc_curral.png e cerc_chiqueiro.png: bluecarrot16, TheraHedwig e Ivan Voirol ("[LPC] Farm", OpenGameArt, CC BY 4.0 — https://opengameart.org/content/lpc-farm).
+- cerca_mad_*.png, cerca_ped_*.png e prop_*.png: Kenney ("Tiny Farm" e "Tiny Town", CC0 — https://kenney.nl).

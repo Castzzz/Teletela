@@ -1739,6 +1739,18 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     const z = tipo === 'campo' ? 2 : ehCercado ? py * C : (py + p.h) * C;
     let dentro = '';
     const [pw, ph] = p.px;
+    const prop = (nome, fx, fy, fw = 16, fh = 16) => `<img class="faz-img" src="cassino/prop_${nome}.png" alt="" style="--fx:${fx};--fy:${fy};--fw:${fw};--fh:${fh}">`;
+    const estiloCerca = (bTipo, nv) => {
+      if (nv >= 4) return 'ped';
+      if (bTipo === 'galinha') return nv >= 3 ? 'dou' : 'mad';
+      if (bTipo === 'abelha')  return nv >= 2 ? 'dou' : 'mad';
+      if (bTipo === 'vaca')    return nv >= 3 ? 'tro' : 'mad';
+      return nv >= 3 ? 'dou' : 'tro'; // porco
+    };
+    const bTipoCerc = { galinheiro: 'galinha', curral: 'vaca', apiario: 'abelha', chiqueiro: 'porco' }[tipo];
+    const stCerc = bTipoCerc ? estiloCerca(bTipoCerc, R.nivelCercado(x, bTipoCerc)) : null;
+    const srcCercaFundo = stCerc ? `cassino/cerca_${stCerc}_${pw}_fundo.png` : '';
+    const srcCercaFrente = stCerc ? `cassino/cerca_${stCerc}_${pw}_frente.png` : `${VA}cerca-frente.png`;
     if (tipo === 'campo') {
       // Bloco móvel de terra arada (8×5 tiles = 128×80 px) com a mesma arte 9-slice do campo original
       for (let ty = 0; ty < 5; ty++) for (let tx = 0; tx < 8; tx++) {
@@ -1746,48 +1758,54 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         dentro += tile(CD, col, lin, tx * 16, ty * 16, 'chao');
       }
     } else if (tipo === 'galinheiro') {
-      dentro = `<img class="faz-sprite" src="${VA}cerca-fundo-galinheiro.png" alt="">`
-        + tileG(2, 4, pw - 26, 4) + tileG(3, 3, 46, 4) + tileG(4, 3, 68, 4)
-        + imgFaz('feno-pequeno', 10, 4, 16, 16)
-        + (R.nivelCercado(x, 'galinha') >= 1 ? imgFaz('flor-amarela', -12, 8, 11, 11) : '')
-        + (R.nivelCercado(x, 'galinha') >= 2 ? imgFaz('caixote', -14, ph - 16, 16, 16) : '')
-        + (R.nivelCercado(x, 'galinha') >= 3 ? `<img class="faz-img" src="cassino/cerc_galinheiro.png" alt="" style="--fx:${pw - 36};--fy:-24;--fw:36;--fh:56">` : '')
-        + (R.nivelCercado(x, 'galinha') >= 4 ? `<img class="faz-img" src="cassino/decor_barris.png" alt="" style="--fx:-14;--fy:${ph - 32};--fw:16;--fh:16">` : '')
-        + `<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente-galinheiro.png" alt="">`
+      const nvG = R.nivelCercado(x, 'galinha');
+      const cocho = nvG >= 3 ? prop('cocho_pedra', pw - 46, 12, 32, 16)
+        : nvG >= 1 ? prop('cocho_agua', pw - 46, 12, 32, 16)
+        : prop('cocho_mad', pw - 46, 12, 32, 16);
+      dentro = `<img class="faz-sprite" src="${srcCercaFundo}" alt="">`
+        + cocho
+        + prop('feno', 14, 12)
+        + (nvG >= 1 ? prop('saco', 32, 12) : '')
+        + (nvG >= 2 ? prop('girassol', 14, ph - 26) : '')
+        + (nvG >= 4 ? prop('barril', 50, 12) + prop('girassol', pw - 30, ph - 26) : '')
+        + `<img class="faz-sprite faz-cerca-frente-edit" src="${srcCercaFrente}" alt="">`
         + imgFaz('placa-galinha', pw - 18, ph - 17, 14, 13, 'faz-placa faz-cerca-placa-edit');
     } else if (tipo === 'curral') {
       const nvV = R.nivelCercado(x, 'vaca');
-      dentro = `<img class="faz-sprite" src="${VA}cerca-fundo-curral.png" alt="">`
-        + imgFaz('cocho-agua', pw - 54, 6, 44, 14)
-        + imgFaz('cocho-feno', 10, 5, 44, 16)
-        + (nvV >= 1 ? imgFaz('flor-branca', -12, 8, 11, 11) : '')
-        + (nvV >= 2 ? imgFaz('feno-pequeno', -14, ph - 16, 16, 16) : '')
-        + (nvV >= 3 ? `<img class="faz-img" src="cassino/cerc_curral.png" alt="" style="--fx:${Math.round(pw / 2 - 24)};--fy:-26;--fw:48;--fh:60">` : '')
-        + (nvV >= 4 ? `<img class="faz-img" src="cassino/decor_barris.png" alt="" style="--fx:${pw - 2};--fy:${ph - 16};--fw:16;--fh:16">` + imgFaz('caixote', -14, ph - 32, 16, 16) : '')
-        + `<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente-curral.png" alt="">`
+      const cochoDir = nvV >= 1 ? prop('cocho_agua', pw - 48, 12, 32, 16) : prop('cocho_mad', pw - 48, 12, 32, 16);
+      const cochoEsq = nvV >= 3 ? prop('cocho_pedra', 16, 12, 32, 16)
+        : nvV >= 2 ? prop('cocho_mad', 16, 12, 32, 16)
+        : prop('feno', 16, 12);
+      dentro = `<img class="faz-sprite" src="${srcCercaFundo}" alt="">`
+        + cochoEsq + cochoDir
+        + (nvV >= 1 ? prop('balde_leite', pw - 66, 12) : '')
+        + (nvV >= 2 ? prop('feno', 52, 12) : '')
+        + (nvV >= 4 ? prop('barril', 70, 12) + prop('girassol', 14, ph - 26) : '')
+        + `<img class="faz-sprite faz-cerca-frente-edit" src="${srcCercaFrente}" alt="">`
         + imgFaz('placa-vaca', pw - 18, ph - 17, 14, 13, 'faz-placa faz-cerca-placa-edit');
     } else if (tipo === 'apiario') {
       const n = Math.max(1, x.bichos?.abelha?.length || 1);
       const nvA = R.nivelCercado(x, 'abelha');
-      dentro = `<img class="faz-sprite" src="${VA}cerca-fundo.png" alt="">`
-        + Array.from({ length: n }, (_, k) => `<img class="faz-img" src="cassino/colmeia.png" alt="" style="--fx:${10 + k * 19};--fy:${12 + (k % 2) * 8};--fw:16;--fh:16">`).join('')
-        + imgFaz('flor-amarela', 12, ph - 20, 11, 11) + imgFaz('flor-rosa', pw - 36, ph - 22, 11, 14)
-        + (nvA >= 1 ? imgFaz('flor-vermelha', pw - 18, ph - 20, 11, 12) : '')
-        + (nvA >= 2 ? imgFaz('flor-branca', -12, 8, 11, 11) + imgFaz('caixote', -14, ph - 16, 16, 16) : '')
-        + (nvA >= 3 ? `<img class="faz-img" src="cassino/cerc_apiario.png" alt="" style="--fx:${Math.round(pw / 2 - 24)};--fy:-18;--fw:48;--fh:34">` : '')
-        + (nvA >= 4 ? `<img class="faz-img" src="cassino/decor_barris.png" alt="" style="--fx:${pw - 2};--fy:${ph - 16};--fw:16;--fh:16">` : '')
-        + `<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente.png" alt="">`
+      dentro = `<img class="faz-sprite" src="${srcCercaFundo}" alt="">`
+        + Array.from({ length: n }, (_, k) => `<img class="faz-img" src="cassino/colmeia.png" alt="" style="--fx:${14 + k * 17};--fy:${14 + (k % 2) * 8};--fw:16;--fh:16">`).join('')
+        + imgFaz('flor-amarela', 14, ph - 24, 11, 11) + imgFaz('flor-rosa', pw - 34, ph - 26, 11, 14)
+        + (nvA >= 1 ? prop('girassol', pw - 30, 12) : '')
+        + (nvA >= 2 ? prop('arbusto', 14, 12) : '')
+        + (nvA >= 3 ? prop('barril', pw - 48, 12) + prop('girassol', 30, ph - 26) : '')
+        + (nvA >= 4 ? prop('arbusto', pw - 30, ph - 28) : '')
+        + `<img class="faz-sprite faz-cerca-frente-edit" src="${srcCercaFrente}" alt="">`
         + imgFaz('placa-mel', pw - 18, ph - 17, 14, 13, 'faz-placa faz-cerca-placa-edit');
     } else if (tipo === 'chiqueiro') {
       const nvP = R.nivelCercado(x, 'porco');
-      dentro = `<img class="faz-sprite" src="${VA}cerca-fundo-galinheiro.png" alt="">`
-        + imgFaz('cocho-agua', pw - 50, 6, 38, 12)
-        + imgFaz('feno-pequeno', 10, 6, 16, 16)
-        + (nvP >= 1 ? imgFaz('lenha', -14, ph - 15, 16, 15) : '')
-        + (nvP >= 2 ? imgFaz('caixote', pw - 2, ph - 16, 16, 16) : '')
-        + (nvP >= 3 ? `<img class="faz-img" src="cassino/cerc_chiqueiro.png" alt="" style="--fx:${Math.round(pw / 2 - 22)};--fy:-24;--fw:44;--fh:55">` : '')
-        + (nvP >= 4 ? `<img class="faz-img" src="cassino/decor_barris.png" alt="" style="--fx:${pw - 2};--fy:${ph - 32};--fw:16;--fh:16">` + imgFaz('flor-amarela', -12, 8, 11, 11) : '')
-        + `<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente-galinheiro.png" alt="">`
+      const cochoP = nvP >= 3 ? prop('cocho_pedra', pw - 46, 12, 32, 16)
+        : nvP >= 1 ? prop('cocho_agua', pw - 46, 12, 32, 16)
+        : prop('cocho_mad', pw - 46, 12, 32, 16);
+      dentro = `<img class="faz-sprite" src="${srcCercaFundo}" alt="">`
+        + cochoP + prop('feno', 14, 12)
+        + (nvP >= 1 ? prop('cogumelo', 14, ph - 26) : '')
+        + (nvP >= 2 ? prop('saco', 32, 12) + prop('cogumelo', pw - 36, ph - 26) : '')
+        + (nvP >= 4 ? prop('barril', 50, 12) + prop('arbusto', 32, ph - 26) : '')
+        + `<img class="faz-sprite faz-cerca-frente-edit" src="${srcCercaFrente}" alt="">`
         + imgFaz('placa-trufa', pw - 18, ph - 17, 14, 13, 'faz-placa faz-cerca-placa-edit');
     } else if (tipo === 'pomar') {
       const arvs = x.arvores || [], tAgora = agora();
@@ -1844,10 +1862,9 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       const fbPlaca = { cafeteria: 'coffee_espresso', confeitaria: 'cake_strawberry', cozinha: 'food_pizza' }[tipo];
       if (placa) dentro += `<img class="faz-img faz-placa" src="${VA}${placa}.png"${fbPlaca ? ` onerror="this.onerror=null;this.src='cassino/${fbPlaca}.png'"` : ''} alt="" style="--fx:${p.w * C - 16};--fy:${p.h * C - 14};--fw:16;--fh:15">`;
     }
-    const cercaFrente = tipo === 'galinheiro' ? 'cerca-frente-galinheiro' : tipo === 'curral' ? 'cerca-frente-curral' : tipo === 'chiqueiro' ? 'cerca-frente-galinheiro' : 'cerca-frente';
     const placaCerc = { galinheiro: 'placa-galinha', curral: 'placa-vaca', apiario: 'placa-mel', chiqueiro: 'placa-trufa' }[tipo];
     const frente = ehCercado
-      ? `<img class="faz-cerca-frente" src="${VA}${cercaFrente}.png" alt="" style="--x:${px};--y:${py};--pw:${p.px[0]};--ph:${p.px[1]};z-index:${(py + p.h) * C}">`
+      ? `<img class="faz-cerca-frente" src="${srcCercaFrente}" alt="" style="--x:${px};--y:${py};--pw:${p.px[0]};--ph:${p.px[1]};z-index:${(py + p.h) * C}">`
         + (placaCerc ? `<img class="faz-cerca-placa" src="${VA}${placaCerc}.png" alt="" style="--fx:${px * C + pw - 18};--fy:${py * C + ph - 17};--fw:14;--fh:13;z-index:${(py + p.h) * C + 1}">` : '')
       : '';
     return `<div class="faz-obj obj-${tipo}${ehCercado ? ' faz-cercado-obj' : ''}${p.decor ? ' faz-decor' : ''}" data-faz-tipo="${tipo}" data-faz-i="${i}"${p.decor ? '' : ' role="button" tabindex="0"'} aria-label="${p.nome}"`
