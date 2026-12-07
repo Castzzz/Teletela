@@ -342,7 +342,13 @@
   width: calc(var(--k) * 64px); height: calc(var(--k) * 64px); pointer-events: none;
   background: url(cassino-local/fazenda/moinho-pas.png) 0 0 / calc(var(--k) * 64px) calc(var(--k) * 256px) no-repeat;
   image-rendering: pixelated; filter: drop-shadow(0 calc(var(--k) * 2px) 0 rgb(0 0 0 / 25%));
-  animation: faz-pas 1.2s steps(4) infinite;
+  animation: faz-pas var(--vel-pas, 1.2s) steps(4) infinite;
+}
+.faz-pas.max {
+  filter: drop-shadow(0 calc(var(--k) * 2px) 0 rgb(0 0 0 / 25%)) drop-shadow(0 0 calc(var(--k) * 3px) rgb(245 197 66 / 55%));
+}
+.faz-emblema {
+  filter: drop-shadow(0 calc(var(--k) * 1px) 0 rgb(0 0 0 / 45%));
 }
 @keyframes faz-pas { to { background-position-y: calc(var(--k) * -256px); } }
 @media (prefers-reduced-motion: reduce) { .faz-pas { animation: none; } }
@@ -2227,7 +2233,7 @@
 
 /* Modal celebratório de Subir de Marco */
 .cassino-marco-modal {
-  position: fixed; inset: 0; z-index: 80;
+  position: fixed; inset: 0; z-index: 1200;
   display: grid; place-items: center; padding: 1rem;
   background: rgb(10 8 6 / 70%); backdrop-filter: blur(4px);
   opacity: 0; transition: opacity .25s ease;
@@ -2561,7 +2567,7 @@
 
 /* Popup de Check-in Diário estilo Hay Day */
 .cassino-checkin-modal {
-  position: fixed; inset: 0; z-index: 82;
+  position: fixed; inset: 0; z-index: 1210;
   display: grid; place-items: center; padding: 1rem;
   background: rgb(14 10 6 / 72%); backdrop-filter: blur(4px);
   opacity: 0; transition: opacity .24s ease;
@@ -2700,3 +2706,237 @@
 }
 .cassino-checkin-rodape { display: flex; justify-content: center; gap: .5rem; }
 .cassino-checkin-resgatar { min-width: 220px; }
+
+/* ==== Social Cooperativo: Widget da Vila, Aba Vila, Balõezinhos reais do Teletela e NPCs do Balcão ==== */
+.cassino-vila-widget {
+  display: flex; align-items: center; gap: .55rem; flex-wrap: wrap;
+  padding: .36rem .65rem; cursor: pointer;
+  background: linear-gradient(180deg, var(--faz-cabeca) 0%, var(--faz-papel) 100%);
+  border-bottom: 1.5px solid var(--faz-madeira-borda);
+  transition: filter .15s ease;
+}
+.cassino-vila-widget[hidden] { display: none; }
+.cassino-vila-widget:hover { filter: brightness(1.06); }
+.vila-widget-ic { width: 26px; height: 26px; object-fit: contain; image-rendering: pixelated; flex: none; }
+.vila-widget-bloco { display: flex; flex-direction: column; gap: .18rem; min-width: 130px; flex: 1 1 140px; }
+.vila-widget-bloco strong { font-size: .78rem; color: var(--text-header); line-height: 1.1; }
+.vila-widget-trilha { height: 6px; border-radius: 999px; overflow: hidden; background: rgb(0 0 0 / 28%); border: 1px solid rgb(255 255 255 / 12%); }
+.vila-widget-barra { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #45a049, #73d13d); transition: width .4s ease; }
+.vila-widget-stat { font-size: .72rem; font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.vila-widget-alerta {
+  padding: .16rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 850;
+  background: #f5c542; color: #3a2100; box-shadow: 0 2px 6px rgb(0 0 0 / 28%);
+}
+.vila-widget-cta { font-size: .72rem; font-weight: 750; color: var(--loja-destaque-texto); }
+
+/* Balcão NPCs (sprites 16×17 simples da folha 6×4 centralizados, separados dos avatares reais da turma) */
+.balcao-npc {
+  width: 38px; height: 38px; border-radius: 50%; flex: none;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+  border: 2px solid var(--faz-madeira-borda);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 32%), inset 0 1px 0 rgb(255 255 255 / 22%);
+}
+.balcao-npc-sp {
+  width: 30px; height: 32px; display: block; flex: none;
+  background-repeat: no-repeat; image-rendering: pixelated;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 35%));
+}
+
+/* Aba Vila no Jornal */
+.vila-layout { display: flex; flex-direction: column; gap: .8rem; }
+.vila-secao {
+  display: flex; flex-direction: column; gap: .5rem; padding: .65rem .75rem;
+  border-radius: 13px; border: 1.5px solid color-mix(in srgb, var(--faz-madeira-borda) 65%, var(--border-subtle));
+  background: var(--faz-card);
+}
+.vila-coop-topo { display: flex; align-items: center; gap: .7rem; }
+.vila-obra-vitrine {
+  width: 68px; height: 68px; flex: none; border-radius: 12px;
+  display: grid; place-items: center; image-rendering: pixelated;
+  border: 2px solid var(--faz-madeira-borda);
+  background: linear-gradient(180deg, #79b05d 0%, #5b9144 72%, #487536 100%);
+}
+.vila-obra-vitrine.max {
+  border-color: #f5c542;
+  background: radial-gradient(circle at 50% 45%, #ffe58f 0%, #d48806 65%, #7c4a00 100%);
+}
+.vila-obra-vitrine img { max-width: 54px; max-height: 54px; object-fit: contain; image-rendering: pixelated; }
+.vila-coop-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .2rem; }
+.vila-tag { font-size: .68rem; font-weight: 850; text-transform: uppercase; letter-spacing: .06em; color: var(--loja-destaque-texto); }
+.vila-coop-info h4 { margin: 0; font-size: 1rem; color: var(--text-header); }
+.vila-coop-info small { font-size: .74rem; color: var(--text-muted); }
+.vila-max-txt { color: var(--loja-destaque-texto) !important; font-weight: 750; }
+.vila-prog-trilha { height: 8px; border-radius: 999px; overflow: hidden; background: rgb(0 0 0 / 26%); border: 1px solid rgb(255 255 255 / 12%); }
+.vila-prog-barra { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #45a049, #f5c542); transition: width .4s ease; }
+
+.vila-trilha-estagios { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .35rem; }
+.vila-estagio {
+  display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .3rem .2rem;
+  border-radius: 9px; border: 1px solid var(--border-subtle); background: var(--faz-papel);
+  opacity: .55; filter: grayscale(.6);
+}
+.vila-estagio.ok { opacity: 1; filter: none; border-color: #3ba55c; background: color-mix(in srgb, #3ba55c 12%, var(--faz-papel)); }
+.vila-estagio.prox { opacity: .92; filter: none; border-color: #f5c542; border-style: dashed; }
+.vila-estagio img { width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; }
+.vila-estagio b { font-size: .66rem; color: var(--text-header); }
+
+/* Balõezinhos com foto real do Teletela */
+.vila-top { display: flex; flex-wrap: wrap; gap: .38rem; align-items: center; }
+.vila-bolha {
+  display: inline-flex; align-items: center; gap: .3rem; padding: .16rem .45rem .16rem .18rem;
+  border-radius: 999px; background: var(--faz-papel); border: 1px solid var(--faz-madeira-borda);
+  font-size: .72rem; color: var(--text-header);
+}
+.vila-av, .vila-av-sm, .vila-av-md {
+  border-radius: 50%; overflow: hidden; flex: none; display: inline-grid; place-items: center;
+  color: #fff; font-weight: 800; border: 1.5px solid var(--faz-madeira-borda);
+}
+.vila-av { width: 22px; height: 22px; font-size: .62rem; }
+.vila-av-sm { width: 26px; height: 26px; font-size: .66rem; }
+.vila-av-md { width: 32px; height: 32px; font-size: .74rem; }
+.vila-av img, .vila-av-sm img, .vila-av-md img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.vila-doar-box { display: flex; flex-direction: column; gap: .35rem; padding-top: .35rem; border-top: 1px solid var(--border-subtle); }
+.vila-doar-box small { font-size: .74rem; color: var(--text-muted); }
+.vila-doar-chips { display: flex; flex-wrap: wrap; gap: .32rem; }
+.vila-doar-btn {
+  display: inline-flex; align-items: center; gap: .28rem; padding: .24rem .48rem;
+  border-radius: 9px; border: 1px solid var(--faz-madeira-borda); background: var(--faz-papel);
+  color: var(--text-header); font-size: .74rem; cursor: pointer;
+}
+.vila-doar-btn:hover { filter: brightness(1.08); border-color: #f5c542; }
+.vila-doar-btn .mini { width: 18px; height: 18px; }
+.vila-doar-btn b { color: #52c41a; font-weight: 850; }
+
+.vila-pedido-form { display: flex; gap: .35rem; flex-wrap: wrap; align-items: center; }
+.vila-pedido-form select, .vila-pedido-form input {
+  padding: .3rem .45rem; border-radius: 8px; border: 1px solid var(--faz-madeira-borda);
+  background: var(--faz-papel); color: var(--text-header); font-size: .78rem;
+}
+.vila-pedido-form select { flex: 1 1 160px; }
+.vila-pedido-form input { width: 60px; }
+.vila-meu-pedido {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .4rem .55rem; border-radius: 9px; background: var(--faz-papel); border: 1px dashed var(--faz-madeira-borda);
+  font-size: .8rem; color: var(--text-header);
+}
+
+.vila-mural-lista { display: flex; flex-direction: column; gap: .32rem; margin: 0; padding: 0; list-style: none; }
+.vila-mural-item {
+  display: flex; align-items: center; gap: .45rem; padding: .35rem .45rem;
+  border-radius: 9px; background: var(--faz-papel); border: 1px solid var(--border-subtle);
+}
+.vila-mural-txt { flex: 1; min-width: 0; font-size: .78rem; color: var(--text-normal); line-height: 1.25; }
+.vila-mural-txt b { color: var(--text-header); }
+.vila-mural-txt small { color: var(--text-muted); margin-left: .25rem; }
+.vila-aplauso-cnt { font-size: .76rem; font-weight: 750; color: var(--text-muted); padding: 0 .35rem; }
+
+/* ==== Rework Visual da Carga (Comboio de Entregas com Carroceria de Caixotes) ==== */
+.carga-rota {
+  display: flex; flex-direction: column; gap: .38rem; padding: .5rem .6rem;
+  border-radius: 12px; border: 1.5px solid var(--faz-madeira-borda);
+  background: linear-gradient(180deg, var(--faz-cabeca) 0%, var(--faz-card) 100%);
+}
+.carga-rota-topo { display: flex; align-items: center; gap: .45rem; }
+.carga-dest-ic {
+  width: 32px; height: 32px; border-radius: 9px; flex: none; display: grid; place-items: center;
+  background: var(--faz-papel); border: 1.5px solid var(--faz-madeira-borda); font-size: 1rem;
+}
+.carga-dest-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.carga-dest-info strong { font-size: .86rem; color: var(--text-header); line-height: 1.15; }
+.carga-dest-info small { font-size: .72rem; color: var(--text-muted); }
+.carga-dest-info b { color: var(--loja-destaque-texto); }
+.carga-seq-badge {
+  padding: .15rem .45rem; border-radius: 999px; font-size: .7rem; font-weight: 850;
+  background: color-mix(in srgb, #ff8c42 22%, var(--faz-papel));
+  border: 1px solid #ff8c42; color: var(--text-header); white-space: nowrap;
+}
+.carga-rota-tempos {
+  display: flex; align-items: center; justify-content: space-between; gap: .4rem; flex-wrap: wrap;
+  font-size: .72rem; color: var(--text-muted);
+}
+.carga-expresso-pill {
+  padding: .12rem .45rem; border-radius: 999px; font-weight: 800;
+  background: color-mix(in srgb, #f5c542 22%, var(--faz-papel));
+  border: 1px solid #f5c542; color: var(--loja-destaque-texto);
+}
+.carga-expresso-off { opacity: .65; font-style: italic; }
+.carga-vence { display: inline-flex; align-items: center; gap: .25rem; }
+.carga-vence .icon-svg { width: 13px; height: 13px; }
+
+.carga-carroceria {
+  display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: .45rem;
+  padding: .5rem; border-radius: 12px;
+  border: 2px solid var(--faz-madeira-borda);
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--faz-madeira) 22%, var(--faz-papel)) 0 18px, color-mix(in srgb, var(--faz-madeira) 14%, var(--faz-papel)) 18px 20px);
+  box-shadow: inset 0 3px 8px rgb(0 0 0 / 22%);
+}
+.carga-caixote {
+  display: flex; flex-direction: column; align-items: center; gap: .22rem; text-align: center;
+  padding: .45rem .38rem; border-radius: 10px;
+  border: 1.5px solid var(--faz-madeira-borda); background: var(--faz-card);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 20%);
+}
+.carga-caixote.pronto {
+  border-color: #3ba55c;
+  background: color-mix(in srgb, #3ba55c 12%, var(--faz-card));
+}
+.carga-caixote.ajuda {
+  border-color: #f5c542;
+  box-shadow: inset 0 0 0 1px rgb(245 197 66 / 35%);
+}
+.carga-caixote.cheia {
+  border-color: #3ba55c; opacity: .88;
+  background: color-mix(in srgb, #3ba55c 18%, var(--faz-papel));
+}
+.caixote-vitrine {
+  position: relative; width: 44px; height: 44px; border-radius: 9px;
+  display: grid; place-items: center;
+  background: var(--faz-papel); border: 1px solid color-mix(in srgb, var(--faz-madeira-borda) 55%, transparent);
+}
+.caixote-vitrine .mini { width: 30px; height: 30px; }
+.caixote-qtd {
+  position: absolute; bottom: -4px; right: -5px; padding: .05rem .3rem; border-radius: 999px;
+  background: var(--faz-madeira-escura); color: #fff8e6; font-size: .68rem; font-weight: 850;
+  border: 1px solid #f5c542;
+}
+.caixote-nome { font-size: .76rem; color: var(--text-header); line-height: 1.15; }
+.caixote-tem { font-size: .68rem; color: var(--text-muted); }
+.caixote-acoes { display: flex; gap: .25rem; align-items: center; justify-content: center; margin-top: .15rem; }
+.caixote-selo.ok {
+  padding: .15rem .48rem; border-radius: 999px; font-size: .68rem; font-weight: 900;
+  background: #3ba55c; color: #fff; letter-spacing: .04em;
+}
+.carga-despachar-btn { width: 100%; font-size: .84rem; padding: .52rem .9rem; }
+
+/* ---- Ministro da Fazenda (diretrizes e relatório dentro do cartaoLoja) ---- */
+.ministro-dirs { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .25rem; }
+.ministro-dir-btn {
+  padding: .18rem .44rem; border-radius: 6px; font-size: .68rem; font-weight: 700; cursor: pointer;
+  background: var(--bg-secondary, var(--faz-papel)); color: var(--text-normal);
+  border: 1px solid var(--border, var(--faz-madeira-borda));
+  transition: background .15s, border-color .15s, color .15s;
+}
+.ministro-dir-btn:hover:not(:disabled) { border-color: #f5c542; }
+.ministro-dir-btn.ativo {
+  background: color-mix(in srgb, #f5c542 22%, var(--bg-secondary, var(--faz-papel)));
+  border-color: #f5c542; color: var(--text-header);
+}
+.ministro-dir-btn:disabled { opacity: .5; cursor: not-allowed; }
+.ministro-log {
+  margin-top: .28rem; padding: .24rem .42rem; border-radius: 6px; font-size: .68rem;
+  background: color-mix(in srgb, #3ba55c 10%, var(--bg-secondary, var(--faz-papel)));
+  border: 1px dashed color-mix(in srgb, #3ba55c 45%, transparent);
+  color: var(--text-normal);
+}
+.cercado-nv-tag {
+  margin-left: .35rem; padding: .08rem .42rem; border-radius: 999px; font-size: .68rem; font-weight: 800;
+  background: color-mix(in srgb, #f5c542 20%, var(--bg-secondary, var(--faz-papel)));
+  border: 1px solid color-mix(in srgb, #f5c542 55%, transparent); color: var(--text-header);
+}
+.cercado-up-linha { gap: .6rem; align-items: center; }
+.cercado-up-linha .loja-mats { margin-top: .25rem; }
+.cercado-max-tag {
+  padding: .2rem .55rem; border-radius: 999px; font-size: .7rem; font-weight: 900;
+  background: linear-gradient(180deg, #f5c542, #c98a12); color: #241608;
+}

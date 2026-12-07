@@ -2079,3 +2079,223 @@ test('6.0: check-in diário 7 dias, Festa na Roça, estrelas intermediárias e B
     assert.ok(rec && eEst.fabricas[rec.fabrica], `prato ${pr.item} deve ser de fábrica já construída (${rec?.fabrica})`);
   }
 });
+
+test('6.0 social cooperativo: Pedidos (M2), Cooperativa da Vila (M3), Regar (M1+), Mural Vivo e NPCs do Balcão', () => {
+  // NPCs do Balcão incluem todos os nomes pedidos
+  for (const n of ['Sr. Carlos', 'Dona Márcia', 'Atanael', 'Ângela', 'Tadeu', 'Milena', 'Luffy', 'Sr. Gato', 'Branquinha']) {
+    assert.ok(R.NPCS_BALCAO.some(x => x.nome === n), `NPC ${n} presente no Balcão`);
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cassino-social-'));
+  try {
+    const srv = montar({ diretorio: dir, teste: true });
+    const a = srv.conectar('Ana');
+    const b = srv.conectar('Beto');
+    a.pedir('ver'); b.pedir('ver');
+
+    // 1) Marco 1: Pedidos e Doação na Vila são bloqueados, mas Regar/Dar uma mão já funciona!
+    assert.match(a.pedir('criarPedido', { item: 'trigo', qtd: 4 }).erro, /Marco 2/);
+    assert.match(a.pedir('doarVila', { item: 'trigo' }).erro, /Marco 3/);
+    const reg = a.pedir('regarAmigo', { chave: 'Beto' });
+    assert.ok(!reg.erro, reg.erro);
+    assert.equal(reg.resultado.turboMin, 15);
+    // Não pode regar o mesmo amigo 2x no mesmo dia
+    assert.match(a.pedir('regarAmigo', { chave: 'Beto' }).erro, /já deu uma mão/);
+
+    // 2) Maximizar Ana e Beto (Marco 5 -> libera Pedidos M2 e Cooperativa M3)
+    a.pedir('maximizarTeste');
+    b.pedir('maximizarTeste');
+    // Pedido de item válido: Beto pede 2 Pães (limite prato = 2)
+    const cp = b.pedir('criarPedido', { item: 'pao', qtd: 10 });
+    assert.ok(!cp.erro, cp.erro);
+    assert.equal(cp.resultado.pedido.qtd, 2, 'teto de prato artesanal é 2');
+    // Ana doa 1 unidade de cada vez (30% coins + 1 Vale + 6 pts Vila)
+    const d1 = a.pedir('doarPedido', { id: cp.resultado.pedido.id, qtd: 1 });
+    assert.ok(!d1.erro, d1.erro);
+    assert.equal(d1.resultado.valor, R.coinsDoacaoPedido('pao', 1));
+    assert.equal(d1.resultado.completou, false);
+    const d2 = a.pedir('doarPedido', { id: cp.resultado.pedido.id, qtd: 1 });
+    assert.ok(!d2.erro, d2.erro);
+    assert.equal(d2.resultado.completou, true);
+
+    // 3) Doação direta pra Cooperativa da Vila respeita teto diário (35 pts/dia)
+    let totalPts = 0;
+    for (let k = 0; k < 5; k++) {
+      const dv = a.pedir('doarVila', { item: 'tabua' });
+      if (dv.erro) { assert.match(dv.erro, /máximo de hoje/); break; }
+      totalPts += dv.resultado.pts;
+    }
+    assert.equal(totalPts, R.VILA_DOACAO_DIA, 'teto diário de 35 pts na doação direta');
+
+    // 4) Mural Vivo tem eventos e permite aplaudir 1x
+    const jB = b.pedir('jornal').jornal;
+    assert.ok(jB.vila && jB.vila.pontos > 0, 'Vila acumulou pontos');
+    assert.ok(jB.mural.length >= 1, 'Mural registrou eventos');
+    const evAna = jB.mural.find(x => x.chave === 'Ana');
+    assert.ok(evAna, 'evento da Ana no Mural');
+    assert.ok(!b.pedir('aplaudirMural', { id: evAna.id }).erro);
+    assert.match(b.pedir('aplaudirMural', { id: evAna.id }).erro, /já aplaudiu/);
+
+    // 5) Buffs da Cooperativa da Vila (Nv. 1..5)
+    const eV = R.novoEstado(0);
+    const t0 = R.tempoCultura(eV, 'milho');
+    eV.vilaNivel = 1;
+    assert.equal(R.tempoCultura(eV, 'milho'), t0 * 0.95, 'Nv.1: +5% velocidade na roça');
+    eV.vilaNivel = 3;
+    assert.equal(R.vagasBarraca(eV), R.nivel(eV, 'barraca') + 1, 'Nv.3: +1 vaga na barraquinha');
+    eV.vilaNivel = 5; eV.vilaPontos = R.VILA_MIN_ESTRELA;
+    assert.equal(R.estrelasGanhas(eV), 2, 'Nv.5 com >= 40 pts dá +1 estrela');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('6.0: Ministro da Colheita (Marco 5, contrato 24h em coins + Vales, diretrizes, contabilidade protegida e Supervisor no Marco 4)', () => {
+  const t0 = Date.UTC(2026, 11, 6, 12);
+  assert.equal(R.MARCO_REQUERIDO.melhoria.coletor, 4, 'Supervisor desbloqueia no Marco 4');
+  assert.equal(R.MINISTRO.marco, 5, 'Ministro da Colheita desbloqueia no Marco 5');
+  assert.equal(R.VALES_DIA, 10, 'teto diário de Vales subiu para 10');
+
+  const e = R.novoEstado(t0);
+  e.fichas = 500000;
+  e.vales = 10;
+  e.materiais = { tabua: 20, prego: 20, corda: 20 };
+  // Antes do Marco 5, bloqueia
+  assert.match(R.acoes.contratarMinistro(e, 'lucro', t0).erro, /Marco 5/);
+
+  // Leva até o Marco 5
+  e.stats.colheitas = 15; e.stats.fabricas = 30; e.stats.cargas = 10;
+  R.acoes.construir(e, 'moinho');
+  R.acoes.comprarBicho(e, 'galinha');
+  R.acoes.construir(e, 'padaria');
+  for (let k = 0; k < 3; k++) R.acoes.melhorar(e, 'canteiros');
+  R.acoes.construir(e, 'cafeteria');
+  R.acoes.melhorar(e, 'terreno');
+  e.maestria.moinho = R.MAESTRIA_METAS[0];
+  assert.equal(R.marcoFazenda(e), 4);
+  // Supervisor já pode ser contratado no Marco 4 (após Fazendeiro e Tratador)
+  assert.equal(R.acoes.melhorar(e, 'fazendeiro').ok, true);
+  assert.equal(R.acoes.melhorar(e, 'tratador').ok, true);
+  assert.equal(R.acoes.melhorar(e, 'coletor').ok, true);
+  R.acoes.construir(e, 'laticinio');
+  for (let k = 0; k < 3; k++) R.acoes.comprarBicho(e, 'vaca');
+  for (let k = 0; k < 6; k++) R.acoes.melhorar(e, 'canteiros');
+  e.maestria.padaria = R.MAESTRIA_METAS[0];
+  assert.equal(R.marcoFazenda(e), 5);
+
+  // Sem Vales suficientes, recusa
+  e.vales = 1;
+  assert.match(R.acoes.contratarMinistro(e, 'lucro', t0).erro, /Vales/);
+
+  // Com coins + Vales, contrata por 24h e desconta corretamente
+  e.vales = 10;
+  const fAntes = e.fichas;
+  const r = R.acoes.contratarMinistro(e, 'lucro', t0);
+  assert.equal(r.ok, true);
+  assert.equal(r.primeiraVez, true);
+  assert.equal(e.fichas, fAntes - R.MINISTRO.custoCoins);
+  assert.equal(e.vales, 10 - R.MINISTRO.custoVales);
+  assert.equal(R.ministroAtivo(e, t0), true);
+
+  // Não deixa empilhar renovação quando faltam mais de 4h
+  assert.match(R.acoes.contratarMinistro(e, 'lucro', t0 + 60e3).erro, /menos de 4h/);
+
+  // Protege itens do Comboio ao escoar excedente da despensa
+  R.garantirCarga(e, t0);
+  const itemProtegido = e.carga.caixas.find(c => R.ITENS[c.item])?.item || 'pao';
+  e.carga.caixas[0].item = itemProtegido;
+  e.carga.caixas[0].cheia = false;
+  e.despensa[itemProtegido] = 20;
+  e.despensa.queijo = 30; // enche além de 88% da despensa inicial (30)
+  const cofreAntes = e.cofre;
+  R.avancar(e, t0 + 20 * 60e3);
+  assert.equal(e.despensa[itemProtegido], 20, 'Ministro nunca vende item faltante no Comboio');
+  assert.ok(e.despensa.queijo < 30, 'Ministro escoa excedente não protegido da despensa');
+  assert.ok(e.cofre > cofreAntes, 'renda do escoamento cai no cofre');
+  assert.ok(e.ministro.log.vendas > 0, 'relatório registra vendas do expediente');
+
+  // Troca diretriz livremente sem custo
+  assert.equal(R.acoes.diretrizMinistro(e, 'entregas', t0 + 25 * 60e3).ok, true);
+  assert.equal(e.ministro.diretriz, 'entregas');
+
+  // IA de cadeia de suprimentos + fallback anti-ociosidade:
+  // Cozinha quer sopa_trufa (falta manteiga/queijo/trufa), mas tem ovo+leite -> cai no fallback omelete
+  // e Laticínio prioriza produzir manteiga/queijo pra destravar a Cozinha!
+  R.acoes.construir(e, 'cozinha');
+  e.maestria.cozinha = R.MAESTRIA_METAS[0];
+  e.maestria.laticinio = R.MAESTRIA_METAS[0];
+  e.especialistas = {
+    cozinha: { pausado: false, receitas: ['sopa_trufa'], meta: 10 },
+    laticinio: { pausado: false, receitas: ['iogurte'], meta: 10 },
+  };
+  e.despensa = { ovo: 6, leite: 10 };
+  R.acoes.diretrizMinistro(e, 'lucro', t0 + 45 * 60e3);
+  assert.equal(e.especialistas.cozinha.receitas[0], 'omelete', 'Cozinha escolhe receita produzível agora em vez de ficar ociosa');
+  assert.ok(['manteiga', 'queijo'].includes(e.especialistas.laticinio.receitas[0]), 'Laticínio prioriza insumo faltante da cadeia de suprimentos');
+
+  // Após 24h, expediente encerra e permite renovação manual
+  const t24 = t0 + 24 * 3600e3 + 1000;
+  assert.equal(R.ministroAtivo(e, t24), false);
+  const ren = R.acoes.contratarMinistro(e, 'equilibrio', t24);
+  assert.equal(ren.ok, true);
+  assert.equal(ren.primeiraVez, false);
+  assert.equal(R.ministroAtivo(e, t24), true);
+});
+
+test('6.0: melhorias nos cercados (5 níveis com Marco por animal: Galinheiro M1..M4, Curral M4..M5)', () => {
+  const t0 = Date.UTC(2026, 11, 6, 12);
+  const e = R.novoEstado(t0);
+  e.fichas = 200000;
+  e.materiais = { tabua: 30, prego: 30, corda: 30 };
+  R.acoes.construir(e, 'moinho');
+  assert.match(R.acoes.melhorarCercado(e, 'galinha').erro, /1 animal/);
+  R.acoes.comprarBicho(e, 'galinha');
+
+  const tempoBase = R.tempoBicho(e, 'galinha', t0);
+  assert.equal(R.qtdBicho('galinha', e), 1);
+
+  // Marco 1 já libera Galinheiro Nv. 2 (-10% tempo), bloqueia Nv. 3 (Marco 2)
+  assert.equal(R.acoes.melhorarCercado(e, 'galinha').nivel, 1);
+  assert.equal(R.tempoBicho(e, 'galinha', t0), Math.round(tempoBase * 0.9));
+  assert.match(R.acoes.melhorarCercado(e, 'galinha').erro, /Marco 2/);
+
+  // Marco 2 -> Galinheiro Nv. 3 (-20% tempo), bloqueia Nv. 4 (Marco 3)
+  e.stats.colheitas = 15;
+  assert.equal(R.marcoFazenda(e), 2);
+  assert.equal(R.acoes.melhorarCercado(e, 'galinha').nivel, 2);
+  assert.equal(R.tempoBicho(e, 'galinha', t0), Math.round(tempoBase * 0.8));
+  assert.match(R.acoes.melhorarCercado(e, 'galinha').erro, /Marco 3/);
+
+  // Marco 3 -> Galinheiro Nv. 4 (+1 ovo -> 2 ovos), bloqueia Nv. 5 (Marco 4)
+  R.acoes.construir(e, 'padaria');
+  e.stats.fabricas = 30;
+  for (let k = 0; k < 3; k++) R.acoes.melhorar(e, 'canteiros');
+  assert.equal(R.marcoFazenda(e), 3);
+  assert.equal(R.acoes.melhorarCercado(e, 'galinha').nivel, 3);
+  assert.equal(R.qtdBicho('galinha', e), 2);
+  assert.match(R.acoes.melhorarCercado(e, 'galinha').erro, /Marco 4/);
+
+  // Marco 4 -> Galinheiro fecha no Nv. 5 (-30% tempo + 1 produto), sem precisar de Marco 5!
+  R.acoes.construir(e, 'cafeteria');
+  R.acoes.melhorar(e, 'terreno');
+  e.stats.cargas = 4;
+  e.maestria.moinho = R.MAESTRIA_METAS[0];
+  assert.equal(R.marcoFazenda(e), 4);
+  assert.equal(R.acoes.melhorarCercado(e, 'galinha').nivel, 4);
+  assert.equal(R.tempoBicho(e, 'galinha', t0), Math.round(tempoBase * 0.7));
+  assert.equal(R.qtdBicho('galinha', e), 2);
+  assert.match(R.acoes.melhorarCercado(e, 'galinha').erro, /máximo/);
+
+  // Curral no Marco 4 vai até Nv. 3 e pede Marco 5 pro Nv. 4 (+1 leite)
+  R.acoes.comprarBicho(e, 'vaca');
+  assert.equal(R.acoes.melhorarCercado(e, 'vaca').nivel, 1);
+  assert.equal(R.acoes.melhorarCercado(e, 'vaca').nivel, 2);
+  assert.match(R.acoes.melhorarCercado(e, 'vaca').erro, /Marco 5/);
+
+  // Coleta manual entrega 2 ovos no tempo reduzido (-30%)
+  e.despensa.racao = 5;
+  assert.equal(R.acoes.alimentar(e, 'galinha', 0, t0).ok, true);
+  const tPronto = t0 + R.tempoBicho(e, 'galinha', t0);
+  const rec = R.acoes.recolher(e, 'galinha', 0, tPronto);
+  assert.equal(rec.ok, true);
+  assert.equal(rec.recolhidos, 2);
+});

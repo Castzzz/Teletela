@@ -40,6 +40,11 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   let temporada = null;
   let mutirao = null;
   let mutiraoAnterior = null;
+  let vila = null;         // { temporada, pontos, nivel, contribuicoes: {} }
+  let pedidos = [];        // [{ id, chave, nome, item, qtd, recebido, criadoEm, venceEm, doadores: [] }]
+  let pedidoSeq = 1;
+  let mural = [];          // [{ id, tipo, chave, nome, texto, em, aplausos: [] }]
+  let muralSeq = 1;
   // Relançamento feito (ex.: '5.2.0'): fica gravado pra não rodar de novo.
   let relancado = null;
   let relancar = false;
@@ -60,6 +65,15 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     if (Number.isSafeInteger(t?.numero) && Number.isFinite(t.inicio) && Number.isFinite(t.fim)) temporada = t;
     if (dados.mutirao && Number.isFinite(dados.mutirao.semana)) mutirao = dados.mutirao;
     if (dados.mutiraoAnterior && Number.isFinite(dados.mutiraoAnterior.semana)) mutiraoAnterior = dados.mutiraoAnterior;
+    if (dados.vila && Number.isFinite(dados.vila.pontos)) vila = dados.vila;
+    if (Array.isArray(dados.pedidos)) {
+      pedidos = dados.pedidos;
+      pedidoSeq = pedidos.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1;
+    }
+    if (Array.isArray(dados.mural)) {
+      mural = dados.mural.slice(-30);
+      muralSeq = mural.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1;
+    }
   }
 
   let timerSalvar = null;
@@ -67,7 +81,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     timerSalvar = null;
     if (!arquivo) return;
     const tmp = arquivo + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify({ version: 1, relancamento: relancado, temporada, mutirao, mutiraoAnterior, jogadores: Object.fromEntries(jogadores) }), { mode: 0o600 });
+    fs.writeFileSync(tmp, JSON.stringify({ version: 1, relancamento: relancado, temporada, mutirao, mutiraoAnterior, vila, pedidos, mural, jogadores: Object.fromEntries(jogadores) }), { mode: 0o600 });
     fs.renameSync(tmp, arquivo);
   }
   // Clique de alavanca vem em rajada: junta as gravações num segundo.
@@ -149,6 +163,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     const reais = [];
     for (const [chave, j] of jogadores) {
       if (Object.hasOwn(DEMOS, chave)) continue;
+      sincronizarVilaNoEstado(chave, j.estado);
       R.avancar(j.estado, fim);
       const ganho = Math.floor(j.estado.ganhoTemporada);
       const { novas, estado } = R.fimTemporada(j.estado, t);
@@ -165,6 +180,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     // Com o servidor desligado na hora do fim, a próxima conta a partir de agora.
     const inicio = t - fim > R.DIA ? t : fim;
     temporada = { numero: temporada.numero + 1, inicio, fim: fimDaTemporada(inicio) };
+    vila = { temporada: temporada.numero, pontos: 0, nivel: 0, contribuicoes: {} };
+    pedidos = [];
     invalidarJornal();
     gravar();
     aoMudarFichas();
@@ -239,6 +256,139 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     };
   }
 
+  // ---- Cooperativa da Vila (Marco 3), Pedidos da Vizinhança (Marco 2) e Mural Vivo ----
+  function perfilMeta(k, nomeFallback = 'Alguém') {
+    const p = perfilDe(k);
+    const nomeJ = jogadores.get(k)?.nome || nomeFallback;
+    const out = { chave: k, nome: nomeJ };
+    if (p?.cor) out.cor = p.cor;
+    if (p?.avatarV) { out.avatarV = p.avatarV; if (p.avatarCrop) out.avatarCrop = p.avatarCrop; }
+    return out;
+  }
+  function ativosVila() {
+    const t = agora();
+    const n = [...jogadores].filter(([k, j]) => !Object.hasOwn(DEMOS, k) && (j.estado.visto ?? j.estado.ultimo ?? 0) >= t - 7 * R.DIA).length;
+    return Math.max(1, Math.min(10, n));
+  }
+  function garantirVila() {
+    if (!vila || vila.temporada !== temporada.numero) {
+      vila = { temporada: temporada.numero, pontos: 0, nivel: 0, contribuicoes: {} };
+    }
+    return vila;
+  }
+  function sincronizarVilaNoEstado(chave, e) {
+    const v = garantirVila();
+    const st = R.estagioVila(v.pontos, ativosVila());
+    e.vilaNivel = st.nivel;
+    e.vilaPontos = v.contribuicoes[chave] || 0;
+    R.garantirBarracaVagas(e);
+  }
+  function registrarMural(tipo, chave, nomeJ, textoEv) {
+    if (Object.hasOwn(DEMOS, chave)) return;
+    mural.push({ id: muralSeq++, tipo, chave, nome: nomeJ || 'Alguém', texto: textoEv, em: agora(), aplausos: [] });
+    if (mural.length > 30) mural = mural.slice(-30);
+    invalidarJornal();
+    salvar();
+  }
+  function somarVila(chave, nomeJ, pts, exigirMarco = true) {
+    if (!(pts > 0) || Object.hasOwn(DEMOS, chave)) return null;
+    const j = jogadores.get(chave);
+    if (exigirMarco && (!j || R.marcoFazenda(j.estado) < R.VILA_MARCO)) return null;
+    const v = garantirVila();
+    const ativos = ativosVila();
+    const antes = R.estagioVila(v.pontos, ativos).nivel;
+    v.pontos += pts;
+    v.contribuicoes[chave] = (v.contribuicoes[chave] || 0) + pts;
+    const depois = R.estagioVila(v.pontos, ativos);
+    v.nivel = depois.nivel;
+    if (j) sincronizarVilaNoEstado(chave, j.estado);
+    invalidarJornal();
+    salvar();
+    if (depois.nivel > antes) {
+      registrarMural('vila', chave, nomeJ, `concluiu ${depois.atual.nome} (Vila Nv. ${depois.nivel})!`);
+      for (const sockets of conectados.values()) {
+        for (const s of sockets) s.emit('cassino-vila-subiu', { nivel: depois.nivel, nome: depois.atual.nome, buff: depois.atual.buff, sprite: depois.atual.sprite, por: nomeJ || 'Alguém' });
+      }
+      return { subiu: true, estagio: depois.atual };
+    }
+    return { subiu: false, estagio: depois.atual };
+  }
+  function limparPedidosExpirados(t) {
+    const antes = pedidos.length;
+    pedidos = pedidos.filter(pd => pd.venceEm > t && pd.recebido < pd.qtd);
+    if (pedidos.length !== antes) { invalidarJornal(); salvar(); }
+  }
+  function resumoVila(chave) {
+    const v = garantirVila();
+    const ativos = ativosVila();
+    const st = R.estagioVila(v.pontos, ativos);
+    const j = jogadores.get(chave);
+    const marco = j ? R.marcoFazenda(j.estado) : 1;
+    const top = Object.entries(v.contribuicoes)
+      .map(([k, pts]) => ({ ...perfilMeta(k), pts }))
+      .sort((a, b) => b.pts - a.pts)
+      .slice(0, 8);
+    return {
+      nivel: st.nivel,
+      atual: st.atual,
+      prox: st.prox,
+      pontos: v.pontos,
+      metaAtual: st.metaAtual,
+      metaProx: st.metaProx,
+      pct: Math.round(st.pct),
+      ativos: st.ativos,
+      meusPontos: v.contribuicoes[chave] || 0,
+      podeParticipar: marco >= R.VILA_MARCO,
+      doacaoHoje: j?.estado?.vilaDoacaoHoje || 0,
+      doacaoMax: R.VILA_DOACAO_DIA,
+      top,
+    };
+  }
+  function resumoPedidos(chave) {
+    const t = agora();
+    limparPedidosExpirados(t);
+    const j = jogadores.get(chave);
+    const lista = pedidos.map(pd => ({
+      ...perfilMeta(pd.chave, pd.nome),
+      id: pd.id, item: pd.item, qtd: pd.qtd, recebido: pd.recebido,
+      falta: pd.qtd - pd.recebido, venceEm: pd.venceEm,
+      ehEu: pd.chave === chave,
+      doadores: (pd.doadores || []).slice(-4),
+    }));
+    const meuPedido = lista.find(x => x.ehEu) || null;
+    return {
+      lista,
+      meuPedido,
+      podePedir: Boolean(j && R.marcoFazenda(j.estado) >= R.PEDIDO_VIZ.marco),
+      proxEm: j?.estado?.pedidoProxEm || 0,
+    };
+  }
+  function resumoMural(chave) {
+    return [...mural].reverse().map(ev => ({
+      ...perfilMeta(ev.chave, ev.nome),
+      id: ev.id, tipo: ev.tipo, texto: ev.texto, em: ev.em,
+      aplausos: (ev.aplausos || []).length,
+      aplaudi: (ev.aplausos || []).includes(chave),
+      ehEu: ev.chave === chave,
+    }));
+  }
+  function vilaWidgetResumo(chave) {
+    const t = agora();
+    limparPedidosExpirados(t);
+    const v = garantirVila();
+    const st = R.estagioVila(v.pontos, ativosVila());
+    const m = garantirMutirao();
+    const pedidosAbertos = pedidos.filter(pd => pd.chave !== chave && pd.recebido < pd.qtd).length;
+    const base = montarBaseJornal(t);
+    const ajudasAbertas = base.ajudas.filter(a => a.chave !== chave).length;
+    return {
+      nivel: st.nivel, nome: st.atual.nome, sprite: st.atual.sprite,
+      pontos: v.pontos, metaProx: st.metaProx, pct: Math.round(st.pct),
+      pedidosAbertos, ajudasAbertas,
+      mutiraoProg: m.progresso, mutiraoMeta: m.meta,
+    };
+  }
+
   function pegar(chave, nome) {
     let j = jogadores.get(chave);
     if (!j) {
@@ -250,6 +400,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       if (teste) { const c = fichas.pegar(chave, nome); if (c.saldo < R.FICHAS_TEMPORADA) fichas.ajustar(chave, R.FICHAS_TEMPORADA - c.saldo); }
     }
     if (nome && j.nome !== nome) j.nome = texto(nome, 40);
+    sincronizarVilaNoEstado(chave, j.estado);
     R.avancar(j.estado, agora());
     if (j.estado.autoProducoes > 0) {
       somarMutirao(chave, 'producoes', j.estado.autoProducoes);
@@ -270,7 +421,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   function resposta(chave, nome) {
     const j = pegar(chave, nome);
     return { estado: visao(j), carteira: fichas.resumo(chave, nome), agora: agora(), teste,
-      temporada: { numero: temporada.numero, fim: temporada.fim }, fimTemporada: j.fimTemporada || null };
+      temporada: { numero: temporada.numero, fim: temporada.fim }, fimTemporada: j.fimTemporada || null,
+      vilaResumo: vilaWidgetResumo(chave) };
   }
 
   // Roda uma ação com o saldo da carteira e devolve a diferença pra carteira.
@@ -313,16 +465,15 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     }).sort((a, b) => b.ganho - a.ganho);
   }
 
-  const ACOES_JORNAL = new Set(['porNaBarraca', 'tirarDaBarraca', 'comprarBarraca', 'destacarBarraca', 'encherCaixa', 'pedirAjudaCaixa', 'ajudarCaixa', 'despacharCarga', 'trocarCarga', 'pedirAjudaArvore', 'reviverArvore', 'cortarArvore', 'proporTroca', 'cancelarTroca', 'aceitarTroca', 'encerrarTemporada', 'pular']);
+  const ACOES_JORNAL = new Set(['porNaBarraca', 'tirarDaBarraca', 'comprarBarraca', 'destacarBarraca', 'encherCaixa', 'pedirAjudaCaixa', 'ajudarCaixa', 'despacharCarga', 'trocarCarga', 'pedirAjudaArvore', 'reviverArvore', 'cortarArvore', 'proporTroca', 'cancelarTroca', 'aceitarTroca', 'doarVila', 'criarPedido', 'cancelarPedido', 'doarPedido', 'regarAmigo', 'aplaudirMural', 'encerrarTemporada', 'pular']);
   const JORNAL_TTL = 3000;
   function montarBaseJornal(t) {
     if (cacheJornal && t - cacheJornal.em < JORNAL_TTL) return cacheJornal;
     const ofertas = [], ajudas = [], trocas = [];
     for (const [k, j] of jogadores) {
       const e = j.estado;
-      const p = perfilDe(k);
       const nomeJ = j.nome || 'Alguém';
-      const meta = { chave: k, nome: nomeJ, ...(p?.cor ? { cor: p.cor } : {}) };
+      const meta = perfilMeta(k, nomeJ);
       (e.barraca || []).forEach((o, vaga) => {
         if (!o) return;
         const destaque = Boolean(e.barracaDestaque && e.barracaDestaque.vaga === vaga && t - e.barracaDestaque.em < R.BARRACA.destaqueDura);
@@ -352,7 +503,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       .sort((a, b) => Number(b.destaque) - Number(a.destaque) || Number(a.ehEu) - Number(b.ehEu));
     const ajudas = base.ajudas.filter(a => a.chave !== chave).map(a => ({ ...a, ehEu: false }));
     const trocas = base.trocas.map(tr => ({ ...tr, ehEu: tr.chave === chave }));
-    return { ofertas, ajudas, trocas, mutirao: resumoMutirao(chave), agora: t };
+    return { ofertas, ajudas, trocas, mutirao: resumoMutirao(chave), vila: resumoVila(chave), pedidos: resumoPedidos(chave), mural: resumoMural(chave), agora: t };
   }
 
   const inteiro = v => Number.isSafeInteger(v) && v >= 0 && v < 100;
@@ -381,6 +532,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       const nome = user.name;
       const j = pegar(chave, nome);
       const t = agora();
+      const marcoAntes = R.marcoFazenda(j.estado);
       // o dono passou por aqui: o fazendeiro volta a trabalhar por mais as horas do cofre
       j.estado.visto = t;
       const rodar = (fn, opcoes) => comFichas(chave, nome, j, fn, opcoes);
@@ -455,7 +607,15 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = rodar(e => R.acoes.venderMaquina(e, p.id), { renda: false }); break;
         case 'melhorar':
           if (!de(R.MELHORIAS, p.id)) return cb({ erro: 'Escolha a melhoria.' });
-          r = rodar(e => R.acoes.melhorar(e, p.id)); break;
+          r = rodar(e => R.acoes.melhorar(e, p.id));
+          if (r.ok && ['terreno', 'fazendeiro', 'tratador', 'coletor', 'horta'].includes(p.id)) {
+            const nv = j.estado.niveis[p.id];
+            const txt = p.id === 'terreno' ? `ampliou o terreno da fazenda pro Nv. ${nv}!`
+              : p.id === 'horta' ? 'construiu a Horta Expandida!'
+              : `contratou ${R.MELHORIAS[p.id].nome} na fazenda!`;
+            registrarMural('compra', chave, nome, txt);
+          }
+          break;
         case 'legado':
           if (!de(R.LEGADO, p.id)) return cb({ erro: 'Escolha o bônus.' });
           r = rodar(e => R.acoes.legado(e, p.id)); break;
@@ -490,16 +650,24 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         // ---- Fazenda 5.2: bichos, fábricas, balcão, barraquinha e gorjetas ----
         case 'comprarBicho': {
           if (!de(R.BICHOS, p.tipo)) return cb({ erro: 'Escolha o bicho.' });
+          const primeiroBicho = (j.estado.bichos?.[p.tipo]?.length || 0) === 0;
           const pos = Number.isSafeInteger(p.x) && Number.isSafeInteger(p.y) ? [p.x, p.y] : null;
-          r = rodar(e => R.acoes.comprarBicho(e, p.tipo, pos)); break;
+          r = rodar(e => R.acoes.comprarBicho(e, p.tipo, pos));
+          if (r.ok && primeiroBicho) registrarMural('compra', chave, nome, `adotou ${R.BICHOS[p.tipo].nome} na fazenda!`);
+          break;
         }
         case 'alimentar': case 'recolher':
           if (!de(R.BICHOS, p.tipo) || (p.i != null && !inteiro(p.i))) return cb({ erro: 'Escolha o bicho.' });
           r = rodar(e => R.acoes[p.acao](e, p.tipo, p.i ?? null, t)); break;
+        case 'melhorarCercado':
+          if (!de(R.BICHOS, p.tipo)) return cb({ erro: 'Escolha o cercado.' });
+          r = rodar(e => R.acoes.melhorarCercado(e, p.tipo)); break;
         case 'construir': {
           if (!de(R.FABRICAS, p.id)) return cb({ erro: 'Escolha a fábrica.' });
           const pos = Number.isSafeInteger(p.x) && Number.isSafeInteger(p.y) ? [p.x, p.y] : null;
-          r = rodar(e => R.acoes.construir(e, p.id, pos)); break;
+          r = rodar(e => R.acoes.construir(e, p.id, pos));
+          if (r.ok) registrarMural('compra', chave, nome, `inaugurou ${R.FABRICAS[p.id].nome}!`);
+          break;
         }
         case 'produzir':
           if (!de(R.RECEITAS, p.receita)) return cb({ erro: 'Escolha a receita.' });
@@ -563,6 +731,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
             R.concluirAjudaCaixaDono(outro.estado, p.i, nome || 'Alguém');
             somarMutirao(chave, 'ajudas', 1);
             somarMutirao(chave, 'entregas', 1);
+            somarVila(chave, nome, R.VILA_PONTOS.caixa);
             salvarJa();
             for (const s of conectados.get(p.chave) || []) s.emit('cassino-caixa', { nome: nome || 'Alguém', item: caixa.item, qtd: caixa.qtd });
             r.amigo = { chave: p.chave, nome: outro.nome, estado: visao(outro) };
@@ -570,13 +739,19 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           break;
         }
         case 'despacharCarga':
-          r = rodar(e => R.acoes.despacharCarga(e, t)); break;
+          r = rodar(e => R.acoes.despacharCarga(e, t));
+          if (r.ok) somarVila(chave, nome, R.VILA_PONTOS.carga);
+          break;
         case 'trocarCarga':
           r = rodar(e => R.acoes.trocarCarga(e, t), { gravarJa: false }); break;
         case 'entregarPratoBanquete':
           if (!inteiro(p.i)) return cb({ erro: 'Escolha o prato.' });
           r = rodar(e => R.acoes.entregarPratoBanquete(e, p.i, t));
-          if (r.ok && r.completo) somarMutirao(chave, 'entregas', 3);
+          if (r.ok && r.completo) {
+            somarMutirao(chave, 'entregas', 3);
+            somarVila(chave, nome, R.VILA_PONTOS.banquete);
+            registrarMural('banquete', chave, nome, `serviu "${r.nome || 'Banquete Gourmet'}"!`);
+          }
           break;
         case 'trocarBanquete':
           r = rodar(e => R.acoes.trocarBanquete(e, t), { gravarJa: false }); break;
@@ -626,6 +801,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (!ar) return cb({ erro: 'Essa árvore não precisa mais de ajuda.' });
           r = rodar(e => ({ ok: true, ...R.recompensarReviverArvore(e, t) }), { gravarJa: false });
           somarMutirao(chave, 'ajudas', 1);
+          somarVila(chave, nome, R.VILA_PONTOS.arvore);
           salvarJa();
           for (const s of conectados.get(p.chave) || []) s.emit('cassino-arvore', { nome: nome || 'Alguém', arvore: ar.tipo });
           r.amigo = { chave: p.chave, nome: outro.nome, estado: visao(outro) };
@@ -657,7 +833,9 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = rodar(e => R.acoes.decoracaoFazenda(e, p.id)); break;
         case 'temaFazenda':
           if (!de(R.TEMAS_FAZENDA, p.id)) return cb({ erro: 'Estação desconhecida.' });
-          r = rodar(e => R.acoes.temaFazenda(e, p.id)); break;
+          r = rodar(e => R.acoes.temaFazenda(e, p.id));
+          if (r.ok && r.comprou) registrarMural('compra', chave, nome, `trouxe o tema ${R.TEMAS_FAZENDA[p.id].nome} pra fazenda!`);
+          break;
         case 'abrirBau': {
           const outro = typeof p.chave === 'string' && p.chave !== chave ? jogadores.get(p.chave) : null;
           if (!outro) return cb({ erro: 'Essa fazenda não existe.' });
@@ -666,7 +844,12 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         }
         case 'resgatarConquista':
           if (typeof p.id !== 'string') return cb({ erro: 'Conquista inválida.' });
-          r = rodar(e => R.acoes.resgatarConquista(e, p.id), { gravarJa: true }); break;
+          r = rodar(e => R.acoes.resgatarConquista(e, p.id), { gravarJa: true });
+          if (r.ok) {
+            const c = R.CONQUISTAS.find(x => x.id === p.id);
+            if (c) registrarMural('conquista', chave, nome, `desbloqueou "${c.nome}"!`);
+          }
+          break;
         case 'resgatarMutirao': {
           const mAtual = garantirMutirao();
           const alvo = (mutiraoAnterior && (mutiraoAnterior.contribuicoes?.[chave] || 0) >= 1 && !mutiraoAnterior.resgatados?.[chave])
@@ -693,10 +876,18 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = rodar(e => R.acoes.tirarDaBarraca(e, p.vaga)); break;
         case 'contratarEspecialista':
           if (!de(R.ESPECIALISTAS, p.fabrica)) return cb({ erro: 'Escolha a fábrica.' });
-          r = rodar(e => R.acoes.contratarEspecialista(e, p.fabrica, t)); break;
+          r = rodar(e => R.acoes.contratarEspecialista(e, p.fabrica, t));
+          if (r.ok) registrarMural('compra', chave, nome, `contratou o Mestre de ${R.FABRICAS[p.fabrica].nome}!`);
+          break;
         case 'configurarEspecialista':
           if (!de(R.ESPECIALISTAS, p.fabrica)) return cb({ erro: 'Escolha a fábrica.' });
           r = rodar(e => R.acoes.configurarEspecialista(e, p.fabrica, { pausado: p.pausado, receitas: p.receitas, meta: p.meta }, t), { gravarJa: false }); break;
+        case 'contratarMinistro':
+          r = rodar(e => R.acoes.contratarMinistro(e, p.diretriz, t));
+          if (r.ok && r.primeiraVez) registrarMural('compra', chave, nome, 'nomeou um Ministro da Colheita!');
+          break;
+        case 'diretrizMinistro':
+          r = rodar(e => R.acoes.diretrizMinistro(e, p.diretriz, t), { gravarJa: false }); break;
         case 'travarBar':
           if (!de(R.COZINHA, p.item)) return cb({ erro: 'Escolha o prato.' });
           r = rodar(e => R.acoes.travarBar(e, p.item), { gravarJa: false }); break;
@@ -727,7 +918,127 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           const outro = typeof p.chave === 'string' && p.chave !== chave ? jogadores.get(p.chave) : null;
           if (!outro) return cb({ erro: 'Esse cassino não existe.' });
           R.avancar(outro.estado, t);
-          return cb({ amigo: { chave: p.chave, nome: outro.nome, estado: visao(outro), ajudouHoje: Boolean(j.estado.ajudasHoje[p.chave]) } });
+          return cb({
+            amigo: {
+              chave: p.chave, nome: outro.nome, estado: visao(outro),
+              ajudouHoje: Boolean(j.estado.ajudasHoje[p.chave]),
+              regouHoje: Boolean(j.estado.regadasDadasHoje?.[p.chave]),
+              regadasCheias: (outro.estado.regadasRecebidasHoje || 0) >= R.REGAR.maxRecebidasDia,
+            },
+          });
+        }
+        // ---- Social Cooperativo: Cooperativa da Vila (M3), Pedidos da Vizinhança (M2), Regar (M1+) e Mural Vivo ----
+        case 'doarVila': {
+          if (!R.ehNegociavel(p.item)) return cb({ erro: 'Escolha um item pra doar.' });
+          r = rodar(e => R.doarParaVila(e, p.item, t), { gravarJa: false });
+          if (r.ok) {
+            const sub = somarVila(chave, nome, r.pts, false);
+            r.subiu = Boolean(sub?.subiu);
+            r.estagio = sub?.estagio || null;
+            salvarJa();
+          }
+          break;
+        }
+        case 'criarPedido': {
+          limparPedidosExpirados(t);
+          if (R.marcoFazenda(j.estado) < R.PEDIDO_VIZ.marco) return cb({ erro: `Pedidos da Vizinhança liberam no Marco ${R.PEDIDO_VIZ.marco} (Sítio).` });
+          if (pedidos.some(pd => pd.chave === chave)) return cb({ erro: 'Você já tem um pedido aberto na Vila.' });
+          if (j.estado.pedidoProxEm && t < j.estado.pedidoProxEm) return cb({ erro: 'Aguarde o intervalo antes de abrir outro pedido.' });
+          if (!R.podePedirItem(j.estado, p.item)) return cb({ erro: 'Você só pode pedir itens que já liberou na sua fazenda.' });
+          const lim = R.limitePedidoItem(p.item);
+          const qtd = Math.max(1, Math.min(lim, Math.floor(Number(p.qtd) || 1)));
+          const novo = { id: pedidoSeq++, chave, nome: nome || 'Alguém', item: p.item, qtd, recebido: 0, criadoEm: t, venceEm: t + R.PEDIDO_VIZ.validade, doadores: [] };
+          pedidos.push(novo);
+          j.estado.pedidoProxEm = t + R.PEDIDO_VIZ.cooldown;
+          invalidarJornal();
+          salvarJa();
+          for (const [k, sockets] of conectados) {
+            if (k === chave) continue;
+            for (const s of sockets) s.emit('cassino-pedido', { nome: nome || 'Alguém', item: p.item, qtd });
+          }
+          r = { ok: true, pedido: novo };
+          break;
+        }
+        case 'cancelarPedido': {
+          limparPedidosExpirados(t);
+          const idx = pedidos.findIndex(pd => pd.chave === chave);
+          if (idx < 0) return cb({ erro: 'Você não tem pedido aberto.' });
+          pedidos.splice(idx, 1);
+          invalidarJornal();
+          salvar();
+          r = { ok: true };
+          break;
+        }
+        case 'doarPedido': {
+          limparPedidosExpirados(t);
+          const pd = pedidos.find(x => x.id === Number(p.id));
+          if (!pd) return cb({ erro: 'Esse pedido já foi completado ou expirou.' });
+          if (pd.chave === chave) return cb({ erro: 'Você não pode doar pro próprio pedido.' });
+          const outro = jogadores.get(pd.chave);
+          if (!outro) return cb({ erro: 'Vizinho não encontrado.' });
+          const falta = pd.qtd - pd.recebido;
+          const qtd = Math.max(1, Math.min(falta, Math.floor(Number(p.qtd) || 1)));
+          r = rodar(e => R.doarNoPedido(e, pd.item, qtd, t), { gravarJa: false });
+          if (r.ok) {
+            R.entregarNoPedidoDono(outro.estado, pd.item, qtd);
+            pd.recebido += qtd;
+            const dExist = pd.doadores.find(x => x.chave === chave);
+            if (dExist) dExist.qtd += qtd; else pd.doadores.push({ chave, nome: nome || 'Alguém', qtd });
+            const ptsVila = Math.min(R.VILA_PONTOS.pedidoMax, qtd * R.VILA_PONTOS.pedido);
+            somarVila(chave, nome, ptsVila);
+            somarMutirao(chave, 'ajudas', 1);
+            const completou = pd.recebido >= pd.qtd;
+            if (completou) {
+              pedidos = pedidos.filter(x => x.id !== pd.id);
+              registrarMural('pedido', chave, nome, `completou o pedido de ${pd.nome} (${pd.qtd}× ${R.nomeDe(pd.item)})!`);
+            }
+            invalidarJornal();
+            salvarJa();
+            for (const s of conectados.get(pd.chave) || []) s.emit('cassino-pedido-doacao', { nome: nome || 'Alguém', item: pd.item, qtd, completou });
+            r.completou = completou;
+            r.ptsVila = ptsVila;
+          }
+          break;
+        }
+        case 'regarAmigo': {
+          const outro = typeof p.chave === 'string' && p.chave !== chave ? jogadores.get(p.chave) : null;
+          if (!outro) return cb({ erro: 'Essa fazenda não existe.' });
+          R.avancar(outro.estado, t);
+          r = rodar(e => R.regarFazendaAmigo(e, outro.estado, p.chave, t), { gravarJa: false });
+          if (r.ok) {
+            somarMutirao(chave, 'ajudas', 1);
+            somarVila(chave, nome, R.VILA_PONTOS.regar);
+            salvarJa();
+            for (const s of conectados.get(p.chave) || []) s.emit('cassino-regada', { nome: nome || 'Alguém', turboMin: r.turboMin });
+            r.amigo = { chave: p.chave, nome: outro.nome, estado: visao(outro), regouHoje: true, regadasCheias: (outro.estado.regadasRecebidasHoje || 0) >= R.REGAR.maxRecebidasDia };
+          }
+          break;
+        }
+        case 'aplaudirMural': {
+          const ev = mural.find(x => x.id === Number(p.id));
+          if (!ev) return cb({ erro: 'Evento não encontrado.' });
+          if (ev.chave === chave) return cb({ erro: 'Você não pode aplaudir o próprio feito.' });
+          if (ev.aplausos.includes(chave)) return cb({ erro: 'Você já aplaudiu isso!' });
+          ev.aplausos.push(chave);
+          let premiou = false;
+          rodar(e => {
+            if ((e.aplausosHoje || 0) < R.APLAUSOS_DIA) {
+              e.aplausosHoje = (e.aplausosHoje || 0) + 1;
+              premiou = true;
+            }
+            return { ok: true };
+          }, { gravarJa: false });
+          if (premiou) {
+            const autor = jogadores.get(ev.chave);
+            if (autor && !Object.hasOwn(DEMOS, ev.chave)) {
+              comFichas(ev.chave, autor.nome, autor, e => { e.fichas += 25; e.ganhoTemporada += 25; return { ok: true }; }, { renda: false, gravarJa: false });
+            }
+            somarVila(chave, nome, R.VILA_PONTOS.aplauso);
+          }
+          invalidarJornal();
+          salvarJa();
+          r = { ok: true, aplausos: ev.aplausos.length, premiou };
+          break;
         }
         case 'ajudar': {
           const outro = typeof p.chave === 'string' && p.chave !== chave ? jogadores.get(p.chave) : null;
@@ -861,6 +1172,10 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         default: return cb({ erro: 'Ação desconhecida.' });
       }
       if (!r.ok) return cb({ erro: r.erro, ...resposta(chave, nome) });
+      const marcoDepois = R.marcoFazenda(j.estado);
+      if (marcoDepois > marcoAntes) {
+        registrarMural('marco', chave, nome, `alcançou o Marco ${marcoDepois} · ${R.MARCOS_FAZENDA[marcoDepois - 1].nome}!`);
+      }
       if (ACOES_JORNAL.has(p.acao)) invalidarJornal();
       const { ok, erro, ...extra } = r;
       cb({ ...resposta(chave, nome), resultado: extra });
