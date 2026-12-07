@@ -7,6 +7,10 @@ import { criarCassino } from '../server/jogos/cassino.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
 import * as R from '../public/cassino-regras.js';
 
+// Estes testes são da economia de antes do clicker (máquinas em coins), que segue valendo com a
+// chave desligada. O clicker tem os testes dele em cassino-clicker.test.js.
+R.usarClicker(false);
+
 function montar({ diretorio = '', teste = false, perfilDe = () => null } = {}) {
   let relogio = Date.UTC(2026, 10, 25, 15); // quarta, meio-dia em Brasília
   const agora = () => relogio;

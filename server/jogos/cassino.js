@@ -97,6 +97,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       const e = R.novoEstado(t - c.dias * R.DIA);
       Object.assign(e.maquinas, c.maq);
       Object.assign(e.niveis, c.niv);
+      // clicker: o amigo de mentira tem 10× as máquinas antigas em F$ (com andares a mais pros grandes)
+      if (e.clicker) { for (const [id, n] of Object.entries(c.maq)) e.clicker.maq[id] = n * 10; e.clicker.total = c.ganho * 1e6; }
       e.funcionarios = { ...c.func };
       for (const k of c.culturas) e.culturas[k] = true;
       e.canteiros = Array.from({ length: R.nivel(e, 'canteiros') }, (_, i) => {
@@ -646,6 +648,30 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = rodar(e => R.acoes.removerDecoracao(e, p.id), { renda: false });
           break;
         case 'alavanca': r = rodar(e => R.acoes.clicar(e, t), { gravarJa: false }); break;
+        // Clicker (6.0): mexe só no F$, nunca na carteira; grava pelo timer (os cliques vêm em rajada).
+        case 'clicker': {
+          const K = R.CK, op = p.op;
+          let args;
+          if (op === 'comprar') {
+            if (!de(K.MAQ, p.id) || ![1, 10, 100, 'max'].includes(p.qtd)) return cb({ erro: 'Escolha a máquina.' });
+            args = [p.id, p.qtd];
+          } else if (op === 'melhoria') {
+            if (!de(K.MELHORIAS, p.id)) return cb({ erro: 'Escolha a melhoria.' });
+            args = [p.id];
+          } else if (op === 'gerente') {
+            if (!de(K.MAQ, p.id)) return cb({ erro: 'Escolha o andar.' });
+            args = [p.id];
+          } else if (op === 'cliques') {
+            if (!Number.isSafeInteger(p.n) || p.n < 1 || p.n > 100) return cb({ erro: 'Calma!' });
+            args = [p.n];
+          } else if (op === 'evento') {
+            if (!Number.isSafeInteger(p.id)) return cb({ erro: 'Sumiu!' });
+            args = [p.id];
+          } else return cb({ erro: 'Ação inválida.' });
+          r = R.acoes.clicker(j.estado, op, args, t);
+          if (r.ok) salvar();
+          break;
+        }
         // ---- Fazenda 5.2: bichos, fábricas, balcão, barraquinha e gorjetas ----
         case 'comprarBicho': {
           if (!de(R.BICHOS, p.tipo)) return cb({ erro: 'Escolha o bicho.' });
@@ -1156,6 +1182,12 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           e.fazendaTemas ??= { primavera: true };
           for (const id of Object.keys(R.TEMAS_FAZENDA)) e.fazendaTemas[id] = true;
           for (const [id, m] of Object.entries(R.MAQUINAS)) e.maquinas[id] = m.max;
+          // clicker: todos os andares abertos (100 de cada, os 12 marcos de baixo) e um saldo pra testar a loja
+          if (e.clicker) {
+            for (const id of R.CK.IDS) e.clicker.maq[id] = Math.max(e.clicker.maq[id] || 0, 100);
+            e.clicker.fat = Math.max(e.clicker.fat, 1e18);
+            R.CK.conferirConquistas(e.clicker);
+          }
           e.funcionarios ??= {};
           for (const id of Object.keys(R.FUNCIONARIOS)) e.funcionarios[id] = true;
           R.garantirDecoracao(e);
