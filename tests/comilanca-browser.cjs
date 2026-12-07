@@ -15,6 +15,7 @@ process.env.TELINHA_DATA_DIR = path.join(profile, 'servidor');
 // BUGADO=1: grava um horário bugado cobrindo agora e só confere o "bug" do contador.
 const BUGADO = process.env.BUGADO === '1';
 if (BUGADO) {
+  process.env.TELINHA_BUGADO = '1';
   require('node:fs').mkdirSync(process.env.TELINHA_DATA_DIR, { recursive: true });
   const agora = Date.now(), dia = Math.floor((agora - 3 * 3600e3) / 864e5);
   require('node:fs').writeFileSync(path.join(process.env.TELINHA_DATA_DIR, 'comilanca.json'),

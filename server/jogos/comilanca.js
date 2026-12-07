@@ -23,7 +23,9 @@ const aleatorioSeguro = () => randomInt(2 ** 47) / 2 ** 47;
 // Cada conta tem até 12 "créditos" de jogada bugada por dia. Compras caras consomem mais
 // créditos (Grade=2, Bônus=3, Super=6) para que quem joga pequeno aproveite 12 jogadas e
 // quem compra Super faça no máximo 2 jogadas bugadas (~+59k na aposta 100) sem quebrar a temporada.
+// Desligado a pedido do dono (07/12); TELINHA_BUGADO=1 liga de novo.
 export const BUGADO = {
+  ligado: process.env.TELINHA_BUGADO === '1',
   piso: 1.5,
   minMin: 10,
   maxMin: 15,
@@ -117,7 +119,7 @@ export function criarComilanca({ fichas = new FichasStore(), diretorio = '', aoM
       }
       // Horário bugado: completa até o piso respeitando o teto diário de créditos por conta.
       const peso = BUGADO.pesoModo[modo] ?? 1;
-      const naJanela = emHorarioBugado(t);
+      const naJanela = BUGADO.ligado && emHorarioBugado(t);
       const usadosHoje = bugado?.usos?.[chave] || 0;
       const podeBugar = naJanela && (usadosHoje + peso <= BUGADO.maxCreditos);
       const piso = Math.ceil(custo * BUGADO.piso);
