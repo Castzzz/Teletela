@@ -26,7 +26,10 @@ tmp="$file.parcial"
 echo "== Baixando os dados da sala ($VM)"
 # Mídias do chat da call ficam de fora: elas já somem a cada reinício do servidor
 # No arquivo: data/ (dados da sala) e telinha/ (o /etc/telinha da VM)
-if ! "${SSH[@]}" 'sudo test -d /opt/telinha/data && sudo tar -czf - --exclude=data/chat-images --exclude=data/chat-files -C /opt/telinha data -C /etc telinha' > "$tmp"; then
+# O servidor grava tudo via .tmp + rename, então a pasta muda durante a cópia sem deixar
+# arquivo pela metade: o tar avisa com código 1 ("file changed as we read it"), que não é
+# erro. Só o código 2 (erro de verdade) derruba o backup.
+if ! "${SSH[@]}" 'sudo test -d /opt/telinha/data && { sudo tar --warning=no-file-changed -czf - --exclude=data/chat-images --exclude=data/chat-files -C /opt/telinha data -C /etc telinha; [ $? -le 1 ]; }' > "$tmp"; then
   rm -f "$tmp"
   echo "❌ Não deu pra baixar o backup." >&2
   exit 1
