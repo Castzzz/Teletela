@@ -27,6 +27,7 @@ mais pra consulta do que pra contribuição.
   - Nos Paraguaios (caça-níquel), quatro amigos seguem as pedras da sua cor pelo tabuleiro; três trevos dão 5 giros grátis (o 4º trevo em diante enche um baú, e no bônus cada trevo dá mais um giro), o Bônus e o Super terminam com uma saideira se pagarem pouco, e dá pra comprar giros especiais de 3× a 500× a aposta. Ganho grande toca música dos amigos. Cada conta tem um Super bônus grátis (aposta 5), uma vez só, no botão dourado ao lado de Comprar.
   - O Seu cassino tem temporadas de 30 dias com o cassino rendendo em dobro nas primeiras 48 h. No fim, tudo recomeça, a carteira volta pra 5.000 e você ganha 1 estrela, 2 com o cassino ou a fazenda no máximo, ou 3 com os dois.
 - 💬 Amigos, mensagens privadas, ligações, clipes de voz e soundboard
+- 🔴 Gravar reunião: uma faixa de áudio por pessoa e a lista de quem falou quando, num .zip enviado no canal de texto escolhido (ajuda a fazer a ata)
 - 🔄 Atualização automática no Windows e no Linux
 
 O que mudou em cada versão fica nas [Releases](https://github.com/Castzzz/Teletela/releases)

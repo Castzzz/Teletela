@@ -67,6 +67,7 @@ type Client struct {
 
 type Room struct {
 	mu        sync.Mutex
+	name      string
 	host      *Client
 	clients   map[string]*Client
 	tracks    []*webrtc.TrackLocalStaticRTP
@@ -108,7 +109,7 @@ func getRoom(name string) *Room {
 	defer roomsMu.Unlock()
 	r := rooms[name]
 	if r == nil {
-		r = &Room{clients: map[string]*Client{}}
+		r = &Room{name: name, clients: map[string]*Client{}}
 		rooms[name] = r
 	}
 	return r
@@ -439,14 +440,15 @@ func (r *Room) forward(hostPC *webrtc.PeerConnection, remote *webrtc.TrackRemote
 	for _, v := range viewers {
 		go r.offerViewer(v)
 	}
-	forwardPackets(remote, local, kind)
+	forwardPackets(remote, local, kind, r.name)
 }
 
 type rtpReader interface {
 	Read([]byte) (int, interceptor.Attributes, error)
 }
 
-func forwardPackets(remote rtpReader, local io.Writer, kind string) {
+func forwardPackets(remote rtpReader, local io.Writer, kind, sala string) {
+	voz := kind == "audio" && strings.HasSuffix(sala, "__voz")
 	buf := make([]byte, 1500)
 	outgoing := make([]byte, len(buf))
 	var packet rtp.Packet
@@ -458,6 +460,9 @@ func forwardPackets(remote rtpReader, local io.Writer, kind string) {
 		}
 		if err := packet.Unmarshal(buf[:n]); err != nil {
 			continue
+		}
+		if voz {
+			gravarPacote(sala, &packet)
 		}
 		// MID e TWCC são negociados por conexão; copiar os do host confunde o receptor.
 		// O Pion gera o TWCC do destino; sequência, timestamp e mídia ficam intactos.
@@ -647,6 +652,7 @@ func main() {
 	// Quem pode entrar é decidido pela senha, não pela origem (o app vem de telinha://)
 	mux.Handle("GET /ws", websocket.Server{Handler: handleSocket, Handshake: func(*websocket.Config, *http.Request) error { return nil }})
 	mux.HandleFunc("POST /revoke", handleRevoke)
+	mux.HandleFunc("POST /gravar", handleGravar)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		roomsMu.Lock()
 		n := len(rooms)

@@ -97,6 +97,7 @@
     <button type="button" class="mobile-settings-row hidden" id="mobile-flip-camera-option" data-mobile-proxy="btn-mobile-flip-camera"><span>Virar câmera<small id="mobile-flip-camera-hint">Usar câmera traseira</small></span><span class="mobile-row-icon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6m-5 4a8 8 0 0 0 14 5l3-3m0 6v-6h-6"/></svg></span></button>
     <button type="button" class="mobile-settings-row" data-mobile-proxy="btn-atividades">Atividades<small>21, poker e apostas na call</small></button>
     <button type="button" class="mobile-settings-row" id="mobile-voice-clip">Clipar vozes<small>Últimos 10 a 60 segundos</small></button>
+    <button type="button" class="mobile-settings-row hidden" id="mobile-gravar">Gravar reunião<small>Uma faixa por pessoa, pra fazer a ata</small></button>
     <button type="button" id="btn-mobile-music" class="mobile-settings-row hidden"><span>K7 · Música<small>Pedidos e fila desta call</small></span><span aria-hidden="true">›</span></button>
     <button type="button" id="btn-mobile-watch" class="mobile-settings-row" aria-controls="modal-watch-together">Assistir juntos</button>
     <button type="button" id="btn-mobile-audio-output" class="mobile-settings-row"><span class="mobile-row-icon"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 5-6 4H2v6h3l6 4zM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/></svg></span><span>Saída de áudio<small>Escolher alto-falante ou fone</small></span><span aria-hidden="true">›</span></button>
@@ -126,6 +127,14 @@
       <label>Enviar no canal<select class="form-select" name="channel" required></select></label>
       <button type="button" id="clip-to-sound" class="btn-secondary">Recortar para o soundboard</button>
       <button type="submit" class="btn-primary">Enviar clipe</button>
+    </form>
+  </dialog>
+  <dialog id="gravacao-dialog" class="modal-card" aria-labelledby="gravacao-title">
+    <div class="modal-header"><h3 id="gravacao-title">Gravar reunião</h3><button type="button" class="modal-close-btn" aria-label="Fechar">✕</button></div>
+    <form class="tools-form">
+      <p class="gravacao-info"></p>
+      <label class="gravacao-canal">Enviar a gravação no canal<select class="form-select" name="channel" required></select></label>
+      <button type="submit" class="btn-primary">Começar a gravar</button>
     </form>
   </dialog>
   <dialog id="sound-trim" class="modal-card" aria-labelledby="trim-title">
@@ -1002,6 +1011,7 @@
             <div id="stage-options">
               <button type="button" id="btn-music" class="stage-option hidden" title="Conversar com K7" aria-label="K7 · Música da call" aria-controls="modal-music"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>K7 · Música</button>
               <button type="button" data-stream-access-open class="stage-option hidden"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Acesso às minhas transmissões</button>
+              <button type="button" id="btn-gravar" class="stage-option hidden" title="Uma faixa de áudio por pessoa, pra fazer a ata"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg><span>Gravar reunião</span></button>
               <button type="button" id="btn-stage-diagnostics" class="stage-option" aria-controls="modal-transmission-diagnostics"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10m5 10V4m5 16v-7m5 7V7"/></svg>Diagnóstico da transmissão</button>
               <button type="button" id="btn-stage-stop-watching" class="stage-option hidden"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg><span>Parar de assistir</span></button>
             </div>

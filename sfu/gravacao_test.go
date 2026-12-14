@@ -1,0 +1,82 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pion/rtp"
+)
+
+func pacoteVoz(ssrc, ts uint32) *rtp.Packet {
+	return &rtp.Packet{Header: rtp.Header{SSRC: ssrc, Timestamp: ts}, Payload: silencioOpus}
+}
+
+func TestGravacaoAlinhaFaixas(t *testing.T) {
+	canal := "reuniao-teste"
+	if err := iniciarGravacao(pedidoGravar{ID: "g1", Canal: canal, Pessoas: map[string]pessoaGravada{
+		"sockA": {Chave: "ana", Nome: "Ana"}, "sockB": {Chave: "bia", Nome: "Bia/Souza"},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := iniciarGravacao(pedidoGravar{ID: "g2", Canal: canal}); err == nil {
+		t.Fatal("o mesmo canal não pode gravar duas vezes")
+	}
+	g := gravacoes["g1"]
+
+	// Ana: 1 s de fala, 1 s de pausa (DTX: o timestamp pula) e mais 1 s.
+	ts := uint32(1000)
+	for i := 0; i < 50; i++ {
+		gravarPacote(canal+"__sockA__voz", pacoteVoz(1, ts))
+		ts += quadroSilencio
+	}
+	ts += taxaOpus
+	for i := 0; i < 50; i++ {
+		gravarPacote(canal+"__sockA__voz", pacoteVoz(1, ts))
+		ts += quadroSilencio
+	}
+	gravarPacote(canal+"__sockA__voz", pacoteVoz(1, ts-quadroSilencio)) // repetido: ignora
+	gravarPacote(canal+"__sockA__cam", pacoteVoz(1, ts))                // não é voz
+	gravarPacote("outro__sockA__voz", pacoteVoz(1, ts))                 // outro canal
+	if pos := g.faixas["ana"].pos; pos != 3*taxaOpus {
+		t.Fatalf("Ana devia ter 3 s, tem %d amostras", pos)
+	}
+
+	// Bia entra 5 s depois do começo: a faixa dela começa com silêncio.
+	g.mu.Lock()
+	g.inicio = g.inicio.Add(-5 * time.Second)
+	g.mu.Unlock()
+	gravarPacote(canal+"__sockB__voz", pacoteVoz(9, 77))
+	if pos := g.faixas["bia"].pos; pos < 5*taxaOpus-quadroSilencio || pos > 5*taxaOpus+2*quadroSilencio {
+		t.Fatalf("Bia devia começar perto de 5 s, está em %d amostras", pos)
+	}
+
+	parada := tirarGravacao("g1")
+	defer os.RemoveAll(parada.pasta)
+	for chave, f := range parada.faixas {
+		if f.pos < 5*taxaOpus-quadroSilencio {
+			t.Fatalf("%s terminou antes do fim da gravação (%d)", chave, f.pos)
+		}
+	}
+	var zipado bytes.Buffer
+	if err := parada.empacotar(&zipado, map[string]string{"quem-falou.txt": "Ana 00:00"}); err != nil {
+		t.Fatal(err)
+	}
+	leitor, err := zip.NewReader(bytes.NewReader(zipado.Bytes()), int64(zipado.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var nomes []string
+	for _, f := range leitor.File {
+		nomes = append(nomes, f.Name)
+	}
+	if got := strings.Join(nomes, ","); got != "01 - Ana.ogg,02 - Bia_Souza.ogg,quem-falou.txt" {
+		t.Fatalf("arquivos do zip: %s", got)
+	}
+	if tirarGravacao("g1") != nil {
+		t.Fatal("parar duas vezes não pode devolver a gravação de novo")
+	}
+}

@@ -7,6 +7,7 @@ import { messageLinks } from './chat-links.js';
 import { setupLinkPreviews, attachLinkPreview } from './link-previews.js';
 import { configurarIndiceTerminal, configurarNumerosTerminal, esconderAvisoSeJaVisto, canalComFoco, restaurarFocoDoCanal } from './terminal.js';
 import { setupVoiceClips } from './voice-clips.js';
+import { setupGravacao } from './gravacao.js';
 import { setupMicrophoneTest } from './microphone-test.js';
 import { PRESENCE_LABELS, normalizePresence, savedPresence } from './presence.js';
 import { setupServerBranding } from './server-branding.js';
@@ -75,6 +76,7 @@ let channelOrganizer = null;
 let musicUI = null;
 let diceUI = null;
 let voiceClips = null;
+let gravacao = null;
 let watchTogetherUI = null;
 let stageSocialUI = null;
 let serverMembersUI = null;
@@ -719,6 +721,7 @@ socket.on('me', ({ id, sfu, admin, music }) => {
   appState.myId = id;
   // Sala com SFU (servidor na nuvem): transmissões passam pelo servidor, não P2P
   appState.sfuEnabled = Boolean(sfu);
+  gravacao?.render();
   appState.serverHasAdmin = Boolean(admin);
   appState.musicEnabled = Boolean(music);
   musicUI?.syncChannel();
@@ -775,6 +778,7 @@ const handleChannelsSummary = (channelsList) => {
       canWrite: ch.canWrite !== false,
       description: ch.description || '',
       callStartedAt: ch.callStartedAt || null,
+      recording: ch.recording || null,
       userCount: ch.userCount ?? userMap.size,
       activeStreams: ch.activeStreams ?? 0,
       users: userMap
@@ -1546,6 +1550,7 @@ function renderChannelsTree() {
     row.innerHTML = `
       <span class="channel-speaker-icon"${ch.hasPassword ? ' title="Canal com senha" aria-label="Canal com senha"' : ''}>${ch.hasPassword ? CHANNEL_LOCK_SVG : icon}</span>
       <span class="channel-name"><span class="channel-label">${escapeHtml(ch.name)}</span>${ch.isAfk || ch.isPrivate ? `<span class="channel-kind">${ch.isAfk ? 'Ausentes' : ''}${ch.isAfk && ch.isPrivate ? ' · ' : ''}${ch.isPrivate ? 'Restrito' : ''}</span>` : ''}</span>
+      ${ch.recording ? '<span class="channel-rec" title="Esta call está sendo gravada" aria-label="Gravando">REC</span>' : ''}
       ${userCount > 0 && ch.callStartedAt ? `<span class="channel-call-timer" data-call-timer="${Number(ch.callStartedAt)}" title="Tempo ativo da call">${formatCallClock(ch.callStartedAt)}</span>` : ''}
       ${isActive
         ? `<button type="button" class="channel-chat-btn${hasUnread ? ' has-unread' : ''}" title="Abrir o chat da call" aria-label="Abrir o chat da call">${CHAT_BUBBLE_SVG}</button>`
@@ -1838,8 +1843,11 @@ function updateVoiceLounge() {
       const timerBadge = ch?.callStartedAt
         ? ` <span class="lounge-call-timer" data-call-timer="${Number(ch.callStartedAt)}" title="Tempo ativo desta call">${formatCallClock(ch.callStartedAt)}</span>`
         : '';
+      const recBadge = ch?.recording
+        ? ` <button type="button" class="lounge-rec" data-gravacao-abrir title="Esta call está sendo gravada">REC <span data-call-timer="${Number(ch.recording.startedAt)}">${formatCallClock(ch.recording.startedAt)}</span></button>`
+        : '';
       // Só o nome: o ícone ao lado e a barra lateral já dizem que é canal de voz.
-      title.innerHTML = `${escapeHtml(name)}${timerBadge}`;
+      title.innerHTML = `${escapeHtml(name)}${timerBadge}${recBadge}`;
     } else {
       title.textContent = 'Escolha um canal para começar';
     }
@@ -8768,6 +8776,7 @@ function initApp() {
   }
   initAudioSystem();
   voiceClips = setupVoiceClips({ appState, socket, showToast });
+  gravacao = setupGravacao({ appState, socket, showToast });
   musicUI = setupMusic({ socket, appState, prefs, savePrefs, showToast, createSfuSession: options => new SfuSession(options),
     onPanelChange: () => { updateTextLayout(); serverMembersUI?.renderVisibility(); } });
   configurarApostas({ socket, appState, showToast });

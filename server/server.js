@@ -37,6 +37,7 @@ import { SERVER_NAME, MAX_SERVER_ICON_BYTES, SERVER_ICON_RE, validServerIcon } f
 import { MemberAvatarStore } from './member-avatar-store.js';
 import { AccountStore, createAccountLimiter, accountClientAddress } from './account-store.js';
 import { installAccountHandlers, installAccountHttp, sendAccountState } from './accounts-protocol.js';
+import { criarGravacoes } from './gravacao.js';
 
 // Process-Level Defensive Error Boundaries
 process.on('uncaughtException', (err) => {
@@ -897,6 +898,23 @@ function attachmentStorage(directory, maxBytes, temporary = false, privateFiles 
 const textAttachments = attachmentStorage(path.join(TEXT_DIR, 'files'), 5 * 1024 ** 3);
 const chatAttachments = attachmentStorage(DATA_DIR ? path.join(DATA_DIR, 'chat-files') : path.join(os.tmpdir(), `teletela-files-${process.pid}`), 1024 ** 3, true);
 
+// Gravação de reunião: o SFU grava as faixas; o .zip vai pro canal de texto escolhido.
+const gravacoes = criarGravacoes({
+  secret: SFU_SECRET, sfuUrl: process.env.SFU_INTERNAL_URL || 'http://127.0.0.1:8081',
+  avisar: (channelId, evento) => { io.to(channelId).emit('gravacao', evento); broadcastChannels(); },
+  publicar: (rec, data, { nome, duracao }) => {
+    const ch = textChannels.get(rec.textChannelId);
+    if (!ch) return false;
+    const file = textAttachments.save(data, 'bin');
+    const msg = { ...rec.base, id: `msg-${Date.now()}-${randomUUID().slice(0, 8)}`, timestamp: Date.now(),
+      text: `Gravação da reunião em ${rec.canalNome} (${duracao}): uma faixa por pessoa e o quem-falou.txt com quem falou quando.`,
+      attachment: { url: `/api/text-file/${file}`, name: nome, mime: 'application/octet-stream', size: data.length } };
+    appendTextMessage(ch, msg);
+    emitText(ch, 'text-message', msg);
+    return true;
+  }
+});
+
 const dmFiles = DATA_DIR && attachmentStorage(path.join(DATA_DIR, 'conversas', 'anexos'), 5 * 1024 ** 3, false, true);
 
 function saveDmFile(a, b, payload) {
@@ -1200,6 +1218,7 @@ function getChannelsSummary(viewer = null, presence = null) {
       canManageAccess: permissions.has(viewer, 'manageChannels'),
       description: channel.description, canWrite: permissions.canWrite(viewer, channel),
       callStartedAt: channel.users.size > 0 ? (channel.callStartedAt || null) : null,
+      recording: gravacoes.estado(channel.id),
       userCount: channel.users.size,
       activeStreams: sharers.length,
       sharers,
@@ -2530,6 +2549,7 @@ io.on('connection', (socket) => {
     dailyCalls.joinChannel(user.accessId, socket.id, user.channelId);
     user.watching = [];
     channel.users.set(socket.id, user);
+    gravacoes.entrou(cleanChannelId, socket.id, user);
 
     socket.join(cleanChannelId);
 
@@ -2610,6 +2630,7 @@ io.on('connection', (socket) => {
     }
     if (typeof rawPayload.isSpeaking === 'boolean' && user.isSpeaking !== rawPayload.isSpeaking) {
       user.isSpeaking = !micLocked && rawPayload.isSpeaking;
+      gravacoes.falando(channelId, socket.id, user.isSpeaking);
     }
     // Quem está assistindo o quê (as fotinhas do lado do nome de quem transmite)
     if (Array.isArray(rawPayload.watching)) {
@@ -3466,6 +3487,27 @@ io.on('connection', (socket) => {
     }));
   }
 
+  // Gravar a reunião: qualquer um na call começa ou para; todo mundo da call vê o aviso.
+  socket.on('gravacao-iniciar', safeHandler(async (rawPayload, maybeCallback) => {
+    const cb = safeCallback(maybeCallback);
+    const payload = safeObject(rawPayload);
+    const channel = user.channelId ? channels.get(user.channelId) : null;
+    if (!channel || !permissions.visible(user, channel) || channel.id === channelExtras.data.afk.channelId) return cb({ success: false, error: 'Entre numa call pra gravar.' });
+    const textCh = textChannels.get(payload.textChannelId);
+    if (!textCh || !permissions.canWrite(user, textCh)) return cb({ success: false, error: 'Escolha um canal de texto onde você pode escrever.' });
+    try {
+      await gravacoes.iniciar({ channel, textChannelId: textCh.id, user, socketId: socket.id, base: textMessageBase(textCh) });
+      cb({ success: true });
+    } catch (err) { cb({ success: false, error: err.message }); }
+  }));
+  socket.on('gravacao-parar', safeHandler((_payload, maybeCallback) => {
+    const cb = safeCallback(maybeCallback);
+    const rec = user.channelId && gravacoes.estado(user.channelId);
+    if (!rec || rec.pending) return cb({ success: false, error: 'Essa call não está gravando.' });
+    gravacoes.parar(user.channelId, `Parada por ${user.name}.`);
+    cb({ success: true });
+  }));
+
   // Imagem no chat (com legenda opcional). Uma a cada 2 s por pessoa.
   let lastChatImageAt = 0;
   socket.on('chat-image', safeHandler((rawPayload, maybeCallback) => {
@@ -3584,6 +3626,7 @@ function leaveCurrentChannel(socket) {
 
   if (channel) {
     channel.users.delete(socket.id);
+    gravacoes.saiu(channelId, socket.id, channel.users.size);
     if (channel.users.size === 0) channel.callStartedAt = null;
     socket.leave(channelId);
     music?.leave(channelId, socket.id);

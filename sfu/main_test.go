@@ -58,7 +58,7 @@ func TestForwardContinuaQuandoUmEspectadorFalha(t *testing.T) {
 			}
 			source := &testPacketReader{packets: packets}
 			destination := &testFanoutWriter{fail: tc.fail}
-			forwardPackets(source, destination, "video")
+			forwardPackets(source, destination, "video", "")
 			if len(destination.received) != len(packets) {
 				t.Fatalf("espectador saudável recebeu %d de %d pacotes", len(destination.received), len(packets))
 			}
@@ -73,7 +73,7 @@ func TestForwardContinuaQuandoUmEspectadorFalha(t *testing.T) {
 
 func TestForwardTerminaQuandoHostEncerra(t *testing.T) {
 	destination := &testFanoutWriter{fail: func(int) error { return nil }}
-	forwardPackets(&testPacketReader{}, destination, "audio")
+	forwardPackets(&testPacketReader{}, destination, "audio", "")
 	if len(destination.received) != 0 {
 		t.Fatal("host encerrado não deve gerar envios")
 	}
@@ -107,7 +107,7 @@ func TestForwardRemoveExtensoesDaConexaoDoHost(t *testing.T) {
 				packets = append(packets, marshalPacket(t, packet))
 			}
 			destination := &testFanoutWriter{fail: func(int) error { return nil }}
-			forwardPackets(&testPacketReader{packets: packets}, destination, kind)
+			forwardPackets(&testPacketReader{packets: packets}, destination, kind, "")
 			if len(destination.received) != len(expected) {
 				t.Fatalf("recebeu %d pacotes", len(destination.received))
 			}
@@ -123,7 +123,7 @@ func TestForwardRemoveExtensoesDaConexaoDoHost(t *testing.T) {
 func TestForwardIgnoraPacoteInvalidoSemEncerrarFaixa(t *testing.T) {
 	valid := marshalPacket(t, rtp.Packet{Header: rtp.Header{Version: 2, SequenceNumber: 7}, Payload: []byte{1, 2}})
 	destination := &testFanoutWriter{fail: func(int) error { return nil }}
-	forwardPackets(&testPacketReader{packets: [][]byte{{0x90}, valid}}, destination, "video")
+	forwardPackets(&testPacketReader{packets: [][]byte{{0x90}, valid}}, destination, "video", "")
 	if len(destination.received) != 1 || !bytes.Equal(destination.received[0], valid) {
 		t.Fatal("pacote inválido deve ser ignorado e o seguinte entregue")
 	}

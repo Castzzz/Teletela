@@ -1178,6 +1178,7 @@ de ruído, e 11 inicialização (`initApp`).
 | Cargos e canais invisíveis | `permission-store.js`, `public/permissions.js`; `permissions-state`, `channel-access`, listas individualizadas e revogação no SFU |
 | Exportar/importar perfil | `setupProfileTransfer` |
 | Soundboard | `setupSoundboard`, `renderSoundboard`, `playSoundboard`; servidor: bloco `SOUNDBOARD` |
+| Gravar reunião (estilo Craig) | `public/gravacao.js` (botão, janela, REC); `server/gravacao.js` (estado, quem falou quando, zip no canal); `sfu/gravacao.go` (faixas `.ogg`, rota `POST /gravar`) |
 | Vídeos e arquivos no chat | `sendChatImage`, `chatAttachmentHtml`; servidor: `attachmentStorage`, `prepareAttachment`, `text-file`/`chat-file` |
 | Sons ao mutar/desmutar | `playControlSound`, `setupDockControls`, `prefs.controlSounds`; quatro `.ogg` privados em `public/sounds/` |
 | Sons de entrar/sair | `playCallSound`, `callSoundChoiceUrl`, `joinSoundUrl` (som do perfil) |
@@ -2499,6 +2500,33 @@ Tela, música e soundboard têm outras rotas. Sair, trocar de canal ou desconect
 descarta a sessão. A tesoura congela uma cópia para escolher o trecho e o destino.
 A prévia e o envio reutilizam o mesmo WAV PCM16 (até 48 kHz, 5,76 MB/min). Picos acima do limite são atenuados em conjunto ao exportar o trecho. O player usa o volume geral do mixer. O evento existente `text-file` publica o WAV e a data/hora do clique no canal escolhido,
 com as permissões, a persistência e a cota dos anexos. A VM só recebe o trecho enviado.
+
+### Gravação de reunião (estilo Craig)
+
+Qualquer pessoa na call aperta **Gravar** (`#btn-gravar`, ou a linha no menu do celular) e
+escolhe o canal de texto. O servidor (`server/gravacao.js`) pede ao SFU
+`POST /gravar {acao:"iniciar"}` com `Authorization: Bearer SFU_SECRET` (a rota fica
+exposta como `/sfu/gravar` pelo Caddy, por isso a senha é obrigatória). O SFU
+(`sfu/gravacao.go`) passa a copiar os pacotes Opus de cada sala `<canal>__<socket>__voz`
+para um `.ogg` por pessoa em `/tmp`, sem recodificar (cerca de 20 MB por hora por pessoa).
+A pessoa é a `accessId`: reconectar ou trocar de aparelho continua na mesma faixa.
+Todas as faixas começam no início da gravação. Os buracos no timestamp RTP (DTX), quem
+entra depois e quem reconecta são preenchidos com quadros Opus de silêncio, e no fim
+todas recebem silêncio até o mesmo comprimento. Assim dá pra abrir tudo junto no
+Audacity, alinhado.
+
+O Node avisa o SFU de quem entra (`acao:"pessoas"`) e anota presença e o `isSpeaking`
+de cada um. Ao parar, seja pelo botão, quando todo mundo sai ou no limite de 6 h,
+`acao:"parar"` devolve um `.zip` (faixas + `quem-falou.txt`). O zip é guardado como
+anexo `.bin` do canal de texto, com a mensagem no nome de quem começou. Ele fica no
+servidor até alguém apagar a mensagem e entra na cota de 5 GB dos anexos de texto.
+
+O estado vai em `channels-list` (`recording: { startedAt, by, pending }`) e mostra
+o REC no título da call e na lista de canais. O evento `gravacao` dispara os avisos.
+Sem SFU (servidor local P2P), o botão fica escondido. Reiniciar o Node ou o SFU no
+meio de uma gravação perde essa gravação; o SFU descarta uma gravação esquecida
+depois de 7 h. Teste de ponta a ponta com SFU real:
+`tests/gravacao-browser.cjs`, com o prefixo headless do AGENTS.md.
 
 ### Conversas privadas entre amigos
 
