@@ -2872,7 +2872,7 @@ function renderTyping() {
   el.innerHTML = `<span class="typing-dots"><i></i><i></i><i></i></span>${who} digitando…`;
 }
 
-function tickTemporaryMessages() {
+function tickTemporaryMessages(naTela = true) {
   const now = Date.now();
   for (const list of appState.channelChats.values()) {
     for (let i = list.length - 1; i >= 0; i--) {
@@ -2886,7 +2886,7 @@ function tickTemporaryMessages() {
       if (list[i]?.expiresAt && list[i].expiresAt <= now) list.splice(i, 1);
     }
   }
-  const container = $('#chat-messages');
+  const container = naTela && $('#chat-messages');
   if (!container) return;
   container.querySelectorAll('.chat-badge-temp[data-expires-at]').forEach((badge) => {
     const exp = Number(badge.dataset.expiresAt);
@@ -2911,9 +2911,11 @@ function setupTyping() {
     lastTypingSentAt = now;
     socket.emit('typing', chatScope());
   });
+  // Sem ninguém digitando não há o que apagar no aviso; e escondido não precisa contar os segundos
+  // das temporárias na tela (a lista continua limpando; ao voltar, o próximo segundo tira as vencidas).
   setInterval(() => {
-    renderTyping();
-    tickTemporaryMessages();
+    for (const map of typingNow.values()) if (map.size) { renderTyping(); break; }
+    tickTemporaryMessages(!document.hidden);
   }, 1000);
 }
 
