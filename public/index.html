@@ -2080,6 +2080,37 @@
             <div class="personalization-controls">
               <h5>Personalização</h5>
               <p>Escolha sua combinação. Só muda a aparência neste aparelho.</p>
+              <div class="vidro-controls">
+                <div class="personal-field">
+                  <label id="vidro-fundo-titulo">Fundo do vidro</label>
+                  <div class="personal-presets vidro-fundos" role="group" aria-labelledby="vidro-fundo-titulo">
+                    <button type="button" data-vidro-fundo="" style="--a: var(--accent-brand); --b: #3884ff; --c: #ff5ca8; --d: #28c8b4" aria-label="Cor do tema" title="Cor do tema" aria-pressed="false"></button>
+                    <button type="button" data-vidro-fundo="#ff6b3d,#ff2d6f,#ffb02e,#8b3dff" style="--a: #ff6b3d; --b: #ff2d6f; --c: #ffb02e; --d: #8b3dff" aria-label="Pôr do sol" title="Pôr do sol" aria-pressed="false"></button>
+                    <button type="button" data-vidro-fundo="#0ea5e9,#2563eb,#14b8a6,#6366f1" style="--a: #0ea5e9; --b: #2563eb; --c: #14b8a6; --d: #6366f1" aria-label="Oceano" title="Oceano" aria-pressed="false"></button>
+                    <button type="button" data-vidro-fundo="#22c55e,#0d9488,#a3e635,#0e7490" style="--a: #22c55e; --b: #0d9488; --c: #a3e635; --d: #0e7490" aria-label="Floresta" title="Floresta" aria-pressed="false"></button>
+                    <button type="button" data-vidro-fundo="#a78bfa,#f472b6,#818cf8,#c084fc" style="--a: #a78bfa; --b: #f472b6; --c: #818cf8; --d: #c084fc" aria-label="Lavanda" title="Lavanda" aria-pressed="false"></button>
+                    <button type="button" data-vidro-fundo="#ef4444,#f97316,#be123c,#facc15" style="--a: #ef4444; --b: #f97316; --c: #be123c; --d: #facc15" aria-label="Brasa" title="Brasa" aria-pressed="false"></button>
+                    <button type="button" data-vidro-fundo="#71717a,#a1a1aa,#52525b,#3f3f46" style="--a: #71717a; --b: #a1a1aa; --c: #52525b; --d: #3f3f46" aria-label="Grafite" title="Grafite" aria-pressed="false"></button>
+                  </div>
+                  <div class="vidro-cores" role="group" aria-label="Cores do fundo">
+                    <input type="color" id="vidro-cor-1" aria-label="Primeira cor do fundo"><input type="color" id="vidro-cor-2" aria-label="Segunda cor do fundo"><input type="color" id="vidro-cor-3" aria-label="Terceira cor do fundo"><input type="color" id="vidro-cor-4" aria-label="Quarta cor do fundo">
+                  </div>
+                  <small>Escolha um fundo pronto ou monte o seu com as quatro cores.</small>
+                </div>
+                <div class="personal-field">
+                  <label id="vidro-estilo-titulo">Vidro</label>
+                  <div class="vidro-segmento" role="group" aria-labelledby="vidro-estilo-titulo">
+                    <button type="button" data-vidro-estilo="transparente" aria-pressed="false">Transparente</button><button type="button" data-vidro-estilo="padrao" aria-pressed="false">Padrão</button><button type="button" data-vidro-estilo="fosco" aria-pressed="false">Fosco</button><button type="button" data-vidro-estilo="colorido" aria-pressed="false">Colorido</button>
+                  </div>
+                  <small>Colorido pinta os painéis com a primeira cor do fundo.</small>
+                </div>
+                <div class="personal-field">
+                  <label id="vidro-icones-titulo">Ícones dos canais</label>
+                  <div class="vidro-segmento" role="group" aria-labelledby="vidro-icones-titulo">
+                    <button type="button" data-vidro-icones="colorido" aria-pressed="false">Coloridos</button><button type="button" data-vidro-icones="escuro" aria-pressed="false">Escuros</button><button type="button" data-vidro-icones="tingido" aria-pressed="false">Tingidos</button>
+                  </div>
+                </div>
+              </div>
               <div class="personal-field">
                 <label for="personal-theme-color">Cor do tema</label>
                 <div class="personal-presets" role="group" aria-label="Cores do tema">

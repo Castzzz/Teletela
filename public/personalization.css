@@ -2,6 +2,9 @@
 .personalization-controls h5 { color: var(--text-header); font-size: 15px; }
 .personalization-controls p, .personalization-controls small { color: var(--text-muted); font-size: 12px; }
 .personalization-controls .personal-field { display: grid; gap: 8px; }
+/* Opções do visual Vidro: só aparecem com ele ligado. */
+:root:not([data-vidro]) .vidro-controls { display: none; }
+.vidro-controls { display: grid; gap: 14px; }
 .personalization-controls label { text-transform: none; letter-spacing: normal; }
 .personal-presets, .personal-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .personal-presets button { width: 34px; height: 34px; border: 2px solid transparent; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 2px var(--bg-primary); }
