@@ -1895,6 +1895,8 @@ function updateVoiceLounge() {
       }
       card.classList.add('lounge-user-card');
       card.dataset.userId = u.id;
+      // A cor da pessoa vai pro CSS: o Vidro pinta o fundo do cartão com ela (como o FaceTime).
+      card.style.setProperty('--cor-pessoa', safeColor(u.color));
       const avatarTag = terminal ? 'button' : 'div';
       const avatarAttrs = terminal ? ` type="button" aria-label="${escapeHtml(`Ver perfil de ${u.name}`)}"` : '';
       const transmissoes = liveBadgesHtml(u);

@@ -688,6 +688,99 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 }
 :root[data-vidro] #soundboard-popover .soundboard-hint { margin: 0 4px; }
 
+/* ---------- Call (como o FaceTime em grupo) ---------- */
+/* Gente grande: os cartões crescem até ocupar o palco. A quantidade de colunas sai da
+   quantidade de pessoas (1 grande, 2 lado a lado, 3–4 em 2×2, 5–9 em 3 colunas). */
+:root[data-vidro] .voice-lounge { gap: 18px; }
+:root[data-vidro] .lounge-header { border-bottom: 0; padding-bottom: 0; }
+:root[data-vidro] .lounge-users-grid {
+  --colunas: 1; --largura: 560px;
+  display: grid; grid-template-columns: repeat(var(--colunas), minmax(0, 1fr)); gap: 14px;
+  width: min(100%, var(--largura)); margin: auto; align-content: center;
+}
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(2)) { --colunas: 2; --largura: 980px; }
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(3)) { --largura: 860px; }
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(5)) { --colunas: 3; --largura: 1040px; }
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(10)) { --colunas: 4; --largura: 1180px; }
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(17)) { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+/* Na grade 2×2 com 3 pessoas, a terceira fica centralizada embaixo. */
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(3):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(3):last-child) > * { grid-column: span 2; }
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(3):last-child) > :last-child { grid-column: 2 / span 2; }
+:root[data-vidro] .lounge-users-grid > .lounge-user-card {
+  position: relative; width: auto; min-width: 0; min-height: 0; aspect-ratio: 4 / 3; flex: none;
+  justify-content: center; padding: 16px; border: 0; border-radius: 28px; overflow: hidden; isolation: isolate;
+  /* Fundo na cor da pessoa: luz atrás da foto e um degradê escuro por baixo. */
+  background:
+    radial-gradient(60% 70% at 50% 42%, color-mix(in srgb, var(--cor-pessoa, var(--accent-brand)) 55%, transparent), transparent 72%),
+    linear-gradient(165deg, color-mix(in srgb, var(--cor-pessoa, var(--accent-brand)) 28%, rgb(var(--vidro-base))), rgb(var(--vidro-base) / .85));
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 12px 30px rgb(0 0 0 / .25);
+}
+:root[data-vidro][data-theme="claro"] .lounge-users-grid > .lounge-user-card {
+  background:
+    radial-gradient(60% 70% at 50% 42%, color-mix(in srgb, var(--cor-pessoa, var(--accent-brand)) 45%, transparent), transparent 72%),
+    linear-gradient(165deg, color-mix(in srgb, var(--cor-pessoa, var(--accent-brand)) 22%, #fff), rgb(255 255 255 / .8));
+}
+:root[data-vidro] .lounge-users-grid > .lounge-user-card:hover { border: 0; }
+:root[data-vidro] .lounge-users-grid .lounge-user-card :is(.user-avatar-wrap, .user-avatar) {
+  width: clamp(76px, 22%, 132px); height: auto; aspect-ratio: 1;
+}
+:root[data-vidro] .lounge-users-grid .lounge-user-card .user-avatar { width: 100%; font-size: clamp(26px, 3vw, 44px); box-shadow: 0 10px 30px rgb(0 0 0 / .3); }
+:root[data-vidro] .lounge-users-grid .lounge-user-card .user-presence-dot,
+:root[data-vidro] .lounge-users-grid .lounge-user-card .user-call-timer { display: none; }
+/* Nome numa cápsula no canto de baixo; mudo e jogo em outra cápsula do lado. */
+:root[data-vidro] .lounge-users-grid .lounge-user-name,
+:root[data-vidro] .lounge-users-grid .lounge-user-card .user-indicators:not(:empty) {
+  position: absolute; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; max-width: calc(55% - 18px);
+  padding: 5px 11px; border-radius: 999px; font-size: 13px; color: #fff;
+  background: rgb(0 0 0 / .35); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14);
+}
+:root[data-vidro] .lounge-users-grid .lounge-user-name { left: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+:root[data-vidro] .lounge-users-grid .lounge-user-name .user-name-text:not([style]) { color: #fff; }
+:root[data-vidro] .lounge-users-grid .lounge-user-card .user-indicators:not(:empty) { right: 12px; margin: 0; max-width: calc(45% - 18px); overflow: hidden; }
+:root[data-vidro] .lounge-users-grid .lounge-user-card .user-indicators:empty { display: none; }
+:root[data-vidro] .lounge-users-grid .lounge-user-card > .game-activity { position: absolute; top: 12px; left: 12px; right: 12px; width: auto; }
+/* Quem fala: borda acesa na cor do tema e o cartão cresce um tiquinho. Só opacidade e escala,
+   porque isso liga e desliga a cada sílaba. */
+:root[data-vidro] .lounge-users-grid > .lounge-user-card::after {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
+  box-shadow: inset 0 0 0 3px var(--accent-brand), inset 0 0 24px color-mix(in srgb, var(--accent-brand) 45%, transparent);
+  opacity: 0; transition: opacity 160ms ease-out;
+}
+:root[data-vidro] .lounge-users-grid > .lounge-user-card:has(.user-avatar-wrap.is-speaking) {
+  scale: 1.02; box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 16px 40px color-mix(in srgb, var(--accent-brand) 30%, rgb(0 0 0 / .25));
+}
+:root[data-vidro] .lounge-users-grid > .lounge-user-card:has(.user-avatar-wrap.is-speaking)::after { opacity: 1; }
+:root[data-vidro] .lounge-users-grid > .lounge-user-card .user-avatar-wrap.is-speaking { animation: none; }
+:root[data-vidro] .lounge-users-grid > .lounge-user-card .user-avatar-wrap.is-speaking .speaking-halo { box-shadow: none; }
+/* Transmitir vira um botão de vidro discreto: quem manda no palco são as pessoas. */
+:root[data-vidro] .btn-share-primary {
+  padding: 10px 20px; border: 1px solid var(--vidro-borda); border-radius: 999px; font-size: 14px; font-weight: 600;
+  background: var(--vidro-peca); color: var(--text-header); box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro] .btn-share-primary .icon-svg { color: var(--accent-brand); }
+:root[data-vidro] .btn-share-primary:hover { background: var(--vidro-peca-hover); }
+/* Barra da call: botões redondos com o nome embaixo, como os controles do FaceTime. */
+@media (min-width: 761px) {
+  :root[data-vidro] .stage-controls-bar { height: auto; border-radius: 30px; padding: 8px 14px; }
+  :root[data-vidro] .stage-controls-bar .reactions-bar { background: transparent; border: 0; box-shadow: none; }
+  :root[data-vidro] .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) {
+    flex-direction: column; gap: 5px; width: auto; height: auto; min-width: 58px; padding: 2px 4px;
+    background: transparent; border-radius: 14px; color: var(--text-normal); font-size: 11.5px; font-weight: 600;
+  }
+  :root[data-vidro] .stage-controls-bar .stage-controls-right .control-label { font-size: 11.5px; }
+  :root[data-vidro] .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) .icon-svg {
+    box-sizing: content-box; width: 20px; height: 20px; padding: 11px; border-radius: 50%;
+    background: var(--vidro-peca); box-shadow: inset 0 1px 0 var(--vidro-brilho);
+    transition: background-color 200ms var(--vidro-curva), color 200ms var(--vidro-curva);
+  }
+  :root[data-vidro] .stage-controls-bar :is(.reaction-trigger, .btn-control-icon, #stage-more > summary):hover .icon-svg { background: var(--vidro-peca-hover); }
+  :root[data-vidro] .stage-controls-bar :is(.reaction-trigger, .btn-control-icon)[aria-expanded="true"] .icon-svg,
+  :root[data-vidro] .stage-controls-bar #stage-more[open] > summary .icon-svg { background: var(--text-header); color: rgb(var(--vidro-base)); }
+  :root[data-vidro] .stage-controls-bar #stage-more > summary::after { content: 'Mais'; }
+  :root[data-vidro] .stage-controls-bar :is(.reaction-trigger, .btn-control-icon, #stage-more > summary):hover { background: transparent; color: var(--text-header); }
+}
+
 /* Barras de rolagem finas e arredondadas. */
 :root[data-vidro] ::-webkit-scrollbar-thumb { background: rgb(128 128 140 / .35); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
 :root[data-vidro] ::-webkit-scrollbar-track { background: transparent; }
