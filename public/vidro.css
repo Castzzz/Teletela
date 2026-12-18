@@ -138,9 +138,10 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 
 /* ---------- Janelas ---------- */
 :root[data-vidro] .modal-card {
-  background: var(--vidro-tinta-forte);
-  -webkit-backdrop-filter: var(--vidro-desfoque);
-  backdrop-filter: var(--vidro-desfoque);
+  /* Sem desfoque: a janela é grande e anima ao abrir; no render por software o vidro desfocado
+     era refeito a cada quadro e a abertura virava um salto. Fundo quase opaco no lugar dele,
+     senão o texto de trás aparece nítido através da janela. */
+  background: var(--vidro-reflexo), rgb(var(--vidro-base) / .95);
   border: 1px solid var(--vidro-borda); border-radius: 26px;
   box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 30px 80px rgb(0 0 0 / .45);
 }
@@ -379,9 +380,8 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   background: color-mix(in srgb, var(--accent-brand) 22%, transparent); color: var(--text-header);
 }
 :root[data-vidro] #profile-quick-menu > #btn-quick-edit-profile:hover { background: color-mix(in srgb, var(--accent-brand) 32%, transparent); }
-@media (prefers-reduced-motion: no-preference) {
-  :root[data-vidro] #profile-quick-menu:popover-open { animation: vidro-menu 260ms var(--vidro-curva); transform-origin: bottom left; }
-}
+/* O perfil rápido nasce do canto do botão do seu perfil, embaixo à esquerda. */
+:root[data-vidro] #profile-quick-menu { transform-origin: bottom left; }
 /* Botão de amizade no perfil dos outros: bolinha de vidro. */
 :root[data-vidro] .perfil-amizade { background: var(--vidro-tinta-forte); border-color: var(--vidro-borda); box-shadow: inset 0 1px 0 var(--vidro-brilho); }
 
@@ -456,7 +456,9 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 
 /* ---------- Ranking da sala (como as classificações do Game Center) ---------- */
 :root[data-vidro] #ranking-21 {
-  width: min(27rem, calc(100% - 1.6rem)); padding: 18px 16px 16px; border-radius: 26px; transform-origin: top right;
+  width: min(27rem, calc(100% - 1.6rem)); padding: 18px 16px 16px; border-radius: 26px;
+  /* Cresce saindo do botão Ranking, que fica sobre o terço esquerdo do painel. */
+  transform-origin: 30% 0;
   background: var(--vidro-reflexo), var(--vidro-tinta-forte);
   -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
   border: 1px solid var(--vidro-borda);
@@ -652,18 +654,84 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 :root[data-vidro] ::-webkit-scrollbar-track { background: transparent; }
 
 /* ---------- Movimento ---------- */
-/* Janelas chegam crescendo de leve, na curva do iPhone. Sem mexer na opacidade: com o app
-   em segundo plano a animação pausa no primeiro quadro e a janela ficaria invisível. */
+/* Entradas e saídas por transição + @starting-style, não por @keyframes: a pausa global do
+   app (pause-in-background) congela animações, mas não transições, então dá pra usar um fade
+   de verdade sem a janela ficar presa invisível no primeiro quadro.
+   Curva única do iPhone, sem quique. Entrar ~300ms, sair mais rápido (~180ms). */
+:root[data-vidro] { --vidro-entra: 320ms; --vidro-sai: 180ms; }
 @media (prefers-reduced-motion: no-preference) {
-  @keyframes vidro-surgir { from { scale: .96; } }
-  :root[data-vidro] .modal-backdrop:not(.hidden) > .modal-card { animation: vidro-surgir 320ms var(--vidro-curva); }
-  /* O menu cresce saindo do botão, como no iOS (só escala: a pausa global congelaria um fade no 0). */
-  @keyframes vidro-menu { from { scale: .88; } }
-  :root[data-vidro] #stage-more[open] #stage-options { animation: vidro-menu 260ms var(--vidro-curva); }
-  :root[data-vidro] #ranking-21:not([hidden]) { animation: vidro-menu 300ms var(--vidro-curva); }
-  :root[data-vidro] #ranking-21 .abas-ranking-21::before { transition: translate 320ms var(--vidro-curva); }
-  :root[data-vidro] #modal-music :is(.k7-navigation, .music-repeat-options)::before { transition: translate 320ms var(--vidro-curva); }
-  @supports (appearance: base-select) { :root[data-vidro] select:open::picker(select) { animation: vidro-menu 260ms var(--vidro-curva); } }
+  /* Janelas: crescem de leve enquanto o véu escurece; ao fechar, encolhem um pouco e somem. */
+  :root[data-vidro] .modal-backdrop {
+    transition: opacity var(--vidro-entra) var(--vidro-curva), display var(--vidro-entra) allow-discrete, overlay var(--vidro-entra) allow-discrete;
+  }
+  :root[data-vidro] .modal-backdrop > .modal-card { transition: scale var(--vidro-entra) var(--vidro-curva), translate var(--vidro-entra) var(--vidro-curva); }
+  :root[data-vidro] .modal-backdrop.hidden { opacity: 0; pointer-events: none; transition-duration: var(--vidro-sai); }
+  :root[data-vidro] .modal-backdrop.hidden > .modal-card { scale: .97; transition-duration: var(--vidro-sai); }
+  @starting-style {
+    :root[data-vidro] .modal-backdrop:not(.hidden) { opacity: 0; }
+    :root[data-vidro] .modal-backdrop:not(.hidden) > .modal-card { scale: .94; translate: 0 8px; }
+  }
+
+  /* Menus e painéis flutuantes: crescem saindo do botão que os abriu (transform-origin de cada um). */
+  :root[data-vidro] :is(#profile-quick-menu, #ranking-21, #stage-options, #user-popover) {
+    transition: opacity 220ms var(--vidro-curva), scale var(--vidro-entra) var(--vidro-curva),
+      display var(--vidro-entra) allow-discrete, overlay var(--vidro-entra) allow-discrete;
+  }
+  :root[data-vidro] :is(#profile-quick-menu:not(:popover-open), #ranking-21[hidden], #user-popover.hidden) {
+    opacity: 0; scale: .92; transition-duration: var(--vidro-sai);
+  }
+  @starting-style {
+    :root[data-vidro] :is(#profile-quick-menu:popover-open, #ranking-21:not([hidden]), #stage-more[open] #stage-options, #user-popover:not(.hidden)) { opacity: 0; scale: .88; }
+  }
+  @supports (appearance: base-select) {
+    :root[data-vidro] select::picker(select) {
+      transition: opacity 200ms var(--vidro-curva), scale 280ms var(--vidro-curva), display 280ms allow-discrete, overlay 280ms allow-discrete;
+    }
+    :root[data-vidro] select:not(:open)::picker(select) { opacity: 0; scale: .94; transition-duration: 140ms; }
+    @starting-style { :root[data-vidro] select:open::picker(select) { opacity: 0; scale: .9; } }
+  }
+
+  /* Mensagem nova sobe do campo de texto como um balão do iMessage. Só a última da lista:
+     abrir um canal com histórico não faz tudo dançar ao mesmo tempo. */
+  :root[data-vidro] :is(#chat-messages .chat-msg, #k7-log .k7-message):last-child {
+    transform-origin: bottom left; transition: scale 340ms var(--vidro-curva), translate 340ms var(--vidro-curva), opacity 200ms ease-out;
+  }
+  :root[data-vidro] :is(#chat-messages .chat-msg.chat-own, #k7-log .k7-own):last-child { transform-origin: bottom right; }
+  @starting-style {
+    :root[data-vidro] :is(#chat-messages .chat-msg, #k7-log .k7-message):last-child { scale: .92; translate: 0 10px; opacity: .3; }
+  }
+  :root[data-vidro] .k7-message { animation: none; }
+
+  /* Pílula dos controles segmentados desliza até a opção escolhida. */
+  :root[data-vidro] :is(#ranking-21 .abas-ranking-21, #modal-music .k7-navigation, #modal-music .music-repeat-options, .vidro-segmento)::before {
+    transition: translate 280ms var(--vidro-curva), left 280ms var(--vidro-curva), width 280ms var(--vidro-curva);
+  }
+  :root[data-vidro] #friends-page .friends-filters button:not([data-filter="add"])::before { transition: opacity 200ms var(--vidro-curva), scale 260ms var(--vidro-curva); }
+  :root[data-vidro] #friends-page .friends-filters button[aria-pressed="false"]:not([data-filter="add"])::before { opacity: 0; scale: .9; }
+
+  /* Toque: o que se aperta afunda um pouco na hora (100ms) e volta sem pressa. */
+  /* Lista fechada de botões: um seletor "button" geral apagaria transições que outros
+     componentes já têm (opacidade, transform). */
+  :root[data-vidro] :is(.btn-primary, .btn-secondary, .vidro-segmento button, .abas-ranking-21 button, .k7-navigation button, .music-repeat-options button, .friends-filters button, .friend-actions > button, .k7-suggestions button, .k7-composer button, .salao-cartao, .channel-row):not(:disabled) {
+    transition-property: scale, background-color, color, box-shadow, border-color; transition-duration: 260ms; transition-timing-function: var(--vidro-curva);
+  }
+  :root[data-vidro] :is(.btn-primary, .btn-secondary, .vidro-segmento button, .abas-ranking-21 button, .k7-navigation button, .music-repeat-options button, .friends-filters button, .friend-actions > button, .k7-suggestions button, .k7-composer button):not(:disabled):active { scale: .96; transition-duration: 90ms; }
+  /* Cartões grandes afundam menos: o mesmo .96 num cartão de 300px pareceria um tranco. */
+  :root[data-vidro] :is(.salao-cartao, .channel-row):active { scale: .985; transition-duration: 90ms; }
+  /* Passar o mouse num cartão: quem sobe é a arte de dentro, o cartão fica parado sob o ponteiro. */
+  :root[data-vidro] .salao-cartao > :first-child { transition: translate 320ms var(--vidro-curva), box-shadow 320ms var(--vidro-curva); }
+  :root[data-vidro] .salao-cartao:hover > :first-child { translate: 0 -3px; box-shadow: 0 10px 24px rgb(0 0 0 / .28); }
+}
+/* Menos movimento: sem escala nem deslize; fica só o fade curto, que ainda mostra o que mudou. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-vidro] :is(.modal-backdrop, #profile-quick-menu, #ranking-21, #stage-options, #user-popover) {
+    transition: opacity 150ms ease, display 150ms allow-discrete, overlay 150ms allow-discrete;
+  }
+  :root[data-vidro] :is(.modal-backdrop.hidden, #profile-quick-menu:not(:popover-open), #ranking-21[hidden], #user-popover.hidden) { opacity: 0; }
+  @starting-style {
+    :root[data-vidro] :is(.modal-backdrop:not(.hidden), #profile-quick-menu:popover-open, #ranking-21:not([hidden]), #stage-more[open] #stage-options, #user-popover:not(.hidden)) { opacity: 0; }
+  }
+  :root[data-vidro] :is(.btn-primary, .btn-secondary, .salao-cartao):not(:disabled):active { filter: brightness(.88); }
 }
 
 /* ---------- Estilo do vidro (Personalização) ---------- */
@@ -693,8 +761,16 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   border: 0; background: transparent; color: var(--text-normal); font: inherit; font-size: 13px; font-weight: 600;
   padding: 7px 14px; border-radius: 9px; cursor: pointer; transition: background-color .2s var(--vidro-curva);
 }
-.vidro-segmento button[aria-pressed="true"] { background: var(--vidro-peca-hover); color: var(--text-header); box-shadow: 0 2px 8px rgb(0 0 0 / .18), inset 0 1px 0 var(--vidro-brilho); }
-:root[data-vidro][data-theme="claro"] .vidro-segmento button[aria-pressed="true"] { background: #fff; }
+/* A pílula é uma peça só, presa (por âncora CSS) no botão escolhido: os botões têm larguras
+   diferentes, então ela acompanha posição e largura e pode deslizar entre eles. */
+.vidro-segmento { position: relative; isolation: isolate; anchor-scope: --vidro-seg; }
+.vidro-segmento button[aria-pressed="true"] { anchor-name: --vidro-seg; color: var(--text-header); }
+.vidro-segmento::before {
+  content: ''; position: absolute; z-index: -1; position-anchor: --vidro-seg;
+  top: anchor(top); bottom: anchor(bottom); left: anchor(left); width: anchor-size(width);
+  border-radius: 9px; background: var(--vidro-peca-hover); box-shadow: 0 2px 8px rgb(0 0 0 / .18), inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro][data-theme="claro"] .vidro-segmento::before { background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / .12), 0 0 0 .5px rgb(0 0 0 / .04); }
 
 /* ---------- Acessibilidade ---------- */
 @media (prefers-reduced-transparency: reduce) {

@@ -151,8 +151,14 @@ export function setupPersonalization({ prefs, savePrefs, showToast }) {
     seletor.addEventListener('input', () => { state = applyAppearance(comCor()); });
     seletor.addEventListener('change', () => commit(comCor()));
   }
-  for (const button of document.querySelectorAll('[data-vidro-estilo]')) button.addEventListener('click', () => commit({ ...state, vidroEstilo: button.dataset.vidroEstilo }));
-  for (const button of document.querySelectorAll('[data-vidro-icones]')) button.addEventListener('click', () => commit({ ...state, vidroIcones: button.dataset.vidroIcones }));
+  // A pílula anda primeiro e o app só recolore quando ela chega (280ms): repintar tudo no
+  // render por software travava os quadros e a cor mudava antes da pílula sair do lugar.
+  const segmento = (button, aplicar) => {
+    for (const irmao of button.parentElement.querySelectorAll('button')) irmao.setAttribute('aria-pressed', String(irmao === button));
+    setTimeout(aplicar, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 280);
+  };
+  for (const button of document.querySelectorAll('[data-vidro-estilo]')) button.addEventListener('click', () => segmento(button, () => commit({ ...state, vidroEstilo: button.dataset.vidroEstilo })));
+  for (const button of document.querySelectorAll('[data-vidro-icones]')) button.addEventListener('click', () => segmento(button, () => commit({ ...state, vidroIcones: button.dataset.vidroIcones })));
   for (const controle of document.querySelectorAll('.visual-choice input, #select-theme')) controle.addEventListener('change', sync);
   sync();
 }
