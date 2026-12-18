@@ -613,6 +613,40 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 :root[data-vidro] #modal-music .music-result .btn-primary { border-radius: 999px; }
 :root[data-vidro] #modal-music .music-playlist-tools { border: 0; border-radius: 18px; background: var(--vidro-peca); }
 
+/* ---------- Listas de seleção (como os menus do iOS) ---------- */
+/* A lista aberta é passageira, então pode ter desfoque de verdade. */
+@supports (appearance: base-select) {
+  /* Setinhas pra cima e pra baixo no lugar da seta que gira. */
+  :root[data-vidro] select::picker-icon {
+    content: ''; width: 9px; height: 14px; rotate: none; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 14' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 5l3.5-3.5L8 5M1 9l3.5 3.5L8 9'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 14' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 5l3.5-3.5L8 5M1 9l3.5 3.5L8 9'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  :root[data-vidro] select:open::picker-icon { rotate: none; color: var(--text-header); }
+  :root[data-vidro] select::picker(select) {
+    min-width: max(anchor-size(width), 220px); padding: 0; margin-block: 8px; border-radius: 14px;
+    background: var(--vidro-reflexo), var(--vidro-tinta-forte);
+    -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+    border: 1px solid var(--vidro-borda);
+    box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 18px 48px rgb(0 0 0 / .4);
+    transform-origin: top center;
+  }
+  :root[data-vidro] select option {
+    flex-direction: row; gap: 8px; min-height: 42px; padding: 10px 16px 10px 12px; border-radius: 0;
+    color: var(--text-header); font-size: 14px; font-weight: 450;
+  }
+  :root[data-vidro] select option + option { box-shadow: inset 0 1px 0 var(--vidro-borda); }
+  :root[data-vidro][data-theme="claro"] select option + option { box-shadow: inset 0 1px 0 rgb(60 60 67 / .14); }
+  :root[data-vidro] select option:is(:hover, :focus-visible) { background: var(--vidro-peca-hover); outline: 0; }
+  /* O escolhido não ganha fundo: só o check à esquerda, como no iPhone. */
+  :root[data-vidro] select option:checked { background: transparent; font-weight: 600; }
+  :root[data-vidro] select option:checked:is(:hover, :focus-visible) { background: var(--vidro-peca-hover); }
+  :root[data-vidro] select option::checkmark { order: -1; width: 16px; color: var(--accent-brand); font-weight: 700; }
+  :root[data-vidro] select option:not(:checked)::checkmark { visibility: hidden; content: '✓'; }
+  :root[data-vidro] select optgroup { padding: 0; }
+  :root[data-vidro] select optgroup::before, :root[data-vidro] select legend { padding: 10px 16px 4px; color: var(--text-muted); font-size: 12px; font-weight: 600; }
+}
+
 /* Barras de rolagem finas e arredondadas. */
 :root[data-vidro] ::-webkit-scrollbar-thumb { background: rgb(128 128 140 / .35); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
 :root[data-vidro] ::-webkit-scrollbar-track { background: transparent; }
@@ -629,6 +663,7 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   :root[data-vidro] #ranking-21:not([hidden]) { animation: vidro-menu 300ms var(--vidro-curva); }
   :root[data-vidro] #ranking-21 .abas-ranking-21::before { transition: translate 320ms var(--vidro-curva); }
   :root[data-vidro] #modal-music :is(.k7-navigation, .music-repeat-options)::before { transition: translate 320ms var(--vidro-curva); }
+  @supports (appearance: base-select) { :root[data-vidro] select:open::picker(select) { animation: vidro-menu 260ms var(--vidro-curva); } }
 }
 
 /* ---------- Estilo do vidro (Personalização) ---------- */
