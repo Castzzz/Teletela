@@ -454,6 +454,56 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 :root[data-vidro] #friends-page .account-help { padding: 16px; color: var(--text-muted); }
 :root[data-vidro] #friends-form input { border-radius: 999px; padding: 12px 18px; background: var(--vidro-peca); border: 1px solid var(--vidro-borda); }
 
+/* ---------- Ranking da sala (como as classificações do Game Center) ---------- */
+:root[data-vidro] #ranking-21 {
+  width: min(27rem, calc(100% - 1.6rem)); padding: 18px 16px 16px; border-radius: 26px; transform-origin: top right;
+  background: var(--vidro-reflexo), var(--vidro-tinta-forte);
+  -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+  border: 1px solid var(--vidro-borda);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 24px 60px rgb(0 0 0 / .4);
+}
+:root[data-vidro] #ranking-21 header { margin: 0 2px 14px 4px; }
+:root[data-vidro] #ranking-21 h3 { font: 700 21px/1.1 Figtree, var(--fonte-titulo, inherit); letter-spacing: -.02em; }
+:root[data-vidro] #ranking-21 header button { width: 30px; min-width: 30px; height: 30px; min-height: 30px; border: 0; border-radius: 50%; background: var(--vidro-peca); color: var(--text-muted); }
+:root[data-vidro][data-theme="claro"] #ranking-21 header button { background: rgb(118 118 128 / .12); }
+:root[data-vidro] #ranking-21 header button:hover { background: var(--vidro-peca-hover); color: var(--text-header); }
+:root[data-vidro] #ranking-21 header .icon-svg { width: 13px; height: 13px; stroke-width: 2.6; }
+/* Abas: controle segmentado com a pílula deslizando até a aba escolhida. */
+:root[data-vidro] #ranking-21 .abas-ranking-21 {
+  position: relative; isolation: isolate; gap: 0; padding: 2px; margin-bottom: 10px;
+  border: 0; border-radius: 10px; background: var(--vidro-trilho); --aba: 0;
+}
+:root[data-vidro] #ranking-21 .abas-ranking-21:has(> :nth-child(2)[aria-selected="true"]) { --aba: 1; }
+:root[data-vidro] #ranking-21 .abas-ranking-21:has(> :nth-child(3)[aria-selected="true"]) { --aba: 2; }
+:root[data-vidro] #ranking-21 .abas-ranking-21::before {
+  content: ''; position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 3);
+  border-radius: 8px; background: var(--vidro-peca-hover); translate: calc(var(--aba) * 100%) 0;
+  box-shadow: 0 3px 8px rgb(0 0 0 / .2), inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro][data-theme="claro"] #ranking-21 .abas-ranking-21::before { background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / .12), 0 0 0 .5px rgb(0 0 0 / .04); }
+:root[data-vidro] #ranking-21 .abas-ranking-21 button { min-height: 30px; border: 0; border-radius: 8px; color: var(--text-normal); font-size: 13px; font-weight: 600; }
+:root[data-vidro] #ranking-21 .abas-ranking-21 button[aria-selected="true"] { background: transparent; color: var(--text-header); }
+:root[data-vidro] #ranking-21 > p.subtitulo-ranking-21 { text-align: center; margin: 0 0 12px; font-size: 12px; }
+/* Lista agrupada, separador recuado depois da posição. */
+:root[data-vidro] #ranking-21 ol { gap: 0; border-radius: 18px; overflow: hidden; background: var(--vidro-peca); box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+:root[data-vidro] #ranking-21 ol[aria-busy="true"]::before { display: block; padding: 18px; text-align: center; }
+:root[data-vidro] #ranking-21 li { grid-template-columns: 30px 1fr auto; gap: 12px; padding: 11px 14px; border-radius: 0; }
+:root[data-vidro] #ranking-21 li + li { background: linear-gradient(var(--vidro-borda), var(--vidro-borda)) 56px 0 / calc(100% - 56px) 1px no-repeat; }
+:root[data-vidro][data-theme="claro"] #ranking-21 li + li { background-image: linear-gradient(rgb(60 60 67 / .14), rgb(60 60 67 / .14)); }
+:root[data-vidro] #ranking-21 li.voce { background-color: color-mix(in srgb, var(--accent-brand) 20%, transparent); }
+:root[data-vidro] #ranking-21 li.vazio-21 { padding: 22px 16px; text-align: center; }
+:root[data-vidro] #ranking-21 .posicao-21 { width: 30px; height: 30px; font-size: 14px; color: var(--text-muted); }
+/* Pódio: medalhas com brilho metálico. */
+:root[data-vidro] #ranking-21 [data-podio] .posicao-21 { box-shadow: inset 0 1px 0 rgb(255 255 255 / .55), inset 0 -2px 0 rgb(0 0 0 / .15), 0 2px 6px rgb(0 0 0 / .25); }
+:root[data-vidro] #ranking-21 [data-podio="1"] .posicao-21 { background: linear-gradient(160deg, #ffe58a, #e3a91e); color: #3d2a00; }
+:root[data-vidro] #ranking-21 [data-podio="2"] .posicao-21 { background: linear-gradient(160deg, #f1f3f7, #a9b0bb); color: #23272e; }
+:root[data-vidro] #ranking-21 [data-podio="3"] .posicao-21 { background: linear-gradient(160deg, #f0b27d, #b46a35); color: #2e1606; }
+:root[data-vidro] #ranking-21 .nome-21 { font-weight: 650; gap: 1px; }
+:root[data-vidro] #ranking-21 .nome-21 small { font-size: 12px; }
+:root[data-vidro] #ranking-21 .saldo-21 { font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+:root[data-vidro] #ranking-21 > p { margin: 12px 4px 0; font-size: 12px; }
+:root[data-vidro] #ranking-21 .creditos-21 { border-top: 0; padding-top: 0; font-size: 11px; opacity: .8; }
+
 /* Barras de rolagem finas e arredondadas. */
 :root[data-vidro] ::-webkit-scrollbar-thumb { background: rgb(128 128 140 / .35); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
 :root[data-vidro] ::-webkit-scrollbar-track { background: transparent; }
@@ -467,6 +517,8 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   /* O menu cresce saindo do botão, como no iOS (só escala: a pausa global congelaria um fade no 0). */
   @keyframes vidro-menu { from { scale: .88; } }
   :root[data-vidro] #stage-more[open] #stage-options { animation: vidro-menu 260ms var(--vidro-curva); }
+  :root[data-vidro] #ranking-21:not([hidden]) { animation: vidro-menu 300ms var(--vidro-curva); }
+  :root[data-vidro] #ranking-21 .abas-ranking-21::before { transition: translate 320ms var(--vidro-curva); }
 }
 
 /* ---------- Estilo do vidro (Personalização) ---------- */
