@@ -116,6 +116,7 @@ export function setupFriends({ socket, calls, getAccount, openSettings, showToas
     const amigo = tem(state.friends), enviado = tem(state.outgoing), recebido = tem(state.incoming);
     const label = amigo ? 'Amigos' : enviado ? 'Pedido enviado' : recebido ? 'Aceitar pedido' : 'Adicionar amigo';
     perfil.querySelector('span').textContent = label;
+    perfil.title = label;
     perfil.querySelector('[data-sinal]').setAttribute('d', amigo || recebido ? 'm15 11 2 2 4-5' : enviado ? 'M16 11h5' : 'M18 8v6m-3-3h6');
     perfil.dataset.estado = amigo ? 'amigos' : enviado ? 'pendente' : 'disponivel';
     perfil.disabled = busy || amigo || enviado || !socket.connected;
