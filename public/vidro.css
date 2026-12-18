@@ -77,6 +77,15 @@
 :root[data-vidro][data-theme="claro"] body { background-color: #f3f3f8; }
 html.has-personal-wallpaper[data-vidro] body { background: var(--bg-tertiary) var(--personal-wallpaper) center / cover fixed; }
 :root[data-vidro] :is(.app-layout, .app-topbar) { background: transparent; }
+/* Tela cheia (mesa das atividades, sala privada): o elemento vai pra frente de tudo e o que
+   ficava atrás dele era o preto padrão do navegador. Leva junto o fundo do vidro (ou a foto). */
+:root[data-vidro] :fullscreen:not(video, .vv, .video-tile, #stream-player, .private-room-screen) {
+  background: var(--vidro-fundo); background-color: #0b0c16;
+}
+:root[data-vidro][data-theme="claro"] :fullscreen:not(video, .vv, .video-tile, #stream-player, .private-room-screen) { background-color: #f3f3f8; }
+html.has-personal-wallpaper[data-vidro] :fullscreen:not(video, .vv, .video-tile, #stream-player, .private-room-screen) {
+  background: var(--bg-tertiary) var(--personal-wallpaper) center / cover;
+}
 
 /* ---------- Painéis de vidro ---------- */
 /* Sem desfoque de verdade nos painéis grandes: o fundo padrão já é um degradê liso, e
