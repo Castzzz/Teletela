@@ -459,7 +459,7 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
       for (let i = 1; i <= bloco.n; i++) pegarCamada(bloco.pasta, i);
     }
   }
-  precarregarCenario(cenarioAtual);
+  // O cenário só é baixado quando a aba do avião abre (antes era no boot do app, mesmo sem jogar).
 
   // Uma pintura por camada evita somar a opacidade na emenda entre duas cópias.
   function repetirCamada(c, img, x, y, tileW, tileH, largura) {
@@ -643,10 +643,13 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     quadro = 0;
     clearInterval(desenharPainel.contagem);
     audio.pararMotor();
+    // Devolve a memória de vídeo do canvas (em 2K ocupa dezenas de MB); volta ao tamanho no próximo quadro.
+    if (!ativo() && largCanvas) { canvas.width = canvas.height = 1; largCanvas = altCanvas = 0; }
   }
   window.addEventListener('teletela-aba-jogo', ev => {
     aba = ev.detail.jogo;
     if (!ativo()) return encerrarLoop();
+    precarregarCenario(cenarioAtual);
     titulo.textContent = 'Aviãozinho';
     if (canal !== appState.currentChannelId) entrarNoCanal();
     desenhar();
@@ -657,11 +660,25 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
 
   // ---------- Cena em Canvas ----------
   let largCanvas = 0, altCanvas = 0, dprCanvas = 1;
+  // Tamanhos vêm do ResizeObserver: medir com getBoundingClientRect em todo quadro forçava
+  // o navegador a refazer o layout logo depois de mexer no painel (era o maior gasto do avião).
+  let largCeu = 0, altCeu = 0, largAviaoCache = 140, altAviaoCache = 47;
+  const observarTamanho = new ResizeObserver(entradas => {
+    for (const e of entradas) {
+      const box = e.borderBoxSize?.[0];
+      const lw = box ? box.inlineSize : e.contentRect.width;
+      const lh = box ? box.blockSize : e.contentRect.height;
+      if (e.target === ceu) { largCeu = lw; altCeu = lh; }
+      else { largAviaoCache = lw || 140; altAviaoCache = lh || 47; }
+    }
+  });
+  observarTamanho.observe(ceu);
+  observarTamanho.observe(aviao);
   function ajustarCanvas() {
-    const r = ceu.getBoundingClientRect();
+    if (!largCeu) { const r = ceu.getBoundingClientRect(); largCeu = r.width; altCeu = r.height; }
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.max(1, Math.round(r.width));
-    const h = Math.max(1, Math.round(r.height));
+    const w = Math.max(1, Math.round(largCeu));
+    const h = Math.max(1, Math.round(altCeu));
     if (w !== largCanvas || h !== altCanvas || dpr !== dprCanvas) {
       largCanvas = w; altCanvas = h; dprCanvas = dpr;
       canvas.width = Math.round(w * dpr);
@@ -771,6 +788,16 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     c.restore();
   }
 
+  // Gradiente só é recriado quando a chave (tamanho/cores) muda; antes eram vários por quadro.
+  const gradientes = new Map();
+  function gradienteEmCache(nome, chave, criar) {
+    const g = gradientes.get(nome);
+    if (g && g.chave === chave) return g.valor;
+    const valor = criar();
+    gradientes.set(nome, { chave, valor });
+    return valor;
+  }
+
   function desenharCena(fase, ms, m, dt, agoraS) {
     const { w, h, dpr } = ajustarCanvas();
     const c = ctx2d;
@@ -788,11 +815,13 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     const cores = coresDoCeu(alt);
 
     // 1. Gradiente atmosférico de apoio (fallback se o parallax local ainda estiver carregando)
-    const grad = c.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, cores.topo);
-    grad.addColorStop(0.56, cores.meio);
-    grad.addColorStop(1, cores.base);
-    c.fillStyle = grad;
+    c.fillStyle = gradienteEmCache('ceu', `${h}|${cores.topo}|${cores.meio}|${cores.base}`, () => {
+      const grad = c.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, cores.topo);
+      grad.addColorStop(0.56, cores.meio);
+      grad.addColorStop(1, cores.base);
+      return grad;
+    });
     c.fillRect(0, 0, w, h);
 
     // 2. Camadas reais de parallax pixel-art (cidade na decolagem -> nuvens -> céu alto)
@@ -872,11 +901,13 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
 
     // Véu atmosférico sutil pra manter o multiplicador legível mesmo nos céus claros
     const alfaVeu = lerp(cenarioAtual.vinheta, 0.14, kAlto);
-    const veu = c.createRadialGradient(w * 0.5, h * 0.30, w * 0.04, w * 0.5, h * 0.38, w * 0.62);
-    veu.addColorStop(0, `rgba(7, 13, 28, ${(alfaVeu * 0.95).toFixed(3)})`);
-    veu.addColorStop(0.55, `rgba(7, 13, 28, ${(alfaVeu * 0.42).toFixed(3)})`);
-    veu.addColorStop(1, 'rgba(7, 13, 28, 0.08)');
-    c.fillStyle = veu;
+    c.fillStyle = gradienteEmCache('veu', `${w}|${h}|${alfaVeu.toFixed(3)}`, () => {
+      const veu = c.createRadialGradient(w * 0.5, h * 0.30, w * 0.04, w * 0.5, h * 0.38, w * 0.62);
+      veu.addColorStop(0, `rgba(7, 13, 28, ${(alfaVeu * 0.95).toFixed(3)})`);
+      veu.addColorStop(0.55, `rgba(7, 13, 28, ${(alfaVeu * 0.42).toFixed(3)})`);
+      veu.addColorStop(1, 'rgba(7, 13, 28, 0.08)');
+      return veu;
+    });
     c.fillRect(0, 0, w, h);
 
     // 6. Pista de decolagem em pixel art (desce e sai do quadro logo após a decolagem!)
@@ -897,17 +928,21 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
         const passoLuz = 72 * esc;
         const offsetLuz = ((camX * 1.25 - 36.5 * esc) % passoLuz + passoLuz) % passoLuz;
         const yLuz = topoPista + 15.5 * esc;
-        for (let lx = -passoLuz; lx < w + passoLuz; lx += passoLuz) {
-          const pxLuz = lx - offsetLuz;
-          const raio = Math.max(10, 8.5 * esc);
-          const brilho = c.createRadialGradient(pxLuz, yLuz, 1, pxLuz, yLuz, raio);
+        const raio = Math.max(10, 8.5 * esc);
+        c.fillStyle = gradienteEmCache('luz', `${raio.toFixed(1)}|${pulsando.toFixed(2)}`, () => {
+          const brilho = c.createRadialGradient(0, 0, 1, 0, 0, raio);
           brilho.addColorStop(0, `rgba(255, 224, 128, ${(0.82 * pulsando).toFixed(3)})`);
           brilho.addColorStop(0.45, `rgba(255, 178, 64, ${(0.28 * pulsando).toFixed(3)})`);
           brilho.addColorStop(1, 'rgba(255, 178, 64, 0)');
-          c.fillStyle = brilho;
+          return brilho;
+        });
+        for (let lx = -passoLuz; lx < w + passoLuz; lx += passoLuz) {
+          const pxLuz = lx - offsetLuz;
+          c.translate(pxLuz, yLuz);
           c.beginPath();
-          c.arc(pxLuz, yLuz, raio, 0, Math.PI * 2);
+          c.arc(0, 0, raio, 0, Math.PI * 2);
           c.fill();
+          c.translate(-pxLuz, -yLuz);
         }
       } else {
         // Fallback vetorial se pista.png não existir num clone novo
@@ -1018,8 +1053,8 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     // 10. Chama da turbina do caça + partículas de fumaça / rastro
     if (fase === 'voando' || fase === 'apostando') {
       const rad = pos.inclinacao * Math.PI / 180;
-      const largAviao = aviao.getBoundingClientRect().width || 140;
-      const altAviao = aviao.getBoundingClientRect().height || 47;
+      const largAviao = largAviaoCache;
+      const altAviao = altAviaoCache;
       // Bocal traseiro do caça 180×60 (74% pra trás do ponto de âncora e levemente abaixo do eixo)
       const distBocal = largAviao * 0.72;
       const desvioY = altAviao * 0.06;
@@ -1301,19 +1336,28 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
 
     cancelAnimationFrame(quadro);
     ultimoFrame = performance.now();
-    passoQuadro(ultimoFrame);
+    passoQuadro(ultimoFrame, true);
     desenharPainel();
   }
 
   // Só troca o texto quando muda (trocar, mesmo igual, refaz o layout do painel).
   function porTexto(el, t) { if (el.textContent !== t) el.textContent = t; }
+  // Mesmo motivo: escrever atributo igual já invalida o estilo e custa um recálculo por quadro.
+  function porDado(el, chave, v) { if (el.dataset[chave] !== v) el.dataset[chave] = v; }
+  function porEscondido(el, v) { if (el.hidden !== v) el.hidden = v; }
 
-  function passoQuadro(agora) {
+  function passoQuadro(agora, forcar = false) {
     if (!ativo() || desconectado) return encerrarLoop();
+    const fase = mesa?.fase || 'espera';
+    // Teto de quadros: em monitor de 144/180 Hz o rAF vinha na taxa da tela. Voo e embarque
+    // até 60/s; na espera (só nuvens passando) ou com a janela sem foco, 30/s basta.
+    const efeitos = paraquedistas.length > 0 || ondasCrash.length > 0 || tempoTremor > 0;
+    const corrido = (fase === 'voando' || fase === 'apostando' || efeitos) && document.hasFocus();
+    const intervalo = corrido ? 1000 / 60 : 1000 / 30;
+    if (!forcar && agora - ultimoFrame < intervalo - 2) { quadro = requestAnimationFrame(passoQuadro); return; }
     const dt = clamp((agora - ultimoFrame) / 1000, 0.001, 0.08);
     ultimoFrame = agora;
 
-    const fase = mesa?.fase || 'espera';
     let ms = 0, m = 1;
     if (fase === 'voando') { ms = voo(); m = Math.min(TETO, multEm(ms)); }
     else if (fase === 'caiu') { m = mesa.ponto; ms = tempoAte(m); }
@@ -1349,32 +1393,32 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     // Multiplicador, faixa de altitude e barra de contagem.
     const forte = multEl.querySelector('strong'), sub = multEl.querySelector('span');
     const zona = zonaAltitude(fase, m);
-    multEl.dataset.fase = fase;
-    multEl.dataset.nivel = zona.nivel;
+    porDado(multEl, 'fase', fase);
+    porDado(multEl, 'nivel', String(zona.nivel));
     porTexto(faixaAlt, fase === 'caiu' ? zona.rotulo : `${cenarioAtual.nome} · ${zona.rotulo}`);
-    faixaAlt.dataset.nivel = zona.nivel;
+    porDado(faixaAlt, 'nivel', String(zona.nivel));
 
     if (fase === 'caiu') {
       porTexto(forte, fmt(m));
       porTexto(sub, 'Voou pra longe!');
       const p = clamp(restante() / PAUSA_RESULTADO, 0, 1);
-      barraEmbarque.hidden = false;
+      porEscondido(barraEmbarque, false);
       barraPreenchida.style.transform = `scaleX(${p.toFixed(3)})`;
     } else if (fase === 'voando') {
       porTexto(forte, fmt(m));
       porTexto(sub, '');
-      barraEmbarque.hidden = true;
+      porEscondido(barraEmbarque, true);
       marcos(m);
     } else if (fase === 'apostando') {
       const rest = restante();
       porTexto(forte, Math.ceil(rest / 1000) + ' s');
       porTexto(sub, 'Embarque aberto · preparando decolagem');
-      barraEmbarque.hidden = false;
+      porEscondido(barraEmbarque, false);
       barraPreenchida.style.transform = `scaleX(${clamp(rest / TEMPO_APOSTAS, 0, 1).toFixed(3)})`;
     } else {
       porTexto(forte, fmt(1));
       porTexto(sub, comConta() ? 'Aposte pra decolar' : 'Esperando apostas');
-      barraEmbarque.hidden = true;
+      porEscondido(barraEmbarque, true);
     }
 
     // Botão SACAR atualizado ao vivo com o valor da hora.
