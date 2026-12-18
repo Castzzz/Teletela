@@ -465,7 +465,7 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 24px 60px rgb(0 0 0 / .4);
 }
 :root[data-vidro] #ranking-21 header { margin: 0 2px 14px 4px; }
-:root[data-vidro] #ranking-21 h3 { font: 700 21px/1.1 Figtree, var(--fonte-titulo, inherit); letter-spacing: -.02em; }
+:root[data-vidro] #ranking-21 h3 { font: 700 21px/1.1 "Figtree", system-ui, sans-serif; letter-spacing: -.02em; }
 :root[data-vidro] #ranking-21 header button { width: 30px; min-width: 30px; height: 30px; min-height: 30px; border: 0; border-radius: 50%; background: var(--vidro-peca); color: var(--text-muted); }
 :root[data-vidro][data-theme="claro"] #ranking-21 header button { background: rgb(118 118 128 / .12); }
 :root[data-vidro] #ranking-21 header button:hover { background: var(--vidro-peca-hover); color: var(--text-header); }
@@ -515,7 +515,7 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   box-shadow: inset 0 1px 0 var(--vidro-brilho), var(--vidro-sombra);
 }
 :root[data-vidro] #modal-music .k7-header { background: transparent; border: 0; padding: 18px 18px 10px; }
-:root[data-vidro] #modal-music .k7-header h2 { font: 700 26px/1 Figtree, inherit; letter-spacing: -.03em; }
+:root[data-vidro] #modal-music .k7-header h2 { font: 700 26px/1 "Figtree", system-ui, sans-serif; letter-spacing: -.03em; }
 :root[data-vidro] #modal-music #k7-close { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--vidro-peca); color: var(--text-muted); font-size: 12px; }
 :root[data-vidro][data-theme="claro"] #modal-music #k7-close { background: rgb(118 118 128 / .12); }
 :root[data-vidro] #modal-music #k7-close:hover { background: var(--vidro-peca-hover); color: var(--text-header); }
@@ -578,7 +578,7 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   width: 76px; padding: 8px; box-sizing: content-box; border-radius: 16px;
   background: rgb(255 255 255 / .1); box-shadow: 0 8px 20px rgb(0 0 0 / .25); transform: none;
 }
-:root[data-vidro] #modal-music #music-now { font: 700 18px/1.25 Figtree, inherit; letter-spacing: -.015em; }
+:root[data-vidro] #modal-music #music-now { font: 700 18px/1.25 "Figtree", system-ui, sans-serif; letter-spacing: -.015em; }
 :root[data-vidro] #modal-music .k7-tempo:not([hidden]) { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 10px 16px 0; }
 :root[data-vidro] #k7-progresso { width: 100%; height: 5px; }
 :root[data-vidro] #k7-progresso::-webkit-progress-bar { background: var(--vidro-trilho); border-radius: 999px; }
@@ -649,6 +649,45 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   :root[data-vidro] select optgroup::before, :root[data-vidro] select legend { padding: 10px 16px 4px; color: var(--text-muted); font-size: 12px; font-weight: 600; }
 }
 
+/* ---------- Soundboard (botões quadrados como a Central de Controle) ---------- */
+/* Painel pequeno e passageiro: pode ter desfoque de verdade. */
+:root[data-vidro] #soundboard-popover {
+  width: min(440px, calc(100vw - 32px)); gap: 12px; padding: 16px; border-radius: 26px; transform-origin: 80% 100%;
+  background: var(--vidro-reflexo), var(--vidro-tinta-forte);
+  -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+  border: 1px solid var(--vidro-borda);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 24px 60px rgb(0 0 0 / .4);
+}
+:root[data-vidro] #soundboard-popover .soundboard-head strong { font: 700 20px/1.1 "Figtree", system-ui, sans-serif; letter-spacing: -.02em; }
+:root[data-vidro] #soundboard-popover .soundboard-head .btn-secondary {
+  border: 0; border-radius: 999px; padding: 6px 13px; font-weight: 600;
+  background: color-mix(in srgb, var(--accent-brand) 20%, transparent); color: var(--accent-brand);
+}
+:root[data-vidro] #soundboard-popover .soundboard-head .btn-secondary:hover { background: color-mix(in srgb, var(--accent-brand) 32%, transparent); }
+:root[data-vidro] #soundboard-popover .soundboard-add { border-radius: 18px; padding: 12px; background: var(--vidro-peca); box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+:root[data-vidro] #soundboard-popover .soundboard-add .form-input { border-radius: 12px; }
+:root[data-vidro] #soundboard-popover .soundboard-add .btn-primary { border-radius: 999px; }
+:root[data-vidro] #soundboard-popover .soundboard-grid { gap: 14px; margin-inline: -4px; padding-inline: 4px; }
+:root[data-vidro] #soundboard-popover .soundboard-section-title { margin: 0 0 8px 4px; font-size: 12px; font-weight: 600; letter-spacing: .05em; }
+:root[data-vidro] #soundboard-popover .soundboard-tiles { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; }
+/* Cada som é um botão quadrado: emoji grande em cima, nome embaixo. */
+:root[data-vidro] #soundboard-popover .soundboard-tile {
+  flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 8px;
+  min-height: 82px; padding: 12px; border-radius: 20px;
+  background: var(--vidro-peca); color: var(--text-header); box-shadow: inset 0 1px 0 var(--vidro-brilho);
+  transition: scale 260ms var(--vidro-curva), background-color 200ms var(--vidro-curva);
+}
+:root[data-vidro][data-theme="claro"] #soundboard-popover .soundboard-tile { background: rgb(255 255 255 / .7); box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
+:root[data-vidro] #soundboard-popover .soundboard-tile:hover { background: var(--vidro-peca-hover); }
+:root[data-vidro] #soundboard-popover .soundboard-tile:active { transform: none; scale: .94; transition-duration: 90ms; }
+:root[data-vidro] #soundboard-popover .soundboard-emoji { font-size: 26px; line-height: 1; }
+:root[data-vidro] #soundboard-popover .soundboard-name { max-width: 100%; font-size: 12px; font-weight: 600; }
+:root[data-vidro] #soundboard-popover .soundboard-delete {
+  top: -6px; right: -6px; width: 22px; height: 22px; font-size: 10px; border: 2px solid rgb(var(--vidro-base));
+  background: #ff453a; box-shadow: 0 2px 6px rgb(0 0 0 / .3);
+}
+:root[data-vidro] #soundboard-popover .soundboard-hint { margin: 0 4px; }
+
 /* Barras de rolagem finas e arredondadas. */
 :root[data-vidro] ::-webkit-scrollbar-thumb { background: rgb(128 128 140 / .35); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
 :root[data-vidro] ::-webkit-scrollbar-track { background: transparent; }
@@ -673,15 +712,15 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   }
 
   /* Menus e painéis flutuantes: crescem saindo do botão que os abriu (transform-origin de cada um). */
-  :root[data-vidro] :is(#profile-quick-menu, #ranking-21, #stage-options, #user-popover) {
+  :root[data-vidro] :is(#profile-quick-menu, #ranking-21, #stage-options, #user-popover, #soundboard-popover) {
     transition: opacity 220ms var(--vidro-curva), scale var(--vidro-entra) var(--vidro-curva),
       display var(--vidro-entra) allow-discrete, overlay var(--vidro-entra) allow-discrete;
   }
-  :root[data-vidro] :is(#profile-quick-menu:not(:popover-open), #ranking-21[hidden], #user-popover.hidden) {
+  :root[data-vidro] :is(#profile-quick-menu:not(:popover-open), #ranking-21[hidden], #user-popover.hidden, #soundboard-popover.hidden) {
     opacity: 0; scale: .92; transition-duration: var(--vidro-sai);
   }
   @starting-style {
-    :root[data-vidro] :is(#profile-quick-menu:popover-open, #ranking-21:not([hidden]), #stage-more[open] #stage-options, #user-popover:not(.hidden)) { opacity: 0; scale: .88; }
+    :root[data-vidro] :is(#profile-quick-menu:popover-open, #ranking-21:not([hidden]), #stage-more[open] #stage-options, #user-popover:not(.hidden), #soundboard-popover:not(.hidden)) { opacity: 0; scale: .88; }
   }
   @supports (appearance: base-select) {
     :root[data-vidro] select::picker(select) {
@@ -724,12 +763,12 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 }
 /* Menos movimento: sem escala nem deslize; fica só o fade curto, que ainda mostra o que mudou. */
 @media (prefers-reduced-motion: reduce) {
-  :root[data-vidro] :is(.modal-backdrop, #profile-quick-menu, #ranking-21, #stage-options, #user-popover) {
+  :root[data-vidro] :is(.modal-backdrop, #profile-quick-menu, #ranking-21, #stage-options, #user-popover, #soundboard-popover) {
     transition: opacity 150ms ease, display 150ms allow-discrete, overlay 150ms allow-discrete;
   }
-  :root[data-vidro] :is(.modal-backdrop.hidden, #profile-quick-menu:not(:popover-open), #ranking-21[hidden], #user-popover.hidden) { opacity: 0; }
+  :root[data-vidro] :is(.modal-backdrop.hidden, #profile-quick-menu:not(:popover-open), #ranking-21[hidden], #user-popover.hidden, #soundboard-popover.hidden) { opacity: 0; }
   @starting-style {
-    :root[data-vidro] :is(.modal-backdrop:not(.hidden), #profile-quick-menu:popover-open, #ranking-21:not([hidden]), #stage-more[open] #stage-options, #user-popover:not(.hidden)) { opacity: 0; }
+    :root[data-vidro] :is(.modal-backdrop:not(.hidden), #profile-quick-menu:popover-open, #ranking-21:not([hidden]), #stage-more[open] #stage-options, #user-popover:not(.hidden), #soundboard-popover:not(.hidden)) { opacity: 0; }
   }
   :root[data-vidro] :is(.btn-primary, .btn-secondary, .salao-cartao):not(:disabled):active { filter: brightness(.88); }
 }
