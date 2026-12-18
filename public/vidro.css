@@ -504,6 +504,115 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 :root[data-vidro] #ranking-21 > p { margin: 12px 4px 0; font-size: 12px; }
 :root[data-vidro] #ranking-21 .creditos-21 { border-top: 0; padding-top: 0; font-size: 11px; opacity: .8; }
 
+/* ---------- K7 (conversa como o iMessage, fila como o Apple Music) ---------- */
+/* Painel grande: vidro sem desfoque, igual ao chat. */
+:root[data-vidro] #modal-music {
+  --k7-tinta: color-mix(in srgb, var(--accent-brand) 22%, transparent);
+  background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta), var(--vidro-tinta));
+  border: 1px solid var(--vidro-borda); border-radius: var(--panel-radius);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), var(--vidro-sombra);
+}
+:root[data-vidro] #modal-music .k7-header { background: transparent; border: 0; padding: 18px 18px 10px; }
+:root[data-vidro] #modal-music .k7-header h2 { font: 700 26px/1 Figtree, inherit; letter-spacing: -.03em; }
+:root[data-vidro] #modal-music #k7-close { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--vidro-peca); color: var(--text-muted); font-size: 12px; }
+:root[data-vidro][data-theme="claro"] #modal-music #k7-close { background: rgb(118 118 128 / .12); }
+:root[data-vidro] #modal-music #k7-close:hover { background: var(--vidro-peca-hover); color: var(--text-header); }
+/* Abas e "Repetir": controle segmentado com a pílula deslizando. */
+:root[data-vidro] #modal-music :is(.k7-navigation, .music-repeat-options) {
+  position: relative; isolation: isolate; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0;
+  padding: 2px; border: 0; border-radius: 10px; background: var(--vidro-trilho); --aba: 0;
+}
+:root[data-vidro] #modal-music .k7-navigation { margin: 4px 16px 6px; --abas: 2; }
+:root[data-vidro] #modal-music .music-repeat-options { --abas: 3; }
+:root[data-vidro] #modal-music :is(.k7-navigation, .music-repeat-options):has(> :nth-child(2)[aria-pressed="true"]) { --aba: 1; }
+:root[data-vidro] #modal-music .music-repeat-options:has(> :nth-child(3)[aria-pressed="true"]) { --aba: 2; }
+:root[data-vidro] #modal-music :is(.k7-navigation, .music-repeat-options)::before {
+  content: ''; position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--abas));
+  border-radius: 8px; background: var(--vidro-peca-hover); translate: calc(var(--aba) * 100%) 0;
+  box-shadow: 0 3px 8px rgb(0 0 0 / .2), inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro][data-theme="claro"] #modal-music :is(.k7-navigation, .music-repeat-options)::before { background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / .12), 0 0 0 .5px rgb(0 0 0 / .04); }
+:root[data-vidro] #modal-music :is(.k7-navigation, .music-repeat-options) button {
+  min-height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; box-shadow: none;
+  color: var(--text-normal); font-size: 13px; font-weight: 600;
+}
+:root[data-vidro] #modal-music :is(.k7-navigation, .music-repeat-options) button[aria-pressed="true"] { background: transparent; box-shadow: none; color: var(--text-header); }
+/* Balões: o K7 em cinza à esquerda, você na cor do tema à direita. */
+:root[data-vidro] #modal-music :is(.k7-message, .k7-welcome) p {
+  padding: 8px 13px; border: 0; border-radius: 18px 18px 18px 6px; background: var(--vidro-bolha); color: var(--text-header); line-height: 1.45;
+}
+:root[data-vidro] #modal-music .k7-own p {
+  border-radius: 18px 18px 6px 18px; color: #fff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-brand) 85%, #fff), var(--accent-brand));
+}
+:root[data-vidro] #modal-music .k7-own strong { display: none; }
+:root[data-vidro] #modal-music :is(.k7-message, .k7-welcome) > strong { margin-left: 12px; }
+:root[data-vidro] #modal-music #k7-log { gap: 8px; }
+:root[data-vidro] #modal-music .k7-suggestions button {
+  padding: 7px 13px; border: 0; border-radius: 999px; font-weight: 600;
+  background: color-mix(in srgb, var(--accent-brand) 16%, transparent); color: var(--accent-brand);
+}
+:root[data-vidro] #modal-music .k7-suggestions button:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--accent-brand) 28%, transparent); }
+:root[data-vidro] #modal-music #k7-thread {
+  -webkit-mask-image: linear-gradient(transparent, #000 14px); mask-image: linear-gradient(transparent, #000 14px);
+}
+/* Rodapé solto no vidro: volume fininho e caixa de pedido em cápsula. */
+:root[data-vidro] #modal-music .music-form { background: transparent; border-top: 0; padding: 8px 14px 14px; }
+:root[data-vidro] #modal-music .k7-composer { padding: 4px 4px 4px 10px; border: 1px solid var(--vidro-borda); border-radius: 999px; background: var(--vidro-peca); }
+:root[data-vidro] #modal-music .k7-composer:focus-within { outline: 0; border-color: color-mix(in srgb, var(--accent-brand) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-brand) 22%, transparent); }
+:root[data-vidro] #modal-music .k7-composer button { width: 32px; height: 32px; border-radius: 50%; }
+:root[data-vidro] #modal-music .k7-volume .icon-svg { color: var(--text-muted); }
+:root[data-vidro] #music-volume { height: 4px; background: linear-gradient(to right, var(--text-header) var(--music-volume-fill, 25%), var(--vidro-trilho) var(--music-volume-fill, 25%)); }
+:root[data-vidro] #music-volume::-webkit-slider-thumb { width: 20px; height: 20px; border: 0; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .35), 0 0 0 .5px rgb(0 0 0 / .08); }
+:root[data-vidro][data-theme="claro"] #music-volume { background: linear-gradient(to right, var(--accent-brand) var(--music-volume-fill, 25%), rgb(120 120 128 / .2) var(--music-volume-fill, 25%)); }
+/* "Tocando agora": capa grande com a fita, barra fininha e botões em cápsula. */
+:root[data-vidro] #modal-music .k7-player {
+  border: 0; border-radius: 22px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--vidro-c1) 30%, transparent), color-mix(in srgb, var(--vidro-c2) 14%, transparent) 70%), var(--vidro-peca);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro] #modal-music .k7-tape-label { background: none; padding: 18px 16px 6px; gap: 14px; }
+:root[data-vidro] #modal-music .k7-tape-label img {
+  width: 76px; padding: 8px; box-sizing: content-box; border-radius: 16px;
+  background: rgb(255 255 255 / .1); box-shadow: 0 8px 20px rgb(0 0 0 / .25); transform: none;
+}
+:root[data-vidro] #modal-music #music-now { font: 700 18px/1.25 Figtree, inherit; letter-spacing: -.015em; }
+:root[data-vidro] #modal-music .k7-tempo:not([hidden]) { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 10px 16px 0; }
+:root[data-vidro] #k7-progresso { width: 100%; height: 5px; }
+:root[data-vidro] #k7-progresso::-webkit-progress-bar { background: var(--vidro-trilho); border-radius: 999px; }
+:root[data-vidro] #k7-progresso::-webkit-progress-value { background: var(--text-header); border-radius: 999px; }
+:root[data-vidro] #modal-music #k7-tempo { justify-self: end; font-size: 11px; color: var(--text-muted); }
+:root[data-vidro] #modal-music .music-playback-actions { padding: 12px 16px; gap: 8px; }
+:root[data-vidro] #modal-music .btn-secondary { border: 0; border-radius: 999px; background: var(--vidro-peca); }
+:root[data-vidro] #modal-music .btn-secondary:hover:not(:disabled) { background: var(--vidro-peca-hover); }
+:root[data-vidro] #modal-music #music-pause { background: var(--accent-brand); color: #fff; }
+:root[data-vidro] #modal-music .k7-deck-options { border-top: 1px solid var(--vidro-borda); padding-inline: 16px; }
+:root[data-vidro] #modal-music .k7-deck-options summary { padding-block: 12px; font-weight: 600; }
+:root[data-vidro] #modal-music #music-stop { width: 100%; margin-top: 8px; background: transparent; color: #ff453a; font-weight: 600; }
+:root[data-vidro][data-theme="claro"] #modal-music #music-stop { color: #ff3b30; }
+:root[data-vidro] #modal-music #music-stop:hover:not(:disabled) { background: rgb(255 69 58 / .12); }
+/* Fila: lista agrupada com separador recuado, remover em vermelho. */
+:root[data-vidro] #k7-deck .music-queue-heading { display: flex; align-items: center; justify-content: space-between; margin: 22px 4px 8px; }
+:root[data-vidro] #modal-music .music-queue-title { color: var(--text-muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+:root[data-vidro] #music-queue-count { font: inherit; letter-spacing: 0; }
+:root[data-vidro] #modal-music #music-shuffle { min-height: 30px; padding: 4px 12px; background: transparent; color: var(--accent-brand); font-weight: 600; }
+:root[data-vidro] #modal-music #music-shuffle:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-brand) 14%, transparent); }
+:root[data-vidro] #modal-music .music-queue { border-radius: 18px; overflow: hidden; background: var(--vidro-peca); box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+:root[data-vidro] #modal-music .music-queue li { padding: 10px 12px 10px 8px; border: 0; border-radius: 0; font-size: 13px; }
+:root[data-vidro] #modal-music .music-queue li + li { background: linear-gradient(var(--vidro-borda), var(--vidro-borda)) 38px 0 / calc(100% - 38px) 1px no-repeat; }
+:root[data-vidro][data-theme="claro"] #modal-music .music-queue li + li { background-image: linear-gradient(rgb(60 60 67 / .14), rgb(60 60 67 / .14)); }
+:root[data-vidro] #modal-music .music-queue li.is-drop-target { background: color-mix(in srgb, var(--accent-brand) 18%, transparent); outline: 0; }
+:root[data-vidro] #modal-music .k7-track strong { font-weight: 600; }
+:root[data-vidro] #modal-music .music-queue-move { width: 30px; min-width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: 50%; }
+:root[data-vidro] #modal-music .music-queue-remove { min-height: 30px; padding: 4px 10px; background: transparent; color: #ff453a; font-weight: 600; }
+:root[data-vidro][data-theme="claro"] #modal-music .music-queue-remove { color: #ff3b30; }
+:root[data-vidro] #modal-music .music-queue-remove:hover:not(:disabled) { background: rgb(255 69 58 / .12); }
+:root[data-vidro] #modal-music .k7-empty { border: 0; border-radius: 18px; padding: 16px; text-align: center; background: var(--vidro-peca); }
+:root[data-vidro] #k7-request-track { color: var(--accent-brand); text-decoration: none; }
+:root[data-vidro] #modal-music .music-result { border: 0; border-radius: 16px; background: var(--vidro-peca); }
+:root[data-vidro] #modal-music .music-result .btn-primary { border-radius: 999px; }
+:root[data-vidro] #modal-music .music-playlist-tools { border: 0; border-radius: 18px; background: var(--vidro-peca); }
+
 /* Barras de rolagem finas e arredondadas. */
 :root[data-vidro] ::-webkit-scrollbar-thumb { background: rgb(128 128 140 / .35); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
 :root[data-vidro] ::-webkit-scrollbar-track { background: transparent; }
@@ -519,6 +628,7 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   :root[data-vidro] #stage-more[open] #stage-options { animation: vidro-menu 260ms var(--vidro-curva); }
   :root[data-vidro] #ranking-21:not([hidden]) { animation: vidro-menu 300ms var(--vidro-curva); }
   :root[data-vidro] #ranking-21 .abas-ranking-21::before { transition: translate 320ms var(--vidro-curva); }
+  :root[data-vidro] #modal-music :is(.k7-navigation, .music-repeat-options)::before { transition: translate 320ms var(--vidro-curva); }
 }
 
 /* ---------- Estilo do vidro (Personalização) ---------- */
