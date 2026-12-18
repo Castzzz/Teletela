@@ -4657,6 +4657,9 @@ select option, select optgroup { color: var(--text-normal); background-color: va
 .perfil-amizade[data-estado="amigos"] { color: var(--accent-green); }
 .perfil-amizade[data-estado="pendente"] { color: var(--text-muted); }
 .perfil-amizade[hidden] { display: none; }
+/* O banner (que pode ser GIF) cobre o topo do cabeçalho: o botão desce pra fora dele e fica
+   por cima. Ele está na coluna da direita, então não esbarra no nome. */
+#user-popover .perfil-amizade { position: relative; z-index: 1; top: 20px; }
 #user-popover .user-popover-names { grid-column: 1 / -1; gap: 2px; overflow-wrap: anywhere; }
 #user-popover-name { font-size: 19px; line-height: 1.25; }
 #user-popover .user-popover-names > :empty { display: none; }
