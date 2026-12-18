@@ -346,6 +346,45 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 :root[data-vidro] .aposta-form-botoes button { border-radius: 999px; padding: 10px 20px; }
 :root[data-vidro] .aposta-form-botoes .btn-secondary { background: var(--vidro-peca-hover); border-color: transparent; }
 
+/* Seu perfil rápido (clicar no seu nome): cartão de vidro com as escolhas em células
+   agrupadas, títulos de seção pequenos e "Limpar atividade" como ação vermelha do iOS. */
+:root[data-vidro] #profile-quick-menu {
+  padding: 20px; border-radius: 26px;
+  background: var(--vidro-reflexo), var(--vidro-tinta-forte);
+  -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+  border: 1px solid var(--vidro-borda);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 20px 50px rgb(0 0 0 / .35);
+}
+:root[data-vidro] #profile-quick-menu .profile-quick-heading { border-bottom: 0; padding-bottom: 4px; }
+:root[data-vidro] #profile-quick-menu .profile-quick-heading .user-avatar { width: 48px; height: 48px; box-shadow: 0 0 0 2px var(--vidro-borda); }
+:root[data-vidro] #profile-quick-menu .profile-quick-heading strong { font-family: "Figtree", system-ui, sans-serif; font-size: 1.1rem; font-weight: 800; letter-spacing: -.02em; }
+:root[data-vidro] #profile-quick-menu :is(.form-group label, .profile-quick-presence label) {
+  color: var(--text-muted); font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-left: .85rem;
+}
+:root[data-vidro] #profile-quick-menu :is(.form-select, .form-input) {
+  border-radius: 14px; border: 1px solid transparent; background-color: var(--vidro-peca); padding: 12px 14px;
+  box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro][data-theme="claro"] #profile-quick-menu :is(.form-select, .form-input) { background-color: rgb(118 118 128 / .1); box-shadow: none; }
+:root[data-vidro] #profile-quick-menu :is(.form-select, .form-input):focus { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-brand) 45%, transparent); }
+:root[data-vidro] #profile-quick-menu .profile-quick-presence { border-top: 0; margin-top: 10px; padding-top: 0; }
+:root[data-vidro] #profile-quick-menu .form-help { margin-left: .85rem; }
+:root[data-vidro] #profile-quick-menu [data-activity-clear] {
+  background: transparent; border: 0; box-shadow: none; color: #ff453a; font-weight: 600; padding: 4px .85rem;
+}
+:root[data-vidro][data-theme="claro"] #profile-quick-menu [data-activity-clear] { color: #ff3b30; }
+:root[data-vidro] #profile-quick-menu [data-activity-clear]:hover { background: transparent; filter: brightness(1.15); }
+:root[data-vidro] #profile-quick-menu > #btn-quick-edit-profile {
+  margin-top: 14px; padding: 11px; border-radius: 999px; border: 0; font-weight: 700;
+  background: color-mix(in srgb, var(--accent-brand) 22%, transparent); color: var(--text-header);
+}
+:root[data-vidro] #profile-quick-menu > #btn-quick-edit-profile:hover { background: color-mix(in srgb, var(--accent-brand) 32%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-vidro] #profile-quick-menu:popover-open { animation: vidro-menu 260ms var(--vidro-curva); transform-origin: bottom left; }
+}
+/* Botão de amizade no perfil dos outros: bolinha de vidro. */
+:root[data-vidro] .perfil-amizade { background: var(--vidro-tinta-forte); border-color: var(--vidro-borda); box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+
 /* Barras de rolagem finas e arredondadas. */
 :root[data-vidro] ::-webkit-scrollbar-thumb { background: rgb(128 128 140 / .35); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
 :root[data-vidro] ::-webkit-scrollbar-track { background: transparent; }
