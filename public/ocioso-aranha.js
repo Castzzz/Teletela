@@ -1,5 +1,5 @@
 // A aranha da tela parada: desce num canto, estica os raios, faz a moldura e depois a espiral
-// em zigue-zague (teia de canto), fio por fio. Quando termina, descansa no centro e de vez em
+// em zigue-zague (teia de canto), fio por fio. Quando termina, descansa perto do canto e de vez em
 // quando dá uma volta pelos raios. A aranha é uma folha vista de cima (gira pra qualquer
 // direção); sem a folha (pasta local ausente), cai no desenho feito por código.
 
@@ -29,7 +29,8 @@ export function carregarFolha() {
 export function criarAranha({ aoSumir }) {
   const canto = ['tl', 'tr', 'bl', 'br'][Math.floor(Math.random() * 4)];
   const R = Math.max(140, Math.min(230, Math.min(innerWidth, innerHeight) * 0.22));
-  const hub = { x: R * sorte(0.12, 0.15), y: R * sorte(0.12, 0.15) };
+  // Centro colado no canto da janela: os raios saem do canto, como teia de canto de verdade.
+  const hub = { x: sorte(3, 6), y: sorte(3, 6) };
   const RAIOS = 9;
   const raios = Array.from({ length: RAIOS }, (_, i) => {
     const ang = ((4 + (i * 82) / (RAIOS - 1) + sorte(-2, 2)) * Math.PI) / 180;
@@ -67,6 +68,8 @@ export function criarAranha({ aoSumir }) {
   const noRaio = (i, r) => P(hub.x + raios[i].dx * r, hub.y + raios[i].dy * r);
   const ponta = (i) => noRaio(i, raios[i].len);
   const centro = P(hub.x, hub.y);
+  // Com o centro no canto, ela descansa um pouco pra fora, inteira na tela.
+  const repouso = () => noRaio(Math.floor(RAIOS / 2), TAM * 0.75);
 
   const passos = [];
   const tece = (de, para, fino = false) => passos.push({ de, para, tece: true, fino, vel: VEL_TECENDO });
@@ -103,7 +106,7 @@ export function criarAranha({ aoSumir }) {
     for (let k = 0; k < RAIOS - 1; k++) tece(noRaio(ordem[k], r), noRaio(ordem[k + 1], r), true);
     const fim = ordem[RAIOS - 1];
     if (r + passo <= rMax) anda(noRaio(fim, r), noRaio(fim, r + passo));
-    else anda(noRaio(fim, r), centro);
+    else { anda(noRaio(fim, r), centro); anda(centro, repouso()); }
     r += passo;
     ida = !ida;
   }
@@ -300,8 +303,10 @@ export function criarAranha({ aoSumir }) {
     agendar(sorte(20_000, 50_000), () => {
       const i = Math.floor(Math.random() * RAIOS);
       const ate = noRaio(i, raios[i].len * sorte(0.5, 0.95));
+      anda(repouso(), centro);
       anda(centro, ate);
       anda(ate, centro);
+      anda(centro, repouso());
       estado = 'tecendo';
       rodar();
     });
