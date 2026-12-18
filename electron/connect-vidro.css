@@ -1,0 +1,81 @@
+/* Tela de entrada no visual Vidro (teste). As cores e o fundo vêm do public/vidro.css;
+   aqui só o desenho desta tela. Sem backdrop-filter: atrás dos cartões só tem o degradê
+   parado, e desfocar ele não muda nada na tela. */
+
+:root[data-vidro] .launcher-header { margin-bottom: 40px; }
+:root[data-vidro] .brand-identity { letter-spacing: -.03em; }
+:root[data-vidro] .brand-identity img { border-radius: 10px; box-shadow: 0 6px 18px rgb(0 0 0 / .25); }
+
+/* Título grande do iPhone: pesado, apertado e com a linha justa. */
+:root[data-vidro] h1 { font-size: clamp(36px, 5.2vw, 56px); line-height: 1.02; letter-spacing: -.05em; }
+:root[data-vidro] .eyebrow { color: var(--text-normal); opacity: .7; }
+:root[data-vidro] .hero-copy { color: var(--text-normal); opacity: .72; }
+
+/* Botões pequenos viram cápsulas de vidro. */
+:root[data-vidro] .theme-btn {
+  background: var(--vidro-reflexo), var(--vidro-tinta); border-color: var(--vidro-borda);
+  color: var(--text-normal); box-shadow: inset 0 1px 0 var(--vidro-brilho); padding: 8px 14px;
+}
+:root[data-vidro] .theme-btn:hover { background: var(--vidro-reflexo), var(--vidro-tinta-forte); }
+
+/* Os dois cartões: vidro com reflexo em cima, borda clara e sombra larga. */
+:root[data-vidro] :is(.server-card, .friends-panel) {
+  background: var(--vidro-reflexo), var(--vidro-tinta);
+  border: 1px solid var(--vidro-borda); border-radius: 26px;
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), var(--vidro-sombra);
+}
+:root[data-vidro] .server-card { padding: 22px; }
+:root[data-vidro] .server-card-head .room-icon { border-radius: 14px; }
+
+/* Ícone do cartão de amigos como ícone de app: degradê da cor do tema e desenho branco. */
+:root[data-vidro] .friends-heading .room-icon {
+  color: #fff; background: linear-gradient(180deg, color-mix(in srgb, var(--accent-brand) 80%, #fff), var(--accent-brand));
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent-brand) 40%, transparent);
+}
+:root[data-vidro] .online-count {
+  background: var(--vidro-peca); border-radius: 999px; padding: 3px 9px; font-weight: 600; color: var(--text-normal);
+}
+:root[data-vidro] .icon-button { border-radius: 999px; }
+:root[data-vidro] .icon-button:hover { background: var(--vidro-peca-hover); }
+
+/* Amigos: cada um num cartãozinho de vidro mais claro, foto redonda como no iPhone. */
+:root[data-vidro] .friend-button {
+  background: var(--vidro-peca); border: 1px solid var(--vidro-borda); border-radius: 18px;
+  box-shadow: inset 0 1px 0 var(--vidro-brilho);
+  transition: background-color .2s var(--vidro-curva), transform .2s var(--vidro-curva), border-color .2s;
+}
+:root[data-vidro] .friend-button:hover { background: var(--vidro-peca-hover); border-color: color-mix(in srgb, var(--accent-brand) 60%, transparent); }
+:root[data-vidro] .friend-button:active { transform: scale(.97); transition-duration: .1s; }
+:root[data-vidro][data-theme="claro"] .friend-button { background: rgb(255 255 255 / .7); border-color: rgb(30 30 60 / .07); box-shadow: 0 1px 3px rgb(30 30 60 / .08), inset 0 1px 0 #fff; }
+:root[data-vidro][data-theme="claro"] .friend-button:hover { background: #fff; }
+:root[data-vidro] .friend-avatar { border-radius: 50%; }
+/* O anel da bolinha de presença acompanha o vidro em vez da cor sólida antiga. */
+:root[data-vidro] .friend-avatar::after { border-color: rgb(30 30 40); }
+:root[data-vidro][data-theme="preto"] .friend-avatar::after { border-color: #0a0a0e; }
+:root[data-vidro][data-theme="claro"] .friend-avatar::after { border-color: #f4f4f8; }
+:root[data-vidro] .friend-name { font-weight: 600; }
+
+/* Botão principal: cápsula com degradê e brilho, afunda um pouco ao apertar. */
+:root[data-vidro] .primary-button {
+  border-radius: 999px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-brand) 85%, #fff), var(--accent-brand));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 8px 22px color-mix(in srgb, var(--accent-brand) 38%, transparent);
+  transition: transform .1s ease-out, filter .2s;
+}
+:root[data-vidro] .primary-button:hover:not(:disabled) { background: linear-gradient(180deg, color-mix(in srgb, var(--accent-brand) 85%, #fff), var(--accent-brand)); filter: brightness(1.08); }
+:root[data-vidro] .primary-button:active:not(:disabled) { transform: scale(.98); }
+
+/* Rodapé sem a linha dura: o vidro já separa. */
+:root[data-vidro] .launcher-footer { border-top-color: var(--vidro-borda); color: var(--text-normal); }
+:root[data-vidro] .launcher-footer > span { opacity: .65; }
+:root[data-vidro] .other-room summary { color: var(--text-normal); opacity: .75; }
+:root[data-vidro] .other-room input {
+  border-radius: 999px; padding: 10px 16px; background: var(--vidro-peca); border-color: var(--vidro-borda); color: var(--text-normal);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-vidro] :is(.server-card, .friends-panel, .theme-btn) { background: var(--vidro-tinta-forte); }
+}
+@media (prefers-contrast: more) {
+  :root[data-vidro] :is(.server-card, .friends-panel, .friend-button, .theme-btn) { border-color: var(--text-muted); }
+}
