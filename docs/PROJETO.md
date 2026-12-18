@@ -382,10 +382,9 @@ tests/
   helpers/, e2e/           Utilitários e cenários do runner
 
 README.md                  Curto: o que é, download, instalar, problemas comuns e anotações de dev
-LEIA-ME-AMIGOS.txt         Guia curtinho pros amigos
 docs/PROJETO.md            Este arquivo
 docs/RECUPERAR-SERVIDOR.md Passo a passo pra recriar a sala se a VM sumir
-AGENTS.md / CLAUDE.md      Guia rápido pra agentes de IA
+AGENTS.md / CLAUDE.md      Links pro guia dos agentes de IA, que fica em notas/ (fora do git)
 ```
 
 ## 4. Rodar no seu PC

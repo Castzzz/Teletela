@@ -99,8 +99,8 @@ de IvoryRed (CC BY 4.0). Os sons da mesa são do Casino Audio da [Kenney](https:
 <summary>👨‍💻 Anotações de desenvolvimento</summary>
 
 A documentação de verdade fica em [docs/PROJETO.md](docs/PROJETO.md) (arquitetura, deploy,
-dados, armadilhas). As anotações pessoais (pendências, diagnósticos) ficam em `notas/`, fora do git.
-Pra agentes de IA: [AGENTS.md](AGENTS.md).
+dados, armadilhas). As anotações pessoais (pendências, diagnósticos) e as instruções dos agentes
+de IA ficam em `notas/`, fora do git.
 
 ```bash
 npm install
