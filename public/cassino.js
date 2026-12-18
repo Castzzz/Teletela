@@ -3,6 +3,7 @@
 // pra mostrar o cofre enchendo e as plantas crescendo entre uma resposta e outra.
 import * as R from './cassino-regras.js';
 import { criarSons, somDeFicha } from './sons-mesa.js';
+import { confirmar } from './confirmar.js';
 
 const { HORA, DIA } = R;
 const fmt = n => Math.floor(n).toLocaleString('pt-BR');
@@ -2259,7 +2260,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
     if (d.pular) { await acao('pular', { ms: Number(d.pular) }); return showToast(`O tempo andou ${fmtTempo(Number(d.pular))}.`); }
     if (b.classList.contains('cassino-encerrar')) {
-      if (!confirm('Encerrar a temporada agora? O cassino e a fazenda voltam do zero (fica só o que você comprou na lojinha das estrelas), a carteira volta pra 5.000 e você ganha as estrelas.')) return;
+      if (!(await confirmar('Encerrar a temporada agora? O cassino e a fazenda voltam do zero (fica só o que você comprou na lojinha das estrelas), a carteira volta pra 5.000 e você ganha as estrelas.', { confirmar: 'Encerrar temporada', perigo: true }))) return;
       const r = await acao('encerrarTemporada');
       if (r) { sairDaVisita(); showToast(`Temporada encerrada: ${fmt(r.ganho)} coins ganhos, ${r.novas} estrela(s) nova(s).`, 'success', 6000); }
     }

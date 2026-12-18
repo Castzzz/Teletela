@@ -431,6 +431,29 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 :root[data-vidro] .aposta-form-botoes button { border-radius: 999px; padding: 10px 20px; }
 :root[data-vidro] .aposta-form-botoes .btn-secondary { background: var(--vidro-peca-hover); border-color: transparent; }
 
+/* Confirmações (apagar canal, mensagem, som…): o alerta do iPhone. Estreito, texto
+   centralizado, e os botões ocupando a largura toda, separados por linhas finas. */
+:root[data-vidro] .aposta-dialogo.confirmar-dialogo { width: min(300px, calc(100vw - 2rem)); padding: 0; border-radius: 22px; overflow: hidden; }
+:root[data-vidro] .confirmar-dialogo form { gap: 0; }
+:root[data-vidro] .confirmar-dialogo .confirmar-texto { margin: 0; padding: 20px 18px 0; text-align: center; font-size: 16px; font-weight: 650; line-height: 1.3; letter-spacing: -.01em; }
+:root[data-vidro] .confirmar-dialogo .confirmar-detalhe { margin: 0; padding: 6px 18px 0; text-align: center; font-size: 13px; line-height: 1.4; }
+:root[data-vidro] .confirmar-dialogo .aposta-form-botoes {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: 20px 0 0;
+  box-shadow: inset 0 1px 0 var(--vidro-borda);
+}
+:root[data-vidro][data-theme="claro"] .confirmar-dialogo .aposta-form-botoes { box-shadow: inset 0 1px 0 rgb(60 60 67 / .18); }
+:root[data-vidro] .confirmar-dialogo .aposta-form-botoes button {
+  min-height: 46px; padding: 10px 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  color: var(--accent-brand); font-size: 15.5px; font-weight: 500;
+}
+:root[data-vidro] .confirmar-dialogo .aposta-form-botoes button + button { box-shadow: inset 1px 0 0 var(--vidro-borda); font-weight: 650; }
+:root[data-vidro][data-theme="claro"] .confirmar-dialogo .aposta-form-botoes button + button { box-shadow: inset 1px 0 0 rgb(60 60 67 / .18); }
+:root[data-vidro] .confirmar-dialogo .aposta-form-botoes button.btn-danger { color: #ff453a; background: transparent; }
+:root[data-vidro][data-theme="claro"] .confirmar-dialogo .aposta-form-botoes button.btn-danger { color: #ff3b30; }
+:root[data-vidro] .confirmar-dialogo .aposta-form-botoes button:hover { background: var(--vidro-peca); filter: none; }
+:root[data-vidro] .confirmar-dialogo .aposta-form-botoes button:active { background: var(--vidro-peca-hover); scale: 1; }
+:root[data-vidro] .confirmar-dialogo .aposta-form-botoes button:focus-visible { outline: 2px solid var(--accent-brand); outline-offset: -4px; border-radius: 12px; }
+
 /* Seu perfil rápido (clicar no seu nome): cartão de vidro com as escolhas em células
    agrupadas, títulos de seção pequenos e "Limpar atividade" como ação vermelha do iOS. */
 :root[data-vidro] #profile-quick-menu {
@@ -905,6 +928,18 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
     }
     :root[data-vidro] select:not(:open)::picker(select) { opacity: 0; scale: .94; transition-duration: 140ms; }
     @starting-style { :root[data-vidro] select:open::picker(select) { opacity: 0; scale: .9; } }
+  }
+
+  /* Alerta de confirmação: chega um pouco maior e assenta, como o do iPhone; sai encolhendo. */
+  :root[data-vidro] .confirmar-dialogo {
+    animation: none;
+    transition: opacity 200ms var(--vidro-curva), scale 300ms var(--vidro-curva), display 300ms allow-discrete, overlay 300ms allow-discrete;
+  }
+  :root[data-vidro] .confirmar-dialogo:not([open]) { opacity: 0; scale: .96; transition-duration: 150ms; }
+  :root[data-vidro] .confirmar-dialogo::backdrop { transition: opacity 250ms ease, display 250ms allow-discrete, overlay 250ms allow-discrete; }
+  @starting-style {
+    :root[data-vidro] .confirmar-dialogo[open] { opacity: 0; scale: 1.08; }
+    :root[data-vidro] .confirmar-dialogo[open]::backdrop { opacity: 0; }
   }
 
   /* Mensagem nova sobe do campo de texto como um balão do iMessage. Só a última da lista:

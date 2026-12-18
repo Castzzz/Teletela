@@ -1,4 +1,5 @@
 import { attachmentDraft, attachmentPayload } from './chat-attachments.js';
+import { confirmar } from './confirmar.js';
 import { festaDoDia } from './decoracoes.js';
 import { setupStreamAccess } from './stream-access.js';
 import { setupScreenPreviews } from './screen-previews.js';
@@ -1489,12 +1490,12 @@ function canDeleteChannel(ch) {
   return hasPermission(appState, 'manageChannels') || Boolean(ch.createdBy && ch.createdBy === myProfile.id);
 }
 
-function deleteChannel(chId) {
+async function deleteChannel(chId) {
   const ch = appState.channels.get(chId);
   if (!ch) return;
   const inside = ch.users.size;
   const warn = inside > 0 ? `\n\n${inside === 1 ? '1 pessoa está' : `${inside} pessoas estão`} nele e vai sair da call.` : '';
-  if (!window.confirm(`Apagar o canal #${ch.name}? Não dá pra desfazer.${warn}`)) return;
+  if (!(await confirmar(`Apagar o canal #${ch.name}? Não dá pra desfazer.${warn}`, { confirmar: 'Apagar', perigo: true }))) return;
   socket.emit('delete-channel', { channelId: chId }, (res) => {
     if (res?.success) showToast(`🗑️ Canal #${ch.name} apagado.`, 'success');
     else showToast(`❌ ${res?.error || 'Não deu pra apagar o canal.'}`, 'error');
@@ -2337,8 +2338,8 @@ function startEditMessage(id) {
   });
 }
 
-function deleteChatMessage(id) {
-  if (!window.confirm('Apagar essa mensagem?')) return;
+async function deleteChatMessage(id) {
+  if (!(await confirmar('Apagar essa mensagem?', { confirmar: 'Apagar', perigo: true }))) return;
   socket.emit('message-delete', { ...chatScope(), messageId: id }, (res) => {
     if (!res?.success) showToast(`❌ ${res?.error || 'Não deu pra apagar.'}`, 'error');
   });
@@ -2679,11 +2680,11 @@ function setupSoundboard() {
     if (e.key === 'Escape') close();
   });
 
-  pop.addEventListener('click', (e) => {
+  pop.addEventListener('click', async (e) => {
     const del = e.target.closest('[data-delete-sound]');
     if (del) {
       const sound = appState.soundboard.find((x) => x.id === del.dataset.deleteSound);
-      if (!sound || !window.confirm(`Apagar o som "${sound.name}"?`)) return;
+      if (!sound || !(await confirmar(`Apagar o som "${sound.name}"?`, { confirmar: 'Apagar', perigo: true }))) return;
       socket.emit('soundboard-delete', { id: sound.id }, (res) => {
         if (!res?.success) showToast(`❌ ${res?.error || 'Não deu pra apagar.'}`, 'error');
       });
@@ -2956,7 +2957,7 @@ function setupProfileTransfer() {
       if (data?.app !== 'teletela' || !p || typeof p.id !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(p.id) || typeof p.name !== 'string') {
         throw new Error('Esse arquivo não é um perfil do Teletela.');
       }
-      if (!window.confirm(`Trocar o seu perfil pelo de "${p.name}"? O app vai recarregar.`)) return;
+      if (!(await confirmar(`Trocar o seu perfil pelo de "${p.name}"? O app vai recarregar.`, { confirmar: 'Trocar perfil' }))) return;
       const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
       const profile = {
         id: p.id,
@@ -3319,9 +3320,9 @@ function renderTextChannels() {
       }
     });
     li.querySelector('.channel-settings-btn')?.addEventListener('click', e => { e.stopPropagation(); permissionUI.openChannelSettings('text', ch.id); });
-    li.querySelector('.channel-delete-btn')?.addEventListener('click', (e) => {
+    li.querySelector('.channel-delete-btn')?.addEventListener('click', async (e) => {
       e.stopPropagation();
-      if (!window.confirm(`Apagar o canal de texto #${ch.name}? Todas as mensagens e imagens dele somem. Não dá pra desfazer.`)) return;
+      if (!(await confirmar(`Apagar o canal de texto #${ch.name}? Todas as mensagens e imagens dele somem. Não dá pra desfazer.`, { confirmar: 'Apagar', perigo: true }))) return;
       socket.emit('delete-text-channel', { channelId: ch.id }, (res) => {
         if (res?.success) showToast(`🗑️ Canal #${ch.name} apagado.`, 'success');
         else showToast(`❌ ${res?.error || 'Não deu pra apagar o canal.'}`, 'error');
@@ -4953,11 +4954,11 @@ function setupUserPopover() {
   $('#user-popover-server-deafen')?.addEventListener('click', () =>
     moderate('admin-deafen-user', 'serverDeafened', (name, on) => (on ? `🎧 ${name} está ensurdecido.` : `🎧 ${name} voltou a ouvir.`)));
 
-  $('#user-popover-kick')?.addEventListener('click', () => {
+  $('#user-popover-kick')?.addEventListener('click', async () => {
     const u = findUser(popoverUserId);
     if (!u) return;
     closeUserPopover();
-    if (!window.confirm(`Tirar ${u.name} da call?`)) return;
+    if (!(await confirmar(`Tirar ${u.name} da call?`, { confirmar: 'Tirar da call', perigo: true }))) return;
     socket.emit('kick-user', { userId: u.id }, (res) => {
       if (res?.success) showToast(`🚪 ${u.name} saiu da call.`, 'success');
       else showToast(`❌ ${res?.error || 'Não deu pra tirar da call.'}`, 'error');
@@ -5638,12 +5639,12 @@ function setupRoomPasswordAdmin() {
     if (!password) return showToast('Digite a senha nova.');
     socket.emit('admin-set-room-password', { password }, done('🔒 Senha da sala salva. Quem já usa o app continua entrando direto.'));
   });
-  $('#btn-room-password-remove')?.addEventListener('click', () => {
-    if (!window.confirm('Tirar a senha da sala? Qualquer um com o endereço vai poder entrar.')) return;
+  $('#btn-room-password-remove')?.addEventListener('click', async () => {
+    if (!(await confirmar('Tirar a senha da sala? Qualquer um com o endereço vai poder entrar.', { confirmar: 'Tirar senha', perigo: true }))) return;
     socket.emit('admin-set-room-password', { password: '' }, done('🔓 Senha da sala tirada.'));
   });
-  $('#btn-room-reset-members')?.addEventListener('click', () => {
-    if (!window.confirm('Quem não estiver online agora vai precisar digitar a senha da sala na próxima vez. Continuar?')) return;
+  $('#btn-room-reset-members')?.addEventListener('click', async () => {
+    if (!(await confirmar('Pedir a senha de novo pra quem está offline? Quem não estiver online agora vai precisar digitar a senha da sala na próxima vez.', { confirmar: 'Continuar' }))) return;
     socket.emit('admin-reset-members', {}, done('Pronto: quem não está online vai precisar da senha.'));
   });
 }
@@ -5675,9 +5676,9 @@ function setupAdminSettings() {
   };
   loginBtn?.addEventListener('click', login);
   input?.addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
-  $('#btn-owner-recover')?.addEventListener('click', () => {
+  $('#btn-owner-recover')?.addEventListener('click', async () => {
     const key = input?.value.trim();
-    if (!key || !window.confirm('Recuperar a propriedade para este perfil? O dono anterior perderá a propriedade.')) return;
+    if (!key || !(await confirmar('Recuperar a propriedade para este perfil? O dono anterior perderá a propriedade.', { confirmar: 'Recuperar', perigo: true }))) return;
     socket.emit('owner-recover', { key }, res => {
       if (res?.success) { input.value = ''; saveAdminKey(''); showToast('Propriedade recuperada para este perfil.', 'success'); }
       else showToast(res?.error || 'Não foi possível recuperar.', 'error');
