@@ -258,8 +258,7 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   transition: opacity 200ms var(--vidro-curva), scale 260ms var(--vidro-curva);
 }
 :root[data-vidro] .vv .vv-centro { display: grid; place-items: center; }
-/* O triângulo do play pesa à esquerda; 2px pra direita deixa ele no centro ótico. */
-:root[data-vidro] .vv-centro svg { width: 26px; height: 26px; translate: 2px 0; }
+:root[data-vidro] .vv-centro svg { width: 26px; height: 26px; }
 :root[data-vidro] .vv:not([data-parado]) .vv-centro { opacity: 0; scale: .8; pointer-events: none; }
 :root[data-vidro] .vv-barra {
   position: absolute; left: 8px; right: 8px; bottom: 8px; align-items: center; gap: 8px; padding: 6px 10px;
