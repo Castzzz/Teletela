@@ -1582,6 +1582,13 @@ Mudar qualquer um destes quebra a atualização automática ou faz a galera perd
 de uma linha que importa `./server/server.js`. Não tire esse arquivo enquanto a VM tiver um
 serviço instalado antes dessa mudança.
 
+- **Animação que pesa em todo quadro (18/12/2026):** a pausa em segundo plano (`pause-in-background`)
+  só pausa animações CSS. `<animate>` de SVG (SMIL) e laços em `requestAnimationFrame` seguem rodando:
+  um símbolo de avião sem uso refazia o layout na taxa do monitor com as Atividades abertas. Em keyframe,
+  anime só `transform`/`opacity` (um `filter` ou `background-position` recalcula estilo e repinta a cada
+  quadro). Laço em rAF: ligue só com a tela aberta e visível, limite a ~30–60 quadros/s (o dono usa 180 Hz)
+  e escreva no estilo só quando o valor mudar.
+
 ## 14. Checklist pra uma mudança
 
 1. Ler a seção certa do `app.js`/`server.js` (tabela da §11) e seguir o estilo do redor.
