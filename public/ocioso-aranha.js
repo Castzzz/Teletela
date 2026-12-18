@@ -1,7 +1,7 @@
 // A aranha da tela parada: desce num canto, estica os raios, faz a moldura e depois a espiral
 // em zigue-zague (teia de canto), fio por fio. Quando termina, descansa no centro e de vez em
-// quando dá uma volta pelos raios. Desenhada por código: as pernas seguem o passo de verdade,
-// em qualquer direção, sem depender de folha de sprites.
+// quando dá uma volta pelos raios. A aranha é uma folha vista de cima (gira pra qualquer
+// direção); sem a folha (pasta local ausente), cai no desenho feito por código.
 
 const QUADRO_MS = 33; // ~30 quadros/s bastam pra um bicho lento e custam bem menos que 180 Hz
 const VEL_TECENDO = 38; // px/s
@@ -13,10 +13,31 @@ const ritmo = () => window.__ociosoRitmo || 1;
 const sorte = (min, max) => min + Math.random() * (max - min);
 const dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
 
+// Folha gerada por scripts/aranha-sprite.py: 10 colunas de 112 px, Walk (0–19) e Idle (20–39).
+const FOLHA = { celula: 112, colunas: 10, andar: 20, parada: 20 };
+const TAM = 50; // px na tela
+const CICLO_PX = 34; // quanto ela anda num ciclo de passos (pés sem escorregar)
+const MARGEM = 34; // meia aranha + folga: nada sai cortado da área de desenho
+let folha = null;
+export function carregarFolha() {
+  if (folha) return folha;
+  folha = new Image();
+  folha.src = 'cassino-local/ocioso/aranha.png';
+  return folha;
+}
+
 export function criarAranha({ aoSumir }) {
   const canto = ['tl', 'tr', 'bl', 'br'][Math.floor(Math.random() * 4)];
-  const R = Math.max(180, Math.min(340, Math.min(innerWidth, innerHeight) * 0.32));
-  const S = Math.ceil(R + 40);
+  const R = Math.max(140, Math.min(230, Math.min(innerWidth, innerHeight) * 0.22));
+  const hub = { x: R * sorte(0.12, 0.15), y: R * sorte(0.12, 0.15) };
+  const RAIOS = 9;
+  const raios = Array.from({ length: RAIOS }, (_, i) => {
+    const ang = ((4 + (i * 82) / (RAIOS - 1) + sorte(-2, 2)) * Math.PI) / 180;
+    return { dx: Math.cos(ang), dy: Math.sin(ang), len: R * sorte(0.8, 1) };
+  });
+  // A área cobre a ponta mais distante da teia mais meia aranha, senão ela some pela metade.
+  const S = Math.ceil(Math.max(...raios.map((r) => Math.max(hub.x + r.dx * r.len, hub.y + r.dy * r.len))) + MARGEM);
+  const sprite = carregarFolha();
   const dpr = Math.min(devicePixelRatio || 1, 2);
 
   const canvas = document.createElement('canvas');
@@ -33,19 +54,16 @@ export function criarAranha({ aoSumir }) {
   const fios = camada.getContext('2d');
   fios.scale(dpr, dpr);
   fios.lineCap = 'round';
-  const corFio = getComputedStyle(document.documentElement).getPropertyValue('--text-normal').trim() || '#dbdee1';
+  // Fio quase branco no escuro (o cinza do texto sumia) e grafite no claro.
+  const claro = document.documentElement.dataset.theme === 'claro';
+  const corFio = claro ? '#3b3e45' : '#f2f4f8';
+  const brilho = claro ? 'rgba(255, 255, 255, 0.6)' : 'rgba(255, 255, 255, 0.35)';
   document.body.append(canvas);
 
   // A teia é montada como se o canto fosse o de cima à esquerda; P() espelha pro canto sorteado.
   const fx = canto.includes('r');
   const fy = canto.includes('b');
   const P = (x, y) => ({ x: fx ? S - x : x, y: fy ? S - y : y });
-  const hub = { x: R * sorte(0.13, 0.16), y: R * sorte(0.13, 0.16) };
-  const RAIOS = 9;
-  const raios = Array.from({ length: RAIOS }, (_, i) => {
-    const ang = ((4 + (i * 82) / (RAIOS - 1) + sorte(-2, 2)) * Math.PI) / 180;
-    return { dx: Math.cos(ang), dy: Math.sin(ang), len: R * sorte(0.8, 1) };
-  });
   const noRaio = (i, r) => P(hub.x + raios[i].dx * r, hub.y + raios[i].dy * r);
   const ponta = (i) => noRaio(i, raios[i].len);
   const centro = P(hub.x, hub.y);
@@ -75,7 +93,7 @@ export function criarAranha({ aoSumir }) {
   }
   // Espiral em zigue-zague, de dentro pra fora (teia de canto não dá a volta inteira).
   const rMax = Math.min(...raios.map((r) => r.len)) * 0.93;
-  const passo = R * 0.065;
+  const passo = R * 0.075;
   let r = R * 0.2;
   let ida = true;
   anda(centro, noRaio(0, r));
@@ -91,7 +109,7 @@ export function criarAranha({ aoSumir }) {
   }
 
   // Aranha: posição, direção e fase do passo (avança com a distância andada).
-  const aranha = { x: topo.x, y: topo.y, rumo: Math.atan2(pouso.y - topo.y, pouso.x - topo.x), fase: 0 };
+  const aranha = { x: topo.x, y: topo.y, rumo: Math.atan2(pouso.y - topo.y, pouso.x - topo.x), fase: 0, ciclo: 0 };
   let atual = null;
   let feito = 0;
   let estado = 'tecendo'; // tecendo | descansando | fugindo
@@ -102,13 +120,16 @@ export function criarAranha({ aoSumir }) {
 
   function riscar(c, de, para, fino) {
     c.strokeStyle = corFio;
-    c.globalAlpha = fino ? 0.42 : 0.58;
-    c.lineWidth = fino ? 0.7 : 0.95;
+    c.shadowColor = brilho;
+    c.shadowBlur = 2;
+    c.globalAlpha = fino ? 0.62 : 0.82;
+    c.lineWidth = fino ? 0.85 : 1.15;
     c.beginPath();
     c.moveTo(de.x, de.y);
     c.lineTo(para.x, para.y);
     c.stroke();
     c.globalAlpha = 1;
+    c.shadowBlur = 0;
   }
 
   function avancar(dt) {
@@ -123,12 +144,14 @@ export function criarAranha({ aoSumir }) {
     const virar = Math.sign(giro) * Math.min(Math.abs(giro), 7 * dt);
     aranha.rumo += virar;
     aranha.fase += Math.abs(virar) * 0.6;
+    aranha.ciclo += Math.abs(virar) * 0.3;
     giro -= virar;
     // Vira no lugar antes de sair andando, como aranha de verdade.
     if (Math.abs(giro) < 0.5 && total > 0) {
       const anda = Math.min(atual.vel * dt, total - feito);
       feito += anda;
       aranha.fase += anda / 13;
+      aranha.ciclo += anda / CICLO_PX;
     }
     const t = total ? feito / total : 1;
     aranha.x = atual.de.x + (atual.para.x - atual.de.x) * t;
@@ -180,7 +203,25 @@ export function criarAranha({ aoSumir }) {
   }
 
   function desenharAranha() {
-    const k = 1.7;
+    if (sprite.complete && sprite.naturalWidth) {
+      // Quadro da caminhada pela distância andada; a folha olha pra cima, daí o +90°.
+      const q = Math.floor(aranha.ciclo * FOLHA.andar) % FOLHA.andar;
+      const c = FOLHA.celula;
+      ctx.save();
+      ctx.translate(aranha.x, aranha.y);
+      ctx.rotate(aranha.rumo + Math.PI / 2);
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 2;
+      ctx.drawImage(sprite, (q % FOLHA.colunas) * c, Math.floor(q / FOLHA.colunas) * c, c, c, -TAM / 2, -TAM / 2, TAM, TAM);
+      ctx.restore();
+      return;
+    }
+    desenharAranhaCodigo();
+  }
+
+  function desenharAranhaCodigo() {
+    const k = 1.2;
     const { x, y, rumo } = aranha;
     ctx.lineCap = 'round';
     // Sombra leve: parece que ela está em cima da tela, não dentro.

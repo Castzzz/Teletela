@@ -2,7 +2,7 @@
 // um bicho aparece num canto (por enquanto só a aranha, que anda e tece a teia).
 // Custo: nada roda enquanto a pessoa usa o app; parado, desenha no máximo 30 quadros/s num
 // canvas do tamanho do canto, e só enquanto algo muda. Com a janela escondida, para tudo.
-import { criarAranha } from './ocioso-aranha.js';
+import { criarAranha, carregarFolha } from './ocioso-aranha.js';
 
 const BICHOS = { aranha: criarAranha };
 const MINUTOS = [1, 3, 5, 10, 20];
@@ -55,6 +55,7 @@ export function configurarOcioso({ prefs, savePrefs }) {
   }
 
   function ligarVigia() {
+    if (bicho() === 'aranha') carregarFolha(); // já pronta quando ela aparecer
     clearInterval(vigia);
     vigia = bicho() === 'nenhum' ? null : setInterval(verificar, 10_000);
   }
