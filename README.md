@@ -28,6 +28,7 @@ mais pra consulta do que pra contribuição.
   - O Seu cassino tem temporadas de 30 dias com o cassino rendendo em dobro nas primeiras 48 h. No fim, tudo recomeça, a carteira volta pra 5.000 e você ganha 1 estrela, 2 com o cassino ou a fazenda no máximo, ou 3 com os dois.
 - 💬 Amigos, mensagens privadas, ligações, clipes de voz e soundboard
 - 🔴 Gravar reunião: uma faixa de áudio por pessoa e a lista de quem falou quando, num .zip enviado no canal de texto escolhido (ajuda a fazer a ata)
+- 🕷️ Companhia da tela parada (opcional, em Configurações → Aparência): depois de alguns minutos sem mexer no app, uma aranha aparece num canto e vai tecendo a teia; some quando você volta
 - 🔄 Atualização automática no Windows e no Linux
 
 O que mudou em cada versão fica nas [Releases](https://github.com/Castzzz/Teletela/releases)

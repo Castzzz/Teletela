@@ -2059,6 +2059,24 @@
               <label class="checkbox-label"><input type="checkbox" id="decoracoes-de-epoca" checked> Mostrar acessórios de época nos avatares</label>
               <small id="ajuda-decoracoes">Os acessórios acompanham o calendário deste aparelho.</small>
             </div>
+            <div class="form-group" id="ocioso-setting">
+              <label for="ocioso-bicho">Companhia quando o app fica parado</label>
+              <div class="ocioso-linha">
+                <select id="ocioso-bicho" class="form-select">
+                  <option value="nenhum">Nenhuma</option>
+                  <option value="aranha">Aranha tecendo a teia</option>
+                </select>
+                <select id="ocioso-minutos" class="form-select" aria-label="Tempo parado até aparecer">
+                  <option value="1">depois de 1 min</option>
+                  <option value="3">depois de 3 min</option>
+                  <option value="5">depois de 5 min</option>
+                  <option value="10">depois de 10 min</option>
+                  <option value="20">depois de 20 min</option>
+                </select>
+                <button type="button" id="ocioso-testar" class="btn-secondary">Ver agora</button>
+              </div>
+              <small>Aparece num canto quando você não mexe o mouse nem o teclado no Teletela e some quando você volta. Não aparece enquanto você assiste a uma transmissão.</small>
+            </div>
             <fieldset class="visual-picker"><legend>Visual do aplicativo</legend>
               <div class="visual-options">
                 <label class="visual-choice">

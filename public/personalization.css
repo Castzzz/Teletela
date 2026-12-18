@@ -35,3 +35,13 @@ html.has-personal-wallpaper .home-header { padding: 16px; background: var(--bg-p
 .visual-choice span { display: block; padding: 8px 26px 8px 10px; font-size: 13px; font-weight: 600; color: var(--text-header); }
 .visual-picker .visual-choice:has(:checked) { border-color: var(--accent-brand); box-shadow: inset 0 -2px var(--accent-brand); }
 .visual-picker .visual-choice:focus-within { outline: 2px solid var(--text-header); outline-offset: 2px; }
+
+/* Companhia da tela parada (aranha): por cima de tudo, sem pegar clique. */
+.ocioso-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ocioso-linha .form-select { flex: 1 1 180px; width: auto; }
+.ocioso-canvas { position: fixed; z-index: 2147483000; pointer-events: none; transition: opacity 1.4s ease; }
+.ocioso-canvas[data-canto^="t"] { top: 0; }
+.ocioso-canvas[data-canto^="b"] { bottom: 0; }
+.ocioso-canvas[data-canto$="l"] { left: 0; }
+.ocioso-canvas[data-canto$="r"] { right: 0; }
+.ocioso-canvas.sumindo { opacity: 0; }

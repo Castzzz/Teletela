@@ -8,6 +8,7 @@ import { setupLinkPreviews, attachLinkPreview } from './link-previews.js';
 import { configurarIndiceTerminal, configurarNumerosTerminal, esconderAvisoSeJaVisto, canalComFoco, restaurarFocoDoCanal } from './terminal.js';
 import { setupVoiceClips } from './voice-clips.js';
 import { setupGravacao } from './gravacao.js';
+import { configurarOcioso } from './ocioso.js';
 import { setupMicrophoneTest } from './microphone-test.js';
 import { PRESENCE_LABELS, normalizePresence, savedPresence } from './presence.js';
 import { setupServerBranding } from './server-branding.js';
@@ -190,6 +191,7 @@ function applyPerformancePrefs() {
   document.documentElement.classList.toggle('pause-in-background', isPauseBg);
 }
 applyPerformancePrefs();
+configurarOcioso({ prefs, savePrefs });
 
 // Sincroniza também ao abrir, caso o app já comece em segundo plano.
 function syncAppVisibility() {
