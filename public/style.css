@@ -4645,14 +4645,17 @@ select option, select optgroup { color: var(--text-normal); background-color: va
 #user-popover .user-popover-head {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px;
 }
+/* Só o ícone: com o texto ("Adicionar amigo") o botão passava da borda do perfil. O nome
+   fica no title e no aria-label. */
 .perfil-amizade {
-  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; min-height: 36px;
+  display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; flex: none;
   border: 1px solid var(--border-medium); border-radius: var(--radius-pill);
   background: var(--bg-floating); color: var(--text-header); font: inherit; font-size: 12px; font-weight: 600;
 }
 .perfil-amizade .icon-svg { width: 17px; height: 17px; }
 .perfil-amizade:not(:disabled):hover { background: var(--accent-soft); border-color: var(--accent-brand); }
 .perfil-amizade[data-estado="amigos"] { color: var(--accent-green); }
+.perfil-amizade[data-estado="pendente"] { color: var(--text-muted); }
 .perfil-amizade[hidden] { display: none; }
 #user-popover .user-popover-names { grid-column: 1 / -1; gap: 2px; overflow-wrap: anywhere; }
 #user-popover-name { font-size: 19px; line-height: 1.25; }
@@ -4663,7 +4666,7 @@ select option, select optgroup { color: var(--text-normal); background-color: va
 #user-popover .user-popover-volume input { min-width: 0; }
 #user-popover .user-popover-volume span { font-weight: 650; }
 #user-popover .perfil-amizade:focus-visible, .acesso-transmissao :focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 2px; }
-@media (pointer: coarse) { .perfil-amizade, #user-popover-admin summary { min-height: 44px; } }
+@media (pointer: coarse) { .perfil-amizade { width: 44px; height: 44px; } #user-popover-admin summary { min-height: 44px; } }
 @media (prefers-reduced-motion: no-preference) { .perfil-amizade:active:not(:disabled) { transform: scale(.96); } }
 
 .acesso-transmissao {
