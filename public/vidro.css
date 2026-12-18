@@ -301,6 +301,51 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 :root[data-vidro] #stage-options #btn-stage-stop-watching { border-top: 0; border-radius: 12px; margin-top: 6px; position: relative; }
 :root[data-vidro] #stage-options #btn-stage-stop-watching::before { content: ''; position: absolute; inset: -4px 10px auto; height: 1px; background: var(--vidro-borda); }
 
+/* Criar aposta: folha de vidro no jeito do iOS. As opções viram uma lista agrupada
+   (campos sem borda separados por linhas finas) e os títulos, cabeçalhos de seção. */
+:root[data-vidro] .aposta-dialogo {
+  border-radius: 28px; padding: 1.5rem 1.5rem 1.3rem;
+  background: var(--vidro-reflexo), var(--vidro-tinta-forte);
+  -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+  border: 1px solid var(--vidro-borda);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 30px 70px -10px rgb(0 0 0 / .5);
+}
+:root[data-vidro] .aposta-dialogo::backdrop { background: rgb(0 0 0 / .35); }
+:root[data-vidro][data-theme="claro"] .aposta-dialogo::backdrop { background: rgb(40 40 70 / .18); }
+:root[data-vidro] .aposta-dialogo h2 { font-family: "Figtree", system-ui, sans-serif; font-weight: 800; font-size: 1.45rem; letter-spacing: -.025em; }
+:root[data-vidro] .aposta-dialogo :is(label, legend) {
+  color: var(--text-muted); font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+  margin: .7rem 0 0 .9rem; padding: 0;
+}
+:root[data-vidro] #dialogo-aposta :is(.form-input, select) {
+  border-radius: 14px; border: 1px solid transparent; background: var(--vidro-peca); padding: 12px 14px;
+  box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro] #dialogo-aposta :is(.form-input, select):focus { border-color: transparent; outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-brand) 45%, transparent); }
+:root[data-vidro] .aposta-form-opcoes {
+  gap: 0; border-radius: 14px; overflow: hidden; background: var(--vidro-peca); box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro] .aposta-form-opcoes li { padding-right: 6px; }
+:root[data-vidro] .aposta-form-opcoes li + li { box-shadow: inset 0 1px 0 var(--vidro-borda); }
+:root[data-vidro][data-theme="claro"] .aposta-form-opcoes li + li { box-shadow: inset 0 1px 0 rgb(60 60 67 / .12); }
+:root[data-vidro] #dialogo-aposta .aposta-form-opcoes .form-input { background: transparent; box-shadow: none; border-radius: 0; }
+:root[data-vidro] #dialogo-aposta .aposta-form-opcoes .form-input:focus { box-shadow: none; background: var(--vidro-peca); }
+/* O "x" de tirar opção vira o círculo vermelho de apagar do iOS. */
+:root[data-vidro] .aposta-form-opcoes button { width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgb(255 69 58 / .16); color: #ff453a; }
+:root[data-vidro] .aposta-form-opcoes button:hover { background: rgb(255 69 58 / .26); }
+/* "Adicionar opção" como o botão de texto do iOS, na cor do tema e com o + redondo. */
+:root[data-vidro] .aposta-dialogo [data-mais] {
+  background: transparent; border: 0; box-shadow: none; color: var(--accent-brand); font-weight: 600; padding: 6px 4px 6px .9rem;
+}
+:root[data-vidro] .aposta-dialogo [data-mais]::before {
+  content: '+'; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 50%;
+  background: var(--accent-brand); color: #fff; font-weight: 700; line-height: 1;
+}
+:root[data-vidro] .aposta-dialogo [data-mais]:hover:not(:disabled) { background: transparent; filter: brightness(1.15); }
+:root[data-vidro] .aposta-form-botoes { margin-top: .9rem; }
+:root[data-vidro] .aposta-form-botoes button { border-radius: 999px; padding: 10px 20px; }
+:root[data-vidro] .aposta-form-botoes .btn-secondary { background: var(--vidro-peca-hover); border-color: transparent; }
+
 /* Barras de rolagem finas e arredondadas. */
 :root[data-vidro] ::-webkit-scrollbar-thumb { background: rgb(128 128 140 / .35); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
 :root[data-vidro] ::-webkit-scrollbar-track { background: transparent; }
