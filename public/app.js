@@ -7386,8 +7386,9 @@ function onWebRTCChannelChange(oldChannelId, newChannelId) {
   stopAllExtraScreens();
   if (oldChannelId && oldChannelId !== newChannelId) streamAccess.mudouDeCall();
 
-  // Fora da call, o Android não deve manter captura sem o serviço de microfone.
-  if (window.TeletelaAndroid && !newChannelId) {
+  // Fora da call ninguém ouve: solta o microfone (some o aviso de gravação do sistema) e para o
+  // detector de voz. Antes só o Android fazia isso e o PC seguia capturando e filtrando ruído.
+  if (!newChannelId) {
     appState.localMicStream?.getTracks().forEach(track => track.stop());
     appState.localMicStream = null;
     appState.vadDetector?.setEnabled(false);
@@ -7489,8 +7490,8 @@ async function onMicrophoneToggle(isMicOn) {
     return;
   }
 
-  // O botão pode escolher o estado antes de entrar, sem abrir o microfone no Android.
-  if (isMicOn && window.TeletelaAndroid && !appState.currentChannelId) return;
+  // O botão pode escolher o estado antes de entrar, sem abrir o microfone (abre ao entrar na call).
+  if (isMicOn && !appState.currentChannelId) return;
 
   if (isMicOn) {
     try {
@@ -7499,7 +7500,7 @@ async function onMicrophoneToggle(isMicOn) {
       }
 
       // A permissão pode ter ficado aberta enquanto a pessoa saía da call.
-      if (window.TeletelaAndroid && !appState.currentChannelId) {
+      if (!appState.currentChannelId) {
         appState.localMicStream.getTracks().forEach(track => track.stop());
         appState.localMicStream = null;
         return;
