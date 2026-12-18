@@ -28,12 +28,15 @@ function montar(video) {
       <span class="vv-agora">0:00</span>
       <input type="range" class="vv-trilha" min="0" max="1000" value="0" step="1" aria-label="Posição do vídeo">
       <span class="vv-resta">-0:00</span>
-      <button type="button" class="vv-som" aria-label="Silenciar">${SOM}</button>
+      <span class="vv-volume">
+        <button type="button" class="vv-som" aria-label="Silenciar">${SOM}</button>
+        <input type="range" class="vv-nivel" min="0" max="100" value="100" step="1" aria-label="Volume do vídeo">
+      </span>
       <button type="button" class="vv-tela" aria-label="Tela cheia">${TELA}</button>
     </div>`);
   const $ = (s) => caixa.querySelector(s);
   const centro = $('.vv-centro'), play = $('.vv-play'), trilha = $('.vv-trilha');
-  const agora = $('.vv-agora'), resta = $('.vv-resta'), som = $('.vv-som');
+  const agora = $('.vv-agora'), resta = $('.vv-resta'), som = $('.vv-som'), nivel = $('.vv-nivel');
   let arrastando = false, sumir = 0;
 
   const alternar = () => (video.paused || video.ended ? video.play().catch(() => {}) : video.pause());
@@ -49,6 +52,8 @@ function montar(video) {
     caixa.toggleAttribute('data-parado', parado);
     for (const b of [centro, play]) { b.innerHTML = parado ? PLAY : PAUSE; b.setAttribute('aria-label', parado ? 'Reproduzir' : 'Pausar'); }
     som.innerHTML = video.muted || video.volume === 0 ? MUDO : SOM;
+    nivel.value = video.muted ? 0 : Math.round(video.volume * 100);
+    nivel.style.setProperty('--progresso', `${nivel.value}%`);
     som.setAttribute('aria-label', video.muted ? 'Ativar som' : 'Silenciar');
   };
   // Tocando, a barra some depois de 2,5 s parado com o mouse; mexeu, ela volta.
@@ -61,7 +66,16 @@ function montar(video) {
   centro.addEventListener('click', alternar);
   play.addEventListener('click', alternar);
   video.addEventListener('click', () => { if (vidroLigado()) alternar(); });
-  som.addEventListener('click', () => { video.muted = !video.muted; });
+  som.addEventListener('click', () => {
+    // Desmutar com o volume no zero volta pra um volume que dá pra ouvir.
+    if (video.muted || video.volume === 0) { video.muted = false; if (video.volume === 0) video.volume = 0.5; }
+    else video.muted = true;
+  });
+  nivel.addEventListener('input', () => {
+    video.volume = nivel.value / 100;
+    video.muted = video.volume === 0;
+    try { localStorage.setItem('vv-volume', String(video.volume)); } catch {}
+  });
   $('.vv-tela').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : caixa.requestFullscreen?.()).catch?.(() => {}));
   trilha.addEventListener('input', () => {
     arrastando = true;
@@ -71,11 +85,14 @@ function montar(video) {
   trilha.addEventListener('change', () => { arrastando = false; });
   caixa.addEventListener('pointermove', acordar);
   caixa.addEventListener('keydown', (e) => {
-    if (e.target === trilha) return;
+    if (e.target === trilha || e.target === nivel) return;
     if (e.key === ' ' || e.key === 'k') { e.preventDefault(); alternar(); }
   });
   for (const ev of ['play', 'pause', 'ended', 'volumechange']) video.addEventListener(ev, () => { desenharEstado(); acordar(); });
   for (const ev of ['timeupdate', 'loadedmetadata', 'durationchange', 'seeked']) video.addEventListener(ev, desenharTempo);
+  // Lembra o último volume escolhido nos vídeos do chat.
+  const salvo = Number(localStorage.getItem('vv-volume'));
+  if (Number.isFinite(salvo) && localStorage.getItem('vv-volume') !== null) video.volume = Math.min(1, Math.max(0, salvo));
   aplicar(video);
   desenharEstado();
   desenharTempo();
