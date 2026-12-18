@@ -5703,7 +5703,7 @@ function setupThemeSelect() {
   });
 
   for (const option of document.querySelectorAll('.visual-choice input')) {
-    option.checked = option.value === document.documentElement.dataset.visual;
+    option.checked = option.value === ('vidro' in document.documentElement.dataset ? 'vidro' : document.documentElement.dataset.visual);
     option.addEventListener('change', async () => {
       window.aplicarVisual(option.value);
       updateVoiceLounge();
