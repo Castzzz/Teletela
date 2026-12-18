@@ -31,8 +31,8 @@ app.whenReady().then(async () => {
   const backend = await import('../server/server.js');
   const server = await backend.startServer(0, '127.0.0.1'); handleAppProtocol();
   try {
-    for (const tema of ['escuro', 'claro']) {
-      const win = new BrowserWindow({ width: 1920, height: 1080, show: false, webPreferences: { partition: `ocioso-${tema}`, offscreen: true, backgroundThrottling: false } });
+    for (const [tema, tipo] of [['escuro', 'orbicular'], ['claro', 'baguncada'], ['escuro', 'baguncada'], ['claro', 'orbicular']]) {
+      const win = new BrowserWindow({ width: 1920, height: 1080, show: false, webPreferences: { partition: `ocioso-${tema}-${tipo}`, offscreen: true, backgroundThrottling: false } });
       win.webContents.setAudioMuted(true);
       handleAppProtocol(win.webContents.session);
       win.webContents.on('console-message', e => { if (e.level === 'error') { errors.push(e.message); console.error('[Interface]', e.message); } });
@@ -43,15 +43,15 @@ app.whenReady().then(async () => {
       // Escolhe a aranha nas configurações e pede pra ver agora.
       await js(win, `const s=document.querySelector('#ocioso-bicho');s.value='aranha';s.dispatchEvent(new Event('change'));void 0`);
       if (await js(win, `document.querySelector('#ocioso-minutos').disabled`)) throw new Error('tempo deveria liberar com a aranha');
-      await js(win, `window.__ociosoRitmo=30;document.querySelector('#ocioso-testar').click();void 0`);
+      await js(win, `window.__ociosoRitmo=30;window.__ociosoTipo=${JSON.stringify(tipo)};document.querySelector('#ocioso-testar').click();void 0`);
       await until(win, 'Boolean(document.querySelector(".ocioso-canvas"))');
       // Mexer o mouse no teste não espanta.
       await js(win, `window.dispatchEvent(new PointerEvent('pointermove'));void 0`);
       await wait(1500);
       if (!(await js(win, 'Boolean(document.querySelector(".ocioso-canvas"))'))) throw new Error('mexer o mouse espantou no teste');
-      await print(win, `ocioso-${tema}-meio`);
-      await wait(9000);
-      await print(win, `ocioso-${tema}-pronta`);
+      await print(win, `ocioso-${tema}-${tipo}-meio`);
+      await wait(14000);
+      await print(win, `ocioso-${tema}-${tipo}-pronta`);
       // Clique espanta e o canvas sai da página.
       await js(win, `window.dispatchEvent(new PointerEvent('pointerdown'));void 0`);
       await until(win, '!document.querySelector(".ocioso-canvas")', 60);

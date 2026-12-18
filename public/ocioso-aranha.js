@@ -26,18 +26,199 @@ export function carregarFolha() {
   return folha;
 }
 
+// ---- Geometria dos fios (reta ou curva quadrática) ----
+function ponto(p, t) {
+  if (!p.c) return { x: p.de.x + (p.para.x - p.de.x) * t, y: p.de.y + (p.para.y - p.de.y) * t };
+  const u = 1 - t;
+  return { x: u * u * p.de.x + 2 * u * t * p.c.x + t * t * p.para.x, y: u * u * p.de.y + 2 * u * t * p.c.y + t * t * p.para.y };
+}
+function tangente(p, t) {
+  if (!p.c) return { x: p.para.x - p.de.x, y: p.para.y - p.de.y };
+  return { x: 2 * (1 - t) * (p.c.x - p.de.x) + 2 * t * (p.para.x - p.c.x), y: 2 * (1 - t) * (p.c.y - p.de.y) + 2 * t * (p.para.y - p.c.y) };
+}
+function comprimento(de, para, c) {
+  if (!c) return dist(de, para);
+  let total = 0;
+  let antes = de;
+  for (let i = 1; i <= 8; i++) {
+    const q = ponto({ de, para, c }, i / 8);
+    total += dist(antes, q);
+    antes = q;
+  }
+  return total;
+}
+// Cada tipo de fio tem espessura e brilho próprios, com um pouco de variação.
+function estilo(tipo) {
+  const base = { raio: [1.15, 0.85], moldura: [1.3, 0.88], espiral: [0.8, 0.62], solto: [0.9, 0.6], descida: [0.9, 0.7] }[tipo];
+  return { tipo, largura: base[0] * sorte(0.85, 1.15), alfa: Math.min(0.95, base[1] * sorte(0.8, 1.1)) };
+}
+
+// Planejador: monta a lista de passos (tecer ou andar) em coordenadas do canto de cima à esquerda.
+function planejador() {
+  const passos = [];
+  const pontos = [];
+  const marca = (p, no = true) => { pontos.push({ ...p, no }); return p; };
+  return {
+    passos,
+    pontos,
+    marca,
+    tece(de, para, tipo, barriga = null, extra = {}) {
+      marca(de); marca(para);
+      passos.push({ de, para, tece: true, barriga, ...estilo(tipo), ...extra });
+    },
+    anda(de, para) { passos.push({ de, para }); },
+  };
+}
+
+// Chega descendo num fio de uma das paredes do canto até o primeiro ponto de trabalho.
+function descida(pl, R, ate) {
+  const naCima = Math.random() < 0.5;
+  const ao = sorte(0.3, 0.7) * R;
+  const de = naCima ? { x: ao, y: -18 } : { x: -18, y: ao };
+  const meio = naCima ? { x: ao + sorte(-10, 10), y: sorte(0.2, 0.4) * R } : { x: sorte(0.2, 0.4) * R, y: ao + sorte(-10, 10) };
+  pl.passos.push({ de, para: meio, tece: true, ...estilo('descida') });
+  pl.marca(meio);
+  pl.tece(meio, ate, 'descida');
+}
+
+// Teia orbicular de canto: raios a partir do canto, moldura, ancoragens e espiral em zigue-zague,
+// tudo com ângulos, comprimentos, espaçamentos e falhas sorteados.
+function planoOrbicular(R) {
+  const pl = planejador();
+  const hub = { x: sorte(3, 6), y: sorte(3, 6) };
+  const n = 7 + Math.floor(Math.random() * 5);
+  // Ângulos irregulares entre 3° e 87°: pesos aleatórios viram as folgas entre os raios.
+  const pesos = Array.from({ length: n - 1 }, () => sorte(0.6, 1.4));
+  const soma = pesos.reduce((a, b) => a + b, 0);
+  let ang = 3 + sorte(-1, 2);
+  const raios = [];
+  for (let i = 0; i < n; i++) {
+    const rad = (ang * Math.PI) / 180;
+    raios.push({ dx: Math.cos(rad), dy: Math.sin(rad), len: R * sorte(0.62, 1) });
+    if (i < n - 1) ang += (pesos[i] / soma) * 84;
+  }
+  const em = (i, r) => ({ x: hub.x + raios[i].dx * r, y: hub.y + raios[i].dy * r });
+  const ponta = (i) => em(i, raios[i].len);
+  const paraDentro = (k) => ({ para: hub, k });
+
+  descida(pl, R, hub);
+  // Raios e moldura numa ordem sorteada (de um lado pro outro ou ao contrário).
+  const ordem = [...Array(n).keys()];
+  if (Math.random() < 0.5) ordem.reverse();
+  pl.tece(hub, ponta(ordem[0]), 'raio');
+  for (let k = 1; k < n; k++) {
+    const a = ordem[k - 1];
+    const b = ordem[k];
+    pl.tece(ponta(a), ponta(b), 'moldura', paraDentro(sorte(0.04, 0.12)));
+    // Às vezes a moldura também se prende na parede mais próxima.
+    if (Math.random() < 0.3) {
+      const p = ponta(b);
+      const parede = p.x < p.y ? { x: 0, y: p.y + sorte(-20, 20) } : { x: p.x + sorte(-20, 20), y: 0 };
+      pl.tece(p, parede, 'moldura');
+      pl.anda(parede, p);
+    }
+    pl.tece(ponta(b), hub, 'raio');
+    if (k < n - 1) pl.anda(hub, ponta(b));
+  }
+  // As pontas dos raios das beiradas se prendem nas paredes.
+  for (const i of [0, n - 1]) {
+    const p = ponta(i);
+    const parede = i === 0 ? { x: p.x + sorte(5, 30), y: 0 } : { x: 0, y: p.y + sorte(5, 30) };
+    pl.anda(hub, p);
+    pl.tece(p, parede, 'moldura');
+    pl.anda(parede, p);
+    pl.anda(p, hub);
+  }
+  // Espiral: anéis com espaçamento irregular, pontos tremidos e algumas falhas.
+  let r = R * sorte(0.14, 0.24);
+  const passo = R * sorte(0.055, 0.085);
+  let ida = Math.random() < 0.5;
+  let aqui = hub;
+  while (true) {
+    const validos = [...Array(n).keys()].filter((i) => raios[i].len * 0.94 > r);
+    if (validos.length < 2) break;
+    if (!ida) validos.reverse();
+    const anel = validos.map((i) => em(i, r * sorte(0.96, 1.04)));
+    pl.anda(aqui, anel[0]);
+    for (let k = 1; k < anel.length; k++) {
+      const vizinhos = Math.abs(validos[k] - validos[k - 1]) === 1;
+      if (!vizinhos || Math.random() < 0.06) { pl.anda(anel[k - 1], anel[k]); continue; }
+      const gotas = Math.random() < 0.3 ? Array.from({ length: 2 + Math.floor(Math.random() * 3) }, () => sorte(0.15, 0.85)) : null;
+      pl.tece(anel[k - 1], anel[k], 'espiral', paraDentro(sorte(0.02, 0.07)), { gotas });
+    }
+    aqui = anel[anel.length - 1];
+    r += passo * sorte(0.75, 1.3);
+    ida = !ida;
+  }
+  // Volta pro canto e descansa um pouco pra fora, inteira na tela.
+  const repouso = em(Math.floor(n / 2), TAM * 0.75);
+  pl.anda(aqui, hub);
+  pl.anda(hub, repouso);
+  pl.marca(repouso, false);
+  return { passos: pl.passos, pontos: pl.pontos, repouso };
+}
+
+// Teia de canto bagunçada (aquela teia velha de casa): fios cruzados entre as paredes e outros
+// fios, mais densos perto do canto.
+function planoBaguncado(R) {
+  const pl = planejador();
+  const ancoras = [];
+  for (let i = 0, q = 4 + Math.floor(Math.random() * 3); i < q; i++) ancoras.push({ x: sorte(0.1, 1) * R, y: 0 });
+  for (let i = 0, q = 4 + Math.floor(Math.random() * 3); i < q; i++) ancoras.push({ x: 0, y: sorte(0.1, 1) * R });
+  const nos = [];
+  const fiosFeitos = [];
+  let aqui = { x: sorte(0.15, 0.3) * R, y: sorte(0.15, 0.3) * R };
+  descida(pl, R, aqui);
+  nos.push(aqui);
+  const total = 34 + Math.floor(Math.random() * 16);
+  for (let i = 0; i < total; i++) {
+    let alvo = null;
+    for (let tentativa = 0; tentativa < 12 && !alvo; tentativa++) {
+      const sorteio = Math.random();
+      let c;
+      if (sorteio < 0.45 && fiosFeitos.length) {
+        const f = fiosFeitos[Math.floor(Math.random() * fiosFeitos.length)];
+        const t = sorte(0.2, 0.8);
+        c = { x: f.de.x + (f.para.x - f.de.x) * t, y: f.de.y + (f.para.y - f.de.y) * t };
+      } else if (sorteio < 0.8) {
+        c = ancoras[Math.floor(Math.random() * ancoras.length)];
+      } else {
+        // Ponto solto, puxado pro canto (o canto fica mais fechado).
+        const ang = sorte(0.05, 1.5);
+        const raio = R * Math.random() ** 1.4 * 0.9;
+        c = { x: Math.cos(ang) * raio, y: Math.sin(ang) * raio };
+      }
+      const d = dist(aqui, c);
+      if (d > 18 && d < R * 0.75 && Math.hypot(c.x, c.y) < R) alvo = c;
+    }
+    if (!alvo) continue;
+    pl.tece(aqui, alvo, 'solto', { gravidade: true, k: sorte(0.02, 0.1) });
+    fiosFeitos.push({ de: aqui, para: alvo });
+    nos.push(alvo);
+    aqui = alvo;
+    // Às vezes ela volta por cima dos fios até outro ponto antes de puxar o próximo.
+    if (Math.random() < 0.3) {
+      const outro = nos[Math.floor(Math.random() * nos.length)];
+      pl.anda(aqui, outro);
+      aqui = outro;
+    }
+  }
+  const repouso = { x: TAM * 0.6 + sorte(0, 15), y: TAM * 0.6 + sorte(0, 15) };
+  pl.anda(aqui, repouso);
+  pl.marca(repouso, false);
+  return { passos: pl.passos, pontos: pl.pontos, repouso };
+}
+
 export function criarAranha({ aoSumir }) {
   const canto = ['tl', 'tr', 'bl', 'br'][Math.floor(Math.random() * 4)];
   const R = Math.max(140, Math.min(230, Math.min(innerWidth, innerHeight) * 0.22));
-  // Centro colado no canto da janela: os raios saem do canto, como teia de canto de verdade.
-  const hub = { x: sorte(3, 6), y: sorte(3, 6) };
-  const RAIOS = 9;
-  const raios = Array.from({ length: RAIOS }, (_, i) => {
-    const ang = ((4 + (i * 82) / (RAIOS - 1) + sorte(-2, 2)) * Math.PI) / 180;
-    return { dx: Math.cos(ang), dy: Math.sin(ang), len: R * sorte(0.8, 1) };
-  });
-  // A área cobre a ponta mais distante da teia mais meia aranha, senão ela some pela metade.
-  const S = Math.ceil(Math.max(...raios.map((r) => Math.max(hub.x + r.dx * r.len, hub.y + r.dy * r.len))) + MARGEM);
+  // A teia é planejada como se o canto fosse o de cima à esquerda (coordenadas "u") e depois
+  // espelhada pro canto sorteado. Cada teia sai diferente: tipo, raios, espiral e fios soltos.
+  // Os testes escolhem o tipo com window.__ociosoTipo ('orbicular' ou 'baguncada').
+  const tipo = window.__ociosoTipo || (Math.random() < 0.65 ? 'orbicular' : 'baguncada');
+  const plano = tipo === 'orbicular' ? planoOrbicular(R) : planoBaguncado(R);
+  // A área cobre o ponto mais distante da teia mais meia aranha, senão ela some pela metade.
+  const S = Math.ceil(Math.max(...plano.pontos.flatMap((p) => [p.x, p.y])) + MARGEM);
   const sprite = carregarFolha();
   const dpr = Math.min(devicePixelRatio || 1, 2);
 
@@ -61,58 +242,32 @@ export function criarAranha({ aoSumir }) {
   const brilho = claro ? 'rgba(255, 255, 255, 0.6)' : 'rgba(255, 255, 255, 0.35)';
   document.body.append(canvas);
 
-  // A teia é montada como se o canto fosse o de cima à esquerda; P() espelha pro canto sorteado.
   const fx = canto.includes('r');
   const fy = canto.includes('b');
-  const P = (x, y) => ({ x: fx ? S - x : x, y: fy ? S - y : y });
-  const noRaio = (i, r) => P(hub.x + raios[i].dx * r, hub.y + raios[i].dy * r);
-  const ponta = (i) => noRaio(i, raios[i].len);
-  const centro = P(hub.x, hub.y);
-  // Com o centro no canto, ela descansa um pouco pra fora, inteira na tela.
-  const repouso = () => noRaio(Math.floor(RAIOS / 2), TAM * 0.75);
-
-  const passos = [];
-  const tece = (de, para, fino = false) => passos.push({ de, para, tece: true, fino, vel: VEL_TECENDO });
-  const anda = (de, para) => passos.push({ de, para, vel: VEL_ANDANDO });
-
-  // Desce da borda num fio e vai até o centro.
-  const topo = P(R * 0.45, -18);
-  const pouso = P(R * 0.45, R * 0.3);
-  tece(topo, pouso);
-  tece(pouso, centro);
-  // Raios e moldura: sai pelo raio, segue a moldura até a próxima ponta e volta pelo raio.
-  tece(centro, ponta(0));
-  tece(ponta(0), P(hub.x + raios[0].dx * raios[0].len, 0));
-  anda(P(hub.x + raios[0].dx * raios[0].len, 0), ponta(0));
-  for (let i = 1; i < RAIOS; i++) {
-    tece(ponta(i - 1), ponta(i));
-    if (i === RAIOS - 1) {
-      const parede = P(0, hub.y + raios[i].dy * raios[i].len);
-      tece(ponta(i), parede);
-      anda(parede, ponta(i));
-    }
-    tece(ponta(i), centro);
-    if (i < RAIOS - 1) anda(centro, ponta(i));
+  const P = (p) => ({ x: fx ? S - p.x : p.x, y: fy ? S - p.y : p.y });
+  // Fio esticado faz barriga: pra dentro da teia (raio/espiral) ou pra baixo (fio solto).
+  function curva(de, para, barriga) {
+    if (!barriga) return null;
+    const meio = { x: (de.x + para.x) / 2, y: (de.y + para.y) / 2 };
+    const d = dist(de, para);
+    if (barriga.gravidade) return { x: meio.x, y: meio.y + d * barriga.k };
+    const alvo = P(barriga.para);
+    const a = dist(meio, alvo) || 1;
+    return { x: meio.x + ((alvo.x - meio.x) / a) * d * barriga.k, y: meio.y + ((alvo.y - meio.y) / a) * d * barriga.k };
   }
-  // Espiral em zigue-zague, de dentro pra fora (teia de canto não dá a volta inteira).
-  const rMax = Math.min(...raios.map((r) => r.len)) * 0.93;
-  const passo = R * 0.075;
-  let r = R * 0.2;
-  let ida = true;
-  anda(centro, noRaio(0, r));
-  while (r <= rMax) {
-    const ordem = [...Array(RAIOS).keys()];
-    if (!ida) ordem.reverse();
-    for (let k = 0; k < RAIOS - 1; k++) tece(noRaio(ordem[k], r), noRaio(ordem[k + 1], r), true);
-    const fim = ordem[RAIOS - 1];
-    if (r + passo <= rMax) anda(noRaio(fim, r), noRaio(fim, r + passo));
-    else { anda(noRaio(fim, r), centro); anda(centro, repouso()); }
-    r += passo;
-    ida = !ida;
-  }
+  const passos = plano.passos.map((p) => {
+    const de = P(p.de);
+    const para = P(p.para);
+    const c = p.tece ? curva(de, para, p.barriga) : null;
+    return { ...p, de, para, c, len: comprimento(de, para, c), vel: p.tece ? VEL_TECENDO : VEL_ANDANDO };
+  });
+  const nos = plano.pontos.filter((p) => p.no).map(P);
+  const repouso = P(plano.repouso);
+  let extras = 0;
 
   // Aranha: posição, direção e fase do passo (avança com a distância andada).
-  const aranha = { x: topo.x, y: topo.y, rumo: Math.atan2(pouso.y - topo.y, pouso.x - topo.x), fase: 0, ciclo: 0 };
+  const inicio = passos[0];
+  const aranha = { x: inicio.de.x, y: inicio.de.y, rumo: Math.atan2(inicio.para.y - inicio.de.y, inicio.para.x - inicio.de.x), fase: 0, ciclo: 0 };
   let atual = null;
   let feito = 0;
   let estado = 'tecendo'; // tecendo | descansando | fugindo
@@ -121,18 +276,33 @@ export function criarAranha({ aoSumir }) {
   let ultimo = 0;
   let pausada = false;
 
-  function riscar(c, de, para, fino) {
+  function riscar(c, p, t = 1) {
     c.strokeStyle = corFio;
     c.shadowColor = brilho;
     c.shadowBlur = 2;
-    c.globalAlpha = fino ? 0.62 : 0.82;
-    c.lineWidth = fino ? 0.85 : 1.15;
+    c.globalAlpha = p.alfa;
+    c.lineWidth = p.largura;
     c.beginPath();
-    c.moveTo(de.x, de.y);
-    c.lineTo(para.x, para.y);
+    c.moveTo(p.de.x, p.de.y);
+    const fim = ponto(p, t);
+    if (p.c) {
+      // Pedaço da curva até t (de Casteljau): controle no meio do caminho entre o início e o controle.
+      c.quadraticCurveTo(p.de.x + (p.c.x - p.de.x) * t, p.de.y + (p.c.y - p.de.y) * t, fim.x, fim.y);
+    } else c.lineTo(fim.x, fim.y);
     c.stroke();
-    c.globalAlpha = 1;
     c.shadowBlur = 0;
+    // Gotinhas de cola da espiral, só no fio pronto.
+    if (t === 1 && p.gotas) {
+      c.fillStyle = corFio;
+      c.globalAlpha = p.alfa * 0.8;
+      for (const g of p.gotas) {
+        const q = ponto(p, g);
+        c.beginPath();
+        c.arc(q.x, q.y, 0.9, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    c.globalAlpha = 1;
   }
 
   function avancar(dt) {
@@ -141,8 +311,9 @@ export function criarAranha({ aoSumir }) {
       if (!atual) return false;
       feito = 0;
     }
-    const total = dist(atual.de, atual.para);
-    const alvo = Math.atan2(atual.para.y - atual.de.y, atual.para.x - atual.de.x);
+    const total = atual.len;
+    const tan = tangente(atual, total ? feito / total : 1);
+    const alvo = Math.atan2(tan.y, tan.x);
     let giro = Math.atan2(Math.sin(alvo - aranha.rumo), Math.cos(alvo - aranha.rumo));
     const virar = Math.sign(giro) * Math.min(Math.abs(giro), 7 * dt);
     aranha.rumo += virar;
@@ -156,11 +327,11 @@ export function criarAranha({ aoSumir }) {
       aranha.fase += anda / 13;
       aranha.ciclo += anda / CICLO_PX;
     }
-    const t = total ? feito / total : 1;
-    aranha.x = atual.de.x + (atual.para.x - atual.de.x) * t;
-    aranha.y = atual.de.y + (atual.para.y - atual.de.y) * t;
+    const q = ponto(atual, total ? feito / total : 1);
+    aranha.x = q.x;
+    aranha.y = q.y;
     if (feito >= total) {
-      if (atual.tece) riscar(fios, atual.de, atual.para, atual.fino);
+      if (atual.tece) riscar(fios, atual);
       atual = null;
       return 'fim';
     }
@@ -282,9 +453,7 @@ export function criarAranha({ aoSumir }) {
   function desenhar() {
     ctx.clearRect(0, 0, S, S);
     ctx.drawImage(camada, 0, 0, S, S);
-    if (atual?.tece && feito > 0) {
-      riscar(ctx, atual.de, { x: aranha.x, y: aranha.y }, atual.fino);
-    }
+    if (atual?.tece && feito > 0) riscar(ctx, atual, feito / atual.len);
     desenharAranha();
   }
 
@@ -299,14 +468,19 @@ export function criarAranha({ aoSumir }) {
 
   function descansar() {
     estado = 'descansando';
-    // De tempos em tempos ela dá uma volta por um raio e retorna ao centro.
+    // De tempos em tempos ela dá uma volta e às vezes puxa um fio novo: a teia vai crescendo.
     agendar(sorte(20_000, 50_000), () => {
-      const i = Math.floor(Math.random() * RAIOS);
-      const ate = noRaio(i, raios[i].len * sorte(0.5, 0.95));
-      anda(repouso(), centro);
-      anda(centro, ate);
-      anda(ate, centro);
-      anda(centro, repouso());
+      const a = nos[Math.floor(Math.random() * nos.length)];
+      const andar = (de, para) => passos.push({ de, para, len: dist(de, para), vel: VEL_ANDANDO });
+      andar(repouso, a);
+      const perto = nos.filter((b) => b !== a && dist(a, b) > 20 && dist(a, b) < R * 0.6);
+      if (extras < 15 && perto.length && Math.random() < 0.5) {
+        const b = perto[Math.floor(Math.random() * perto.length)];
+        const c = curva(a, b, { gravidade: true, k: sorte(0.03, 0.09) });
+        passos.push({ de: a, para: b, c, len: comprimento(a, b, c), tece: true, vel: VEL_TECENDO, ...estilo('solto') });
+        extras++;
+        andar(b, repouso);
+      } else andar(a, repouso);
       estado = 'tecendo';
       rodar();
     });
@@ -342,8 +516,9 @@ export function criarAranha({ aoSumir }) {
     if (estado === 'fugindo') return;
     estado = 'fugindo';
     passos.length = 0;
-    const saida = P(-40, -40);
-    atual = { de: { x: aranha.x, y: aranha.y }, para: saida, vel: VEL_FUGINDO };
+    const saida = P({ x: -40, y: -40 });
+    const daqui = { x: aranha.x, y: aranha.y };
+    atual = { de: daqui, para: saida, len: dist(daqui, saida), vel: VEL_FUGINDO };
     feito = 0;
     canvas.classList.add('sumindo');
     clearTimeout(espera);
