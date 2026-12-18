@@ -285,6 +285,22 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 :root[data-vidro] .toast { border-radius: 999px; }
 :root[data-vidro] .chat-msg-actions { border-radius: 12px; }
 
+/* Menu de mais opções da call, como o menu de contexto do iOS. Ele fica dentro da barra da
+   call, que já desfoca: desfoque dentro de desfoque não vê o que está atrás, então aqui o
+   vidro é mais denso em vez de desfocado. Nasce do botão (canto de baixo à direita). */
+:root[data-vidro] #stage-options {
+  padding: 6px; border-radius: 18px; min-width: 240px; max-width: min(320px, 90vw); bottom: calc(100% + 12px);
+  background: var(--vidro-reflexo), rgb(var(--vidro-base) / .9);
+  border: 1px solid var(--vidro-borda);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 16px 40px rgb(0 0 0 / .35);
+  transform-origin: bottom right;
+}
+:root[data-vidro] #stage-options .stage-option { border-radius: 12px; padding: 10px 12px; font-weight: 500; white-space: nowrap; }
+:root[data-vidro] #stage-options .stage-option:is(:hover, :focus-visible) { background: var(--vidro-peca-hover); }
+:root[data-vidro] #stage-options .stage-option .icon-svg { opacity: .85; }
+:root[data-vidro] #stage-options #btn-stage-stop-watching { border-top: 0; border-radius: 12px; margin-top: 6px; position: relative; }
+:root[data-vidro] #stage-options #btn-stage-stop-watching::before { content: ''; position: absolute; inset: -4px 10px auto; height: 1px; background: var(--vidro-borda); }
+
 /* Barras de rolagem finas e arredondadas. */
 :root[data-vidro] ::-webkit-scrollbar-thumb { background: rgb(128 128 140 / .35); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
 :root[data-vidro] ::-webkit-scrollbar-track { background: transparent; }
@@ -295,6 +311,9 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 @media (prefers-reduced-motion: no-preference) {
   @keyframes vidro-surgir { from { scale: .96; } }
   :root[data-vidro] .modal-backdrop:not(.hidden) > .modal-card { animation: vidro-surgir 320ms var(--vidro-curva); }
+  /* O menu cresce saindo do botão, como no iOS (só escala: a pausa global congelaria um fade no 0). */
+  @keyframes vidro-menu { from { scale: .88; } }
+  :root[data-vidro] #stage-more[open] #stage-options { animation: vidro-menu 260ms var(--vidro-curva); }
 }
 
 /* ---------- Estilo do vidro (Personalização) ---------- */
