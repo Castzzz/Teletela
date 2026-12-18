@@ -765,6 +765,25 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   :root[data-vidro] select optgroup::before, :root[data-vidro] select legend { padding: 10px 16px 4px; color: var(--text-muted); font-size: 12px; font-weight: 600; }
 }
 
+/* ---------- Reações rápidas (como as reações do iMessage) ---------- */
+:root[data-vidro] #reaction-quick-popover {
+  bottom: calc(100% + 10px); padding: 6px 8px; gap: 2px; transform-origin: 50% 100%;
+  border: 1px solid var(--vidro-borda); border-radius: 999px;
+  background: var(--vidro-reflexo), var(--vidro-tinta-forte);
+  -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 14px 36px rgb(0 0 0 / .35);
+}
+:root[data-vidro] #reaction-quick-popover .reaction-btn { width: 38px; height: 38px; padding: 0; border-radius: 50%; font-size: 22px; line-height: 1; }
+:root[data-vidro] #reaction-quick-popover .reaction-btn:hover { background: var(--vidro-peca-hover); }
+:root[data-vidro] #reaction-quick-popover .reaction-all-button { width: 34px; height: 34px; border-radius: 50%; background: var(--vidro-peca); color: var(--text-header); font-size: 20px; }
+:root[data-vidro] #reaction-quick-popover .reaction-all-button:hover { background: var(--vidro-peca-hover); }
+@media (prefers-reduced-motion: no-preference) {
+  /* O emoji cresce sob o mouse (o botão fica parado, pra não fugir do ponteiro). */
+  :root[data-vidro] #reaction-quick-popover .reaction-btn { transition: scale 240ms var(--vidro-curva), background-color 160ms ease; }
+  :root[data-vidro] #reaction-quick-popover .reaction-btn:hover { scale: 1.18; }
+  :root[data-vidro] #reaction-quick-popover .reaction-btn:active { scale: 1.02; transition-duration: 90ms; }
+}
+
 /* ---------- Soundboard (botões quadrados como a Central de Controle) ---------- */
 /* Painel pequeno e passageiro: pode ter desfoque de verdade. */
 :root[data-vidro] #soundboard-popover {
@@ -890,9 +909,10 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
     background: var(--vidro-peca); box-shadow: inset 0 1px 0 var(--vidro-brilho);
     transition: background-color 200ms var(--vidro-curva), color 200ms var(--vidro-curva);
   }
-  :root[data-vidro] .stage-controls-bar :is(.reaction-trigger, .btn-control-icon, #stage-more > summary):hover .icon-svg { background: var(--vidro-peca-hover); }
-  :root[data-vidro] .stage-controls-bar :is(.reaction-trigger, .btn-control-icon)[aria-expanded="true"] .icon-svg,
-  :root[data-vidro] .stage-controls-bar #stage-more[open] > summary .icon-svg { background: var(--text-header); color: rgb(var(--vidro-base)); }
+  /* #stage-controls-bar (id) nos estados: a regra base leva o peso do #stage-more e ganhava deles. */
+  :root[data-vidro] #stage-controls-bar :is(.reaction-trigger, .btn-control-icon, #stage-more > summary):hover .icon-svg { background: var(--vidro-peca-hover); }
+  :root[data-vidro] #stage-controls-bar :is(.reaction-trigger, .btn-control-icon)[aria-expanded="true"] .icon-svg,
+  :root[data-vidro] #stage-controls-bar #stage-more[open] > summary .icon-svg { background: var(--text-header); color: rgb(var(--vidro-base)); }
   :root[data-vidro] .stage-controls-bar #stage-more > summary::after { content: 'Mais'; }
   :root[data-vidro] .stage-controls-bar :is(.reaction-trigger, .btn-control-icon, #stage-more > summary):hover { background: transparent; color: var(--text-header); }
 }
@@ -921,15 +941,15 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   }
 
   /* Menus e painéis flutuantes: crescem saindo do botão que os abriu (transform-origin de cada um). */
-  :root[data-vidro] :is(#profile-quick-menu, #ranking-21, #stage-options, #user-popover, #soundboard-popover) {
+  :root[data-vidro] :is(#profile-quick-menu, #ranking-21, #stage-options, #user-popover, #soundboard-popover, #reaction-quick-popover) {
     transition: opacity 220ms var(--vidro-curva), scale var(--vidro-entra) var(--vidro-curva),
       display var(--vidro-entra) allow-discrete, overlay var(--vidro-entra) allow-discrete;
   }
-  :root[data-vidro] :is(#profile-quick-menu:not(:popover-open), #ranking-21[hidden], #user-popover.hidden, #soundboard-popover.hidden) {
+  :root[data-vidro] :is(#profile-quick-menu:not(:popover-open), #ranking-21[hidden], #user-popover.hidden, #soundboard-popover.hidden, #reaction-quick-popover.hidden) {
     opacity: 0; scale: .92; transition-duration: var(--vidro-sai);
   }
   @starting-style {
-    :root[data-vidro] :is(#profile-quick-menu:popover-open, #ranking-21:not([hidden]), #stage-more[open] #stage-options, #user-popover:not(.hidden), #soundboard-popover:not(.hidden)) { opacity: 0; scale: .88; }
+    :root[data-vidro] :is(#profile-quick-menu:popover-open, #ranking-21:not([hidden]), #stage-more[open] #stage-options, #user-popover:not(.hidden), #soundboard-popover:not(.hidden), #reaction-quick-popover:not(.hidden)) { opacity: 0; scale: .88; }
   }
   @supports (appearance: base-select) {
     :root[data-vidro] select::picker(select) {
