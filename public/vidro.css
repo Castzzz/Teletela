@@ -8,8 +8,14 @@
 
 :root[data-vidro] {
   /* O vidro: tinta do painel, borda clara e o brilho de cima. */
-  --vidro-tinta: rgb(22 22 30 / .46);
+  --vidro-tinta: rgb(22 22 30 / .4);
+  --vidro-tinta-lateral: rgb(16 16 24 / .56);
   --vidro-tinta-forte: rgb(26 26 34 / .72);
+  /* Balões do chat e interruptores no jeito do iPhone. */
+  --vidro-bolha: rgb(255 255 255 / .1);
+  --vidro-trilho: rgb(120 120 128 / .36);
+  --vidro-verde: #30d158;
+  --vidro-curva: cubic-bezier(.32, .72, 0, 1);
   --vidro-peca: rgb(255 255 255 / .06);
   --vidro-peca-hover: rgb(255 255 255 / .11);
   --vidro-borda: rgb(255 255 255 / .13);
@@ -30,7 +36,8 @@
     linear-gradient(160deg, #141428, #0b0c16);
 }
 :root[data-vidro][data-theme="preto"] {
-  --vidro-tinta: rgb(6 6 10 / .58);
+  --vidro-tinta: rgb(6 6 10 / .55);
+  --vidro-tinta-lateral: rgb(4 4 8 / .7);
   --vidro-tinta-forte: rgb(8 8 12 / .8);
   --vidro-fundo:
     radial-gradient(60% 70% at 8% 12%, color-mix(in srgb, var(--accent-brand) 50%, transparent), transparent 70%),
@@ -39,8 +46,12 @@
     linear-gradient(160deg, #07070d, #000);
 }
 :root[data-vidro][data-theme="claro"] {
-  --vidro-tinta: rgb(255 255 255 / .5);
+  --vidro-tinta: rgb(255 255 255 / .45);
+  --vidro-tinta-lateral: rgb(255 255 255 / .6);
   --vidro-tinta-forte: rgb(255 255 255 / .78);
+  --vidro-bolha: #e9e9eb;
+  --vidro-trilho: rgb(120 120 128 / .2);
+  --vidro-verde: #34c759;
   --vidro-peca: rgb(255 255 255 / .55);
   --vidro-peca-hover: rgb(255 255 255 / .8);
   --vidro-borda: rgb(255 255 255 / .7);
@@ -74,8 +85,11 @@ html.has-personal-wallpaper[data-vidro][data-look="novo"] :is(.sidebar-channels,
   box-shadow: inset 0 1px 0 var(--vidro-brilho), var(--vidro-sombra);
 }
 /* Com foto de fundo o desfoque faz diferença, então os painéis ficam mais opacos no lugar dele. */
-html.has-personal-wallpaper[data-vidro] { --vidro-tinta: rgb(22 22 30 / .7); }
-html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-tinta: rgb(255 255 255 / .72); }
+html.has-personal-wallpaper[data-vidro] { --vidro-tinta: rgb(22 22 30 / .7); --vidro-tinta-lateral: rgb(16 16 24 / .78); }
+html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-tinta: rgb(255 255 255 / .72); --vidro-tinta-lateral: rgb(255 255 255 / .8); }
+:root[data-vidro] :is(.sidebar-channels, .server-members) {
+  background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta-lateral), var(--vidro-tinta-lateral));
+}
 :root[data-vidro] .sidebar-channels { overflow: hidden; }
 :root[data-vidro] .chat-drawer.collapsed { border: 0; box-shadow: none; }
 
@@ -126,8 +140,154 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-tinta: rgb
   box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 30px 80px rgb(0 0 0 / .45);
 }
 :root[data-vidro] .modal-backdrop { background: rgb(0 0 0 / .35); }
+:root[data-vidro][data-theme="claro"] .modal-backdrop { background: rgb(40 40 70 / .18); }
 
 /* ---------- Atividades ---------- */
 /* A sala das atividades deixa o vidro do palco aparecer; cada mesa e cena continua com o próprio fundo. */
 :root[data-vidro] #mesa-21 { background: transparent; }
 :root[data-vidro] .salao-cartao { border-radius: 18px; box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+
+/* ---------- Letras ---------- */
+/* Títulos na Figtree pesada e apertada, como o título grande do iPhone (a Bricolage do
+   Clássico tem um desenho mais solto). Texto pequeno fica sem aperto. */
+:root[data-vidro] :is(.brand-text, .sidebar-title, .home-header h1, .lounge-header h2, .home-section-heading h2,
+  .settings-section-title, #modal-settings-title, .modal-header h3, .chat-header-title) {
+  font-family: "Figtree", system-ui, sans-serif; letter-spacing: -.02em;
+}
+:root[data-vidro] .home-header h1 { font-size: clamp(30px, 3.4vw, 42px); font-weight: 800; letter-spacing: -.035em; line-height: 1.05; }
+:root[data-vidro] .lounge-header h2 { font-weight: 800; }
+:root[data-vidro] :is(.category-header, .settings-nav-caption, .home-eyebrow) { letter-spacing: .04em; font-weight: 600; }
+
+/* ---------- Barra de canais ---------- */
+:root[data-vidro] .channel-row { border-radius: 12px; }
+:root[data-vidro] .channel-row.active {
+  background: color-mix(in srgb, var(--accent-brand) 32%, transparent);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro] .sidebar-header { border-bottom: 0; }
+
+/* ---------- Início ---------- */
+/* Cartões de canal como widgets: cantos bem redondos e o ícone num quadradinho de app. */
+:root[data-vidro] .home-voice-card { border-radius: 24px; padding: 20px; }
+:root[data-vidro] .home-channel-icon {
+  border-radius: 13px; color: #fff;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent-brand) 80%, #fff), var(--accent-brand));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 4px 12px color-mix(in srgb, var(--accent-brand) 35%, transparent);
+}
+:root[data-vidro] .home-voice-card.occupied .home-channel-icon {
+  color: #fff; background: linear-gradient(160deg, #5fe08a, #28b955);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 4px 12px rgb(48 209 88 / .35);
+}
+:root[data-vidro] .home-header .btn-secondary { border-radius: 999px; box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+
+/* ---------- Chat em balões ---------- */
+/* Suas mensagens à direita na cor do tema; as dos outros à esquerda, em cinza. */
+:root[data-vidro] .chat-header { background: transparent; border-bottom: 0; }
+:root[data-vidro] .chat-msg .chat-text {
+  display: inline-block; max-width: 100%; padding: 7px 12px;
+  border-radius: 18px 18px 18px 6px; background: var(--vidro-bolha); color: var(--text-header);
+}
+:root[data-vidro] .chat-msg.chat-own { flex-direction: row-reverse; }
+:root[data-vidro] .chat-own .chat-msg-avatar { display: none; }
+:root[data-vidro] .chat-own .chat-msg-body { display: flex; flex-direction: column; align-items: flex-end; }
+:root[data-vidro] .chat-own .chat-msg-header { justify-content: flex-end; }
+:root[data-vidro] .chat-own .chat-author { display: none; }
+:root[data-vidro] .chat-own .chat-text {
+  border-radius: 18px 18px 6px 18px; color: #fff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-brand) 85%, #fff), var(--accent-brand));
+}
+:root[data-vidro] .chat-own .chat-text :is(a, .chat-edited) { color: inherit; opacity: .9; }
+:root[data-vidro] .chat-own .chat-msg-actions { right: auto; left: 6px; }
+:root[data-vidro] .chat-msg :is(.chat-image, .chat-attachment, img.chat-img) { border-radius: 16px; }
+:root[data-vidro] .chat-system-notice { border-radius: 14px; }
+/* Onde as mensagens encontram o topo, elas somem num degradê em vez de bater numa linha. */
+:root[data-vidro] #chat-messages {
+  -webkit-mask-image: linear-gradient(transparent, #000 16px);
+  mask-image: linear-gradient(transparent, #000 16px);
+}
+:root[data-vidro] .chat-composer { box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+:root[data-vidro] .chat-form :is(.btn-send, button[type="submit"]) { border-radius: 50%; }
+
+/* ---------- Configurações ---------- */
+/* Como os Ajustes do iPad: lista à esquerda com o item escolhido pintado e grupos arredondados. */
+:root[data-vidro] .modal-settings-card,
+:root[data-vidro][data-look="novo"] .modal-settings-card { background: var(--vidro-tinta-forte); border-color: var(--vidro-borda); }
+:root[data-vidro][data-look="novo"] .modal-settings-card > :is(.modal-header, .settings-actions),
+:root[data-vidro][data-look="novo"] .modal-settings-card .settings-panels { background: transparent; border-color: var(--vidro-borda); }
+:root[data-vidro][data-look="novo"] .modal-settings-card .settings-nav { background: rgb(0 0 0 / .14); border-color: var(--vidro-borda); }
+:root[data-vidro][data-theme="claro"][data-look="novo"] .modal-settings-card .settings-nav { background: rgb(255 255 255 / .35); }
+:root[data-vidro] .settings-tab { border-radius: 10px; }
+:root[data-vidro] .settings-tab.active,
+:root[data-vidro][data-look="novo"] .settings-tab.active { background: var(--accent-brand); color: #fff; }
+:root[data-vidro] .settings-tab.active .icon-svg { color: #fff; }
+:root[data-vidro][data-look="novo"] .settings-section > .form-group,
+:root[data-vidro] :is(.settings-presence-row, .personalization-controls, .visual-picker .visual-choice) {
+  background: var(--vidro-peca); border: 1px solid var(--vidro-borda); border-radius: 16px;
+  box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro] .personalization-controls { padding: 16px; }
+:root[data-vidro] :is(.form-input, .form-select, .settings-section textarea, .settings-section input[type="text"]) {
+  border-radius: 11px; border-color: var(--vidro-borda); background-color: rgb(0 0 0 / .18);
+}
+:root[data-vidro][data-theme="claro"] :is(.form-input, .form-select, .settings-section textarea, .settings-section input[type="text"]) { background-color: rgb(255 255 255 / .7); }
+:root[data-vidro] :is(.btn-primary, .btn-secondary, .modal-settings-card .settings-actions button) { border-radius: 999px; }
+:root[data-vidro] .btn-secondary { background: var(--vidro-peca); border-color: var(--vidro-borda); }
+
+/* Caixinhas de marcar viram o interruptor do iPhone, à direita do texto. */
+:root[data-vidro] .settings-section label:has(> input[type="checkbox"]) { flex-direction: row-reverse; justify-content: space-between; }
+:root[data-vidro] .settings-section label > input[type="checkbox"] {
+  appearance: none; position: relative; width: 42px; height: 26px; margin: 0; flex: 0 0 auto;
+  border-radius: 999px; background: var(--vidro-trilho); cursor: pointer;
+  transition: background-color 200ms ease;
+}
+:root[data-vidro] .settings-section label > input[type="checkbox"]::before {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; box-shadow: 0 2px 4px rgb(0 0 0 / .25), 0 0 0 .5px rgb(0 0 0 / .05);
+  transition: translate 260ms var(--vidro-curva);
+}
+:root[data-vidro] .settings-section label > input[type="checkbox"]:checked { background: var(--vidro-verde); }
+:root[data-vidro] .settings-section label > input[type="checkbox"]:checked::before { translate: 16px 0; }
+:root[data-vidro] .settings-section label > input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
+:root[data-vidro] .settings-section label > input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 2px; }
+
+/* Controle deslizante do iPhone: trilho fino e bolinha branca grande. */
+:root[data-vidro] .settings-section input[type="range"] { height: 4px; min-height: 4px; background: var(--vidro-trilho); }
+:root[data-vidro] .settings-section input[type="range"]::-webkit-slider-thumb {
+  width: 22px; height: 22px; background: #fff; border: 0; box-shadow: 0 2px 6px rgb(0 0 0 / .3), 0 0 0 .5px rgb(0 0 0 / .06);
+}
+
+/* ---------- Menus, perfis rápidos e avisos ---------- */
+/* Peças pequenas e passageiras: aqui o desfoque de verdade vale o custo. */
+:root[data-vidro] :is(.user-popover, .share-menu, .emoji-picker-popover, .toast, .chat-msg-actions) {
+  background: var(--vidro-tinta-forte);
+  -webkit-backdrop-filter: var(--vidro-desfoque);
+  backdrop-filter: var(--vidro-desfoque);
+  border: 1px solid var(--vidro-borda);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 12px 32px rgb(0 0 0 / .3);
+}
+:root[data-vidro] :is(.user-popover, .share-menu, .emoji-picker-popover) { border-radius: 20px; }
+:root[data-vidro] .toast { border-radius: 999px; }
+:root[data-vidro] .chat-msg-actions { border-radius: 12px; }
+
+/* Barras de rolagem finas e arredondadas. */
+:root[data-vidro] ::-webkit-scrollbar-thumb { background: rgb(128 128 140 / .35); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+:root[data-vidro] ::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- Movimento ---------- */
+/* Janelas chegam crescendo de leve, na curva do iPhone. Sem mexer na opacidade: com o app
+   em segundo plano a animação pausa no primeiro quadro e a janela ficaria invisível. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes vidro-surgir { from { scale: .96; } }
+  :root[data-vidro] .modal-backdrop:not(.hidden) > .modal-card { animation: vidro-surgir 320ms var(--vidro-curva); }
+}
+
+/* ---------- Acessibilidade ---------- */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-vidro] { --vidro-tinta: rgb(30 30 38); --vidro-tinta-lateral: rgb(24 24 32); --vidro-tinta-forte: rgb(32 32 40); }
+  :root[data-vidro][data-theme="claro"] { --vidro-tinta: #f6f6f9; --vidro-tinta-lateral: #efeff4; --vidro-tinta-forte: #fff; }
+  :root[data-vidro] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+@media (prefers-contrast: more) {
+  :root[data-vidro] { --vidro-borda: rgb(255 255 255 / .45); }
+  :root[data-vidro][data-theme="claro"] { --vidro-borda: rgb(0 0 0 / .4); }
+}
