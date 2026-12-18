@@ -3048,6 +3048,11 @@ chat-link-preview:not(.link-preview-video) .link-preview-media:not([hidden]) ~ .
   background: var(--bg-tertiary);
 }
 
+/* Invólucro dos controles próprios do Vidro (vidro-video.js). Fora do Vidro ele não existe
+   pro layout e os botões somem: fica o player do navegador. */
+.vv { display: contents; }
+.vv-centro, .vv-barra { display: none; }
+
 .chat-file {
   display: flex;
   align-items: center;

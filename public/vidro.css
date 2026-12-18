@@ -234,11 +234,59 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   background: color-mix(in srgb, var(--accent-brand) 20%, transparent); color: var(--accent-brand);
 }
 :root[data-vidro] .chat-msg .chat-file:hover > .icon-svg { background: var(--accent-brand); color: #fff; }
-:root[data-vidro] .chat-msg .chat-video + .chat-file {
+:root[data-vidro] .chat-msg :is(.chat-video, .vv) + .chat-file {
   margin-top: 0; border-top: 0; border-radius: 0 0 18px 18px;
   background: var(--vidro-tinta-forte);
 }
-:root[data-vidro] .chat-msg .chat-video:has(+ .chat-file) { border-radius: 18px 18px 0 0; }
+:root[data-vidro] .chat-msg .chat-video:has(+ .chat-file),
+:root[data-vidro] .chat-msg .vv:has(+ .chat-file) { border-radius: 18px 18px 0 0; }
+
+/* Player do vídeo no chat: botão de play redondo no meio e uma barra escura embaixo,
+   como o player do iPhone. Sem desfoque: o vídeo muda todo quadro e o vidro desfocado
+   seria refeito junto. */
+:root[data-vidro] .chat-msg .vv {
+  display: block; position: relative; width: min(100%, 440px); margin-top: 6px; overflow: hidden;
+  border-radius: 18px; background: #000; color: #fff; isolation: isolate;
+}
+:root[data-vidro] .chat-msg .vv > .chat-video { width: 100%; margin: 0; border-radius: 0; cursor: pointer; }
+:root[data-vidro] .vv :is(.vv-centro, .vv-barra) { display: flex; }
+:root[data-vidro] .vv button { display: grid; place-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+:root[data-vidro] .vv svg { width: 18px; height: 18px; }
+:root[data-vidro] .vv-centro {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 58px; height: 58px; border-radius: 50%;
+  background: rgb(0 0 0 / .45) !important; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22), 0 6px 20px rgb(0 0 0 / .3);
+  transition: opacity 200ms var(--vidro-curva), scale 260ms var(--vidro-curva);
+}
+:root[data-vidro] .vv-centro svg { width: 26px; height: 26px; margin-left: 3px; }
+:root[data-vidro] .vv:not([data-parado]) .vv-centro { opacity: 0; scale: .8; pointer-events: none; }
+:root[data-vidro] .vv-barra {
+  position: absolute; left: 8px; right: 8px; bottom: 8px; align-items: center; gap: 8px; padding: 6px 10px;
+  border-radius: 999px; background: rgb(0 0 0 / .5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14);
+  font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+  transition: opacity 260ms var(--vidro-curva), translate 260ms var(--vidro-curva);
+}
+:root[data-vidro] .vv[data-quieto] { cursor: none; }
+:root[data-vidro] .vv[data-quieto] .vv-barra { opacity: 0; translate: 0 6px; pointer-events: none; }
+:root[data-vidro] .vv-barra button { width: 28px; height: 28px; border-radius: 50%; flex: none; }
+:root[data-vidro] .vv-barra button:hover { background: rgb(255 255 255 / .16); }
+:root[data-vidro] .vv-barra :is(.vv-agora, .vv-resta) { flex: none; min-width: 3.3ch; opacity: .85; }
+/* Trilha fininha que engrossa quando o mouse chega, como no iOS. */
+:root[data-vidro] .vv-trilha {
+  flex: 1; min-width: 40px; height: 4px; margin: 0; appearance: none; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(to right, #fff var(--progresso, 0%), rgb(255 255 255 / .3) var(--progresso, 0%));
+  transition: height 180ms var(--vidro-curva);
+}
+:root[data-vidro] .vv-trilha:is(:hover, :active, :focus-visible) { height: 7px; }
+:root[data-vidro] .vv-trilha::-webkit-slider-thumb { appearance: none; width: 0; height: 0; }
+:root[data-vidro] .vv-trilha:is(:hover, :active)::-webkit-slider-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
+:root[data-vidro] .vv :is(button, .vv-trilha):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+:root[data-vidro] .vv:fullscreen { width: 100%; border-radius: 0; display: grid; place-items: center; }
+:root[data-vidro] .vv:fullscreen > .chat-video { max-height: 100vh; height: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-vidro] .vv :is(.vv-centro, .vv-barra) { transition: opacity 150ms ease; }
+  :root[data-vidro] .vv:not([data-parado]) .vv-centro { scale: 1; }
+  :root[data-vidro] .vv[data-quieto] .vv-barra { translate: none; }
+}
 
 /* Onde as mensagens encontram o topo, elas somem num degradê em vez de bater numa linha. */
 :root[data-vidro] #chat-messages {
