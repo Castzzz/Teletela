@@ -7,7 +7,7 @@ function updateStreamWindowTheme(mainWindow, colors) {
   for (const child of players.get(mainWindow) || []) {
     if (child.isDestroyed()) continue;
     child.setBackgroundColor(colors.color);
-    if (process.platform !== 'darwin') child.setTitleBarOverlay({ ...colors, height: 44 });
+    if (process.platform !== 'darwin') child.setTitleBarOverlay({ ...colors, color: '#00000000', height: 44 });
   }
 }
 
@@ -27,7 +27,8 @@ function setupStreamWindow(mainWindow, shell, { getTitleBarColors = () => ({ col
           frame: true, backgroundColor: getTitleBarColors().color,
           ...(process.platform === 'darwin'
             ? { titleBarStyle: 'hiddenInset' }
-            : { titleBarStyle: 'hidden', titleBarOverlay: { ...getTitleBarColors(), height: 44 } }),
+            // Transparente: no Vidro o fundo colorido passa por baixo dos botões da janela.
+            : { titleBarStyle: 'hidden', titleBarOverlay: { ...getTitleBarColors(), color: '#00000000', height: 44 } }),
           autoHideMenuBar: true, resizable: true, maximizable: true,
           fullscreenable: true,
           webPreferences: {
