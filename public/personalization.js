@@ -1,4 +1,7 @@
-const DEFAULTS = { themeColor: '', accent: '', secondary: '', wallpaper: '', intensity: 15 };
+const DEFAULTS = { themeColor: '', accent: '', secondary: '', wallpaper: '', intensity: 15, vidroCores: [], vidroEstilo: 'padrao', vidroIcones: 'colorido' };
+const VIDRO_ESTILOS = ['transparente', 'padrao', 'fosco', 'colorido'], VIDRO_ICONES = ['colorido', 'escuro', 'tingido'];
+// Cores do fundo do Vidro quando a pessoa não escolheu nenhuma (a primeira é a cor do tema).
+const VIDRO_CORES_PADRAO = ['#7c3aed', '#3884ff', '#ff5ca8', '#28c8b4'];
 const COLOR = /^#[0-9a-f]{6}$/i;
 const IMAGE = /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i;
 export function normalizeAppearance(value = {}) {
@@ -6,7 +9,10 @@ export function normalizeAppearance(value = {}) {
     accent: COLOR.test(value?.accent) ? value.accent : '',
     secondary: COLOR.test(value?.secondary) ? value.secondary : '',
     wallpaper: typeof value?.wallpaper === 'string' && value.wallpaper.length <= 3 * 1024 * 1024 && IMAGE.test(value.wallpaper) ? value.wallpaper : '',
-    intensity: Number.isFinite(value?.intensity) ? Math.max(5, Math.min(30, Math.round(value.intensity))) : DEFAULTS.intensity };
+    intensity: Number.isFinite(value?.intensity) ? Math.max(5, Math.min(30, Math.round(value.intensity))) : DEFAULTS.intensity,
+    vidroCores: Array.isArray(value?.vidroCores) && value.vidroCores.length === 4 && value.vidroCores.every(cor => COLOR.test(cor)) ? [...value.vidroCores] : [],
+    vidroEstilo: VIDRO_ESTILOS.includes(value?.vidroEstilo) ? value.vidroEstilo : DEFAULTS.vidroEstilo,
+    vidroIcones: VIDRO_ICONES.includes(value?.vidroIcones) ? value.vidroIcones : DEFAULTS.vidroIcones };
 }
 // Mantém contraste nos botões que usam texto branco, inclusive ao escolher cores claras.
 export function readableAccent(color) {
@@ -32,6 +38,12 @@ export function applyAppearanceColors(state) {
     '--accent-soft': secondary && `color-mix(in srgb, ${secondary} 20%, transparent)`,
     '--accent-softer': secondary && `color-mix(in srgb, ${secondary} 12%, transparent)`
   };
+  // Visual Vidro: cores do fundo e estilos. A tela de entrada também passa por aqui.
+  const cores = Array.isArray(state?.vidroCores) && state.vidroCores.length === 4 && state.vidroCores.every(cor => COLOR.test(cor)) ? state.vidroCores : [];
+  cores.forEach((cor, i) => { tokens[`--vidro-c${i + 1}`] = cor; });
+  if (!cores.length) for (let i = 1; i <= 4; i++) tokens[`--vidro-c${i}`] = '';
+  root.dataset.vidroEstilo = VIDRO_ESTILOS.includes(state?.vidroEstilo) ? state.vidroEstilo : DEFAULTS.vidroEstilo;
+  root.dataset.vidroIcones = VIDRO_ICONES.includes(state?.vidroIcones) ? state.vidroIcones : DEFAULTS.vidroIcones;
   for (const [name, color] of Object.entries(tokens)) {
     if (color) root.style.setProperty(name, color);
     else root.style.removeProperty(name);
@@ -67,6 +79,17 @@ export function setupPersonalization({ prefs, savePrefs, showToast }) {
     $('personal-wallpaper-name').textContent = state.wallpaper ? 'Fundo salvo neste aparelho' : 'Nenhuma imagem escolhida';
     intensity.disabled = !state.wallpaper;
     for (const button of document.querySelectorAll('[data-personal-accent]')) button.setAttribute('aria-pressed', String(state.accent.toLowerCase() === button.dataset.personalAccent));
+    const escolhido = state.vidroCores.join(',').toLowerCase();
+    for (const button of document.querySelectorAll('[data-vidro-fundo]')) button.setAttribute('aria-pressed', String(button.dataset.vidroFundo === escolhido));
+    coresVidro().forEach((cor, i) => { $(`vidro-cor-${i + 1}`).value = cor; });
+    for (const button of document.querySelectorAll('button[data-vidro-estilo]')) button.setAttribute('aria-pressed', String(button.dataset.vidroEstilo === state.vidroEstilo));
+    for (const button of document.querySelectorAll('button[data-vidro-icones]')) button.setAttribute('aria-pressed', String(button.dataset.vidroIcones === state.vidroIcones));
+  }
+  // Sem cores escolhidas, os seletores mostram o fundo padrão (com a cor do tema na primeira).
+  function coresVidro() {
+    if (state.vidroCores.length) return state.vidroCores;
+    const tema = getComputedStyle(document.documentElement).getPropertyValue('--accent-brand').trim();
+    return [/^#[0-9a-f]{6}$/i.test(tema) ? tema : VIDRO_CORES_PADRAO[0], ...VIDRO_CORES_PADRAO.slice(1)];
   }
   let saving = Promise.resolve(), ultimaEscolha;
   function commit(next) {
@@ -121,6 +144,21 @@ export function setupPersonalization({ prefs, savePrefs, showToast }) {
     } catch { status.textContent = 'Não consegui abrir essa imagem. Tente outro arquivo.'; }
     finally { bitmap?.close(); }
   });
+  for (const button of document.querySelectorAll('[data-vidro-fundo]')) button.addEventListener('click', () => commit({ ...state, vidroCores: button.dataset.vidroFundo ? button.dataset.vidroFundo.split(',') : [] }));
+  for (let i = 1; i <= 4; i++) {
+    const seletor = $(`vidro-cor-${i}`);
+    const comCor = () => { const cores = [...coresVidro()]; cores[i - 1] = seletor.value; return { ...state, vidroCores: cores }; };
+    seletor.addEventListener('input', () => { state = applyAppearance(comCor()); });
+    seletor.addEventListener('change', () => commit(comCor()));
+  }
+  // A pílula anda primeiro e o app só recolore quando ela chega (280ms): repintar tudo no
+  // render por software travava os quadros e a cor mudava antes da pílula sair do lugar.
+  const segmento = (button, aplicar) => {
+    for (const irmao of button.parentElement.querySelectorAll('button')) irmao.setAttribute('aria-pressed', String(irmao === button));
+    setTimeout(aplicar, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 280);
+  };
+  for (const button of document.querySelectorAll('button[data-vidro-estilo]')) button.addEventListener('click', () => segmento(button, () => commit({ ...state, vidroEstilo: button.dataset.vidroEstilo })));
+  for (const button of document.querySelectorAll('button[data-vidro-icones]')) button.addEventListener('click', () => segmento(button, () => commit({ ...state, vidroIcones: button.dataset.vidroIcones })));
   for (const controle of document.querySelectorAll('.visual-choice input, #select-theme')) controle.addEventListener('change', sync);
   sync();
 }

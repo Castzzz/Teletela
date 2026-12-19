@@ -265,11 +265,10 @@
 .cassino-pessoa .corpo {
   position: absolute; inset: 0; image-rendering: pixelated;
   background-size: calc(var(--k) * 64px) calc(var(--k) * 96px);
-  background-position: 0 calc(var(--dir, 0) * var(--k) * -24px);
-  animation: cassino-passo .9s steps(4) infinite;
+  /* O passo (--passo, 0–3) vem do laço do cassino.js, que só troca quando muda: a animação
+     CSS de background-position recalculava o estilo de cada pessoa em todo quadro. */
+  background-position: calc(var(--passo, 0) * var(--k) * -16px) calc(var(--dir, 0) * var(--k) * -24px);
 }
-.cassino-pessoa.andando .corpo { animation-duration: .45s; }
-@keyframes cassino-passo { from { background-position-x: 0; } to { background-position-x: calc(var(--k) * -64px); } }
 .cassino-pessoa .placa {
   position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); white-space: nowrap; margin-bottom: 2px;
   padding: .05rem .3rem; border-radius: 5px; background: var(--px-ouro); color: #2a1d00; font-weight: 750; font-size: .6rem;
@@ -849,7 +848,7 @@
 @keyframes cassino-voar { to { transform: translate(-50%, -150%); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .cassino-slot, .cassino-pessoa .corpo, .cassino-canteiro.pronto, .cassino-loja-caixa { animation: none; }
+  .cassino-slot, .cassino-canteiro.pronto, .cassino-loja-caixa { animation: none; }
   .cassino-pessoa { transition: none; }
   .cassino-voa { animation-duration: .01s; }
 }

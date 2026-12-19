@@ -1,4 +1,6 @@
+import './janela-visivel.js';
 import { attachmentDraft, attachmentPayload } from './chat-attachments.js';
+import { confirmar } from './confirmar.js';
 import { festaDoDia } from './decoracoes.js';
 import { setupStreamAccess } from './stream-access.js';
 import { setupScreenPreviews } from './screen-previews.js';
@@ -7,6 +9,8 @@ import { messageLinks } from './chat-links.js';
 import { setupLinkPreviews, attachLinkPreview } from './link-previews.js';
 import { configurarIndiceTerminal, configurarNumerosTerminal, esconderAvisoSeJaVisto, canalComFoco, restaurarFocoDoCanal } from './terminal.js';
 import { setupVoiceClips } from './voice-clips.js';
+import { setupGravacao } from './gravacao.js';
+import { configurarOcioso } from './ocioso.js';
 import { setupMicrophoneTest } from './microphone-test.js';
 import { PRESENCE_LABELS, normalizePresence, savedPresence } from './presence.js';
 import { setupServerBranding } from './server-branding.js';
@@ -75,6 +79,7 @@ let channelOrganizer = null;
 let musicUI = null;
 let diceUI = null;
 let voiceClips = null;
+let gravacao = null;
 let watchTogetherUI = null;
 let stageSocialUI = null;
 let serverMembersUI = null;
@@ -188,6 +193,7 @@ function applyPerformancePrefs() {
   document.documentElement.classList.toggle('pause-in-background', isPauseBg);
 }
 applyPerformancePrefs();
+configurarOcioso({ prefs, savePrefs });
 
 // Sincroniza também ao abrir, caso o app já comece em segundo plano.
 function syncAppVisibility() {
@@ -434,6 +440,7 @@ const socket = io(SERVER_URL, {
       if (response.ok && profileCredential) proof = await profileProof(profileCredential, SERVER_URL, (await response.json()).challenge);
     } catch (_) { /* Servidores antigos continuam usando a credencial por sala. */ }
     cb({
+    recursos: ['gravacao'], // o servidor só deixa gravar se todo mundo na call vê o REC
     presence: savedPresence(prefs),
     invisible: savedPresence(prefs) === 'offline',
     accountToken: accountSession(prefs, SERVER_URL)?.token || '',
@@ -719,6 +726,7 @@ socket.on('me', ({ id, sfu, admin, music }) => {
   appState.myId = id;
   // Sala com SFU (servidor na nuvem): transmissões passam pelo servidor, não P2P
   appState.sfuEnabled = Boolean(sfu);
+  gravacao?.render();
   appState.serverHasAdmin = Boolean(admin);
   appState.musicEnabled = Boolean(music);
   musicUI?.syncChannel();
@@ -775,6 +783,7 @@ const handleChannelsSummary = (channelsList) => {
       canWrite: ch.canWrite !== false,
       description: ch.description || '',
       callStartedAt: ch.callStartedAt || null,
+      recording: ch.recording || null,
       userCount: ch.userCount ?? userMap.size,
       activeStreams: ch.activeStreams ?? 0,
       users: userMap
@@ -1107,6 +1116,7 @@ const handleUserLeft = (data) => {
   renderChannelsTree();
 
   if (channelId === appState.currentChannelId) {
+    if (popoverUserId === userId) closeUserPopover(); // o cartão estava preso ao bloco de quem saiu
     addSystemChatMessage(`${userName} saiu do canal.`, channelId);
     playCallSound(data.soundSeed, '', { kind: wasWatching && prefs.streamSounds !== false ? 'viewerLeft' : 'leave' });
     updateTopBar();
@@ -1232,7 +1242,7 @@ socket.on('chat-message', (msg) => {
   clearTyping(msg.userId);
   if (mentionsMe(msg)) notifyMention(msg, 'chat da call', openCallChat);
   if (msg.channelId === appState.currentChannelId) {
-    if (!appState.textView) { appendChatMessage(msg, chatAtEnd()); requestAnimationFrame(recordVisibleMessages); }
+    if (!appState.textView) { appendChatMessage(msg, chatAtEnd(), true); requestAnimationFrame(recordVisibleMessages); }
     // Chat da call fora da vista: acende a bolinha no balão do canal
     if ((appState.textView || $('#chat-drawer')?.classList.contains('collapsed')) && msg.userId !== appState.myId) {
       if (!callReadAt.has(msg.channelId)) callReadAt.set(msg.channelId, msg.timestamp - 1);
@@ -1483,12 +1493,12 @@ function canDeleteChannel(ch) {
   return hasPermission(appState, 'manageChannels') || Boolean(ch.createdBy && ch.createdBy === myProfile.id);
 }
 
-function deleteChannel(chId) {
+async function deleteChannel(chId) {
   const ch = appState.channels.get(chId);
   if (!ch) return;
   const inside = ch.users.size;
   const warn = inside > 0 ? `\n\n${inside === 1 ? '1 pessoa está' : `${inside} pessoas estão`} nele e vai sair da call.` : '';
-  if (!window.confirm(`Apagar o canal #${ch.name}? Não dá pra desfazer.${warn}`)) return;
+  if (!(await confirmar(`Apagar o canal #${ch.name}? Não dá pra desfazer.${warn}`, { confirmar: 'Apagar', perigo: true }))) return;
   socket.emit('delete-channel', { channelId: chId }, (res) => {
     if (res?.success) showToast(`🗑️ Canal #${ch.name} apagado.`, 'success');
     else showToast(`❌ ${res?.error || 'Não deu pra apagar o canal.'}`, 'error');
@@ -1546,6 +1556,7 @@ function renderChannelsTree() {
     row.innerHTML = `
       <span class="channel-speaker-icon"${ch.hasPassword ? ' title="Canal com senha" aria-label="Canal com senha"' : ''}>${ch.hasPassword ? CHANNEL_LOCK_SVG : icon}</span>
       <span class="channel-name"><span class="channel-label">${escapeHtml(ch.name)}</span>${ch.isAfk || ch.isPrivate ? `<span class="channel-kind">${ch.isAfk ? 'Ausentes' : ''}${ch.isAfk && ch.isPrivate ? ' · ' : ''}${ch.isPrivate ? 'Restrito' : ''}</span>` : ''}</span>
+      ${ch.recording ? '<span class="channel-rec" title="Esta call está sendo gravada" aria-label="Gravando">REC</span>' : ''}
       ${userCount > 0 && ch.callStartedAt ? `<span class="channel-call-timer" data-call-timer="${Number(ch.callStartedAt)}" title="Tempo ativo da call">${formatCallClock(ch.callStartedAt)}</span>` : ''}
       ${isActive
         ? `<button type="button" class="channel-chat-btn${hasUnread ? ' has-unread' : ''}" title="Abrir o chat da call" aria-label="Abrir o chat da call">${CHAT_BUBBLE_SVG}</button>`
@@ -1838,8 +1849,11 @@ function updateVoiceLounge() {
       const timerBadge = ch?.callStartedAt
         ? ` <span class="lounge-call-timer" data-call-timer="${Number(ch.callStartedAt)}" title="Tempo ativo desta call">${formatCallClock(ch.callStartedAt)}</span>`
         : '';
+      const recBadge = ch?.recording
+        ? ` <button type="button" class="lounge-rec" data-gravacao-abrir title="Esta call está sendo gravada">REC <span data-call-timer="${Number(ch.recording.startedAt)}">${formatCallClock(ch.recording.startedAt)}</span></button>`
+        : '';
       // Só o nome: o ícone ao lado e a barra lateral já dizem que é canal de voz.
-      title.innerHTML = `${escapeHtml(name)}${timerBadge}`;
+      title.innerHTML = `${escapeHtml(name)}${timerBadge}${recBadge}`;
     } else {
       title.textContent = 'Escolha um canal para começar';
     }
@@ -1885,6 +1899,8 @@ function updateVoiceLounge() {
       }
       card.classList.add('lounge-user-card');
       card.dataset.userId = u.id;
+      // A cor da pessoa vai pro CSS: o Vidro pinta o fundo do cartão com ela (como o FaceTime).
+      card.style.setProperty('--cor-pessoa', safeColor(u.color));
       const avatarTag = terminal ? 'button' : 'div';
       const avatarAttrs = terminal ? ` type="button" aria-label="${escapeHtml(`Ver perfil de ${u.name}`)}"` : '';
       const transmissoes = liveBadgesHtml(u);
@@ -2003,8 +2019,13 @@ function avatarInnerHtml(u) {
 
 function avatarPhotoHtml(src, initials, rawCrop) {
   const crop = normalizeImageCrop(rawCrop);
-  return `<span class="avatar-photo profile-image-window"><img class="avatar-animated" style="${imageCropStyle(crop)}" data-crop="${escapeHtml(JSON.stringify(crop))}" src="${escapeHtml(src)}" alt="" data-initials="${initials}" onload="window.freezeAvatar?.(this)" /></span><canvas class="avatar-static" width="128" height="128"></canvas>`;
+  return `<span class="avatar-photo profile-image-window"><img class="avatar-animated" style="${imageCropStyle(crop)}" data-crop="${escapeHtml(JSON.stringify(crop))}" src="${escapeHtml(src)}" alt="" data-initials="${initials}" /></span><canvas class="avatar-static" width="128" height="128"></canvas>`;
 }
+
+// load não sobe na árvore: com captura, um ouvinte só congela todo avatar animado que carregar.
+document.addEventListener('load', (e) => {
+  if (e.target?.classList?.contains('avatar-animated')) freezeAvatar(e.target);
+}, true);
 
 document.addEventListener('error', (e) => {
   const img = e.target;
@@ -2136,10 +2157,12 @@ function renderChannelChat(channelId) {
   restoreReading();
 }
 
-function appendChatMessage(msg, autoScroll = true) {
+function appendChatMessage(msg, autoScroll = true, nova = false) {
   const container = $('#chat-messages');
   if (!container) return;
   const div = buildChatMessage(msg);
+  // Só a que chegou agora anima (Vidro); redesenhar o histórico ou trocar a mensagem não.
+  if (nova) div.classList.add('chat-msg-nova');
   // Imagem que demora a carregar empurra o chat: desce de novo quando ela chegar
   const img = div.querySelector('.chat-image');
   if (img && autoScroll && !appState.textView) img.addEventListener('load', () => { if (div.isConnected && container.classList.contains('follow-latest')) container.scrollTop = container.scrollHeight; }, { once: true });
@@ -2325,8 +2348,8 @@ function startEditMessage(id) {
   });
 }
 
-function deleteChatMessage(id) {
-  if (!window.confirm('Apagar essa mensagem?')) return;
+async function deleteChatMessage(id) {
+  if (!(await confirmar('Apagar essa mensagem?', { confirmar: 'Apagar', perigo: true }))) return;
   socket.emit('message-delete', { ...chatScope(), messageId: id }, (res) => {
     if (!res?.success) showToast(`❌ ${res?.error || 'Não deu pra apagar.'}`, 'error');
   });
@@ -2667,11 +2690,11 @@ function setupSoundboard() {
     if (e.key === 'Escape') close();
   });
 
-  pop.addEventListener('click', (e) => {
+  pop.addEventListener('click', async (e) => {
     const del = e.target.closest('[data-delete-sound]');
     if (del) {
       const sound = appState.soundboard.find((x) => x.id === del.dataset.deleteSound);
-      if (!sound || !window.confirm(`Apagar o som "${sound.name}"?`)) return;
+      if (!sound || !(await confirmar(`Apagar o som "${sound.name}"?`, { confirmar: 'Apagar', perigo: true }))) return;
       socket.emit('soundboard-delete', { id: sound.id }, (res) => {
         if (!res?.success) showToast(`❌ ${res?.error || 'Não deu pra apagar.'}`, 'error');
       });
@@ -2862,7 +2885,7 @@ function renderTyping() {
   el.innerHTML = `<span class="typing-dots"><i></i><i></i><i></i></span>${who} digitando…`;
 }
 
-function tickTemporaryMessages() {
+function tickTemporaryMessages(naTela = true) {
   const now = Date.now();
   for (const list of appState.channelChats.values()) {
     for (let i = list.length - 1; i >= 0; i--) {
@@ -2876,7 +2899,7 @@ function tickTemporaryMessages() {
       if (list[i]?.expiresAt && list[i].expiresAt <= now) list.splice(i, 1);
     }
   }
-  const container = $('#chat-messages');
+  const container = naTela && $('#chat-messages');
   if (!container) return;
   container.querySelectorAll('.chat-badge-temp[data-expires-at]').forEach((badge) => {
     const exp = Number(badge.dataset.expiresAt);
@@ -2901,9 +2924,11 @@ function setupTyping() {
     lastTypingSentAt = now;
     socket.emit('typing', chatScope());
   });
+  // Sem ninguém digitando não há o que apagar no aviso; e escondido não precisa contar os segundos
+  // das temporárias na tela (a lista continua limpando; ao voltar, o próximo segundo tira as vencidas).
   setInterval(() => {
-    renderTyping();
-    tickTemporaryMessages();
+    for (const map of typingNow.values()) if (map.size) { renderTyping(); break; }
+    tickTemporaryMessages(!document.hidden);
   }, 1000);
 }
 
@@ -2942,7 +2967,7 @@ function setupProfileTransfer() {
       if (data?.app !== 'teletela' || !p || typeof p.id !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(p.id) || typeof p.name !== 'string') {
         throw new Error('Esse arquivo não é um perfil do Teletela.');
       }
-      if (!window.confirm(`Trocar o seu perfil pelo de "${p.name}"? O app vai recarregar.`)) return;
+      if (!(await confirmar(`Trocar o seu perfil pelo de "${p.name}"? O app vai recarregar.`, { confirmar: 'Trocar perfil' }))) return;
       const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
       const profile = {
         id: p.id,
@@ -3044,7 +3069,8 @@ function chatImageHtml(image) {
 }
 
 function chatAttachmentHtml(attachment) {
-  if (!attachment || typeof attachment.url !== 'string' || !/^\/api\/(chat|text)-file\/[a-f0-9-]{36}\.(bin|mp4|webm|wav)$/.test(attachment.url)) return '';
+  // rec-… é o zip da gravação de reunião (só em canal de texto, com cota própria no servidor).
+  if (!attachment || typeof attachment.url !== 'string' || !/^\/api\/(chat-file\/|text-file\/(rec-)?)[a-f0-9-]{36}\.(bin|mp4|webm|wav)$/.test(attachment.url)) return '';
   const url = chatAssetUrl(attachment.url);
   const name = typeof attachment.name === 'string' ? attachment.name : 'Arquivo';
   const size = Number(attachment.size) || 0;
@@ -3305,9 +3331,9 @@ function renderTextChannels() {
       }
     });
     li.querySelector('.channel-settings-btn')?.addEventListener('click', e => { e.stopPropagation(); permissionUI.openChannelSettings('text', ch.id); });
-    li.querySelector('.channel-delete-btn')?.addEventListener('click', (e) => {
+    li.querySelector('.channel-delete-btn')?.addEventListener('click', async (e) => {
       e.stopPropagation();
-      if (!window.confirm(`Apagar o canal de texto #${ch.name}? Todas as mensagens e imagens dele somem. Não dá pra desfazer.`)) return;
+      if (!(await confirmar(`Apagar o canal de texto #${ch.name}? Todas as mensagens e imagens dele somem. Não dá pra desfazer.`, { confirmar: 'Apagar', perigo: true }))) return;
       socket.emit('delete-text-channel', { channelId: ch.id }, (res) => {
         if (res?.success) showToast(`🗑️ Canal #${ch.name} apagado.`, 'success');
         else showToast(`❌ ${res?.error || 'Não deu pra apagar o canal.'}`, 'error');
@@ -3608,7 +3634,7 @@ socket.on('text-message', (msg) => {
   if (appState.textView === msg.channelId) {
     const container = $('#chat-messages');
     const follow = container.classList.contains('follow-latest') || isMyMessage(msg);
-    appendChatMessage(msg, follow);
+    appendChatMessage(msg, follow, true);
     requestAnimationFrame(recordVisibleMessages);
   }
   renderTextChannels();
@@ -4939,11 +4965,11 @@ function setupUserPopover() {
   $('#user-popover-server-deafen')?.addEventListener('click', () =>
     moderate('admin-deafen-user', 'serverDeafened', (name, on) => (on ? `🎧 ${name} está ensurdecido.` : `🎧 ${name} voltou a ouvir.`)));
 
-  $('#user-popover-kick')?.addEventListener('click', () => {
+  $('#user-popover-kick')?.addEventListener('click', async () => {
     const u = findUser(popoverUserId);
     if (!u) return;
     closeUserPopover();
-    if (!window.confirm(`Tirar ${u.name} da call?`)) return;
+    if (!(await confirmar(`Tirar ${u.name} da call?`, { confirmar: 'Tirar da call', perigo: true }))) return;
     socket.emit('kick-user', { userId: u.id }, (res) => {
       if (res?.success) showToast(`🚪 ${u.name} saiu da call.`, 'success');
       else showToast(`❌ ${res?.error || 'Não deu pra tirar da call.'}`, 'error');
@@ -5624,12 +5650,12 @@ function setupRoomPasswordAdmin() {
     if (!password) return showToast('Digite a senha nova.');
     socket.emit('admin-set-room-password', { password }, done('🔒 Senha da sala salva. Quem já usa o app continua entrando direto.'));
   });
-  $('#btn-room-password-remove')?.addEventListener('click', () => {
-    if (!window.confirm('Tirar a senha da sala? Qualquer um com o endereço vai poder entrar.')) return;
+  $('#btn-room-password-remove')?.addEventListener('click', async () => {
+    if (!(await confirmar('Tirar a senha da sala? Qualquer um com o endereço vai poder entrar.', { confirmar: 'Tirar senha', perigo: true }))) return;
     socket.emit('admin-set-room-password', { password: '' }, done('🔓 Senha da sala tirada.'));
   });
-  $('#btn-room-reset-members')?.addEventListener('click', () => {
-    if (!window.confirm('Quem não estiver online agora vai precisar digitar a senha da sala na próxima vez. Continuar?')) return;
+  $('#btn-room-reset-members')?.addEventListener('click', async () => {
+    if (!(await confirmar('Pedir a senha de novo pra quem está offline? Quem não estiver online agora vai precisar digitar a senha da sala na próxima vez.', { confirmar: 'Continuar' }))) return;
     socket.emit('admin-reset-members', {}, done('Pronto: quem não está online vai precisar da senha.'));
   });
 }
@@ -5661,9 +5687,9 @@ function setupAdminSettings() {
   };
   loginBtn?.addEventListener('click', login);
   input?.addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
-  $('#btn-owner-recover')?.addEventListener('click', () => {
+  $('#btn-owner-recover')?.addEventListener('click', async () => {
     const key = input?.value.trim();
-    if (!key || !window.confirm('Recuperar a propriedade para este perfil? O dono anterior perderá a propriedade.')) return;
+    if (!key || !(await confirmar('Recuperar a propriedade para este perfil? O dono anterior perderá a propriedade.', { confirmar: 'Recuperar', perigo: true }))) return;
     socket.emit('owner-recover', { key }, res => {
       if (res?.success) { input.value = ''; saveAdminKey(''); showToast('Propriedade recuperada para este perfil.', 'success'); }
       else showToast(res?.error || 'Não foi possível recuperar.', 'error');
@@ -5691,7 +5717,7 @@ function setupThemeSelect() {
   });
 
   for (const option of document.querySelectorAll('.visual-choice input')) {
-    option.checked = option.value === document.documentElement.dataset.visual;
+    option.checked = option.value === ('vidro' in document.documentElement.dataset ? 'vidro' : document.documentElement.dataset.visual);
     option.addEventListener('change', async () => {
       window.aplicarVisual(option.value);
       updateVoiceLounge();
@@ -5732,14 +5758,14 @@ function setupPerformanceSelect() {
 }
 
 // Novidades da versão: mostra uma vez só (quem abre o app pela primeira vez vê o perfil, não isso)
-const WHATS_NEW_VERSION = '5.2.7';
+const WHATS_NEW_VERSION = '5.5.1';
 let whatsNewReturnFocus = null;
 
 function openWhatsNew(seen = 0, returnFocus = document.activeElement) {
   closeUserPopover();
   whatsNewReturnFocus = returnFocus;
   const seenParts = String(seen).split('.').map(Number);
-  for (const version of ['5-2-6', '5-2-5', '5-2-4', '5-2-3', '5-2-2', '5-2-1', '5-2-0', '5-1-5', '5-1-4', '5-1-3', '5-1-2', '5-1-1', '5-1-0', '5-0-1', '5-0-0', '4-9-0', '4-8-0', '4-7-0', '4-6-0', '4-5-1', '4-5-0', '4-4-0', '4-3-3', '4-3-2', '4-3-1', '4-3-0', '4-2-1', '4-2-0', '4-1-0', '4-0-0', '3-9-0', '3-8-0', '3-7-0', '3-6-2', '3-6-0', '3-5-0', '3-4-1', '3-4', '3-3', '3-2', '3-1', '3-0', '2-2', '2-1', '2-0']) {
+  for (const version of ['5-2-8', '5-2-7', '5-2-6', '5-2-5', '5-2-4', '5-2-3', '5-2-2', '5-2-1', '5-2-0', '5-1-5', '5-1-4', '5-1-3', '5-1-2', '5-1-1', '5-1-0', '5-0-1', '5-0-0', '4-9-0', '4-8-0', '4-7-0', '4-6-0', '4-5-1', '4-5-0', '4-4-0', '4-3-3', '4-3-2', '4-3-1', '4-3-0', '4-2-1', '4-2-0', '4-1-0', '4-0-0', '3-9-0', '3-8-0', '3-7-0', '3-6-2', '3-6-0', '3-5-0', '3-4-1', '3-4', '3-3', '3-2', '3-1', '3-0', '2-2', '2-1', '2-0']) {
     const parts = version.split('-').map(Number);
     // Compara também a correção: quem viu 3.4.0 ainda precisa das novidades de 3.4.1.
     const difference = parts.findIndex((part, index) => part !== (seenParts[index] || 0));
@@ -7266,13 +7292,20 @@ async function createVoiceOfferForUser(targetId) {
   }
 }
 
-async function handleIncomingVoiceOffer(senderId, sdp) {
+async function handleIncomingVoiceOffer(senderId, sdp, forcar = false) {
   // As duas pontas mandaram oferta juntas (ligaram o mic ou entraram ao mesmo tempo): antes cada
   // uma fechava a sua e respondia a da outra, e ninguém se ouvia até reiniciar o app.
   // Agora quem tem o id "maior" mantém a própria oferta e ignora a outra; a outra ponta responde.
   const existing = appState.voicePeers.get(senderId);
-  if (existing && existing.signalingState === 'have-local-offer' && appState.myId > senderId) {
+  if (!forcar && existing && existing.signalingState === 'have-local-offer' && appState.myId > senderId) {
     console.log(`[WebRTC] Colisão de ofertas de voz com ${senderId}: mantendo a minha`);
+    // Se a outra ponta descartou a minha (ligou o mic no meio da resposta), a resposta nunca
+    // chega e ninguém se ouve: sem resposta em 2 s, fico com a oferta dela.
+    setTimeout(() => {
+      if (appState.voicePeers.get(senderId) === existing && existing.signalingState === 'have-local-offer') {
+        handleIncomingVoiceOffer(senderId, sdp, true);
+      }
+    }, 2000);
     return;
   }
 
@@ -7376,8 +7409,10 @@ function onWebRTCChannelChange(oldChannelId, newChannelId) {
   stopAllExtraScreens();
   if (oldChannelId && oldChannelId !== newChannelId) streamAccess.mudouDeCall();
 
-  // Fora da call, o Android não deve manter captura sem o serviço de microfone.
-  if (window.TeletelaAndroid && !newChannelId) {
+  // Fora da call ninguém ouve: solta o microfone (some o aviso de gravação do sistema) e para o
+  // detector de voz. Antes só o Android fazia isso e o PC seguia capturando e filtrando ruído.
+  if (!newChannelId) {
+    micGeracao++; // um microfone que ainda está abrindo chega atrasado e é descartado
     appState.localMicStream?.getTracks().forEach(track => track.stop());
     appState.localMicStream = null;
     appState.vadDetector?.setEnabled(false);
@@ -7439,12 +7474,24 @@ async function openMicrophone(deviceId) {
   });
 }
 
+// Cada abertura de microfone ganha um número; sair da call ou abrir outro aumenta o número, e
+// a abertura que terminar depois disso (o pedido ao sistema pode demorar) fecha o que abriu.
+let micGeracao = 0;
+const micAtrasado = (geracao, stream) => {
+  if (geracao === micGeracao && appState.currentChannelId) return false;
+  stream?.getTracks().forEach((t) => t.stop());
+  return true;
+};
+
 // Troca o microfone em uso (outro dispositivo ou outro filtro) sem derrubar as chamadas
 async function restartMicrophone(deviceId) {
   try {
+    const geracao = ++micGeracao;
     const wasEnabled = appState.localMicStream?.getAudioTracks()[0]?.enabled ?? true;
     appState.localMicStream?.getTracks().forEach((t) => t.stop());
-    appState.localMicStream = await openMicrophone(deviceId);
+    const novo = await openMicrophone(deviceId);
+    if (micAtrasado(geracao, novo)) return false;
+    appState.localMicStream = novo;
     const newTrack = appState.localMicStream.getAudioTracks()[0];
     if (newTrack) newTrack.enabled = wasEnabled && appState.myUser.isMicOn;
     voiceClips?.setMic();
@@ -7479,17 +7526,21 @@ async function onMicrophoneToggle(isMicOn) {
     return;
   }
 
-  // O botão pode escolher o estado antes de entrar, sem abrir o microfone no Android.
-  if (isMicOn && window.TeletelaAndroid && !appState.currentChannelId) return;
+  // O botão pode escolher o estado antes de entrar, sem abrir o microfone (abre ao entrar na call).
+  if (isMicOn && !appState.currentChannelId) return;
 
   if (isMicOn) {
+    let geracao = micGeracao;
     try {
       if (!appState.localMicStream?.getAudioTracks().some(track => track.readyState === 'live')) {
-        appState.localMicStream = await openMicrophone();
+        geracao = ++micGeracao;
+        const novo = await openMicrophone();
+        if (micAtrasado(geracao, novo)) return;
+        appState.localMicStream = novo;
       }
 
       // A permissão pode ter ficado aberta enquanto a pessoa saía da call.
-      if (window.TeletelaAndroid && !appState.currentChannelId) {
+      if (!appState.currentChannelId) {
         appState.localMicStream.getTracks().forEach(track => track.stop());
         appState.localMicStream = null;
         return;
@@ -7535,7 +7586,12 @@ async function onMicrophoneToggle(isMicOn) {
         }
       }
     } catch (err) {
+      // Uma tentativa velha que falhou depois de outra ter aberto o microfone não pode marcar
+      // mudo: o botão mostraria desligado com a voz da tentativa nova ainda indo pra call.
+      if (geracao !== micGeracao) return;
       console.error('[WebRTC] Failed to acquire microphone:', err);
+      appState.localMicStream?.getAudioTracks().forEach((track) => { track.enabled = false; });
+      appState.vadDetector?.setEnabled(false);
       appState.myUser.isMicOn = false;
       savePrefs({ micOn: false });
       updateMicButton();
@@ -8768,6 +8824,7 @@ function initApp() {
   }
   initAudioSystem();
   voiceClips = setupVoiceClips({ appState, socket, showToast });
+  gravacao = setupGravacao({ appState, socket, showToast });
   musicUI = setupMusic({ socket, appState, prefs, savePrefs, showToast, createSfuSession: options => new SfuSession(options),
     onPanelChange: () => { updateTextLayout(); serverMembersUI?.renderVisibility(); } });
   configurarApostas({ socket, appState, showToast });

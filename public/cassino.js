@@ -3,6 +3,7 @@
 // pra mostrar o cofre enchendo e as plantas crescendo entre uma resposta e outra.
 import * as R from './cassino-regras.js';
 import { criarSons, somDeFicha } from './sons-mesa.js';
+import { confirmar } from './confirmar.js';
 
 const { HORA, DIA } = R;
 const fmt = n => Math.floor(n).toLocaleString('pt-BR');
@@ -75,6 +76,15 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
 
   let aba = 'salao';            // qual jogo o salão está mostrando
   let e = null;                 // seu estado (vindo do servidor)
+  // Previsão do coin/h (simula as próximas horas): guardada uns segundos pra não refazer a cada desenho.
+  const cachePrev = new WeakMap(); // por estado (o seu e o do amigo visitado)
+  function prev(x, t) {
+    const c = cachePrev.get(x);
+    if (c && c.f === x.fichas && Math.abs(t - c.t) < 5000) return c.v;
+    const v = R.previsao(x, t);
+    cachePrev.set(x, { f: x.fichas, t, v });
+    return v;
+  }
   let saldo = null;             // carteira
   let diferenca = 0;            // relógio do servidor - relógio daqui
   let teste = false, erroConta = null, temporada = null;
@@ -327,7 +337,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     if (!e) { status.textContent = 'Rende coins até com o app fechado'; return; }
     R.avancar(e, agora());
     const taxa = R.taxaHora(e, agora()), cheio = taxa > 0 && e.cofre >= taxa * R.cofreHoras(e) - 0.01;
-    status.textContent = !taxa ? 'Compre a primeira máquina' : cheio ? 'Cofre cheio! Venha coletar' : `${fmt(e.cofre)} no cofre · ${fmt(taxa)}/h`;
+    status.textContent = !taxa ? 'Compre a primeira máquina' : cheio ? 'Cofre cheio! Venha coletar' : `${fmt(e.cofre)} no cofre · ${fmt(prev(e, agora()).total)}/h`;
     cartao.dataset.vivo = taxa ? '1' : '';
     cartao.classList.toggle('chamando', cheio);
     cartao.setAttribute('aria-label', 'Seu cassino. ' + status.textContent);
@@ -355,7 +365,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   function desenharTopo() {
     const t = agora(), taxa = R.taxaHora(e, t), horas = R.cofreHoras(e), limite = taxa * horas;
     const pct = limite ? Math.min(100, e.cofre / limite * 100) : 0;
-    $('.cassino-taxa').textContent = fmt(taxa);
+    $('.cassino-taxa').textContent = fmt(prev(e, t).total);
     // Selo da inauguração do lado da taxa (criado aqui pra não mexer no HTML da tela)
     let selo = $('.cassino-inaug');
     if (!selo) { selo = document.createElement('span'); selo.className = 'cassino-inaug'; $('.cassino-taxa').parentElement.append(selo); }
@@ -510,7 +520,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     const linhas = prods.map(c => linha(R.CULTURAS[c].icone, R.CULTURAS[c].produto, R.consumoBar(x), R.precoBar(x, c)))
       .concat(pratos.map(k => linha(R.ITENS[k].icone, R.COZINHA[k].nome, R.porHoraCozinha(x), R.precoPrato(x, k)))).join('');
     // sem a inauguração, pra bater com a etiqueta do bar no salão (o dobro aparece só no total)
-    const total = R.rendaBar(x) + R.rendaCozinha(x);
+    const total = prev(x, t).bar;
     let h = '<p class="ajuda-bar-intro">O bar é uma lojinha: os clientes compram o que está no celeiro e na despensa, toda hora, e o dinheiro cai no cofre. É só isso, ele não mexe nas máquinas.</p>';
     h += linhas
       ? `<table class="ajuda-bar-tabela"><thead><tr><th>Produto</th><th>Vende</th><th>Preço</th><th>Rende</th></tr></thead><tbody>${linhas}</tbody></table>`
@@ -518,7 +528,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       : '<p class="ajuda-bar-agora">Agora o bar não tem nada pra vender: plante e deixe o celeiro encher.</p>';
     h += balancoCeleiro(x, prods);
     h += regras;
-    h += `<p class="ajuda-bar-total">O bar rende <b>${fmt(total)} coins/h</b>.${ins > 1 ? ` Na inauguração tudo vale em dobro: <b>${fmt(total * ins)} coins/h</b>.` : ''}</p>`;
+    h += `<p class="ajuda-bar-total">O bar rende <b>${fmt(total)} coins/h</b> nas próximas ${R.PREVISAO_HORAS} h (a tabela é agora; a média já conta o que vai acabar).${ins > 1 ? ` Na inauguração tudo vale em dobro: <b>${fmt(total * ins)} coins/h</b>.` : ''}</p>`;
     return h;
   }
   // Quanto de cada cultura entra (canteiros, com o adubo) e quanto o bar gasta por hora,
@@ -1277,7 +1287,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   }
   // Escala que encosta a grade nas bordas do espaço (5.2: antes era múltiplo de 1/4, que
   // deixava até ~190 px de tapete de enfeite dos lados, onde não dava pra pôr nada).
-  const escalaQueCabe = (larg, alt, w, h, max) => Math.max(0.5, Math.min(max, Math.floor(Math.min(larg / w, alt / h) * 100) / 100));
+  // Piso 0,3 (era 0,5): o salão cheio (768 px) passava da tela no celular.
+  const escalaQueCabe = (larg, alt, w, h, max) => Math.max(0.3, Math.min(max, Math.floor(Math.min(larg / w, alt / h) * 100) / 100));
 
   function medirEscala() {
     const cenaEl = $('.cassino-cena[data-cena="cassino"]');
@@ -1358,7 +1369,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       por(info, '<span class="cassino-produtos">' + Object.entries(R.CULTURAS).filter(([c]) => x.culturas[c] && !R.upgradeBarDe(x, c)).map(([c, cu]) =>
         `<img src="cassino/${cu.icone}.png" class="${ativos.has(c) ? '' : 'vazio'}" title="${cu.produto}: ${fmt(x.estoque[c] || 0)} porções${!ativos.has(c) && R.reservaCeleiro(x) > 0 ? ` (precisa de ${R.reservaCeleiro(x) + 1} p/ vender no bar)` : ''}" alt="${cu.produto}">`).join('')
         + R.pratosNoBar(x).map(k => `<img src="cassino/${R.ITENS[k].icone}.png" title="${R.COZINHA[k].nome} (cozinha): ${fmt(Math.floor(x.despensa[k]))} na despensa" alt="${R.COZINHA[k].nome}">`).join('')
-        + `</span><span class="cassino-aviso">${fmt(R.rendaBar(x) + R.rendaCozinha(x))}/h</span>` + BOTAO_AJUDA_BAR());
+        + `</span><span class="cassino-aviso" title="Média das próximas ${R.PREVISAO_HORAS} h">${fmt(prev(x, agora()).bar)}/h</span>` + BOTAO_AJUDA_BAR());
     }
     atualizarGente(x);
     desenharGorjetas(x);
@@ -1451,10 +1462,16 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     colocar(p);
     return p;
   }
+  // Só escreve no estilo quando muda: com os valores arredondados, a maior parte dos quadros
+  // repetiria o mesmo transform/zIndex e ainda assim custaria um recálculo de estilo.
   function colocar(p) {
     const z = p.fixo?.z ?? Math.round(p.fy);
-    p.el.style.transform = `translate(${Math.round((p.fx - 8) * k)}px, ${Math.round((p.fy - 24) * k)}px)`;
-    p.el.style.zIndex = z;
+    const tr = `translate(${Math.round((p.fx - 8) * k)}px, ${Math.round((p.fy - 24) * k)}px)`;
+    if (p.tr !== tr) { p.el.style.transform = tr; p.tr = tr; }
+    if (p.z !== z) { p.el.style.zIndex = z; p.z = z; }
+  }
+  function direcao(p, dir) {
+    if (p.dir !== dir) { p.el.style.setProperty('--dir', dir); p.dir = dir; }
   }
   // Células livres num dos lados da peça + pra que direção olhar (folha: 0 baixo, 1 esq, 2 dir, 3 cima).
   function ladoPeca(r, lado, faixa = 'toda') {
@@ -1539,7 +1556,10 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
     p.espera = performance.now() + 1500;
   }
-  let ultimoQuadro = 0, ultimoTickFazenda = 0;
+  // O laço só roda com o cassino aberto e visível (antes rodava em todas as telas desde o boot)
+  // e desenha no máximo 30 quadros/s: pixel art andando devagar fica igual e o custo cai muito
+  // em monitor de 144/180 Hz.
+  let ultimoQuadro = 0, rafCassino = 0, ultimoTickFazenda = 0;
   const fazendaVisivel = () => ativo() && cena === 'roca' && !document.hidden;
   function adiantarFazenda(tAgora) {
     if (!ultimoTickFazenda || !bichos.length || editandoFaz) { ultimoTickFazenda = tAgora; return; }
@@ -1563,34 +1583,44 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     for (const b of bichos) { quadroBicho(b, tAgora); colocarBicho(b); }
     ultimoTickFazenda = tAgora;
   }
+  function ligarQuadro() {
+    if (!rafCassino && ativo() && !document.hidden) rafCassino = requestAnimationFrame(quadro);
+  }
   function quadro(t) {
-    requestAnimationFrame(quadro);
-    const dt = Math.min(0.1, (t - ultimoQuadro) / 1000); ultimoQuadro = t;
+    rafCassino = 0;
     if (!ativo() || document.hidden) return;
+    rafCassino = requestAnimationFrame(quadro);
+    if (t - ultimoQuadro < 1000 / 30 - 2) return;
+    const dt = Math.min(0.1, (t - ultimoQuadro) / 1000); ultimoQuadro = t;
     if (cena === 'roca') {
       adiantarFazenda(t);
       ultimoTickFazenda = t;
       return animarFazenda(t, dt, false);
     }
     if (cena !== 'cassino' || editando || !grade) return;
-    const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduzir = semMovimento.matches;
     for (const p of gente) {
+      // folha de 4 passos: 0,9 s por volta parado, 0,45 s andando (era o keyframe cassino-passo)
+      const qPasso = reduzir ? 0 : Math.floor(t / (p.rota.length ? 112.5 : 225)) % 4;
+      if (p.passo !== qPasso) { p.el.style.setProperty("--passo", qPasso); p.passo = qPasso; }
       if (!p.rota.length) {
         if (p.espera === Infinity) p.espera = t + p.parado;
-        if (p.el.classList.contains('andando')) { p.el.classList.remove('andando'); p.el.style.setProperty('--dir', p.olhar ?? 0); }
+        if (p.andando) { p.andando = false; p.el.classList.remove('andando'); direcao(p, p.olhar ?? 0); }
         if (t >= p.espera) proximo(p);
         continue;
       }
       const [ax, ay] = p.rota[0];
       const dx = ax - p.fx, dy = ay - p.fy, d = Math.hypot(dx, dy), passo = (p.papel === 'barman' ? 14 : 24) * dt;
       if (reduzir || d <= passo) { p.fx = ax; p.fy = ay; p.rota.shift(); } else { p.fx += dx / d * passo; p.fy += dy / d * passo; }
-      p.el.classList.add('andando');
+      if (!p.andando) { p.andando = true; p.el.classList.add('andando'); }
       // linhas da folha: 0 frente, 1 esquerda, 2 direita, 3 costas
-      if (d > 0.01) p.el.style.setProperty('--dir', Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0));
+      if (d > 0.01) direcao(p, Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0));
       colocar(p);
     }
   }
-  requestAnimationFrame(quadro);
+  document.addEventListener('visibilitychange', ligarQuadro);
+  // Abrir o palco de novo (já na aba do cassino) não dispara troca de aba.
+  new MutationObserver(ligarQuadro).observe(palco, { attributes: true, attributeFilter: ['hidden'] });
 
   // ---------- Editar o salão ----------
   // Arrasta a peça pela grade (ou foca e usa as setas); tecla R ou botão gira. Verde cabe, vermelho não.
@@ -3691,8 +3721,10 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     const e = b.sp.esc || 1, x = (b.fx + 8 - b.sp.pe[0] * e) * kFaz;
     const flutuar = b.papel === 'abelha' && !semMovimento.matches ? Math.sin(performance.now() / 220 + (b.dono?.[1] || 0) * 1.7) * 2.2 * kFaz : 0;
     const y = (b.fy + 16 - b.sp.pe[1] * e) * kFaz + flutuar;
-    b.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)${vira ? ' scaleX(-1)' : ''}`;
-    b.el.style.zIndex = b.papel === 'abelha' ? 1500 : Math.round(b.fy + 16); // abelhas voam acima das plantações
+    const tr = `translate(${Math.round(x)}px, ${Math.round(y)}px)${vira ? ' scaleX(-1)' : ''}`;
+    const z = b.papel === 'abelha' ? 1500 : Math.round(b.fy + 16); // pelo pé; abelhas voam acima das plantações
+    if (b.tr !== tr) { b.el.style.transform = tr; b.tr = tr; }
+    if (b.z !== z) { b.el.style.zIndex = z; b.z = z; }
   }
   function alvoBicho(b) {
     const x = vendo();
@@ -5305,7 +5337,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       return;
     }
     if (b.classList.contains('cassino-encerrar')) {
-      if (!confirm('Encerrar a temporada agora? O cassino e a fazenda voltam do zero (fica só o que você comprou na lojinha das estrelas), a carteira volta pra 5.000 e você ganha as estrelas.')) return;
+      if (!(await confirmar('Encerrar a temporada agora? O cassino e a fazenda voltam do zero (fica só o que você comprou na lojinha das estrelas), a carteira volta pra 5.000 e você ganha as estrelas.', { confirmar: 'Encerrar temporada', perigo: true }))) return;
       const r = await acao('encerrarTemporada');
       if (r) { sairDaVisita(); showToast(`Temporada encerrada: ${fmt(r.ganho)} coins ganhos, ${r.novas} estrela(s) nova(s).`, 'success', 6000); }
     }
@@ -5350,6 +5382,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     aba = ev.detail.jogo;
     if (aba === 'cassino') {
       titulo.textContent = 'Seu cassino';
+      ligarQuadro();
       ver();
       if (cena === 'amigos') carregarAmigos();
     } else {
@@ -5381,7 +5414,13 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   raiz.addEventListener('pointerdown', () => sincronizarMusicaFazenda(), { passive: true });
   atualizarUiMusica();
 
-  setInterval(() => { if (ativo()) desenhar(); else desenharSalao(); }, 1000);
+  // Minimizado não desenha nada; fora do cassino só atualiza o cartão se o salão estiver à vista.
+  const salaoJogos = document.querySelector('#salao-jogos');
+  setInterval(() => {
+    if (document.hidden) return;
+    if (ativo()) desenhar();
+    else if (!palco.hidden && salaoJogos && !salaoJogos.hidden) desenharSalao();
+  }, 1000);
   setInterval(() => { if (ativo()) ver(); }, 60e3);
   socket.on('connect', ver);
   socket.on('cassino-temporada', ver);

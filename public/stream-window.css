@@ -26,6 +26,21 @@ body { background: var(--bg-tertiary); }
 #player-controls #fullscreen { background: color-mix(in srgb, var(--accent-brand) 14%, transparent); color: var(--text-header); }
 #player-controls #fullscreen:hover { background: color-mix(in srgb, var(--accent-brand) 25%, transparent); }
 .fullscreen-exit, .player-fullscreen .fullscreen-enter { display: none; }
+/* Fixar por cima: solto, o alfinete fica inclinado e apagado; fixado, de pé, cheio e na cor do tema. */
+#player-controls .player-pin { width: 38px; padding: 0; color: var(--text-muted); }
+#player-controls .player-pin[hidden] { display: none; }
+.player-pin svg { transform: rotate(40deg); transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
+.player-pin .pin-head { fill: transparent; transition: fill .15s; }
+#player-controls .player-pin[aria-pressed="true"] { color: var(--accent-brand); background: color-mix(in srgb, var(--accent-brand) 16%, transparent); }
+#player-controls .player-pin[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--accent-brand) 26%, transparent); }
+.player-pin[aria-pressed="true"] svg { transform: none; }
+.player-pin[aria-pressed="true"] .pin-head { fill: currentColor; }
+#player-controls .player-pin:active svg { transform: rotate(40deg) scale(.88); }
+#player-controls .player-pin[aria-pressed="true"]:active svg { transform: scale(.88); }
+/* Selo na barra de título: continua visível quando os controles somem por cima do vídeo. */
+#titlebar-pinned { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; margin-left: auto; height: 22px; padding: 0 9px 0 8px; border-radius: 999px; color: var(--accent-brand); background: color-mix(in srgb, var(--accent-brand) 13%, transparent); font-size: 11px; font-weight: 600; animation: selo-fixada .24s cubic-bezier(.2, .8, .2, 1); }
+#titlebar-pinned[hidden] { display: none; }
+@keyframes selo-fixada { from { transform: scale(.9); opacity: .4; } }
 .player-fullscreen .fullscreen-exit { display: block; }
 #stream-player.controls-idle { cursor: none; }
 #stream-player.controls-idle #player-controls { opacity: 0; pointer-events: none; transform: translate(-50%, 6px); }
@@ -38,5 +53,6 @@ body { background: var(--bg-tertiary); }
   .player-action-divider { margin: 0 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #player-controls, #player-controls button { transition: none; }
+  #player-controls, #player-controls button, .player-pin svg, .player-pin .pin-head { transition: none; }
+  #titlebar-pinned { animation: none; }
 }

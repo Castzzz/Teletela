@@ -11,6 +11,16 @@ const ETAPAS = { preflop: 'Antes do flop', flop: 'Flop', turn: 'Turn', river: 'R
 
 export function configurarPoker({ socket, appState, showToast, pessoaDaCall = () => null }) {
   const palco = document.querySelector('#mesa-21');
+  // Celular: a mesa pode não caber na tela; quando chega a sua vez, rola até a sua mão
+  // e as jogadas (o cabeçalho sai de vista, as jogadas ficam grudadas embaixo).
+  let vezVista = false;
+  function rolarNaVez(vez) {
+    // Espera as cartas pousarem: a mesa ainda cresce logo depois de desenhada.
+    if (vez && !vezVista && matchMedia('(max-width: 760px)').matches) {
+      setTimeout(() => { if (palco.scrollHeight > palco.clientHeight) palco.scrollTo({ top: palco.scrollHeight, behavior: 'smooth' }); }, 400);
+    }
+    vezVista = vez;
+  }
   const titulo = document.querySelector('#titulo-21');
   const jogo = document.querySelector('#jogo-poker');
   const feltro = jogo.querySelector('.feltro-21');
@@ -663,6 +673,7 @@ export function configurarPoker({ socket, appState, showToast, pessoaDaCall = ()
   function desenharPainel() {
     acoes.replaceChildren();
     painel.toggleAttribute('data-vez', minhaVez());
+    rolarNaVez(minhaVez());
     formValor.hidden = true;
     entrada.hidden = true;
     clearInterval(relogio);

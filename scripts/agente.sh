@@ -11,7 +11,8 @@ QUADRO="$ROOT/notas/QUADRO.md"
 
 # Coisas fora do git que o app e os testes precisam: ligadas por link, não copiadas
 # (sons e artes são grandes e não podem ir pro repositório público).
-COMPARTILHADOS=(node_modules notas public/sounds public/cassino-local electron/bin deploy/oracle/local.sh)
+COMPARTILHADOS=(node_modules notas public/sounds public/cassino-local electron/bin deploy/oracle/local.sh
+  AGENTS.md CLAUDE.md GEMINI.md)
 
 uso() { sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 nome_ok() { [[ "$1" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "Nome inválido: '$1' (use letras minúsculas, números e -)"; exit 1; }; }

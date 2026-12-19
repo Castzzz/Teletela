@@ -11,6 +11,7 @@ mais pra consulta do que pra contribuição.
 
 - 🔊 Canais de voz e de texto, com cargos e canais privados
 - 🖥️ Transmissão de tela com o som do PC separado do microfone (dá pra mandar só o som de um app)
+- 📌 Transmissão ou câmera numa janela à parte que pode ficar fixada por cima das outras (Windows)
 - 🧠 Cancelamento de ruído (RNNoise) e volume de cada amigo só pra você
 - 🎵 K7, o bot de música da call (YouTube e Spotify, com fila compartilhada)
 - 🎲 Atividades: 21, Poker, Roleta, Aviãozinho, Paraguaios, Apostas da call e o Seu cassino, com Colheita Coins (o Seu cassino também abre fora da call, pelo botão Atividades da barra lateral)
@@ -22,11 +23,14 @@ mais pra consulta do que pra contribuição.
   - O 21 contra a banca e a roleta mostram quanto a casa ganhou ou perdeu hoje (horário de Brasília) e no total, separado por jogo.
   - O Ranking das Atividades tem abas de **Temporada**, **Semana** (zera toda segunda às 00h de Brasília) e **Carteira**, somando lucro nos jogos, 5% do total apostado e renda do Seu cassino.
   - Apostar no 21 contra a banca, na roleta, no poker ou nos Paraguaios dá fama às máquinas daquele jogo no Seu cassino: cada nível rende +5%.
-  - Na fazenda do Seu cassino, o fazendeiro colhe e replanta sozinho (o Tratador, contratado, cuida dos bichos), com o celeiro cheio a colheita nova toma o lugar do produto que tem mais (e ele vai pra feira), dá pra vender só uma parte do celeiro, e um quadro de encomendas paga mais que o bar. O bar é uma lojinha: vende o que está no celeiro e na despensa pelo preço do bar (o Barman deixa tudo mais caro), e o botão ? mostra a tabela do que ele vende e, por produto, se o celeiro sobe ou desce.
+  - Na fazenda do Seu cassino, o fazendeiro colhe e replanta sozinho (o Tratador, contratado, cuida dos bichos), com o celeiro cheio a colheita nova toma o lugar do produto que tem mais (e ele vai pra feira), dá pra vender só uma parte do celeiro, e um quadro de encomendas paga mais que o bar. O bar é uma lojinha: vende o que está no celeiro pelo preço do bar (o Barman deixa a colheita mais cara) e os pratos da despensa devagar, um quarto do que tem por hora; o coin/h mostrado é a média das próximas 3 horas, e o botão ? mostra a tabela do que ele vende e, por produto, se o celeiro sobe ou desce.
   - A fazenda tem galinhas e vacas que comem ração do moinho e dão ovo e leite, padaria e laticínio pra transformar em pão, croissant, iogurte e queijo, um balcão onde os amigos do servidor (com foto) aparecem como vizinhos com pedidos rápidos e uma barraquinha de feira onde os amigos compram o que você pôs à venda, pelo preço que você escolher. No salão, clientes deixam gorjetas em cima das máquinas (às vezes um VIP).
   - Nos Paraguaios (caça-níquel), quatro amigos seguem as pedras da sua cor pelo tabuleiro; três trevos dão 5 giros grátis (o 4º trevo em diante enche um baú, e no bônus cada trevo dá mais um giro), o Bônus e o Super terminam com uma saideira se pagarem pouco, e dá pra comprar giros especiais de 3× a 500× a aposta. Ganho grande toca música dos amigos. Cada conta tem um Super bônus grátis (aposta 5), uma vez só, no botão dourado ao lado de Comprar.
   - O Seu cassino tem temporadas de 30 dias com o cassino rendendo em dobro nas primeiras 48 h. No fim, tudo recomeça, a carteira volta pra 5.000 e você ganha 1 estrela, 2 com o cassino ou a fazenda no máximo, ou 3 com os dois.
 - 💬 Amigos, mensagens privadas, ligações, clipes de voz e soundboard
+- 🔴 Gravar reunião: uma faixa de áudio por pessoa e a lista de quem falou quando, num .zip enviado no canal de texto escolhido (ajuda a fazer a ata)
+- 🕷️ Companhia da tela parada (opcional, em Configurações → Aparência): depois de alguns minutos sem mexer no app, uma aranha aparece num canto e vai tecendo a teia, ou um gatinho chega pela borda de baixo, se lambe, deita e dorme; os dois somem quando você volta
+- 🎨 Três visuais: Clássico, Terminal e Vidro (painéis de vidro fosco, com cores do fundo e estilo do vidro à escolha)
 - 🔄 Atualização automática no Windows e no Linux
 
 O que mudou em cada versão fica nas [Releases](https://github.com/Castzzz/Teletela/releases)
@@ -99,8 +103,8 @@ de IvoryRed (CC BY 4.0). Os sons da mesa são do Casino Audio da [Kenney](https:
 <summary>👨‍💻 Anotações de desenvolvimento</summary>
 
 A documentação de verdade fica em [docs/PROJETO.md](docs/PROJETO.md) (arquitetura, deploy,
-dados, armadilhas). As anotações pessoais (pendências, diagnósticos) ficam em `notas/`, fora do git.
-Pra agentes de IA: [AGENTS.md](AGENTS.md).
+dados, armadilhas). As anotações pessoais (pendências, diagnósticos) e as instruções dos agentes
+de IA ficam em `notas/`, fora do git.
 
 ```bash
 npm install

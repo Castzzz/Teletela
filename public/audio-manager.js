@@ -349,7 +349,7 @@ export class VoiceActivityDetector {
         }
       }
 
-    }, 25);
+    }, 50); // 20 leituras/s bastam pro indicador de fala (eram 40)
   }
 
   stop() {

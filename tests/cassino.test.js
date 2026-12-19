@@ -43,24 +43,25 @@ test('comprar desconta da carteira e o cofre só vira ficha ao coletar, até o l
   passar(2 * R.HORA);
   assert.equal(a.saldo, inicial - 200, 'produção fica no cofre');
   const c = a.pedir('coletar');
-  assert.equal(c.resultado.valor, 80, 'inauguração: 2 h a 20/h em dobro');
-  assert.equal(a.saldo, inicial - 200 + 80);
+  assert.equal(c.resultado.valor, 4 * R.MAQUINAS.caca.taxa, 'inauguração: 2 h em dobro');
+  assert.equal(a.saldo, inicial - 200 + 4 * R.MAQUINAS.caca.taxa);
   // Uma semana fora: o cofre para nas 6 h (de produção em dobro, enquanto durou a inauguração).
   passar(7 * R.DIA);
-  assert.equal(a.pedir('coletar').resultado.valor, 240);
+  assert.equal(a.pedir('coletar').resultado.valor, 12 * R.MAQUINAS.caca.taxa);
   assert.equal(a.pedir('coletar').erro, 'O cofre está vazio.');
   // Passada a inauguração, volta pro normal.
   passar(2 * R.HORA);
-  assert.equal(a.pedir('coletar').resultado.valor, 40);
+  assert.equal(a.pedir('coletar').resultado.valor, 2 * R.MAQUINAS.caca.taxa);
 });
 
 test('inauguração: ×2 só nas 48 h, e save antigo ganha as 48 h a partir de quando o servidor sobe', () => {
   const e = R.novoEstado(0);
   e.maquinas.caca = 1;
-  assert.equal(R.taxaHora(e, 0), 40);
-  assert.equal(R.taxaHora(e, R.INAUGURACAO - 1), 40);
-  assert.equal(R.taxaHora(e, R.INAUGURACAO), 20);
-  assert.equal(R.taxaHora(e), 20, 'sem horário não conta');
+  const c = R.MAQUINAS.caca.taxa;
+  assert.equal(R.taxaHora(e, 0), 2 * c);
+  assert.equal(R.taxaHora(e, R.INAUGURACAO - 1), 2 * c);
+  assert.equal(R.taxaHora(e, R.INAUGURACAO), c);
+  assert.equal(R.taxaHora(e), c, 'sem horário não conta');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cassino-inaug-'));
   const antigo = R.novoEstado(0); delete antigo.inauguracao;
   fs.writeFileSync(path.join(dir, 'cassino.json'), JSON.stringify({ version: 1, temporada: { numero: 1, inicio: 0, fim: Date.UTC(2027, 0, 1) }, jogadores: { Ana: { nome: 'Ana', estado: antigo } } }));
@@ -79,8 +80,8 @@ test('fazendeiro com o celeiro cheio vende a sobra na feira pro cofre', () => {
   e.canteiros[0] = { cultura: 'milho', plantado: 0 };
   R.avancar(e, R.HORA);
   assert.equal(e.estoque.milho, R.capacidadeCeleiro(e));
-  // 1 h: 20 do caça-níquel + 12 pipocas na feira a 1 (metade dos 2 do bar)
-  assert.ok(Math.abs(e.cofre - (20 + 12 * 1)) < 1e-6, String(e.cofre));
+  // 1 h: o caça-níquel + 12 pipocas na feira a 1 (metade dos 2 do bar)
+  assert.ok(Math.abs(e.cofre - (R.MAQUINAS.caca.taxa + 12 * 1)) < 1e-6, String(e.cofre));
   assert.equal(e.canteiros[0].plantado, R.HORA);
 });
 
@@ -200,7 +201,7 @@ test('servidor de teste: amigos de mentira, pular o tempo e encerrar a temporada
   assert.equal(a.pedir('amigos').amigos.length, 3);
   a.pedir('maquina', { id: 'caca' });
   a.pedir('pular', { ms: R.HORA });
-  assert.equal(Math.round(a.pedir('ver').estado.cofre), 40, 'na inauguração a hora pulada rende em dobro');
+  assert.equal(Math.round(a.pedir('ver').estado.cofre), 2 * R.MAQUINAS.caca.taxa, 'na inauguração a hora pulada rende em dobro');
   const fim = a.pedir('encerrarTemporada');
   assert.equal(fim.estado.temporada, 2);
   assert.deepEqual(fim.estado.culturas, { milho: true, trigo: true });
@@ -445,17 +446,17 @@ test('fama das mesas: apostar sobe o nível, +5% por nível só naquele tipo, po
   const a = conectar('Ana');
   a.pedir('ver'); fichas.ajustar('Ana', 10000);
   a.pedir('maquina', { id: 'caca' }); a.pedir('maquina', { id: 'roleta' });
-  const taxa = () => R.taxaBase(a.pedir('ver').estado);
-  assert.equal(taxa(), 60);
+  const taxa = () => R.taxaBase(a.pedir('ver').estado), base = R.MAQUINAS.caca.taxa + R.MAQUINAS.roleta.taxa;
+  assert.equal(taxa(), base);
   cassino.fama('Ana', 'roleta', 9999);
-  assert.equal(taxa(), 60);
+  assert.equal(taxa(), base);
   assert.deepEqual(a.avisos, []);
   cassino.fama('Ana', 'roleta', 1);
   assert.deepEqual(a.avisos.at(-1), ['cassino-fama', { tipo: 'roleta', nivel: 1 }]);
-  assert.ok(Math.abs(taxa() - (20 + 40 * 1.05)) < 1e-9);
+  assert.ok(Math.abs(taxa() - (R.MAQUINAS.caca.taxa + R.MAQUINAS.roleta.taxa * 1.05)) < 1e-9);
   cassino.fama('Ana', 'roleta', 2e6);
   assert.equal(R.nivelFama(a.pedir('ver').estado, 'roleta'), 5);
-  assert.ok(Math.abs(taxa() - (20 + 40 * 1.25)) < 1e-9);
+  assert.ok(Math.abs(taxa() - (R.MAQUINAS.caca.taxa + R.MAQUINAS.roleta.taxa * 1.25)) < 1e-9);
   // poker conta mãos, com teto por dia
   for (let i = 0; i < 150; i++) cassino.fama('Ana', 'poker', 1);
   let e = a.pedir('ver').estado;
@@ -1005,28 +1006,28 @@ test('barraquinha na cena: padrão, móvel, não removível, e migração encaix
   }
 });
 
-test('cozinha do bar: vende os pratos da despensa até a reserva', () => {
+test('cozinha do bar (6.0): vende de 1 a 3 de cada prato por hora, sem passar da reserva', () => {
   const H = 3600e3;
   const e = R.novoEstado(0);
   e.maquinas.caca = 1; e.niveis.bar = 1; e.niveis.cofre = 3; e.estoque = {};
   R.avancar(e, R.INAUGURACAO); // passa da inauguração (que dobraria a conta)
-  e.cofre = 0; e.despensa = { queijo: 10, pao: 2, ovo: 8, leite: 5 };
+  e.cofre = 0; e.despensa = { queijo: 10, pao: R.COZINHA_RESERVA, ovo: 8, leite: 5 };
   const antes = { ...e.despensa }, cofre = e.cofre;
-  // queijo, ovo e leite estão acima da reserva; pão (2) fica guardado pro balcão
+  // queijo, ovo e leite estão acima da reserva; o pão fica guardado pro balcão
   assert.deepEqual(R.pratosNoBar(e).sort(), ['leite', 'ovo', 'queijo']);
-  const esperado = R.porHoraCozinha(e) * (R.precoPrato(e, 'queijo') + R.precoPrato(e, 'ovo') + R.precoPrato(e, 'leite'));
+  const ph = R.porHoraCozinha(e);
+  assert.ok(ph >= 1 && ph <= 3);
+  const esperado = ['queijo', 'ovo', 'leite'].reduce((t, k) => t + ph * R.precoPrato(e, k), 0);
   assert.ok(Math.abs(R.rendaCozinha(e) - esperado) < 1e-9);
-  const porHora = R.porHoraCozinha(e);
   R.avancar(e, R.INAUGURACAO + H / 6); // 10 min de cozinha
-  assert.ok(Math.abs(e.despensa.queijo - (antes.queijo - porHora / 6)) < 1e-6);
-  assert.equal(e.despensa.pao, 2);
+  assert.ok(Math.abs(e.despensa.queijo - (antes.queijo - ph / 6)) < 0.01);
+  assert.equal(e.despensa.pao, R.COZINHA_RESERVA);
   assert.ok(e.cofre > cofre);
-  R.avancar(e, R.INAUGURACAO + 10 * H);
-  for (const k of ['queijo', 'ovo', 'leite']) assert.equal(e.despensa[k], R.COZINHA_RESERVA);
-  assert.deepEqual(R.pratosNoBar(e), []);
+  for (let h = 1; h <= 48; h++) { R.avancar(e, R.INAUGURACAO + h * H); R.acoes.coletar(e); } // coletando, o bar não fecha
+  for (const k of ['queijo', 'ovo', 'leite']) assert.ok(e.despensa[k] < R.COZINHA_RESERVA + 0.05 && e.despensa[k] >= R.COZINHA_RESERVA, k + ' ' + e.despensa[k]);
 });
 
-test('bar é só uma loja: não mexe nas máquinas, vende cada produto pelo preço do bar, Barman deixa tudo mais caro', () => {
+test('bar é só uma loja: não mexe nas máquinas, vende cada produto pelo preço do bar, Barman deixa o bar mais caro', () => {
   const e = R.novoEstado(0);
   e.maquinas.caca = 4; e.niveis.bar = 1; e.niveis.cofre = 3;
   const t = R.INAUGURACAO;
@@ -1040,7 +1041,7 @@ test('bar é só uma loja: não mexe nas máquinas, vende cada produto pelo pre�
   const bar = R.rendaBar(e), cozinha = R.rendaCozinha(e);
   e.funcionarios.neves = true;
   assert.ok(Math.abs(R.rendaBar(e) - bar * R.BARMAN) < 1e-9);
-  assert.ok(Math.abs(R.rendaCozinha(e) - cozinha * R.BARMAN) < 1e-9);
+  assert.ok(Math.abs(R.rendaCozinha(e) - cozinha * R.BARMAN) < 1e-9, '6.0: Barman encarece os pratos também');
   assert.equal(R.taxaBase(e), 4 * R.MAQUINAS.caca.taxa, 'Barman não mexe nas máquinas');
 });
 
@@ -1107,11 +1108,11 @@ test('segurança: +30% nos caça-níqueis e roletas, sem mexer no cofre', () => 
   e.maquinas.caca = 2; e.maquinas.roleta = 1; e.maquinas.vinte = 1;
   const antes = R.taxaBase(e), cofre = R.cofreHoras(e);
   e.funcionarios.gg = true;
-  assert.equal(R.taxaBase(e) - antes, (2 * 20 + 40) * 0.3);
+  assert.ok(Math.abs(R.taxaBase(e) - antes - (2 * R.MAQUINAS.caca.taxa + R.MAQUINAS.roleta.taxa) * 0.3) < 1e-9);
   assert.equal(R.cofreHoras(e), cofre);
 });
 
-test('cozinha caprichada (bar nível 2): pratos a 3× em vez de 1,2×', () => {
+test('cozinha caprichada (bar nível 2): pratos a 3× em vez de 1,4×', () => {
   const e = R.novoEstado(0);
   e.fichas = 1e6; e.despensa = { queijo: 20 };
   assert.ok(R.acoes.melhorar(e, 'bar').ok);
@@ -1287,12 +1288,13 @@ test('save antigo [x, y] sem giro continua valendo igual ao avançar e garantirL
 
 test('servidor de teste: pular o tempo na inauguração rende com o ×2 (o cofre bate com a taxa da tela)', () => {
   const e = R.novoEstado(0);
-  e.maquinas.caca = 1; e.maquinas.roleta = 1; // 60/h, 120/h na inauguração
-  assert.equal(R.taxaHora(e, 0), 120);
+  e.maquinas.caca = 1; e.maquinas.roleta = 1; // em dobro na inauguração
+  const h = 2 * (R.MAQUINAS.caca.taxa + R.MAQUINAS.roleta.taxa);
+  assert.equal(R.taxaHora(e, 0), h);
   R.recuarTempo(e, R.HORA); R.avancar(e, 0);
-  assert.equal(Math.round(e.cofre), 120, '+1 hora = 120');
+  assert.equal(Math.round(e.cofre), h, '+1 hora');
   R.recuarTempo(e, R.DIA); R.avancar(e, 0);
-  assert.equal(Math.round(e.cofre), 720, '+1 dia enche o cofre de 6 h com o ×2');
+  assert.equal(Math.round(e.cofre), 6 * h, '+1 dia enche o cofre de 6 h com o ×2');
   assert.ok(R.emInauguracao(e, 0), 'ainda faltam ~23 h da inauguração');
 });
 

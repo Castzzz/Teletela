@@ -2,6 +2,10 @@
 <html lang="pt-BR" data-look="novo">
 <head>
   <meta charset="UTF-8" />
+  <!-- Só roda script do próprio app (o RNNoise precisa compilar WebAssembly e o áudio do Windows
+       usa um worklet em blob). Imagem, áudio e conexão continuam abertos: a sala pode estar em outro
+       endereço (?server=) e as prévias de link mostram mídia de fora. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * data: blob:; connect-src * data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-src 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>Teletela</title>
   <link rel="icon" href="icon.png" />
@@ -31,6 +35,7 @@
   <link rel="stylesheet" href="interface.css" data-visual-css="alternativo" media="not all">
   <link rel="stylesheet" href="sala.css" data-visual-css="alternativo" media="not all">
   <link rel="stylesheet" href="terminal.css" data-visual-css="terminal" media="not all">
+  <link rel="stylesheet" href="vidro.css" data-visual-css="vidro" media="not all">
   <script src="visual.js"></script>
   <link rel="stylesheet" href="theme-color.css">
 </head>
@@ -66,7 +71,7 @@
   <header id="mobile-header" class="mobile-only mobile-header">
     <button type="button" id="mobile-back" class="mobile-icon-button" aria-label="Voltar aos canais"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
     <img class="mobile-brand" src="icon.png" alt="" />
-    <div class="mobile-header-copy"><strong id="mobile-page-title">Teletela</strong><span id="mobile-page-subtitle">Seu ponto de encontro</span></div>
+    <div class="mobile-header-copy"><strong id="mobile-page-title">Teletela</strong><span id="mobile-page-subtitle">Seu ponto de encontro</span><button type="button" id="mobile-rec" class="mobile-rec hidden" data-gravacao-abrir title="Esta call está sendo gravada" aria-label="Esta call está sendo gravada: abrir a gravação">REC</button></div>
     <button type="button" id="mobile-create-channel" class="mobile-icon-button" aria-label="Criar canal"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <button type="button" id="mobile-open-chat" class="mobile-icon-button" aria-label="Abrir chat da call"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11a8 8 0 0 1-8 8H7l-5 3 2-6a8 8 0 1 1 17-5z"/></svg></button>
     <button type="button" class="mobile-icon-button" data-mobile-proxy="btn-chat-search" aria-label="Buscar mensagens"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
@@ -97,6 +102,7 @@
     <button type="button" class="mobile-settings-row hidden" id="mobile-flip-camera-option" data-mobile-proxy="btn-mobile-flip-camera"><span>Virar câmera<small id="mobile-flip-camera-hint">Usar câmera traseira</small></span><span class="mobile-row-icon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6m-5 4a8 8 0 0 0 14 5l3-3m0 6v-6h-6"/></svg></span></button>
     <button type="button" class="mobile-settings-row" data-mobile-proxy="btn-atividades">Atividades<small>21, poker e apostas na call</small></button>
     <button type="button" class="mobile-settings-row" id="mobile-voice-clip">Clipar vozes<small>Últimos 10 a 60 segundos</small></button>
+    <button type="button" class="mobile-settings-row hidden" id="mobile-gravar">Gravar reunião<small>Uma faixa por pessoa, pra fazer a ata</small></button>
     <button type="button" id="btn-mobile-music" class="mobile-settings-row hidden"><span>K7 · Música<small>Pedidos e fila desta call</small></span><span aria-hidden="true">›</span></button>
     <button type="button" id="btn-mobile-watch" class="mobile-settings-row" aria-controls="modal-watch-together">Assistir juntos</button>
     <button type="button" id="btn-mobile-audio-output" class="mobile-settings-row"><span class="mobile-row-icon"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 5-6 4H2v6h3l6 4zM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/></svg></span><span>Saída de áudio<small>Escolher alto-falante ou fone</small></span><span aria-hidden="true">›</span></button>
@@ -126,6 +132,14 @@
       <label>Enviar no canal<select class="form-select" name="channel" required></select></label>
       <button type="button" id="clip-to-sound" class="btn-secondary">Recortar para o soundboard</button>
       <button type="submit" class="btn-primary">Enviar clipe</button>
+    </form>
+  </dialog>
+  <dialog id="gravacao-dialog" class="modal-card" aria-labelledby="gravacao-title">
+    <div class="modal-header"><h3 id="gravacao-title">Gravar reunião</h3><button type="button" class="modal-close-btn" aria-label="Fechar">✕</button></div>
+    <form class="tools-form">
+      <p class="gravacao-info"></p>
+      <label class="gravacao-canal">Enviar a gravação no canal<select class="form-select" name="channel" required></select></label>
+      <button type="submit" class="btn-primary">Começar a gravar</button>
     </form>
   </dialog>
   <dialog id="sound-trim" class="modal-card" aria-labelledby="trim-title">
@@ -634,44 +648,6 @@
         </div>
         <!-- Aviãozinho (aviaozinho.js): todo mundo aposta, o avião decola e cada um saca quando quiser -->
         <!-- Avião clássico de aventura, de frente pra direita (cartão do salão e palco do voo) -->
-        <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="aviao-simbolo" viewBox="0 0 92 50">
-          <!-- Trem de pouso clássico -->
-          <path d="M47 32l4 10M56 32l-2 10M21 29l-3 7" stroke="#4a3126" stroke-width="2.2" stroke-linecap="round"/>
-          <circle cx="53" cy="43" r="4.2" fill="#231c1a" stroke="#6d5648" stroke-width="1.4"/>
-          <circle cx="53" cy="43" r="1.5" fill="#d9c6a3"/>
-          <circle cx="17.5" cy="37" r="2.3" fill="#231c1a" stroke="#6d5648" stroke-width="1"/>
-          <!-- Cauda e leme -->
-          <path d="M7 9q3-2 9-1l11 13H12z" fill="#b72d26" stroke="#6e1b17" stroke-width="1.2" stroke-linejoin="round"/>
-          <path d="M12 10h4l7 9h-4z" fill="#fbf5e6" opacity=".9"/>
-          <!-- Estabilizador traseiro -->
-          <path d="M9 22h16l-4 4H11z" fill="#9a231d"/>
-          <!-- Fuselagem principal -->
-          <path d="M9 24q3-8 18-8h36q13 0 17 8.5-3.5 8.5-17 8.5H26Q12 33 9 24z" fill="#e2453b" stroke="#7d1f1a" stroke-width="1.3"/>
-          <!-- Brilho superior da fuselagem -->
-          <path d="M24 18h37q8 0 12 3.5H20q2-3.5 4-3.5z" fill="#f36c5b" opacity=".55"/>
-          <!-- Sombra inferior da fuselagem -->
-          <path d="M14 28q8 4 50 3.5 6-.5 11-3.5-5 5-15 5H26q-9 0-12-5z" fill="#9e241e"/>
-          <!-- Faixa creme esportiva -->
-          <path d="M24 16.5h6l-2 16h-6z" fill="#fbf5e6"/>
-          <path d="M32 23.5h36v2.5H31.5z" fill="#fbf5e6" opacity=".9"/>
-          <!-- Cabine e para-brisa com reflexo -->
-          <path d="M44 16.5q4-9 14-8l5 8z" fill="#9ad8f8" stroke="#5a3c2c" stroke-width="1.4" stroke-linejoin="round"/>
-          <path d="M48 15q3-5.5 9-5l1.5 5z" fill="#e6f7ff" opacity=".65"/>
-          <!-- Capacete e óculos do piloto -->
-          <circle cx="52" cy="14" r="2.7" fill="#6b442d"/>
-          <rect x="53" y="12.6" width="2.4" height="1.6" rx=".6" fill="#f4c95d"/>
-          <!-- Cano de escape metálico -->
-          <path d="M64 27h8l-2 2.4h-6z" fill="#54443c"/>
-          <!-- Asa principal dourada -->
-          <path d="M36 25.5h23l-9 13.5H37z" fill="#f4c95d" stroke="#996a18" stroke-width="1.3" stroke-linejoin="round"/>
-          <path d="M39 27h16l-2.5 3.6H39z" fill="#fff2b5" opacity=".7"/>
-          <!-- Bico / spinner metálico -->
-          <path d="M77 19.5q5 .5 6.5 5-1.5 4.5-6.5 5z" fill="#e9c15a" stroke="#7d5814" stroke-width="1.1"/>
-          <!-- Disco da hélice girando -->
-          <ellipse cx="85.5" cy="24.5" rx="2.1" ry="15" fill="#fbf5e6" opacity=".32"/>
-          <ellipse cx="85.5" cy="24.5" rx="1.6" ry="13.5" fill="#fffaf0" opacity=".82"><animate attributeName="ry" values="13.5;3;13.5" dur=".09s" repeatCount="indefinite"/></ellipse>
-          <circle cx="84.5" cy="24.5" r="2.2" fill="#5e4130"/>
-        </symbol></svg>
         <div id="jogo-aviaozinho" class="jogo-mesa" aria-labelledby="titulo-21" hidden>
           <div class="moldura-aviao">
             <div class="ceu-aviao">
@@ -1061,6 +1037,7 @@
             <div id="stage-options">
               <button type="button" id="btn-music" class="stage-option hidden" title="Conversar com K7" aria-label="K7 · Música da call" aria-controls="modal-music"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>K7 · Música</button>
               <button type="button" data-stream-access-open class="stage-option hidden"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Acesso às minhas transmissões</button>
+              <button type="button" id="btn-gravar" class="stage-option hidden" title="Uma faixa de áudio por pessoa, pra fazer a ata"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg><span>Gravar reunião</span></button>
               <button type="button" id="btn-stage-diagnostics" class="stage-option" aria-controls="modal-transmission-diagnostics"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10m5 10V4m5 16v-7m5 7V7"/></svg>Diagnóstico da transmissão</button>
               <button type="button" id="btn-stage-stop-watching" class="stage-option hidden"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg><span>Parar de assistir</span></button>
             </div>
@@ -1468,10 +1445,32 @@
 
       <div class="modal-body">
         <ul class="whats-new-list">
+          <li><strong>Novo visual.</strong> Em Configurações → Aparência.</li>
+          <li><strong>Gravar reunião.</strong> No menu ⋯ da call: grava a voz de cada pessoa numa faixa separada, até 12 horas. Todo mundo na call vê o REC (inclusive no celular), e ao parar um .zip com as faixas e quem falou quando chega no canal de texto escolhido.</li>
+          <li><strong>Transmissão fixada por cima.</strong> Abriu uma transmissão ou câmera numa janela à parte? O botão de alfinete deixa ela por cima das outras janelas, mesmo trocando de programa (no Windows).</li>
+          <li><strong>Companhia na tela parada.</strong> Com o app sem uso por um tempo, uma aranha tece a teia num canto ou um gatinho chega e deita pra dormir. Escolha quem vem (ou nenhum) e depois de quanto tempo em Configurações → Aparência (no PC).</li>
+          <li><strong>Mais leve.</strong> Atividades, cassino, fazenda e o chat gastam bem menos processador, e o app pesa menos ainda quando está minimizado.</li>
+          <li><strong>Confirmações no visual do app.</strong> Perguntas como "tem certeza?" aparecem numa janela do Teletela, não mais na caixa cinza do sistema.</li>
+          <li><strong>Correções.</strong> A voz entre duas pessoas não trava mais quando as duas entram ao mesmo tempo, o microfone não fica ligado fora da call se demorar pra abrir e o botão de amizade do perfil não passa mais da borda.</li>
+        </ul>
+        <div id="whats-new-5-2-8" class="whats-new-older hidden">
+          <h4>E o que chegou na 5.2.8</h4>
+          <ul class="whats-new-list">
+          <li><strong>Máquinas e mesas rendem 30% a mais.</strong> Caça-níquel 26/h, roleta 52/h, mesa de 21 143/h e poker 325/h. O cassino volta a ser a renda principal.</li>
+          <li><strong>Cozinha devagar e sem parar.</strong> Os pratos da despensa vendem aos poucos, um quarto do que tem por hora, então não acabam mais em uma hora. Saem a 1,4× o valor do item, ou 3× com a Cozinha caprichada.</li>
+          <li><strong>Bar no preço normal.</strong> A colheita volta a sair pelo preço dela no bar (pipoca 2 até piña colada 10), e o Barman deixa só a colheita 25% mais cara, não os pratos. O que o bar perdeu foi pras máquinas.</li>
+          <li><strong>21 e poker no celular.</strong> No app de celular as mesas agora cabem na tela: os botões de jogada ficam sempre embaixo, a sua mão não some atrás deles e, na sua vez, a mesa rola sozinha até as suas cartas. Os controles da call ficam só com os ícones enquanto você joga.</li>
+          <li><strong>Coins por hora de verdade.</strong> O número de coins/h agora é a média das próximas 3 horas, já contando o que vai acabar no bar. Antes ele mostrava um pico que sumia em uma hora.</li>
+        </ul>
+        </div>
+        <div id="whats-new-5-2-7" class="whats-new-older hidden">
+          <h4>E o que chegou na 5.2.7</h4>
+          <ul class="whats-new-list">
           <li><strong>Bar novo, sem conta difícil.</strong> O bar agora é só uma lojinha: cada produto do celeiro sai N por hora pelo preço do bar, e cada prato da despensa também. Ele não dá mais % nas máquinas. Pra ninguém perder renda, os preços subiram: pipoca 3, bolo 4, suco 5, expresso 7, vinho 9 e piña colada 11 (era 2 a 10), e o bar recebe mais clientes quanto mais máquinas você tem. Os pratos saem a 1,4× o valor do item (era 1,2×).</li>
           <li><strong>Barman e Cozinha caprichada.</strong> O Barman deixa tudo do bar 25% mais caro. A Cozinha caprichada continua só nos pratos (3× o valor do item).</li>
           <li><strong>Botão ? do bar.</strong> No salão, no celeiro e na loja: mostra a tabela do que o bar vende (quanto por hora × preço) e, por produto, se o celeiro sobe ou desce, já com o adubo. Com o cofre cheio o bar fecha e não gasta nada.</li>
         </ul>
+        </div>
         <div id="whats-new-5-2-6" class="whats-new-older hidden">
           <h4>E o que chegou na 5.2.6</h4>
         <ul class="whats-new-list">
@@ -2098,6 +2097,25 @@
               <label class="checkbox-label"><input type="checkbox" id="decoracoes-de-epoca" checked> Mostrar acessórios de época nos avatares</label>
               <small id="ajuda-decoracoes">Os acessórios acompanham o calendário deste aparelho.</small>
             </div>
+            <div class="form-group" id="ocioso-setting">
+              <label for="ocioso-bicho">Companhia quando o app fica parado</label>
+              <div class="ocioso-linha">
+                <select id="ocioso-bicho" class="form-select">
+                  <option value="nenhum">Nenhuma</option>
+                  <option value="aranha">Aranha tecendo a teia</option>
+                  <option value="gato">Gatinho que vem dormir</option>
+                </select>
+                <select id="ocioso-minutos" class="form-select" aria-label="Tempo parado até aparecer">
+                  <option value="1">depois de 1 min</option>
+                  <option value="3">depois de 3 min</option>
+                  <option value="5">depois de 5 min</option>
+                  <option value="10">depois de 10 min</option>
+                  <option value="20">depois de 20 min</option>
+                </select>
+                <button type="button" id="ocioso-testar" class="btn-secondary">Ver agora</button>
+              </div>
+              <small>Aparece num canto quando você não mexe o mouse nem o teclado no Teletela e some quando você volta. Não aparece enquanto você assiste a uma transmissão.</small>
+            </div>
             <fieldset class="visual-picker"><legend>Visual do aplicativo</legend>
               <div class="visual-options">
                 <label class="visual-choice">
@@ -2109,6 +2127,11 @@
                   <input type="radio" name="visual" value="terminal">
                   <img src="previews/terminal.png" width="320" height="180" alt="">
                   <span>Terminal</span>
+                </label>
+                <label class="visual-choice">
+                  <input type="radio" name="visual" value="vidro">
+                  <img src="previews/vidro.png" width="320" height="180" alt="">
+                  <span>Vidro</span>
                 </label>
               </div>
             </fieldset>
@@ -2133,6 +2156,37 @@
             <div class="personalization-controls">
               <h5>Personalização</h5>
               <p>Escolha sua combinação. Só muda a aparência neste aparelho.</p>
+              <div class="vidro-controls">
+                <div class="personal-field">
+                  <label id="vidro-fundo-titulo">Fundo do vidro</label>
+                  <div class="personal-presets vidro-fundos" role="group" aria-labelledby="vidro-fundo-titulo">
+                    <button type="button" data-vidro-fundo="" style="--a: var(--accent-brand); --b: #3884ff; --c: #ff5ca8; --d: #28c8b4" aria-label="Cor do tema" title="Cor do tema" aria-pressed="false"></button>
+                    <button type="button" data-vidro-fundo="#ff6b3d,#ff2d6f,#ffb02e,#8b3dff" style="--a: #ff6b3d; --b: #ff2d6f; --c: #ffb02e; --d: #8b3dff" aria-label="Pôr do sol" title="Pôr do sol" aria-pressed="false"></button>
+                    <button type="button" data-vidro-fundo="#0ea5e9,#2563eb,#14b8a6,#6366f1" style="--a: #0ea5e9; --b: #2563eb; --c: #14b8a6; --d: #6366f1" aria-label="Oceano" title="Oceano" aria-pressed="false"></button>
+                    <button type="button" data-vidro-fundo="#22c55e,#0d9488,#a3e635,#0e7490" style="--a: #22c55e; --b: #0d9488; --c: #a3e635; --d: #0e7490" aria-label="Floresta" title="Floresta" aria-pressed="false"></button>
+                    <button type="button" data-vidro-fundo="#a78bfa,#f472b6,#818cf8,#c084fc" style="--a: #a78bfa; --b: #f472b6; --c: #818cf8; --d: #c084fc" aria-label="Lavanda" title="Lavanda" aria-pressed="false"></button>
+                    <button type="button" data-vidro-fundo="#ef4444,#f97316,#be123c,#facc15" style="--a: #ef4444; --b: #f97316; --c: #be123c; --d: #facc15" aria-label="Brasa" title="Brasa" aria-pressed="false"></button>
+                    <button type="button" data-vidro-fundo="#71717a,#a1a1aa,#52525b,#3f3f46" style="--a: #71717a; --b: #a1a1aa; --c: #52525b; --d: #3f3f46" aria-label="Grafite" title="Grafite" aria-pressed="false"></button>
+                  </div>
+                  <div class="vidro-cores" role="group" aria-label="Cores do fundo">
+                    <input type="color" id="vidro-cor-1" aria-label="Primeira cor do fundo"><input type="color" id="vidro-cor-2" aria-label="Segunda cor do fundo"><input type="color" id="vidro-cor-3" aria-label="Terceira cor do fundo"><input type="color" id="vidro-cor-4" aria-label="Quarta cor do fundo">
+                  </div>
+                  <small>Escolha um fundo pronto ou monte o seu com as quatro cores.</small>
+                </div>
+                <div class="personal-field">
+                  <label id="vidro-estilo-titulo">Vidro</label>
+                  <div class="vidro-segmento" role="group" aria-labelledby="vidro-estilo-titulo">
+                    <button type="button" data-vidro-estilo="transparente" aria-pressed="false">Transparente</button><button type="button" data-vidro-estilo="padrao" aria-pressed="false">Padrão</button><button type="button" data-vidro-estilo="fosco" aria-pressed="false">Fosco</button><button type="button" data-vidro-estilo="colorido" aria-pressed="false">Colorido</button>
+                  </div>
+                  <small>Colorido pinta os painéis com a primeira cor do fundo.</small>
+                </div>
+                <div class="personal-field">
+                  <label id="vidro-icones-titulo">Ícones dos canais</label>
+                  <div class="vidro-segmento" role="group" aria-labelledby="vidro-icones-titulo">
+                    <button type="button" data-vidro-icones="colorido" aria-pressed="false">Coloridos</button><button type="button" data-vidro-icones="escuro" aria-pressed="false">Escuros</button><button type="button" data-vidro-icones="tingido" aria-pressed="false">Tingidos</button>
+                  </div>
+                </div>
+              </div>
               <div class="personal-field">
                 <label for="personal-theme-color">Cor do tema</label>
                 <div class="personal-presets" role="group" aria-label="Cores do tema">
@@ -2530,7 +2584,7 @@
     <div class="user-popover-banner" id="user-popover-banner"></div>
     <div class="user-popover-head">
       <div class="user-avatar user-popover-avatar" id="user-popover-avatar"></div>
-      <button type="button" class="perfil-amizade" id="user-popover-friend" hidden><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="7" r="3.5"/><path d="M2 20v-2a6 6 0 0 1 12 0v2"/><path data-sinal d="M18 8v6m-3-3h6"/></svg><span>Adicionar amigo</span></button>
+      <button type="button" class="perfil-amizade" id="user-popover-friend" hidden><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="7" r="3.5"/><path d="M2 20v-2a6 6 0 0 1 12 0v2"/><path data-sinal d="M18 8v6m-3-3h6"/></svg><span class="sr-only">Adicionar amigo</span></button>
       <div class="user-popover-names">
         <strong id="user-popover-name"></strong>
         <div id="user-popover-roles" class="profile-roles"></div>
@@ -2702,6 +2756,7 @@
   <!-- Cliente do Socket.IO junto da interface (no app ela não vem do servidor da sala) -->
   <script src="vendor/socket.io.min.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="vidro-video.js"></script>
   <!-- Criar aposta (apostas.js) -->
   <dialog id="dialogo-aposta" class="aposta-dialogo" aria-labelledby="titulo-dialogo-aposta">
     <form method="dialog" novalidate>

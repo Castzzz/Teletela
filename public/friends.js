@@ -116,6 +116,7 @@ export function setupFriends({ socket, calls, getAccount, openSettings, showToas
     const amigo = tem(state.friends), enviado = tem(state.outgoing), recebido = tem(state.incoming);
     const label = amigo ? 'Amigos' : enviado ? 'Pedido enviado' : recebido ? 'Aceitar pedido' : 'Adicionar amigo';
     perfil.querySelector('span').textContent = label;
+    perfil.title = label;
     perfil.querySelector('[data-sinal]').setAttribute('d', amigo || recebido ? 'm15 11 2 2 4-5' : enviado ? 'M16 11h5' : 'M18 8v6m-3-3h6');
     perfil.dataset.estado = amigo ? 'amigos' : enviado ? 'pendente' : 'disponivel';
     perfil.disabled = busy || amigo || enviado || !socket.connected;
@@ -185,7 +186,14 @@ export function setupFriends({ socket, calls, getAccount, openSettings, showToas
   });
   $('#friends-open-account').addEventListener('click', () => openSettings('conta'));
   $('#friends-form').addEventListener('submit', event => { event.preventDefault(); request('request', { username: $('#friend-username').value.trim() }); });
-  socket.on('friends-state', next => { supported = next?.supported === true; state = { friends: next?.friends || [], incoming: next?.incoming || [], outgoing: next?.outgoing || [] }; render(); });
+  socket.on('friends-state', next => {
+    supported = next?.supported === true;
+    const antes = state.friends.length;
+    state = { friends: next?.friends || [], incoming: next?.incoming || [], outgoing: next?.outgoing || [] };
+    // O pedido foi aceito do outro lado: "Pedido enviado." já não é a novidade.
+    if (state.friends.length > antes && $('#friends-feedback').textContent === 'Pedido enviado.') feedback();
+    render();
+  });
   socket.on('account-state', () => { if (!getAccount()) state = { friends: [], incoming: [], outgoing: [] }; render(); });
   socket.on('room-info', ({ assetKey: key } = {}) => { if (key) render(); });
   socket.on('connect', () => { supported = false; state = { friends: [], incoming: [], outgoing: [] }; render(); });

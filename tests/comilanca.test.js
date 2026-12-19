@@ -366,6 +366,7 @@ test('5.2.4: cogumelo sem pedra de outra cor em volta vira um especial aleatóri
 });
 
 test('5.2.4: horário bugado — uma janela secreta por dia, de 10 a 15 min, que paga pelo menos 1,5×', () => {
+  BUGADO.ligado = true; // desligado por padrão desde 07/12
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'comilanca-bug-'));
   const DIA = 864e5, meiaNoite = Date.UTC(2026, 11, 4, 3); // 04/12 00h de Brasília
   let agora = meiaNoite + 5 * 60e3;
@@ -417,6 +418,7 @@ test('5.2.4: horário bugado — uma janela secreta por dia, de 10 a 15 min, que
   const dura = (amanha.fim - amanha.inicio) / 60e3;
   assert.ok(dura >= BUGADO.minMin && dura <= BUGADO.maxMin);
   fs.rmSync(dir, { recursive: true });
+  BUGADO.ligado = false;
 });
 
 test('pathfinding prioriza medalha alcançável a 2+ passos antes de comer gemas laterais', () => {
