@@ -260,6 +260,14 @@ a anterior no palco; o áudio do popup continua audível mesmo ao focar outra ab
 Navegador e Android mantêm o PiP anterior.
 Os controles do player somem após 3 segundos sem interação, inclusive com foco ou
 ponteiro parado nos botões. Eventos de mouse, foco e teclado revelam a barra novamente.
+**Fixar por cima** (5.5.0): botão de alfinete (`#pin-on-top`) na barra do player. O player
+não tem preload, então quem liga o botão é a sala (`ligarFixar` em `stream-window.js`), que chama
+`electronAPI.fixarTransmissao` → IPC `fixar-transmissao` → `setAlwaysOnTop(…, 'floating')` nas
+janelas filhas (`stream-window.cjs`, só aceita pedido da janela dona). O botão mostra o que
+`isAlwaysOnTop()` devolveu e o selo "Por cima" na barra de título fica visível com os controles
+escondidos. A escolha fica em `localStorage` (`teletela_transmissao_fixada`) e vale pra próxima
+janela. No Wayland o botão nem aparece (o compositor não deixa); no headless dos testes
+`isAlwaysOnTop()` volta falso.
 Validação com dois clientes WebRTC reais: `npm run test:stream:ui`.
 
 Os controles de volume usam `public/stream-volume-control.js` na barra do palco e nos
@@ -1177,6 +1185,8 @@ de ruído, e 11 inicialização (`initApp`).
 | Cargos e canais invisíveis | `permission-store.js`, `public/permissions.js`; `permissions-state`, `channel-access`, listas individualizadas e revogação no SFU |
 | Exportar/importar perfil | `setupProfileTransfer` |
 | Soundboard | `setupSoundboard`, `renderSoundboard`, `playSoundboard`; servidor: bloco `SOUNDBOARD` |
+| Gravar reunião (estilo Craig) | `public/gravacao.js` (botão, janela, REC; a escolha do canal sobrevive a cada `channels-list`); `server/gravacao.js` (estado, quem falou quando, zip no canal); `sfu/gravacao.go` (faixas `.ogg`, rota `POST /gravar`, recusada sem `SFU_SECRET`). **Licença:** o server.js manda `manter` com os ids que conhece a cada 20 s; o SFU descarta o que não foi renovado em 90 s ou que o server.js não conhece (reinício do Node) e o server.js avisa `perdida` se o SFU esqueceu (reinício do SFU). Parar durante o início fica guardado (`pararDepois`). O SFU monta o zip no disco antes de responder (erro vira 500, faixa com falha vem em `X-Gravacao-Incompleta`) e o Node baixa direto pro disco conferindo `Content-Length` (máx. 4 GB). Zips ficam em `text/files/rec-<uuid>.bin` com cota própria de 20 GB e 2 GB de folga no disco (sem espaço, recusa; nunca apaga anexos); canal de destino apagado/recriado ou sem permissão → `text/gravacoes-sem-destino/`. SFU apaga `teletela-gravacao-*` abandonadas ao iniciar |
+| Companhia da tela parada (aranha e gato) | `public/ocioso.js` (opção em Aparência, tempo parado, vigia a cada 10 s, não aparece com vídeo tocando nem no celular); `public/ocioso-aranha.js` (teia em canvas só do tamanho do canto + meia aranha de margem; aranha da folha `public/cassino-local/ocioso/aranha.png`, fora do git, gerada por `scripts/aranha-sprite.py` do pacote grátis vista de cima do Engvee, recolorida; sem a folha cai no desenho por código; ~30 quadros/s e só enquanto algo muda; `window.__ociosoRitmo` acelera nos testes). Cada aparição sorteia a teia (`planoOrbicular`: raios, espiral e ancoragens aleatórios; `planoBaguncado`: teia velha de canto) e ela puxa fios novos nos passeios (até 15); fios com barriga (curva quadrática) e gotinhas de cola. `window.__ociosoTipo` força o tipo nos testes. Preferências `ociosoBicho`/`ociosoMinutos`. Bicho novo = outra entrada em `BICHOS` + `<option>` no `#ocioso-bicho`. Gato: `public/ocioso-gato.js` (canvas pequeno andando por `transform` na borda de baixo; roteiro chega → parado → senta e se lambe → espreguiça → deita → dorme com "z"; espantado levanta e corre pro lado mais perto; folha `public/cassino-local/ocioso/gatos.png`, fora do git, gerada por `scripts/gato-sprite.py` do "Pet Cats Pack" do LuizMelo, CC0; sorteia 1 de 6 gatos, sem o preto no escuro nem o branco no claro; `window.__ociosoGato` força o gato nos testes). Teste: `tests/ocioso-browser.cjs` |
 | Vídeos e arquivos no chat | `sendChatImage`, `chatAttachmentHtml`; servidor: `attachmentStorage`, `prepareAttachment`, `text-file`/`chat-file` |
 | Sons ao mutar/desmutar | `playControlSound`, `setupDockControls`, `prefs.controlSounds`; quatro `.ogg` privados em `public/sounds/` |
 | Sons de entrar/sair | `playCallSound`, `callSoundChoiceUrl`, `joinSoundUrl` (som do perfil) |
@@ -1553,7 +1563,9 @@ Coisas que já deram problema e o motivo:
 - **Teste da janela de transmissão sem tela.** `tests/stream-window-browser.cjs` termina com
   falha de segmentação (código 139) no prefixo headless (`--ozone-platform=headless`), mesmo no
   código antigo: a janela destacada com vídeo precisa de um compositor. Rode com uma tela de verdade
-  (combinando com o dono) ou com um compositor virtual.
+  (combinando com o dono) ou com um compositor virtual. Causa geral (19/12/2026): no Electron 42 com
+  `--ozone-platform=headless`, **qualquer** `BrowserWindow` sem `offscreen: true` dá core dump (até com
+  página em branco). Nos testes, toda janela leva `offscreen: true` (`voice-clips-browser` caía por isso).
 - **Animação de entrada com o app em segundo plano.** Com "Pausar animações em segundo plano" ligado,
   `animation-play-state: paused` congela as animações no primeiro quadro. Uma entrada que começa
   com opacidade baixa (a `chegada-na-call` de `sala.css`) deixa o cartão apagado até o app ganhar foco.
@@ -1578,6 +1590,23 @@ Mudar qualquer um destes quebra a atualização automática ou faz a galera perd
 `app/` e mantém o serviço que já está na VM. Por isso o `deploy.sh` põe no pacote um `server.js`
 de uma linha que importa `./server/server.js`. Não tire esse arquivo enquanto a VM tiver um
 serviço instalado antes dessa mudança.
+
+- **Animação que pesa em todo quadro (18/12/2026):** a pausa em segundo plano (`pause-in-background`)
+  só pausa animações CSS. `<animate>` de SVG (SMIL) e laços em `requestAnimationFrame` seguem rodando:
+  um símbolo de avião sem uso refazia o layout na taxa do monitor com as Atividades abertas. Em keyframe,
+  anime só `transform`/`opacity` (um `filter` ou `background-position` recalcula estilo e repinta a cada
+  quadro). Laço em rAF: ligue só com a tela aberta e visível, limite a ~30–60 quadros/s (o dono usa 180 Hz)
+  e escreva no estilo só quando o valor mudar.
+- **CSP no `index.html` (18/12/2026):** script só do próprio app (mais WebAssembly e worklet em `blob:`).
+  Nada de `onclick=`/`onload=` em HTML montado por string (use ouvinte, com captura se o evento não
+  sobe, como o `load` dos avatares) e nada de `import('data:…')`, nem em teste. Imagem, mídia e conexão
+  seguem abertas (sala em outro endereço, prévias de link).
+- **`document.hidden` no app do PC (18/12/2026):** a janela usa `backgroundThrottling: false` (a voz não
+  pode parar), e com isso o Chromium diz "visível" mesmo minimizado. O `main.cjs` manda `janela-visivel`
+  (minimize/restore/hide/show) e `public/janela-visivel.js` faz `document.hidden`/`visibilityState`
+  refletirem isso e dispara `visibilitychange`. Pause trabalho visual por `document.hidden`; voz e detector
+  de fala nunca. No Wayland, minimizar pelo compositor só gera `blur` (sem `minimize`, `isMinimized()` fica
+  falso; conferido num KWin virtual em 19/12/2026): lá só esconder pelo app conta. No Windows funciona.
 
 ## 14. Checklist pra uma mudança
 
@@ -2498,6 +2527,47 @@ Tela, música e soundboard têm outras rotas. Sair, trocar de canal ou desconect
 descarta a sessão. A tesoura congela uma cópia para escolher o trecho e o destino.
 A prévia e o envio reutilizam o mesmo WAV PCM16 (até 48 kHz, 5,76 MB/min). Picos acima do limite são atenuados em conjunto ao exportar o trecho. O player usa o volume geral do mixer. O evento existente `text-file` publica o WAV e a data/hora do clique no canal escolhido,
 com as permissões, a persistência e a cota dos anexos. A VM só recebe o trecho enviado.
+
+### Gravação de reunião (estilo Craig)
+
+Qualquer pessoa na call aperta **Gravar** (`#btn-gravar`, ou a linha no menu do celular) e
+escolhe o canal de texto. O servidor (`server/gravacao.js`) pede ao SFU
+`POST /gravar {acao:"iniciar"}` com `Authorization: Bearer SFU_SECRET` (a rota fica
+exposta como `/sfu/gravar` pelo Caddy, por isso a senha é obrigatória). O SFU
+(`sfu/gravacao.go`) passa a copiar os pacotes Opus de cada sala `<canal>__<socket>__voz`
+para um `.ogg` por pessoa em `/tmp`, sem recodificar (cerca de 20 MB por hora por pessoa).
+A pessoa é a `accessId`: reconectar ou trocar de aparelho continua na mesma faixa.
+Todas as faixas começam no início da gravação. Os buracos no timestamp RTP (DTX), quem
+entra depois e quem reconecta são preenchidos com quadros Opus de silêncio, e no fim
+todas recebem silêncio até o mesmo comprimento. Assim dá pra abrir tudo junto no
+Audacity, alinhado.
+
+O Node avisa o SFU de quem entra (`acao:"pessoas"`) e anota presença e o `isSpeaking`
+de cada um. Ao parar, seja pelo botão, quando todo mundo sai ou no limite de 12 h,
+`acao:"parar"` devolve um `.zip` (faixas + `quem-falou.txt`). O zip é guardado como
+anexo `.bin` do canal de texto, com a mensagem no nome de quem começou. Ele fica no
+servidor até alguém apagar a mensagem e tem cota própria de 20 GB (não divide com os anexos).
+
+O estado vai em `channels-list` (`recording: { startedAt, by, pending, textChannelId }`; o
+`textChannelId` vira `null` pra quem não enxerga o canal de destino) e mostra o REC no título
+da call, na lista de canais e, no celular, embaixo do título do cabeçalho (`#mobile-rec`).
+O evento `gravacao` dispara os avisos; quem entra numa call que já grava recebe um aviso
+próprio. **Todo mundo tem que ver o REC:** desde a 5.5.0 o app manda `recursos: ['gravacao']`
+no `auth` do Socket.IO; o servidor recusa começar se alguém na call não manda (app antigo, APK
+que não atualizou) e, se um app antigo entrar no meio, manda só pra ele uma mensagem no chat da
+call. Também recusa gravar num canal `x` se existir outro `x__…` (o SFU acha a call pelo começo
+do nome da sala); nomes novos de canal não podem ter `__`.
+O pedido `parar` leva o `quem-falou.txt` (o SFU aceita até 16 MiB; o Node corta o texto em 8 MB
+e, se o SFU recusar o pedido, para de novo só com o áudio). O SFU só descarta uma gravação que
+o Node não conhece depois de 30 s de vida (renovação atrasada não mata gravação nova), e quem
+não ganhou faixa por erro de disco entra no aviso de faixa incompleta.
+Sem SFU (servidor local P2P), o botão fica escondido. Reiniciar o Node ou o SFU no
+meio de uma gravação perde essa gravação; o SFU descarta uma gravação esquecida
+depois de 13 h. Teste de ponta a ponta com SFU real:
+`tests/gravacao-browser.cjs`, com o prefixo headless do AGENTS.md.
+Carga: `tests/gravacao-longa-browser.cjs` (`GRAVACAO_PESSOAS`, `GRAVACAO_MINUTOS`, `GRAVACAO_CENARIO=
+normal|matar-sfu|reiniciar-node`). Em 19/12/2026, 7 pessoas com tom contínuo por 20 min: ~32 MB
+por pessoa por hora (12 h com 7 ≈ 2,7 GB), SFU ~69 MB e ~9% de um núcleo, zip pronto em 0,2 s.
 
 ### Conversas privadas entre amigos
 

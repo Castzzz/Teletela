@@ -3,6 +3,7 @@
 // pra mostrar o cofre enchendo e as plantas crescendo entre uma resposta e outra.
 import * as R from './cassino-regras.js';
 import { criarSons, somDeFicha } from './sons-mesa.js';
+import { confirmar } from './confirmar.js';
 
 const { HORA, DIA } = R;
 const fmt = n => Math.floor(n).toLocaleString('pt-BR');
@@ -800,10 +801,16 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     colocar(p);
     return p;
   }
+  // Só escreve no estilo quando muda: com os valores arredondados, a maior parte dos quadros
+  // repetiria o mesmo transform/zIndex e ainda assim custaria um recálculo de estilo.
   function colocar(p) {
     const z = p.fixo?.z ?? Math.round(p.fy);
-    p.el.style.transform = `translate(${Math.round((p.fx - 8) * k)}px, ${Math.round((p.fy - 24) * k)}px)`;
-    p.el.style.zIndex = z;
+    const tr = `translate(${Math.round((p.fx - 8) * k)}px, ${Math.round((p.fy - 24) * k)}px)`;
+    if (p.tr !== tr) { p.el.style.transform = tr; p.tr = tr; }
+    if (p.z !== z) { p.el.style.zIndex = z; p.z = z; }
+  }
+  function direcao(p, dir) {
+    if (p.dir !== dir) { p.el.style.setProperty('--dir', dir); p.dir = dir; }
   }
   // Células livres num dos lados da peça + pra que direção olhar (folha: 0 baixo, 1 esq, 2 dir, 3 cima).
   function ladoPeca(r, lado, faixa = 'toda') {
@@ -888,31 +895,44 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
     p.espera = performance.now() + 1500;
   }
-  let ultimoQuadro = 0;
+  // O laço só roda com o cassino aberto e visível (antes rodava em todas as telas desde o boot)
+  // e desenha no máximo 30 quadros/s: pixel art andando devagar fica igual e o custo cai muito
+  // em monitor de 144/180 Hz.
+  let ultimoQuadro = 0, rafCassino = 0;
+  function ligarQuadro() {
+    if (!rafCassino && ativo() && !document.hidden) rafCassino = requestAnimationFrame(quadro);
+  }
   function quadro(t) {
-    requestAnimationFrame(quadro);
-    const dt = Math.min(0.1, (t - ultimoQuadro) / 1000); ultimoQuadro = t;
+    rafCassino = 0;
     if (!ativo() || document.hidden) return;
+    rafCassino = requestAnimationFrame(quadro);
+    if (t - ultimoQuadro < 1000 / 30 - 2) return;
+    const dt = Math.min(0.1, (t - ultimoQuadro) / 1000); ultimoQuadro = t;
     if (cena === 'roca') return animarFazenda(t, dt);
     if (cena !== 'cassino' || editando || !grade) return;
-    const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduzir = semMovimento.matches;
     for (const p of gente) {
+      // folha de 4 passos: 0,9 s por volta parado, 0,45 s andando (era o keyframe cassino-passo)
+      const qPasso = reduzir ? 0 : Math.floor(t / (p.rota.length ? 112.5 : 225)) % 4;
+      if (p.passo !== qPasso) { p.el.style.setProperty("--passo", qPasso); p.passo = qPasso; }
       if (!p.rota.length) {
         if (p.espera === Infinity) p.espera = t + p.parado;
-        if (p.el.classList.contains('andando')) { p.el.classList.remove('andando'); p.el.style.setProperty('--dir', p.olhar ?? 0); }
+        if (p.andando) { p.andando = false; p.el.classList.remove('andando'); direcao(p, p.olhar ?? 0); }
         if (t >= p.espera) proximo(p);
         continue;
       }
       const [ax, ay] = p.rota[0];
       const dx = ax - p.fx, dy = ay - p.fy, d = Math.hypot(dx, dy), passo = (p.papel === 'barman' ? 14 : 24) * dt;
       if (reduzir || d <= passo) { p.fx = ax; p.fy = ay; p.rota.shift(); } else { p.fx += dx / d * passo; p.fy += dy / d * passo; }
-      p.el.classList.add('andando');
+      if (!p.andando) { p.andando = true; p.el.classList.add('andando'); }
       // linhas da folha: 0 frente, 1 esquerda, 2 direita, 3 costas
-      if (d > 0.01) p.el.style.setProperty('--dir', Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0));
+      if (d > 0.01) direcao(p, Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0));
       colocar(p);
     }
   }
-  requestAnimationFrame(quadro);
+  document.addEventListener('visibilitychange', ligarQuadro);
+  // Abrir o palco de novo (já na aba do cassino) não dispara troca de aba.
+  new MutationObserver(ligarQuadro).observe(palco, { attributes: true, attributeFilter: ['hidden'] });
 
   // ---------- Editar o salão ----------
   // Arrasta a peça pela grade (ou foca e usa as setas); tecla R ou botão gira. Verde cabe, vermelho não.
@@ -1840,8 +1860,10 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     // fx/fy: canto de cima de uma caixa de 16×16; os pés ficam no meio da base dela
     const vira = !b.sp.direcoes && b.esquerda;
     const e = b.sp.esc || 1, x = (b.fx + 8 - b.sp.pe[0] * e) * kFaz, y = (b.fy + 16 - b.sp.pe[1] * e) * kFaz;
-    b.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)${vira ? ' scaleX(-1)' : ''}`;
-    b.el.style.zIndex = Math.round(b.fy + 16); // pelo pé (base da caixa), como as construções
+    const tr = `translate(${Math.round(x)}px, ${Math.round(y)}px)${vira ? ' scaleX(-1)' : ''}`;
+    const z = Math.round(b.fy + 16); // pelo pé (base da caixa), como as construções
+    if (b.tr !== tr) { b.el.style.transform = tr; b.tr = tr; }
+    if (b.z !== z) { b.el.style.zIndex = z; b.z = z; }
   }
   function alvoBicho(b) {
     const x = vendo();
@@ -2238,7 +2260,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
     if (d.pular) { await acao('pular', { ms: Number(d.pular) }); return showToast(`O tempo andou ${fmtTempo(Number(d.pular))}.`); }
     if (b.classList.contains('cassino-encerrar')) {
-      if (!confirm('Encerrar a temporada agora? O cassino e a fazenda voltam do zero (fica só o que você comprou na lojinha das estrelas), a carteira volta pra 5.000 e você ganha as estrelas.')) return;
+      if (!(await confirmar('Encerrar a temporada agora? O cassino e a fazenda voltam do zero (fica só o que você comprou na lojinha das estrelas), a carteira volta pra 5.000 e você ganha as estrelas.', { confirmar: 'Encerrar temporada', perigo: true }))) return;
       const r = await acao('encerrarTemporada');
       if (r) { sairDaVisita(); showToast(`Temporada encerrada: ${fmt(r.ganho)} coins ganhos, ${r.novas} estrela(s) nova(s).`, 'success', 6000); }
     }
@@ -2279,6 +2301,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     aba = ev.detail.jogo;
     if (aba === 'cassino') {
       titulo.textContent = 'Seu cassino';
+      ligarQuadro();
       ver();
       if (cena === 'amigos') carregarAmigos();
     } else {
@@ -2286,7 +2309,13 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
   });
 
-  setInterval(() => { if (ativo()) desenhar(); else desenharSalao(); }, 1000);
+  // Minimizado não desenha nada; fora do cassino só atualiza o cartão se o salão estiver à vista.
+  const salaoJogos = document.querySelector('#salao-jogos');
+  setInterval(() => {
+    if (document.hidden) return;
+    if (ativo()) desenhar();
+    else if (!palco.hidden && salaoJogos && !salaoJogos.hidden) desenharSalao();
+  }, 1000);
   setInterval(() => { if (ativo()) ver(); }, 60e3);
   socket.on('connect', ver);
   socket.on('cassino-temporada', ver);

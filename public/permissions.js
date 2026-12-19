@@ -1,3 +1,4 @@
+import { confirmar } from './confirmar.js';
 export const permissionLabels = {
   kickMembers: 'Tirar pessoas da call', moveMembers: 'Mover pessoas entre calls',
   muteMembers: 'Mutar pessoas', deafenMembers: 'Ensurdecer pessoas', manageChannels: 'Gerenciar canais e visibilidade',
@@ -104,7 +105,7 @@ export function setupPermissions({ socket, state, saveIdentity, showToast, escap
   $('#btn-owner-transfer').addEventListener('click', async () => {
     const memberId = $('#owner-transfer-member').value;
     const member = directory.members.find(m => m.id === memberId);
-    if (!member || !window.confirm(`Transferir a propriedade para ${member.name} (${memberId.slice(0, 6)})? Você deixará de ser dono deste servidor.`)) return;
+    if (!member || !(await confirmar(`Transferir a propriedade para ${member.name} (${memberId.slice(0, 6)})? Você deixará de ser dono deste servidor.`, { confirmar: 'Transferir', perigo: true }))) return;
     if (await request('owner-transfer', { memberId })) showToast('Propriedade transferida.', 'success');
   });
   const fillRole = () => {
@@ -161,7 +162,7 @@ export function setupPermissions({ socket, state, saveIdentity, showToast, escap
     if (result) showToast(`Lista limpa (${result.merged || 0} mesclados, ${result.removed || 0} removidos).`, 'success');
   });
   $('#btn-permissions-clean-reset')?.addEventListener('click', async () => {
-    if (!window.confirm('Resetar os códigos únicos de quem está offline? O seu perfil de dono e quem estiver online agora serão mantidos.')) return;
+    if (!(await confirmar('Resetar os códigos únicos de quem está offline? O seu perfil de dono e quem estiver online agora serão mantidos.', { confirmar: 'Resetar', perigo: true }))) return;
     const result = await request('permissions-clean-members', { mode: 'reset' });
     if (result) showToast(`Códigos únicos resetados (${result.removed || 0} antigos removidos).`, 'success');
   });

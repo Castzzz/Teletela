@@ -2,10 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeAppearance, readableAccent } from '../public/personalization.js';
 test('personalização aceita apenas cores e imagens locais válidas e limita intensidade', () => {
-  assert.deepEqual(normalizeAppearance({ accent: 'red; color: blue', wallpaper: 'url(https://exemplo.test)', intensity: 90 }), { themeColor: '', accent: '', secondary: '', wallpaper: '', intensity: 30 });
+  assert.deepEqual(normalizeAppearance({ accent: 'red; color: blue', wallpaper: 'url(https://exemplo.test)', intensity: 90 }), { themeColor: '', accent: '', secondary: '', wallpaper: '', intensity: 30, vidroCores: [], vidroEstilo: 'padrao', vidroIcones: 'colorido' });
   assert.equal(normalizeAppearance({ wallpaper: 'data:image/svg+xml;base64,AAAA' }).wallpaper, '');
   assert.equal(normalizeAppearance({ wallpaper: 'data:image/png;base64,AAAA', intensity: -8 }).intensity, 5);
   assert.equal(normalizeAppearance(null).accent, '');
+  // Vidro: só 4 cores válidas, estilos e ícones conhecidos.
+  assert.deepEqual(normalizeAppearance({ vidroCores: ['#ff0000', '#00ff00', '#0000ff'] }).vidroCores, []);
+  assert.deepEqual(normalizeAppearance({ vidroCores: ['#ff0000', '#00ff00', '#0000ff', 'red'] }).vidroCores, []);
+  assert.deepEqual(normalizeAppearance({ vidroCores: ['#ff0000', '#00ff00', '#0000ff', '#ffffff'] }).vidroCores, ['#ff0000', '#00ff00', '#0000ff', '#ffffff']);
+  assert.equal(normalizeAppearance({ vidroEstilo: 'neon' }).vidroEstilo, 'padrao');
+  assert.equal(normalizeAppearance({ vidroIcones: 'url(x)' }).vidroIcones, 'colorido');
 });
 test('cores claras são ajustadas para contraste mínimo de 4,5 com texto branco', () => {
   for (const color of ['#ffffff', '#ffff00', '#00ff00', '#000000', '#5865f2']) {

@@ -1,0 +1,1174 @@
+/* ==========================================================================
+   VISUAL VIDRO (teste, opcional)
+   Clássico com os painéis de vidro fosco por cima de um fundo colorido, no estilo dos
+   apps do iPhone. Vale com <html data-vidro> (visual.js liga junto com o Clássico).
+   As cores dos temas continuam opacas de propósito: menus e telas que cobrem outras
+   (atividades, popovers) usam essas cores e ficariam transparentes demais.
+   ========================================================================== */
+
+:root[data-vidro] {
+  /* O vidro: tinta do painel, borda clara e o brilho de cima. */
+  /* Cor base e opacidade de cada camada; o estilo escolhido em Personalização multiplica
+     a opacidade (Transparente, Fosco) sem precisar repetir os valores de cada tema. */
+  --vidro-base: 22 22 30;
+  --vidro-a: .4; --vidro-a-lateral: .56; --vidro-a-forte: .72; --vidro-fator: 1;
+  --vidro-tinta: rgb(var(--vidro-base) / min(.94, calc(var(--vidro-a) * var(--vidro-fator))));
+  --vidro-tinta-lateral: rgb(var(--vidro-base) / min(.95, calc(var(--vidro-a-lateral) * var(--vidro-fator))));
+  --vidro-tinta-forte: rgb(var(--vidro-base) / min(.96, calc(var(--vidro-a-forte) * var(--vidro-fator))));
+  /* As quatro manchas do fundo (Personalização → Fundo do vidro troca por outras). */
+  --vidro-c1: var(--accent-brand); --vidro-c2: #3884ff; --vidro-c3: #ff5ca8; --vidro-c4: #28c8b4;
+  /* Balões do chat e interruptores no jeito do iPhone. */
+  --vidro-bolha: rgb(255 255 255 / .1);
+  --vidro-trilho: rgb(120 120 128 / .36);
+  --vidro-verde: #30d158;
+  --vidro-curva: cubic-bezier(.32, .72, 0, 1);
+  --vidro-peca: rgb(255 255 255 / .06);
+  --vidro-peca-hover: rgb(255 255 255 / .11);
+  --vidro-borda: rgb(255 255 255 / .13);
+  --vidro-brilho: rgb(255 255 255 / .16);
+  --vidro-sombra: 0 10px 40px rgb(0 0 0 / .28);
+  /* Só em peças pequenas ou passageiras (barra da call, janelas). */
+  --vidro-desfoque: blur(18px) saturate(160%);
+  /* Reflexo: o vidro pega mais luz em cima e vai sumindo pra baixo. */
+  --vidro-reflexo: linear-gradient(180deg, rgb(255 255 255 / .09), rgb(255 255 255 / 0) 38%);
+  --panel-radius: 22px;
+  --panel-gap: 10px;
+  /* Fundo padrão: manchas da cor do tema sobre azul-noite, paradas (sem animação). */
+  --vidro-fundo:
+    radial-gradient(60% 70% at 8% 12%, color-mix(in srgb, var(--vidro-c1) 75%, transparent), transparent 70%),
+    radial-gradient(50% 60% at 92% 18%, color-mix(in srgb, var(--vidro-c2) 55%, transparent), transparent 70%),
+    radial-gradient(55% 60% at 78% 92%, color-mix(in srgb, var(--vidro-c3) 42%, transparent), transparent 70%),
+    radial-gradient(45% 55% at 22% 88%, color-mix(in srgb, var(--vidro-c4) 38%, transparent), transparent 70%),
+    linear-gradient(160deg, #141428, #0b0c16);
+}
+:root[data-vidro][data-theme="preto"] {
+  --vidro-base: 6 6 10;
+  --vidro-a: .55; --vidro-a-lateral: .7; --vidro-a-forte: .8;
+  --vidro-fundo:
+    radial-gradient(60% 70% at 8% 12%, color-mix(in srgb, var(--vidro-c1) 50%, transparent), transparent 70%),
+    radial-gradient(50% 60% at 92% 18%, color-mix(in srgb, var(--vidro-c2) 32%, transparent), transparent 70%),
+    radial-gradient(55% 60% at 78% 92%, color-mix(in srgb, var(--vidro-c3) 24%, transparent), transparent 70%),
+    radial-gradient(45% 55% at 22% 88%, color-mix(in srgb, var(--vidro-c4) 18%, transparent), transparent 70%),
+    linear-gradient(160deg, #07070d, #000);
+}
+:root[data-vidro][data-theme="claro"] {
+  --vidro-base: 255 255 255;
+  --vidro-a: .45; --vidro-a-lateral: .6; --vidro-a-forte: .78;
+  --vidro-bolha: #e9e9eb;
+  --vidro-trilho: rgb(120 120 128 / .2);
+  --vidro-verde: #34c759;
+  --vidro-peca: rgb(255 255 255 / .55);
+  --vidro-peca-hover: rgb(255 255 255 / .8);
+  --vidro-borda: rgb(255 255 255 / .7);
+  --vidro-brilho: rgb(255 255 255 / .9);
+  --vidro-sombra: 0 10px 40px rgb(30 30 60 / .14);
+  --vidro-reflexo: linear-gradient(180deg, rgb(255 255 255 / .5), rgb(255 255 255 / 0) 40%);
+  --vidro-fundo:
+    radial-gradient(60% 70% at 8% 12%, color-mix(in srgb, var(--vidro-c1) 55%, transparent), transparent 70%),
+    radial-gradient(50% 60% at 92% 18%, color-mix(in srgb, var(--vidro-c2) 45%, transparent), transparent 70%),
+    radial-gradient(55% 60% at 78% 92%, color-mix(in srgb, var(--vidro-c3) 38%, transparent), transparent 70%),
+    radial-gradient(45% 55% at 22% 88%, color-mix(in srgb, var(--vidro-c4) 34%, transparent), transparent 70%),
+    linear-gradient(160deg, #eef0fb, #f7f3fb);
+}
+
+/* ---------- Fundo ---------- */
+/* Com imagem de fundo escolhida em Personalização, ela vira o que fica atrás do vidro. */
+:root[data-vidro] body { background: var(--vidro-fundo) fixed; background-color: #0b0c16; }
+:root[data-vidro][data-theme="claro"] body { background-color: #f3f3f8; }
+html.has-personal-wallpaper[data-vidro] body { background: var(--bg-tertiary) var(--personal-wallpaper) center / cover fixed; }
+:root[data-vidro] :is(.app-layout, .app-topbar) { background: transparent; }
+/* Tela cheia (mesa das atividades, sala privada): o elemento vai pra frente de tudo e o que
+   ficava atrás dele era o preto padrão do navegador. Leva junto o fundo do vidro (ou a foto). */
+:root[data-vidro] :fullscreen:not(video, .vv, .video-tile, #stream-player, .private-room-screen) {
+  background: var(--vidro-fundo); background-color: #0b0c16;
+}
+:root[data-vidro][data-theme="claro"] :fullscreen:not(video, .vv, .video-tile, #stream-player, .private-room-screen) { background-color: #f3f3f8; }
+html.has-personal-wallpaper[data-vidro] :fullscreen:not(video, .vv, .video-tile, #stream-player, .private-room-screen) {
+  background: var(--bg-tertiary) var(--personal-wallpaper) center / cover;
+}
+
+/* ---------- Painéis de vidro ---------- */
+/* Sem desfoque de verdade nos painéis grandes: o fundo padrão já é um degradê liso, e
+   desfocado ele fica igual. O backdrop-filter refazia o vidro a cada mudança dentro do
+   painel (relógio da call, jogos) e chegou a ocupar um núcleo inteiro no avião (18/12). */
+:root[data-vidro] :is(.sidebar-channels, .stage-section, .chat-drawer, .server-members),
+html.has-personal-wallpaper[data-vidro][data-look="novo"] :is(.sidebar-channels, .stage-section, .chat-drawer) {
+  background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta), var(--vidro-tinta));
+  border: 1px solid var(--vidro-borda);
+  border-radius: var(--panel-radius);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), var(--vidro-sombra);
+}
+/* Com foto de fundo o desfoque faz diferença, então os painéis ficam mais opacos no lugar dele. */
+html.has-personal-wallpaper[data-vidro] { --vidro-a: .7; --vidro-a-lateral: .78; }
+html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --vidro-a-lateral: .8; }
+:root[data-vidro] :is(.sidebar-channels, .server-members) {
+  background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta-lateral), var(--vidro-tinta-lateral));
+}
+:root[data-vidro] .sidebar-channels { overflow: hidden; }
+:root[data-vidro] .chat-drawer.collapsed { border: 0; box-shadow: none; }
+
+/* ---------- Peças dentro do vidro ---------- */
+:root[data-vidro] :is(.home-voice-card, .lounge-user-card, .chat-system-notice, .chat-composer,
+  .server-members-search input, .lounge-header .lounge-icon, .home-header .btn-secondary, .chat-welcome-banner) {
+  background: var(--vidro-peca);
+  border-color: var(--vidro-borda);
+}
+:root[data-vidro] .home-voice-card:enabled:hover { background: var(--vidro-peca-hover); border-color: var(--accent-brand); }
+:root[data-vidro] .lounge-user-card { border-radius: 20px; box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+:root[data-vidro] .home-voice-card { border-radius: 18px; box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+:root[data-vidro] .chat-composer { border-radius: 999px; }
+:root[data-vidro] .chat-welcome-banner { border-radius: 18px; background-image: none; box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+:root[data-vidro] :is(.sidebar-header, .lounge-header) { border-color: var(--vidro-borda); }
+:root[data-vidro] .channel-row:hover { background: var(--vidro-peca); }
+:root[data-vidro] .channel-row.active { background: var(--vidro-peca-hover); box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+
+/* Seu cartão lá embaixo: uma pílula de vidro dentro da barra de canais. */
+:root[data-vidro] .user-dock {
+  margin: 8px; border: 1px solid var(--vidro-borda); border-radius: 18px;
+  background: var(--vidro-peca); box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+
+/* ---------- Barra da call flutuando ---------- */
+:root[data-vidro] .stage-controls-bar {
+  margin: 0 auto 14px; width: fit-content; max-width: calc(100% - 28px); padding: 0 10px;
+  border: 1px solid var(--vidro-borda); border-radius: 999px;
+  background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta-forte), var(--vidro-tinta-forte));
+  -webkit-backdrop-filter: var(--vidro-desfoque);
+  backdrop-filter: var(--vidro-desfoque);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), var(--vidro-sombra);
+}
+
+/* Botões da barra de cima viram pílulas de vidro. */
+:root[data-vidro] .btn-topbar-tool {
+  background: var(--vidro-peca); border: 1px solid var(--vidro-borda);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro] .btn-topbar-tool.active { background: color-mix(in srgb, var(--accent-brand) 30%, var(--vidro-peca)); }
+
+/* ---------- Janelas ---------- */
+:root[data-vidro] .modal-card {
+  /* Sem desfoque: a janela é grande e anima ao abrir; no render por software o vidro desfocado
+     era refeito a cada quadro e a abertura virava um salto. Fundo quase opaco no lugar dele,
+     senão o texto de trás aparece nítido através da janela. */
+  background: var(--vidro-reflexo), rgb(var(--vidro-base) / .95);
+  border: 1px solid var(--vidro-borda); border-radius: 26px;
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 30px 80px rgb(0 0 0 / .45);
+}
+:root[data-vidro] .modal-backdrop { background: rgb(0 0 0 / .35); }
+:root[data-vidro][data-theme="claro"] .modal-backdrop { background: rgb(40 40 70 / .18); }
+
+/* ---------- Atividades ---------- */
+/* A sala das atividades deixa o vidro do palco aparecer; cada mesa e cena continua com o próprio fundo. */
+:root[data-vidro] #mesa-21 { background: transparent; }
+:root[data-vidro] .salao-cartao { border-radius: 18px; box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+
+/* ---------- Letras ---------- */
+/* Títulos na Figtree pesada e apertada, como o título grande do iPhone (a Bricolage do
+   Clássico tem um desenho mais solto). Texto pequeno fica sem aperto. */
+:root[data-vidro] :is(.brand-text, .sidebar-title, .home-header h1, .lounge-header h2, .home-section-heading h2,
+  .settings-section-title, #modal-settings-title, .modal-header h3, .chat-header-title) {
+  font-family: "Figtree", system-ui, sans-serif; letter-spacing: -.02em;
+}
+:root[data-vidro] .home-header h1 { font-size: clamp(30px, 3.4vw, 42px); font-weight: 800; letter-spacing: -.035em; line-height: 1.05; }
+:root[data-vidro] .lounge-header h2 { font-weight: 800; }
+:root[data-vidro] :is(.category-header, .settings-nav-caption, .home-eyebrow) { letter-spacing: .04em; font-weight: 600; }
+
+/* ---------- Barra de canais ---------- */
+:root[data-vidro] .channel-row { border-radius: 12px; }
+:root[data-vidro] .channel-row.active {
+  background: color-mix(in srgb, var(--accent-brand) 32%, transparent);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro] .sidebar-header { border-bottom: 0; }
+
+/* ---------- Início ---------- */
+/* Cartões de canal como widgets: cantos bem redondos e o ícone num quadradinho de app. */
+:root[data-vidro] .home-voice-card { border-radius: 24px; padding: 20px; }
+:root[data-vidro] .home-channel-icon {
+  border-radius: 13px; color: #fff;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent-brand) 80%, #fff), var(--accent-brand));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 4px 12px color-mix(in srgb, var(--accent-brand) 35%, transparent);
+}
+:root[data-vidro] .home-voice-card.occupied .home-channel-icon {
+  color: #fff; background: linear-gradient(160deg, #5fe08a, #28b955);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 4px 12px rgb(48 209 88 / .35);
+}
+/* Ícones no jeito do iOS 18: Escuros (fundo grafite, desenho na cor) e Tingidos (uma cor só). */
+:root[data-vidro][data-vidro-icones="escuro"] :is(.home-channel-icon, .home-voice-card.occupied .home-channel-icon, .friends-heading .room-icon) {
+  color: var(--accent-brand); background: linear-gradient(160deg, #3a3a3c, #1c1c1e);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 4px 12px rgb(0 0 0 / .3);
+}
+:root[data-vidro][data-vidro-icones="escuro"] .home-voice-card.occupied .home-channel-icon { color: var(--vidro-verde); }
+:root[data-vidro][data-vidro-icones="tingido"] :is(.home-channel-icon, .home-voice-card.occupied .home-channel-icon, .friends-heading .room-icon) {
+  color: color-mix(in srgb, var(--vidro-c1) 55%, #fff);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--vidro-c1) 42%, #111), color-mix(in srgb, var(--vidro-c1) 22%, #000));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 4px 12px rgb(0 0 0 / .25);
+}
+:root[data-vidro] .home-header .btn-secondary { border-radius: 999px; box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+
+/* ---------- Chat em balões ---------- */
+/* Suas mensagens à direita na cor do tema; as dos outros à esquerda, em cinza. */
+:root[data-vidro] .chat-header { background: transparent; border-bottom: 0; }
+:root[data-vidro] .chat-msg .chat-text {
+  display: inline-block; max-width: 100%; padding: 7px 12px;
+  border-radius: 18px 18px 18px 6px; background: var(--vidro-bolha); color: var(--text-header);
+}
+:root[data-vidro] .chat-msg.chat-own { flex-direction: row-reverse; }
+:root[data-vidro] .chat-own .chat-msg-avatar { display: none; }
+:root[data-vidro] .chat-own .chat-msg-body { display: flex; flex-direction: column; align-items: flex-end; }
+:root[data-vidro] .chat-own .chat-msg-header { justify-content: flex-end; }
+:root[data-vidro] .chat-own .chat-author { display: none; }
+:root[data-vidro] .chat-own .chat-text {
+  border-radius: 18px 18px 6px 18px; color: #fff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-brand) 85%, #fff), var(--accent-brand));
+}
+:root[data-vidro] .chat-own .chat-text :is(a, .chat-edited) { color: inherit; opacity: .9; }
+:root[data-vidro] .chat-own .chat-msg-actions { right: auto; left: 6px; }
+:root[data-vidro] .chat-msg :is(.chat-image, .chat-attachment, img.chat-img) { border-radius: 16px; }
+:root[data-vidro] .chat-system-notice { border-radius: 14px; }
+/* Vídeo e arquivo no chat: viram uma peça só, como uma mídia do iMessage. O vídeo arredonda
+   em cima e o arquivo vira a faixa de baixo, com o baixar num botão redondo à direita. */
+:root[data-vidro] .chat-msg .chat-video { width: min(100%, 440px); max-height: 300px; border-radius: 18px; background: #000; object-fit: contain; }
+:root[data-vidro] .chat-msg .chat-file {
+  width: min(100%, 440px); max-width: none; box-sizing: border-box; gap: 12px; padding: 10px 10px 10px 14px;
+  border: 1px solid var(--vidro-borda); border-radius: 18px; background: var(--vidro-peca); box-shadow: inset 0 1px 0 var(--vidro-brilho);
+  transition: background-color 200ms var(--vidro-curva);
+}
+:root[data-vidro] .chat-msg .chat-file:hover { background: var(--vidro-peca-hover); }
+:root[data-vidro] .chat-msg .chat-file > span { flex: 1; }
+:root[data-vidro] .chat-msg .chat-file strong { font-size: 13px; font-weight: 600; color: var(--text-header); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-vidro] .chat-msg .chat-file small { font-size: 11.5px; }
+:root[data-vidro] .chat-msg .chat-file > .icon-svg {
+  order: 2; box-sizing: content-box; width: 18px; height: 18px; padding: 8px; border-radius: 50%;
+  background: color-mix(in srgb, var(--accent-brand) 20%, transparent); color: var(--accent-brand);
+}
+:root[data-vidro] .chat-msg .chat-file:hover > .icon-svg { background: var(--accent-brand); color: #fff; }
+:root[data-vidro] .chat-msg :is(.chat-video, .vv) + .chat-file {
+  margin-top: 0; border-top: 0; border-radius: 0 0 18px 18px;
+  background: var(--vidro-tinta-forte);
+}
+:root[data-vidro] .chat-msg .chat-video:has(+ .chat-file),
+:root[data-vidro] .chat-msg .vv:has(+ .chat-file) { border-radius: 18px 18px 0 0; }
+
+/* Player do vídeo no chat: botão de play redondo no meio e uma barra escura embaixo,
+   como o player do iPhone. Sem desfoque: o vídeo muda todo quadro e o vidro desfocado
+   seria refeito junto. */
+:root[data-vidro] .chat-msg .vv {
+  display: block; position: relative; width: min(100%, 440px); margin-top: 6px; overflow: hidden;
+  border-radius: 18px; background: #000; color: #fff; isolation: isolate;
+}
+:root[data-vidro] .chat-msg .vv > .chat-video { width: 100%; margin: 0; border-radius: 0; cursor: pointer; }
+:root[data-vidro] .vv :is(.vv-centro, .vv-barra) { display: flex; }
+:root[data-vidro] .vv button { display: grid; place-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+:root[data-vidro] .vv svg { width: 18px; height: 18px; }
+:root[data-vidro] .vv-centro {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 58px; height: 58px; border-radius: 50%;
+  background: rgb(0 0 0 / .45) !important; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22), 0 6px 20px rgb(0 0 0 / .3);
+  transition: opacity 200ms var(--vidro-curva), scale 260ms var(--vidro-curva);
+}
+:root[data-vidro] .vv .vv-centro { display: grid; place-items: center; }
+:root[data-vidro] .vv-centro svg { width: 26px; height: 26px; }
+:root[data-vidro] .vv:not([data-parado]) .vv-centro { opacity: 0; scale: .8; pointer-events: none; }
+:root[data-vidro] .vv-barra {
+  position: absolute; left: 8px; right: 8px; bottom: 8px; align-items: center; gap: 8px; padding: 6px 10px;
+  border-radius: 999px; background: rgb(0 0 0 / .5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14);
+  font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+  transition: opacity 260ms var(--vidro-curva), translate 260ms var(--vidro-curva);
+}
+:root[data-vidro] .vv[data-quieto] { cursor: none; }
+:root[data-vidro] .vv[data-quieto] .vv-barra { opacity: 0; translate: 0 6px; pointer-events: none; }
+:root[data-vidro] .vv-barra button { width: 28px; height: 28px; border-radius: 50%; flex: none; }
+:root[data-vidro] .vv-barra button:hover { background: rgb(255 255 255 / .16); }
+:root[data-vidro] .vv-barra :is(.vv-agora, .vv-resta) { flex: none; min-width: 3.3ch; opacity: .85; }
+/* Trilha fininha que engrossa quando o mouse chega, como no iOS. */
+:root[data-vidro] .vv-trilha {
+  flex: 1; min-width: 40px; height: 4px; margin: 0; appearance: none; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(to right, #fff var(--progresso, 0%), rgb(255 255 255 / .3) var(--progresso, 0%));
+  transition: height 180ms var(--vidro-curva);
+}
+:root[data-vidro] .vv-trilha:is(:hover, :active, :focus-visible) { height: 7px; }
+:root[data-vidro] .vv-trilha::-webkit-slider-thumb { appearance: none; width: 0; height: 0; }
+:root[data-vidro] .vv-trilha:is(:hover, :active)::-webkit-slider-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
+/* Volume: a trilha abre ao lado do alto-falante quando o mouse chega, como no iOS. */
+:root[data-vidro] .vv-volume { display: flex; align-items: center; flex: none; }
+:root[data-vidro] .vv-nivel {
+  width: 0; height: 4px; margin: 0; opacity: 0; appearance: none; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(to right, #fff var(--progresso, 100%), rgb(255 255 255 / .3) var(--progresso, 100%));
+  transition: width 240ms var(--vidro-curva), opacity 200ms var(--vidro-curva), margin 240ms var(--vidro-curva);
+}
+:root[data-vidro] .vv-volume:is(:hover, :focus-within) .vv-nivel { width: 56px; margin: 0 6px 0 2px; opacity: 1; }
+/* Com o volume aberto os tempos saem, senão a tela cheia é empurrada pra fora num chat estreito. */
+:root[data-vidro] .vv-barra:has(.vv-volume:is(:hover, :focus-within)) :is(.vv-agora, .vv-resta) { display: none; }
+:root[data-vidro] .vv-barra:has(.vv-volume:is(:hover, :focus-within)) .vv-trilha { min-width: 24px; }
+:root[data-vidro] .vv-nivel::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
+:root[data-vidro] .vv :is(button, .vv-trilha, .vv-nivel):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+:root[data-vidro] .vv:fullscreen { width: 100%; border-radius: 0; display: grid; place-items: center; }
+:root[data-vidro] .vv:fullscreen > .chat-video { max-height: 100vh; height: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-vidro] .vv :is(.vv-centro, .vv-barra) { transition: opacity 150ms ease; }
+  :root[data-vidro] .vv:not([data-parado]) .vv-centro { scale: 1; }
+  :root[data-vidro] .vv[data-quieto] .vv-barra { translate: none; }
+}
+
+/* Onde as mensagens encontram o topo, elas somem num degradê em vez de bater numa linha. */
+:root[data-vidro] #chat-messages {
+  -webkit-mask-image: linear-gradient(transparent, #000 16px);
+  mask-image: linear-gradient(transparent, #000 16px);
+}
+:root[data-vidro] .chat-composer { box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+:root[data-vidro] .chat-form :is(.btn-send, button[type="submit"]) { border-radius: 50%; }
+
+/* ---------- Configurações ---------- */
+/* Como os Ajustes do iPad: lista à esquerda com o item escolhido pintado e grupos arredondados. */
+/* Quase opaca como as outras janelas: com a tinta dos painéis (~72%, menos no Transparente)
+   os cartões da call apareciam atrás do texto das configurações. */
+:root[data-vidro] .modal-settings-card,
+:root[data-vidro][data-look="novo"] .modal-settings-card { background: var(--vidro-reflexo), rgb(var(--vidro-base) / .95); border-color: var(--vidro-borda); }
+:root[data-vidro][data-look="novo"] .modal-settings-card > :is(.modal-header, .settings-actions),
+:root[data-vidro][data-look="novo"] .modal-settings-card .settings-panels { background: transparent; border-color: var(--vidro-borda); }
+:root[data-vidro][data-look="novo"] .modal-settings-card .settings-nav { background: rgb(0 0 0 / .14); border-color: var(--vidro-borda); }
+:root[data-vidro][data-theme="claro"][data-look="novo"] .modal-settings-card .settings-nav { background: rgb(255 255 255 / .35); }
+:root[data-vidro] .settings-tab { border-radius: 10px; }
+:root[data-vidro] .settings-tab.active,
+:root[data-vidro][data-look="novo"] .settings-tab.active { background: var(--accent-brand); color: #fff; }
+:root[data-vidro] .settings-tab.active .icon-svg { color: #fff; }
+:root[data-vidro][data-look="novo"] .settings-section > .form-group,
+:root[data-vidro] :is(.settings-presence-row, .personalization-controls, .visual-picker .visual-choice) {
+  background: var(--vidro-peca); border: 1px solid var(--vidro-borda); border-radius: 16px;
+  box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro] .personalization-controls { padding: 16px; }
+:root[data-vidro] :is(.form-input, .form-select, .settings-section textarea, .settings-section input[type="text"]) {
+  border-radius: 11px; border-color: var(--vidro-borda); background-color: rgb(0 0 0 / .18);
+}
+:root[data-vidro][data-theme="claro"] :is(.form-input, .form-select, .settings-section textarea, .settings-section input[type="text"]) { background-color: rgb(255 255 255 / .7); }
+:root[data-vidro] :is(.btn-primary, .btn-secondary, .modal-settings-card .settings-actions button) { border-radius: 999px; }
+:root[data-vidro] .btn-secondary { background: var(--vidro-peca); border-color: var(--vidro-borda); }
+
+/* Caixinhas de marcar viram o interruptor do iPhone, à direita do texto. */
+:root[data-vidro] .settings-section label:has(> input[type="checkbox"]) { flex-direction: row-reverse; justify-content: space-between; }
+:root[data-vidro] .settings-section label > input[type="checkbox"] {
+  appearance: none; position: relative; width: 42px; height: 26px; margin: 0; flex: 0 0 auto;
+  border-radius: 999px; background: var(--vidro-trilho); cursor: pointer;
+  transition: background-color 200ms ease;
+}
+:root[data-vidro] .settings-section label > input[type="checkbox"]::before {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; box-shadow: 0 2px 4px rgb(0 0 0 / .25), 0 0 0 .5px rgb(0 0 0 / .05);
+  transition: translate 260ms var(--vidro-curva);
+}
+:root[data-vidro] .settings-section label > input[type="checkbox"]:checked { background: var(--vidro-verde); }
+:root[data-vidro] .settings-section label > input[type="checkbox"]:checked::before { translate: 16px 0; }
+:root[data-vidro] .settings-section label > input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
+:root[data-vidro] .settings-section label > input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 2px; }
+
+/* Controle deslizante do iPhone: trilho fino e bolinha branca grande. */
+:root[data-vidro] .settings-section input[type="range"] { height: 4px; min-height: 4px; background: var(--vidro-trilho); }
+:root[data-vidro] .settings-section input[type="range"]::-webkit-slider-thumb {
+  width: 22px; height: 22px; background: #fff; border: 0; box-shadow: 0 2px 6px rgb(0 0 0 / .3), 0 0 0 .5px rgb(0 0 0 / .06);
+}
+
+/* ---------- Menus, perfis rápidos e avisos ---------- */
+/* Peças pequenas e passageiras: aqui o desfoque de verdade vale o custo. */
+:root[data-vidro] :is(.user-popover, .share-menu, .emoji-picker-popover, .toast, .chat-msg-actions) {
+  background: var(--vidro-tinta-forte);
+  -webkit-backdrop-filter: var(--vidro-desfoque);
+  backdrop-filter: var(--vidro-desfoque);
+  border: 1px solid var(--vidro-borda);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 12px 32px rgb(0 0 0 / .3);
+}
+:root[data-vidro] :is(.user-popover, .share-menu, .emoji-picker-popover) { border-radius: 20px; }
+:root[data-vidro] .toast { border-radius: 999px; }
+:root[data-vidro] .chat-msg-actions { border-radius: 12px; }
+
+/* Menu de mais opções da call, como o menu de contexto do iOS. Ele fica dentro da barra da
+   call, que já desfoca: desfoque dentro de desfoque não vê o que está atrás, então aqui o
+   vidro é mais denso em vez de desfocado. Nasce do botão (canto de baixo à direita). */
+:root[data-vidro] #stage-options {
+  padding: 6px; border-radius: 18px; min-width: 240px; max-width: min(320px, 90vw); bottom: calc(100% + 12px);
+  background: var(--vidro-reflexo), rgb(var(--vidro-base) / .9);
+  border: 1px solid var(--vidro-borda);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 16px 40px rgb(0 0 0 / .35);
+  transform-origin: bottom right;
+}
+:root[data-vidro] #stage-options .stage-option { border-radius: 12px; padding: 10px 12px; font-weight: 500; white-space: nowrap; }
+:root[data-vidro] #stage-options .stage-option:is(:hover, :focus-visible) { background: var(--vidro-peca-hover); }
+:root[data-vidro] #stage-options .stage-option .icon-svg { opacity: .85; }
+:root[data-vidro] #stage-options #btn-stage-stop-watching { border-top: 0; border-radius: 12px; margin-top: 6px; position: relative; }
+:root[data-vidro] #stage-options #btn-stage-stop-watching::before { content: ''; position: absolute; inset: -4px 10px auto; height: 1px; background: var(--vidro-borda); }
+
+/* Criar aposta: folha de vidro no jeito do iOS. As opções viram uma lista agrupada
+   (campos sem borda separados por linhas finas) e os títulos, cabeçalhos de seção. */
+:root[data-vidro] .aposta-dialogo {
+  border-radius: 28px; padding: 1.5rem 1.5rem 1.3rem;
+  background: var(--vidro-reflexo), var(--vidro-tinta-forte);
+  -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+  border: 1px solid var(--vidro-borda);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 30px 70px -10px rgb(0 0 0 / .5);
+}
+:root[data-vidro] .aposta-dialogo::backdrop { background: rgb(0 0 0 / .35); }
+:root[data-vidro][data-theme="claro"] .aposta-dialogo::backdrop { background: rgb(40 40 70 / .18); }
+:root[data-vidro] .aposta-dialogo h2 { font-family: "Figtree", system-ui, sans-serif; font-weight: 800; font-size: 1.45rem; letter-spacing: -.025em; }
+:root[data-vidro] .aposta-dialogo :is(label, legend) {
+  color: var(--text-muted); font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+  margin: .7rem 0 0 .9rem; padding: 0;
+}
+:root[data-vidro] #dialogo-aposta :is(.form-input, select) {
+  border-radius: 14px; border: 1px solid transparent; background: var(--vidro-peca); padding: 12px 14px;
+  box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro] #dialogo-aposta :is(.form-input, select):focus { border-color: transparent; outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-brand) 45%, transparent); }
+:root[data-vidro] .aposta-form-opcoes {
+  gap: 0; border-radius: 14px; overflow: hidden; background: var(--vidro-peca); box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro] .aposta-form-opcoes li { padding-right: 6px; }
+:root[data-vidro] .aposta-form-opcoes li + li { box-shadow: inset 0 1px 0 var(--vidro-borda); }
+:root[data-vidro][data-theme="claro"] .aposta-form-opcoes li + li { box-shadow: inset 0 1px 0 rgb(60 60 67 / .12); }
+:root[data-vidro] #dialogo-aposta .aposta-form-opcoes .form-input { background: transparent; box-shadow: none; border-radius: 0; }
+:root[data-vidro] #dialogo-aposta .aposta-form-opcoes .form-input:focus { box-shadow: none; background: var(--vidro-peca); }
+/* O "x" de tirar opção vira o círculo vermelho de apagar do iOS. */
+:root[data-vidro] .aposta-form-opcoes button { width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgb(255 69 58 / .16); color: #ff453a; }
+:root[data-vidro] .aposta-form-opcoes button:hover { background: rgb(255 69 58 / .26); }
+/* "Adicionar opção" como o botão de texto do iOS, na cor do tema e com o + redondo. */
+:root[data-vidro] .aposta-dialogo [data-mais] {
+  background: transparent; border: 0; box-shadow: none; color: var(--accent-brand); font-weight: 600; padding: 6px 4px 6px .9rem;
+}
+:root[data-vidro] .aposta-dialogo [data-mais]::before {
+  content: '+'; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 50%;
+  background: var(--accent-brand); color: #fff; font-weight: 700; line-height: 1;
+}
+:root[data-vidro] .aposta-dialogo [data-mais]:hover:not(:disabled) { background: transparent; filter: brightness(1.15); }
+:root[data-vidro] .aposta-form-botoes { margin-top: .9rem; }
+:root[data-vidro] .aposta-form-botoes button { border-radius: 999px; padding: 10px 20px; }
+:root[data-vidro] .aposta-form-botoes .btn-secondary { background: var(--vidro-peca-hover); border-color: transparent; }
+
+/* Confirmações (apagar canal, mensagem, som…): o alerta do iPhone. Estreito, texto
+   centralizado, e os botões ocupando a largura toda, separados por linhas finas. */
+:root[data-vidro] .aposta-dialogo.confirmar-dialogo { width: min(300px, calc(100vw - 2rem)); padding: 0; border-radius: 22px; overflow: hidden; }
+:root[data-vidro] .confirmar-dialogo form { gap: 0; }
+:root[data-vidro] .confirmar-dialogo .confirmar-texto { margin: 0; padding: 20px 18px 0; text-align: center; font-size: 16px; font-weight: 650; line-height: 1.3; letter-spacing: -.01em; }
+:root[data-vidro] .confirmar-dialogo .confirmar-detalhe { margin: 0; padding: 6px 18px 0; text-align: center; font-size: 13px; line-height: 1.4; }
+:root[data-vidro] .confirmar-dialogo .aposta-form-botoes {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: 20px 0 0;
+  box-shadow: inset 0 1px 0 var(--vidro-borda);
+}
+:root[data-vidro][data-theme="claro"] .confirmar-dialogo .aposta-form-botoes { box-shadow: inset 0 1px 0 rgb(60 60 67 / .18); }
+:root[data-vidro] .confirmar-dialogo .aposta-form-botoes button {
+  min-height: 46px; padding: 10px 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  color: var(--accent-brand); font-size: 15.5px; font-weight: 500;
+}
+:root[data-vidro] .confirmar-dialogo .aposta-form-botoes button + button { box-shadow: inset 1px 0 0 var(--vidro-borda); font-weight: 650; }
+:root[data-vidro][data-theme="claro"] .confirmar-dialogo .aposta-form-botoes button + button { box-shadow: inset 1px 0 0 rgb(60 60 67 / .18); }
+:root[data-vidro] .confirmar-dialogo .aposta-form-botoes button.btn-danger { color: #ff453a; background: transparent; }
+:root[data-vidro][data-theme="claro"] .confirmar-dialogo .aposta-form-botoes button.btn-danger { color: #ff3b30; }
+:root[data-vidro] .confirmar-dialogo .aposta-form-botoes button:hover { background: var(--vidro-peca); filter: none; }
+:root[data-vidro] .confirmar-dialogo .aposta-form-botoes button:active { background: var(--vidro-peca-hover); scale: 1; }
+:root[data-vidro] .confirmar-dialogo .aposta-form-botoes button:focus-visible { outline: 2px solid var(--accent-brand); outline-offset: -4px; border-radius: 12px; }
+
+/* Seu perfil rápido (clicar no seu nome): cartão de vidro com as escolhas em células
+   agrupadas, títulos de seção pequenos e "Limpar atividade" como ação vermelha do iOS. */
+:root[data-vidro] #profile-quick-menu {
+  padding: 20px; border-radius: 26px;
+  background: var(--vidro-reflexo), var(--vidro-tinta-forte);
+  -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+  border: 1px solid var(--vidro-borda);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 20px 50px rgb(0 0 0 / .35);
+}
+:root[data-vidro] #profile-quick-menu .profile-quick-heading { border-bottom: 0; padding-bottom: 4px; }
+:root[data-vidro] #profile-quick-menu .profile-quick-heading .user-avatar { width: 48px; height: 48px; box-shadow: 0 0 0 2px var(--vidro-borda); }
+:root[data-vidro] #profile-quick-menu .profile-quick-heading strong { font-family: "Figtree", system-ui, sans-serif; font-size: 1.1rem; font-weight: 800; letter-spacing: -.02em; }
+:root[data-vidro] #profile-quick-menu :is(.form-group label, .profile-quick-presence label) {
+  color: var(--text-muted); font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-left: .85rem;
+}
+:root[data-vidro] #profile-quick-menu :is(.form-select, .form-input) {
+  border-radius: 14px; border: 1px solid transparent; background-color: var(--vidro-peca); padding: 12px 14px;
+  box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro][data-theme="claro"] #profile-quick-menu :is(.form-select, .form-input) { background-color: rgb(118 118 128 / .1); box-shadow: none; }
+:root[data-vidro] #profile-quick-menu :is(.form-select, .form-input):focus { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-brand) 45%, transparent); }
+:root[data-vidro] #profile-quick-menu .profile-quick-presence { border-top: 0; margin-top: 10px; padding-top: 0; }
+:root[data-vidro] #profile-quick-menu .form-help { margin-left: .85rem; }
+:root[data-vidro] #profile-quick-menu [data-activity-clear] {
+  background: transparent; border: 0; box-shadow: none; color: #ff453a; font-weight: 600; padding: 4px .85rem;
+}
+:root[data-vidro][data-theme="claro"] #profile-quick-menu [data-activity-clear] { color: #ff3b30; }
+:root[data-vidro] #profile-quick-menu [data-activity-clear]:hover { background: transparent; filter: brightness(1.15); }
+:root[data-vidro] #profile-quick-menu > #btn-quick-edit-profile {
+  margin-top: 14px; padding: 11px; border-radius: 999px; border: 0; font-weight: 700;
+  background: color-mix(in srgb, var(--accent-brand) 22%, transparent); color: var(--text-header);
+}
+:root[data-vidro] #profile-quick-menu > #btn-quick-edit-profile:hover { background: color-mix(in srgb, var(--accent-brand) 32%, transparent); }
+/* O perfil rápido nasce do canto do botão do seu perfil, embaixo à esquerda. */
+:root[data-vidro] #profile-quick-menu { transform-origin: bottom left; }
+/* Botão de amizade no perfil dos outros: bolinha de vidro. */
+:root[data-vidro] .perfil-amizade { background: var(--vidro-tinta-forte); border-color: var(--vidro-borda); box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+
+/* ---------- Amigos ---------- */
+/* No jeito do Contatos do iPhone: painel de vidro, abas em seletor segmentado, lista
+   agrupada com separadores recuados e ações em bolinhas na cor do tema. */
+:root[data-vidro] #friends-page {
+  background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta), var(--vidro-tinta));
+  border: 1px solid var(--vidro-borda); border-radius: var(--panel-radius);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), var(--vidro-sombra);
+}
+:root[data-vidro] #friends-heading { font-family: "Figtree", system-ui, sans-serif; font-weight: 800; letter-spacing: -.035em; font-size: clamp(30px, 3.4vw, 42px); }
+:root[data-vidro] #friends-heading:focus { outline: none; }
+:root[data-vidro] .friends-filters { border-bottom: 0; padding-bottom: 0; gap: 0; align-items: center; }
+/* Todos | Online | Pedidos: um trilho só, com a escolhida numa pílula clara por cima. */
+:root[data-vidro] #friends-page .friends-filters button:not([data-filter="add"]) {
+  position: relative; isolation: isolate; background: var(--vidro-trilho); border-radius: 0;
+  padding: 8px 18px; color: var(--text-normal); font-weight: 600; font-size: 13px;
+}
+:root[data-vidro] #friends-page .friends-filters button:first-child { border-radius: 11px 0 0 11px; padding-left: 20px; }
+:root[data-vidro] #friends-page .friends-filters button:nth-child(3) { border-radius: 0 11px 11px 0; padding-right: 20px; }
+:root[data-vidro] #friends-page .friends-filters button:not([data-filter="add"])::before {
+  content: ''; position: absolute; inset: 3px; border-radius: 8px; z-index: -1; background: transparent;
+  transition: background-color .25s var(--vidro-curva), box-shadow .25s var(--vidro-curva);
+}
+:root[data-vidro] #friends-page .friends-filters button[aria-pressed="true"]:not([data-filter="add"]) { color: var(--text-header); }
+:root[data-vidro] #friends-page .friends-filters button[aria-pressed="true"]:not([data-filter="add"])::before {
+  background: var(--vidro-peca-hover); box-shadow: 0 2px 8px rgb(0 0 0 / .2), inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro][data-theme="claro"] #friends-page .friends-filters button[aria-pressed="true"]:not([data-filter="add"])::before { background: #fff; }
+:root[data-vidro] #friends-page .friends-filters button:not([data-filter="add"]):hover { background: var(--vidro-trilho); }
+:root[data-vidro] #friends-page .friends-filters button:focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 2px; z-index: 1; }
+/* Adicionar amigo: cápsula na cor do tema, com o + redondo. */
+:root[data-vidro] #friends-page .friends-filters [data-filter="add"] {
+  border-radius: 999px; padding: 8px 16px 8px 12px; font-weight: 600; font-size: 13px;
+  background: color-mix(in srgb, var(--accent-brand) 20%, transparent); color: var(--text-header);
+}
+:root[data-vidro] #friends-page .friends-filters [data-filter="add"]::before { content: '+'; margin-right: 6px; font-weight: 700; }
+:root[data-vidro] #friends-page .friends-filters [data-filter="add"]:is(:hover, [aria-pressed="true"]) { background: color-mix(in srgb, var(--accent-brand) 32%, transparent); }
+/* Títulos de seção pequenos e a lista num bloco só. */
+:root[data-vidro] #friends-page h2 { color: var(--text-muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 0 16px; }
+:root[data-vidro] #friends-page .friends-list {
+  margin: 8px 0 26px; border-radius: 18px; background: var(--vidro-peca); box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro] #friends-page .friends-list > li { padding: 12px 14px 12px 16px; border-bottom: 0; }
+/* Separador recuado: começa depois da foto, como nas listas do iOS. */
+:root[data-vidro] #friends-page .friends-list > li + li {
+  background: linear-gradient(var(--vidro-borda), var(--vidro-borda)) 70px 0 / calc(100% - 70px) 1px no-repeat;
+}
+:root[data-vidro][data-theme="claro"] #friends-page .friends-list > li + li {
+  background-image: linear-gradient(rgb(60 60 67 / .14), rgb(60 60 67 / .14));
+}
+:root[data-vidro] #friends-page .friend-initials { flex-basis: 42px; height: 42px; }
+:root[data-vidro] #friends-page .friend-row strong { font-weight: 650; }
+:root[data-vidro] #friends-page .friend-actions { gap: 8px; }
+:root[data-vidro] #friends-page .friend-actions > button:has(svg) {
+  width: 38px; height: 38px; border: 0; border-radius: 50%;
+  background: color-mix(in srgb, var(--accent-brand) 18%, transparent); color: var(--accent-brand);
+}
+:root[data-vidro] #friends-page .friend-actions > button:has(svg):not(:disabled):hover { background: color-mix(in srgb, var(--accent-brand) 30%, transparent); }
+:root[data-vidro] #friends-page .friend-actions > button:has(svg):disabled { background: var(--vidro-peca); color: var(--text-muted); }
+:root[data-vidro] #friends-page .friend-actions summary { width: 38px; height: 38px; border-radius: 50%; background: var(--vidro-peca); }
+:root[data-vidro] #friends-page .friend-actions summary:hover { background: var(--vidro-peca-hover); }
+:root[data-vidro] #friends-page .friend-actions details button {
+  top: calc(100% + 6px); border-radius: 12px; padding: 10px 14px; color: #ff453a; font-weight: 600;
+  background: var(--vidro-tinta-forte); -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+  border: 1px solid var(--vidro-borda); box-shadow: 0 12px 30px rgb(0 0 0 / .3);
+}
+:root[data-vidro] #friends-page .friend-actions > button:not(:has(svg)) { border-radius: 999px; }
+:root[data-vidro] #friends-page .account-help { padding: 16px; color: var(--text-muted); }
+:root[data-vidro] #friends-form input { border-radius: 999px; padding: 12px 18px; background: var(--vidro-peca); border: 1px solid var(--vidro-borda); }
+
+/* ---------- Ranking da sala (como as classificações do Game Center) ---------- */
+:root[data-vidro] #ranking-21 {
+  width: min(27rem, calc(100% - 1.6rem)); padding: 18px 16px 16px; border-radius: 26px;
+  /* Cresce saindo do botão Ranking, que fica sobre o terço esquerdo do painel. */
+  transform-origin: 30% 0;
+  background: var(--vidro-reflexo), var(--vidro-tinta-forte);
+  -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+  border: 1px solid var(--vidro-borda);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 24px 60px rgb(0 0 0 / .4);
+}
+:root[data-vidro] #ranking-21 header { margin: 0 2px 14px 4px; }
+:root[data-vidro] #ranking-21 h3 { font: 700 21px/1.1 "Figtree", system-ui, sans-serif; letter-spacing: -.02em; }
+:root[data-vidro] #ranking-21 header button { width: 30px; min-width: 30px; height: 30px; min-height: 30px; border: 0; border-radius: 50%; background: var(--vidro-peca); color: var(--text-muted); }
+:root[data-vidro][data-theme="claro"] #ranking-21 header button { background: rgb(118 118 128 / .12); }
+:root[data-vidro] #ranking-21 header button:hover { background: var(--vidro-peca-hover); color: var(--text-header); }
+:root[data-vidro] #ranking-21 header .icon-svg { width: 13px; height: 13px; stroke-width: 2.6; }
+/* Abas: controle segmentado com a pílula deslizando até a aba escolhida. */
+:root[data-vidro] #ranking-21 .abas-ranking-21 {
+  position: relative; isolation: isolate; gap: 0; padding: 2px; margin-bottom: 10px;
+  border: 0; border-radius: 10px; background: var(--vidro-trilho); --aba: 0;
+}
+:root[data-vidro] #ranking-21 .abas-ranking-21:has(> :nth-child(2)[aria-selected="true"]) { --aba: 1; }
+:root[data-vidro] #ranking-21 .abas-ranking-21:has(> :nth-child(3)[aria-selected="true"]) { --aba: 2; }
+:root[data-vidro] #ranking-21 .abas-ranking-21::before {
+  content: ''; position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 3);
+  border-radius: 8px; background: var(--vidro-peca-hover); translate: calc(var(--aba) * 100%) 0;
+  box-shadow: 0 3px 8px rgb(0 0 0 / .2), inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro][data-theme="claro"] #ranking-21 .abas-ranking-21::before { background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / .12), 0 0 0 .5px rgb(0 0 0 / .04); }
+:root[data-vidro] #ranking-21 .abas-ranking-21 button { min-height: 30px; border: 0; border-radius: 8px; color: var(--text-normal); font-size: 13px; font-weight: 600; }
+:root[data-vidro] #ranking-21 .abas-ranking-21 button[aria-selected="true"] { background: transparent; color: var(--text-header); }
+:root[data-vidro] #ranking-21 > p.subtitulo-ranking-21 { text-align: center; margin: 0 0 12px; font-size: 12px; }
+/* Lista agrupada, separador recuado depois da posição. */
+:root[data-vidro] #ranking-21 ol { gap: 0; border-radius: 18px; overflow: hidden; background: var(--vidro-peca); box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+:root[data-vidro] #ranking-21 ol[aria-busy="true"]::before { display: block; padding: 18px; text-align: center; }
+:root[data-vidro] #ranking-21 li { grid-template-columns: 30px 1fr auto; gap: 12px; padding: 11px 14px; border-radius: 0; }
+:root[data-vidro] #ranking-21 li + li { background: linear-gradient(var(--vidro-borda), var(--vidro-borda)) 56px 0 / calc(100% - 56px) 1px no-repeat; }
+:root[data-vidro][data-theme="claro"] #ranking-21 li + li { background-image: linear-gradient(rgb(60 60 67 / .14), rgb(60 60 67 / .14)); }
+:root[data-vidro] #ranking-21 li.voce { background-color: color-mix(in srgb, var(--accent-brand) 20%, transparent); }
+:root[data-vidro] #ranking-21 li.vazio-21 { padding: 22px 16px; text-align: center; }
+:root[data-vidro] #ranking-21 .posicao-21 { width: 30px; height: 30px; font-size: 14px; color: var(--text-muted); }
+/* Pódio: medalhas com brilho metálico. */
+:root[data-vidro] #ranking-21 [data-podio] .posicao-21 { box-shadow: inset 0 1px 0 rgb(255 255 255 / .55), inset 0 -2px 0 rgb(0 0 0 / .15), 0 2px 6px rgb(0 0 0 / .25); }
+:root[data-vidro] #ranking-21 [data-podio="1"] .posicao-21 { background: linear-gradient(160deg, #ffe58a, #e3a91e); color: #3d2a00; }
+:root[data-vidro] #ranking-21 [data-podio="2"] .posicao-21 { background: linear-gradient(160deg, #f1f3f7, #a9b0bb); color: #23272e; }
+:root[data-vidro] #ranking-21 [data-podio="3"] .posicao-21 { background: linear-gradient(160deg, #f0b27d, #b46a35); color: #2e1606; }
+:root[data-vidro] #ranking-21 .nome-21 { font-weight: 650; gap: 1px; }
+:root[data-vidro] #ranking-21 .nome-21 small { font-size: 12px; }
+:root[data-vidro] #ranking-21 .saldo-21 { font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+:root[data-vidro] #ranking-21 > p { margin: 12px 4px 0; font-size: 12px; }
+:root[data-vidro] #ranking-21 .creditos-21 { border-top: 0; padding-top: 0; font-size: 11px; opacity: .8; }
+
+/* ---------- K7 (conversa como o iMessage, fila como o Apple Music) ---------- */
+/* Painel grande: vidro sem desfoque, igual ao chat. */
+:root[data-vidro] #modal-music {
+  --k7-tinta: color-mix(in srgb, var(--accent-brand) 22%, transparent);
+  background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta), var(--vidro-tinta));
+  border: 1px solid var(--vidro-borda); border-radius: var(--panel-radius);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), var(--vidro-sombra);
+}
+:root[data-vidro] #modal-music .k7-header { background: transparent; border: 0; padding: 18px 18px 10px; }
+:root[data-vidro] #modal-music .k7-header h2 { font: 700 26px/1 "Figtree", system-ui, sans-serif; letter-spacing: -.03em; }
+:root[data-vidro] #modal-music #k7-close { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--vidro-peca); color: var(--text-muted); font-size: 12px; }
+:root[data-vidro][data-theme="claro"] #modal-music #k7-close { background: rgb(118 118 128 / .12); }
+:root[data-vidro] #modal-music #k7-close:hover { background: var(--vidro-peca-hover); color: var(--text-header); }
+/* Abas e "Repetir": controle segmentado com a pílula deslizando. */
+:root[data-vidro] #modal-music :is(.k7-navigation, .music-repeat-options) {
+  position: relative; isolation: isolate; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0;
+  padding: 2px; border: 0; border-radius: 10px; background: var(--vidro-trilho); --aba: 0;
+}
+:root[data-vidro] #modal-music .k7-navigation { margin: 4px 16px 6px; --abas: 2; }
+:root[data-vidro] #modal-music .music-repeat-options { --abas: 3; }
+:root[data-vidro] #modal-music :is(.k7-navigation, .music-repeat-options):has(> :nth-child(2)[aria-pressed="true"]) { --aba: 1; }
+:root[data-vidro] #modal-music .music-repeat-options:has(> :nth-child(3)[aria-pressed="true"]) { --aba: 2; }
+:root[data-vidro] #modal-music :is(.k7-navigation, .music-repeat-options)::before {
+  content: ''; position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--abas));
+  border-radius: 8px; background: var(--vidro-peca-hover); translate: calc(var(--aba) * 100%) 0;
+  box-shadow: 0 3px 8px rgb(0 0 0 / .2), inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro][data-theme="claro"] #modal-music :is(.k7-navigation, .music-repeat-options)::before { background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / .12), 0 0 0 .5px rgb(0 0 0 / .04); }
+:root[data-vidro] #modal-music :is(.k7-navigation, .music-repeat-options) button {
+  min-height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; box-shadow: none;
+  color: var(--text-normal); font-size: 13px; font-weight: 600;
+}
+:root[data-vidro] #modal-music :is(.k7-navigation, .music-repeat-options) button[aria-pressed="true"] { background: transparent; box-shadow: none; color: var(--text-header); }
+/* Balões: o K7 em cinza à esquerda, você na cor do tema à direita. */
+:root[data-vidro] #modal-music :is(.k7-message, .k7-welcome) p {
+  padding: 8px 13px; border: 0; border-radius: 18px 18px 18px 6px; background: var(--vidro-bolha); color: var(--text-header); line-height: 1.45;
+}
+:root[data-vidro] #modal-music .k7-own p {
+  border-radius: 18px 18px 6px 18px; color: #fff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-brand) 85%, #fff), var(--accent-brand));
+}
+:root[data-vidro] #modal-music .k7-own strong { display: none; }
+:root[data-vidro] #modal-music :is(.k7-message, .k7-welcome) > strong { margin-left: 12px; }
+:root[data-vidro] #modal-music #k7-log { gap: 8px; }
+:root[data-vidro] #modal-music .k7-suggestions button {
+  padding: 7px 13px; border: 0; border-radius: 999px; font-weight: 600;
+  background: color-mix(in srgb, var(--accent-brand) 16%, transparent); color: var(--accent-brand);
+}
+:root[data-vidro] #modal-music .k7-suggestions button:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--accent-brand) 28%, transparent); }
+:root[data-vidro] #modal-music #k7-thread {
+  -webkit-mask-image: linear-gradient(transparent, #000 14px); mask-image: linear-gradient(transparent, #000 14px);
+}
+/* Rodapé solto no vidro: volume fininho e caixa de pedido em cápsula. */
+:root[data-vidro] #modal-music .music-form { background: transparent; border-top: 0; padding: 8px 14px 14px; }
+:root[data-vidro] #modal-music .k7-composer { padding: 4px 4px 4px 10px; border: 1px solid var(--vidro-borda); border-radius: 999px; background: var(--vidro-peca); }
+:root[data-vidro] #modal-music .k7-composer:focus-within { outline: 0; border-color: color-mix(in srgb, var(--accent-brand) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-brand) 22%, transparent); }
+:root[data-vidro] #modal-music .k7-composer button { width: 32px; height: 32px; border-radius: 50%; }
+:root[data-vidro] #modal-music .k7-volume .icon-svg { color: var(--text-muted); }
+:root[data-vidro] #music-volume { height: 4px; background: linear-gradient(to right, var(--text-header) var(--music-volume-fill, 25%), var(--vidro-trilho) var(--music-volume-fill, 25%)); }
+:root[data-vidro] #music-volume::-webkit-slider-thumb { width: 20px; height: 20px; border: 0; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .35), 0 0 0 .5px rgb(0 0 0 / .08); }
+:root[data-vidro][data-theme="claro"] #music-volume { background: linear-gradient(to right, var(--accent-brand) var(--music-volume-fill, 25%), rgb(120 120 128 / .2) var(--music-volume-fill, 25%)); }
+/* "Tocando agora": capa grande com a fita, barra fininha e botões em cápsula. */
+:root[data-vidro] #modal-music .k7-player {
+  border: 0; border-radius: 22px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--vidro-c1) 30%, transparent), color-mix(in srgb, var(--vidro-c2) 14%, transparent) 70%), var(--vidro-peca);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro] #modal-music .k7-tape-label { background: none; padding: 18px 16px 6px; gap: 14px; }
+:root[data-vidro] #modal-music .k7-tape-label img {
+  width: 76px; padding: 8px; box-sizing: content-box; border-radius: 16px;
+  background: rgb(255 255 255 / .1); box-shadow: 0 8px 20px rgb(0 0 0 / .25); transform: none;
+}
+:root[data-vidro] #modal-music #music-now { font: 700 18px/1.25 "Figtree", system-ui, sans-serif; letter-spacing: -.015em; }
+:root[data-vidro] #modal-music .k7-tempo:not([hidden]) { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 10px 16px 0; }
+:root[data-vidro] #k7-progresso { width: 100%; height: 5px; }
+:root[data-vidro] #k7-progresso::-webkit-progress-bar { background: var(--vidro-trilho); border-radius: 999px; }
+:root[data-vidro] #k7-progresso::-webkit-progress-value { background: var(--text-header); border-radius: 999px; }
+:root[data-vidro] #modal-music #k7-tempo { justify-self: end; font-size: 11px; color: var(--text-muted); }
+:root[data-vidro] #modal-music .music-playback-actions { padding: 12px 16px; gap: 8px; }
+:root[data-vidro] #modal-music .btn-secondary { border: 0; border-radius: 999px; background: var(--vidro-peca); }
+:root[data-vidro] #modal-music .btn-secondary:hover:not(:disabled) { background: var(--vidro-peca-hover); }
+:root[data-vidro] #modal-music #music-pause { background: var(--accent-brand); color: #fff; }
+:root[data-vidro] #modal-music .k7-deck-options { border-top: 1px solid var(--vidro-borda); padding-inline: 16px; }
+:root[data-vidro] #modal-music .k7-deck-options summary { padding-block: 12px; font-weight: 600; }
+:root[data-vidro] #modal-music #music-stop { width: 100%; margin-top: 8px; background: transparent; color: #ff453a; font-weight: 600; }
+:root[data-vidro][data-theme="claro"] #modal-music #music-stop { color: #ff3b30; }
+:root[data-vidro] #modal-music #music-stop:hover:not(:disabled) { background: rgb(255 69 58 / .12); }
+/* Fila: lista agrupada com separador recuado, remover em vermelho. */
+:root[data-vidro] #k7-deck .music-queue-heading { display: flex; align-items: center; justify-content: space-between; margin: 22px 4px 8px; }
+:root[data-vidro] #modal-music .music-queue-title { color: var(--text-muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+:root[data-vidro] #music-queue-count { font: inherit; letter-spacing: 0; }
+:root[data-vidro] #modal-music #music-shuffle { min-height: 30px; padding: 4px 12px; background: transparent; color: var(--accent-brand); font-weight: 600; }
+:root[data-vidro] #modal-music #music-shuffle:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-brand) 14%, transparent); }
+:root[data-vidro] #modal-music .music-queue { border-radius: 18px; overflow: hidden; background: var(--vidro-peca); box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+:root[data-vidro] #modal-music .music-queue li { padding: 10px 12px 10px 8px; border: 0; border-radius: 0; font-size: 13px; }
+:root[data-vidro] #modal-music .music-queue li + li { background: linear-gradient(var(--vidro-borda), var(--vidro-borda)) 38px 0 / calc(100% - 38px) 1px no-repeat; }
+:root[data-vidro][data-theme="claro"] #modal-music .music-queue li + li { background-image: linear-gradient(rgb(60 60 67 / .14), rgb(60 60 67 / .14)); }
+:root[data-vidro] #modal-music .music-queue li.is-drop-target { background: color-mix(in srgb, var(--accent-brand) 18%, transparent); outline: 0; }
+:root[data-vidro] #modal-music .k7-track strong { font-weight: 600; }
+:root[data-vidro] #modal-music .music-queue-move { width: 30px; min-width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: 50%; }
+:root[data-vidro] #modal-music .music-queue-remove { min-height: 30px; padding: 4px 10px; background: transparent; color: #ff453a; font-weight: 600; }
+:root[data-vidro][data-theme="claro"] #modal-music .music-queue-remove { color: #ff3b30; }
+:root[data-vidro] #modal-music .music-queue-remove:hover:not(:disabled) { background: rgb(255 69 58 / .12); }
+:root[data-vidro] #modal-music .k7-empty { border: 0; border-radius: 18px; padding: 16px; text-align: center; background: var(--vidro-peca); }
+:root[data-vidro] #k7-request-track { color: var(--accent-brand); text-decoration: none; }
+:root[data-vidro] #modal-music .music-result { border: 0; border-radius: 16px; background: var(--vidro-peca); }
+:root[data-vidro] #modal-music .music-result .btn-primary { border-radius: 999px; }
+:root[data-vidro] #modal-music .music-playlist-tools { border: 0; border-radius: 18px; background: var(--vidro-peca); }
+
+/* ---------- Listas de seleção (como os menus do iOS) ---------- */
+/* A lista aberta é passageira, então pode ter desfoque de verdade. */
+@supports (appearance: base-select) {
+  /* Setinhas pra cima e pra baixo no lugar da seta que gira. */
+  :root[data-vidro] select::picker-icon {
+    content: ''; width: 9px; height: 14px; rotate: none; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 14' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 5l3.5-3.5L8 5M1 9l3.5 3.5L8 9'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 14' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 5l3.5-3.5L8 5M1 9l3.5 3.5L8 9'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  :root[data-vidro] select:open::picker-icon { rotate: none; color: var(--text-header); }
+  :root[data-vidro] select::picker(select) {
+    min-width: max(anchor-size(width), 220px); padding: 0; margin-block: 8px; border-radius: 14px;
+    background: var(--vidro-reflexo), var(--vidro-tinta-forte);
+    -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+    border: 1px solid var(--vidro-borda);
+    box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 18px 48px rgb(0 0 0 / .4);
+    transform-origin: top center;
+  }
+  :root[data-vidro] select option {
+    flex-direction: row; gap: 8px; min-height: 42px; padding: 10px 16px 10px 12px; border-radius: 0;
+    color: var(--text-header); font-size: 14px; font-weight: 450;
+  }
+  :root[data-vidro] select option + option { box-shadow: inset 0 1px 0 var(--vidro-borda); }
+  :root[data-vidro][data-theme="claro"] select option + option { box-shadow: inset 0 1px 0 rgb(60 60 67 / .14); }
+  :root[data-vidro] select option:is(:hover, :focus-visible) { background: var(--vidro-peca-hover); outline: 0; }
+  /* O escolhido não ganha fundo: só o check à esquerda, como no iPhone. */
+  :root[data-vidro] select option:checked { background: transparent; font-weight: 600; }
+  :root[data-vidro] select option:checked:is(:hover, :focus-visible) { background: var(--vidro-peca-hover); }
+  :root[data-vidro] select option::checkmark { order: -1; width: 16px; color: var(--accent-brand); font-weight: 700; }
+  :root[data-vidro] select option:not(:checked)::checkmark { visibility: hidden; content: '✓'; }
+  :root[data-vidro] select optgroup { padding: 0; }
+  :root[data-vidro] select optgroup::before, :root[data-vidro] select legend { padding: 10px 16px 4px; color: var(--text-muted); font-size: 12px; font-weight: 600; }
+}
+
+/* ---------- Reações rápidas (como as reações do iMessage) ---------- */
+:root[data-vidro] #reaction-quick-popover {
+  bottom: calc(100% + 10px); padding: 6px 8px; gap: 2px; transform-origin: 50% 100%;
+  border: 1px solid var(--vidro-borda); border-radius: 999px;
+  background: var(--vidro-reflexo), var(--vidro-tinta-forte);
+  -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 14px 36px rgb(0 0 0 / .35);
+}
+:root[data-vidro] #reaction-quick-popover .reaction-btn { width: 38px; height: 38px; padding: 0; border-radius: 50%; font-size: 22px; line-height: 1; }
+:root[data-vidro] #reaction-quick-popover .reaction-btn:hover { background: var(--vidro-peca-hover); }
+:root[data-vidro] #reaction-quick-popover .reaction-all-button { width: 34px; height: 34px; border-radius: 50%; background: var(--vidro-peca); color: var(--text-header); font-size: 20px; }
+:root[data-vidro] #reaction-quick-popover .reaction-all-button:hover { background: var(--vidro-peca-hover); }
+@media (prefers-reduced-motion: no-preference) {
+  /* O emoji cresce sob o mouse (o botão fica parado, pra não fugir do ponteiro). */
+  :root[data-vidro] #reaction-quick-popover .reaction-btn { transition: scale 240ms var(--vidro-curva), background-color 160ms ease; }
+  :root[data-vidro] #reaction-quick-popover .reaction-btn:hover { scale: 1.18; }
+  :root[data-vidro] #reaction-quick-popover .reaction-btn:active { scale: 1.02; transition-duration: 90ms; }
+}
+
+/* ---------- Soundboard (botões quadrados como a Central de Controle) ---------- */
+/* Painel pequeno e passageiro: pode ter desfoque de verdade. */
+:root[data-vidro] #soundboard-popover {
+  width: min(440px, calc(100vw - 32px)); gap: 12px; padding: 16px; border-radius: 26px; transform-origin: 80% 100%;
+  background: var(--vidro-reflexo), var(--vidro-tinta-forte);
+  -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+  border: 1px solid var(--vidro-borda);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 24px 60px rgb(0 0 0 / .4);
+}
+:root[data-vidro] #soundboard-popover .soundboard-head strong { font: 700 20px/1.1 "Figtree", system-ui, sans-serif; letter-spacing: -.02em; }
+:root[data-vidro] #soundboard-popover .soundboard-head .btn-secondary {
+  border: 0; border-radius: 999px; padding: 6px 13px; font-weight: 600;
+  background: color-mix(in srgb, var(--accent-brand) 20%, transparent); color: var(--accent-brand);
+}
+:root[data-vidro] #soundboard-popover .soundboard-head .btn-secondary:hover { background: color-mix(in srgb, var(--accent-brand) 32%, transparent); }
+:root[data-vidro] #soundboard-popover .soundboard-add { border-radius: 18px; padding: 12px; background: var(--vidro-peca); box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+:root[data-vidro] #soundboard-popover .soundboard-add .form-input { border-radius: 12px; }
+:root[data-vidro] #soundboard-popover .soundboard-add .btn-primary { border-radius: 999px; }
+:root[data-vidro] #soundboard-popover .soundboard-grid { gap: 14px; margin-inline: -4px; padding-inline: 4px; }
+:root[data-vidro] #soundboard-popover .soundboard-section-title { margin: 0 0 8px 4px; font-size: 12px; font-weight: 600; letter-spacing: .05em; }
+:root[data-vidro] #soundboard-popover .soundboard-tiles { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; }
+/* Cada som é um botão quadrado: emoji grande em cima, nome embaixo. */
+:root[data-vidro] #soundboard-popover .soundboard-tile {
+  flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 8px;
+  min-height: 82px; padding: 12px; border-radius: 20px;
+  background: var(--vidro-peca); color: var(--text-header); box-shadow: inset 0 1px 0 var(--vidro-brilho);
+  transition: scale 260ms var(--vidro-curva), background-color 200ms var(--vidro-curva);
+}
+:root[data-vidro][data-theme="claro"] #soundboard-popover .soundboard-tile { background: rgb(255 255 255 / .7); box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
+:root[data-vidro] #soundboard-popover .soundboard-tile:hover { background: var(--vidro-peca-hover); }
+:root[data-vidro] #soundboard-popover .soundboard-tile:active { transform: none; scale: .94; transition-duration: 90ms; }
+:root[data-vidro] #soundboard-popover .soundboard-emoji { font-size: 26px; line-height: 1; }
+:root[data-vidro] #soundboard-popover .soundboard-name { max-width: 100%; font-size: 12px; font-weight: 600; }
+:root[data-vidro] #soundboard-popover .soundboard-delete {
+  top: -6px; right: -6px; width: 22px; height: 22px; font-size: 10px; border: 2px solid rgb(var(--vidro-base));
+  background: #ff453a; box-shadow: 0 2px 6px rgb(0 0 0 / .3);
+}
+:root[data-vidro] #soundboard-popover .soundboard-hint { margin: 0 4px; }
+
+/* ---------- Call (como o FaceTime em grupo) ---------- */
+/* Gente grande: os cartões crescem até ocupar o palco. A quantidade de colunas sai da
+   quantidade de pessoas (1 grande, 2 lado a lado, 3–4 em 2×2, 5–9 em 3 colunas). */
+:root[data-vidro] .voice-lounge { gap: 18px; }
+:root[data-vidro] .lounge-header { border-bottom: 0; padding-bottom: 0; }
+:root[data-vidro] .lounge-users-grid {
+  --colunas: 1; --largura: 560px;
+  display: grid; grid-template-columns: repeat(var(--colunas), minmax(0, 1fr)); gap: 14px;
+  width: min(100%, var(--largura)); margin: auto; align-content: center;
+}
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(2)) { --colunas: 2; --largura: 980px; }
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(3)) { --largura: 860px; }
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(5)) { --colunas: 3; --largura: 1040px; }
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(10)) { --colunas: 4; --largura: 1180px; }
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(17)) { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+/* Na grade 2×2 com 3 pessoas, a terceira fica centralizada embaixo. */
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(3):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(3):last-child) > * { grid-column: span 2; }
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(3):last-child) > :last-child { grid-column: 2 / span 2; }
+:root[data-vidro] .lounge-users-grid > .lounge-user-card {
+  position: relative; width: auto; min-width: 0; min-height: 0; aspect-ratio: 4 / 3; flex: none;
+  justify-content: center; padding: 16px; border: 0; border-radius: 28px; overflow: hidden; isolation: isolate;
+  /* Fundo na cor da pessoa: luz atrás da foto e um degradê escuro por baixo. */
+  background:
+    radial-gradient(60% 70% at 50% 42%, color-mix(in srgb, var(--cor-pessoa, var(--accent-brand)) 55%, transparent), transparent 72%),
+    linear-gradient(165deg, color-mix(in srgb, var(--cor-pessoa, var(--accent-brand)) 28%, rgb(var(--vidro-base))), rgb(var(--vidro-base) / .85));
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 12px 30px rgb(0 0 0 / .25);
+}
+:root[data-vidro][data-theme="claro"] .lounge-users-grid > .lounge-user-card {
+  background:
+    radial-gradient(60% 70% at 50% 42%, color-mix(in srgb, var(--cor-pessoa, var(--accent-brand)) 45%, transparent), transparent 72%),
+    linear-gradient(165deg, color-mix(in srgb, var(--cor-pessoa, var(--accent-brand)) 22%, #fff), rgb(255 255 255 / .8));
+}
+:root[data-vidro] .lounge-users-grid > .lounge-user-card:hover { border: 0; }
+:root[data-vidro] .lounge-users-grid .lounge-user-card :is(.user-avatar-wrap, .user-avatar) {
+  width: clamp(76px, 22%, 132px); height: auto; aspect-ratio: 1;
+}
+:root[data-vidro] .lounge-users-grid .lounge-user-card .user-avatar { width: 100%; font-size: clamp(26px, 3vw, 44px); box-shadow: 0 10px 30px rgb(0 0 0 / .3); }
+:root[data-vidro] .lounge-users-grid .lounge-user-card .user-presence-dot,
+:root[data-vidro] .lounge-users-grid .lounge-user-card .user-call-timer { display: none; }
+/* Nome numa cápsula no canto de baixo; mudo e jogo em outra cápsula do lado. */
+:root[data-vidro] .lounge-users-grid .lounge-user-name,
+:root[data-vidro] .lounge-users-grid .lounge-user-card .user-indicators:not(:empty) {
+  position: absolute; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; max-width: calc(55% - 18px);
+  padding: 5px 11px; border-radius: 999px; font-size: 13px; color: #fff;
+  background: rgb(0 0 0 / .35); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14);
+}
+:root[data-vidro] .lounge-users-grid .lounge-user-name { left: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+:root[data-vidro] .lounge-users-grid .lounge-user-name .user-name-text:not([style]) { color: #fff; }
+:root[data-vidro] .lounge-users-grid .lounge-user-card .user-indicators:not(:empty) { right: 12px; margin: 0; max-width: calc(45% - 18px); overflow: hidden; }
+:root[data-vidro] .lounge-users-grid .lounge-user-card .user-indicators:empty { display: none; }
+:root[data-vidro] .lounge-users-grid .lounge-user-card > .game-activity { position: absolute; top: 12px; left: 12px; right: 12px; width: auto; }
+/* Quem fala: borda acesa na cor do tema e o cartão cresce um tiquinho. Só opacidade e escala,
+   porque isso liga e desliga a cada sílaba. */
+:root[data-vidro] .lounge-users-grid > .lounge-user-card::after {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
+  box-shadow: inset 0 0 0 3px var(--accent-brand), inset 0 0 24px color-mix(in srgb, var(--accent-brand) 45%, transparent);
+  opacity: 0; transition: opacity 160ms ease-out;
+}
+:root[data-vidro] .lounge-users-grid > .lounge-user-card:has(.user-avatar-wrap.is-speaking) {
+  scale: 1.02; box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 16px 40px color-mix(in srgb, var(--accent-brand) 30%, rgb(0 0 0 / .25));
+}
+:root[data-vidro] .lounge-users-grid > .lounge-user-card:has(.user-avatar-wrap.is-speaking)::after { opacity: 1; }
+:root[data-vidro] .lounge-users-grid > .lounge-user-card .user-avatar-wrap.is-speaking { animation: none; }
+:root[data-vidro] .lounge-users-grid > .lounge-user-card .user-avatar-wrap.is-speaking .speaking-halo { box-shadow: none; }
+/* Transmitir vira um botão de vidro discreto: quem manda no palco são as pessoas. */
+:root[data-vidro] .btn-share-primary {
+  padding: 10px 20px; border: 1px solid var(--vidro-borda); border-radius: 999px; font-size: 14px; font-weight: 600;
+  background: var(--vidro-peca); color: var(--text-header); box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro] .btn-share-primary .icon-svg { color: var(--accent-brand); }
+:root[data-vidro] .btn-share-primary:hover { background: var(--vidro-peca-hover); }
+/* Barra da call: botões redondos com o nome embaixo, como os controles do FaceTime. */
+@media (min-width: 761px) {
+  :root[data-vidro] .stage-controls-bar { height: auto; border-radius: 30px; padding: 8px 14px; }
+  :root[data-vidro] .stage-controls-bar .reactions-bar { background: transparent; border: 0; box-shadow: none; }
+  :root[data-vidro] .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) {
+    flex-direction: column; gap: 5px; width: auto; height: auto; min-width: 58px; padding: 2px 4px;
+    background: transparent; border-radius: 14px; color: var(--text-normal); font-size: 11.5px; font-weight: 600;
+  }
+  :root[data-vidro] .stage-controls-bar .stage-controls-right .control-label { font-size: 11.5px; }
+  :root[data-vidro] .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) .icon-svg {
+    box-sizing: content-box; width: 20px; height: 20px; padding: 11px; border-radius: 50%;
+    background: var(--vidro-peca); box-shadow: inset 0 1px 0 var(--vidro-brilho);
+    transition: background-color 200ms var(--vidro-curva), color 200ms var(--vidro-curva);
+  }
+  /* Com uma atividade aberta a mesa precisa da altura: a barra fica compacta, só os ícones
+     (o nome continua no title). Com os nomes, o fim do poker ia pra trás da borda da mesa. */
+  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar { padding: 6px 12px; margin-bottom: 10px; }
+  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) { gap: 0; min-width: 0; font-size: 0; }
+  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar .control-label { display: none; }
+  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) .icon-svg { padding: 9px; }
+  /* #stage-controls-bar (id) nos estados: a regra base leva o peso do #stage-more e ganhava deles. */
+  :root[data-vidro] #stage-controls-bar :is(.reaction-trigger, .btn-control-icon, #stage-more > summary):hover .icon-svg { background: var(--vidro-peca-hover); }
+  :root[data-vidro] #stage-controls-bar :is(.reaction-trigger, .btn-control-icon)[aria-expanded="true"] .icon-svg,
+  :root[data-vidro] #stage-controls-bar #stage-more[open] > summary .icon-svg { background: var(--text-header); color: rgb(var(--vidro-base)); }
+  :root[data-vidro] .stage-controls-bar #stage-more > summary::after { content: 'Mais'; }
+  :root[data-vidro] .stage-controls-bar :is(.reaction-trigger, .btn-control-icon, #stage-more > summary):hover { background: transparent; color: var(--text-header); }
+}
+
+/* Barras de rolagem finas e arredondadas. */
+:root[data-vidro] ::-webkit-scrollbar-thumb { background: rgb(128 128 140 / .35); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+:root[data-vidro] ::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- Movimento ---------- */
+/* Entradas e saídas por transição + @starting-style, não por @keyframes: a pausa global do
+   app (pause-in-background) congela animações, mas não transições, então dá pra usar um fade
+   de verdade sem a janela ficar presa invisível no primeiro quadro.
+   Curva única do iPhone, sem quique. Entrar ~300ms, sair mais rápido (~180ms). */
+:root[data-vidro] { --vidro-entra: 320ms; --vidro-sai: 180ms; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Janelas: crescem de leve enquanto o véu escurece; ao fechar, encolhem um pouco e somem. */
+  :root[data-vidro] .modal-backdrop {
+    transition: opacity var(--vidro-entra) var(--vidro-curva), display var(--vidro-entra) allow-discrete, overlay var(--vidro-entra) allow-discrete;
+  }
+  :root[data-vidro] .modal-backdrop > .modal-card { transition: scale var(--vidro-entra) var(--vidro-curva), translate var(--vidro-entra) var(--vidro-curva); }
+  :root[data-vidro] .modal-backdrop.hidden { opacity: 0; pointer-events: none; transition-duration: var(--vidro-sai); }
+  :root[data-vidro] .modal-backdrop.hidden > .modal-card { scale: .97; transition-duration: var(--vidro-sai); }
+  @starting-style {
+    :root[data-vidro] .modal-backdrop:not(.hidden) { opacity: 0; }
+    :root[data-vidro] .modal-backdrop:not(.hidden) > .modal-card { scale: .94; translate: 0 8px; }
+  }
+
+  /* Menus e painéis flutuantes: crescem saindo do botão que os abriu (transform-origin de cada um). */
+  :root[data-vidro] :is(#profile-quick-menu, #ranking-21, #stage-options, #user-popover, #soundboard-popover, #reaction-quick-popover) {
+    transition: opacity 220ms var(--vidro-curva), scale var(--vidro-entra) var(--vidro-curva),
+      display var(--vidro-entra) allow-discrete, overlay var(--vidro-entra) allow-discrete;
+  }
+  :root[data-vidro] :is(#profile-quick-menu:not(:popover-open), #ranking-21[hidden], #user-popover.hidden, #soundboard-popover.hidden, #reaction-quick-popover.hidden) {
+    opacity: 0; scale: .92; transition-duration: var(--vidro-sai);
+  }
+  /* O menu da call mora num <details>: fechar esconderia na hora. O conteúdo do details fica
+     visível até o menu terminar de sair. */
+  :root[data-vidro] #stage-more::details-content { transition: content-visibility var(--vidro-sai) allow-discrete; }
+  :root[data-vidro] #stage-more:not([open]) #stage-options { opacity: 0; scale: .92; transition-duration: var(--vidro-sai); }
+  @starting-style {
+    :root[data-vidro] :is(#profile-quick-menu:popover-open, #ranking-21:not([hidden]), #stage-more[open] #stage-options, #user-popover:not(.hidden), #soundboard-popover:not(.hidden), #reaction-quick-popover:not(.hidden)) { opacity: 0; scale: .88; }
+  }
+  @supports (appearance: base-select) {
+    :root[data-vidro] select::picker(select) {
+      transition: opacity 200ms var(--vidro-curva), scale 280ms var(--vidro-curva), display 280ms allow-discrete, overlay 280ms allow-discrete;
+    }
+    :root[data-vidro] select:not(:open)::picker(select) { opacity: 0; scale: .94; transition-duration: 140ms; }
+    @starting-style { :root[data-vidro] select:open::picker(select) { opacity: 0; scale: .9; } }
+  }
+
+  /* Alerta de confirmação: chega um pouco maior e assenta, como o do iPhone; sai encolhendo. */
+  :root[data-vidro] .confirmar-dialogo {
+    animation: none;
+    transition: opacity 200ms var(--vidro-curva), scale 300ms var(--vidro-curva), display 300ms allow-discrete, overlay 300ms allow-discrete;
+  }
+  :root[data-vidro] .confirmar-dialogo:not([open]) { opacity: 0; scale: .96; transition-duration: 150ms; }
+  :root[data-vidro] .confirmar-dialogo::backdrop { transition: opacity 250ms ease, display 250ms allow-discrete, overlay 250ms allow-discrete; }
+  @starting-style {
+    :root[data-vidro] .confirmar-dialogo[open] { opacity: 0; scale: 1.08; }
+    :root[data-vidro] .confirmar-dialogo[open]::backdrop { opacity: 0; }
+  }
+
+  /* Mensagem nova sobe do campo de texto como um balão do iMessage. Só a que acabou de chegar
+     (.chat-msg-nova, posta pelo app.js): abrir um canal, reagir ou editar não anima de novo. */
+  :root[data-vidro] :is(#chat-messages .chat-msg.chat-msg-nova, #k7-log .k7-message:last-child) {
+    transform-origin: bottom left; transition: scale 340ms var(--vidro-curva), translate 340ms var(--vidro-curva), opacity 200ms ease-out;
+  }
+  :root[data-vidro] :is(#chat-messages .chat-msg.chat-own, #k7-log .k7-own) { transform-origin: bottom right; }
+  @starting-style {
+    :root[data-vidro] :is(#chat-messages .chat-msg.chat-msg-nova, #k7-log .k7-message:last-child) { scale: .92; translate: 0 10px; opacity: .3; }
+  }
+  :root[data-vidro] .k7-message { animation: none; }
+
+  /* Pílula dos controles segmentados desliza até a opção escolhida. */
+  :root[data-vidro] :is(#ranking-21 .abas-ranking-21, #modal-music .k7-navigation, #modal-music .music-repeat-options, .vidro-segmento)::before {
+    transition: translate 280ms var(--vidro-curva), left 280ms var(--vidro-curva), width 280ms var(--vidro-curva);
+  }
+  :root[data-vidro] #friends-page .friends-filters button:not([data-filter="add"])::before { transition: opacity 200ms var(--vidro-curva), scale 260ms var(--vidro-curva); }
+  :root[data-vidro] #friends-page .friends-filters button[aria-pressed="false"]:not([data-filter="add"])::before { opacity: 0; scale: .9; }
+
+  /* Toque: o que se aperta afunda um pouco na hora (100ms) e volta sem pressa. */
+  /* Lista fechada de botões: um seletor "button" geral apagaria transições que outros
+     componentes já têm (opacidade, transform). */
+  :root[data-vidro] :is(.btn-primary, .btn-secondary, .vidro-segmento button, .abas-ranking-21 button, .k7-navigation button, .music-repeat-options button, .friends-filters button, .friend-actions > button, .k7-suggestions button, .k7-composer button, .salao-cartao, .channel-row):not(:disabled) {
+    transition-property: scale, background-color, color, box-shadow, border-color; transition-duration: 260ms; transition-timing-function: var(--vidro-curva);
+  }
+  :root[data-vidro] :is(.btn-primary, .btn-secondary, .vidro-segmento button, .abas-ranking-21 button, .k7-navigation button, .music-repeat-options button, .friends-filters button, .friend-actions > button, .k7-suggestions button, .k7-composer button):not(:disabled):active { scale: .96; transition-duration: 90ms; }
+  /* Cartões grandes afundam menos: o mesmo .96 num cartão de 300px pareceria um tranco. */
+  :root[data-vidro] :is(.salao-cartao, .channel-row):active { scale: .985; transition-duration: 90ms; }
+  /* Passar o mouse num cartão: quem sobe é a arte de dentro, o cartão fica parado sob o ponteiro. */
+  :root[data-vidro] .salao-cartao > :first-child { transition: translate 320ms var(--vidro-curva), box-shadow 320ms var(--vidro-curva); }
+  :root[data-vidro] .salao-cartao:hover > :first-child { translate: 0 -3px; box-shadow: 0 10px 24px rgb(0 0 0 / .28); }
+}
+/* Menos movimento: sem escala nem deslize; fica só o fade curto, que ainda mostra o que mudou. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-vidro] :is(.modal-backdrop, #profile-quick-menu, #ranking-21, #stage-options, #user-popover, #soundboard-popover) {
+    transition: opacity 150ms ease, display 150ms allow-discrete, overlay 150ms allow-discrete;
+  }
+  :root[data-vidro] :is(.modal-backdrop.hidden, #profile-quick-menu:not(:popover-open), #ranking-21[hidden], #user-popover.hidden, #soundboard-popover.hidden) { opacity: 0; }
+  @starting-style {
+    :root[data-vidro] :is(.modal-backdrop:not(.hidden), #profile-quick-menu:popover-open, #ranking-21:not([hidden]), #stage-more[open] #stage-options, #user-popover:not(.hidden), #soundboard-popover:not(.hidden)) { opacity: 0; }
+  }
+  :root[data-vidro] :is(.btn-primary, .btn-secondary, .salao-cartao):not(:disabled):active { filter: brightness(.88); }
+}
+
+/* ---------- Estilo do vidro (Personalização) ---------- */
+:root[data-vidro][data-vidro-estilo="transparente"] { --vidro-fator: .5; }
+:root[data-vidro][data-vidro-estilo="fosco"] { --vidro-fator: 1.9; }
+/* Colorido: o vidro puxa a primeira cor do fundo, como o vidro tingido do iOS. */
+:root[data-vidro][data-vidro-estilo="colorido"] {
+  --vidro-tinta: color-mix(in srgb, var(--vidro-c1) 15%, rgb(var(--vidro-base) / var(--vidro-a)));
+  --vidro-tinta-lateral: color-mix(in srgb, var(--vidro-c1) 12%, rgb(var(--vidro-base) / var(--vidro-a-lateral)));
+  --vidro-tinta-forte: color-mix(in srgb, var(--vidro-c1) 10%, rgb(var(--vidro-base) / var(--vidro-a-forte)));
+}
+
+/* Prévia dos fundos e botões de escolha na Personalização. */
+.vidro-fundos button {
+  width: 46px; height: 46px; border-radius: 14px;
+  background:
+    radial-gradient(70% 70% at 15% 15%, var(--a), transparent 70%),
+    radial-gradient(60% 60% at 90% 20%, var(--b), transparent 70%),
+    radial-gradient(60% 60% at 80% 90%, var(--c), transparent 70%),
+    radial-gradient(60% 60% at 15% 90%, var(--d), transparent 70%), #15151f;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .15);
+}
+.vidro-cores { display: flex; gap: 8px; flex-wrap: wrap; }
+.personalization-controls .vidro-cores input[type="color"] { width: 44px; height: 32px; border-radius: 999px; }
+.vidro-segmento { display: inline-flex; padding: 3px; gap: 2px; border-radius: 11px; background: var(--vidro-trilho); width: fit-content; max-width: 100%; flex-wrap: wrap; }
+.vidro-segmento button {
+  border: 0; background: transparent; color: var(--text-normal); font: inherit; font-size: 13px; font-weight: 600;
+  padding: 7px 14px; border-radius: 9px; cursor: pointer; transition: background-color .2s var(--vidro-curva);
+}
+/* A pílula é uma peça só, presa (por âncora CSS) no botão escolhido: os botões têm larguras
+   diferentes, então ela acompanha posição e largura e pode deslizar entre eles. */
+.vidro-segmento { position: relative; isolation: isolate; anchor-scope: --vidro-seg; }
+.vidro-segmento button[aria-pressed="true"] { anchor-name: --vidro-seg; color: var(--text-header); }
+.vidro-segmento::before {
+  content: ''; position: absolute; z-index: -1; position-anchor: --vidro-seg;
+  top: anchor(top); bottom: anchor(bottom); left: anchor(left); width: anchor-size(width);
+  border-radius: 9px; background: var(--vidro-peca-hover); box-shadow: 0 2px 8px rgb(0 0 0 / .18), inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro][data-theme="claro"] .vidro-segmento::before { background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / .12), 0 0 0 .5px rgb(0 0 0 / .04); }
+
+/* ---------- Acessibilidade ---------- */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-vidro], :root[data-vidro][data-vidro-estilo] { --vidro-tinta: rgb(30 30 38); --vidro-tinta-lateral: rgb(24 24 32); --vidro-tinta-forte: rgb(32 32 40); }
+  :root[data-vidro][data-theme="claro"], :root[data-vidro][data-vidro-estilo][data-theme="claro"] { --vidro-tinta: #f6f6f9; --vidro-tinta-lateral: #efeff4; --vidro-tinta-forte: #fff; }
+  :root[data-vidro] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+@media (prefers-contrast: more) {
+  :root[data-vidro] { --vidro-borda: rgb(255 255 255 / .45); }
+  :root[data-vidro][data-theme="claro"] { --vidro-borda: rgb(0 0 0 / .4); }
+}
+
+/* ---------- Celular ---------- */
+/* O layout do celular pinta cabeçalho, listas e barra de baixo com cores opacas; no Vidro o fundo
+   colorido aparece atrás e as barras fixas viram vidro. A call segue o FaceTime do iPhone. */
+@media (max-width: 760px), (max-width: 1100px) and (max-height: 540px) and (pointer: coarse) {
+  :root[data-vidro] :is(.app-layout, .channels-scroller, .mobile-header, [data-look="novo"] .stage-section) { background: transparent; }
+  :root[data-vidro] :is(.mobile-nav, #mobile-call-controls) {
+    border-top: 1px solid var(--vidro-borda);
+    background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta-forte), var(--vidro-tinta-forte));
+    -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+  }
+  :root[data-vidro] .mobile-notification-dot { border-color: rgb(var(--vidro-base)); }
+  :root[data-vidro] .lounge-header { display: none; }
+  :root[data-vidro] .lounge-users-grid {
+    --colunas: 1; width: 100%; margin: auto 0; padding: 16px; gap: 12px; justify-items: stretch;
+    grid-template-columns: repeat(var(--colunas), minmax(0, 1fr));
+  }
+  :root[data-vidro] .lounge-users-grid > .lounge-user-card,
+  :root[data-vidro] .lounge-users-grid > .lounge-user-card:only-child,
+  :root[data-vidro] .lounge-users-grid > .lounge-user-card:last-child:nth-child(odd) {
+    width: auto; justify-self: stretch; grid-column: auto; aspect-ratio: 4 / 5; border-radius: 26px;
+  }
+  /* 2 pessoas: uma em cima da outra; 3–4: 2×2 (a terceira centralizada); 5 ou mais: quadrados. */
+  /* As mesmas contagens da grade do PC, repetidas aqui pra valer a coluna do celular. */
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(2)) { --colunas: 1; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(2)) > .lounge-user-card { aspect-ratio: 16 / 10; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(3)) { --colunas: 2; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(5)) { --colunas: 2; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(3)) > .lounge-user-card { aspect-ratio: 3 / 4; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(3):last-child) > .lounge-user-card { grid-column: span 2; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(3):last-child) > .lounge-user-card:last-child { grid-column: 2 / span 2; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(5)) > .lounge-user-card { aspect-ratio: 1; border-radius: 22px; }
+  /* Na grade cheia o mudo vira só um círculo, pra sobrar espaço pro nome. */
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(5)) :is(.lounge-user-name, .lounge-user-card .user-indicators:not(:empty)) { bottom: 8px; padding: 4px 8px; font-size: 12px; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(5)) .lounge-user-name { left: 8px; max-width: calc(100% - 50px); }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(5)) .lounge-user-card .user-indicators:not(:empty) { right: 8px; max-width: 30px; padding: 4px 6px; }
+  /* Em 2 colunas, quem sobra sozinho na última linha fica no meio. */
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(5)):not(:has(> :nth-child(10))) > .lounge-user-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1; justify-self: center; width: calc(50% - 6px);
+  }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(10)) { --colunas: 3; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(17)) { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  /* O mudo é uma cápsula pequena: o nome pode usar quase toda a largura do cartão. */
+  :root[data-vidro] .lounge-users-grid .lounge-user-name { max-width: calc(100% - 64px); }
+  :root[data-vidro] .lounge-users-grid .lounge-user-card :is(.user-avatar-wrap, .user-avatar) { width: clamp(56px, 34%, 132px); }
+  :root[data-vidro] .lounge-users-grid .lounge-user-card .user-avatar { width: 100%; font-size: clamp(20px, 7vw, 40px); }
+}
+
+/* ---------- Janela da transmissão ---------- */
+/* A janela da transmissão não carrega o classico.css, onde a Figtree é declarada. */
+@font-face { font-family: "Figtree"; font-style: normal; font-weight: 300 900; font-display: swap;
+  src: url("fonts/figtree/figtree-latin.woff2") format("woff2"); }
+/* O vídeo vira um cartão arredondado sobre o fundo do vidro; a barra de controles é uma cápsula
+   de vidro como a barra da call. A barra de título fica transparente (stream-window.cjs). */
+:root[data-vidro] #player-titlebar { background: transparent; color: var(--text-normal); }
+:root[data-vidro] #player-titlebar .player-brand { font-family: "Figtree", system-ui, sans-serif; font-weight: 800; letter-spacing: -.02em; }
+:root[data-vidro] #player-titlebar .titlebar-divider { background: var(--vidro-borda); }
+:root[data-vidro] #stream-player {
+  width: calc(100% - 20px); height: calc(100% - 54px); margin: 0 10px; border-radius: 20px; overflow: hidden;
+  background: rgb(0 0 0 / .55); box-shadow: inset 0 0 0 1px var(--vidro-borda), var(--vidro-sombra);
+}
+:root[data-vidro] #stream-player:fullscreen { width: 100%; height: 100%; margin: 0; border-radius: 0; box-shadow: none; background: #000; }
+:root[data-vidro] #player-controls {
+  bottom: 14px; width: calc(100% - 28px); padding: 7px 8px 7px 7px; gap: 10px; border-radius: 999px;
+  border: 1px solid var(--vidro-borda);
+  background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta-forte), var(--vidro-tinta-forte));
+  -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), var(--vidro-sombra);
+  transition: opacity .35s var(--vidro-curva), transform .35s var(--vidro-curva);
+}
+:root[data-vidro] #stream-player.controls-idle #player-controls { transform: translate(-50%, 10px) scale(.98); }
+:root[data-vidro] .player-stream-icon { width: 36px; height: 36px; border-radius: 999px; color: #fff; background: var(--accent-brand); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25); }
+:root[data-vidro] #stream-name { font-family: "Figtree", system-ui, sans-serif; font-weight: 700; font-size: 13.5px; }
+:root[data-vidro] .player-action-divider { background: var(--vidro-borda); }
+:root[data-vidro] #player-controls button { height: 36px; border-radius: 999px; transition: background .2s var(--vidro-curva), color .2s, transform .2s var(--vidro-curva); }
+:root[data-vidro] #player-controls button:hover { background: var(--vidro-peca-hover); }
+:root[data-vidro] #player-controls button:active { transform: scale(.95); background: var(--vidro-peca-hover); }
+:root[data-vidro] #player-controls #fullscreen { background: var(--vidro-peca); box-shadow: inset 0 0 0 1px var(--vidro-borda); }
+:root[data-vidro] #player-controls #fullscreen:hover { background: var(--vidro-peca-hover); }
+/* Alfinete como os botões redondos do iPhone: solto é vidro, fixado é a cor do tema cheia. */
+:root[data-vidro] #player-controls .player-pin { width: 36px; color: var(--text-normal); background: var(--vidro-peca); box-shadow: inset 0 0 0 1px var(--vidro-borda); }
+:root[data-vidro] #player-controls .player-pin[aria-pressed="true"],
+:root[data-vidro] #player-controls .player-pin[aria-pressed="true"]:hover { color: #fff; background: var(--accent-brand); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), 0 4px 14px color-mix(in srgb, var(--accent-brand) 40%, transparent); }
+:root[data-vidro] .player-pin svg { transition: transform .35s var(--vidro-curva); }
+:root[data-vidro] #titlebar-pinned {
+  color: var(--text-header); background: var(--vidro-peca); border: 1px solid var(--vidro-borda);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho); -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+  animation-timing-function: var(--vidro-curva);
+}
+:root[data-vidro] #titlebar-pinned svg { color: var(--accent-brand); }
+@media (max-width: 540px) {
+  :root[data-vidro] #player-controls { bottom: 10px; width: calc(100% - 20px); padding: 6px; gap: 6px; }
+  /* Só ícones: os três viram círculos iguais. */
+  :root[data-vidro] #player-controls #return-to-room { background: var(--vidro-peca); box-shadow: inset 0 0 0 1px var(--vidro-borda); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-vidro] #player-controls, :root[data-vidro] #player-controls button, :root[data-vidro] .player-pin svg { transition: none; }
+}

@@ -2004,9 +2004,12 @@ ul {
   transition: background var(--transition-fast);
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
   background: var(--accent-brand-hover);
 }
+
+/* Bloqueado tem que parecer bloqueado: antes ficava igual e a pessoa clicava sem nada acontecer. */
+.btn-primary:disabled { opacity: .45; cursor: not-allowed; }
 
 .btn-secondary {
   background: transparent;
@@ -3047,6 +3050,11 @@ chat-link-preview:not(.link-preview-video) .link-preview-media:not([hidden]) ~ .
   border-radius: var(--radius-md);
   background: var(--bg-tertiary);
 }
+
+/* Invólucro dos controles próprios do Vidro (vidro-video.js). Fora do Vidro ele não existe
+   pro layout e os botões somem: fica o player do navegador. */
+.vv { display: contents; }
+.vv-centro, .vv-barra { display: none; }
 
 .chat-file {
   display: flex;
@@ -4449,6 +4457,25 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) .has-frozen > canvas.av
   flex-shrink: 0;
 }
 
+/* Gravação de reunião: o REC aparece pra todo mundo da call e na lista de canais. */
+.channel-rec, .lounge-rec, .mobile-rec {
+  font-weight: 700; letter-spacing: .04em; font-variant-numeric: tabular-nums;
+  color: var(--accent-red); background: color-mix(in srgb, var(--accent-red) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-red) 35%, transparent); border-radius: 999px;
+}
+.channel-rec { font-size: 9.5px; padding: 0 5px; flex-shrink: 0; }
+:is(.lounge-rec, .mobile-rec) {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; padding: 2px 9px;
+  font-size: 12px; vertical-align: middle; cursor: pointer; font-family: inherit;
+}
+:is(.lounge-rec, .mobile-rec)::before {
+  content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor;
+  animation: gravando 1.6s ease-in-out infinite;
+}
+@keyframes gravando { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { :is(.lounge-rec, .mobile-rec)::before { animation: none; } }
+:is(#btn-gravar, #mobile-gravar).is-recording { color: var(--accent-red); }
+
 /* Reloginho desenhado (antes era o emoji ⏱, que muda de cara em cada sistema). */
 .lounge-call-timer::before {
   content: ''; width: 12px; height: 12px; flex: none; background: currentColor;
@@ -4626,15 +4653,21 @@ select option, select optgroup { color: var(--text-normal); background-color: va
 #user-popover .user-popover-head {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px;
 }
+/* Só o ícone: com o texto ("Adicionar amigo") o botão passava da borda do perfil. O nome
+   fica no title e no aria-label. */
 .perfil-amizade {
-  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; min-height: 36px;
+  display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; flex: none;
   border: 1px solid var(--border-medium); border-radius: var(--radius-pill);
   background: var(--bg-floating); color: var(--text-header); font: inherit; font-size: 12px; font-weight: 600;
 }
 .perfil-amizade .icon-svg { width: 17px; height: 17px; }
 .perfil-amizade:not(:disabled):hover { background: var(--accent-soft); border-color: var(--accent-brand); }
 .perfil-amizade[data-estado="amigos"] { color: var(--accent-green); }
+.perfil-amizade[data-estado="pendente"] { color: var(--text-muted); }
 .perfil-amizade[hidden] { display: none; }
+/* O banner (que pode ser GIF) cobre o topo do cabeçalho: o botão desce pra fora dele e fica
+   por cima. Ele está na coluna da direita, então não esbarra no nome. */
+#user-popover .perfil-amizade { position: relative; z-index: 1; top: 20px; }
 #user-popover .user-popover-names { grid-column: 1 / -1; gap: 2px; overflow-wrap: anywhere; }
 #user-popover-name { font-size: 19px; line-height: 1.25; }
 #user-popover .user-popover-names > :empty { display: none; }
@@ -4644,7 +4677,7 @@ select option, select optgroup { color: var(--text-normal); background-color: va
 #user-popover .user-popover-volume input { min-width: 0; }
 #user-popover .user-popover-volume span { font-weight: 650; }
 #user-popover .perfil-amizade:focus-visible, .acesso-transmissao :focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 2px; }
-@media (pointer: coarse) { .perfil-amizade, #user-popover-admin summary { min-height: 44px; } }
+@media (pointer: coarse) { .perfil-amizade { width: 44px; height: 44px; } #user-popover-admin summary { min-height: 44px; } }
 @media (prefers-reduced-motion: no-preference) { .perfil-amizade:active:not(:disabled) { transform: scale(.96); } }
 
 .acesso-transmissao {

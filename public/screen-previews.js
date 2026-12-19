@@ -56,6 +56,7 @@ export function setupScreenPreviews({ appState, socket, localStreamFor, streamKe
   }, true);
   setInterval(() => {
     for (const kind of ['screen', 'screen2', 'screen3']) capture(kind);
+    if (document.hidden) return; // a prévia sob o mouse só existe com a janela à vista
     if (badge && !badge.isConnected) hide();
     const underPointer = document.querySelector('.badge-live-stream:hover');
     if (!badge && underPointer && streamKind(underPointer.dataset.streamKey) !== 'camera') request(underPointer);

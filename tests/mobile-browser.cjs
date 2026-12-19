@@ -108,8 +108,9 @@ app.whenReady().then(async () => {
   const landscape = await win.webContents.executeJavaScript("getComputedStyle(document.querySelector('.mobile-nav')).display");
   if (landscape === 'none') throw new Error('Celular deitado precisa manter a navegação por toque');
   win.webContents.debugger.detach();
-  const pipTest = (await fs.readFile(path.join(__dirname, 'helpers/mobile-pip-browser.js'))).toString('base64');
-  Object.assign(result, await win.webContents.executeJavaScript(`import('data:text/javascript;base64,${pipTest}').then(m => m.run())`));
+  // A CSP da página não deixa importar módulo data:; o roteiro roda direto (sem o "export").
+  const pipTest = (await fs.readFile(path.join(__dirname, 'helpers/mobile-pip-browser.js'), 'utf8')).replace(/^export /m, '');
+  Object.assign(result, await win.webContents.executeJavaScript(`(async () => { ${pipTest}\n return run(); })()`));
   // Fecha a janela de verdade: a escolha precisa vir do armazenamento na próxima abertura.
   const reopen = async () => {
     win.destroy();
