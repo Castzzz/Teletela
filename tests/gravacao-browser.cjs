@@ -147,7 +147,7 @@ app.whenReady().then(async () => {
   const msg = await Promise.race([mensagem, wait(30000).then(() => { throw new Error('O zip não chegou no canal.'); })]);
   await until(ana.win, "!document.querySelector('.lounge-rec')");
 
-  // O zip tem que virar link no chat (a 5.3.0 quase saiu sem: o chat recusava o nome rec-…).
+  // O zip tem que virar link no chat (a 5.5.0 quase saiu sem: o chat recusava o nome rec-…).
   await ana.js(`[...document.querySelectorAll('#text-channels-tree .channel-row')].find(r => /atas/i.test(r.textContent)).click();void 0`);
   await until(ana.win, "Boolean(document.querySelector('.chat-file[href*=\"rec-\"]'))");
   const href = await ana.js("document.querySelector('.chat-file[href*=\"rec-\"]').href");

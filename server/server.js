@@ -899,7 +899,7 @@ const textAttachments = attachmentStorage(path.join(TEXT_DIR, 'files'), 5 * 1024
 const chatAttachments = attachmentStorage(DATA_DIR ? path.join(DATA_DIR, 'chat-files') : path.join(os.tmpdir(), `teletela-files-${process.pid}`), 1024 ** 3, true);
 
 // Gravação de reunião: o SFU grava as faixas; o .zip vai pro canal de texto escolhido.
-// A partir da 5.3.0 o app avisa no handshake que sabe mostrar o REC da gravação.
+// A partir da 5.5.0 o app avisa no handshake que sabe mostrar o REC da gravação.
 const conheceGravacao = client => Array.isArray(client.handshake.auth?.recursos) && client.handshake.auth.recursos.includes('gravacao');
 
 // Os zips ficam na pasta dos anexos com nome "rec-…" e cota própria: nunca empurram os

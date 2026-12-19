@@ -260,7 +260,7 @@ a anterior no palco; o áudio do popup continua audível mesmo ao focar outra ab
 Navegador e Android mantêm o PiP anterior.
 Os controles do player somem após 3 segundos sem interação, inclusive com foco ou
 ponteiro parado nos botões. Eventos de mouse, foco e teclado revelam a barra novamente.
-**Fixar por cima** (5.3.0): botão de alfinete (`#pin-on-top`) na barra do player. O player
+**Fixar por cima** (5.5.0): botão de alfinete (`#pin-on-top`) na barra do player. O player
 não tem preload, então quem liga o botão é a sala (`ligarFixar` em `stream-window.js`), que chama
 `electronAPI.fixarTransmissao` → IPC `fixar-transmissao` → `setAlwaysOnTop(…, 'floating')` nas
 janelas filhas (`stream-window.cjs`, só aceita pedido da janela dona). O botão mostra o que
@@ -2553,7 +2553,7 @@ O estado vai em `channels-list` (`recording: { startedAt, by, pending, textChann
 `textChannelId` vira `null` pra quem não enxerga o canal de destino) e mostra o REC no título
 da call, na lista de canais e, no celular, embaixo do título do cabeçalho (`#mobile-rec`).
 O evento `gravacao` dispara os avisos; quem entra numa call que já grava recebe um aviso
-próprio. **Todo mundo tem que ver o REC:** desde a 5.3.0 o app manda `recursos: ['gravacao']`
+próprio. **Todo mundo tem que ver o REC:** desde a 5.5.0 o app manda `recursos: ['gravacao']`
 no `auth` do Socket.IO; o servidor recusa começar se alguém na call não manda (app antigo, APK
 que não atualizou) e, se um app antigo entrar no meio, manda só pra ele uma mensagem no chat da
 call. Também recusa gravar num canal `x` se existir outro `x__…` (o SFU acha a call pelo começo
