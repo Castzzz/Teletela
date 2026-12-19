@@ -1114,6 +1114,7 @@ const handleUserLeft = (data) => {
   renderChannelsTree();
 
   if (channelId === appState.currentChannelId) {
+    if (popoverUserId === userId) closeUserPopover(); // o cartão estava preso ao bloco de quem saiu
     addSystemChatMessage(`${userName} saiu do canal.`, channelId);
     playCallSound(data.soundSeed, '', { kind: wasWatching && prefs.streamSounds !== false ? 'viewerLeft' : 'leave' });
     updateTopBar();
@@ -2014,8 +2015,13 @@ function avatarInnerHtml(u) {
 
 function avatarPhotoHtml(src, initials, rawCrop) {
   const crop = normalizeImageCrop(rawCrop);
-  return `<span class="avatar-photo profile-image-window"><img class="avatar-animated" style="${imageCropStyle(crop)}" data-crop="${escapeHtml(JSON.stringify(crop))}" src="${escapeHtml(src)}" alt="" data-initials="${initials}" onload="window.freezeAvatar?.(this)" /></span><canvas class="avatar-static" width="128" height="128"></canvas>`;
+  return `<span class="avatar-photo profile-image-window"><img class="avatar-animated" style="${imageCropStyle(crop)}" data-crop="${escapeHtml(JSON.stringify(crop))}" src="${escapeHtml(src)}" alt="" data-initials="${initials}" /></span><canvas class="avatar-static" width="128" height="128"></canvas>`;
 }
+
+// load não sobe na árvore: com captura, um ouvinte só congela todo avatar animado que carregar.
+document.addEventListener('load', (e) => {
+  if (e.target?.classList?.contains('avatar-animated')) freezeAvatar(e.target);
+}, true);
 
 document.addEventListener('error', (e) => {
   const img = e.target;

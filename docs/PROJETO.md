@@ -1588,6 +1588,10 @@ serviço instalado antes dessa mudança.
   anime só `transform`/`opacity` (um `filter` ou `background-position` recalcula estilo e repinta a cada
   quadro). Laço em rAF: ligue só com a tela aberta e visível, limite a ~30–60 quadros/s (o dono usa 180 Hz)
   e escreva no estilo só quando o valor mudar.
+- **CSP no `index.html` (18/12/2026):** script só do próprio app (mais WebAssembly e worklet em `blob:`).
+  Nada de `onclick=`/`onload=` em HTML montado por string (use ouvinte, com captura se o evento não
+  sobe, como o `load` dos avatares) e nada de `import('data:…')`, nem em teste. Imagem, mídia e conexão
+  seguem abertas (sala em outro endereço, prévias de link).
 - **`document.hidden` no app do PC (18/12/2026):** a janela usa `backgroundThrottling: false` (a voz não
   pode parar), e com isso o Chromium diz "visível" mesmo minimizado. O `main.cjs` manda `janela-visivel`
   (minimize/restore/hide/show) e `public/janela-visivel.js` faz `document.hidden`/`visibilityState`
