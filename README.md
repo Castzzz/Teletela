@@ -30,6 +30,7 @@ mais pra consulta do que pra contribuição.
 - 💬 Amigos, mensagens privadas, ligações, clipes de voz e soundboard
 - 🔴 Gravar reunião: uma faixa de áudio por pessoa e a lista de quem falou quando, num .zip enviado no canal de texto escolhido (ajuda a fazer a ata)
 - 🕷️ Companhia da tela parada (opcional, em Configurações → Aparência): depois de alguns minutos sem mexer no app, uma aranha aparece num canto e vai tecendo a teia, ou um gatinho chega pela borda de baixo, se lambe, deita e dorme; os dois somem quando você volta
+- 🎨 Três visuais: Clássico, Terminal e Vidro (painéis de vidro fosco, com cores do fundo e estilo do vidro à escolha)
 - 🔄 Atualização automática no Windows e no Linux
 
 O que mudou em cada versão fica nas [Releases](https://github.com/Castzzz/Teletela/releases)

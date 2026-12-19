@@ -2004,9 +2004,12 @@ ul {
   transition: background var(--transition-fast);
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
   background: var(--accent-brand-hover);
 }
+
+/* Bloqueado tem que parecer bloqueado: antes ficava igual e a pessoa clicava sem nada acontecer. */
+.btn-primary:disabled { opacity: .45; cursor: not-allowed; }
 
 .btn-secondary {
   background: transparent;

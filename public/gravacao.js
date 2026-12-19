@@ -27,14 +27,15 @@ export function setupGravacao({ appState, socket, showToast }) {
         : `Gravando desde ${hora(rec.startedAt)} (começou com ${rec.by}). Ao parar, o arquivo vai pra ${onde}.`;
       submit.textContent = 'Parar gravação';
     } else {
+      const canais = [...appState.textChannels.values()].filter(ch => ch.canWrite !== false);
       info.textContent = 'Grava a voz de cada pessoa numa faixa separada e anota quem falou quando, pra ajudar na ata. '
-        + 'Todo mundo na call vê que está gravando. Ao parar, um .zip vai pro canal escolhido.';
+        + 'Todo mundo na call vê que está gravando. Ao parar, um .zip vai pro canal escolhido.'
+        + (canais.length ? '' : ' Antes, crie um canal de texto (ou peça pra quem pode): é nele que o arquivo chega.');
       // A lista é refeita a cada channels-list (alguém mutou, entrou...): a escolha atual vale
       // mais que a da última gravação. Se o canal escolhido sumiu, ninguém escolhe por ela.
       const escolhido = select.options.length ? select.value : destino;
-      const canais = [...appState.textChannels.values()].filter(ch => ch.canWrite !== false);
       const opcoes = canais.map(ch => new Option('#' + ch.name, ch.id));
-      if (!canais.some(ch => ch.id === escolhido)) opcoes.unshift(new Option('Escolha o canal de texto', '', true, true));
+      if (!canais.some(ch => ch.id === escolhido)) opcoes.unshift(new Option(canais.length ? 'Escolha o canal de texto' : 'Nenhum canal de texto', '', true, true));
       select.replaceChildren(...opcoes);
       select.value = canais.some(ch => ch.id === escolhido) ? escolhido : '';
       submit.textContent = 'Começar a gravar';
