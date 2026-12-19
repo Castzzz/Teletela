@@ -43,8 +43,16 @@ export function setupGravacao({ appState, socket, showToast }) {
     submit.disabled = enviando || Boolean(rec?.pending) || (!rec && !select.value);
   }
 
+  let canalVisto = null;
   function render() {
     const rec = atual();
+    document.querySelector('#mobile-rec')?.classList.toggle('hidden', !rec);
+    // Quem entra numa call que já está gravando não recebeu o aviso do começo (quem já estava
+    // recebe pelo evento 'gravacao').
+    if (rec && appState.currentChannelId !== canalVisto) {
+      showToast(`Esta call está sendo gravada (começou com ${rec.by}).`, 'normal', 7000);
+    }
+    canalVisto = appState.currentChannelId;
     for (const botao of botoes) {
       botao.classList.toggle('hidden', !appState.sfuEnabled || !appState.currentChannelId);
       botao.classList.toggle('is-recording', Boolean(rec));
@@ -102,6 +110,8 @@ export function setupGravacao({ appState, socket, showToast }) {
   });
   // Roda depois do app.js atualizar appState.channels.
   socket.on('channels-list', () => queueMicrotask(render));
+  // Criar ou apagar canal de texto só manda text-channels: a janela aberta acompanha.
+  socket.on('text-channels', () => queueMicrotask(render));
 
   for (const botao of botoes) botao.onclick = abrir;
   document.addEventListener('click', event => { if (event.target.closest?.('[data-gravacao-abrir]')) abrir(); });

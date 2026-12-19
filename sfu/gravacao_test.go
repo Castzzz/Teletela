@@ -128,6 +128,12 @@ func TestGravacaoLicencaEIdentificacao(t *testing.T) {
 		t.Fatal(err)
 	}
 	pasta := gravacoes["l2"].pasta
+	// Renovação atrasada com a lista de antes de l2 começar: l2 é nova demais pra sumir.
+	manterGravacoes([]string{"l1"})
+	if gravacoes["l2"] == nil {
+		t.Fatal("gravação recém-iniciada não pode sumir por uma renovação atrasada")
+	}
+	gravacoes["l2"].inicio = time.Now().Add(-carenciaNova - time.Second)
 	manterGravacoes([]string{"l1"})
 	if gravacoes["l2"] != nil {
 		t.Fatal("gravação que o servidor esqueceu tem que ser descartada")
@@ -150,5 +156,43 @@ func TestGravarSemSenhaRecusa(t *testing.T) {
 	handleGravar(res, httptest.NewRequest(http.MethodPost, "/gravar", strings.NewReader(`{"acao":"manter","ids":[]}`)))
 	if res.Code != http.StatusUnauthorized {
 		t.Fatalf("sem SFU_SECRET a gravação tem que ficar desligada, veio %d", res.Code)
+	}
+}
+
+// Canal "a" e canal "a__b" gravando juntos: a voz de "a__b" não pode cair na gravação de "a".
+func TestGravacaoCanaisComNomeParecido(t *testing.T) {
+	for _, p := range []pedidoGravar{{ID: "c1", Canal: "sala"}, {ID: "c2", Canal: "sala__b"}} {
+		if err := iniciarGravacao(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	defer descartar("c1", "fim do teste")
+	defer descartar("c2", "fim do teste")
+	for i := 0; i < 20; i++ { // o mapa não tem ordem: repete pra pegar as duas ordens
+		g, socket := gravacaoDaSala("sala__b__sockX__voz")
+		if g == nil || g.id != "c2" || socket != "sockX" {
+			t.Fatalf("a voz de sala__b foi pra %v (%q)", g, socket)
+		}
+	}
+	if g, socket := gravacaoDaSala("sala__sockY__voz"); g == nil || g.id != "c1" || socket != "sockY" {
+		t.Fatalf("a voz de sala tem que ir pra c1: %v %q", g, socket)
+	}
+}
+
+// Disco recusando a faixa de alguém: o zip tem que avisar que essa pessoa ficou de fora.
+func TestGravacaoFaixaQueNaoAbriuEntraNoAviso(t *testing.T) {
+	if err := iniciarGravacao(pedidoGravar{ID: "f1", Canal: "sem-disco"}); err != nil {
+		t.Fatal(err)
+	}
+	defer descartar("f1", "fim do teste")
+	g := gravacoes["f1"]
+	g.identificar(map[string]pessoaGravada{"sockB": {Chave: "bia", Nome: "Bia"}})
+	os.Chmod(g.pasta, 0o500)
+	defer os.Chmod(g.pasta, 0o700)
+	gravarPacote("sem-disco__sockB__voz", pacoteVoz(7, 100))
+	os.Chmod(g.pasta, 0o700)
+	gravarPacote("sem-disco__sockB__voz", pacoteVoz(7, 101)) // abre na segunda, mas o começo se perdeu
+	if problemas := g.faixasComProblema(); len(problemas) != 1 || problemas[0] != "Bia" {
+		t.Fatalf("a Bia tinha que estar no aviso: %v", problemas)
 	}
 }

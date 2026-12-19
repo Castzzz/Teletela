@@ -2549,8 +2549,19 @@ de cada um. Ao parar, seja pelo botão, quando todo mundo sai ou no limite de 12
 anexo `.bin` do canal de texto, com a mensagem no nome de quem começou. Ele fica no
 servidor até alguém apagar a mensagem e tem cota própria de 20 GB (não divide com os anexos).
 
-O estado vai em `channels-list` (`recording: { startedAt, by, pending }`) e mostra
-o REC no título da call e na lista de canais. O evento `gravacao` dispara os avisos.
+O estado vai em `channels-list` (`recording: { startedAt, by, pending, textChannelId }`; o
+`textChannelId` vira `null` pra quem não enxerga o canal de destino) e mostra o REC no título
+da call, na lista de canais e, no celular, embaixo do título do cabeçalho (`#mobile-rec`).
+O evento `gravacao` dispara os avisos; quem entra numa call que já grava recebe um aviso
+próprio. **Todo mundo tem que ver o REC:** desde a 5.3.0 o app manda `recursos: ['gravacao']`
+no `auth` do Socket.IO; o servidor recusa começar se alguém na call não manda (app antigo, APK
+que não atualizou) e, se um app antigo entrar no meio, manda só pra ele uma mensagem no chat da
+call. Também recusa gravar num canal `x` se existir outro `x__…` (o SFU acha a call pelo começo
+do nome da sala); nomes novos de canal não podem ter `__`.
+O pedido `parar` leva o `quem-falou.txt` (o SFU aceita até 16 MiB; o Node corta o texto em 8 MB
+e, se o SFU recusar o pedido, para de novo só com o áudio). O SFU só descarta uma gravação que
+o Node não conhece depois de 30 s de vida (renovação atrasada não mata gravação nova), e quem
+não ganhou faixa por erro de disco entra no aviso de faixa incompleta.
 Sem SFU (servidor local P2P), o botão fica escondido. Reiniciar o Node ou o SFU no
 meio de uma gravação perde essa gravação; o SFU descarta uma gravação esquecida
 depois de 13 h. Teste de ponta a ponta com SFU real:

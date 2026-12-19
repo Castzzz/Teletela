@@ -440,6 +440,7 @@ const socket = io(SERVER_URL, {
       if (response.ok && profileCredential) proof = await profileProof(profileCredential, SERVER_URL, (await response.json()).challenge);
     } catch (_) { /* Servidores antigos continuam usando a credencial por sala. */ }
     cb({
+    recursos: ['gravacao'], // o servidor só deixa gravar se todo mundo na call vê o REC
     presence: savedPresence(prefs),
     invisible: savedPresence(prefs) === 'offline',
     accountToken: accountSession(prefs, SERVER_URL)?.token || '',
@@ -3068,7 +3069,8 @@ function chatImageHtml(image) {
 }
 
 function chatAttachmentHtml(attachment) {
-  if (!attachment || typeof attachment.url !== 'string' || !/^\/api\/(chat|text)-file\/[a-f0-9-]{36}\.(bin|mp4|webm|wav)$/.test(attachment.url)) return '';
+  // rec-… é o zip da gravação de reunião (só em canal de texto, com cota própria no servidor).
+  if (!attachment || typeof attachment.url !== 'string' || !/^\/api\/(chat-file\/|text-file\/(rec-)?)[a-f0-9-]{36}\.(bin|mp4|webm|wav)$/.test(attachment.url)) return '';
   const url = chatAssetUrl(attachment.url);
   const name = typeof attachment.name === 'string' ? attachment.name : 'Arquivo';
   const size = Number(attachment.size) || 0;
@@ -7528,9 +7530,10 @@ async function onMicrophoneToggle(isMicOn) {
   if (isMicOn && !appState.currentChannelId) return;
 
   if (isMicOn) {
+    let geracao = micGeracao;
     try {
       if (!appState.localMicStream?.getAudioTracks().some(track => track.readyState === 'live')) {
-        const geracao = ++micGeracao;
+        geracao = ++micGeracao;
         const novo = await openMicrophone();
         if (micAtrasado(geracao, novo)) return;
         appState.localMicStream = novo;
@@ -7583,7 +7586,12 @@ async function onMicrophoneToggle(isMicOn) {
         }
       }
     } catch (err) {
+      // Uma tentativa velha que falhou depois de outra ter aberto o microfone não pode marcar
+      // mudo: o botão mostraria desligado com a voz da tentativa nova ainda indo pra call.
+      if (geracao !== micGeracao) return;
       console.error('[WebRTC] Failed to acquire microphone:', err);
+      appState.localMicStream?.getAudioTracks().forEach((track) => { track.enabled = false; });
+      appState.vadDetector?.setEnabled(false);
       appState.myUser.isMicOn = false;
       savePrefs({ micOn: false });
       updateMicButton();

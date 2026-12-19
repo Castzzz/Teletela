@@ -4458,22 +4458,22 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) .has-frozen > canvas.av
 }
 
 /* Gravação de reunião: o REC aparece pra todo mundo da call e na lista de canais. */
-.channel-rec, .lounge-rec {
+.channel-rec, .lounge-rec, .mobile-rec {
   font-weight: 700; letter-spacing: .04em; font-variant-numeric: tabular-nums;
   color: var(--accent-red); background: color-mix(in srgb, var(--accent-red) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent-red) 35%, transparent); border-radius: 999px;
 }
 .channel-rec { font-size: 9.5px; padding: 0 5px; flex-shrink: 0; }
-.lounge-rec {
+:is(.lounge-rec, .mobile-rec) {
   display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; padding: 2px 9px;
   font-size: 12px; vertical-align: middle; cursor: pointer; font-family: inherit;
 }
-.lounge-rec::before {
+:is(.lounge-rec, .mobile-rec)::before {
   content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor;
   animation: gravando 1.6s ease-in-out infinite;
 }
 @keyframes gravando { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .lounge-rec::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :is(.lounge-rec, .mobile-rec)::before { animation: none; } }
 :is(#btn-gravar, #mobile-gravar).is-recording { color: var(--accent-red); }
 
 /* Reloginho desenhado (antes era o emoji ⏱, que muda de cara em cada sistema). */

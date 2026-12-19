@@ -12,6 +12,7 @@ export const MAX_GRAVACAO_MS = 12 * 60 * 60 * 1000;
 export const MAX_ZIP_BYTES = 4 * 1024 ** 3;
 const RENOVAR_MS = 20000; // o SFU descarta gravação sem renovação em 90 s
 const TOLERANCIA_INICIO_MS = 15000;
+const MAX_TEXTO_BYTES = 8 * 1024 * 1024; // metade do limite do pedido no SFU
 const FUSO = 'America/Sao_Paulo';
 
 const relogio = (ms) => {
@@ -76,7 +77,7 @@ export function criarGravacoes({ secret, sfuUrl, publicar, avisar, espaco = () =
       method: 'POST', headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(corpo), signal: AbortSignal.timeout(timeout)
     });
-    if (!res.ok) throw new Error((await res.text().catch(() => '')).trim() || `SFU respondeu ${res.status}`);
+    if (!res.ok) throw Object.assign(new Error((await res.text().catch(() => '')).trim() || `SFU respondeu ${res.status}`), { status: res.status });
     return res;
   }
   const sfu = async corpo => { await pedir(corpo); };
@@ -233,10 +234,20 @@ export function criarGravacoes({ secret, sfuUrl, publicar, avisar, espaco = () =
     clearTimeout(rec.limite);
     const fim = Date.now();
     avisar(channelId, { channelId, estado: 'salvando', por: rec.porNome });
-    const texto = textoDaGravacao(rec, fim, motivo);
+    let texto = textoDaGravacao(rec, fim, motivo);
+    // O SFU aceita até 16 MiB no pedido de parar; o áudio vale mais que a lista de falas.
+    if (Buffer.byteLength(texto) > MAX_TEXTO_BYTES) {
+      texto = Buffer.from(texto).subarray(0, MAX_TEXTO_BYTES).toString().replace(/\n[^\n]*$/, '')
+        + '\n(… a lista de quem falou quando era grande demais e foi cortada aqui)\n';
+    }
     let arquivo = null, estadoFinal = 'falhou';
     try {
-      arquivo = await baixar(rec, { 'quem-falou.txt': texto });
+      arquivo = await baixar(rec, { 'quem-falou.txt': texto }).catch(err => {
+        // Pedido recusado (a gravação continua lá): tenta de novo só com o áudio.
+        if (err.status !== 400) throw err;
+        log.error('⚠️ [Gravação] O SFU recusou o quem-falou.txt; parando só com o áudio.');
+        return baixar(rec, { 'quem-falou.txt': `Reunião gravada no Teletela (${rec.canalNome}). A lista de quem falou quando não coube.\n` });
+      });
     } catch (err) {
       if (err.semEspaco) estadoFinal = 'sem-espaco';
       log.error('⚠️ [Gravação] Não consegui buscar a gravação no SFU:', err.message);

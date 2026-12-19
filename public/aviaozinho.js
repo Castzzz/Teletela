@@ -638,6 +638,9 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
     }
   });
 
+  // Voltou a aparecer: retoma do estado atual da mesa (o voo é calculado pelo relógio).
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ativo() && !quadro) desenhar(); });
+
   function encerrarLoop() {
     cancelAnimationFrame(quadro);
     quadro = 0;
@@ -1347,7 +1350,8 @@ export function configurarAviaozinho({ socket, appState, showToast, pessoaDaCall
   function porEscondido(el, v) { if (el.hidden !== v) el.hidden = v; }
 
   function passoQuadro(agora, forcar = false) {
-    if (!ativo() || desconectado) return encerrarLoop();
+    // Minimizado não desenha (o backgroundThrottling do app está desligado pra voz não falhar).
+    if (!ativo() || desconectado || document.hidden) return encerrarLoop();
     const fase = mesa?.fase || 'espera';
     // Teto de quadros: em monitor de 144/180 Hz o rAF vinha na taxa da tela. Voo e embarque
     // até 60/s; na espera (só nuvens passando) ou com a janela sem foco, 30/s basta.

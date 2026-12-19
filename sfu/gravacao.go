@@ -36,6 +36,11 @@ const (
 	maxDuracaoSFU    = 13 * time.Hour // o server.js para antes; isto só limpa gravação esquecida
 	maxBuracoAmostra = taxaOpus * 60 * 60
 	validadeLicenca  = 90 * time.Second
+	// Uma renovação atrasada pode trazer a lista de antes desta gravação começar: só descarta
+	// gravação desconhecida depois disso (a licença de 90 s ainda limpa a que ficar órfã).
+	carenciaNova = 30 * time.Second
+	// O "parar" leva o quem-falou.txt: 12 h de conversa picada passam de 1 MiB.
+	maxPedido = 16 << 20
 	// Dois aparelhos da mesma pessoa falando juntos: fica valendo o que já estava mandando
 	// áudio; o outro só assume depois desse tempo em silêncio (senão a faixa sairia comprida demais).
 	trocaDeFonte  = 2 * time.Second
@@ -79,6 +84,7 @@ type gravacao struct {
 	pessoas   map[string]pessoaGravada // socket -> pessoa
 	faixas    map[string]*faixa        // chave da pessoa -> faixa
 	ordem     []string
+	semFaixa  map[string]string // chave -> nome de quem não conseguiu ganhar faixa (erro no disco)
 	fim       bool
 	validoAte time.Time // protegido por gravacoesMu
 }
@@ -96,12 +102,16 @@ func gravacaoDaSala(sala string) (*gravacao, string) {
 	}
 	gravacoesMu.RLock()
 	defer gravacoesMu.RUnlock()
+	// Fica com o canal mais comprido que casar: "a" e "a__b" gravando juntos não se misturam.
+	// (O server.js já recusa gravar em "a" se existir um canal "a__…".)
+	var achada *gravacao
+	var deQuem string
 	for _, g := range gravacoes {
-		if socket, ok := strings.CutPrefix(resto, g.canal+"__"); ok && socket != "" {
-			return g, socket
+		if socket, ok := strings.CutPrefix(resto, g.canal+"__"); ok && socket != "" && (achada == nil || len(g.canal) > len(achada.canal)) {
+			achada, deQuem = g, socket
 		}
 	}
-	return nil, ""
+	return achada, deQuem
 }
 
 func gravarPacote(sala string, p *rtp.Packet) {
@@ -170,7 +180,15 @@ func (g *gravacao) escrever(socket string, p *rtp.Packet) {
 	if f == nil {
 		var err error
 		if f, err = g.novaFaixa(pessoa.Nome); err != nil {
-			log.Printf("gravação %s: %v", g.id, err)
+			// Anota pra avisar no fim (senão o zip chegaria sem a pessoa e sem aviso) e tenta
+			// de novo no próximo pacote; o log sai uma vez só.
+			if g.semFaixa == nil {
+				g.semFaixa = map[string]string{}
+			}
+			if _, ja := g.semFaixa[pessoa.Chave]; !ja {
+				log.Printf("gravação %s: %v", g.id, err)
+			}
+			g.semFaixa[pessoa.Chave] = pessoa.Nome
 			return
 		}
 		g.faixas[pessoa.Chave] = f
@@ -249,7 +267,7 @@ func handleGravar(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	var p pedidoGravar
-	if json.NewDecoder(io.LimitReader(req.Body, 1<<20)).Decode(&p) != nil || (p.Acao != "manter" && !roomRe.MatchString(p.ID)) {
+	if json.NewDecoder(io.LimitReader(req.Body, maxPedido)).Decode(&p) != nil || (p.Acao != "manter" && !roomRe.MatchString(p.ID)) {
 		http.Error(w, "pedido inválido", http.StatusBadRequest)
 		return
 	}
@@ -351,7 +369,7 @@ func manterGravacoes(ids []string) []string {
 		if conhecidas[id] {
 			g.validoAte = time.Now().Add(validadeLicenca)
 			ativas = append(ativas, id)
-		} else {
+		} else if time.Since(g.inicio) > carenciaNova {
 			esquecidas = append(esquecidas, id)
 		}
 	}
@@ -432,6 +450,12 @@ func (g *gravacao) faixasComProblema() []string {
 	for _, chave := range g.ordem {
 		if f := g.faixas[chave]; f.erro != nil {
 			nomes = append(nomes, f.nome)
+		}
+	}
+	// Quem ficou um tempo sem faixa perdeu esse pedaço, mesmo que ela tenha aberto depois.
+	for chave, nome := range g.semFaixa {
+		if f := g.faixas[chave]; f == nil || f.erro == nil {
+			nomes = append(nomes, nome)
 		}
 	}
 	return nomes

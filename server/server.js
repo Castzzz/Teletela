@@ -899,6 +899,9 @@ const textAttachments = attachmentStorage(path.join(TEXT_DIR, 'files'), 5 * 1024
 const chatAttachments = attachmentStorage(DATA_DIR ? path.join(DATA_DIR, 'chat-files') : path.join(os.tmpdir(), `teletela-files-${process.pid}`), 1024 ** 3, true);
 
 // Gravação de reunião: o SFU grava as faixas; o .zip vai pro canal de texto escolhido.
+// A partir da 5.3.0 o app avisa no handshake que sabe mostrar o REC da gravação.
+const conheceGravacao = client => Array.isArray(client.handshake.auth?.recursos) && client.handshake.auth.recursos.includes('gravacao');
+
 // Os zips ficam na pasta dos anexos com nome "rec-…" e cota própria: nunca empurram os
 // anexos do chat pra fora, e sem espaço a gravação é recusada em vez de apagar outra coisa.
 const GRAVACAO_FILE_RE = /^rec-[a-f0-9-]{36}\.bin$/;
@@ -1230,6 +1233,13 @@ function messageAuthor(message) {
   return { ...message, authorMemberId: memberId, legacyAuthor: !message.authorMemberId, userAvatarV: version, userAvatarCrop: normalizeImageCrop(crop) };
 }
 
+// O destino da gravação só vai pra quem enxerga aquele canal de texto (o id entrega o nome).
+function recordingFor(viewer, rec) {
+  if (!rec) return null;
+  const destino = textChannels.get(rec.textChannelId);
+  return destino && viewer && permissions.visible(viewer, destino) ? rec : { ...rec, textChannelId: null };
+}
+
 function getChannelsSummary(viewer = null, presence = null) {
   const list = [], positions = visiblePlacements('voice', viewer);
   for (const channel of channelExtras.ordered('voice', channels.values())) {
@@ -1250,7 +1260,7 @@ function getChannelsSummary(viewer = null, presence = null) {
       canManageAccess: permissions.has(viewer, 'manageChannels'),
       description: channel.description, canWrite: permissions.canWrite(viewer, channel),
       callStartedAt: channel.users.size > 0 ? (channel.callStartedAt || null) : null,
-      recording: gravacoes.estado(channel.id),
+      recording: recordingFor(viewer, gravacoes.estado(channel.id)),
       userCount: channel.users.size,
       activeStreams: sharers.length,
       sharers,
@@ -2456,6 +2466,7 @@ io.on('connection', (socket) => {
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9_-]/g, '-')
       .replace(/-+/g, '-')
+      .replace(/_{2,}/g, '_') // "__" separa canal e pessoa no nome da sala do SFU (e na gravação)
       .replace(/^-|-$/g, '') || `sala-${Date.now().toString(36).slice(-4)}`;
 
     let finalId = slug;
@@ -2585,6 +2596,13 @@ io.on('connection', (socket) => {
     gravacoes.entrou(cleanChannelId, socket.id, user);
 
     socket.join(cleanChannelId);
+    // App de antes da gravação (APK não atualiza sozinho) não mostra o REC: avisa no chat da
+    // call, só pra ele, que ainda assim está sendo gravado.
+    const gravando = gravacoes.estado(cleanChannelId);
+    if (gravando && !conheceGravacao(socket)) {
+      socket.emit('chat-message', { id: `msg-${Date.now()}-${randomUUID().slice(0, 8)}`, channelId: cleanChannelId,
+        userId: 'teletela-aviso', userName: 'Teletela', text: `🔴 Esta call está sendo gravada (começou com ${gravando.by}). Atualize o app pra ver o aviso de gravação.`, timestamp: Date.now() });
+    }
 
     // Som de entrada sorteado aqui, pra quem entrou e quem já estava ouvirem o mesmo áudio
     const soundSeed = callSoundSeed();
@@ -3528,6 +3546,12 @@ io.on('connection', (socket) => {
     if (!channel || !permissions.visible(user, channel) || channel.id === channelExtras.data.afk.channelId) return cb({ success: false, error: 'Entre numa call pra gravar.' });
     const textCh = textChannels.get(payload.textChannelId);
     if (!textCh || !permissions.canWrite(user, textCh)) return cb({ success: false, error: 'Escolha um canal de texto onde você pode escrever.' });
+    // Todo mundo na call tem que ver o REC: app antigo não mostra, então não deixa começar.
+    const antigos = [...channel.users.keys()].map(id => io.sockets.sockets.get(id)).filter(c => c && !conheceGravacao(c));
+    if (antigos.length) return cb({ success: false, error: `${antigos.map(c => c.data.user?.name || 'Alguém').join(', ')} está com o app antigo e não veria o aviso de gravação. Peça pra atualizar antes.` });
+    // O SFU acha a call pelo começo do nome da sala ("<canal>__<pessoa>"): com um canal antigo
+    // chamado "<este>__algo", a voz de lá cairia nesta gravação sem ninguém de lá ver o REC.
+    if ([...channels.keys()].some(id => id.startsWith(`${channel.id}__`))) return cb({ success: false, error: 'O nome deste canal se confunde com o de outro; renomeie um deles pra gravar.' });
     try {
       await gravacoes.iniciar({ channel, textChannel: textCh, user, base: textMessageBase(textCh) });
       cb({ success: true });

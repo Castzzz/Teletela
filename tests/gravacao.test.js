@@ -8,12 +8,14 @@ import path from 'node:path';
 import { criarGravacoes, textoDaGravacao, nomeDoZip } from '../server/gravacao.js';
 
 // SFU de mentira: responde como o de verdade e deixa o teste controlar atrasos e perdas.
-async function sfuFalso({ atrasoIniciar = 0, zip = 'PK-zip-falso', incompleta = '' } = {}) {
+async function sfuFalso({ atrasoIniciar = 0, zip = 'PK-zip-falso', incompleta = '', maxPedido = Infinity } = {}) {
   const pedidos = [], existem = new Set();
   const server = http.createServer((req, res) => {
     let corpo = '';
     req.on('data', d => { corpo += d; });
     req.on('end', async () => {
+      // Igual ao SFU: pedido grande demais é recusado sem mexer na gravação.
+      if (corpo.length > maxPedido) { res.statusCode = 400; return res.end('pedido inválido'); }
       const pedido = JSON.parse(corpo);
       pedidos.push({ ...pedido, auth: req.headers.authorization });
       if (pedido.acao === 'manter') {
@@ -159,6 +161,23 @@ test('zip incompleto, sem espaço e destino que sumiu chegam como avisos diferen
   await c.g.iniciar({ channel: channel(), textChannel: canalDeTexto, user: { name: 'Ana' }, base: {} });
   c.g.parar('geral', 'Parada.'); await espera(150);
   assert.equal(c.avisos.at(-1).estado, 'sem-destino');
+  sfu.fechar();
+});
+
+test('quem-falou.txt grande demais pro SFU: a gravação sai mesmo assim, só com o áudio', async () => {
+  const sfu = await sfuFalso({ maxPedido: 4000 });
+  const channel = { id: 'geral', name: 'Geral', users: new Map([['s1', { accessId: 'ana', name: 'Ana' }]]) };
+  const { g, avisos, publicados } = montar(sfu);
+  await g.iniciar({ channel, textChannel: canalDeTexto, user: { name: 'Ana' }, base: {} });
+  // Muita fala curta: o relatório passa do limite do SFU falso.
+  const inicio = Date.now() - 3600_000;
+  for (const p of g.ativas.get('geral').pessoas.values()) p.falas = Array.from({ length: 400 }, (_, i) => [inicio + i * 6000, inicio + i * 6000 + 1000]);
+  g.parar('geral', 'Parada.'); await espera(200);
+  assert.equal(avisos.at(-1).estado, 'salva');
+  assert.equal(publicados.length, 1);
+  const paradas = sfu.pedidos.filter(p => p.acao === 'parar');
+  assert.equal(paradas.length, 1, 'o pedido recusado não chega a contar');
+  assert.match(paradas[0].extras['quem-falou.txt'], /não coube/);
   sfu.fechar();
 });
 

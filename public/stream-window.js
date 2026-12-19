@@ -17,9 +17,18 @@ function ligarFixar(janela) {
     botao.setAttribute('aria-label', texto);
     selo.hidden = !fixada;
   };
+  let pendente = false;
   const aplicar = async (ligar) => {
-    const fixada = await api.fixarTransmissao(ligar).catch(() => false);
+    if (pendente) return; // clique repetido enquanto o app responde
+    pendente = true;
+    botao.disabled = true;
+    let fixada;
+    try { fixada = Boolean(await api.fixarTransmissao(ligar)); } catch { fixada = null; }
+    pendente = false;
     if (janela.closed) return;
+    botao.disabled = false;
+    // Falha na conversa com o app não é "ficou solta": mostra solta, mas guarda a escolha.
+    if (fixada === null) return mostrar(false);
     mostrar(fixada);
     try { localStorage.setItem(FIXADA, fixada ? '1' : '0'); } catch {}
   };

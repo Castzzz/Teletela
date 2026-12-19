@@ -94,6 +94,17 @@ app.whenReady().then(async () => {
 
   const ana = await pessoa(url, 'Ana', 440);
   const bia = await pessoa(url, "Bia", 1000);
+
+  // App antigo (sem 'gravacao' no handshake) na call: não mostra o REC, então ninguém grava.
+  const velho = io(url, { autoConnect: false });
+  await new Promise(resolve => { velho.once('connect', resolve); velho.connect(); });
+  await velho.timeout(3000).emitWithAck('update-profile', { name: 'Velho' }).catch(() => {});
+  assert.ok((await velho.timeout(3000).emitWithAck('join-channel', { channelId: 'geral' })).success);
+  const recusa = await velho.timeout(3000).emitWithAck('gravacao-iniciar', { textChannelId: atas.channelId });
+  assert.equal(recusa.success, false);
+  assert.match(recusa.error, /Velho está com o app antigo/);
+  velho.disconnect();
+  await wait(300);
   await until(ana.win, "document.querySelectorAll('#voice-streams-container audio').length === 1");
 
   // Ana começa pela interface e escolhe o canal Atas.
@@ -112,6 +123,13 @@ app.whenReady().then(async () => {
   await until(ana.win, "!document.querySelector('#gravacao-dialog').open");
   for (const { win } of [ana, bia]) await until(win, "Boolean(document.querySelector('.lounge-rec') && document.querySelector('#channel-geral .channel-rec'))");
   await foto(bia.win, process.env.GRAVACAO_SCREENSHOT);
+  // App antigo que entra no meio da gravação recebe o aviso no chat da call.
+  const tardio = io(url, { autoConnect: false });
+  await new Promise(resolve => { tardio.once('connect', resolve); tardio.connect(); });
+  const avisoTardio = new Promise(resolve => tardio.on('chat-message', m => { if (m.userId === 'teletela-aviso') resolve(m); }));
+  assert.ok((await tardio.timeout(3000).emitWithAck('join-channel', { channelId: 'geral' })).success);
+  assert.match((await Promise.race([avisoTardio, wait(3000).then(() => ({ text: '' }))])).text, /sendo gravada/);
+  tardio.disconnect();
   if (process.env.GRAVACAO_MENU_SCREENSHOT) {
     await bia.js("document.querySelector('#stage-more').open = true;void 0");
     await foto(bia.win, process.env.GRAVACAO_MENU_SCREENSHOT);
@@ -128,6 +146,13 @@ app.whenReady().then(async () => {
   await until(bia.win, "!document.querySelector('#gravacao-dialog').open", 10).catch(async err => { console.log(await bia.js("document.querySelector('#gravacao-dialog').innerText")); throw err; });
   const msg = await Promise.race([mensagem, wait(30000).then(() => { throw new Error('O zip não chegou no canal.'); })]);
   await until(ana.win, "!document.querySelector('.lounge-rec')");
+
+  // O zip tem que virar link no chat (a 5.3.0 quase saiu sem: o chat recusava o nome rec-…).
+  await ana.js(`[...document.querySelectorAll('#text-channels-tree .channel-row')].find(r => /atas/i.test(r.textContent)).click();void 0`);
+  await until(ana.win, "Boolean(document.querySelector('.chat-file[href*=\"rec-\"]'))");
+  const href = await ana.js("document.querySelector('.chat-file[href*=\"rec-\"]').href");
+  const baixado = await ana.js(`fetch(${JSON.stringify(href)}).then(r => r.ok ? r.arrayBuffer().then(b => b.byteLength) : -r.status)`);
+  assert.equal(baixado, msg.attachment.size, 'o link do chat tem que baixar o zip inteiro');
 
   // Confere o zip guardado no servidor.
   const arquivo = msg.attachment.url.split('/').pop();

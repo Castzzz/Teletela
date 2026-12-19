@@ -1,6 +1,6 @@
 // Controles próprios dos vídeos do chat no visual Vidro (como o player do iPhone).
-// Nos outros visuais o vídeo continua com os controles do navegador: o invólucro e os
-// botões ficam escondidos pelo CSS e o atributo `controls` volta.
+// Nos outros visuais o vídeo continua com os controles do navegador (se o Vidro foi
+// desligado, o invólucro e os botões ficam escondidos pelo CSS e o atributo `controls` volta).
 // Triângulo do play no meio do caminho entre o centro da caixa e o centro de massa (que fica
 // mais à esquerda): assim ele parece centralizado no círculo, como o do iPhone.
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.75 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L8.25 4.64A1 1 0 0 0 6.75 5.5z"/></svg>';
@@ -110,7 +110,10 @@ function varrer(raiz = document) {
   for (const video of raiz.querySelectorAll?.('video.chat-video') || []) montar(video);
 }
 
+// Só monta com o Vidro ligado: nos outros visuais o vídeo fica 100% do navegador (volume
+// salvo do player e atalhos não vazam pra lá) e o observador não trabalha à toa.
 new MutationObserver((mudancas) => {
+  if (!vidroLigado()) return;
   for (const m of mudancas) for (const no of m.addedNodes) {
     if (no.nodeType !== 1) continue;
     if (no.matches('video.chat-video')) montar(no);
@@ -120,6 +123,7 @@ new MutationObserver((mudancas) => {
 
 new MutationObserver(() => {
   for (const video of document.querySelectorAll('.vv > video.chat-video')) aplicar(video);
+  if (vidroLigado()) varrer(); // os vídeos que já estavam na tela ganham o player
 }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-vidro'] });
 
-varrer();
+if (vidroLigado()) varrer();
