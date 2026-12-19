@@ -7285,13 +7285,20 @@ async function createVoiceOfferForUser(targetId) {
   }
 }
 
-async function handleIncomingVoiceOffer(senderId, sdp) {
+async function handleIncomingVoiceOffer(senderId, sdp, forcar = false) {
   // As duas pontas mandaram oferta juntas (ligaram o mic ou entraram ao mesmo tempo): antes cada
   // uma fechava a sua e respondia a da outra, e ninguém se ouvia até reiniciar o app.
   // Agora quem tem o id "maior" mantém a própria oferta e ignora a outra; a outra ponta responde.
   const existing = appState.voicePeers.get(senderId);
-  if (existing && existing.signalingState === 'have-local-offer' && appState.myId > senderId) {
+  if (!forcar && existing && existing.signalingState === 'have-local-offer' && appState.myId > senderId) {
     console.log(`[WebRTC] Colisão de ofertas de voz com ${senderId}: mantendo a minha`);
+    // Se a outra ponta descartou a minha (ligou o mic no meio da resposta), a resposta nunca
+    // chega e ninguém se ouve: sem resposta em 2 s, fico com a oferta dela.
+    setTimeout(() => {
+      if (appState.voicePeers.get(senderId) === existing && existing.signalingState === 'have-local-offer') {
+        handleIncomingVoiceOffer(senderId, sdp, true);
+      }
+    }, 2000);
     return;
   }
 

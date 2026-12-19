@@ -33,7 +33,7 @@ const (
 	taxaOpus         = 48000
 	quadroSilencio   = 960 // 20 ms a 48 kHz
 	maxGravacoes     = 8
-	maxDuracaoSFU    = 7 * time.Hour // o server.js para antes; isto só limpa gravação esquecida
+	maxDuracaoSFU    = 13 * time.Hour // o server.js para antes; isto só limpa gravação esquecida
 	maxBuracoAmostra = taxaOpus * 60 * 60
 	validadeLicenca  = 90 * time.Second
 	// Dois aparelhos da mesma pessoa falando juntos: fica valendo o que já estava mandando

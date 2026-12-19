@@ -7,8 +7,8 @@ import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-export const MAX_GRAVACAO_MS = 6 * 60 * 60 * 1000;
-// ~20 MB por pessoa por hora: 6 h com 25 pessoas ainda cabe. Acima disso é erro, não reunião.
+export const MAX_GRAVACAO_MS = 12 * 60 * 60 * 1000;
+// Voz a 64 kbps ≈ 29 MB por pessoa por hora falando sem parar: 12 h com 10 pessoas ainda cabe. Acima disso é erro, não reunião.
 export const MAX_ZIP_BYTES = 4 * 1024 ** 3;
 const RENOVAR_MS = 20000; // o SFU descarta gravação sem renovação em 90 s
 const TOLERANCIA_INICIO_MS = 15000;
@@ -181,7 +181,7 @@ export function criarGravacoes({ secret, sfuUrl, publicar, avisar, espaco = () =
     // Quem entrou enquanto o SFU respondia.
     const atrasados = Object.fromEntries([...rec.sockets].filter(([id]) => !pessoas[id]).map(([id, k]) => [id, { chave: k, nome: rec.pessoas.get(k).nome }]));
     if (Object.keys(atrasados).length) sfu({ acao: 'pessoas', id: rec.id, pessoas: atrasados }).catch(() => {});
-    rec.limite = setTimeout(() => parar(channel.id, 'Parou sozinha no limite de 6 horas.'), MAX_GRAVACAO_MS);
+    rec.limite = setTimeout(() => parar(channel.id, 'Parou sozinha no limite de 12 horas.'), MAX_GRAVACAO_MS);
     rec.limite.unref?.();
     avisar(channel.id, { channelId: channel.id, estado: 'gravando', por: rec.porNome });
     return rec;

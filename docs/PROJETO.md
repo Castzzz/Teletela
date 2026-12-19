@@ -1556,7 +1556,9 @@ Coisas que já deram problema e o motivo:
 - **Teste da janela de transmissão sem tela.** `tests/stream-window-browser.cjs` termina com
   falha de segmentação (código 139) no prefixo headless (`--ozone-platform=headless`), mesmo no
   código antigo: a janela destacada com vídeo precisa de um compositor. Rode com uma tela de verdade
-  (combinando com o dono) ou com um compositor virtual.
+  (combinando com o dono) ou com um compositor virtual. Causa geral (19/12/2026): no Electron 42 com
+  `--ozone-platform=headless`, **qualquer** `BrowserWindow` sem `offscreen: true` dá core dump (até com
+  página em branco). Nos testes, toda janela leva `offscreen: true` (`voice-clips-browser` caía por isso).
 - **Animação de entrada com o app em segundo plano.** Com "Pausar animações em segundo plano" ligado,
   `animation-play-state: paused` congela as animações no primeiro quadro. Uma entrada que começa
   com opacidade baixa (a `chegada-na-call` de `sala.css`) deixa o cartão apagado até o app ganhar foco.
@@ -1596,7 +1598,8 @@ serviço instalado antes dessa mudança.
   pode parar), e com isso o Chromium diz "visível" mesmo minimizado. O `main.cjs` manda `janela-visivel`
   (minimize/restore/hide/show) e `public/janela-visivel.js` faz `document.hidden`/`visibilityState`
   refletirem isso e dispara `visibilitychange`. Pause trabalho visual por `document.hidden`; voz e detector
-  de fala nunca.
+  de fala nunca. No Wayland, minimizar pelo compositor só gera `blur` (sem `minimize`, `isMinimized()` fica
+  falso; conferido num KWin virtual em 19/12/2026): lá só esconder pelo app conta. No Windows funciona.
 
 ## 14. Checklist pra uma mudança
 
@@ -2533,17 +2536,20 @@ todas recebem silêncio até o mesmo comprimento. Assim dá pra abrir tudo junto
 Audacity, alinhado.
 
 O Node avisa o SFU de quem entra (`acao:"pessoas"`) e anota presença e o `isSpeaking`
-de cada um. Ao parar, seja pelo botão, quando todo mundo sai ou no limite de 6 h,
+de cada um. Ao parar, seja pelo botão, quando todo mundo sai ou no limite de 12 h,
 `acao:"parar"` devolve um `.zip` (faixas + `quem-falou.txt`). O zip é guardado como
 anexo `.bin` do canal de texto, com a mensagem no nome de quem começou. Ele fica no
-servidor até alguém apagar a mensagem e entra na cota de 5 GB dos anexos de texto.
+servidor até alguém apagar a mensagem e tem cota própria de 20 GB (não divide com os anexos).
 
 O estado vai em `channels-list` (`recording: { startedAt, by, pending }`) e mostra
 o REC no título da call e na lista de canais. O evento `gravacao` dispara os avisos.
 Sem SFU (servidor local P2P), o botão fica escondido. Reiniciar o Node ou o SFU no
 meio de uma gravação perde essa gravação; o SFU descarta uma gravação esquecida
-depois de 7 h. Teste de ponta a ponta com SFU real:
+depois de 13 h. Teste de ponta a ponta com SFU real:
 `tests/gravacao-browser.cjs`, com o prefixo headless do AGENTS.md.
+Carga: `tests/gravacao-longa-browser.cjs` (`GRAVACAO_PESSOAS`, `GRAVACAO_MINUTOS`, `GRAVACAO_CENARIO=
+normal|matar-sfu|reiniciar-node`). Em 19/12/2026, 7 pessoas com tom contínuo por 20 min: ~32 MB
+por pessoa por hora (12 h com 7 ≈ 2,7 GB), SFU ~69 MB e ~9% de um núcleo, zip pronto em 0,2 s.
 
 ### Conversas privadas entre amigos
 
