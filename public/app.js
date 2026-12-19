@@ -7391,6 +7391,7 @@ function onWebRTCChannelChange(oldChannelId, newChannelId) {
   // Fora da call ninguém ouve: solta o microfone (some o aviso de gravação do sistema) e para o
   // detector de voz. Antes só o Android fazia isso e o PC seguia capturando e filtrando ruído.
   if (!newChannelId) {
+    micGeracao++; // um microfone que ainda está abrindo chega atrasado e é descartado
     appState.localMicStream?.getTracks().forEach(track => track.stop());
     appState.localMicStream = null;
     appState.vadDetector?.setEnabled(false);
@@ -7452,12 +7453,24 @@ async function openMicrophone(deviceId) {
   });
 }
 
+// Cada abertura de microfone ganha um número; sair da call ou abrir outro aumenta o número, e
+// a abertura que terminar depois disso (o pedido ao sistema pode demorar) fecha o que abriu.
+let micGeracao = 0;
+const micAtrasado = (geracao, stream) => {
+  if (geracao === micGeracao && appState.currentChannelId) return false;
+  stream?.getTracks().forEach((t) => t.stop());
+  return true;
+};
+
 // Troca o microfone em uso (outro dispositivo ou outro filtro) sem derrubar as chamadas
 async function restartMicrophone(deviceId) {
   try {
+    const geracao = ++micGeracao;
     const wasEnabled = appState.localMicStream?.getAudioTracks()[0]?.enabled ?? true;
     appState.localMicStream?.getTracks().forEach((t) => t.stop());
-    appState.localMicStream = await openMicrophone(deviceId);
+    const novo = await openMicrophone(deviceId);
+    if (micAtrasado(geracao, novo)) return false;
+    appState.localMicStream = novo;
     const newTrack = appState.localMicStream.getAudioTracks()[0];
     if (newTrack) newTrack.enabled = wasEnabled && appState.myUser.isMicOn;
     voiceClips?.setMic();
@@ -7498,7 +7511,10 @@ async function onMicrophoneToggle(isMicOn) {
   if (isMicOn) {
     try {
       if (!appState.localMicStream?.getAudioTracks().some(track => track.readyState === 'live')) {
-        appState.localMicStream = await openMicrophone();
+        const geracao = ++micGeracao;
+        const novo = await openMicrophone();
+        if (micAtrasado(geracao, novo)) return;
+        appState.localMicStream = novo;
       }
 
       // A permissão pode ter ficado aberta enquanto a pessoa saía da call.
