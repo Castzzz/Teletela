@@ -320,8 +320,10 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 
 /* ---------- Configurações ---------- */
 /* Como os Ajustes do iPad: lista à esquerda com o item escolhido pintado e grupos arredondados. */
+/* Quase opaca como as outras janelas: com a tinta dos painéis (~72%, menos no Transparente)
+   os cartões da call apareciam atrás do texto das configurações. */
 :root[data-vidro] .modal-settings-card,
-:root[data-vidro][data-look="novo"] .modal-settings-card { background: var(--vidro-tinta-forte); border-color: var(--vidro-borda); }
+:root[data-vidro][data-look="novo"] .modal-settings-card { background: var(--vidro-reflexo), rgb(var(--vidro-base) / .95); border-color: var(--vidro-borda); }
 :root[data-vidro][data-look="novo"] .modal-settings-card > :is(.modal-header, .settings-actions),
 :root[data-vidro][data-look="novo"] .modal-settings-card .settings-panels { background: transparent; border-color: var(--vidro-borda); }
 :root[data-vidro][data-look="novo"] .modal-settings-card .settings-nav { background: rgb(0 0 0 / .14); border-color: var(--vidro-borda); }
@@ -909,6 +911,12 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
     background: var(--vidro-peca); box-shadow: inset 0 1px 0 var(--vidro-brilho);
     transition: background-color 200ms var(--vidro-curva), color 200ms var(--vidro-curva);
   }
+  /* Com uma atividade aberta a mesa precisa da altura: a barra fica compacta, só os ícones
+     (o nome continua no title). Com os nomes, o fim do poker ia pra trás da borda da mesa. */
+  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar { padding: 6px 12px; margin-bottom: 10px; }
+  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) { gap: 0; min-width: 0; font-size: 0; }
+  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar .control-label { display: none; }
+  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) .icon-svg { padding: 9px; }
   /* #stage-controls-bar (id) nos estados: a regra base leva o peso do #stage-more e ganhava deles. */
   :root[data-vidro] #stage-controls-bar :is(.reaction-trigger, .btn-control-icon, #stage-more > summary):hover .icon-svg { background: var(--vidro-peca-hover); }
   :root[data-vidro] #stage-controls-bar :is(.reaction-trigger, .btn-control-icon)[aria-expanded="true"] .icon-svg,
@@ -1108,6 +1116,8 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   }
   :root[data-vidro] .lounge-users-grid:has(> :nth-child(10)) { --colunas: 3; }
   :root[data-vidro] .lounge-users-grid:has(> :nth-child(17)) { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  /* O mudo é uma cápsula pequena: o nome pode usar quase toda a largura do cartão. */
+  :root[data-vidro] .lounge-users-grid .lounge-user-name { max-width: calc(100% - 64px); }
   :root[data-vidro] .lounge-users-grid .lounge-user-card :is(.user-avatar-wrap, .user-avatar) { width: clamp(56px, 34%, 132px); }
   :root[data-vidro] .lounge-users-grid .lounge-user-card .user-avatar { width: 100%; font-size: clamp(20px, 7vw, 40px); }
 }
