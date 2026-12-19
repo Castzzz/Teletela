@@ -45,3 +45,5 @@ html.has-personal-wallpaper .home-header { padding: 16px; background: var(--bg-p
 .ocioso-canvas[data-canto$="l"] { left: 0; }
 .ocioso-canvas[data-canto$="r"] { right: 0; }
 .ocioso-canvas.sumindo { opacity: 0; }
+/* O gato anda pela borda de baixo: a posição vem do transform (ocioso-gato.js). */
+.ocioso-canvas.ocioso-gato { left: 0; bottom: 2px; image-rendering: pixelated; transition: opacity .9s ease; }

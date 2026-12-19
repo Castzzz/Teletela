@@ -1,4 +1,4 @@
-// Aranha da tela parada: liga nas configurações, testa, confere que some ao clicar.
+// Bichos da tela parada (aranha e gato): liga nas configurações, testa, confere que some ao clicar.
 // Rodar: env -u DISPLAY WAYLAND_DISPLAY=teletela-teste-sem-monitor /usr/lib/electron42/electron \
 //   --ozone-platform=headless --disable-gpu tests/ocioso-browser.cjs
 // Com PRINTS=/alguma/pasta, salva prints (tema escuro e claro).
@@ -31,7 +31,8 @@ app.whenReady().then(async () => {
   const backend = await import('../server/server.js');
   const server = await backend.startServer(0, '127.0.0.1'); handleAppProtocol();
   try {
-    for (const [tema, tipo] of [['escuro', 'orbicular'], ['claro', 'baguncada'], ['escuro', 'baguncada'], ['claro', 'orbicular']]) {
+    for (const [tema, tipo] of [['escuro', 'orbicular'], ['claro', 'baguncada'], ['escuro', 'baguncada'], ['claro', 'orbicular'], ['escuro', 'gato'], ['claro', 'gato']]) {
+      const bicho = tipo === 'gato' ? 'gato' : 'aranha';
       const win = new BrowserWindow({ width: 1920, height: 1080, show: false, webPreferences: { partition: `ocioso-${tema}-${tipo}`, offscreen: true, backgroundThrottling: false } });
       win.webContents.setAudioMuted(true);
       handleAppProtocol(win.webContents.session);
@@ -41,7 +42,7 @@ app.whenReady().then(async () => {
       await until(win, 'Boolean(window.appState && document.querySelector("#channel-geral"))');
       await js(win, `document.querySelector('#input-profile-name').value='Teste';document.querySelector('#form-profile').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));document.querySelectorAll('.modal-backdrop').forEach(el=>el.classList.add('hidden'));document.documentElement.dataset.theme=${JSON.stringify(tema)};void 0`);
       // Escolhe a aranha nas configurações e pede pra ver agora.
-      await js(win, `const s=document.querySelector('#ocioso-bicho');s.value='aranha';s.dispatchEvent(new Event('change'));void 0`);
+      await js(win, `const s=document.querySelector('#ocioso-bicho');s.value=${JSON.stringify(bicho)};s.dispatchEvent(new Event('change'));void 0`);
       if (await js(win, `document.querySelector('#ocioso-minutos').disabled`)) throw new Error('tempo deveria liberar com a aranha');
       await js(win, `window.__ociosoRitmo=30;window.__ociosoTipo=${JSON.stringify(tipo)};document.querySelector('#ocioso-testar').click();void 0`);
       await until(win, 'Boolean(document.querySelector(".ocioso-canvas"))');
@@ -50,7 +51,8 @@ app.whenReady().then(async () => {
       await wait(1500);
       if (!(await js(win, 'Boolean(document.querySelector(".ocioso-canvas"))'))) throw new Error('mexer o mouse espantou no teste');
       await print(win, `ocioso-${tema}-${tipo}-meio`);
-      await wait(14000);
+      if (bicho === 'gato') await until(win, '["dormir","dormirEsticado"].includes(document.querySelector(".ocioso-canvas")?.dataset.anim)', 400);
+      else await wait(14000);
       await print(win, `ocioso-${tema}-${tipo}-pronta`);
       // Clique espanta e o canvas sai da página.
       await js(win, `window.dispatchEvent(new PointerEvent('pointerdown'));void 0`);
@@ -58,7 +60,7 @@ app.whenReady().then(async () => {
       win.destroy();
     }
     if (errors.length) throw new Error('Erros na interface: ' + errors.join(' | '));
-    console.log('ok: aranha aparece, tece, ignora o mouse no teste e some ao clicar');
+    console.log('ok: aranha aparece e tece, gato chega e dorme; os dois ignoram o mouse no teste e somem ao clicar');
     app.exit(0);
   } catch (err) {
     console.error(err);
