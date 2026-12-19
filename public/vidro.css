@@ -1063,6 +1063,51 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   :root[data-vidro][data-theme="claro"] { --vidro-borda: rgb(0 0 0 / .4); }
 }
 
+/* ---------- Celular ---------- */
+/* O layout do celular pinta cabeçalho, listas e barra de baixo com cores opacas; no Vidro o fundo
+   colorido aparece atrás e as barras fixas viram vidro. A call segue o FaceTime do iPhone. */
+@media (max-width: 760px), (max-width: 1100px) and (max-height: 540px) and (pointer: coarse) {
+  :root[data-vidro] :is(.app-layout, .channels-scroller, .mobile-header, [data-look="novo"] .stage-section) { background: transparent; }
+  :root[data-vidro] :is(.mobile-nav, #mobile-call-controls) {
+    border-top: 1px solid var(--vidro-borda);
+    background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta-forte), var(--vidro-tinta-forte));
+    -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+  }
+  :root[data-vidro] .mobile-notification-dot { border-color: rgb(var(--vidro-base)); }
+  :root[data-vidro] .lounge-header { display: none; }
+  :root[data-vidro] .lounge-users-grid {
+    --colunas: 1; width: 100%; margin: auto 0; padding: 16px; gap: 12px; justify-items: stretch;
+    grid-template-columns: repeat(var(--colunas), minmax(0, 1fr));
+  }
+  :root[data-vidro] .lounge-users-grid > .lounge-user-card,
+  :root[data-vidro] .lounge-users-grid > .lounge-user-card:only-child,
+  :root[data-vidro] .lounge-users-grid > .lounge-user-card:last-child:nth-child(odd) {
+    width: auto; justify-self: stretch; grid-column: auto; aspect-ratio: 4 / 5; border-radius: 26px;
+  }
+  /* 2 pessoas: uma em cima da outra; 3–4: 2×2 (a terceira centralizada); 5 ou mais: quadrados. */
+  /* As mesmas contagens da grade do PC, repetidas aqui pra valer a coluna do celular. */
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(2)) { --colunas: 1; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(2)) > .lounge-user-card { aspect-ratio: 16 / 10; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(3)) { --colunas: 2; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(5)) { --colunas: 2; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(3)) > .lounge-user-card { aspect-ratio: 3 / 4; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(3):last-child) > .lounge-user-card { grid-column: span 2; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(3):last-child) > .lounge-user-card:last-child { grid-column: 2 / span 2; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(5)) > .lounge-user-card { aspect-ratio: 1; border-radius: 22px; }
+  /* Na grade cheia o mudo vira só um círculo, pra sobrar espaço pro nome. */
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(5)) :is(.lounge-user-name, .lounge-user-card .user-indicators:not(:empty)) { bottom: 8px; padding: 4px 8px; font-size: 12px; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(5)) .lounge-user-name { left: 8px; max-width: calc(100% - 50px); }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(5)) .lounge-user-card .user-indicators:not(:empty) { right: 8px; max-width: 30px; padding: 4px 6px; }
+  /* Em 2 colunas, quem sobra sozinho na última linha fica no meio. */
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(5)):not(:has(> :nth-child(10))) > .lounge-user-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1; justify-self: center; width: calc(50% - 6px);
+  }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(10)) { --colunas: 3; }
+  :root[data-vidro] .lounge-users-grid:has(> :nth-child(17)) { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  :root[data-vidro] .lounge-users-grid .lounge-user-card :is(.user-avatar-wrap, .user-avatar) { width: clamp(56px, 34%, 132px); }
+  :root[data-vidro] .lounge-users-grid .lounge-user-card .user-avatar { width: 100%; font-size: clamp(20px, 7vw, 40px); }
+}
+
 /* ---------- Janela da transmissão ---------- */
 /* A janela da transmissão não carrega o classico.css, onde a Figtree é declarada. */
 @font-face { font-family: "Figtree"; font-style: normal; font-weight: 300 900; font-display: swap;

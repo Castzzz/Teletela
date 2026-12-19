@@ -82,8 +82,8 @@ export function setupPersonalization({ prefs, savePrefs, showToast }) {
     const escolhido = state.vidroCores.join(',').toLowerCase();
     for (const button of document.querySelectorAll('[data-vidro-fundo]')) button.setAttribute('aria-pressed', String(button.dataset.vidroFundo === escolhido));
     coresVidro().forEach((cor, i) => { $(`vidro-cor-${i + 1}`).value = cor; });
-    for (const button of document.querySelectorAll('[data-vidro-estilo]')) button.setAttribute('aria-pressed', String(button.dataset.vidroEstilo === state.vidroEstilo));
-    for (const button of document.querySelectorAll('[data-vidro-icones]')) button.setAttribute('aria-pressed', String(button.dataset.vidroIcones === state.vidroIcones));
+    for (const button of document.querySelectorAll('button[data-vidro-estilo]')) button.setAttribute('aria-pressed', String(button.dataset.vidroEstilo === state.vidroEstilo));
+    for (const button of document.querySelectorAll('button[data-vidro-icones]')) button.setAttribute('aria-pressed', String(button.dataset.vidroIcones === state.vidroIcones));
   }
   // Sem cores escolhidas, os seletores mostram o fundo padrão (com a cor do tema na primeira).
   function coresVidro() {
@@ -157,8 +157,8 @@ export function setupPersonalization({ prefs, savePrefs, showToast }) {
     for (const irmao of button.parentElement.querySelectorAll('button')) irmao.setAttribute('aria-pressed', String(irmao === button));
     setTimeout(aplicar, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 280);
   };
-  for (const button of document.querySelectorAll('[data-vidro-estilo]')) button.addEventListener('click', () => segmento(button, () => commit({ ...state, vidroEstilo: button.dataset.vidroEstilo })));
-  for (const button of document.querySelectorAll('[data-vidro-icones]')) button.addEventListener('click', () => segmento(button, () => commit({ ...state, vidroIcones: button.dataset.vidroIcones })));
+  for (const button of document.querySelectorAll('button[data-vidro-estilo]')) button.addEventListener('click', () => segmento(button, () => commit({ ...state, vidroEstilo: button.dataset.vidroEstilo })));
+  for (const button of document.querySelectorAll('button[data-vidro-icones]')) button.addEventListener('click', () => segmento(button, () => commit({ ...state, vidroIcones: button.dataset.vidroIcones })));
   for (const controle of document.querySelectorAll('.visual-choice input, #select-theme')) controle.addEventListener('change', sync);
   sync();
 }
