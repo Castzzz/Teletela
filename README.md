@@ -11,6 +11,7 @@ mais pra consulta do que pra contribuição.
 
 - 🔊 Canais de voz e de texto, com cargos e canais privados
 - 🖥️ Transmissão de tela com o som do PC separado do microfone (dá pra mandar só o som de um app)
+- 📌 Transmissão ou câmera numa janela à parte que pode ficar fixada por cima das outras (Windows)
 - 🧠 Cancelamento de ruído (RNNoise) e volume de cada amigo só pra você
 - 🎵 K7, o bot de música da call (YouTube e Spotify, com fila compartilhada)
 - 🎲 Atividades: 21, Poker, Roleta, Aviãozinho, Paraguaios, Apostas da call e o Seu cassino, com Colheita Coins (o Seu cassino também abre fora da call, pelo botão Atividades da barra lateral)

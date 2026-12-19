@@ -260,6 +260,14 @@ a anterior no palco; o áudio do popup continua audível mesmo ao focar outra ab
 Navegador e Android mantêm o PiP anterior.
 Os controles do player somem após 3 segundos sem interação, inclusive com foco ou
 ponteiro parado nos botões. Eventos de mouse, foco e teclado revelam a barra novamente.
+**Fixar por cima** (5.3.0): botão de alfinete (`#pin-on-top`) na barra do player. O player
+não tem preload, então quem liga o botão é a sala (`ligarFixar` em `stream-window.js`), que chama
+`electronAPI.fixarTransmissao` → IPC `fixar-transmissao` → `setAlwaysOnTop(…, 'floating')` nas
+janelas filhas (`stream-window.cjs`, só aceita pedido da janela dona). O botão mostra o que
+`isAlwaysOnTop()` devolveu e o selo "Por cima" na barra de título fica visível com os controles
+escondidos. A escolha fica em `localStorage` (`teletela_transmissao_fixada`) e vale pra próxima
+janela. No Wayland o botão nem aparece (o compositor não deixa); no headless dos testes
+`isAlwaysOnTop()` volta falso.
 Validação com dois clientes WebRTC reais: `npm run test:stream:ui`.
 
 Os controles de volume usam `public/stream-volume-control.js` na barra do palco e nos

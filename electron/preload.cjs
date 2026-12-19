@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.removeAllListeners('global-hotkey');
     ipcRenderer.on('global-hotkey', (_event, action) => callback(action));
   },
+  fixarTransmissao: (ligar) => ipcRenderer.invoke('fixar-transmissao', Boolean(ligar)),
   onJanelaVisivel: (callback) => {
     ipcRenderer.removeAllListeners('janela-visivel');
     ipcRenderer.on('janela-visivel', (_event, visivel) => callback(Boolean(visivel)));
