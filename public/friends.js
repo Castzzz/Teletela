@@ -186,7 +186,14 @@ export function setupFriends({ socket, calls, getAccount, openSettings, showToas
   });
   $('#friends-open-account').addEventListener('click', () => openSettings('conta'));
   $('#friends-form').addEventListener('submit', event => { event.preventDefault(); request('request', { username: $('#friend-username').value.trim() }); });
-  socket.on('friends-state', next => { supported = next?.supported === true; state = { friends: next?.friends || [], incoming: next?.incoming || [], outgoing: next?.outgoing || [] }; render(); });
+  socket.on('friends-state', next => {
+    supported = next?.supported === true;
+    const antes = state.friends.length;
+    state = { friends: next?.friends || [], incoming: next?.incoming || [], outgoing: next?.outgoing || [] };
+    // O pedido foi aceito do outro lado: "Pedido enviado." já não é a novidade.
+    if (state.friends.length > antes && $('#friends-feedback').textContent === 'Pedido enviado.') feedback();
+    render();
+  });
   socket.on('account-state', () => { if (!getAccount()) state = { friends: [], incoming: [], outgoing: [] }; render(); });
   socket.on('room-info', ({ assetKey: key } = {}) => { if (key) render(); });
   socket.on('connect', () => { supported = false; state = { friends: [], incoming: [], outgoing: [] }; render(); });

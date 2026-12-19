@@ -1,4 +1,5 @@
 const path = require('node:path');
+const { ipcMain } = require('electron');
 
 const players = new WeakMap();
 
@@ -38,6 +39,20 @@ function setupStreamWindow(mainWindow, shell, { getTitleBarColors = () => ({ col
     }
     if (/^https?:\/\//i.test(url)) shell.openExternal(url).catch(() => {});
     return { action: 'deny' };
+  });
+  // Fixar por cima (como a janela destacada do Discord). 'floating' fica acima das janelas comuns
+  // no Windows e no macOS; no Wayland o compositor ignora (o botão nem aparece lá).
+  ipcMain.removeHandler('fixar-transmissao');
+  ipcMain.handle('fixar-transmissao', (event, ligar) => {
+    if (event.sender !== mainWindow.webContents) return false;
+    let fixada = false;
+    for (const child of children) {
+      if (child.isDestroyed()) continue;
+      child.setAlwaysOnTop(Boolean(ligar), 'floating');
+      if (process.platform === 'darwin') child.setVisibleOnAllWorkspaces(Boolean(ligar), { visibleOnFullScreen: true });
+      fixada = child.isAlwaysOnTop();
+    }
+    return fixada;
   });
   mainWindow.webContents.on('did-create-window', (child, details) => {
     children.add(child);

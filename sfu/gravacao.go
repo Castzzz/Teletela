@@ -2,6 +2,10 @@
 // copiados como chegaram (sem recodificar). Todas as faixas começam no instante em que a
 // gravação começou; pausas e quem entrou depois viram silêncio, então dá pra abrir tudo
 // junto num editor e ouvir alinhado. O server.js manda iniciar/parar por POST /gravar.
+//
+// Quem manda é o server.js: ele renova a licença de cada gravação a cada ~20 s ("manter").
+// Gravação sem renovação (server.js reiniciou, perdeu a conta ou desistiu no meio do início)
+// é descartada sozinha, pra nunca ficar gravando sem ninguém ver o REC.
 package main
 
 import (
@@ -13,7 +17,10 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -26,8 +33,13 @@ const (
 	taxaOpus         = 48000
 	quadroSilencio   = 960 // 20 ms a 48 kHz
 	maxGravacoes     = 8
-	maxDuracaoSFU    = 7 * time.Hour // o server.js para antes; isto só limpa gravação esquecida
+	maxDuracaoSFU    = 13 * time.Hour // o server.js para antes; isto só limpa gravação esquecida
 	maxBuracoAmostra = taxaOpus * 60 * 60
+	validadeLicenca  = 90 * time.Second
+	// Dois aparelhos da mesma pessoa falando juntos: fica valendo o que já estava mandando
+	// áudio; o outro só assume depois desse tempo em silêncio (senão a faixa sairia comprida demais).
+	trocaDeFonte  = 2 * time.Second
+	prefixoPastas = "teletela-gravacao-"
 )
 
 // Quadro Opus de 20 ms (CELT, banda cheia) que decodifica como silêncio.
@@ -48,18 +60,27 @@ type faixa struct {
 	temFonte  bool
 	ultimoTS  uint32
 	ultimaDur uint32
+	ultimo    time.Time // último pacote aceito
+	erro      error     // primeira falha de escrita: a faixa vai incompleta
+}
+
+func (f *faixa) falhou(err error) {
+	if err != nil && f.erro == nil {
+		f.erro = err
+	}
 }
 
 type gravacao struct {
-	mu      sync.Mutex
-	id      string
-	canal   string
-	inicio  time.Time
-	pasta   string
-	pessoas map[string]pessoaGravada // socket -> pessoa
-	faixas  map[string]*faixa        // chave da pessoa -> faixa
-	ordem   []string
-	fim     bool
+	mu        sync.Mutex
+	id        string
+	canal     string
+	inicio    time.Time
+	pasta     string
+	pessoas   map[string]pessoaGravada // socket -> pessoa
+	faixas    map[string]*faixa        // chave da pessoa -> faixa
+	ordem     []string
+	fim       bool
+	validoAte time.Time // protegido por gravacoesMu
 }
 
 var (
@@ -123,7 +144,8 @@ func amostrasOpus(payload []byte) uint32 {
 
 func (f *faixa) silencioAte(alvo uint64) {
 	for f.pos+quadroSilencio <= alvo {
-		if f.ogg.WriteRTP(&rtp.Packet{Payload: silencioOpus}) != nil {
+		if err := f.ogg.WriteRTP(&rtp.Packet{Payload: silencioOpus}); err != nil {
+			f.falhou(err)
 			return
 		}
 		f.pos += quadroSilencio
@@ -155,6 +177,9 @@ func (g *gravacao) escrever(socket string, p *rtp.Packet) {
 		g.ordem = append(g.ordem, pessoa.Chave)
 	}
 	agora := uint64(time.Since(g.inicio) * taxaOpus / time.Second)
+	if f.temFonte && p.SSRC != f.ssrc && time.Since(f.ultimo) < trocaDeFonte {
+		return // outro aparelho da mesma pessoa enquanto o primeiro ainda fala
+	}
 	if !f.temFonte || p.SSRC != f.ssrc {
 		// Microfone novo (entrou, reconectou, trocou de aparelho): alinha pelo relógio.
 		f.silencioAte(agora)
@@ -172,10 +197,12 @@ func (g *gravacao) escrever(socket string, p *rtp.Packet) {
 			f.silencioAte(agora)
 		}
 	}
-	f.ultimoTS, f.ultimaDur = p.Timestamp, dur
-	if f.ogg.WriteRTP(p) == nil {
-		f.pos += uint64(dur)
+	f.ultimoTS, f.ultimaDur, f.ultimo = p.Timestamp, dur, time.Now()
+	if err := f.ogg.WriteRTP(p); err != nil {
+		f.falhou(err)
+		return
 	}
+	f.pos += uint64(dur)
 }
 
 func (g *gravacao) novaFaixa(nome string) (*faixa, error) {
@@ -211,20 +238,25 @@ type pedidoGravar struct {
 	Canal   string                   `json:"canal"`
 	Pessoas map[string]pessoaGravada `json:"pessoas"`
 	Extras  map[string]string        `json:"extras"`
+	IDs     []string                 `json:"ids"`
 }
 
 func handleGravar(w http.ResponseWriter, req *http.Request) {
 	// A rota fica exposta em /sfu/gravar pelo Caddy: só o server.js (com a senha) usa.
-	if sfuSecret != "" && !hmac.Equal([]byte(req.Header.Get("Authorization")), []byte("Bearer "+sfuSecret)) {
+	// Sem senha configurada a gravação fica desligada, como o /revoke.
+	if sfuSecret == "" || !hmac.Equal([]byte(req.Header.Get("Authorization")), []byte("Bearer "+sfuSecret)) {
 		http.Error(w, "não autorizado", http.StatusUnauthorized)
 		return
 	}
 	var p pedidoGravar
-	if json.NewDecoder(io.LimitReader(req.Body, 1<<20)).Decode(&p) != nil || !roomRe.MatchString(p.ID) {
+	if json.NewDecoder(io.LimitReader(req.Body, 1<<20)).Decode(&p) != nil || (p.Acao != "manter" && !roomRe.MatchString(p.ID)) {
 		http.Error(w, "pedido inválido", http.StatusBadRequest)
 		return
 	}
 	switch p.Acao {
+	case "manter":
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string][]string{"ativas": manterGravacoes(p.IDs)})
 	case "iniciar":
 		if !roomRe.MatchString(p.Canal) {
 			http.Error(w, "canal inválido", http.StatusBadRequest)
@@ -243,11 +275,7 @@ func handleGravar(w http.ResponseWriter, req *http.Request) {
 			http.Error(w, "gravação não existe", http.StatusNotFound)
 			return
 		}
-		g.mu.Lock()
-		for socket, pessoa := range p.Pessoas {
-			g.pessoas[socket] = pessoa
-		}
-		g.mu.Unlock()
+		g.identificar(p.Pessoas)
 		w.WriteHeader(http.StatusNoContent)
 	case "parar":
 		g := tirarGravacao(p.ID)
@@ -257,10 +285,27 @@ func handleGravar(w http.ResponseWriter, req *http.Request) {
 		}
 		defer os.RemoveAll(g.pasta)
 		log.Printf("gravação %s terminou: %d faixa(s)", g.id, len(g.ordem))
-		w.Header().Set("Content-Type", "application/zip")
-		if err := g.empacotar(w, p.Extras); err != nil {
+		// Monta o zip inteiro no disco antes de responder: assim um erro vira resposta de
+		// erro (e não um zip cortado), e o server.js sabe o tamanho exato que vai receber.
+		caminho := filepath.Join(g.pasta, "pacote.zip")
+		if err := g.empacotar(caminho, p.Extras); err != nil {
 			log.Printf("gravação %s: zip: %v", g.id, err)
+			http.Error(w, "não consegui montar o arquivo da gravação", http.StatusInternalServerError)
+			return
 		}
+		arquivo, err := os.Open(caminho)
+		if err != nil {
+			http.Error(w, "não consegui abrir o arquivo da gravação", http.StatusInternalServerError)
+			return
+		}
+		defer arquivo.Close()
+		info, _ := arquivo.Stat()
+		w.Header().Set("Content-Type", "application/zip")
+		w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
+		if problemas := g.faixasComProblema(); len(problemas) > 0 {
+			w.Header().Set("X-Gravacao-Incompleta", url.QueryEscape(strings.Join(problemas, ", ")))
+		}
+		io.Copy(w, arquivo)
 	default:
 		http.Error(w, "ação desconhecida", http.StatusBadRequest)
 	}
@@ -277,7 +322,7 @@ func iniciarGravacao(p pedidoGravar) error {
 			return fmt.Errorf("esse canal já está gravando")
 		}
 	}
-	pasta, err := os.MkdirTemp("", "teletela-gravacao-")
+	pasta, err := os.MkdirTemp("", prefixoPastas)
 	if err != nil {
 		return err
 	}
@@ -285,16 +330,111 @@ func iniciarGravacao(p pedidoGravar) error {
 	if pessoas == nil {
 		pessoas = map[string]pessoaGravada{}
 	}
-	g := &gravacao{id: p.ID, canal: p.Canal, inicio: time.Now(), pasta: pasta, pessoas: pessoas, faixas: map[string]*faixa{}}
+	g := &gravacao{id: p.ID, canal: p.Canal, inicio: time.Now(), pasta: pasta, pessoas: pessoas, faixas: map[string]*faixa{},
+		validoAte: time.Now().Add(validadeLicenca)}
 	gravacoes[p.ID] = g
 	log.Printf("gravação %s começou no canal %s", g.id, g.canal)
-	time.AfterFunc(maxDuracaoSFU, func() {
-		if esquecida := tirarGravacao(g.id); esquecida == g {
-			os.RemoveAll(g.pasta)
-			log.Printf("gravação %s descartada: ninguém mandou parar", g.id)
-		}
-	})
+	vigiaUmaVez.Do(func() { go vigiarLicencas() })
 	return nil
+}
+
+// O server.js manda a lista das gravações que ele conhece: essas ganham mais um prazo, as
+// outras (que ele esqueceu) são descartadas. Devolve as que existem aqui.
+func manterGravacoes(ids []string) []string {
+	conhecidas := map[string]bool{}
+	for _, id := range ids {
+		conhecidas[id] = true
+	}
+	var ativas, esquecidas []string
+	gravacoesMu.Lock()
+	for id, g := range gravacoes {
+		if conhecidas[id] {
+			g.validoAte = time.Now().Add(validadeLicenca)
+			ativas = append(ativas, id)
+		} else {
+			esquecidas = append(esquecidas, id)
+		}
+	}
+	gravacoesMu.Unlock()
+	for _, id := range esquecidas {
+		descartar(id, "o servidor não conhece mais")
+	}
+	if ativas == nil {
+		ativas = []string{}
+	}
+	return ativas
+}
+
+var vigiaUmaVez sync.Once
+
+func vigiarLicencas() {
+	for range time.Tick(10 * time.Second) {
+		descartarVencidas(time.Now())
+	}
+}
+
+func descartarVencidas(agora time.Time) {
+	var vencidas []string
+	gravacoesMu.RLock()
+	for id, g := range gravacoes {
+		if agora.After(g.validoAte) || agora.Sub(g.inicio) > maxDuracaoSFU {
+			vencidas = append(vencidas, id)
+		}
+	}
+	gravacoesMu.RUnlock()
+	for _, id := range vencidas {
+		descartar(id, "sem renovação do servidor")
+	}
+}
+
+func descartar(id, motivo string) {
+	if g := tirarGravacao(id); g != nil {
+		os.RemoveAll(g.pasta)
+		log.Printf("gravação %s descartada: %s", id, motivo)
+	}
+}
+
+// Pastas de gravação que sobraram de um SFU que caiu no meio (o timer de limpeza morreu junto).
+func limparGravacoesAbandonadas() {
+	pastas, _ := filepath.Glob(filepath.Join(os.TempDir(), prefixoPastas+"*"))
+	for _, pasta := range pastas {
+		os.RemoveAll(pasta)
+	}
+	if len(pastas) > 0 {
+		log.Printf("gravação: apaguei %d pasta(s) abandonada(s)", len(pastas))
+	}
+}
+
+// Quem entrou durante a gravação pode mandar áudio antes do server.js dizer quem é: a faixa
+// provisória (pelo socket, "Pessoa") passa a ser a da pessoa, com o nome certo.
+func (g *gravacao) identificar(pessoas map[string]pessoaGravada) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for socket, pessoa := range pessoas {
+		g.pessoas[socket] = pessoa
+		if provisoria := g.faixas[socket]; provisoria != nil && pessoa.Chave != socket && g.faixas[pessoa.Chave] == nil {
+			delete(g.faixas, socket)
+			g.faixas[pessoa.Chave] = provisoria
+			for i, chave := range g.ordem {
+				if chave == socket {
+					g.ordem[i] = pessoa.Chave
+				}
+			}
+		}
+		if f := g.faixas[pessoa.Chave]; f != nil && pessoa.Nome != "" {
+			f.nome = pessoa.Nome
+		}
+	}
+}
+
+func (g *gravacao) faixasComProblema() []string {
+	var nomes []string
+	for _, chave := range g.ordem {
+		if f := g.faixas[chave]; f.erro != nil {
+			nomes = append(nomes, f.nome)
+		}
+	}
+	return nomes
 }
 
 func tirarGravacao(id string) *gravacao {
@@ -312,16 +452,25 @@ func tirarGravacao(id string) *gravacao {
 	fim := uint64(time.Since(g.inicio) * taxaOpus / time.Second)
 	for _, f := range g.faixas {
 		f.silencioAte(fim)
-		f.ogg.Close()
-		f.buf.Flush()
-		f.arquivo.Close()
+		f.falhou(f.ogg.Close())
+		f.falhou(f.buf.Flush())
+		f.falhou(f.arquivo.Close())
 	}
 	return g
 }
 
 // Faixas sem compressão extra (Opus já é comprimido); os textos do server.js vão junto.
-func (g *gravacao) empacotar(w io.Writer, extras map[string]string) error {
-	z := zip.NewWriter(w)
+func (g *gravacao) empacotar(caminho string, extras map[string]string) (erro error) {
+	saida, err := os.Create(caminho)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err := saida.Close(); erro == nil {
+			erro = err
+		}
+	}()
+	z := zip.NewWriter(saida)
 	usados := map[string]bool{}
 	for i, chave := range g.ordem {
 		f := g.faixas[chave]

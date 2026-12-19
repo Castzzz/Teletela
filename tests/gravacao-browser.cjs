@@ -89,6 +89,7 @@ app.whenReady().then(async () => {
   await new Promise(resolve => { client.once('connect', resolve); client.connect(); });
   const atas = await client.timeout(3000).emitWithAck('create-text-channel', { name: 'Atas' });
   assert.ok(atas.success);
+  assert.ok((await client.timeout(3000).emitWithAck('create-text-channel', { name: 'Zz Diretoria' })).success);
   const mensagem = new Promise(resolve => client.on('text-message', msg => { if (msg.attachment?.name?.endsWith('.zip')) resolve(msg); }));
 
   const ana = await pessoa(url, 'Ana', 440);
@@ -100,6 +101,13 @@ app.whenReady().then(async () => {
   await ana.js("document.querySelector('#stage-more').open = true; document.querySelector('#btn-gravar').click();void 0");
   await until(ana.win, "document.querySelector('#gravacao-dialog').open && !document.querySelector('#stage-more').open");
   await foto(ana.win, process.env.GRAVACAO_INICIO_SCREENSHOT);
+  // A lista de canais chega de novo (alguém mudou o perfil) com a janela aberta: a escolha fica.
+  // Escolhe a última opção (nunca a primeira, que é pra onde a versão antiga voltava sozinha).
+  const escolhida = await ana.js("(() => { const s = document.querySelector('#gravacao-dialog form').elements.channel; s.value = s.options[s.options.length - 1].value; return s.value; })()");
+  assert.notEqual(escolhida, await ana.js("document.querySelector('#gravacao-dialog form').elements.channel.options[0].value"));
+  await client.timeout(3000).emitWithAck('update-profile', { name: 'Observador' }).catch(() => {});
+  await wait(400);
+  assert.equal(await ana.js("document.querySelector('#gravacao-dialog form').elements.channel.value"), escolhida, 'a escolha do canal não pode mudar sozinha');
   await ana.js(`(() => { const f = document.querySelector('#gravacao-dialog form'); f.elements.channel.value = ${JSON.stringify(atas.channelId)}; f.requestSubmit(); })();void 0`);
   await until(ana.win, "!document.querySelector('#gravacao-dialog').open");
   for (const { win } of [ana, bia]) await until(win, "Boolean(document.querySelector('.lounge-rec') && document.querySelector('#channel-geral .channel-rec'))");
@@ -129,13 +137,16 @@ app.whenReady().then(async () => {
   execFileSync('unzip', ['-q', zip, '-d', saida]);
   const nomes = fs.readdirSync(saida).sort();
   console.log('Arquivos do zip:', nomes, msg.text);
-  assert.deepEqual(nomes, ['01 - Ana.ogg', '02 - Bia.ogg', 'quem-falou.txt']);
+  // O número da faixa segue quem mandou áudio primeiro (não é garantido quem): confere pelo nome.
+  assert.deepEqual(nomes.map(n => n.replace(/^\d\d - /, '')).sort(), ['Ana.ogg', 'Bia.ogg', 'quem-falou.txt']);
+  assert.deepEqual(nomes.filter(n => n.endsWith('.ogg')).map(n => n.slice(0, 2)).sort(), ['01', '02']);
+  const faixaDe = quem => nomes.find(n => n.endsWith(` - ${quem}.ogg`));
   const texto = fs.readFileSync(path.join(saida, 'quem-falou.txt'), 'utf8');
   assert.match(texto, /Gravada por: Ana\. Parada por Bia\./);
   assert.match(texto, /- Ana: 00:00:00–/);
 
   const faixas = {};
-  for (const [nome, nossa, outra] of [['01 - Ana.ogg', 440, 1000], ['02 - Bia.ogg', 1000, 440]]) {
+  for (const [nome, nossa, outra] of [[faixaDe('Ana'), 440, 1000], [faixaDe('Bia'), 1000, 440]]) {
     const bruto = execFileSync('ffmpeg', ['-v', 'error', '-i', path.join(saida, nome), '-f', 'f32le', '-ac', '1', '-ar', '48000', '-'], { maxBuffer: 1 << 28 });
     const amostras = new Float32Array(bruto.buffer, bruto.byteOffset, bruto.length / 4);
     const meio = amostras.subarray(48000 * 2, 48000 * 4);

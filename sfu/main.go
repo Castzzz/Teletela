@@ -648,6 +648,7 @@ func must(err error) {
 
 func main() {
 	setupWebRTC()
+	limparGravacoesAbandonadas()
 	mux := http.NewServeMux()
 	// Quem pode entrar é decidido pela senha, não pela origem (o app vem de telinha://)
 	mux.Handle("GET /ws", websocket.Server{Handler: handleSocket, Handshake: func(*websocket.Config, *http.Request) error { return nil }})

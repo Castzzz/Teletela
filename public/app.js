@@ -1,3 +1,4 @@
+import './janela-visivel.js';
 import { attachmentDraft, attachmentPayload } from './chat-attachments.js';
 import { confirmar } from './confirmar.js';
 import { festaDoDia } from './decoracoes.js';
@@ -1114,6 +1115,7 @@ const handleUserLeft = (data) => {
   renderChannelsTree();
 
   if (channelId === appState.currentChannelId) {
+    if (popoverUserId === userId) closeUserPopover(); // o cartão estava preso ao bloco de quem saiu
     addSystemChatMessage(`${userName} saiu do canal.`, channelId);
     playCallSound(data.soundSeed, '', { kind: wasWatching && prefs.streamSounds !== false ? 'viewerLeft' : 'leave' });
     updateTopBar();
@@ -2016,8 +2018,13 @@ function avatarInnerHtml(u) {
 
 function avatarPhotoHtml(src, initials, rawCrop) {
   const crop = normalizeImageCrop(rawCrop);
-  return `<span class="avatar-photo profile-image-window"><img class="avatar-animated" style="${imageCropStyle(crop)}" data-crop="${escapeHtml(JSON.stringify(crop))}" src="${escapeHtml(src)}" alt="" data-initials="${initials}" onload="window.freezeAvatar?.(this)" /></span><canvas class="avatar-static" width="128" height="128"></canvas>`;
+  return `<span class="avatar-photo profile-image-window"><img class="avatar-animated" style="${imageCropStyle(crop)}" data-crop="${escapeHtml(JSON.stringify(crop))}" src="${escapeHtml(src)}" alt="" data-initials="${initials}" /></span><canvas class="avatar-static" width="128" height="128"></canvas>`;
 }
+
+// load não sobe na árvore: com captura, um ouvinte só congela todo avatar animado que carregar.
+document.addEventListener('load', (e) => {
+  if (e.target?.classList?.contains('avatar-animated')) freezeAvatar(e.target);
+}, true);
 
 document.addEventListener('error', (e) => {
   const img = e.target;
@@ -7281,13 +7288,20 @@ async function createVoiceOfferForUser(targetId) {
   }
 }
 
-async function handleIncomingVoiceOffer(senderId, sdp) {
+async function handleIncomingVoiceOffer(senderId, sdp, forcar = false) {
   // As duas pontas mandaram oferta juntas (ligaram o mic ou entraram ao mesmo tempo): antes cada
   // uma fechava a sua e respondia a da outra, e ninguém se ouvia até reiniciar o app.
   // Agora quem tem o id "maior" mantém a própria oferta e ignora a outra; a outra ponta responde.
   const existing = appState.voicePeers.get(senderId);
-  if (existing && existing.signalingState === 'have-local-offer' && appState.myId > senderId) {
+  if (!forcar && existing && existing.signalingState === 'have-local-offer' && appState.myId > senderId) {
     console.log(`[WebRTC] Colisão de ofertas de voz com ${senderId}: mantendo a minha`);
+    // Se a outra ponta descartou a minha (ligou o mic no meio da resposta), a resposta nunca
+    // chega e ninguém se ouve: sem resposta em 2 s, fico com a oferta dela.
+    setTimeout(() => {
+      if (appState.voicePeers.get(senderId) === existing && existing.signalingState === 'have-local-offer') {
+        handleIncomingVoiceOffer(senderId, sdp, true);
+      }
+    }, 2000);
     return;
   }
 
@@ -7394,6 +7408,7 @@ function onWebRTCChannelChange(oldChannelId, newChannelId) {
   // Fora da call ninguém ouve: solta o microfone (some o aviso de gravação do sistema) e para o
   // detector de voz. Antes só o Android fazia isso e o PC seguia capturando e filtrando ruído.
   if (!newChannelId) {
+    micGeracao++; // um microfone que ainda está abrindo chega atrasado e é descartado
     appState.localMicStream?.getTracks().forEach(track => track.stop());
     appState.localMicStream = null;
     appState.vadDetector?.setEnabled(false);
@@ -7455,12 +7470,24 @@ async function openMicrophone(deviceId) {
   });
 }
 
+// Cada abertura de microfone ganha um número; sair da call ou abrir outro aumenta o número, e
+// a abertura que terminar depois disso (o pedido ao sistema pode demorar) fecha o que abriu.
+let micGeracao = 0;
+const micAtrasado = (geracao, stream) => {
+  if (geracao === micGeracao && appState.currentChannelId) return false;
+  stream?.getTracks().forEach((t) => t.stop());
+  return true;
+};
+
 // Troca o microfone em uso (outro dispositivo ou outro filtro) sem derrubar as chamadas
 async function restartMicrophone(deviceId) {
   try {
+    const geracao = ++micGeracao;
     const wasEnabled = appState.localMicStream?.getAudioTracks()[0]?.enabled ?? true;
     appState.localMicStream?.getTracks().forEach((t) => t.stop());
-    appState.localMicStream = await openMicrophone(deviceId);
+    const novo = await openMicrophone(deviceId);
+    if (micAtrasado(geracao, novo)) return false;
+    appState.localMicStream = novo;
     const newTrack = appState.localMicStream.getAudioTracks()[0];
     if (newTrack) newTrack.enabled = wasEnabled && appState.myUser.isMicOn;
     voiceClips?.setMic();
@@ -7501,7 +7528,10 @@ async function onMicrophoneToggle(isMicOn) {
   if (isMicOn) {
     try {
       if (!appState.localMicStream?.getAudioTracks().some(track => track.readyState === 'live')) {
-        appState.localMicStream = await openMicrophone();
+        const geracao = ++micGeracao;
+        const novo = await openMicrophone();
+        if (micAtrasado(geracao, novo)) return;
+        appState.localMicStream = novo;
       }
 
       // A permissão pode ter ficado aberta enquanto a pessoa saía da call.

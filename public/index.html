@@ -2,6 +2,10 @@
 <html lang="pt-BR" data-look="novo">
 <head>
   <meta charset="UTF-8" />
+  <!-- Só roda script do próprio app (o RNNoise precisa compilar WebAssembly e o áudio do Windows
+       usa um worklet em blob). Imagem, áudio e conexão continuam abertos: a sala pode estar em outro
+       endereço (?server=) e as prévias de link mostram mídia de fora. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * data: blob:; connect-src * data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-src 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>Teletela</title>
   <link rel="icon" href="icon.png" />
@@ -2028,6 +2032,7 @@
                 <select id="ocioso-bicho" class="form-select">
                   <option value="nenhum">Nenhuma</option>
                   <option value="aranha">Aranha tecendo a teia</option>
+                  <option value="gato">Gatinho que vem dormir</option>
                 </select>
                 <select id="ocioso-minutos" class="form-select" aria-label="Tempo parado até aparecer">
                   <option value="1">depois de 1 min</option>

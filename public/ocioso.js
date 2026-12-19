@@ -1,10 +1,11 @@
 // Companhia da tela parada: depois de um tempo sem mexer o mouse nem o teclado no Teletela,
-// um bicho aparece num canto (por enquanto só a aranha, que anda e tece a teia).
+// um bicho aparece: a aranha, que tece a teia num canto, ou o gato, que vem dormir na borda de baixo.
 // Custo: nada roda enquanto a pessoa usa o app; parado, desenha no máximo 30 quadros/s num
 // canvas do tamanho do canto, e só enquanto algo muda. Com a janela escondida, para tudo.
 import { criarAranha, carregarFolha } from './ocioso-aranha.js';
+import { criarGato, carregarFolhaGato } from './ocioso-gato.js';
 
-const BICHOS = { aranha: criarAranha };
+const BICHOS = { aranha: criarAranha, gato: criarGato };
 const MINUTOS = [1, 3, 5, 10, 20];
 const ATIVIDADE = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'];
 
@@ -46,7 +47,9 @@ export function configurarOcioso({ prefs, savePrefs }) {
   function aparecer(modoTeste = false) {
     if (cena || bicho() === 'nenhum' || document.hidden) return;
     teste = modoTeste;
-    cena = BICHOS[bicho()]({ aoSumir: () => { cena = null; } });
+    // Só limpa se quem sumiu é a cena atual (um bicho antigo pode terminar de sair depois).
+    const nova = BICHOS[bicho()]({ aoSumir: () => { if (cena === nova) cena = null; } });
+    cena = nova;
   }
 
   function verificar() {
@@ -56,6 +59,7 @@ export function configurarOcioso({ prefs, savePrefs }) {
 
   function ligarVigia() {
     if (bicho() === 'aranha') carregarFolha(); // já pronta quando ela aparecer
+    if (bicho() === 'gato') carregarFolhaGato();
     clearInterval(vigia);
     vigia = bicho() === 'nenhum' ? null : setInterval(verificar, 10_000);
   }

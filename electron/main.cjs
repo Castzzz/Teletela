@@ -773,6 +773,15 @@ async function createWindow() {
     }
   });
 
+  // Com backgroundThrottling desligado (a voz não pode parar em segundo plano), a página acha
+  // que está sempre visível. Avisa quando a janela some de verdade, pra só o visual pausar.
+  const avisarVisibilidade = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send('janela-visivel', mainWindow.isVisible() && !mainWindow.isMinimized());
+  };
+  for (const evento of ['minimize', 'restore', 'hide', 'show']) mainWindow.on(evento, avisarVisibilidade);
+  mainWindow.webContents.on('did-finish-load', avisarVisibilidade);
+
   await mainWindow.loadFile(CONNECT_PAGE);
 
   mainWindow.on('closed', () => {

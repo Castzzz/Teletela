@@ -38,7 +38,8 @@ app.whenReady().then(async () => {
   if (!await js('appState.myUser.isMicOn')) await click('#btn-toggle-mic');
   await until('Boolean(appState.localMicStream?.active)');
   // Uma voz chega por WebRTC. Outro tom entra pelo mixer da transmissão.
-  peer = new BrowserWindow({ show: false, webPreferences: { partition: 'clip-peer', backgroundThrottling: false } });
+  // Janela comum (sem offscreen) dá core dump no Electron 42 com --ozone-platform=headless.
+  peer = new BrowserWindow({ show: false, webPreferences: { partition: 'clip-peer', offscreen: true, backgroundThrottling: false } });
   peer.webContents.setAudioMuted(true);
   await peer.loadURL(url);
   const peerJs = code => peer.webContents.executeJavaScript(code, true);
@@ -67,7 +68,8 @@ app.whenReady().then(async () => {
     appState.mixerManager.attachScreenStream('tela-de-teste',dest.stream);
   })()`);
   await click(`[data-text-channel-id="${channel.channelId}"] .channel-row`);
-  await until("Boolean(appState.textView && document.querySelector('#btn-dock-clip').getClientRects().length)");
+  // No Clássico o clipe da call fica só no palco (o do pé some); o teste usa o atalho.
+  await until('Boolean(appState.textView)');
   await wait(11500);
   const liveRatio = await js(`(() => {
     const analyser=window.liveVoice, bins=new Float32Array(analyser.frequencyBinCount);
