@@ -504,10 +504,14 @@ export function criarAranha({ aoSumir }) {
     raf = requestAnimationFrame(quadro);
   }
 
+  let removida = false, seguranca = null;
   function remover() {
+    if (removida) return;
+    removida = true;
     pausada = true;
     cancelAnimationFrame(raf);
     clearTimeout(espera);
+    clearTimeout(seguranca);
     canvas.remove();
     aoSumir?.();
   }
@@ -524,7 +528,7 @@ export function criarAranha({ aoSumir }) {
     clearTimeout(espera);
     pausada = false;
     rodar();
-    setTimeout(remover, 1600); // garante a saída mesmo com a janela escondida
+    seguranca = setTimeout(remover, 1600); // garante a saída mesmo com a janela escondida
   }
 
   desenhar();

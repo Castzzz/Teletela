@@ -47,7 +47,9 @@ export function configurarOcioso({ prefs, savePrefs }) {
   function aparecer(modoTeste = false) {
     if (cena || bicho() === 'nenhum' || document.hidden) return;
     teste = modoTeste;
-    cena = BICHOS[bicho()]({ aoSumir: () => { cena = null; } });
+    // Só limpa se quem sumiu é a cena atual (um bicho antigo pode terminar de sair depois).
+    const nova = BICHOS[bicho()]({ aoSumir: () => { if (cena === nova) cena = null; } });
+    cena = nova;
   }
 
   function verificar() {

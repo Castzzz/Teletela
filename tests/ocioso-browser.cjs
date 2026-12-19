@@ -57,6 +57,18 @@ app.whenReady().then(async () => {
       // Clique espanta e o canvas sai da página.
       await js(win, `window.dispatchEvent(new PointerEvent('pointerdown'));void 0`);
       await until(win, '!document.querySelector(".ocioso-canvas")', 60);
+      if (bicho === 'gato' && tema === 'escuro') {
+        // Testar seguido: o bicho anterior terminando de sair não pode apagar a referência do novo.
+        await js(win, `window.__ociosoRitmo=1;document.querySelector('#ocioso-testar').click();void 0`);
+        await until(win, 'Boolean(document.querySelector(".ocioso-canvas"))');
+        await js(win, `window.dispatchEvent(new PointerEvent('pointerdown'));void 0`);
+        await wait(100);
+        await js(win, `document.querySelector('#ocioso-testar').click();void 0`);
+        await wait(3200); // passa do tempo de segurança do primeiro
+        if (await js(win, 'document.querySelectorAll(".ocioso-canvas").length') !== 1) throw new Error('devia sobrar só o gato novo');
+        await js(win, `window.dispatchEvent(new PointerEvent('pointerdown'));void 0`);
+        await until(win, '!document.querySelector(".ocioso-canvas")', 80);
+      }
       win.destroy();
     }
     if (errors.length) throw new Error('Erros na interface: ' + errors.join(' | '));

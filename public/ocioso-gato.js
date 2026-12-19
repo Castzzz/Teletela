@@ -21,7 +21,8 @@ const sorte = (min, max) => min + Math.random() * (max - min);
 let folha = null;
 
 export function carregarFolhaGato() {
-  if (!folha) {
+  // Folha que falhou (arquivo faltando) tenta de novo na próxima vez.
+  if (!folha || (folha.complete && !folha.naturalWidth)) {
     folha = new Image();
     folha.src = 'cassino-local/ocioso/gatos.png';
   }
@@ -164,9 +165,13 @@ export function criarGato({ aoSumir }) {
     { anim: 'deitar', fps: 7 },
   );
 
+  let removido = false, seguranca = null;
   function remover() {
+    if (removido) return;
+    removido = true;
     pausada = true;
     clearTimeout(timer);
+    clearTimeout(seguranca);
     canvas.remove();
     aoSumir?.();
   }
@@ -183,10 +188,12 @@ export function criarGato({ aoSumir }) {
     fila.push({ anim: 'correr', fps: 16, ate: saida, vel: VEL_CORRER, fim: remover });
     canvas.classList.add('sumindo');
     proximo();
-    setTimeout(remover, 2500); // garante a saída mesmo com a janela escondida
+    seguranca = setTimeout(remover, 2500); // garante a saída mesmo com a janela escondida
   }
 
-  if (img.complete) proximo();
+  // Sem a arte não tem gato: sai em vez de ficar animando só os "z".
+  if (img.complete && img.naturalWidth) proximo();
+  else if (img.complete) setTimeout(remover);
   else { img.addEventListener('load', proximo, { once: true }); img.addEventListener('error', remover, { once: true }); }
 
   return {
