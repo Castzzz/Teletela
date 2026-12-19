@@ -20,15 +20,23 @@ export function setupGravacao({ appState, socket, showToast }) {
     select.disabled = Boolean(rec); // escondido e obrigatório travaria o Parar
     submit.classList.toggle('btn-danger', Boolean(rec));
     if (rec) {
+      // Só mostra o nome se a pessoa enxerga o canal (canal privado não vaza pra call toda).
+      const para = appState.textChannels.get(rec.textChannelId);
+      const onde = para ? `#${para.name}` : 'o canal de texto escolhido no início';
       info.textContent = rec.pending ? 'Gravação parada. Salvando o arquivo…'
-        : `Gravando desde ${hora(rec.startedAt)} (começou com ${rec.by}). Ao parar, o arquivo vai pro canal de texto escolhido no início.`;
+        : `Gravando desde ${hora(rec.startedAt)} (começou com ${rec.by}). Ao parar, o arquivo vai pra ${onde}.`;
       submit.textContent = 'Parar gravação';
     } else {
       info.textContent = 'Grava a voz de cada pessoa numa faixa separada e anota quem falou quando, pra ajudar na ata. '
         + 'Todo mundo na call vê que está gravando. Ao parar, um .zip vai pro canal escolhido.';
+      // A lista é refeita a cada channels-list (alguém mutou, entrou...): a escolha atual vale
+      // mais que a da última gravação. Se o canal escolhido sumiu, ninguém escolhe por ela.
+      const escolhido = select.options.length ? select.value : destino;
       const canais = [...appState.textChannels.values()].filter(ch => ch.canWrite !== false);
-      select.replaceChildren(...canais.map(ch => new Option('#' + ch.name, ch.id)));
-      if (canais.some(ch => ch.id === destino)) select.value = destino;
+      const opcoes = canais.map(ch => new Option('#' + ch.name, ch.id));
+      if (!canais.some(ch => ch.id === escolhido)) opcoes.unshift(new Option('Escolha o canal de texto', '', true, true));
+      select.replaceChildren(...opcoes);
+      select.value = canais.some(ch => ch.id === escolhido) ? escolhido : '';
       submit.textContent = 'Começar a gravar';
     }
     submit.disabled = enviando || Boolean(rec?.pending) || (!rec && !select.value);
@@ -49,6 +57,7 @@ export function setupGravacao({ appState, socket, showToast }) {
   }
 
   function abrir() {
+    select.replaceChildren(); // abre sempre a partir do último destino usado
     document.querySelector('#mobile-call-options')?.close();
     document.querySelector('#stage-more')?.removeAttribute('open');
     if (!appState.currentChannelId) return showToast('Entre numa call pra gravar.', 'error');
@@ -79,12 +88,16 @@ export function setupGravacao({ appState, socket, showToast }) {
     gravando: por => [`${por} começou a gravar a call.`, 'normal'],
     salvando: () => ['Gravação parada. Salvando o arquivo…', 'normal'],
     salva: () => ['Gravação salva no canal de texto.', 'success'],
-    falhou: () => ['A gravação não pôde ser salva.', 'error']
+    falhou: () => ['A gravação não pôde ser salva.', 'error'],
+    incompleta: (_por, quem) => [`Gravação salva, mas a faixa de ${quem} pode estar incompleta.`, 'error'],
+    'sem-espaco': () => ['A gravação não foi salva: o servidor ficou sem espaço.', 'error'],
+    'sem-destino': () => ['O canal de texto escolhido sumiu. A gravação ficou guardada no servidor; fale com quem administra a sala.', 'error'],
+    perdida: () => ['A gravação parou: o servidor de mídia reiniciou e o que foi gravado se perdeu.', 'error']
   };
-  socket.on('gravacao', ({ channelId, estado, por } = {}) => {
+  socket.on('gravacao', ({ channelId, estado, por, incompleta } = {}) => {
     if (channelId !== appState.currentChannelId || !avisos[estado]) return;
-    const [texto, tipo] = avisos[estado](por);
-    showToast(texto, tipo, 5000);
+    const [texto, tipo] = avisos[estado](por, incompleta);
+    showToast(texto, tipo, tipo === 'error' ? 9000 : 5000);
   });
   // Roda depois do app.js atualizar appState.channels.
   socket.on('channels-list', () => queueMicrotask(render));

@@ -2,8 +2,16 @@
 // aqui fica quem está na call, quem falou quando (pelo indicador de voz do app) e o envio
 // do .zip final pro canal de texto escolhido.
 import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
 export const MAX_GRAVACAO_MS = 6 * 60 * 60 * 1000;
+// ~20 MB por pessoa por hora: 6 h com 25 pessoas ainda cabe. Acima disso é erro, não reunião.
+export const MAX_ZIP_BYTES = 4 * 1024 ** 3;
+const RENOVAR_MS = 20000; // o SFU descarta gravação sem renovação em 90 s
+const TOLERANCIA_INICIO_MS = 15000;
 const FUSO = 'America/Sao_Paulo';
 
 const relogio = (ms) => {
@@ -58,16 +66,71 @@ export function textoDaGravacao(rec, fim, motivo) {
   ].join('\n');
 }
 
-export function criarGravacoes({ secret, sfuUrl, publicar, avisar, log = console }) {
+// publicar(rec, arquivo, info) guarda o zip já baixado ({ caminho, tamanho, incompleta }) e
+// devolve 'salva' | 'sem-destino'; espaco(tamanho) diz se cabe; pastaTemp recebe o download.
+export function criarGravacoes({ secret, sfuUrl, publicar, avisar, espaco = () => true, pastaTemp, log = console }) {
   const ativas = new Map(); // canal de voz -> gravação
 
-  async function sfu(corpo, resposta = false) {
+  async function pedir(corpo, timeout = 5000) {
     const res = await fetch(`${sfuUrl}/gravar`, {
       method: 'POST', headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(corpo), signal: AbortSignal.timeout(resposta ? 120000 : 5000)
+      body: JSON.stringify(corpo), signal: AbortSignal.timeout(timeout)
     });
     if (!res.ok) throw new Error((await res.text().catch(() => '')).trim() || `SFU respondeu ${res.status}`);
-    return resposta ? Buffer.from(await res.arrayBuffer()) : null;
+    return res;
+  }
+  const sfu = async corpo => { await pedir(corpo); };
+
+  // O zip vai do SFU direto pro disco (nunca inteiro na memória), com o tamanho conferido.
+  async function baixar(rec, extras) {
+    const res = await pedir({ acao: 'parar', id: rec.id, extras }, 10 * 60 * 1000);
+    const tamanho = Number(res.headers.get('content-length'));
+    if (!Number.isFinite(tamanho) || tamanho <= 0 || tamanho > MAX_ZIP_BYTES) {
+      await res.body?.cancel();
+      throw new Error(`tamanho inválido (${res.headers.get('content-length')})`);
+    }
+    if (!espaco(tamanho)) {
+      await res.body?.cancel();
+      throw Object.assign(new Error('sem espaço no servidor'), { semEspaco: true });
+    }
+    fs.mkdirSync(pastaTemp, { recursive: true });
+    const caminho = path.join(pastaTemp, `.parcial-${rec.id}`);
+    let recebidos = 0;
+    const contar = new Transform({ transform(pedaco, _enc, feito) {
+      recebidos += pedaco.length;
+      feito(recebidos > tamanho ? new Error('o SFU mandou mais do que avisou') : null, pedaco);
+    } });
+    try {
+      await pipeline(Readable.fromWeb(res.body), contar, fs.createWriteStream(caminho, { flags: 'wx', mode: 0o600 }));
+      if (recebidos !== tamanho) throw new Error(`chegaram ${recebidos} de ${tamanho} bytes`);
+    } catch (err) {
+      fs.rmSync(caminho, { force: true });
+      throw err;
+    }
+    const problema = res.headers.get('x-gravacao-incompleta');
+    return { caminho, tamanho, incompleta: problema ? decodeURIComponent(problema.replace(/\+/g, ' ')) : '' };
+  }
+
+  // Renova a licença das gravações no SFU e descobre as que ele perdeu (reiniciou).
+  async function renovar() {
+    if (!secret) return;
+    const ids = [...ativas.values()].map(r => r.id);
+    let existem;
+    try { existem = new Set((await (await pedir({ acao: 'manter', ids })).json()).ativas || []); }
+    catch { return; } // SFU fora do ar: a próxima rodada descobre se ele voltou sem a gravação
+    const agora = Date.now();
+    for (const [channelId, rec] of ativas) {
+      if (existem.has(rec.id) || rec.iniciando || rec.parando || agora - rec.inicio < TOLERANCIA_INICIO_MS) continue;
+      log.error(`⚠️ [Gravação] O SFU perdeu a gravação de ${rec.canalNome}.`);
+      clearTimeout(rec.limite);
+      ativas.delete(channelId);
+      avisar(channelId, { channelId, estado: 'perdida', por: rec.porNome });
+    }
+  }
+  // Na largada, a lista vazia faz o SFU descartar o que sobrou de um server.js anterior.
+  if (secret) {
+    renovar();
+    setInterval(renovar, RENOVAR_MS).unref?.();
   }
 
   const chave = (socketId, user) => user.accessId || socketId;
@@ -78,19 +141,25 @@ export function criarGravacoes({ secret, sfuUrl, publicar, avisar, log = console
     if (!p) rec.pessoas.set(k, p = { nome: user.name || 'Pessoa', presencas: [], falas: [], dentroDesde: null, falando: null });
     p.nome = user.name || p.nome;
     p.dentroDesde ??= agora;
+    // Quem já estava falando quando a gravação começou (ou entrou falando) conta desde agora.
+    if (user.isSpeaking) p.falando ??= agora;
     return { [socketId]: { chave: k, nome: p.nome } };
   }
 
   function estado(channelId) {
     const rec = ativas.get(channelId);
-    return rec ? { startedAt: rec.inicio, by: rec.porNome, pending: Boolean(rec.parando) } : null;
+    return rec ? { startedAt: rec.inicio, by: rec.porNome, pending: Boolean(rec.parando || rec.pararDepois), textChannelId: rec.textChannelId } : null;
   }
 
-  async function iniciar({ channel, textChannelId, user, socketId, base }) {
+  async function iniciar({ channel, textChannel, user, base }) {
     if (!secret) throw new Error('A gravação só funciona na sala com servidor de mídia.');
     if (ativas.has(channel.id)) throw new Error('Essa call já está sendo gravada.');
+    if (!espaco(0)) throw new Error('O servidor está sem espaço para guardar gravações agora.');
     const agora = Date.now();
-    const rec = { id: randomBytes(12).toString('hex'), channelId: channel.id, canalNome: channel.name, textChannelId,
+    // Guarda o próprio objeto do canal de texto e quem começou: na hora de publicar, o canal
+    // tem que ser o mesmo (não um recriado com o mesmo nome) e a pessoa ainda poder escrever nele.
+    const rec = { id: randomBytes(12).toString('hex'), channelId: channel.id, canalNome: channel.name,
+      textChannelId: textChannel.id, textChannel, autor: user,
       inicio: agora, porNome: user.name || 'Alguém', base, pessoas: new Map(), sockets: new Map(), iniciando: true };
     const pessoas = {};
     for (const [id, u] of channel.users) Object.assign(pessoas, anotarEntrada(rec, id, u, agora));
@@ -99,12 +168,14 @@ export function criarGravacoes({ secret, sfuUrl, publicar, avisar, log = console
       await sfu({ acao: 'iniciar', id: rec.id, canal: channel.id, pessoas });
     } catch (err) {
       if (ativas.get(channel.id) === rec) ativas.delete(channel.id);
+      renovar(); // se o SFU começou mas a resposta se perdeu, ele descarta na hora
       log.error('⚠️ [Gravação] O SFU não começou a gravar:', err.message);
       throw new Error('O servidor de mídia não conseguiu começar a gravar.');
     }
     rec.iniciando = false;
-    if (!rec.sockets.size) {
-      parar(channel.id, 'Parou sozinha quando todo mundo saiu da call.');
+    // Pediram pra parar (ou todo mundo saiu) enquanto o SFU respondia.
+    if (rec.pararDepois || !rec.sockets.size) {
+      finalizar(rec, rec.pararDepois || 'Parou sozinha quando todo mundo saiu da call.');
       return rec;
     }
     // Quem entrou enquanto o SFU respondia.
@@ -147,29 +218,43 @@ export function criarGravacoes({ secret, sfuUrl, publicar, avisar, log = console
     if (restantes === 0) parar(channelId, 'Parou sozinha quando todo mundo saiu da call.');
   }
 
-  async function parar(channelId, motivo) {
+  // Devolve true se o pedido foi aceito (parando agora ou assim que o SFU confirmar o início).
+  function parar(channelId, motivo) {
     const rec = ativas.get(channelId);
-    if (!rec || rec.parando || rec.iniciando) return false;
+    if (!rec || rec.parando || rec.pararDepois) return false;
+    if (rec.iniciando) { rec.pararDepois = motivo; return true; }
+    finalizar(rec, motivo);
+    return true;
+  }
+
+  async function finalizar(rec, motivo) {
+    const channelId = rec.channelId;
     rec.parando = true;
     clearTimeout(rec.limite);
     const fim = Date.now();
     avisar(channelId, { channelId, estado: 'salvando', por: rec.porNome });
     const texto = textoDaGravacao(rec, fim, motivo);
-    let zip = null;
+    let arquivo = null, estadoFinal = 'falhou';
     try {
-      zip = await sfu({ acao: 'parar', id: rec.id, extras: { 'quem-falou.txt': texto } }, true);
+      arquivo = await baixar(rec, { 'quem-falou.txt': texto });
     } catch (err) {
+      if (err.semEspaco) estadoFinal = 'sem-espaco';
       log.error('⚠️ [Gravação] Não consegui buscar a gravação no SFU:', err.message);
     }
-    ativas.delete(channelId);
-    let ok = false;
-    if (zip?.length) {
-      try { ok = publicar(rec, zip, { nome: nomeDoZip(rec), duracao: duracao(fim - rec.inicio) }); }
-      catch (err) { log.error('⚠️ [Gravação] Não consegui guardar o arquivo:', err.message); }
+    if (ativas.get(channelId) === rec) ativas.delete(channelId);
+    if (arquivo) {
+      try {
+        const r = publicar(rec, arquivo, { nome: nomeDoZip(rec), duracao: duracao(fim - rec.inicio) });
+        estadoFinal = r === 'salva' && arquivo.incompleta ? 'incompleta' : r;
+      } catch (err) {
+        log.error('⚠️ [Gravação] Não consegui guardar o arquivo:', err.message);
+      } finally {
+        fs.rmSync(arquivo.caminho, { force: true }); // publicar move o arquivo; se falhou, limpa
+      }
     }
-    avisar(channelId, { channelId, estado: ok ? 'salva' : 'falhou', por: rec.porNome });
-    return ok;
+    avisar(channelId, { channelId, estado: estadoFinal, por: rec.porNome, incompleta: arquivo?.incompleta || '' });
+    return estadoFinal;
   }
 
-  return { estado, iniciar, entrou, falando, saiu, parar, ativas };
+  return { estado, iniciar, entrou, falando, saiu, parar, ativas, renovar };
 }

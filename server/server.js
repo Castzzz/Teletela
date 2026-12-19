@@ -899,19 +899,47 @@ const textAttachments = attachmentStorage(path.join(TEXT_DIR, 'files'), 5 * 1024
 const chatAttachments = attachmentStorage(DATA_DIR ? path.join(DATA_DIR, 'chat-files') : path.join(os.tmpdir(), `teletela-files-${process.pid}`), 1024 ** 3, true);
 
 // Gravação de reunião: o SFU grava as faixas; o .zip vai pro canal de texto escolhido.
+// Os zips ficam na pasta dos anexos com nome "rec-…" e cota própria: nunca empurram os
+// anexos do chat pra fora, e sem espaço a gravação é recusada em vez de apagar outra coisa.
+const GRAVACAO_FILE_RE = /^rec-[a-f0-9-]{36}\.bin$/;
+const MAX_GRAVACOES_BYTES = 20 * 1024 ** 3;
+const FOLGA_DISCO_BYTES = 2 * 1024 ** 3;
+const GRAVACOES_SEM_DESTINO = path.join(TEXT_DIR, 'gravacoes-sem-destino');
+for (const sobra of fs.readdirSync(textAttachments.directory)) {
+  if (sobra.startsWith('.parcial-')) fs.rmSync(path.join(textAttachments.directory, sobra), { force: true });
+}
+function espacoParaGravacao(tamanho) {
+  const dir = textAttachments.directory;
+  try {
+    const usados = fs.readdirSync(dir).filter(f => GRAVACAO_FILE_RE.test(f)).reduce((soma, f) => soma + fs.statSync(path.join(dir, f)).size, 0);
+    const disco = fs.statfsSync(dir);
+    return usados + tamanho <= MAX_GRAVACOES_BYTES && disco.bavail * disco.bsize - tamanho >= FOLGA_DISCO_BYTES;
+  } catch { return false; }
+}
 const gravacoes = criarGravacoes({
   secret: SFU_SECRET, sfuUrl: process.env.SFU_INTERNAL_URL || 'http://127.0.0.1:8081',
+  pastaTemp: textAttachments.directory, espaco: espacoParaGravacao,
   avisar: (channelId, evento) => { io.to(channelId).emit('gravacao', evento); broadcastChannels(); },
-  publicar: (rec, data, { nome, duracao }) => {
+  publicar: (rec, arquivo, { nome, duracao }) => {
     const ch = textChannels.get(rec.textChannelId);
-    if (!ch) return false;
-    const file = textAttachments.save(data, 'bin');
+    // O canal tem que ser o mesmo objeto do início (apagado e recriado com o mesmo nome não
+    // vale) e quem começou ainda tem que poder escrever nele. Senão o zip fica guardado à parte.
+    if (ch !== rec.textChannel || !permissions.canWrite(rec.autor, ch)) {
+      fs.mkdirSync(GRAVACOES_SEM_DESTINO, { recursive: true, mode: 0o700 });
+      const guardado = path.join(GRAVACOES_SEM_DESTINO, `${nome.replace(/\.zip$/, '')}-${rec.id}.zip`);
+      fs.renameSync(arquivo.caminho, guardado);
+      console.warn(`⚠️ [Gravação] O canal de destino sumiu ou ficou sem permissão; zip guardado em ${guardado}`);
+      return 'sem-destino';
+    }
+    const file = `rec-${randomUUID()}.bin`;
+    fs.renameSync(arquivo.caminho, path.join(textAttachments.directory, file));
+    const aviso = arquivo.incompleta ? ` Atenção: a faixa de ${arquivo.incompleta} pode estar incompleta (falha ao gravar no servidor).` : '';
     const msg = { ...rec.base, id: `msg-${Date.now()}-${randomUUID().slice(0, 8)}`, timestamp: Date.now(),
-      text: `Gravação da reunião em ${rec.canalNome} (${duracao}): uma faixa por pessoa e o quem-falou.txt com quem falou quando.`,
-      attachment: { url: `/api/text-file/${file}`, name: nome, mime: 'application/octet-stream', size: data.length } };
+      text: `Gravação da reunião em ${rec.canalNome} (${duracao}): uma faixa por pessoa e o quem-falou.txt com quem falou quando.${aviso}`,
+      attachment: { url: `/api/text-file/${file}`, name: nome, mime: 'application/octet-stream', size: arquivo.tamanho } };
     appendTextMessage(ch, msg);
     emitText(ch, 'text-message', msg);
-    return true;
+    return 'salva';
   }
 });
 
@@ -962,8 +990,9 @@ function prepareAttachment(payload) {
 
 function removeTextAttachment(msg) {
   if (msg?.attachment?.url) assetChannels.delete(msg.attachment.url);
-  const match = typeof msg?.attachment?.url === 'string' && msg.attachment.url.match(/^\/api\/text-file\/([a-f0-9-]{36}\.(?:bin|mp4|webm|wav))$/);
-  if (match) textAttachments.remove(match[1]);
+  const match = typeof msg?.attachment?.url === 'string' && msg.attachment.url.match(/^\/api\/text-file\/((?:rec-)?[a-f0-9-]{36}\.(?:bin|mp4|webm|wav))$/);
+  if (match && GRAVACAO_FILE_RE.test(match[1])) fs.rmSync(path.join(textAttachments.directory, match[1]), { force: true });
+  else if (match) textAttachments.remove(match[1]);
 }
 
 function isAdminKey(key) {
@@ -998,7 +1027,10 @@ function applyServerModeration(user) {
     user.voiceViewerId = randomBytes(16).toString('hex');
   }
   // Mutado pelo admin não abre o microfone; ensurdecido também não ouve nem fala
-  if (user.serverMuted || user.serverDeafened) { user.isMicOn = false; user.isSpeaking = false; }
+  if (user.serverMuted || user.serverDeafened) {
+    user.isMicOn = false; user.isSpeaking = false;
+    if (user.channelId) gravacoes.falando(user.channelId, user.id, false); // fecha a fala no quem-falou.txt
+  }
   if (user.serverDeafened) user.isDeafened = true;
 }
 
@@ -1507,7 +1539,8 @@ app.get('/api/text-image/:file', (req, res) => {
 for (const [scope, storage] of [['text', textAttachments], ['chat', chatAttachments]]) {
   app.get(`/api/${scope}-file/:file`, (req, res) => {
     const file = req.params.file;
-    if (!ATTACHMENT_FILE_RE.test(file) || !canReadAsset(req)) return res.status(404).end();
+    const valido = ATTACHMENT_FILE_RE.test(file) || (scope === 'text' && GRAVACAO_FILE_RE.test(file));
+    if (!valido || !canReadAsset(req)) return res.status(404).end();
     res.set({ 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
     // Arquivos arbitrários nunca são interpretados como HTML/SVG na origem da sala.
     const download = file.endsWith('.bin') || req.query.download === '1';
@@ -3496,7 +3529,7 @@ io.on('connection', (socket) => {
     const textCh = textChannels.get(payload.textChannelId);
     if (!textCh || !permissions.canWrite(user, textCh)) return cb({ success: false, error: 'Escolha um canal de texto onde você pode escrever.' });
     try {
-      await gravacoes.iniciar({ channel, textChannelId: textCh.id, user, socketId: socket.id, base: textMessageBase(textCh) });
+      await gravacoes.iniciar({ channel, textChannel: textCh, user, base: textMessageBase(textCh) });
       cb({ success: true });
     } catch (err) { cb({ success: false, error: err.message }); }
   }));
@@ -3504,7 +3537,7 @@ io.on('connection', (socket) => {
     const cb = safeCallback(maybeCallback);
     const rec = user.channelId && gravacoes.estado(user.channelId);
     if (!rec || rec.pending) return cb({ success: false, error: 'Essa call não está gravando.' });
-    gravacoes.parar(user.channelId, `Parada por ${user.name}.`);
+    if (!gravacoes.parar(user.channelId, `Parada por ${user.name}.`)) return cb({ success: false, error: 'A gravação já está sendo parada.' });
     cb({ success: true });
   }));
 
