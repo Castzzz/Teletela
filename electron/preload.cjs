@@ -32,6 +32,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.removeAllListeners('global-hotkey');
     ipcRenderer.on('global-hotkey', (_event, action) => callback(action));
   },
+  onJanelaVisivel: (callback) => {
+    ipcRenderer.removeAllListeners('janela-visivel');
+    ipcRenderer.on('janela-visivel', (_event, visivel) => callback(Boolean(visivel)));
+  },
   onWinAudioData: (callback) => {
     const listener = (_event, chunk) => callback(chunk);
     ipcRenderer.on('win-audio-data', listener);

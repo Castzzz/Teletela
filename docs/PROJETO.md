@@ -1588,6 +1588,11 @@ serviço instalado antes dessa mudança.
   anime só `transform`/`opacity` (um `filter` ou `background-position` recalcula estilo e repinta a cada
   quadro). Laço em rAF: ligue só com a tela aberta e visível, limite a ~30–60 quadros/s (o dono usa 180 Hz)
   e escreva no estilo só quando o valor mudar.
+- **`document.hidden` no app do PC (18/12/2026):** a janela usa `backgroundThrottling: false` (a voz não
+  pode parar), e com isso o Chromium diz "visível" mesmo minimizado. O `main.cjs` manda `janela-visivel`
+  (minimize/restore/hide/show) e `public/janela-visivel.js` faz `document.hidden`/`visibilityState`
+  refletirem isso e dispara `visibilitychange`. Pause trabalho visual por `document.hidden`; voz e detector
+  de fala nunca.
 
 ## 14. Checklist pra uma mudança
 

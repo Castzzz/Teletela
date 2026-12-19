@@ -1,3 +1,4 @@
+import './janela-visivel.js';
 import { attachmentDraft, attachmentPayload } from './chat-attachments.js';
 import { festaDoDia } from './decoracoes.js';
 import { setupStreamAccess } from './stream-access.js';
