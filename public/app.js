@@ -1241,7 +1241,7 @@ socket.on('chat-message', (msg) => {
   clearTyping(msg.userId);
   if (mentionsMe(msg)) notifyMention(msg, 'chat da call', openCallChat);
   if (msg.channelId === appState.currentChannelId) {
-    if (!appState.textView) { appendChatMessage(msg, chatAtEnd()); requestAnimationFrame(recordVisibleMessages); }
+    if (!appState.textView) { appendChatMessage(msg, chatAtEnd(), true); requestAnimationFrame(recordVisibleMessages); }
     // Chat da call fora da vista: acende a bolinha no balão do canal
     if ((appState.textView || $('#chat-drawer')?.classList.contains('collapsed')) && msg.userId !== appState.myId) {
       if (!callReadAt.has(msg.channelId)) callReadAt.set(msg.channelId, msg.timestamp - 1);
@@ -2156,10 +2156,12 @@ function renderChannelChat(channelId) {
   restoreReading();
 }
 
-function appendChatMessage(msg, autoScroll = true) {
+function appendChatMessage(msg, autoScroll = true, nova = false) {
   const container = $('#chat-messages');
   if (!container) return;
   const div = buildChatMessage(msg);
+  // Só a que chegou agora anima (Vidro); redesenhar o histórico ou trocar a mensagem não.
+  if (nova) div.classList.add('chat-msg-nova');
   // Imagem que demora a carregar empurra o chat: desce de novo quando ela chegar
   const img = div.querySelector('.chat-image');
   if (img && autoScroll && !appState.textView) img.addEventListener('load', () => { if (div.isConnected && container.classList.contains('follow-latest')) container.scrollTop = container.scrollHeight; }, { once: true });
@@ -3630,7 +3632,7 @@ socket.on('text-message', (msg) => {
   if (appState.textView === msg.channelId) {
     const container = $('#chat-messages');
     const follow = container.classList.contains('follow-latest') || isMyMessage(msg);
-    appendChatMessage(msg, follow);
+    appendChatMessage(msg, follow, true);
     requestAnimationFrame(recordVisibleMessages);
   }
   renderTextChannels();

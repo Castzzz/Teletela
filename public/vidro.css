@@ -948,6 +948,10 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   :root[data-vidro] :is(#profile-quick-menu:not(:popover-open), #ranking-21[hidden], #user-popover.hidden, #soundboard-popover.hidden, #reaction-quick-popover.hidden) {
     opacity: 0; scale: .92; transition-duration: var(--vidro-sai);
   }
+  /* O menu da call mora num <details>: fechar esconderia na hora. O conteúdo do details fica
+     visível até o menu terminar de sair. */
+  :root[data-vidro] #stage-more::details-content { transition: content-visibility var(--vidro-sai) allow-discrete; }
+  :root[data-vidro] #stage-more:not([open]) #stage-options { opacity: 0; scale: .92; transition-duration: var(--vidro-sai); }
   @starting-style {
     :root[data-vidro] :is(#profile-quick-menu:popover-open, #ranking-21:not([hidden]), #stage-more[open] #stage-options, #user-popover:not(.hidden), #soundboard-popover:not(.hidden), #reaction-quick-popover:not(.hidden)) { opacity: 0; scale: .88; }
   }
@@ -971,14 +975,14 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
     :root[data-vidro] .confirmar-dialogo[open]::backdrop { opacity: 0; }
   }
 
-  /* Mensagem nova sobe do campo de texto como um balão do iMessage. Só a última da lista:
-     abrir um canal com histórico não faz tudo dançar ao mesmo tempo. */
-  :root[data-vidro] :is(#chat-messages .chat-msg, #k7-log .k7-message):last-child {
+  /* Mensagem nova sobe do campo de texto como um balão do iMessage. Só a que acabou de chegar
+     (.chat-msg-nova, posta pelo app.js): abrir um canal, reagir ou editar não anima de novo. */
+  :root[data-vidro] :is(#chat-messages .chat-msg.chat-msg-nova, #k7-log .k7-message:last-child) {
     transform-origin: bottom left; transition: scale 340ms var(--vidro-curva), translate 340ms var(--vidro-curva), opacity 200ms ease-out;
   }
-  :root[data-vidro] :is(#chat-messages .chat-msg.chat-own, #k7-log .k7-own):last-child { transform-origin: bottom right; }
+  :root[data-vidro] :is(#chat-messages .chat-msg.chat-own, #k7-log .k7-own) { transform-origin: bottom right; }
   @starting-style {
-    :root[data-vidro] :is(#chat-messages .chat-msg, #k7-log .k7-message):last-child { scale: .92; translate: 0 10px; opacity: .3; }
+    :root[data-vidro] :is(#chat-messages .chat-msg.chat-msg-nova, #k7-log .k7-message:last-child) { scale: .92; translate: 0 10px; opacity: .3; }
   }
   :root[data-vidro] .k7-message { animation: none; }
 
