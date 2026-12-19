@@ -97,8 +97,12 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       const e = R.novoEstado(t - c.dias * R.DIA);
       Object.assign(e.maquinas, c.maq);
       Object.assign(e.niveis, c.niv);
-      // clicker: o amigo de mentira tem 10× as máquinas antigas em F$ (com andares a mais pros grandes)
-      if (e.clicker) { for (const [id, n] of Object.entries(c.maq)) e.clicker.maq[id] = n * 10; e.clicker.total = c.ganho * 1e6; }
+      // clicker: o amigo de mentira tem 10× as máquinas antigas (as do térreo continuam à vista)
+      if (e.clicker) {
+        for (const [id, n] of Object.entries(c.maq)) e.clicker.maq[id] = n * 10;
+        e.clicker.total = c.ganho * 1e6;
+        R.garantirAndares(e);
+      }
       e.funcionarios = { ...c.func };
       for (const k of c.culturas) e.culturas[k] = true;
       e.canteiros = Array.from({ length: R.nivel(e, 'canteiros') }, (_, i) => {
@@ -621,7 +625,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           const faz = p.mapa === 'fazenda';
           const pecas = faz ? R.PECAS_FAZENDA : R.PECAS;
           if (!de(pecas, p.tipo) || !inteiro(p.i)) return cb({ erro: 'Escolha a peça.' });
-          r = R.acoes.mover(j.estado, p.tipo, p.i, p.x, p.y, faz ? 'fazenda' : 'cassino');
+          // temporada 2: andar do prédio (null = térreo)
+          r = R.acoes.mover(j.estado, p.tipo, p.i, p.x, p.y, faz ? 'fazenda' : 'cassino', !faz && R.ehAndar(p.andar) ? p.andar : null);
           if (r.ok) salvar();
           break;
         }
@@ -633,33 +638,36 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         }
         case 'girar':
           if (!de(R.PECAS, p.tipo) || !inteiro(p.i)) return cb({ erro: 'Escolha a peça.' });
-          r = R.acoes.girar(j.estado, p.tipo, p.i);
+          r = R.acoes.girar(j.estado, p.tipo, p.i, R.ehAndar(p.andar) ? p.andar : null);
           if (r.ok) salvar();
           break;
         case 'decoracao': {
           const cat = p.categoria;
           const mapa = cat === 'chao' ? R.CHAOS : cat === 'parede' ? R.PAREDES : cat === 'peca' ? R.DECOR_PECAS : null;
           if (!mapa || !de(mapa, p.id)) return cb({ erro: 'Escolha a decoração.' });
-          r = rodar(e => R.acoes.decoracao(e, cat, p.id));
+          r = rodar(e => R.acoes.decoracao(e, cat, p.id, R.ehAndar(p.andar) ? p.andar : null));
           break;
         }
         case 'removerDecoracao':
           if (!de(R.DECOR_PECAS, p.id)) return cb({ erro: 'Escolha a decoração.' });
-          r = rodar(e => R.acoes.removerDecoracao(e, p.id), { renda: false });
+          r = rodar(e => R.acoes.removerDecoracao(e, p.id, R.ehAndar(p.andar) ? p.andar : null), { renda: false });
           break;
         case 'alavanca': r = rodar(e => R.acoes.clicar(e, t), { gravarJa: false }); break;
-        // Clicker (6.0): mexe só no F$, nunca na carteira; grava pelo timer (os cliques vêm em rajada).
+        // Clicker: mexe só no F$ (grava pelo timer, os cliques vêm em rajada); o câmbio põe coins na carteira.
         case 'clicker': {
           const K = R.CK, op = p.op;
-          let args;
-          if (op === 'comprar') {
+          let args = [];
+          if (op === 'cambio') { r = rodar(e => R.acoes.clicker(e, 'cambio', [], t)); break; }
+          if (op === 'andar') {
+            args = [];
+          } else if (op === 'comprar') {
             if (!de(K.MAQ, p.id) || ![1, 10, 100, 'max'].includes(p.qtd)) return cb({ erro: 'Escolha a máquina.' });
             args = [p.id, p.qtd];
           } else if (op === 'melhoria') {
             if (!de(K.MELHORIAS, p.id)) return cb({ erro: 'Escolha a melhoria.' });
             args = [p.id];
           } else if (op === 'gerente') {
-            if (!de(K.MAQ, p.id)) return cb({ erro: 'Escolha o andar.' });
+            if (!de(K.MAQ, p.id)) return cb({ erro: 'Escolha a máquina.' });
             args = [p.id];
           } else if (op === 'cliques') {
             if (!Number.isSafeInteger(p.n) || p.n < 1 || p.n > 100) return cb({ erro: 'Calma!' });
@@ -672,6 +680,17 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (r.ok) salvar();
           break;
         }
+        // Andares: põe ou guarda uma máquina comprada (só visual, o F$ vem da quantidade).
+        case 'colocar':
+          if (!(p.andar === 'terreo' || R.ehAndar(p.andar)) || !de(R.CK.MAQ, p.tipo) || (p.delta !== 1 && p.delta !== -1)) return cb({ erro: 'Escolha a máquina.' });
+          r = R.acoes.colocar(j.estado, p.andar, p.tipo, p.delta);
+          if (r.ok) salvar();
+          break;
+        // Cardápio do bar: a lista inteira, na ordem.
+        case 'cardapio':
+          if (!Array.isArray(p.lista) || p.lista.length > 20) return cb({ erro: 'Cardápio inválido.' });
+          r = rodar(e => R.acoes.cardapio(e, p.lista), { renda: false });
+          break;
         // ---- Fazenda 5.2: bichos, fábricas, balcão, barraquinha e gorjetas ----
         case 'comprarBicho': {
           if (!de(R.BICHOS, p.tipo)) return cb({ erro: 'Escolha o bicho.' });
@@ -1094,6 +1113,11 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
             j.estado.materiais.prego = (j.estado.materiais.prego || 0) + 20;
             j.estado.materiais.corda = (j.estado.materiais.corda || 0) + 20;
             j.estado.vales = (j.estado.vales || 0) + 30;
+          } else if (p.tipo === 'fat' && j.estado.clicker) {
+            // F$ pra testar: 1 h de produção ou 10× o saldo, o que for maior (mínimo 1.000)
+            const c = j.estado.clicker;
+            const mais = Math.max(1e3, c.fat * 10, R.CK.fpsBase(c, R.ctxClicker(j.estado)) * 3600);
+            c.fat += mais; c.total += mais;
           }
           salvarJa();
           break;
@@ -1182,8 +1206,9 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           e.fazendaTemas ??= { primavera: true };
           for (const id of Object.keys(R.TEMAS_FAZENDA)) e.fazendaTemas[id] = true;
           for (const [id, m] of Object.entries(R.MAQUINAS)) e.maquinas[id] = m.max;
-          // clicker: todos os andares abertos (100 de cada, os 12 marcos de baixo) e um saldo pra testar a loja
+          // clicker: prédio inteiro aberto, 100 de cada máquina e um saldo pra testar a loja
           if (e.clicker) {
+            e.clicker.andares = R.CK.COMUNS; e.clicker.vip = true;
             for (const id of R.CK.IDS) e.clicker.maq[id] = Math.max(e.clicker.maq[id] || 0, 100);
             e.clicker.fat = Math.max(e.clicker.fat, 1e18);
             R.CK.conferirConquistas(e.clicker);

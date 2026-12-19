@@ -7,6 +7,7 @@ import { PlacarStore, calcularPontos, semanaDe } from '../server/jogos/placar-st
 import { FichasStore } from '../server/jogos/fichas-store.js';
 import { criarMesas21 } from '../server/jogos/vinte-e-um.js';
 import { criarCassino } from '../server/jogos/cassino.js';
+import { usarClicker } from '../public/cassino-regras.js';
 
 test('conta dos pontos: lucro + 5% do apostado + cassino, arredondado', () => {
   assert.equal(calcularPontos({ apostado: 1000, pago: 1500, cassino: 0 }), 550);
@@ -147,7 +148,10 @@ test('21 registra no placar e ranking-fichas aceita periodo (sem nada = carteira
   assert.deepEqual(legado.lista.map(p => [p.nome, p.saldo]), [['Ana', 1100], ['Bia', 1000]]);
 });
 
-test('Seu cassino registra renda no placar mas ignora venda de máquina', () => {
+test('Seu cassino registra renda no placar mas ignora venda de máquina', (t) => {
+  // cassino antigo (máquinas em coins); com o clicker as máquinas não dão coin
+  usarClicker(false);
+  t.after(() => usarClicker(true));
   let agora = Date.UTC(2026, 11, 2, 12, 0, 0);
   const fichas = new FichasStore('', () => agora, () => null, { inicial: 5000 });
   const placar = new PlacarStore('', { agora: () => agora, nomeDe: k => fichas.carteiras.get(k)?.nome || '' });

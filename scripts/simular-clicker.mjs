@@ -1,6 +1,8 @@
 // Simulador de balanço do cassino clicker: joga 30 dias com perfis diferentes e mostra,
-// por dia, o F$/s, os andares abertos e o repasse de coins/h (que tem que seguir a curva
-// das máquinas antigas). Uso: node scripts/simular-clicker.mjs [dias]
+// por dia, o F$/s, os andares e máquinas abertos e as coins que saem do câmbio (que têm que
+// seguir mais ou menos a curva das máquinas antigas, que davam até ~2 mil coins/h).
+// Uso: node scripts/simular-clicker.mjs [dias]   (CAMBIO=0.1: troca enquanto o pacote custa
+// até 10% do F$ guardado, no fim de cada sessão)
 import * as K from '../public/cassino-clicker.js';
 
 const DIAS = Number(process.argv[2]) || 30;
@@ -8,9 +10,13 @@ const DIAS = Number(process.argv[2]) || 30;
 const R = Number(process.env.R) || 0, S = Number(process.env.S) || 0;
 if (R && S) {
   K.IDS.forEach((id, k) => { K.MAQ[id].custo = 15 * R ** k; K.MAQ[id].fps = 0.1 * S ** k; });
+  const pos = { a1: 'mesadados', a2: 'raspadinha', a3: 'cavalos', vip: 'bacara' }; // andar custa ~1× a máquina que libera
+  for (const a of K.ANDARES) if (pos[a.id]) a.custo = K.MAQ[pos[a.id]].custo;
   for (const m of Object.values(K.MELHORIAS)) if (m.tipo === 'maq') m.custo = K.MAQ[m.maq].custo * K.TIERS[K.TIERS.findIndex(t => t.tem === m.tem)].custo;
 }
 const SO = process.env.PERFIL;
+const FRACAO = Number(process.env.CAMBIO) || 0.1;
+if (process.env.CC) K.CAMBIO.cresce = Number(process.env.CC); // pra calibrar o câmbio
 const DIA = 24 * K.HORA;
 
 const PERFIS = {
@@ -33,6 +39,7 @@ function comprar(c, ctx) {
   for (let volta = 0; volta < 500; volta++) {
     const opcoes = [];
     for (const id of K.IDS) {
+      if (!K.maqLiberada(c, id)) continue;
       const custo = K.custoMaq(c, id);
       const d = ganhoDe(c, ctx, x => { x.maq[id]++; K.conferirConquistas(x); });
       if (d > 0) opcoes.push({ custo, nota: custo / d, f: () => K.acoesClicker.comprar(c, id, 1, ctx) });
@@ -47,6 +54,16 @@ function comprar(c, ctx) {
         if (d > 0) opcoes.push({ custo: m.custo, nota: m.custo / d, f: () => K.acoesClicker.melhoria(c, id) });
       } else if (m.custo <= c.fat * 0.2) opcoes.push({ custo: m.custo, nota: 0, f: () => K.acoesClicker.melhoria(c, id) });
     }
+    // andar novo: conta junto com a 1ª máquina que ele libera
+    const prox = K.proximoAndar(c);
+    if (prox) {
+      const libera = K.IDS.find(id => !K.maqLiberada(c, id) && (prox.vip ? K.MAQ[id].vip : K.MAQ[id].libera === K.ANDARES.indexOf(prox)));
+      if (libera) {
+        const custo = prox.custo + K.MAQ[libera].custo;
+        const d = ganhoDe(c, ctx, x => { if (prox.vip) x.vip = true; else x.andares++; x.maq[libera]++; });
+        if (d > 0) opcoes.push({ custo, nota: custo / d, f: () => K.acoesClicker.andar(c) });
+      }
+    }
     opcoes.sort((a, b) => a.nota - b.nota);
     const melhor = opcoes[0];
     if (!melhor || melhor.custo > c.fat) return;
@@ -57,19 +74,15 @@ function comprar(c, ctx) {
 function simular(nome, p) {
   const t0 = Date.UTC(2027, 0, 3, 6);
   const c = K.novoClicker(t0);
-  const ctx = {};
-  let visto = t0, coins = 0, eventos = 0;
+  const ctx = { cardapio: 3, famaTotal: 0 };
+  let visto = t0, coins = 0, eventos = 0, coinsDia = 0;
   const linhas = [];
   let clickAcum = 0;
   for (let d = 0; d < DIAS; d++) {
     for (const h of p.sessoes) {
       const ini = t0 + d * DIA + (h - 9) * K.HORA;
       // tempo fora: só rende quem tem gerente depois de 2 h
-      if (ini > c.ultimo) {
-        const de = c.ultimo;
-        K.avancarClicker(c, ini, ctx, visto);
-        coins += K.repasseHora(K.fpsBase(c, ctx)) * Math.min((ini - de) / K.HORA, 8); // cofre ~8 h
-      }
+      if (ini > c.ultimo) K.avancarClicker(c, ini, ctx, visto);
       visto = ini;
       for (let s = 0; s < p.minutos * 60; s++) {
         const t = ini + s * 1000;
@@ -79,15 +92,21 @@ function simular(nome, p) {
         for (const ev of K.eventosEm(c, t)) { K.acoesClicker.evento(c, ev.id, ctx, t); eventos++; }
         if (s % 30 === 0) comprar(c, ctx);
       }
-      coins += K.repasseHora(K.fpsBase(c, ctx)) * p.minutos / 60;
+      // câmbio no fim da sessão: troca enquanto o pacote custa até FRACAO do F$ guardado
+      const dia = d;
+      while (K.precoCambio(K.comprasHoje(c, dia)) <= c.fat * FRACAO) {
+        const r = K.acoesClicker.cambio(c, dia, ctx);
+        coins += r.coins; coinsDia += r.coins;
+      }
       visto = ini + p.minutos * 60e3;
     }
     const fps = K.fpsBase(c, ctx);
-    const andares = K.IDS.filter(id => c.maq[id] > 0).length;
-    linhas.push({ dia: d + 1, fps: fps.toExponential(2), total: c.total.toExponential(2), andares,
-      maq: K.IDS.filter(id => c.maq[id] > 0).map(id => c.maq[id]).join('/'), coinsH: Math.round(K.repasseHora(fps)),
+    linhas.push({ dia: d + 1, fps: fps.toExponential(2), total: c.total.toExponential(2),
+      predio: K.andaresAbertos(c).map(a => a.sigla).join(''), tipos: K.IDS.filter(id => c.maq[id] > 0).length,
+      maq: K.IDS.filter(id => c.maq[id] > 0).map(id => c.maq[id]).join('/'), pacotes: K.comprasHoje(c, d), coinsDia,
       coins: Math.round(coins), conq: Object.keys(c.conq).length, ger: Object.keys(c.ger).length,
-      mel: Object.keys(c.mel).length, cliques: c.stats.cliques, eventos });
+      mel: Object.keys(c.mel).length, setes: c.stats.setes, eventos });
+    coinsDia = 0;
   }
   console.log(`\n== ${nome} ==`);
   console.table(linhas.filter(l => [1, 2, 3, 5, 7, 10, 14, 18, 21, 25, 30].includes(l.dia) || l.dia === DIAS));

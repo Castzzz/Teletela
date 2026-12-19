@@ -235,7 +235,7 @@ test('lojinha das estrelas: paga em estrelas e o que comprou passa pelo reset', 
   // Só o cassino no máximo: 2 estrelas.
   const m = R.novoEstado(agora);
   for (const [id, x] of Object.entries(R.MAQUINAS)) m.maquinas[id] = x.max;
-  for (const id of ['salao', 'cofre', 'bar']) m.niveis[id] = R.MELHORIAS[id].valores.length - 1;
+  for (const id of ['salao', 'cofre', 'bar', 'cardapio']) m.niveis[id] = R.MELHORIAS[id].valores.length - 1;
   for (const id of Object.keys(R.FUNCIONARIOS)) m.funcionarios[id] = true;
   assert.equal(R.faltamPorLado(m).cassino, 0);
   assert.equal(R.fimTemporada(m, agora).novas, R.ESTRELAS_LADO, 'só o cassino no máximo ganha 2');
@@ -1010,14 +1010,15 @@ test('barraquinha na cena: padrão, móvel, não removível, e migração encaix
   }
 });
 
-test('cozinha do bar (6.0): vende de 1 a 3 de cada prato por hora, sem passar da reserva', () => {
+test('cozinha do bar: vende de 1 a 3 de cada prato do cardápio por hora, até zerar', () => {
   const H = 3600e3;
   const e = R.novoEstado(0);
   e.maquinas.caca = 1; e.niveis.bar = 1; e.niveis.cofre = 3; e.estoque = {};
   R.avancar(e, R.INAUGURACAO); // passa da inauguração (que dobraria a conta)
-  e.cofre = 0; e.despensa = { queijo: 10, pao: R.COZINHA_RESERVA, ovo: 8, leite: 5 };
+  e.cofre = 0; e.despensa = { queijo: 10, pao: 4, ovo: 8, leite: 5 };
+  e.niveis.cardapio = 1; e.cardapio = ['queijo', 'ovo', 'leite'];
   const antes = { ...e.despensa }, cofre = e.cofre;
-  // queijo, ovo e leite estão acima da reserva; o pão fica guardado pro balcão
+  // queijo, ovo e leite estão no cardápio; o pão não, então fica guardado
   assert.deepEqual(R.pratosNoBar(e).sort(), ['leite', 'ovo', 'queijo']);
   const ph = R.porHoraCozinha(e);
   assert.ok(ph >= 1 && ph <= 3);
@@ -1025,10 +1026,11 @@ test('cozinha do bar (6.0): vende de 1 a 3 de cada prato por hora, sem passar da
   assert.ok(Math.abs(R.rendaCozinha(e) - esperado) < 1e-9);
   R.avancar(e, R.INAUGURACAO + H / 6); // 10 min de cozinha
   assert.ok(Math.abs(e.despensa.queijo - (antes.queijo - ph / 6)) < 0.01);
-  assert.equal(e.despensa.pao, R.COZINHA_RESERVA);
+  assert.equal(e.despensa.pao, 4);
   assert.ok(e.cofre > cofre);
   for (let h = 1; h <= 48; h++) { R.avancar(e, R.INAUGURACAO + h * H); R.acoes.coletar(e); } // coletando, o bar não fecha
-  for (const k of ['queijo', 'ovo', 'leite']) assert.ok(e.despensa[k] < R.COZINHA_RESERVA + 0.05 && e.despensa[k] >= R.COZINHA_RESERVA, k + ' ' + e.despensa[k]);
+  for (const k of ['queijo', 'ovo', 'leite']) assert.equal(e.despensa[k], 0, k);
+  assert.equal(e.despensa.pao, 4);
 });
 
 test('bar é só uma loja: não mexe nas máquinas, vende cada produto pelo preço do bar, Barman deixa o bar mais caro', () => {
@@ -1037,6 +1039,7 @@ test('bar é só uma loja: não mexe nas máquinas, vende cada produto pelo pre�
   const t = R.INAUGURACAO;
   const soMaquinas = R.taxaHora(e, t);
   e.estoque = { milho: 50, laranja: 50 }; e.despensa = { queijo: 10 };
+  e.culturas.laranja = true; e.cardapio = ['milho', 'laranja', 'queijo'];
   const n = R.consumoBar(e);
   assert.equal(R.precoBar(e, 'milho'), R.CULTURAS.milho.preco + R.BAR_EXTRA);
   const vendas = n * (R.precoBar(e, 'milho') + R.precoBar(e, 'laranja'));
@@ -1118,7 +1121,7 @@ test('segurança: +30% nos caça-níqueis e roletas, sem mexer no cofre', () => 
 
 test('cozinha caprichada (bar nível 2): pratos a 3× em vez de 1,4×', () => {
   const e = R.novoEstado(0);
-  e.fichas = 1e6; e.despensa = { queijo: 20 };
+  e.fichas = 1e6; e.despensa = { queijo: 20 }; e.cardapio = ['queijo'];
   assert.ok(R.acoes.melhorar(e, 'bar').ok);
   const antes = R.rendaCozinha(e);
   assert.equal(R.precoCozinha(e), R.COZINHA_PRECO);
@@ -1567,36 +1570,40 @@ test('6.0 pós-playtest: virada de temporada mantém perfis assimétricos distin
   assert.equal(new Set([pA, pB, pC]).size, 3, 'perfis continuam heterogêneos na Temporada 2');
 });
 
-test('6.0 bar artesanal + 5.2.7 bar-loja: reserva de 10 no celeiro com fábrica e upgrade artesanal preserva a fruta', () => {
+test('cardápio do bar: só vende o que está nele, sem reserva escondida, até as vagas', () => {
   const t = Date.UTC(2026, 11, 5, 12);
   const e = R.novoEstado(t);
+  e.fichas = 1e6;
+  assert.equal(R.acoes.cardapio(e, ['milho']).erro, 'Abra o bar primeiro.');
   e.niveis.bar = 1;
   e.culturas.laranja = true;
-  e.estoque.laranja = 20;
-  // Sem fábrica: vende desde 1 (reserva = 0), preço de bar = cultura + BAR_EXTRA
-  assert.equal(R.reservaCeleiro(e), 0);
-  assert.deepEqual(R.produtosNoBar(e), ['laranja']);
+  e.estoque = { laranja: 20, milho: 20, trigo: 20 };
+  e.fabricas.cafeteria = { fila: [] }; // antes guardava 10 no celeiro pras fábricas; agora não
+  e.despensa.suco_laranja = 5;
+  assert.deepEqual(e.cardapio, ['trigo', 'milho'], 'começa com trigo e milho');
+  assert.deepEqual(R.produtosNoBar(e), ['trigo', 'milho']);
+  assert.ok(R.acoes.cardapio(e, ['laranja', 'suco_laranja']).ok);
+  assert.deepEqual(R.produtosNoBar(e), ['laranja'], 'a laranja crua continua vendendo com o suco junto');
+  assert.deepEqual(R.pratosNoBar(e), ['suco_laranja']);
   assert.equal(R.precoBar(e, 'laranja'), R.CULTURAS.laranja.preco + R.BAR_EXTRA);
-  // Com fábrica construída: reserva de 10 no celeiro
-  e.fabricas.cafeteria = { fila: [] };
-  assert.equal(R.reservaCeleiro(e), R.CELEIRO_RESERVA);
-  e.estoque.laranja = 10;
-  assert.deepEqual(R.produtosNoBar(e), [], 'com 10 fica na reserva pras fábricas');
-  e.estoque.laranja = 20;
-  assert.deepEqual(R.produtosNoBar(e), ['laranja'], 'acima de 10 vende no bar');
-  // Avança 5h: nunca desce abaixo da reserva de 10
-  R.avancar(e, t + 5 * R.HORA);
-  assert.ok(e.estoque.laranja >= R.CELEIRO_RESERVA - 1e-6, 'bar preserva a reserva de 10');
-  // Com Suco de laranja (>= 5 na despensa): faz upgrade artesanal, para de gastar laranja crua e vende o suco na cozinha
-  e.estoque.laranja = 20;
-  e.despensa.suco_laranja = R.COZINHA_RESERVA + 3;
-  assert.equal(R.upgradeBarDe(e, 'laranja'), 'suco_laranja');
-  assert.deepEqual(R.produtosNoBar(e), [], 'laranja crua sai do bar quando suco artesanal está ativo');
-  assert.equal(R.rendaBar(e), 0);
-  const cozinhaSemBarman = R.rendaCozinha(e);
-  assert.ok(cozinhaSemBarman > 0, 'suco artesanal rende na cozinha do bar');
-  e.funcionarios.neves = true;
-  assert.ok(Math.abs(R.rendaCozinha(e) - cozinhaSemBarman * R.BARMAN) < 1e-9, 'Barman aumenta em 25% o prato artesanal');
+  // vagas: 3 no começo, mais com o Cardápio maior
+  assert.equal(R.vagasCardapio(e), 3);
+  assert.equal(R.acoes.cardapio(e, ['laranja', 'milho', 'trigo', 'pao']).erro, 'O cardápio tem 3 vagas.');
+  assert.ok(R.acoes.melhorar(e, 'cardapio').ok);
+  assert.ok(R.acoes.cardapio(e, ['laranja', 'milho', 'trigo', 'pao']).ok);
+  assert.equal(R.acoes.cardapio(e, ['uva']).erro, 'Você ainda não planta isso.');
+  assert.equal(R.acoes.cardapio(e, ['pedra']).erro, 'Item desconhecido.');
+  // a linha de cada item explica tudo: estoque, por hora, preço, rende e acaba em
+  const l = R.linhasCardapio(e).find(x => x.id === 'laranja');
+  assert.equal(l.estoque, 20);
+  assert.ok(Math.abs(l.porHora - R.consumoBar(e)) < 1e-9);
+  assert.ok(Math.abs(l.rendeHora - l.porHora * l.preco) < 1e-9);
+  assert.ok(Math.abs(l.acabaEm - 20 / l.porHora) < 1e-9);
+  assert.equal(R.linhasCardapio(e).find(x => x.id === 'pao').vendendo, false, 'pão sem estoque fica parado');
+  // vende até zerar (nada guardado de reserva)
+  R.avancar(e, t + 10 * R.HORA);
+  assert.equal(e.estoque.laranja, 0);
+  assert.equal(e.estoque.uva ?? 0, 0);
 });
 
 test('5.2.6: a vaca dá 3 leites por refeição, até 5 vacas; recolhe só se couber a leva inteira', () => {
@@ -1781,16 +1788,14 @@ test('6.0: Mestres de Fábrica (Maestria ★/★★/★★★ + Supervisor + met
   R.avancar(e, t + R.HORA);
   assert.ok(e.despensa.farinha >= 5 && e.despensa.farinha <= 10, `respeita a meta de estoque (${e.despensa.farinha})`);
   assert.ok(e.estoque.trigo > 50, 'não queima todo o trigo');
-  // Trava "Guardar do Bar" impede o Bar de vender o prato e restaura o produto cru
+  // Trava "Guardar": o Bar só vende o que está no cardápio; a trava continua valendo pro Ministro
   e.niveis.bar = 1;
   e.despensa.pao = 6;
-  assert.ok(R.pratosNoBar(e).includes('pao'));
-  assert.equal(R.upgradeBarDe(e, 'trigo'), 'pao');
-  assert.equal(R.acoes.travarBar(e, 'pao').travado, true);
   assert.equal(R.pratosNoBar(e).includes('pao'), false);
-  assert.equal(R.upgradeBarDe(e, 'trigo'), null);
-  assert.equal(R.acoes.travarBar(e, 'pao').travado, false);
+  e.cardapio = ['pao'];
   assert.ok(R.pratosNoBar(e).includes('pao'));
+  assert.equal(R.acoes.travarBar(e, 'pao').travado, true);
+  assert.equal(R.acoes.travarBar(e, 'pao').travado, false);
 });
 
 test('6.0: Correio móvel, estações do ano e capacidade total da grade (todos os 25 objetos)', () => {
@@ -1948,6 +1953,7 @@ test('6.0: receitas por Marco (toda fábrica nasce com 2-4 receitas ativas, bloq
   const e1 = R.novoEstado(t);
   e1.niveis.bar = 1;
   e1.despensa.torta_tropical = 5;
+  e1.cardapio = ['torta_tropical'];
   assert.equal(R.marcoFazenda(e1), 1);
   assert.ok(R.pratosNoBar(e1).includes('torta_tropical'), 'Cozinha do Bar não bloqueia pratos comprados de amigos');
   assert.ok(R.rendaCozinha(e1) > 0);

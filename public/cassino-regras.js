@@ -4,8 +4,8 @@
 // e.fichas é o saldo da carteira, posto pelo servidor antes de cada ação.
 import * as CK from './cassino-clicker.js';
 export { CK };
-// Chave do clicker (6.0): desligada, o cassino volta a ser o de antes (máquinas compradas com
-// coins rendendo coins). Os saves de quem já tem clicker continuam com ele.
+// Chave do clicker (temporada 2): desligada, o cassino volta a ser o de antes (máquinas compradas
+// com coins rendendo coins). Os testes antigos rodam assim; os saves com clicker continuam com ele.
 let clickerLigado = true;
 export function usarClicker(ligado) { clickerLigado = Boolean(ligado); }
 export const MIN = 60e3, HORA = 3600e3, DIA = 86400e3;
@@ -49,6 +49,9 @@ export const MELHORIAS = {
   celeiro:   { nome: 'Celeiro',           valores: [60, 100, 150, 200, 300, 400, 550, 750, 1000, 1250, 1500], custo: [300, 500, 800, 1200, 1700, 2400, 3300, 4500, 6000, 8000], unidade: 'porções' },
   // 5.2/6.0: nível 2 (Cozinha caprichada) sobe os pratos da cozinha de 1,4× pra 2,2× o valor do item (equilibrado com Balcão/Cargas)
   bar:       { nome: 'Abrir o bar',       valores: [0, 1, 2],                  custo: [1500, 20000],                unidade: '' },
+  // temporada 2: o bar só vende o que está no cardápio; mais vagas pra variar (cada item diferente
+  // vendendo também dá +5% na produção das máquinas do cassino)
+  cardapio:  { nome: 'Cardápio maior',    valores: [3, 4, 5, 6, 8],             custo: [2500, 7000, 16000, 35000],  unidade: 'itens no cardápio' },
   // 5.2: a despensa guarda o que vem dos bichos e das fábricas (o celeiro segue só pra colheita).
   // 5.2: fila maior só no moinho (com o Tratador, a ração vira o gargalo dos bichos)
   moinho:    { nome: 'Moinho maior',      valores: [3, 6, 10, 15],             custo: [1200, 4000, 10000],          unidade: 'receitas na fila' },
@@ -236,11 +239,11 @@ export function diaDe(ms) { return Math.floor((ms + BRASILIA) / DIA); }
 // legado: o que foi comprado na lojinha das estrelas; culturas só passam com o Banco de sementes.
 // decoracao: cosmético do salão; por padrão zera na temporada (passar e.decoracao em fimTemporada se virar legado).
 export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, culturas = { milho: true, trigo: true }, decoracao = null) {
-  return garantirFazenda(sincronizarSalao(garantirLayout(aplicarLegado({
+  return garantirFazenda(garantirAndares(garantirLayout(aplicarLegado({
     versao: 1, salao2: true, salao3: true, fazenda2: true, fazenda4: true, fazenda5: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, visto: agora, inauguracao: novaInauguracao(agora),
     fichas: FICHAS_TEMPORADA, cofre: 0, ganhoTemporada: 0,
     maquinas: { caca: 0, roleta: 0, vinte: 0, poker: 0 },
-    niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: 0, fazendeiro: 0, despensa: 0, moinho: 0, tratador: 0, coletor: 0, terreno: 0, barraca: 0, horta: 0 },
+    niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: 0, cardapio: 0, fazendeiro: 0, despensa: 0, moinho: 0, tratador: 0, coletor: 0, terreno: 0, barraca: 0, horta: 0 },
     culturas: { ...culturas, milho: true, trigo: true },
     canteiros: [null, null, null, null, null], // { cultura, plantado }
     estoque: {},                    // porções por cultura (fração conta)
@@ -252,7 +255,8 @@ export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, cult
     conquistas: {},
     cliquesRecentes: [],
     fama: {}, famaHoje: {},
-    ...(clickerLigado ? { clicker: CK.novoClicker(agora) } : {}),
+    cardapio: ['trigo', 'milho'],
+    ...(clickerLigado ? { clicker: CK.novoClicker(agora), maquinas: { caca: 1, roleta: 0, vinte: 0, poker: 0 } } : {}),
   }))), agora);
 }
 
@@ -303,6 +307,14 @@ export const PECAS = {
     ],
   },
   dados:     { nome: 'Dado',            w: 2,  h: 3,  px: [14, 24] },
+  // Temporada 2: máquinas novas do clicker. Arte provisória (img de outra peça) até o pacote novo.
+  mesadados:  { nome: 'Mesa de dados',      w: 12, h: 7,  px: [96, 50],  img: 'blackjack', provisoria: true },
+  bingo:      { nome: 'Bingo',              w: 12, h: 7,  px: [96, 50],  img: 'blackjack', provisoria: true },
+  raspadinha: { nome: 'Raspadinha',         w: 2,  h: 6,  px: [16, 48],  img: 'caca', provisoria: true },
+  cavalos:    { nome: 'Corrida de cavalos', w: 15, h: 7,  px: [118, 54], img: 'roleta', provisoria: true },
+  bacara:     { nome: 'Bacará',             w: 12, h: 7,  px: [96, 50],  img: 'blackjack', provisoria: true },
+  roletavip:  { nome: 'Roleta VIP',         w: 15, h: 7,  px: [118, 54], img: 'roleta', provisoria: true },
+  altorisco:  { nome: 'Mesa de alto risco', w: 14, h: 11, px: [110, 83], img: 'poker-duplo', provisoria: true },
   banquinho: { nome: 'Banquinho',       w: 2,  h: 3,  px: [16, 20] },
   cadeira: {
     nome: 'Cadeira', w: 2, h: 4, px: [13, 27],
@@ -372,7 +384,7 @@ export function sala(e) {
   return { w, h, porta: { x: Math.floor(w / 2) - 4, y: h - 4, w: 8, h: 4 } };
 }
 const quantasPecas = e => {
-  const q = { ...e.maquinas, bar: 1, vaso: 2, dados: 2 };
+  const q = e.andar ? { ...e.maquinas, vaso: 2 } : { ...e.maquinas, bar: 1, vaso: 2, dados: 2 };
   for (const id of Object.keys(DECOR_PECAS)) q[id] = e.decoracao?.pecas?.[id] || 0;
   return q;
 };
@@ -452,6 +464,7 @@ function lugarLivre(e, tipo) { return lugarLivreNaGrade(areaSala(e), e.layout, P
 // Põe no lugar o que ainda não tem posição (máquina nova, estado antigo, sala maior).
 const layoutInicial = e => {
   const { w, h, porta } = sala(e);
+  if (e.andar) return { vaso: [[1, h - PECAS.vaso.h - 1], [w - PECAS.vaso.w - 1, h - PECAS.vaso.h - 1]] };
   return {
     bar: [[w - PECAS.bar.w - 2, PAREDE + 1]],
     dados: [[porta.x - PECAS.dados.w - 1, h - PECAS.dados.h - 1], [porta.x + porta.w + 1, h - PECAS.dados.h - 1]],
@@ -746,10 +759,34 @@ export function upgradesBarAtivos(e) {
   if (!e.niveis.bar) return [];
   return Object.keys(UPGRADE_BAR).filter(c => Boolean(upgradeBarDe(e, c)));
 }
+// ---- Cardápio do bar (temporada 2) ----
+// O bar só vende o que você pôs no cardápio, sem regra escondida (antes guardava reserva no
+// celeiro e trocava a fruta pelo prato sozinho). Colheita sai consumoBar por hora; prato sai
+// porHoraCozinha por hora. Vende até zerar.
+export const vagasCardapio = e => e.niveis.bar ? nivel(e, 'cardapio') : 0;
+export const ehDoCardapio = id => Object.hasOwn(CULTURAS, id) || Object.hasOwn(COZINHA, id);
+export function garantirCardapio(e) {
+  if (!Array.isArray(e.cardapio)) e.cardapio = ['trigo', 'milho'];
+  const max = Math.max(nivel(e, 'cardapio'), MELHORIAS.cardapio.valores[0]);
+  e.cardapio = [...new Set(e.cardapio.filter(id => typeof id === 'string' && ehDoCardapio(id)))].slice(0, max);
+  return e;
+}
+const noCardapio = e => (e.cardapio || []).slice(0, vagasCardapio(e));
 export function produtosNoBar(e) {
   if (!e.niveis.bar) return [];
-  const res = reservaCeleiro(e);
-  return Object.keys(e.estoque).filter(c => !upgradeBarDe(e, c) && (e.estoque[c] || 0) > res + 0.01);
+  return noCardapio(e).filter(c => Object.hasOwn(CULTURAS, c) && (e.estoque[c] || 0) > 0.01);
+}
+// Uma linha por item do cardápio, pra tela mostrar sem conta escondida.
+export function linhasCardapio(e) {
+  return noCardapio(e).map(id => {
+    const colheita = Object.hasOwn(CULTURAS, id);
+    const estoque = colheita ? (e.estoque[id] || 0) : (e.despensa?.[id] || 0);
+    const porHora = colheita ? consumoBar(e) : porHoraCozinha(e);
+    const preco = (colheita ? precoBar(e, id) : precoPrato(e, id)) * multiplicadorGeral(e);
+    const vendendo = estoque > 0.01;
+    return { id, colheita, nome: colheita ? CULTURAS[id].produto : COZINHA[id].nome, icone: colheita ? CULTURAS[id].icone : ITENS[id].icone,
+      estoque, porHora, preco, vendendo, rendeHora: vendendo ? porHora * preco : 0, acabaEm: vendendo ? estoque / porHora : 0 };
+  });
 }
 const fatorBarman = e => e.funcionarios.neves ? BARMAN : 1;
 // Preço de uma porção no bar (já com o Barman, sem a fama/gerente e a inauguração).
@@ -797,38 +834,121 @@ export const porHoraCozinha = e => Math.min(3, Math.max(1, consumoBar(e) / 15));
 export const precoPrato = (e, k) => ITENS[k].valor * precoCozinha(e) * fatorBarman(e);
 export function pratosNoBar(e) {
   if (!e.niveis.bar) return [];
-  return Object.keys(COZINHA).filter(k => !e.barTravados?.[k] && (e.despensa?.[k] || 0) > COZINHA_RESERVA + 0.01);
+  return noCardapio(e).filter(k => Object.hasOwn(COZINHA, k) && (e.despensa?.[k] || 0) > 0.01);
 }
 export function rendaCozinha(e) {
   return pratosNoBar(e).reduce((t, k) => t + porHoraCozinha(e) * precoPrato(e, k), 0) * multiplicadorGeral(e);
 }
-// 6.0 (clicker): as máquinas faturam F$ e o cofre recebe o repasse em coins (cassino-clicker.js).
-// A fama dos jogos dá +1% no repasse por nível; a equipe e a fama também mexem no F$ (ctxClicker).
-export function ctxClicker(e) {
-  return { fama: Object.fromEntries(Object.keys(FAMA).map(id => [id, nivelFama(e, id)])), gg: Boolean(e.funcionarios?.gg), ll: Boolean(e.funcionarios?.ll) };
-}
+// Temporada 2 (clicker): as máquinas faturam F$ (cassino-clicker.js) e não dão mais coins
+// direto; coins vêm do câmbio e do bar. Fama, equipe e cardápio mexem no F$ (ctxClicker).
 export const famaTotal = e => Object.keys(FAMA).reduce((t, id) => t + nivelFama(e, id), 0);
-// O que aparece no salão: as máquinas do clicker até o máximo de cada tipo e o que cabe no salão.
-export function sincronizarSalao(e) {
-  const c = e.clicker;
-  if (!c) return e;
-  const q = Object.fromEntries(Object.keys(MAQUINAS).map(id => [id, Math.min(MAQUINAS[id].max, c.maq[id] || 0)]));
-  // salão pequeno: tira de quem tem mais, pra aparecer um pouco de cada
-  for (let sobra = Object.values(q).reduce((a, b) => a + b, 0) - lugares(e); sobra > 0; sobra--) {
-    const maior = Object.keys(q).sort((a, b) => q[b] - q[a])[0];
-    q[maior]--;
-  }
-  if (Object.keys(q).some(id => q[id] !== e.maquinas[id])) { e.maquinas = q; garantirLayout(e); }
+export function ctxClicker(e) {
+  return { fama: Object.fromEntries(Object.keys(FAMA).map(id => [id, nivelFama(e, id)])), gg: Boolean(e.funcionarios?.gg), ll: Boolean(e.funcionarios?.ll),
+    cardapio: produtosNoBar(e).length + pratosNoBar(e).length, famaTotal: famaTotal(e) };
+}
+// ---- Andares do prédio ----
+// O térreo é o salão de sempre (e.maquinas = o que está colocado nele). Os andares de cima
+// reaproveitam todas as regras do salão: a "vista" é o estado com o layout, a decoração e as
+// máquinas daquele andar por cima (protótipo = o estado de verdade, então coins, níveis e equipe
+// são os mesmos). As máquinas compradas ficam "guardadas" até você colocar num andar; colocar
+// é só visual (o F$ vem da quantidade comprada). Mesa VIP só na Sala VIP e vice-versa.
+export const ANDARES_CIMA = CK.ANDARES.filter(a => a.id !== 'terreo').map(a => a.id);
+export const ehAndar = id => ANDARES_CIMA.includes(id);
+export function garantirAndares(e) {
+  if (!e.clicker) return e;
+  e.andaresMaq = e.andaresMaq && typeof e.andaresMaq === 'object' ? e.andaresMaq : {};
+  e.andaresLayout = e.andaresLayout && typeof e.andaresLayout === 'object' ? e.andaresLayout : {};
+  for (const k of Object.keys(e.andaresMaq)) if (!ehAndar(k)) delete e.andaresMaq[k];
+  // nada colocado acima do que foi comprado, nem fora do andar certo
+  const conta = {};
+  const limpar = (andar, q) => {
+    for (const [t, n] of Object.entries(q)) {
+      const ok = CK.MAQ[t] && CK.cabeNoAndar(t, andar) && Number.isSafeInteger(n) && n > 0;
+      const cabe = ok ? Math.max(0, Math.min(n, (e.clicker.maq[t] || 0) - (conta[t] || 0))) : 0;
+      if (cabe) { q[t] = cabe; conta[t] = (conta[t] || 0) + cabe; }
+      else if (andar === 'terreo' && Object.hasOwn(MAQUINAS, t)) q[t] = 0; // a tela antiga lê as 4 clássicas
+      else delete q[t];
+    }
+  };
+  limpar('terreo', e.maquinas);
+  for (const [andar, q] of Object.entries(e.andaresMaq)) limpar(andar, q);
   return e;
 }
-// Dentro do avancar nada muda o clicker: o repasse é calculado uma vez e guardado aqui
-// (sem isso, 14 dias de avanço refaziam a conta do F$/s dezenas de vezes por minuto).
-let repasseFixo = null;
-export function taxaBase(e) {
-  if (e.clicker) {
-    if (repasseFixo?.e === e) return repasseFixo.v;
-    return CK.repasseHora(CK.fpsBase(e.clicker, ctxClicker(e)), famaTotal(e));
+export function colocadas(e, tipo) {
+  let n = e.maquinas[tipo] || 0;
+  for (const q of Object.values(e.andaresMaq || {})) n += q[tipo] || 0;
+  return n;
+}
+export const guardadas = (e, tipo) => Math.max(0, (e.clicker?.maq[tipo] || 0) - colocadas(e, tipo));
+export function vistaAndar(e, id) {
+  if (!ehAndar(id)) return e;
+  garantirDecoracao(e);
+  const d = e.decoracao;
+  d.andares = d.andares && typeof d.andares === 'object' ? d.andares : {};
+  if (!d.andares[id]) d.andares[id] = novaDecoracao();
+  e.andaresMaq ??= {}; e.andaresLayout ??= {};
+  if (!e.andaresMaq[id]) e.andaresMaq[id] = {};
+  const v = Object.create(e);
+  Object.defineProperty(v, 'fichas', { get: () => e.fichas, set: x => { e.fichas = x; }, enumerable: true });
+  v.andar = id; v.salao3 = true;
+  v.decoracao = d.andares[id];
+  v.layout = e.andaresLayout[id] || null;
+  v.maquinas = e.andaresMaq[id];
+  garantirLayout(v);
+  e.andaresLayout[id] = v.layout;
+  return v;
+}
+function salvarAndar(e, v) { if (v !== e && v.andar) e.andaresLayout[v.andar] = v.layout; }
+const noAndar = (e, andar, f) => { const v = vistaAndar(e, andar); const r = f(v); salvarAndar(e, v); return r; };
+// Põe (+1) ou guarda (-1) uma máquina num andar. Só põe se couber nos lugares e na grade.
+function colocarNoAndar(e, andar, tipo, delta) {
+  if (!CK.MAQ[tipo]) return { ok: false, erro: 'Escolha a máquina.' };
+  if (!CK.andarAberto(e.clicker, andar)) return { ok: false, erro: 'Esse andar ainda não abriu.' };
+  if (!CK.cabeNoAndar(tipo, andar)) return { ok: false, erro: CK.MAQ[tipo].vip ? 'Mesa VIP só na Sala VIP.' : 'A Sala VIP só recebe mesas VIP.' };
+  const v = andar === 'terreo' ? e : vistaAndar(e, andar);
+  if (delta < 0) {
+    if (!(v.maquinas[tipo] > 0)) return { ok: false, erro: 'Não tem dessa máquina aqui.' };
+    v.maquinas[tipo]--;
+    if (!v.maquinas[tipo]) delete v.maquinas[tipo];
+    v.layout[tipo] = (v.layout[tipo] || []).slice(0, v.maquinas[tipo] || 0);
+    salvarAndar(e, v);
+    return { ok: true };
   }
+  if (!(guardadas(e, tipo) > 0)) return { ok: false, erro: 'Compre mais dessa máquina.' };
+  if (usados(v) >= lugares(e)) return { ok: false, erro: 'Andar cheio. Amplie o salão.' };
+  const antes = structuredClone(v.layout);
+  v.maquinas[tipo] = (v.maquinas[tipo] || 0) + 1;
+  garantirLayout(v);
+  if ((v.layout[tipo] || []).length < v.maquinas[tipo]) {
+    v.maquinas[tipo]--;
+    if (!v.maquinas[tipo]) delete v.maquinas[tipo];
+    v.layout = antes;
+    salvarAndar(e, v);
+    return { ok: false, erro: 'Não cabe mais nada nesse andar.' };
+  }
+  salvarAndar(e, v);
+  return { ok: true };
+}
+// Máquina nova vai sozinha pro primeiro andar com lugar (até 30 por compra, o resto fica guardado).
+function colocarSozinho(e, tipo, n) {
+  let postas = 0;
+  for (const a of CK.andaresAbertos(e.clicker)) {
+    if (!CK.cabeNoAndar(tipo, a.id)) continue;
+    while (postas < Math.min(n, 30) && colocarNoAndar(e, a.id, tipo, 1).ok) postas++;
+  }
+  return postas;
+}
+
+// Dentro do avancar o clicker não muda: o movimento do cassino (que o bar usa) é calculado
+// uma vez e guardado aqui (sem isso, 14 dias de avanço refaziam a conta dezenas de vezes por minuto).
+let movimentoFixo = null;
+export function movimentoCassino(e) {
+  if (!e.clicker) return taxaBase(e);
+  if (movimentoFixo?.e === e) return movimentoFixo.v;
+  return CK.movimento(CK.fpsBase(e.clicker, ctxClicker(e)));
+}
+export function taxaBase(e) {
+  if (e.clicker) return 0;
   let t = 0;
   for (const [id, m] of Object.entries(MAQUINAS)) {
     const equipe = m.mesa ? (e.funcionarios.ll ? 1.2 : 1) : (e.funcionarios.gg ? 1.3 : 1);
@@ -843,7 +963,7 @@ export function taxaBase(e) {
 // 5.1.6: cada canteiro traz 1 porção/h de pedido (era 0,5), pra os canteiros caros valerem.
 // 5.2.8: /120 de novo (na 5.2.7 foi /90); o que o bar perdeu foi pras máquinas.
 export const BAR_MOV = 120;
-export function consumoBar(e) { return 4 + e.canteiros.length + taxaBase(e) / BAR_MOV; }
+export function consumoBar(e) { return 4 + e.canteiros.length + movimentoCassino(e) / BAR_MOV; }
 // Fichas por hora que o bar fatura vendendo o que tem no celeiro.
 export function rendaBar(e) {
   const pedido = consumoBar(e);
@@ -928,15 +1048,16 @@ function guardarColheita(e, c, porcoes) {
 // de uma vez (o cofre enche muito antes disso).
 export function avancar(e, agora) {
   garantirLayout(e); garantirFazenda(e, agora);
+  garantirCardapio(e);
   if (e.clicker) {
     CK.garantirClicker(e, agora);
     CK.avancarClicker(e.clicker, agora, ctxClicker(e), e.visto ?? e.ultimo);
-    sincronizarSalao(e);
+    garantirAndares(e);
   }
   if (agora <= e.ultimo) return e;
   if (!e.clicker) return avancarMinutos(e, agora);
-  repasseFixo = { e, v: taxaBase(e) };
-  try { return avancarMinutos(e, agora); } finally { repasseFixo = null; }
+  movimentoFixo = { e, v: movimentoCassino(e) };
+  try { return avancarMinutos(e, agora); } finally { movimentoFixo = null; }
 }
 function avancarMinutos(e, agora) {
   let t = e.ultimo;
@@ -959,17 +1080,11 @@ function avancarMinutos(e, agora) {
     if (!cheio) e.cofre = Math.min(limite, e.cofre + taxa * h);
     // Bar vende um pouco de cada produto (com o cofre cheio ele fecha e não gasta).
     if (e.niveis.bar && !cheio) {
-      const gasto = consumoBar(e) * h;
-      const resCel = reservaCeleiro(e);
-      for (const c of produtosNoBar(e)) {
-        const resta = e.estoque[c] - gasto;
-        e.estoque[c] = resta < resCel + 0.01 ? resCel : resta;
-      }
-      // cozinha: tira os pratos vendidos da despensa, sem passar da reserva
-      for (const k of pratosNoBar(e)) {
-        const resta = e.despensa[k] - porHoraCozinha(e) * h;
-        e.despensa[k] = resta < COZINHA_RESERVA + 0.01 ? COZINHA_RESERVA : resta;
-      }
+      // só o que está no cardápio, até zerar (quem escolhe o que guardar é você)
+      const gasto = consumoBar(e) * h, gastoPrato = porHoraCozinha(e) * h;
+      const baixar = (v, q) => v - q < 0.01 ? 0 : v - q; // sem sobrar 0,0000001 de soma de minutos
+      for (const c of produtosNoBar(e)) e.estoque[c] = baixar(e.estoque[c], gasto);
+      for (const k of pratosNoBar(e)) e.despensa[k] = baixar(e.despensa[k], gastoPrato);
     }
     t += passo;
     // Fazendeiro: colhe e replanta o que ficou pronto até as horas dele depois da sua
@@ -1171,7 +1286,6 @@ export const acoes = {
     if (id === 'barraca') garantirBarracaVagas(e);
     if (id === 'terreno') garantirFazendaLayout(e);
     garantirLayout(e);
-    if (id === 'salao') sincronizarSalao(e);
     return { ok: true };
   },
   // Lojinha das estrelas: paga em estrelas, não em coins.
@@ -1221,7 +1335,8 @@ export const acoes = {
     return { ok: true };
   },
   // Arrastar uma peça no modo de editar o salão ou a fazenda.
-  mover(e, tipo, i, x, y, mapa = 'cassino') {
+  mover(e, tipo, i, x, y, mapa = 'cassino', andar = null) {
+    if (mapa !== 'fazenda' && ehAndar(andar)) return noAndar(e, andar, v => acoes.mover(v, tipo, i, x, y));
     if (mapa === 'fazenda') {
       garantirFazendaLayout(e);
       const lista = e.fazendaLayout?.[tipo];
@@ -1238,7 +1353,8 @@ export const acoes = {
     return { ok: true };
   },
   // Girar uma peça do salão pro próximo desenho disponível (só se couber no mesmo lugar).
-  girar(e, tipo, i) {
+  girar(e, tipo, i, andar = null) {
+    if (ehAndar(andar)) return noAndar(e, andar, v => acoes.girar(v, tipo, i));
     const p = Object.hasOwn(PECAS, tipo) ? PECAS[tipo] : null;
     const lista = p ? e.layout?.[tipo] : null;
     if (!lista || !Number.isInteger(i) || !lista[i]) return { ok: false, erro: 'Essa peça não existe.' };
@@ -1250,7 +1366,8 @@ export const acoes = {
     return { ok: true, giro: proximo };
   },
   // Decoração cosmética do salão (chão, parede ou peça solta na grade).
-  decoracao(e, categoria, id) {
+  decoracao(e, categoria, id, andar = null) {
+    if (ehAndar(andar)) return noAndar(e, andar, v => acoes.decoracao(v, categoria, id));
     garantirDecoracao(e);
     const d = e.decoracao;
     if (categoria === 'chao' || categoria === 'parede') {
@@ -1281,7 +1398,8 @@ export const acoes = {
     return { ok: false, erro: 'Decoração desconhecida.' };
   },
   // Remove uma peça decorativa do salão e devolve parte dos coins (não conta como renda).
-  removerDecoracao(e, id) {
+  removerDecoracao(e, id, andar = null) {
+    if (ehAndar(andar)) return noAndar(e, andar, v => acoes.removerDecoracao(v, id));
     garantirDecoracao(e);
     if (!Object.hasOwn(DECOR_PECAS, id)) return { ok: false, erro: 'Decoração desconhecida.' };
     if (!(e.decoracao.pecas[id] > 0)) return { ok: false, erro: 'Você não tem essa decoração.' };
@@ -1291,7 +1409,26 @@ export const acoes = {
     garantirLayout(e);
     return { ok: true, valor };
   },
-  // Alavanca: vale 30 s de produção (mínimo 1), até CLIQUES_DIA por dia.
+  // Cardápio do bar: a lista toda de uma vez (na ordem que aparece), até as vagas.
+  cardapio(e, lista) {
+    if (!e.niveis.bar) return { ok: false, erro: 'Abra o bar primeiro.' };
+    if (!Array.isArray(lista) || lista.some(id => typeof id !== 'string' || !ehDoCardapio(id))) return { ok: false, erro: 'Item desconhecido.' };
+    const nova = [...new Set(lista)];
+    if (nova.length > vagasCardapio(e)) return { ok: false, erro: `O cardápio tem ${vagasCardapio(e)} vagas.` };
+    for (const id of nova) {
+      if (Object.hasOwn(CULTURAS, id) && !e.culturas[id]) return { ok: false, erro: 'Você ainda não planta isso.' };
+    }
+    e.cardapio = nova;
+    return { ok: true };
+  },
+  // Andares: põe (+1) ou guarda (-1) uma máquina comprada no andar.
+  colocar(e, andar, tipo, delta) {
+    if (!e.clicker) return { ok: false, erro: '?' };
+    if (andar !== 'terreo' && !ehAndar(andar)) return { ok: false, erro: 'Escolha o andar.' };
+    if (delta !== 1 && delta !== -1) return { ok: false, erro: '?' };
+    return colocarNoAndar(e, andar, tipo, delta);
+  },
+  // Alavanca: vale 30 s de produção (mínimo 1), até CLIQUES_DIA por dia (só no cassino antigo).
   clicar(e, agora) {
     if (e.clicker) return acoes.clicker(e, 'cliques', [1], agora);
     virarDia(e, agora);
@@ -1303,16 +1440,23 @@ export const acoes = {
     ganhar(e, v);
     return { ok: true, valor: v };
   },
-  // Clicker (6.0): op = comprar(id, qtd|'max') | melhoria(id) | gerente(id) | cliques(n) | evento(id).
+  // Clicker: op = comprar(id, qtd|'max') | andar() | melhoria(id) | gerente(id) | cliques(n)
+  // | evento(id) | cambio(). Só o câmbio mexe na carteira (coins como ganho da temporada).
   clicker(e, op, args, agora) {
     if (!e.clicker || !Object.hasOwn(CK.acoesClicker, op)) return { ok: false, erro: '?' };
     const c = CK.garantirClicker(e, agora);
     const ctx = ctxClicker(e);
     CK.avancarClicker(c, agora, ctx, agora);
-    const r = op === 'comprar' ? CK.acoesClicker.comprar(c, args[0], args[1], ctx)
-      : op === 'cliques' || op === 'evento' ? CK.acoesClicker[op](c, args[0], ctx, agora)
-      : CK.acoesClicker[op](c, args[0]);
-    if (r.ok) sincronizarSalao(e);
+    let r;
+    if (op === 'comprar') {
+      r = CK.acoesClicker.comprar(c, args[0], args[1]);
+      if (r.ok) r.postas = colocarSozinho(e, args[0], r.qtd);
+    } else if (op === 'cliques' || op === 'evento') r = CK.acoesClicker[op](c, args[0], ctx, agora);
+    else if (op === 'cambio') {
+      r = CK.acoesClicker.cambio(c, diaDe(agora), ctx);
+      if (r.ok) ganhar(e, r.coins);
+    } else if (op === 'andar') r = CK.acoesClicker.andar(c);
+    else r = CK.acoesClicker[op](c, args[0]);
     return r;
   },
   // Visita surpresa: um amigo atravessa a tela; pegar vale 20 min de produção.
@@ -1341,12 +1485,12 @@ export const acoes = {
 // especializar vale tanto num quanto no outro.
 export const ESTRELAS_MAXIMO = 3, ESTRELAS_LADO = 2, ESTRELAS_BASE = 1;
 // Melhorias que ficam no salão; melhorias opcionais de conforto/expansão não travam a estrela.
-const MELHORIAS_CASSINO = new Set(['salao', 'cofre', 'bar']);
+const MELHORIAS_CASSINO = new Set(['salao', 'cofre', 'bar', 'cardapio']);
 const MELHORIAS_OPCIONAIS = new Set(['terreno', 'barraca', 'coletor', 'horta']);
 export function faltamPorLado(e) {
   let cassino = 0, fazenda = 0;
-  // 6.0: com o clicker, o lado do cassino pede todos os andares abertos (1 máquina de cada).
-  if (e.clicker) cassino += CK.IDS.filter(id => !(e.clicker.maq[id] > 0)).length;
+  // Clicker: o lado do cassino pede o prédio inteiro (andares e Sala VIP) e 1 máquina de cada.
+  if (e.clicker) cassino += CK.IDS.filter(id => !(e.clicker.maq[id] > 0)).length + (CK.COMUNS - e.clicker.andares) + (e.clicker.vip ? 0 : 1);
   else for (const [id, m] of Object.entries(MAQUINAS)) cassino += m.max - e.maquinas[id];
   for (const id of Object.keys(FUNCIONARIOS)) if (!e.funcionarios[id]) cassino++;
   for (const [id, m] of Object.entries(MELHORIAS)) {
