@@ -1838,12 +1838,13 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
     return { x: 14 + (i % 5) * 23, y: 38 + Math.floor(i / 5) * 34 };
   };
-  const ZOOM_FAZ_MIN = 1.35, ZOOM_FAZ_MAX = 2.45;
+  // Abre em 135% (mais perto), mas dá pra afastar até 1 (a fazenda inteira na tela).
+  const ZOOM_FAZ_MIN = 1.35, ZOOM_FAZ_LONGE = 1, ZOOM_FAZ_MAX = 2.45;
   let kFaz = 2, zoomFaz = ZOOM_FAZ_MIN, panFaz = { x: 0, y: 0 }, camAntesEdicaoFaz = null, arrastoPanFaz = null, assinaturaFaz = '', editandoFaz = false, rascunhoFaz = null, salvandoLayoutFaz = false, arrastoFaz = null, construcaoAberta = null, abaBarraca = 'barraca', abaCeleiro = 'colheita';
   function aplicarCameraFaz() {
     const el = fazEl(), cenaEl = $('.cassino-cena[data-cena="roca"]');
     if (!el || !cenaEl) return;
-    const minZ = editandoFaz ? 1 : ZOOM_FAZ_MIN;
+    const minZ = ZOOM_FAZ_LONGE;
     zoomFaz = Math.max(minZ, Math.min(ZOOM_FAZ_MAX, Math.round(zoomFaz * 100) / 100));
     const f = fazDim();
     const kEf = kFaz * zoomFaz;
@@ -1868,7 +1869,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     const val = $('.cassino-zoom-faz .zoom-val');
     if (val) val.textContent = pctRel;
     const rst = $('.cassino-zoom-faz .zoom-reset');
-    if (rst) rst.hidden = Math.abs(zoomFaz - minZ) < 0.02 && Math.abs(panFaz.x) < 4 && Math.abs(panFaz.y) < 4;
+    if (rst) rst.hidden = Math.abs(zoomFaz - (editandoFaz ? 1 : ZOOM_FAZ_MIN)) < 0.02 && Math.abs(panFaz.x) < 4 && Math.abs(panFaz.y) < 4;
   }
   function clonarLayoutFaz(l) {
     const out = {};
@@ -2438,7 +2439,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     } else {
       rascunhoFaz = null;
       if (mudou) {
-        zoomFaz = camAntesEdicaoFaz ? Math.max(ZOOM_FAZ_MIN, camAntesEdicaoFaz.zoom) : ZOOM_FAZ_MIN;
+        zoomFaz = camAntesEdicaoFaz ? Math.max(ZOOM_FAZ_LONGE, camAntesEdicaoFaz.zoom) : ZOOM_FAZ_MIN;
         panFaz = camAntesEdicaoFaz ? { x: camAntesEdicaoFaz.x, y: camAntesEdicaoFaz.y } : { x: 0, y: 0 };
         camAntesEdicaoFaz = null;
       }
@@ -2470,7 +2471,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     e.fazendaLayout = clonarLayoutFaz(rascunhoFaz);
     rascunhoFaz = null;
     editandoFaz = false;
-    zoomFaz = camAntesEdicaoFaz ? Math.max(ZOOM_FAZ_MIN, camAntesEdicaoFaz.zoom) : ZOOM_FAZ_MIN;
+    zoomFaz = camAntesEdicaoFaz ? Math.max(ZOOM_FAZ_LONGE, camAntesEdicaoFaz.zoom) : ZOOM_FAZ_MIN;
     panFaz = camAntesEdicaoFaz ? { x: camAntesEdicaoFaz.x, y: camAntesEdicaoFaz.y } : { x: 0, y: 0 };
     camAntesEdicaoFaz = null;
     assinaturaFaz = '';
@@ -4598,7 +4599,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       if (cena !== 'roca' || ev.target.closest('.cassino-painel-faz, .cassino-sementes')) return;
       ev.preventDefault();
       const antes = zoomFaz;
-      const minZ = editandoFaz ? 1 : ZOOM_FAZ_MIN;
+      const minZ = ZOOM_FAZ_LONGE;
       const passo = ev.deltaY < 0 ? 0.16 : -0.16;
       zoomFaz = Math.max(minZ, Math.min(ZOOM_FAZ_MAX, zoomFaz + passo));
       if (zoomFaz !== antes) {

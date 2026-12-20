@@ -51,7 +51,7 @@ export const MELHORIAS = {
   bar:       { nome: 'Abrir o bar',       valores: [0, 1, 2],                  custo: [1500, 20000],                unidade: '' },
   // temporada 2: o bar só vende o que está no cardápio; mais vagas pra variar (cada item diferente
   // vendendo também dá +5% na produção das máquinas do cassino)
-  cardapio:  { nome: 'Cardápio maior',    valores: [3, 4, 5, 6, 8],             custo: [2500, 7000, 16000, 35000],  unidade: 'itens no cardápio' },
+  cardapio:  { nome: 'Cardápio maior',    valores: [3, 5, 8, 12, 16, 20],       custo: [2500, 7000, 16000, 35000, 70000],  unidade: 'itens no cardápio' },
   // 5.2: a despensa guarda o que vem dos bichos e das fábricas (o celeiro segue só pra colheita).
   // 5.2: fila maior só no moinho (com o Tratador, a ração vira o gargalo dos bichos)
   moinho:    { nome: 'Moinho maior',      valores: [3, 6, 10, 15],             custo: [1200, 4000, 10000],          unidade: 'receitas na fila' },
