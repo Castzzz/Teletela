@@ -135,9 +135,9 @@ export const EVENTOS = {
 
 // Câmbio: troca F$ por pacotes de coins. O n-ésimo pacote do dia (n = 0, 1, 2…) custa
 // base × cresce^n F$ e dá coins × (n + 1). Volta ao começo todo dia. Sem limite: só fica caro,
-// então as coins crescem com o log do faturamento. Simulador (19/12): ~1–4 mil coins no 1º dia,
-// ~20–30 mil/dia na 2ª semana e ~30–40 mil/dia no fim (perto do que as máquinas antigas davam).
-export const CAMBIO = { base: 1e3, cresce: 2.5, coins: 100, famaPorNivel: 0.01 };
+// então as coins crescem com o log do faturamento. Simulador (19/12, buff pedido
+// pelo dono: era ×2,5): ~1,5–10 mil coins no 1º dia, ~30–60 mil/dia na 2ª semana e ~50–75 mil/dia no fim.
+export const CAMBIO = { base: 1e3, cresce: 1.8, coins: 100, famaPorNivel: 0.01 };
 export const precoCambio = n => CAMBIO.base * CAMBIO.cresce ** n;
 export const coinsCambio = (n, famaTotal = 0) => Math.round(CAMBIO.coins * (n + 1) * (1 + famaTotal * CAMBIO.famaPorNivel));
 export const comprasHoje = (c, dia) => c.cambio?.dia === dia ? c.cambio.n : 0;
