@@ -6,14 +6,14 @@
 #
 #   npm run backup
 #
-# Os backups ficam em ~/Teletela-backups (ou BACKUP_DIR) e só os 15 mais novos são mantidos.
+# Os backups ficam em ~/Teletela-backups (ou BACKUP_DIR) e só os 7 mais novos são mantidos.
 # O deploy também faz um backup antes de mexer na VM.
 # Variáveis: BACKUP_DIR, KEEP (VM e SSH_KEY vêm do config.sh).
 set -euo pipefail
 
 source "$(dirname "$0")/config.sh"
 BACKUP_DIR="${BACKUP_DIR:-$HOME/Teletela-backups}"
-KEEP="${KEEP:-15}"
+KEEP="${KEEP:-7}"  # 7 (era 15): com os vídeos do Discord cada backup tem uns 3 GB
 SSH=(ssh -i "$SSH_KEY" -o BatchMode=yes -o ConnectTimeout=30 "$VM")
 
 # Tem segredos dentro: só você lê

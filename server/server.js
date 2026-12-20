@@ -895,7 +895,8 @@ function attachmentStorage(directory, maxBytes, temporary = false, privateFiles 
     }
   };
 }
-const textAttachments = attachmentStorage(path.join(TEXT_DIR, 'files'), 5 * 1024 ** 3);
+// 20 GB (era 5): cabem os clipes trazidos do Discord e os da call; passou disso, apaga os mais antigos.
+const textAttachments = attachmentStorage(path.join(TEXT_DIR, 'files'), 20 * 1024 ** 3);
 const chatAttachments = attachmentStorage(DATA_DIR ? path.join(DATA_DIR, 'chat-files') : path.join(os.tmpdir(), `teletela-files-${process.pid}`), 1024 ** 3, true);
 
 // Gravação de reunião: o SFU grava as faixas; o .zip vai pro canal de texto escolhido.
