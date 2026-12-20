@@ -2203,11 +2203,14 @@ function buildChatMessage(msg) {
   if (isTemp) div.dataset.expiresAt = String(msg.expiresAt);
 
   const when = new Date(msg.timestamp || Date.now());
-  const hour = when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  // Canal de texto guarda mensagens de outros dias: aí mostra a data também
+  // Sempre no jeito brasileiro (dia/mês, 24 h): com [] o sistema em inglês mostrava 11/06 07:00 PM.
+  const hour = when.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  // Canal de texto guarda mensagens de outros dias: aí mostra a data também, e o ano se não for o atual
+  // (as conversas trazidas do Discord são de anos atrás).
+  const outroAno = when.getFullYear() !== new Date().getFullYear();
   const time = when.toDateString() === new Date().toDateString()
     ? hour
-    : `${when.toLocaleDateString([], { day: '2-digit', month: '2-digit' })} ${hour}`;
+    : `${when.toLocaleDateString('pt-BR', outroAno ? { day: '2-digit', month: '2-digit', year: 'numeric' } : { day: '2-digit', month: '2-digit' })} ${hour}`;
   const color = safeColor(msg.userColor);
   const current = msg.authorMemberId ? serverMembersUI?.findMember(msg.authorMemberId) : findUser(msg.senderId || msg.userId);
   const author = { ...current, id: current?.id || (msg.profileId === myProfile.id ? appState.myId : msg.senderId || msg.userId),

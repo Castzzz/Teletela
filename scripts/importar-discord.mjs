@@ -117,6 +117,12 @@ for (const m of ordenadas) {
   let texto = String(m.content || '');
   // Link sem texto (só embed): põe o link pra o Teletela mostrar a prévia.
   if (!texto && m.embeds?.length) texto = m.embeds.map(e => e.url).filter(Boolean).join('\n');
+  // Cartão de bot sem link (bot de música, comandos): vira texto com título, descrição e campos.
+  const cartoes = (m.embeds || []).filter(e => !e.url);
+  if (!texto && cartoes.length) {
+    texto = cartoes.map(e => [e.author?.name, e.title, e.description, ...(e.fields || []).map(f => `${f.name}: ${f.value}`), e.footer?.text]
+      .filter(Boolean).join('\n')).filter(Boolean).join('\n\n');
+  }
   // Link em markdown do Discord ([texto](url)) vira só o link, que o Teletela transforma em prévia.
   texto = texto.replace(/\[([^\]]*)\]\((https?:[^)\s]+)\)/g, '$2');
   texto = texto.replace(/\*\*(@[^*]+) shared a clip\*\*\s*/gi, '$1 compartilhou um clipe: ');
@@ -128,6 +134,11 @@ for (const m of ordenadas) {
     if (!arq) { texto += `${texto ? '\n' : ''}[anexo não baixado: ${a.fileName}]`; continue; }
     const r = anexo(arq, a.fileName, { width: a.width, height: a.height });
     if (r) anexos.push(r);
+  }
+  // Imagem do cartão de bot (sem link não tem prévia, então a imagem só existe aqui).
+  for (const e of cartoes) {
+    const arq = midiaLocal(e.image?.url);
+    if (arq) { const r = anexo(arq, 'imagem.png', { width: e.image.width, height: e.image.height }); if (r?.image) anexos.push(r); }
   }
   if (!semVideosDeLink) for (const e of m.embeds || []) {
     const arq = midiaLocal(e.video?.url);
