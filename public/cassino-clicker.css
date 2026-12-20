@@ -1,0 +1,372 @@
+/* Cassino clicker (cassino-clicker-ui.js): placar, máquina da alavanca e compras no painel da
+   direita; elevador, placa do andar e eventos por cima do salão; linhas da Loja. */
+
+/* Paleta das peças de pixel (Endesga 32, a do Slot Machine Kit): o placar, a máquina e o
+   elevador são parte do cassino de pixel, então ficam iguais nos 3 temas, como o salão. */
+.ck-painel, .ck-camada {
+  --ck-noite: #181425; --ck-fundo: #1f1a2e; --ck-painel: #262b44; --ck-painel-2: #3a4466; --ck-aco: #5a6988;
+  --ck-texto: #f2ece0; --ck-suave: #b6bfd3; --ck-ouro: #feae34; --ck-ouro-claro: #fee761;
+  --ck-ouro-escuro: #be4a2f; --ck-vermelho: #e43b44; --ck-vinho: #a22633; --ck-ciano: #2ce8f5;
+  --ck-num: "Bricolage Grotesque", "Figtree", sans-serif;
+}
+.ck-px { display: block; flex: none; image-rendering: pixelated; }
+
+/* ---- Painel da direita ---- */
+.ck-painel {
+  display: grid; gap: .6rem; padding: .7rem; border-radius: 12px;
+  background: var(--ck-fundo); border: 2px solid var(--ck-painel-2); color: var(--ck-texto);
+  transition: box-shadow .5s cubic-bezier(.16, 1, .3, 1);
+}
+.ck-painel[hidden] { display: none; }
+.ck-painel.ck-com-baleia { box-shadow: 0 0 0 2px var(--ck-ciano), 0 0 18px -4px var(--ck-ciano); }
+.ck-painel.ck-com-jackpot { box-shadow: 0 0 0 2px var(--ck-ouro-claro), 0 0 18px -4px var(--ck-ouro-claro); }
+
+.ck-placar {
+  display: grid; gap: .15rem; padding: .5rem .7rem .55rem;
+  background: #0e0b16; border: 2px solid var(--ck-painel-2); border-radius: 10px; box-shadow: inset 0 2px 0 rgb(0 0 0 / 60%);
+}
+.ck-placar-rotulo { display: flex; align-items: center; gap: .35rem; font: 700 .72rem/1 var(--ck-num); color: var(--ck-suave); text-transform: uppercase; letter-spacing: .04em; }
+.ck-ajuda {
+  display: inline-grid; place-items: center; width: 1rem; height: 1rem; border-radius: 50%; cursor: help;
+  border: 1px solid var(--ck-aco); font-size: .62rem; text-transform: none;
+}
+.ck-ajuda:focus-visible { outline: 2px solid var(--ck-ciano); outline-offset: 1px; }
+.ck-placar-valor { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.ck-fat {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 800 1.9rem/1.05 var(--ck-num); color: var(--ck-ouro-claro); font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 var(--ck-ouro-escuro);
+}
+.ck-fps { font-size: .82rem; color: var(--ck-suave); }
+.ck-fps b { font: 700 .95rem var(--ck-num); color: var(--ck-texto); font-variant-numeric: tabular-nums; }
+.ck-buff {
+  display: flex; align-items: center; gap: .45rem; margin-top: .25rem; padding: .3rem .55rem .3rem .4rem; border-radius: 8px;
+  background: var(--ck-painel); border: 2px solid var(--ck-ouro); font-size: .82rem; font-weight: 700;
+}
+.ck-buff b { font-family: var(--ck-num); color: var(--ck-ouro-claro); }
+.ck-buff[hidden] { display: none; }
+.ck-com-baleia .ck-buff { border-color: var(--ck-ciano); }
+
+/* ---- A máquina da alavanca (desenhada em CSS; os símbolos são do Slot Machine Kit) ---- */
+.ck-slot {
+  position: relative; justify-self: center; width: min(100%, 13.5rem); margin: .2rem 2.1rem 0 0; padding: 0; cursor: pointer;
+  display: grid; justify-items: center; border: 0; background: none; color: inherit;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  filter: drop-shadow(0 8px 10px rgb(0 0 0 / 55%));
+}
+.ck-slot-topo {
+  position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: .4rem;
+  width: 82%; padding: .3rem 0 .25rem; border: 3px solid var(--ck-noite); border-bottom: 0; border-radius: 14px 14px 0 0;
+  background: linear-gradient(180deg, var(--ck-ouro-claro), var(--ck-ouro)); color: var(--ck-vinho);
+  font: 800 1rem/1 var(--ck-num); letter-spacing: .08em; text-shadow: 0 1px 0 rgb(255 255 255 / 50%);
+}
+/* lampadinhas do letreiro */
+.ck-slot-topo i {
+  width: 1.3rem; height: .45rem; border-radius: 3px;
+  background: radial-gradient(circle, #fff 0 25%, transparent 30%) 0 50% / .45rem .45rem repeat-x;
+  animation: ck-luzes 1s steps(2) infinite;
+}
+.ck-slot-janela {
+  position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; width: 100%;
+  padding: .55rem .55rem .5rem; border: 3px solid var(--ck-noite); border-radius: 10px 10px 4px 4px;
+  background: linear-gradient(180deg, var(--ck-vermelho), var(--ck-vinho)); box-shadow: inset 0 3px 0 rgb(255 255 255 / 18%);
+}
+.ck-rolo {
+  display: grid; place-items: center; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 4px;
+  border: 2px solid var(--ck-noite); background: linear-gradient(180deg, #8b9bb4, #fff 28% 72%, #8b9bb4);
+}
+.ck-rolo img { width: 78%; height: auto; image-rendering: pixelated; }
+.ck-rolo.gira img { animation: ck-gira .2s cubic-bezier(.16, 1, .3, 1); }
+.ck-slot-valor {
+  position: relative; z-index: 1; margin-top: -.15rem; padding: .2rem .6rem; border-radius: 6px; white-space: nowrap;
+  background: var(--ck-noite); border: 2px solid var(--ck-ouro); color: var(--ck-ouro-claro);
+  font: 800 .9rem var(--ck-num); font-variant-numeric: tabular-nums;
+}
+.ck-slot-bandeja {
+  width: 92%; height: .9rem; margin-top: -.45rem; border: 3px solid var(--ck-noite); border-top: 0; border-radius: 0 0 10px 10px;
+  background: linear-gradient(180deg, var(--ck-vinho), #6b1a26);
+}
+/* alavanca: cabo vermelho que desce no puxão */
+.ck-slot-alavanca { position: absolute; right: -1.9rem; top: 1.6rem; width: 1.6rem; height: 5.5rem; transform-origin: 50% 100%; }
+.ck-slot-alavanca::before {
+  content: ""; position: absolute; left: .55rem; bottom: 0; width: .5rem; height: 100%; border-radius: 3px;
+  background: linear-gradient(90deg, #8b9bb4, #fff 45%, #8b9bb4); border: 2px solid var(--ck-noite);
+}
+.ck-slot-alavanca i {
+  position: absolute; left: 0; top: -.6rem; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff8a8f, var(--ck-vermelho) 45%, var(--ck-vinho)); border: 2px solid var(--ck-noite);
+}
+.ck-slot::after { /* base da alavanca presa na lateral */
+  content: ""; position: absolute; right: -.75rem; top: 6.2rem; width: .9rem; height: 1.6rem; border-radius: 0 6px 6px 0;
+  background: var(--ck-aco); border: 2px solid var(--ck-noite);
+}
+.ck-slot.puxou .ck-slot-alavanca { animation: ck-puxa .26s cubic-bezier(.16, 1, .3, 1); }
+.ck-slot.puxou .ck-slot-janela { animation: ck-tranco .22s cubic-bezier(.16, 1, .3, 1); }
+.ck-slot:hover .ck-slot-janela { box-shadow: inset 0 3px 0 rgb(255 255 255 / 28%), 0 0 0 2px var(--ck-ouro); }
+.ck-slot:focus-visible { outline: 3px solid var(--ck-ciano); outline-offset: 4px; border-radius: 12px; }
+.ck-slot.premio .ck-slot-janela { animation: ck-premio .3s steps(2) 4; }
+.ck-slot-win { position: absolute; top: 2.7rem; left: 50%; width: 112px; height: 42px; translate: -50% 0; image-rendering: pixelated; pointer-events: none; z-index: 2; }
+.ck-slot-win.mostra { animation: ck-win 1.2s cubic-bezier(.16, 1, .3, 1) forwards; }
+.ck-slot-dica { margin: -.1rem 0 0; text-align: center; font-size: .76rem; color: var(--ck-suave); }
+.ck-slot-dica b { color: var(--ck-ouro-claro); }
+.ck-teste[hidden] { display: none; }
+
+/* ---- Compras no painel ---- */
+.ck-compras { display: grid; gap: .35rem; }
+.ck-compras-cab { display: flex; align-items: center; justify-content: space-between; gap: .4rem; font: 700 .8rem var(--ck-num); color: var(--ck-suave); }
+.ck-qtds { display: inline-flex; padding: 2px; border-radius: 7px; background: #0e0b16; border: 1px solid var(--ck-painel-2); }
+.ck-qtd {
+  padding: .15rem .4rem; border: 0; border-radius: 5px; cursor: pointer; background: none; color: var(--ck-suave);
+  font: 700 .72rem var(--ck-num);
+}
+.ck-qtd[aria-pressed="true"] { background: var(--ck-ouro); color: var(--ck-noite); }
+.ck-qtd:focus-visible { outline: 2px solid var(--ck-ciano); }
+.ck-compra {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .2rem .5rem;
+  padding: .35rem .4rem; border-radius: 8px; background: var(--ck-painel); border: 1px solid var(--ck-painel-2);
+}
+.ck-compra.nova { border-color: var(--ck-ouro); }
+.ck-compra-andar { border-style: dashed; border-color: var(--ck-aco); background: transparent; }
+.ck-compra-nome { display: grid; min-width: 0; line-height: 1.2; }
+.ck-compra-nome b { font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ck-compra-nome small { font: 600 .72rem var(--ck-num); color: var(--ck-suave); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-qtd-tem { color: var(--ck-texto); }
+.ck-guardada { color: var(--ck-ouro-claro); cursor: help; }
+.ck-compra .ck-marco { grid-column: 1 / -1; }
+.ck-compras-pe { display: flex; justify-content: space-between; gap: .4rem; padding-top: .1rem; }
+.ck-link {
+  display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .45rem; border: 0; border-radius: 6px; background: none; cursor: pointer;
+  font-size: .78rem; font-weight: 700; color: var(--ck-ouro-claro); text-decoration: underline; text-underline-offset: 3px;
+}
+.ck-link .icon-svg { width: .95rem; height: .95rem; }
+.ck-link.chama { text-decoration: none; background: var(--ck-ouro); color: var(--ck-noite); animation: ck-chama 1.8s cubic-bezier(.16, 1, .3, 1) infinite; }
+.ck-link:focus-visible, .ck-mais:focus-visible, .ck-piso:focus-visible, .ck-evento:focus-visible { outline: 3px solid var(--ck-ciano); outline-offset: 2px; }
+
+/* botões de preço em F$ (no painel e na Loja) */
+.ck-preco { flex-direction: column; gap: .05rem; min-width: 4.4rem; min-height: 2.3rem; padding: .2rem .45rem; line-height: 1.1; }
+.ck-preco-q { font-size: .68rem; font-weight: 800; opacity: .85; }
+.ck-preco-v { display: inline-flex; align-items: center; gap: .2rem; font: 700 .8rem var(--ck-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ck-painel .cassino-preco:not(.pode) { background: var(--ck-noite); border-color: var(--ck-painel-2); color: var(--ck-suave); }
+.cassino-preco.ck-preco[aria-disabled="true"] { cursor: not-allowed; }
+.cassino-preco.ck-preco[aria-disabled="true"] .ck-fs { filter: grayscale(.8) brightness(.8); }
+
+.ck-marco { position: relative; display: block; height: .35rem; border-radius: 4px; overflow: hidden; background: #0e0b16; }
+.ck-marco i { position: absolute; inset: 0 auto 0 0; background: repeating-linear-gradient(90deg, var(--ck-ouro) 0 6px, var(--ck-ouro-claro) 6px 8px); transition: width .4s cubic-bezier(.16, 1, .3, 1); }
+
+/* ---- Em cima do salão ---- */
+.ck-camada { position: absolute; inset: 0; z-index: 3000; pointer-events: none; }
+.ck-camada[hidden] { display: none; }
+.ck-camada > * { pointer-events: auto; }
+.ck-elevador {
+  position: absolute; left: .5rem; top: 50%; translate: 0 -50%; display: grid; gap: .3rem; padding: .35rem;
+  border-radius: 10px; background: rgb(24 20 37 / 90%); border: 2px solid var(--ck-painel-2); color: var(--ck-texto);
+  box-shadow: 0 8px 20px -8px rgb(0 0 0 / 70%);
+}
+.ck-elevador-titulo { font: 700 .6rem/1 var(--ck-num); color: var(--ck-suave); text-align: center; text-transform: uppercase; letter-spacing: .06em; }
+.ck-pisos { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.ck-piso {
+  display: grid; justify-items: center; gap: .1rem; width: 3rem; padding: .3rem 0 .2rem; border-radius: 8px; cursor: pointer;
+  border: 2px solid transparent; background: var(--ck-painel); color: var(--ck-texto);
+  transition: background .15s, border-color .15s;
+}
+.ck-piso small { font: 700 .62rem var(--ck-num); color: var(--ck-suave); white-space: nowrap; }
+.ck-piso:hover:not(:disabled) { background: var(--ck-painel-2); }
+.ck-sigla {
+  display: grid; place-items: center; min-width: 1.6rem; height: 1.6rem; padding: 0 .2rem; border-radius: 999px;
+  font: 800 .78rem/1 var(--ck-num); color: var(--ck-suave);
+  background: radial-gradient(circle at 40% 35%, var(--ck-painel-2), #0e0b16); border: 2px solid var(--ck-aco);
+}
+.ck-piso.vip .ck-sigla { font-size: .6rem; color: #f6757a; border-color: #b55088; }
+.ck-piso[aria-pressed="true"] { border-color: var(--ck-ouro); background: var(--ck-painel-2); }
+.ck-piso[aria-pressed="true"] .ck-sigla { color: var(--ck-noite); border-color: var(--ck-ouro-claro); background: radial-gradient(circle at 40% 35%, var(--ck-ouro-claro), var(--ck-ouro)); box-shadow: 0 0 10px -1px rgb(254 231 97 / 70%); }
+.ck-piso.proximo { border: 2px dashed var(--ck-aco); background: transparent; }
+.ck-piso.proximo.pode { border-color: var(--ck-ouro); }
+.ck-piso.proximo.pode small { color: var(--ck-ouro-claro); }
+.ck-piso.proximo.pode .ck-sigla { border-color: var(--ck-ouro); animation: ck-chama 1.8s cubic-bezier(.16, 1, .3, 1) infinite; }
+.ck-piso.fechado { opacity: .35; cursor: default; background: transparent; }
+
+/* Placa com o nome do andar, na parede do topo do salão */
+.ck-placa-andar {
+  position: absolute; left: 50%; top: .45rem; translate: -50% 0;
+  display: inline-flex; align-items: center; gap: .4rem; margin: 0; padding: .2rem .7rem .2rem .25rem; border-radius: 8px;
+  background: var(--ck-noite); border: 2px solid var(--ck-ouro); color: var(--ck-ouro-claro);
+  font: 700 .9rem/1 var(--ck-num); white-space: nowrap; pointer-events: none !important;
+  box-shadow: 0 4px 10px -4px rgb(0 0 0 / 70%);
+}
+.ck-placa-andar .ck-sigla { min-width: 1.3rem; height: 1.3rem; font-size: .62rem; color: var(--ck-noite); border-color: var(--ck-ouro-claro); background: radial-gradient(circle at 40% 35%, var(--ck-ouro-claro), var(--ck-ouro)); }
+
+/* Editor: máquinas pra pôr ou guardar neste andar */
+.ck-guardadas {
+  position: absolute; right: .5rem; bottom: .5rem; width: min(18rem, 46%); max-height: calc(100% - 4rem); overflow: auto;
+  padding: .5rem; border-radius: 10px; background: rgb(24 20 37 / 94%); border: 2px solid var(--ck-ouro); color: var(--ck-texto);
+  box-shadow: 0 8px 20px -8px rgb(0 0 0 / 70%);
+}
+.ck-guardadas[hidden] { display: none; }
+.ck-guardadas-titulo { display: flex; justify-content: space-between; gap: .5rem; margin: 0 0 .35rem; font: 700 .82rem var(--ck-num); }
+.ck-guardadas-titulo small { color: var(--ck-suave); }
+.ck-guardadas-vazio { margin: 0; font-size: .8rem; color: var(--ck-suave); }
+.ck-guardadas ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.ck-guardadas li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: .4rem; }
+.ck-guardadas li span { display: grid; min-width: 0; line-height: 1.15; }
+.ck-guardadas li b { font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-guardadas li small { font: 600 .7rem var(--ck-num); color: var(--ck-suave); }
+.ck-mais {
+  width: 1.9rem; height: 1.9rem; border-radius: 7px; cursor: pointer; border: 2px solid var(--ck-ouro);
+  background: var(--ck-painel); color: var(--ck-ouro-claro); font: 800 1rem/1 var(--ck-num);
+}
+.ck-mais[aria-disabled="true"] { opacity: .35; cursor: not-allowed; border-color: var(--ck-aco); }
+
+/* Eventos e renda passiva */
+.ck-eventos, .ck-ganhos { position: absolute; inset: 0; pointer-events: none !important; }
+.ck-evento {
+  position: absolute; pointer-events: auto; translate: -50% -50%; display: grid; place-items: center;
+  width: 4rem; height: 4rem; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 3px solid var(--ck-ouro-claro); background: radial-gradient(circle, var(--ck-painel-2), var(--ck-noite));
+  box-shadow: 0 6px 14px -4px rgb(0 0 0 / 70%), 0 0 0 4px rgb(254 231 97 / 25%);
+  animation: ck-boia 1.4s ease-in-out infinite alternate, ck-entra .35s cubic-bezier(.16, 1, .3, 1);
+}
+.ck-evento img { image-rendering: pixelated; }
+.ck-evento.ck-ev-baleia { border-color: var(--ck-ciano); box-shadow: 0 6px 14px -4px rgb(0 0 0 / 70%), 0 0 0 4px rgb(44 232 245 / 25%); }
+.ck-evento.ck-ev-fiscal { border-color: var(--ck-vermelho); box-shadow: 0 6px 14px -4px rgb(0 0 0 / 70%), 0 0 0 4px rgb(228 59 68 / 25%); }
+.ck-ganho {
+  position: absolute; translate: -50% 0; white-space: nowrap; display: inline-flex; align-items: center; gap: .2rem;
+  font: 700 .85rem var(--ck-num); color: var(--ck-ouro-claro); text-shadow: 0 2px 0 #000, 0 0 4px #000;
+  animation: ck-sobe 1.3s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+/* isolation: o z-index da camada fica preso na cena (a Loja e as janelas passam por cima) */
+.cassino-cena[data-cena="cassino"].com-clicker { padding-left: 4.4rem; isolation: isolate; }
+
+/* Peças com arte provisória (até o pacote de arte): tom diferente e plaquinha com o nome */
+.cassino-obj.provisoria > :is(img, .cassino-slot) { filter: var(--tom, none); }
+.cassino-obj.obj-mesadados { --tom: hue-rotate(95deg) saturate(1.3); }
+.cassino-obj.obj-bingo { --tom: hue-rotate(250deg) saturate(1.4); }
+.cassino-obj.obj-raspadinha { --tom: hue-rotate(40deg) saturate(1.6) brightness(1.1); }
+.cassino-obj.obj-cavalos { --tom: hue-rotate(-70deg) saturate(1.2); }
+.cassino-obj.obj-bacara { --tom: sepia(.6) saturate(2) hue-rotate(-20deg); }
+.cassino-obj.obj-roletavip { --tom: hue-rotate(200deg) saturate(1.5); }
+.cassino-obj.obj-altorisco { --tom: grayscale(.4) sepia(.5) saturate(1.8) hue-rotate(-35deg); }
+.cassino-obj.provisoria .cassino-placa-maq {
+  position: absolute; left: 50%; bottom: -2px; translate: -50% 0; padding: 1px 5px; border-radius: 4px; white-space: nowrap;
+  background: rgb(24 20 37 / 88%); color: #fee761; font: 700 calc(var(--k, 2) * 4.2px)/1.2 "Bricolage Grotesque", sans-serif; pointer-events: none;
+}
+
+/* ---- Loja: linhas (no lugar dos cartões grandes) e abas por moeda ---- */
+.cassino-loja-lista:has(> .loja-linha) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); gap: .5rem; align-content: start; }
+.loja-linha {
+  list-style: none; display: grid; grid-template-columns: 4.2rem minmax(10rem, 1fr) auto; align-items: center; gap: .75rem;
+  padding: .55rem .7rem .55rem .55rem; border-radius: 12px; background: var(--bg-tertiary); border: 1px solid var(--border-subtle);
+}
+.loja-linha.larga { grid-column: 1 / -1; }
+.loja-linha.bloqueado { opacity: .6; }
+.loja-linha.concluido { border-color: color-mix(in srgb, var(--status-online, #23a55a) 50%, transparent); }
+.loja-linha-arte {
+  display: grid; place-items: center; width: 4.2rem; height: 4.2rem; border-radius: 10px; overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, #4a2530, #2a1418); image-rendering: pixelated;
+}
+.loja-linha-arte > img, .loja-linha-arte > .loja-sprite { max-width: 92%; max-height: 92%; width: auto; height: auto; object-fit: contain; }
+.loja-linha-arte > .loja-sprite-folha { scale: .8; }
+.loja-linha.fazenda .loja-linha-arte { background: radial-gradient(circle at 50% 40%, #3f5a2c, #22331a); }
+.loja-linha-info { display: grid; gap: .15rem; min-width: 0; }
+.loja-linha-info strong { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; font-size: .95rem; color: var(--text-header); }
+.loja-linha-info p { margin: 0; font-size: .82rem; line-height: 1.35; color: var(--text-muted); }
+.loja-linha-info p b { color: var(--text-normal); }
+.loja-linha-selo {
+  padding: .05rem .45rem; border-radius: 999px; font-size: .7rem; font-weight: 800;
+  background: var(--bg-secondary); color: var(--text-muted); border: 1px solid var(--border-subtle);
+}
+.loja-linha-acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .35rem; max-width: 30rem; }
+.loja-linha-acoes .cassino-preco { min-height: 2.4rem; }
+.loja-linha .loja-dica-estado { margin: 0; font-size: .76rem; color: var(--text-muted); }
+.ck-sup-ok { padding: .3rem .55rem; border-radius: 8px; font-size: .76rem; font-weight: 800; color: #63c74d; background: color-mix(in srgb, #63c74d 14%, transparent); }
+.ck-andar-arte { display: grid; place-items: center; width: 100%; height: 100%; background: linear-gradient(180deg, #3a4466, #181425); }
+.ck-andar-arte .ck-sigla { min-width: 2.2rem; height: 2.2rem; font-size: 1rem; color: #fee761; border-color: #feae34; background: radial-gradient(circle at 40% 35%, #3a4466, #0e0b16); }
+.ck-andar-arte.vip { background: linear-gradient(180deg, #68386c, #181425); }
+.ck-andar-arte.vip .ck-sigla { font-size: .75rem; color: #f6757a; border-color: #b55088; }
+.ck-cambio-arte { display: flex; align-items: center; gap: .15rem; color: #fee761; }
+.ck-cambio-arte .icon-svg { width: 1rem; height: 1rem; }
+.ck-cambio-arte .loja-coin { width: 20px; height: 20px; }
+.ck-placa-andar[hidden] { display: none; }
+.loja-linha.ck-cambio { grid-column: 1 / -1; padding: .8rem; border-color: #feae34; }
+.ck-loja-nota, .ck-loja-vazio { grid-column: 1 / -1; list-style: none; padding: .4rem .2rem; font-size: .82rem; color: var(--text-muted); }
+.ck-loja-faixa { display: flex; align-items: center; gap: .5rem 1rem; flex-wrap: wrap; }
+.ck-saldo-f { display: inline-flex; align-items: center; gap: .35rem; }
+.ck-saldo-f b { font-family: "Bricolage Grotesque", inherit; font-size: 1.05rem; }
+.ck-faixa-dica { flex: 1 1 22rem; font-size: .8rem; color: var(--text-muted); }
+
+/* abas agrupadas por moeda: F$ · troca · coins · estrelas */
+.cassino-loja-abas .loja-aba-grupo { display: inline-flex; align-items: center; gap: .1rem; }
+.cassino-loja-abas .loja-aba-grupo + .loja-aba-grupo { margin-left: .5rem; padding-left: .6rem; border-left: 1px solid var(--border-subtle); }
+.cassino-loja-abas .loja-aba-moeda { display: inline-flex; align-items: center; margin-right: .2rem; opacity: .9; }
+.cassino-loja-abas .loja-aba-moeda img, .cassino-loja-abas .loja-aba-moeda svg { width: 18px; height: 18px; }
+
+@keyframes ck-chama { 50% { box-shadow: 0 0 0 4px rgb(254 174 52 / 25%), 0 3px 8px -2px rgb(254 174 52 / 45%); } }
+@keyframes ck-luzes { 50% { background-position-x: .22rem; } }
+@keyframes ck-gira { from { transform: translateY(-110%); filter: blur(2px); } }
+@keyframes ck-puxa { 45% { transform: scaleY(-.5); } }
+@keyframes ck-tranco { 30% { translate: 0 2px; } }
+@keyframes ck-premio { 50% { box-shadow: inset 0 3px 0 rgb(255 255 255 / 18%), 0 0 0 3px var(--ck-ouro-claro), 0 0 22px var(--ck-ouro-claro); } }
+@keyframes ck-win { 0% { scale: .3; opacity: 0; } 18% { scale: 1.15; opacity: 1; } 30% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: -50% -.6rem; } }
+@keyframes ck-boia { to { transform: translateY(-8px) rotate(5deg); } }
+@keyframes ck-entra { from { scale: .2; opacity: 0; } }
+@keyframes ck-sobe { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-34px); } }
+@media (prefers-reduced-motion: reduce) {
+  .ck-evento, .ck-link.chama, .ck-piso.proximo.pode .ck-sigla, .ck-slot-topo i, .ck-rolo.gira img,
+  .ck-slot.puxou .ck-slot-alavanca, .ck-slot.puxou .ck-slot-janela, .ck-slot.premio .ck-slot-janela, .ck-slot-win.mostra { animation: none; }
+  .ck-ganho { animation: none; opacity: 0; }
+}
+/* Tela estreita: o elevador vira uma fileira em cima do salão */
+@media (max-width: 760px) {
+  .cassino-cena[data-cena="cassino"].com-clicker { padding-left: 0; padding-top: 3.6rem; }
+  .ck-elevador { left: .35rem; right: .35rem; top: .35rem; translate: none; grid-auto-flow: column; justify-content: start; overflow-x: auto; }
+  .ck-elevador-titulo { display: none; }
+  .ck-pisos { grid-auto-flow: column; }
+  .ck-placa-andar { display: none; }
+  .loja-linha { grid-template-columns: 3.2rem minmax(0, 1fr); }
+  .loja-linha-arte { width: 3.2rem; height: 3.2rem; }
+  .loja-linha-acoes { grid-column: 1 / -1; justify-content: flex-start; max-width: none; }
+}
+
+/* ---- Cardápio do bar (janela do botão "Cardápio") ---- */
+.cassino-cardapio-btn {
+  flex: none; padding: 2px 7px; border-radius: 6px; cursor: pointer;
+  border: 1px solid rgb(255 255 255 / 40%); background: rgb(0 0 0 / 70%); color: #fee761;
+  font: 700 calc(var(--k, 2) * 5px)/1.2 "Bricolage Grotesque", sans-serif;
+}
+.cassino-cardapio-btn:hover { border-color: #fee761; }
+.cassino-cardapio-btn:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
+.cassino-sala.editando .cassino-cardapio-btn { display: none; }
+.cardapio-resumo { display: flex; flex-wrap: wrap; gap: .35rem; }
+.cardapio-resumo span { padding: .25rem .55rem; border-radius: 999px; font-size: .8rem; background: var(--bg-tertiary); border: 1px solid var(--border-subtle); color: var(--text-muted); }
+.cardapio-lista, .cardapio-opcoes { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.cardapio-lista li {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: .6rem;
+  padding: .45rem .55rem; border-radius: 10px; background: var(--bg-tertiary); border: 1px solid var(--border-subtle);
+}
+.cardapio-lista li.acabou { border-style: dashed; }
+.cardapio-lista li.acabou img { filter: grayscale(1); opacity: .5; }
+.cardapio-lista img, .cardapio-opcao img { width: 24px; height: 24px; image-rendering: pixelated; object-fit: contain; }
+.cardapio-nome, .cardapio-conta { display: grid; line-height: 1.25; min-width: 0; }
+.cardapio-nome b { font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cardapio-nome small, .cardapio-conta small { font-size: .74rem; color: var(--text-muted); }
+.cardapio-conta { text-align: right; font-size: .8rem; font-variant-numeric: tabular-nums; color: var(--text-normal); }
+.cardapio-acabou { color: var(--status-danger, #e43b44) !important; }
+.cardapio-acoes { display: flex; gap: .25rem; }
+.cardapio-btn {
+  width: 1.8rem; height: 1.8rem; border-radius: 7px; cursor: pointer; border: 1px solid var(--border-subtle);
+  background: var(--bg-secondary); color: var(--text-header); font: 700 .9rem/1 inherit;
+}
+.cardapio-btn:hover:not(:disabled) { border-color: var(--text-muted); }
+.cardapio-btn:disabled { opacity: .3; cursor: default; }
+.cardapio-btn:focus-visible, .cardapio-opcao:focus-visible { outline: 2px solid var(--text-link); outline-offset: 1px; }
+.cardapio-vazio { padding: .6rem; text-align: center; font-size: .85rem; color: var(--text-muted); }
+.cardapio-opcoes { grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); max-height: 15rem; overflow-y: auto; padding-right: .2rem; }
+.cardapio-opcao {
+  width: 100%; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: .4rem;
+  padding: .3rem .45rem; border-radius: 8px; cursor: pointer; text-align: left;
+  border: 1px solid var(--border-subtle); background: var(--bg-secondary); color: var(--text-normal); font: 600 .78rem inherit;
+}
+.cardapio-opcao span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cardapio-opcao small { font-size: .72rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.cardapio-opcao.sem { opacity: .55; }
+.cardapio-opcao:hover:not(:disabled) { border-color: var(--text-muted); }
+.cardapio-opcao:disabled { cursor: not-allowed; opacity: .4; }
+.cassino-ajuda-corpo h4 small { font-weight: 500; color: var(--text-muted); }

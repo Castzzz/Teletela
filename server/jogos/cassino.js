@@ -1212,6 +1212,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
             for (const id of R.CK.IDS) e.clicker.maq[id] = Math.max(e.clicker.maq[id] || 0, 100);
             e.clicker.fat = Math.max(e.clicker.fat, 1e18);
             R.CK.conferirConquistas(e.clicker);
+            R.colocarGuardadas(e);
           }
           e.funcionarios ??= {};
           for (const id of Object.keys(R.FUNCIONARIOS)) e.funcionarios[id] = true;

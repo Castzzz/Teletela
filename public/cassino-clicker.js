@@ -219,8 +219,9 @@ export function multMaquina(c, id, ctx = {}) {
   for (const [k, q] of Object.entries(EQUIPE)) if (ctx[k] && q.maqs.includes(id)) m *= q.mult;
   return m;
 }
+export const GERENTE_GERAL = 1.1; // o Gerente da equipe (coins) dá +10% em tudo, F$ incluído
 export const multGeral = (c, ctx = {}) => (1 + Object.keys(c.conq).length * CONQ_BONUS) * MARCO_GERAL ** marcosGerais(c)
-  * (1 + (ctx.cardapio || 0) * CARDAPIO_MULT);
+  * (1 + (ctx.cardapio || 0) * CARDAPIO_MULT) * (ctx.cast ? GERENTE_GERAL : 1);
 export const fpsMaquina = (c, id, ctx, geral = multGeral(c, ctx)) => (c.maq[id] || 0) * MAQ[id].fps * multMaquina(c, id, ctx) * geral;
 // F$/s sem eventos (o "rende X/s" da tela e o movimento do bar).
 export function fpsBase(c, ctx) {

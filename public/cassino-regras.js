@@ -843,7 +843,7 @@ export function rendaCozinha(e) {
 // direto; coins vêm do câmbio e do bar. Fama, equipe e cardápio mexem no F$ (ctxClicker).
 export const famaTotal = e => Object.keys(FAMA).reduce((t, id) => t + nivelFama(e, id), 0);
 export function ctxClicker(e) {
-  return { fama: Object.fromEntries(Object.keys(FAMA).map(id => [id, nivelFama(e, id)])), gg: Boolean(e.funcionarios?.gg), ll: Boolean(e.funcionarios?.ll),
+  return { fama: Object.fromEntries(Object.keys(FAMA).map(id => [id, nivelFama(e, id)])), gg: Boolean(e.funcionarios?.gg), ll: Boolean(e.funcionarios?.ll), cast: Boolean(e.funcionarios?.cast),
     cardapio: produtosNoBar(e).length + pratosNoBar(e).length, famaTotal: famaTotal(e) };
 }
 // ---- Andares do prédio ----
@@ -936,6 +936,13 @@ function colocarSozinho(e, tipo, n) {
     if (!CK.cabeNoAndar(tipo, a.id)) continue;
     while (postas < Math.min(n, 30) && colocarNoAndar(e, a.id, tipo, 1).ok) postas++;
   }
+  return postas;
+}
+
+// Põe todas as guardadas que couberem (servidor de teste e quem quiser arrumar de uma vez).
+export function colocarGuardadas(e) {
+  let postas = 0;
+  for (const tipo of CK.IDS) postas += colocarSozinho(e, tipo, guardadas(e, tipo));
   return postas;
 }
 

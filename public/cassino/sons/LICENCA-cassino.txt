@@ -1,0 +1,9 @@
+Sons do cassino (temporada 2). Todos CC0 1.0 (domínio público,
+https://creativecommons.org/publicdomain/zero/1.0/), baixados do OpenGameArt.org:
+
+jazz.ogg      "jazz improvisation looped" de Pro Sensory
+              (opengameart.org/content/jazz-improvisation-looped), convertido pra mono.
+moedas-1..4   item_coins_01..04 do "80 CC0 RPG SFX" de rubberduck
+              (opengameart.org/content/80-cc0-rpg-sfx), convertidos pra mono.
+
+Os sons da alavanca e dos rolos são gerados no app (Web Audio), sem arquivo.

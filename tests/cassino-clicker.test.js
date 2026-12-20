@@ -332,3 +332,17 @@ test('servidor de teste: pular o tempo também fatura no clicker', () => {
   const depois = a.pedir('ver').estado.clicker.fat;
   assert.ok(depois > antes + 300, `${antes} → ${depois}`);
 });
+
+test('Gerente da equipe dá +10% de F$; colocarGuardadas põe o que couber e respeita a Sala VIP', () => {
+  const c = K.novoClicker(T0);
+  perto(K.multGeral(c, { cast: true }) / K.multGeral(c, {}), K.GERENTE_GERAL);
+  const e = R.novoEstado(T0);
+  e.clicker.andares = 1; e.clicker.vip = true;
+  e.clicker.maq.roleta = 3; e.clicker.maq.bacara = 2;
+  R.garantirAndares(e);
+  R.colocarGuardadas(e);
+  assert.equal(R.guardadas(e, 'roleta'), 0, 'as roletas foram pro salão');
+  assert.equal(R.guardadas(e, 'bacara'), 0, 'o bacará foi pra Sala VIP');
+  assert.equal(e.andaresMaq.vip.bacara, 2);
+  assert.ok(!e.maquinas.bacara && !e.andaresMaq.a1?.bacara, 'mesa VIP fora da Sala VIP não');
+});
