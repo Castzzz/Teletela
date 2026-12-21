@@ -327,7 +327,7 @@ export function configurarPortais({ socket, appState, showToast }) {
     if (lista) {
       lista.innerHTML = IDS_PAGANTES.slice().reverse().map(id => {
         const s = SIMBOLOS[id];
-        return `<li><span class="portais-mini-ic">${htmlArte(id)}</span><b>${s.nome}</b><small>5 iguais: ${s.paga5}× · 15+: ${s.paga15}×</small></li>`;
+        return `<li><span class="portais-mini-ic">${htmlArte(id)}</span><b>${s.nome}</b><small>5 iguais: ${fmtDec(s.paga5)}× · 15+: ${s.paga15.toLocaleString('pt-BR')}×</small></li>`;
       }).join('')
         + `<li><span class="portais-mini-ic">${htmlArte(WILD)}</span><b>Portal Wild</b><small>Nasce em ×1, soma +1× por naipe conectado (+2×/+3× em vários) e 2+ no mesmo cluster se multiplicam (4× e 5× → 20×)!</small></li>`
         + `<li><span class="portais-mini-ic">${htmlArte(SCATTER)}</span><b>Fenda (Scatter)</b><small>3 = 10 Giros Grátis (4=12, 5=14, 6=16, 7+=18) com Portais persistentes</small></li>`;

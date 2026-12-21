@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarMotor, COLS, LINS, TETO, precoCompra, pagaCluster, girosPorScatter, WILD } from '../public/portais-motor.js';
+import { criarMotor, COLS, LINS, TETO, CONSOLO_MAX, precoCompra, pagaCluster, girosPorScatter, WILD } from '../public/portais-motor.js';
 import { criarPortais, APOSTAS, INTERVALO, PITY_SECOS } from '../server/jogos/portais.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
 
@@ -215,4 +215,13 @@ test('portais servidor: pity de 5 secos seguidos na mesma aposta', async () => {
     if (secos > maxSecos) maxSecos = secos;
   }
   assert.ok(maxSecos <= PITY_SECOS + 1, `sequência seca longa demais: ${maxSecos}`);
+});
+
+test('portais-motor: giro garantido paga pouco e nunca abre bônus (senão o RTP passa de 100%)', () => {
+  const m = criarMotor({ aleatorio: semente(7) });
+  for (let i = 0; i < 400; i++) {
+    const j = m.jogar(100, 'girar', { semMorto: true });
+    assert.ok(j.total > 0 && j.total <= 100 * CONSOLO_MAX, String(j.total));
+    assert.equal(j.bonus.length, 0);
+  }
 });

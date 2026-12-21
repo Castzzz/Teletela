@@ -3,7 +3,10 @@
 /* Mantém animações do slot fluidas mesmo com modo leve do chat ligado (respeita prefers-reduced-motion) */
 html.light-mode #jogo-portais * { animation-play-state: running !important; }
 
+/* Lado da grade pela altura do palco das atividades: o Girar tem que caber sem rolar em 1080p. */
+#mesa-21[data-jogo="portais"] { container-type: size; }
 .portais {
+  --pt-lado: clamp(18rem, calc(100cqh - 14.25rem), 62rem);
   display: grid; grid-template-columns: minmax(0, 1fr) clamp(17.5rem, 20vw, 23rem); gap: clamp(.85rem, 1.4vw, 1.5rem); align-items: start;
   padding: .6rem clamp(.8rem, 2vw, 2rem) 1rem; max-width: min(96vw, 118rem); margin: 0 auto; width: 100%;
 }
@@ -12,7 +15,7 @@ html.light-mode #jogo-portais * { animation-play-state: running !important; }
 /* Moldura arcana de fogo e ouro da grade 7×7 — cresce com a altura do monitor (1080p / 2K / 4K) */
 .portais-caixa {
   position: relative; display: grid; gap: .55rem; padding: clamp(.65rem, 1.1vh, 1.15rem); border-radius: 20px;
-  width: min(100%, clamp(24rem, calc(100vh - 12.5rem), 58rem));
+  width: min(100%, var(--pt-lado));
   background:
     radial-gradient(85% 55% at 50% 0%, rgb(255 94 26 / 24%), transparent 62%),
     radial-gradient(75% 50% at 50% 100%, rgb(158 59 232 / 22%), transparent 70%),
@@ -163,7 +166,7 @@ html.light-mode #jogo-portais * { animation-play-state: running !important; }
 
 /* Barra de controles */
 .portais-controles {
-  width: min(100%, clamp(24rem, calc(100vh - 12.5rem), 58rem));
+  width: min(100%, max(var(--pt-lado), 34rem));
   display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .5rem;
   padding: .6rem .8rem; border-radius: 14px;
   background: var(--bg-secondary); border: 1px solid var(--border-subtle);
@@ -251,11 +254,11 @@ html.light-mode #jogo-portais * { animation-play-state: running !important; }
 
 /* Arte do cartão no Salão de Jogos */
 .salao-arte-portais {
-  display: inline-grid; place-items: center; width: 54px; height: 54px; border-radius: 50%;
-  background: radial-gradient(circle, #fff 0 12%, #fee761 24%, #ff5e1a 52%, #7a1238 82%, #1b0724 100%);
-  box-shadow: 0 0 18px rgb(255 94 26 / 65%), inset 0 0 10px rgb(255 255 255 / 45%);
-  border: 2px solid #fee761;
+  align-items: center; gap: 4%; padding-bottom: 0;
+  background: radial-gradient(60% 90% at 50% 55%, rgb(255 94 26 / 55%), transparent 70%), linear-gradient(180deg, #2a1038, #0d0716);
 }
+.salao-arte-portais svg { width: 19%; height: auto; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 55%)); }
+.salao-arte-portais svg.grande { width: 36%; filter: drop-shadow(0 0 14px #ff5e1a); }
 
 @keyframes portais-pousa {
   0% { opacity: 0; transform: translateY(-220%) scale(.88); }
@@ -313,4 +316,13 @@ html.light-mode #jogo-portais * { animation-play-state: running !important; }
 }
 @media (max-width: 960px) {
   .portais { grid-template-columns: 1fr; }
+}
+
+/* Visual Vidro: painéis de vidro em volta; a máquina continua escura em todos os temas. */
+:root[data-vidro] :is(.portais-controles, .portais-lado section, .portais-regras) {
+  background: var(--vidro-reflexo), var(--vidro-tinta); border-color: var(--vidro-borda); border-radius: 18px;
+  box-shadow: inset 0 1px 0 var(--vidro-brilho);
+}
+:root[data-vidro] :is(.portais-btn:not([aria-pressed="true"]), .portais-aposta, .portais-hist-item) {
+  background: var(--vidro-peca); border-color: var(--vidro-borda);
 }

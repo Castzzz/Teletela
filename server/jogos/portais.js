@@ -1,4 +1,4 @@
-// Portais: 2º caça-níquel solo de cada conta (grade 6×5 em cascata + Portais Dimensionais),
+// Portais: 2º caça-níquel solo de cada conta (grade 7×7 de grupos + Portais que se fundem),
 // usando a mesma carteira das mesas. O servidor sorteia a jogada inteira com o motor puro
 // de public/portais-motor.js, acerta a carteira de uma vez e devolve os eventos pro app animar.
 import { randomInt } from 'node:crypto';

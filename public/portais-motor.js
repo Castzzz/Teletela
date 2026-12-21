@@ -2,7 +2,7 @@
 // Mecânica:
 //  - Grade 7×7; clusters de 5+ símbolos iguais conectados (horizontal/vertical) explodem (Tumble).
 //  - Portal Wild nasce (×1) numa casa vazia de todo cluster vencedor que ainda não tinha Portal.
-//  - Quando um Portal participa de uma vitória, ele multiplica o ganho, sobe +1× (até 2500×)
+//  - Quando um Portal participa de uma vitória, ele multiplica o ganho, sobe +1× (até MAX_WILD_MULT)
 //    e salta pra uma casa adjacente do cluster.
 //  - Quando 2+ Portais participam do MESMO cluster vencedor, eles se FUNDEM num único Portal
 //    e seus multiplicadores se MULTIPLICAM entre si!
@@ -16,7 +16,7 @@ export const TETO = 2500; // prêmio máximo = 2.500× a aposta (menos cauda ext
 export const MAX_WILD_MULT = 100;
 
 // 7 símbolos pagantes: clusters comuns (5–9) bem remunerados e teto suave pra manter mediana
-// alta (devolve perto do que apostou) com RTP estável ~95–96%.
+// alta. RTP ~93–95% em todos os modos (conferir com scripts/simular-portais.mjs).
 export const SIMBOLOS = {
   frasco:     { nome: 'Poção Azul',     peso: 18, paga5: 0.42, paga15: 7.2 },
   ampulheta:  { nome: 'Ampulheta',      peso: 17, paga5: 0.52, paga15: 9.0 },
@@ -31,7 +31,7 @@ export const SCATTER = 'fenda';
 export const WILD = 'portal';
 
 export const PESO_SCATTER_BASE = 0.72;
-export const PESO_SCATTER_ANTE = 0.90; // Aposta Ante (+25%): mais chance de bônus
+export const PESO_SCATTER_ANTE = 0.85; // Aposta Ante (+25%): bônus ~1,6× mais frequente, RTP ~95%
 export const PESO_SCATTER_BONUS = 0.56;
 
 // Compras / modos especiais (em múltiplo da aposta).
@@ -40,6 +40,10 @@ export const COMPRAS = {
   bonus: { nome: 'Comprar Bônus',  mult: 75,   desc: '10 giros grátis com 3 Fendas (12 a 18 giros se cair 4 a 7 Fendas).' },
 };
 export const precoCompra = (modo, aposta) => COMPRAS[modo] ? Math.round(COMPRAS[modo].mult * aposta) : null;
+
+// Giro garantido (depois de vários secos): prêmio pequeno, até 2× a aposta e sem bônus. Sortear
+// "qualquer giro que pague" valia ~300% em média e levava o RTP total pra ~105%.
+export const CONSOLO_MAX = 2;
 
 const MAX_TUMBLES = 40;
 const CHAVE = (c, l) => `${c},${l}`;
@@ -385,7 +389,7 @@ export function criarMotor({ aleatorio = Math.random } = {}) {
         scattersForcados,
         tetoRestante: tetoValor,
       });
-    } while (semMorto && modo === 'girar' && base.total <= 0 && base.girosGanhos === 0 && tentativas < 15);
+    } while (semMorto && modo === 'girar' && !(Math.round(base.total) > 0 && base.total <= aposta * CONSOLO_MAX && !base.girosGanhos) && tentativas < 60);
 
     let total = base.total;
     const bonus = [];

@@ -2,8 +2,10 @@
 // 1) Se `stockfish` estiver instalado no sistema (ex.: `sudo apt install stockfish` na VM Ubuntu ARM64),
 //    usa o Stockfish nativo via protocolo UCI (~3.300+ Elo: literalmente impossível de bater).
 // 2) Sem `stockfish` no disco (ex.: dev/testes), usa o motor embutido em JS (Iterative Deepening +
-//    Negamax + Alpha-Beta + Quiescence + MVV-LVA + Piece-Square Tables), rápido e punitivo.
+//    Negamax + Alpha-Beta + Quiescence + MVV-LVA + Piece-Square Tables). Roda num worker: na
+//    thread principal cada lance parava o servidor inteiro (chat, sinalização) por ~0,4 s.
 import { spawn } from 'node:child_process';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
 import * as X from '../../public/xadrez-regras.js';
 
@@ -18,8 +20,8 @@ function acharStockfish() {
 const STOCKFISH_BIN = acharStockfish();
 export function infoBot() {
   return STOCKFISH_BIN
-    ? { motor: 'Stockfish', elo: '3300+', bin: STOCKFISH_BIN }
-    : { motor: 'Motor Interno', elo: '2000+', bin: null };
+    ? { motor: 'Stockfish', elo: '3300+' }
+    : { motor: 'Motor Interno', elo: null };
 }
 
 // Consulta única ao Stockfish via UCI (com timeout de segurança).
@@ -154,7 +156,7 @@ function passoRapido(j, l) {
   return { tab, vez: X.oposta(cor), roque, ep, meios: (tipo === 'P' || l.captura) ? 0 : j.meios + 1, lance: j.lance, posicoes: j.posicoes, historico: [], capturas: j.capturas };
 }
 
-function buscarJS(j, limiteMs = 380, maxProf = 4) {
+function buscarJS(j, limiteMs = 380, maxProf = 8) {
   const fim = Date.now() + limiteMs;
   const raiz = X.lancesLegais(j);
   if (!raiz.length) return null;
@@ -212,17 +214,39 @@ function buscarJS(j, limiteMs = 380, maxProf = 4) {
   return melhorGlobal;
 }
 
-// Devolve um lance UCI (ex.: 'e7e5' ou 'e7e8q') ou null se não houver lances legais.
-export async function escolherLanceBot(estado, { movetimeMs = 650 } = {}) {
-  const legais = X.lancesLegais(estado);
-  if (!legais.length) return null;
+function buscarNoWorker(estado, limiteMs) {
+  return new Promise((resolve, reject) => {
+    const w = new Worker(new URL(import.meta.url), { workerData: { xadrezBot: true, estado, limiteMs } });
+    const timer = setTimeout(() => { w.terminate(); reject(new Error('timeout motor interno')); }, limiteMs + 5000);
+    w.once('message', uci => { clearTimeout(timer); resolve(uci); w.terminate(); });
+    w.once('error', err => { clearTimeout(timer); reject(err); });
+    w.once('exit', () => { clearTimeout(timer); reject(new Error('motor interno encerrou')); });
+  });
+}
+
+if (!isMainThread && workerData?.xadrezBot) {
+  const l = buscarJS(workerData.estado, workerData.limiteMs);
+  parentPort.postMessage(l ? X.casaNome(l.de) + X.casaNome(l.para) + (l.promo ? l.promo.toLowerCase() : '') : null);
+}
+
+async function pensar(estado, movetimeMs) {
   if (STOCKFISH_BIN) {
     try {
       const uci = await buscarStockfish(X.paraFEN(estado), movetimeMs, 18);
       if (uci) return uci;
     } catch {}
   }
-  const l = buscarJS(estado, Math.min(420, movetimeMs), 4);
-  if (!l) return null;
-  return X.casaNome(l.de) + X.casaNome(l.para) + (l.promo ? l.promo.toLowerCase() : '');
+  return buscarNoWorker(estado, movetimeMs);
+}
+
+// Um lance por vez: a VM divide o processador com a voz e as transmissões. Esperar na fila
+// não custa nada a quem joga (o relógio só anda na vez da pessoa).
+let fila = Promise.resolve();
+
+// Devolve um lance UCI (ex.: 'e7e5' ou 'e7e8q') ou null se não houver lances legais.
+export function escolherLanceBot(estado, { movetimeMs = 650 } = {}) {
+  if (!X.lancesLegais(estado).length) return Promise.resolve(null);
+  const vez = fila.then(() => pensar(estado, movetimeMs));
+  fila = vez.catch(() => {});
+  return vez;
 }

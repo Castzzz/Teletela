@@ -59,7 +59,8 @@ export function configurarXadrez({ socket, appState, showToast }) {
   let invertidoManual = false;
   let selecionada = null; // índice 0..63
   let promoPendente = null; // { de, para }
-  let arrastandoDe = null;
+  let ignorarClique = false;
+  let arraste = null; // { de, x, y, fantasma }: peça sendo arrastada
 
   let estiloPecas = localStorage.getItem('teletela-xadrez-pecas') || 'chessnut'; // 'chessnut' | 'pecas'
   let temaTab = localStorage.getItem('teletela-xadrez-tema') || 'madeira'; // 'madeira' | 'torneio' | 'noite'
@@ -184,7 +185,7 @@ export function configurarXadrez({ socket, appState, showToast }) {
           sub = cor === 'w' ? 'Brancas' : 'Pretas';
         } else {
           nome = `Chefão (${st.info?.motor || 'Bot'})`;
-          sub = st.pensando ? 'Pensando…' : `Elo ${st.info?.elo || '2000+'}`;
+          sub = st.pensando ? 'Pensando…' : (st.info?.elo ? `Elo ${st.info.elo}` : '');
         }
       } else {
         nome = cor === 'b' ? `Chefão (${bot?.info?.motor || 'Bot'})` : (appState.myUser?.name || 'Você');
@@ -225,13 +226,13 @@ export function configurarXadrez({ socket, appState, showToast }) {
         const clara = (l + c) % 2 === 0;
         const p = j.tab[idx];
         const ehUlt = ult && (ult.de === idx || ult.para === idx);
-        const ehSel = selecionada === idx;
+        const ehSel = selecionada === idx && podeJogarAgora();
         const alvo = legaisSel.get(idx);
         const ehXeque = idx === reiXeque;
         const coordLin = visCol === 0 ? `<span class="xd-c-lin">${8 - l}</span>` : '';
         const coordCol = visLin === 7 ? `<span class="xd-c-col">${COLS[c]}</span>` : '';
         const pecaHtml = p
-          ? `<img class="xd-peca" src="${pecaUrl(p)}" alt="${p}" draggable="${podeJogarAgora() && p[0] === j.vez ? 'true' : 'false'}">`
+          ? `<img class="xd-peca" src="${pecaUrl(p)}" alt="${p}" draggable="false">`
           : '';
         const marca = alvo ? `<span class="xd-alvo${alvo.captura ? ' cap' : ''}"></span>` : '';
         h += `<button type="button" class="xd-casa ${clara ? 'clara' : 'escura'}${ehUlt ? ' ult' : ''}${ehSel ? ' sel' : ''}${ehXeque ? ' xeque' : ''}" data-casa="${idx}" aria-label="${X.casaNome(idx)}">${coordLin}${coordCol}${marca}${pecaHtml}</button>`;
@@ -265,10 +266,10 @@ export function configurarXadrez({ socket, appState, showToast }) {
     tabBtnAmigos.disabled = !naCall;
 
     if (modo === 'bot') {
-      const b = bot || { ativo: false, info: { motor: 'Bot', elo: '2000+' }, chefao: { entrada: 100, premio: 50000 } };
+      const b = bot || { ativo: false, info: { motor: 'Bot' }, chefao: { entrada: 100, premio: 50000 } };
       const ch = b.chefao || { entrada: 100, premio: 50000 };
       if (!b.ativo) {
-        statusEl.textContent = `Enfrente o Chefão (${b.info?.motor || 'Bot'}, Elo ${b.info?.elo || '2000+'}).`;
+        statusEl.textContent = `Enfrente o Chefão (${b.info?.motor || 'Bot'}${b.info?.elo ? `, Elo ${b.info.elo}` : ''}).`;
       } else if (b.fase === 'jogando') {
         statusEl.textContent = b.pensando ? 'O Chefão está pensando…' : b.vez === b.corJogador ? (b.xeque ? 'Xeque! Sua vez.' : 'Sua vez de jogar.') : 'Vez do Chefão…';
       } else if (b.resultado) {
@@ -303,8 +304,9 @@ export function configurarXadrez({ socket, appState, showToast }) {
       }
       if (m.fase === 'espera') {
         const n = (m.assentos.w ? 1 : 0) + (m.assentos.b ? 1 : 0);
-        statusEl.textContent = n === 0 ? 'Mesa livre — escolha aposta, tempo e sente de um lado.'
-          : 'Aguardando o segundo jogador sentar…';
+        statusEl.textContent = n === 0 ? 'Mesa livre. Escolha aposta, tempo e sente de um lado.'
+          : n === 1 ? 'Aguardando o segundo jogador sentar…'
+          : 'Os dois confirmam a aposta pra começar.';
       } else if (m.fase === 'jogando') {
         const nomeVez = m.assentos[m.vez]?.nome || (m.vez === 'w' ? 'Brancas' : 'Pretas');
         statusEl.textContent = (m.xeque ? 'Xeque! ' : '') + (m.eu === m.vez ? 'Sua vez de jogar.' : `Vez de ${nomeVez}.`)
@@ -318,16 +320,25 @@ export function configurarXadrez({ socket, appState, showToast }) {
 
       let h = '';
       if (m.fase !== 'jogando') {
+        // Só quem está sentado (ou a mesa vazia) muda aposta e relógio.
+        const trava = !m.eu && (m.assentos.w || m.assentos.b) ? ' disabled' : '';
         h += `<div class="xd-cfg">
-          <label><span>Aposta (cada)</span><select data-xd-cfg="aposta">${APOSTAS.map(v => `<option value="${v}"${v === m.aposta ? ' selected' : ''}>${v === 0 ? 'Amistoso (0)' : `${fmt(v)} coins`}</option>`).join('')}</select></label>
-          <label><span>Relógio</span><select data-xd-cfg="tempoId">${TEMPOS.map(t => `<option value="${t.id}"${t.id === m.tempoId ? ' selected' : ''}>${t.nome}</option>`).join('')}</select></label>
+          <label><span>Aposta (cada)</span><select data-xd-cfg="aposta"${trava}>${APOSTAS.map(v => `<option value="${v}"${v === m.aposta ? ' selected' : ''}>${v === 0 ? 'Amistoso (0)' : `${fmt(v)} coins`}</option>`).join('')}</select></label>
+          <label><span>Relógio</span><select data-xd-cfg="tempoId"${trava}>${TEMPOS.map(t => `<option value="${t.id}"${t.id === m.tempoId ? ' selected' : ''}>${t.nome}</option>`).join('')}</select></label>
         </div>`;
         h += `<div class="xd-linha-btns">
           <button type="button" class="xd-btn${m.eu === 'w' ? ' ativo' : ''}" data-xd-sentar="w" ${m.assentos.w && m.eu !== 'w' ? 'disabled' : ''}>${m.assentos.w ? `Brancas: ${esc(m.assentos.w.nome)}` : 'Sentar Brancas'}</button>
           <button type="button" class="xd-btn${m.eu === 'b' ? ' ativo' : ''}" data-xd-sentar="b" ${m.assentos.b && m.eu !== 'b' ? 'disabled' : ''}>${m.assentos.b ? `Pretas: ${esc(m.assentos.b.nome)}` : 'Sentar Pretas'}</button>
           ${m.eu ? '<button type="button" class="xd-btn" data-xd-levantar>Levantar</button>' : ''}
-          ${m.fase === 'fim' && m.eu && m.assentos.w && m.assentos.b ? '<button type="button" class="xd-btn ouro" data-xd-revanche>Revanche (troca cores)</button>' : ''}
         </div>`;
+        if (m.eu && m.assentos.w && m.assentos.b) {
+          const euPronto = m.assentos[m.eu].pronto, rival = m.assentos[X.oposta(m.eu)];
+          const valor = m.aposta > 0 ? ` · ${fmt(m.aposta)} coins` : ' · amistoso';
+          h += euPronto
+            ? `<div class="xd-linha-btns"><button type="button" class="xd-btn" data-xd-pronto="0">Esperando ${esc(rival.nome)}… (cancelar)</button></div>`
+            : `${rival.pronto ? `<p class="xd-espectador"><b>${esc(rival.nome)}</b> quer ${m.fase === 'fim' ? 'revanche' : 'jogar'}.</p>` : ''}
+              <div class="xd-linha-btns"><button type="button" class="xd-btn ouro" data-xd-pronto="1">${m.fase === 'fim' ? 'Revanche, cores trocadas' : 'Pronto'}${valor}</button></div>`;
+        }
       } else if (m.eu) {
         const ofertaRecebida = m.empatePropostoPor && m.empatePropostoPor !== m.eu;
         const ofertaEnviada = m.empatePropostoPor === m.eu;
@@ -393,6 +404,7 @@ export function configurarXadrez({ socket, appState, showToast }) {
 
   function aplicarEstado(d) {
     recebidoEm = performance.now();
+    if (promoPendente && (modo === 'bot' ? d.bot : d.mesa)?.fase === 'fim') { promoPendente = null; promoEl.hidden = true; }
     if (d.mesa) {
       const ant = mesa?.historico?.length || 0;
       mesa = d.mesa;
@@ -406,10 +418,10 @@ export function configurarXadrez({ socket, appState, showToast }) {
     desenhar();
   }
 
-  // ---- Cliques e Drag & Drop no tabuleiro ----
+  // ---- Cliques e arrastar no tabuleiro ----
   tabEl.addEventListener('click', ev => {
     const b = ev.target.closest('[data-casa]');
-    if (!b || !podeJogarAgora()) return;
+    if (!b || ignorarClique || !podeJogarAgora()) return;
     const idx = Number(b.dataset.casa);
     const st = estadoAtivo(), j = jogoLocal(st);
     if (selecionada != null) {
@@ -422,28 +434,52 @@ export function configurarXadrez({ socket, appState, showToast }) {
     else if (selecionada != null) { selecionada = null; desenharTabuleiro(); }
   });
 
-  tabEl.addEventListener('dragstart', ev => {
-    const b = ev.target.closest('[data-casa]');
-    if (!b || !podeJogarAgora()) { ev.preventDefault(); return; }
-    const idx = Number(b.dataset.casa);
-    const j = jogoLocal(estadoAtivo());
-    if (!j.tab[idx] || j.tab[idx][0] !== j.vez) { ev.preventDefault(); return; }
-    arrastandoDe = idx;
-    selecionada = idx;
-    ev.dataTransfer?.setData('text/plain', String(idx));
+  // Arrastar com o ponteiro (mouse e toque): o arrastar nativo do HTML não funciona dentro de
+  // <button> e quebraria quando o tabuleiro é redesenhado no meio.
+  const casaEm = (x, y) => {
+    const c = document.elementFromPoint(x, y)?.closest('[data-casa]');
+    return c && tabEl.contains(c) ? Number(c.dataset.casa) : null;
+  };
+  function soltarArraste() {
+    arraste?.fantasma?.remove();
+    tabEl.classList.remove('arrastando');
+    arraste = null;
+  }
+  tabEl.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0 || !ev.isPrimary || !podeJogarAgora()) return;
+    const idx = casaEm(ev.clientX, ev.clientY), st = estadoAtivo();
+    if (idx == null || st.tab[idx]?.[0] !== st.vez) return;
+    arraste = { de: idx, x: ev.clientX, y: ev.clientY, fantasma: null };
   });
-  tabEl.addEventListener('dragover', ev => { if (arrastandoDe != null) ev.preventDefault(); });
-  tabEl.addEventListener('drop', ev => {
-    if (arrastandoDe == null) return;
-    ev.preventDefault();
-    const b = ev.target.closest('[data-casa]');
-    const de = arrastandoDe;
-    arrastandoDe = null;
-    if (!b) return;
-    const para = Number(b.dataset.casa);
-    if (de !== para) tentarMover(de, para);
+  window.addEventListener('pointermove', ev => {
+    if (!arraste) return;
+    if (!arraste.fantasma) {
+      if (Math.hypot(ev.clientX - arraste.x, ev.clientY - arraste.y) < 6) return; // ainda é clique
+      selecionada = arraste.de;
+      desenharTabuleiro();
+      const img = tabEl.querySelector(`[data-casa="${arraste.de}"] .xd-peca`);
+      if (!img) return soltarArraste();
+      const r = img.getBoundingClientRect();
+      arraste.fantasma = img.cloneNode();
+      arraste.fantasma.className = 'xd-fantasma';
+      arraste.fantasma.style.width = r.width + 'px';
+      document.body.append(arraste.fantasma);
+      tabEl.classList.add('arrastando');
+    }
+    arraste.fantasma.style.transform = `translate(${ev.clientX}px, ${ev.clientY}px) translate(-50%, -50%)`;
   });
-  tabEl.addEventListener('dragend', () => { arrastandoDe = null; });
+  window.addEventListener('pointerup', ev => {
+    if (!arraste) return;
+    const { de, fantasma } = arraste;
+    soltarArraste();
+    if (!fantasma) return; // foi só um clique
+    // O clique que vem logo depois de soltar não pode mexer na seleção.
+    ignorarClique = true;
+    setTimeout(() => { ignorarClique = false; });
+    const para = casaEm(ev.clientX, ev.clientY);
+    if (para != null && para !== de) tentarMover(de, para);
+  });
+  window.addEventListener('pointercancel', soltarArraste);
 
   promoEl.addEventListener('click', ev => {
     const b = ev.target.closest('[data-xd-promo]');
@@ -459,7 +495,8 @@ export function configurarXadrez({ socket, appState, showToast }) {
     if (d.xdModo) {
       if (d.xdModo === 'amigos' && !appState.currentChannelId) return showToast('Entre numa call pra jogar na mesa dos amigos.', 'info');
       modo = d.xdModo;
-      selecionada = null;
+      selecionada = promoPendente = null;
+      promoEl.hidden = true;
       invertidoManual = false;
       consultar();
       desenhar();
@@ -467,14 +504,14 @@ export function configurarXadrez({ socket, appState, showToast }) {
     }
     if (d.xdInverter != null) { invertidoManual = !invertidoManual; desenharTabuleiro(); return; }
     if (d.xdSentar) {
-      const r = await pedir({ acao: 'sentar', cor: d.xdSentar });
+      const r = await pedir({ acao: 'sentar', cor: d.xdSentar, aposta: mesa?.aposta });
       if (r.erro) showToast(r.erro, 'error');
       if (r.carteira) atualizarCarteira(r.carteira);
       aplicarEstado(r);
       return;
     }
     if (d.xdLevantar != null) { const r = await pedir({ acao: 'levantar' }); if (r.erro) showToast(r.erro, 'error'); aplicarEstado(r); return; }
-    if (d.xdRevanche != null) { const r = await pedir({ acao: 'revanche' }); if (r.erro) showToast(r.erro, 'error'); if (r.carteira) atualizarCarteira(r.carteira); aplicarEstado(r); return; }
+    if (d.xdPronto) { const r = await pedir({ acao: 'pronto', aposta: mesa?.aposta, pronto: d.xdPronto === '1' }); if (r.erro) showToast(r.erro, 'error'); if (r.carteira) atualizarCarteira(r.carteira); aplicarEstado(r); return; }
     if (d.xdDesistir != null) { const r = await pedir({ acao: 'desistir' }); if (r.erro) showToast(r.erro, 'error'); if (r.carteira) atualizarCarteira(r.carteira); aplicarEstado(r); return; }
     if (d.xdProporEmpate != null) { const r = await pedir({ acao: 'propor-empate' }); if (r.erro) showToast(r.erro, 'error'); aplicarEstado(r); return; }
     if (d.xdAceitarEmpate != null) { const r = await pedir({ acao: 'aceitar-empate' }); if (r.erro) showToast(r.erro, 'error'); if (r.carteira) atualizarCarteira(r.carteira); aplicarEstado(r); return; }
@@ -540,7 +577,9 @@ export function configurarXadrez({ socket, appState, showToast }) {
   }
 
   socket.on('mesa-xadrez', d => {
-    if (d?.canal === appState.currentChannelId && d.mesa) aplicarEstado({ mesa: d.mesa });
+    if (d?.canal !== appState.currentChannelId || !d.mesa) return;
+    if (d.carteira) atualizarCarteira(d.carteira);
+    aplicarEstado({ mesa: d.mesa });
   });
   socket.on('xadrez-bot', d => {
     if (d?.carteira) atualizarCarteira(d.carteira);
