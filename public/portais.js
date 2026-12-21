@@ -329,8 +329,8 @@ export function configurarPortais({ socket, appState, showToast }) {
         const s = SIMBOLOS[id];
         return `<li><span class="portais-mini-ic">${htmlArte(id)}</span><b>${s.nome}</b><small>5 iguais: ${s.paga5}× · 15+: ${s.paga15}×</small></li>`;
       }).join('')
-        + `<li><span class="portais-mini-ic">${htmlArte(WILD)}</span><b>Portal Wild</b><small>Nasce em ×1, sobe +1× e salta; 2+ no mesmo cluster se fundem multiplicando!</small></li>`
-        + `<li><span class="portais-mini-ic">${htmlArte(SCATTER)}</span><b>Fenda (Scatter)</b><small>3 a 7+ abrem 10 a 18 Giros Grátis com Portais persistentes</small></li>`;
+        + `<li><span class="portais-mini-ic">${htmlArte(WILD)}</span><b>Portal Wild</b><small>Nasce em ×1, soma +1× por naipe conectado (+2×/+3× em vários) e 2+ no mesmo cluster se multiplicam (4× e 5× → 20×)!</small></li>`
+        + `<li><span class="portais-mini-ic">${htmlArte(SCATTER)}</span><b>Fenda (Scatter)</b><small>3 = 10 Giros Grátis (4=12, 5=14, 6=16, 7+=18) com Portais persistentes</small></li>`;
     }
     if (apostaMenu) {
       apostaMenu.innerHTML = APOSTAS.map((v, i) =>
@@ -506,8 +506,16 @@ export function configurarPortais({ socket, appState, showToast }) {
           som.portal();
           for (const n of pendNasc) soltarOndaPortal(n.c, n.l, 'nasce');
         }
+        if (pendMov?.length) {
+          for (const m of pendMov) {
+            if (m.somou >= 2) soltarOndaPortal(m.para[0], m.para[1], 'nasce', `+${m.somou}× → ×${m.mult}`);
+          }
+        }
         if (pendFus?.length) {
-          for (const f of pendFus) soltarOndaPortal(f.destino.c, f.destino.l, 'fusao', `FUSÃO ×${f.destino.mult}!`);
+          for (const f of pendFus) {
+            const conta = f.origens.map(o => `${o.mult}×`).join('·');
+            soltarOndaPortal(f.destino.c, f.destino.l, 'fusao', `${conta} = ×${f.destino.mult}!`);
+          }
         }
         som.tumble();
         pendNasc = pendMov = pendFus = null;

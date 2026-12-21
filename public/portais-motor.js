@@ -18,26 +18,26 @@ export const MAX_WILD_MULT = 2500;
 // 7 símbolos pagantes (3 menores + 4 relíquias maiores).
 // pagaBase é o pagamento para cluster de 5; escala exponencialmente até 15+ (Tabela Cluster 7×7).
 export const SIMBOLOS = {
-  frasco:     { nome: 'Poção Azul',     peso: 19, paga5: 0.32, paga15: 32 },
-  ampulheta:  { nome: 'Ampulheta',      peso: 18, paga5: 0.40, paga15: 40 },
-  pergaminho: { nome: 'Pergaminho',     peso: 17, paga5: 0.50, paga15: 55 },
-  anel:       { nome: 'Anel Arcano',    peso: 15, paga5: 0.65, paga15: 76 },
-  calice:     { nome: 'Cálice Rubi',    peso: 13, paga5: 0.88, paga15: 110 },
-  espada:     { nome: 'Lâmina Solar',   peso: 11, paga5: 1.20, paga15: 160 },
-  amuleto:    { nome: 'Amuleto Astral', peso: 9,  paga5: 1.70, paga15: 230 },
+  frasco:     { nome: 'Poção Azul',     peso: 19, paga5: 0.37, paga15: 37 },
+  ampulheta:  { nome: 'Ampulheta',      peso: 18, paga5: 0.46, paga15: 46 },
+  pergaminho: { nome: 'Pergaminho',     peso: 17, paga5: 0.58, paga15: 64 },
+  anel:       { nome: 'Anel Arcano',    peso: 15, paga5: 0.76, paga15: 88 },
+  calice:     { nome: 'Cálice Rubi',    peso: 13, paga5: 1.02, paga15: 128 },
+  espada:     { nome: 'Lâmina Solar',   peso: 11, paga5: 1.40, paga15: 185 },
+  amuleto:    { nome: 'Amuleto Astral', peso: 9,  paga5: 1.95, paga15: 265 },
 };
 export const IDS_PAGANTES = Object.keys(SIMBOLOS);
 export const SCATTER = 'fenda';
 export const WILD = 'portal';
 
-export const PESO_SCATTER_BASE = 0.68;
-export const PESO_SCATTER_ANTE = 0.96; // Aposta Ante (+25%): mais chance de bônus
+export const PESO_SCATTER_BASE = 0.70;
+export const PESO_SCATTER_ANTE = 0.88; // Aposta Ante (+25%): mais chance de bônus
 export const PESO_SCATTER_BONUS = 0.62;
 
 // Compras / modos especiais (em múltiplo da aposta).
 export const COMPRAS = {
-  ante:  { nome: 'Aposta Ante',    mult: 1.25, desc: '+25% na aposta pra dobrar a chance de ativar os Giros Grátis.' },
-  bonus: { nome: 'Comprar Bônus',  mult: 80,   desc: 'Ativa imediatamente de 10 a 18 Giros Grátis (3 a 7 Fendas).' },
+  ante:  { nome: 'Aposta Ante',    mult: 1.25, desc: '+25% na aposta pra aumentar a chance de ativar os Giros Grátis.' },
+  bonus: { nome: 'Comprar Bônus',  mult: 75,   desc: '10 giros grátis com 3 Fendas (12 a 18 giros se cair 4 a 7 Fendas).' },
 };
 export const precoCompra = (modo, aposta) => COMPRAS[modo] ? Math.round(COMPRAS[modo].mult * aposta) : null;
 
@@ -149,9 +149,9 @@ export function criarMotor({ aleatorio = Math.random } = {}) {
   }
 
   // Roda um giro completo (queda inicial + todos os tumbles + nascimento/movimento/fusão de Portais).
-  function rodarGiro(aposta, { pesoScatter, wilds = new Map(), nextWildIdRef = { v: 1 }, scattersForcados = 0, tetoRestante = Infinity } = {}) {
+  function rodarGiro(aposta, { pesoScatter = PESO_SCATTER_BASE, wilds = new Map(), nextWildIdRef = { v: 1 }, scattersForcados = 0, tetoRestante = Infinity, gradeInicial = null } = {}) {
     const eventos = [];
-    const g = novaGrade(pesoScatter, wilds, scattersForcados);
+    const g = gradeInicial ? copiarGrade(gradeInicial) : novaGrade(pesoScatter, wilds, scattersForcados);
 
     eventos.push({
       tipo: 'inicio',
@@ -200,19 +200,30 @@ export function criarMotor({ aleatorio = Math.random } = {}) {
       }
       ganhoGiro = +(ganhoGiro + ganhoPasso).toFixed(2);
 
-      // Atualiza os Fire Portal Wilds: nascimentos, saltos (+1×) e FUSÕES (2+ no mesmo cluster)!
+      // Conta em quantos clusters (naipes diferentes) cada Portal Wild participou neste passo!
+      const clustersPorWild = new Map();
+      for (const cl of passosCluster) {
+        for (const w of cl.wilds) {
+          const wk = CHAVE(w.c, w.l);
+          clustersPorWild.set(wk, (clustersPorWild.get(wk) || 0) + 1);
+        }
+      }
+
+      // Atualiza os Fire Portal Wilds:
+      // - 2+ Portais no mesmo cluster: se FUNDEM multiplicando os multiplicadores (ex.: 4× e 5× → 20×;
+      //   se algum deles também conectou em outros naipes no mesmo passo, soma +1 por naipe extra)
+      // - 1 Portal conectado em K naipes diferentes: soma +K no multiplicador e salta pra casa do cluster
+      // - Cluster sem Portal: nasce 1 novo Portal Wild em ×1
       const nascidos = [];
       const movidos = [];
       const fundidos = [];
-      const reservados = new Set(); // casas ocupadas pelos Wilds após este tumble
-      // Wilds que NÃO participaram continuam onde estão
+      const reservados = new Set();
       for (const k of wilds.keys()) if (!wildsUsados.has(k)) reservados.add(k);
 
-      const wildsProcessados = new Set(); // evita mover o mesmo wild 2× se tocou 2 clusters
+      const wildsProcessados = new Set();
       const proximosWilds = new Map();
       for (const [k, w] of wilds.entries()) if (!wildsUsados.has(k)) proximosWilds.set(k, w);
 
-      // Processa primeiro clusters com 2+ wilds (fusão!), depois 1 wild (sobe +1× e move), depois 0 wilds (nasce ×1)
       const ordenados = [...passosCluster].sort((a, b) => b.wilds.length - a.wilds.length);
 
       for (const cl of ordenados) {
@@ -220,15 +231,16 @@ export function criarMotor({ aleatorio = Math.random } = {}) {
         const candidatas = cl.casas.filter(([c, l]) => !reservados.has(CHAVE(c, l)));
 
         if (ativos.length >= 2) {
-          // FUSÃO DE PORTAIS: todos se fundem em 1 único Portal multiplicando seus multiplicadores!
+          // FUSÃO DE PORTAIS: 4× e 5× vira 20× (produto exato; 1× e 1× vira 2× pra não estagnar)
           let prod = 1;
+          let naipesExtras = 0;
           for (const w of ativos) {
             const wk = CHAVE(w.c, w.l);
             wildsProcessados.add(wk);
             prod = Math.min(MAX_WILD_MULT, prod * w.mult);
+            naipesExtras += Math.max(0, (clustersPorWild.get(wk) || 1) - 1);
           }
-          // Multiplica os multiplicadores dos Portais fundidos e soma +1 pela vitória atual
-          const novoMult = Math.min(MAX_WILD_MULT, prod + 1);
+          const novoMult = Math.min(MAX_WILD_MULT, (prod <= 1 ? 2 : prod) + naipesExtras);
           const destino = candidatas.length ? candidatas[Math.floor(aleatorio() * candidatas.length)] : [ativos[0].c, ativos[0].l];
           const dk = CHAVE(destino[0], destino[1]);
           reservados.add(dk);
@@ -239,18 +251,19 @@ export function criarMotor({ aleatorio = Math.random } = {}) {
             destino: { id: novoW.id, c: destino[0], l: destino[1], mult: novoW.mult },
           });
         } else if (ativos.length === 1) {
-          // 1 PORTAL: sobe +1× e salta pra uma casa adjacente do cluster (ou aleatória do cluster)
+          // 1 PORTAL: soma +1 pra cada naipe (cluster diferente) em que conectou neste passo!
           const w = ativos[0];
           const wk = CHAVE(w.c, w.l);
           wildsProcessados.add(wk);
+          const ganhoMult = clustersPorWild.get(wk) || 1;
           const adj = candidatas.filter(([c, l]) => Math.abs(c - w.c) + Math.abs(l - w.l) === 1);
           const pool = adj.length ? adj : candidatas;
           const destino = pool.length ? pool[Math.floor(aleatorio() * pool.length)] : [w.c, w.l];
           const dk = CHAVE(destino[0], destino[1]);
           reservados.add(dk);
-          const novoMult = Math.min(MAX_WILD_MULT, w.mult + 1);
+          const novoMult = Math.min(MAX_WILD_MULT, w.mult + ganhoMult);
           proximosWilds.set(dk, { id: w.id, mult: novoMult });
-          movidos.push({ id: w.id, de: [w.c, w.l], para: [destino[0], destino[1]], mult: novoMult });
+          movidos.push({ id: w.id, de: [w.c, w.l], para: [destino[0], destino[1]], mult: novoMult, somou: ganhoMult });
         } else if (cl.wilds.length === 0 && candidatas.length > 0) {
           // SEM PORTAL NO CLUSTER: nasce 1 novo Fire Portal Wild (×1) numa casa vazia do cluster!
           const destino = candidatas[Math.floor(aleatorio() * candidatas.length)];
@@ -345,11 +358,11 @@ export function criarMotor({ aleatorio = Math.random } = {}) {
     return { eventos, total: ganhoGiro, girosGanhos, scatters: scatters.length, wilds, cortou };
   }
 
-  // Sorteia quantos scatters caem numa compra de bônus (3: 74%, 4: 18%, 5: 6%, 6: 1.5%, 7: 0.5%)
+  // Compra de bônus: normalmente 3 Fendas (10 giros grátis); raramente 4 a 7 Fendas (12 a 18 giros)
   function sortearScattersCompra() {
     const r = aleatorio();
-    if (r < 0.74) return 3;
-    if (r < 0.92) return 4;
+    if (r < 0.85) return 3;
+    if (r < 0.94) return 4;
     if (r < 0.98) return 5;
     if (r < 0.995) return 6;
     return 7;
@@ -400,5 +413,5 @@ export function criarMotor({ aleatorio = Math.random } = {}) {
     return { base, bonus, total: +total.toFixed(2), fator, modo };
   }
 
-  return { jogar };
+  return { jogar, rodarGiro };
 }

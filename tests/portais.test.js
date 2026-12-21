@@ -85,6 +85,55 @@ test('portais-motor: cluster cria Portal Wild ×1, participa sobe +1× e 2+ Port
   assert.ok(viuPersistente, 'Portais devem persistir entre os giros grátis');
 });
 
+test('portais-motor: fusão 4× e 5× vira 20× exatos; Portal em 2 ou 3 naipes soma +2 ou +3', () => {
+  const m = criarMotor({ aleatorio: semente(101) });
+
+  // 1) Fusão exata: Portal 4× + Portal 5× no mesmo cluster de frascos → 20×!
+  const gradeFusao = Array.from({ length: COLS }, (_, c) =>
+    Array.from({ length: LINS }, (_, l) => ['ampulheta', 'pergaminho', 'anel', 'calice'][(c + l) % 4])
+  );
+  // Cluster de 5: (0,0)=frasco, (1,0)=WILD(4×), (2,0)=frasco, (3,0)=WILD(5×), (4,0)=frasco
+  gradeFusao[0][0] = 'frasco';
+  gradeFusao[1][0] = WILD;
+  gradeFusao[2][0] = 'frasco';
+  gradeFusao[3][0] = WILD;
+  gradeFusao[4][0] = 'frasco';
+  const wildsFusao = new Map([['1,0', { id: 1, mult: 4 }], ['3,0', { id: 2, mult: 5 }]]);
+  const rFus = m.rodarGiro(10, { gradeInicial: gradeFusao, wilds: wildsFusao });
+  const evFus = rFus.eventos.find(e => e.tipo === 'cluster');
+  assert.equal(evFus.fundidos.length, 1);
+  assert.equal(evFus.fundidos[0].destino.mult, 20, '4× e 5× devem se multiplicar virando 20×');
+  assert.equal(evFus.clusters[0].mult, 20, 'cluster deve pagar com 20×');
+
+  // 2) Portal conectando em 2 naipes diferentes ao mesmo tempo soma +2 (3× → 5×)
+  const grade2 = Array.from({ length: COLS }, (_, c) =>
+    Array.from({ length: LINS }, (_, l) => ['ampulheta', 'pergaminho', 'anel', 'amuleto'][(c * 2 + l) % 4])
+  );
+  // Portal em (2,2) com mult 3×: esquerda/cima tem 4 frascos, direita/baixo tem 4 calices
+  grade2[2][2] = WILD;
+  for (const [c, l] of [[1, 2], [0, 2], [1, 1], [0, 1]]) grade2[c][l] = 'frasco';
+  for (const [c, l] of [[3, 2], [4, 2], [3, 3], [4, 3]]) grade2[c][l] = 'calice';
+  const r2 = m.rodarGiro(10, { gradeInicial: grade2, wilds: new Map([['2,2', { id: 1, mult: 3 }]]) });
+  const ev2 = r2.eventos.find(e => e.tipo === 'cluster');
+  assert.equal(ev2.movidos.length, 1);
+  assert.equal(ev2.movidos[0].somou, 2);
+  assert.equal(ev2.movidos[0].mult, 5, 'Portal 3× conectando em 2 naipes deve somar +2 e virar 5×');
+
+  // 3) Portal conectando em 3 naipes diferentes ao mesmo tempo soma +3 (2× → 5×)
+  const grade3 = Array.from({ length: COLS }, (_, c) =>
+    Array.from({ length: LINS }, (_, l) => ['ampulheta', 'pergaminho', 'anel', 'amuleto'][(c * 2 + l) % 4])
+  );
+  grade3[3][3] = WILD;
+  for (const [c, l] of [[2, 3], [1, 3], [0, 3], [0, 2]]) grade3[c][l] = 'frasco';
+  for (const [c, l] of [[4, 3], [5, 3], [6, 3], [6, 2]]) grade3[c][l] = 'calice';
+  for (const [c, l] of [[3, 4], [3, 5], [3, 6], [4, 6]]) grade3[c][l] = 'espada';
+  const r3 = m.rodarGiro(10, { gradeInicial: grade3, wilds: new Map([['3,3', { id: 1, mult: 2 }]]) });
+  const ev3 = r3.eventos.find(e => e.tipo === 'cluster');
+  assert.equal(ev3.movidos.length, 1);
+  assert.equal(ev3.movidos[0].somou, 3);
+  assert.equal(ev3.movidos[0].mult, 5, 'Portal 2× conectando em 3 naipes deve somar +3 e virar 5×');
+});
+
 test('portais-motor: Wilds ficam marcados corretamente na grade após queda', () => {
   const m = criarMotor({ aleatorio: semente(555) });
   for (let i = 0; i < 40; i++) {
