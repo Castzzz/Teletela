@@ -568,13 +568,18 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     const linhas = R.linhasCardapio(x), vagas = R.vagasCardapio(x), lista = x.cardapio || [];
     const vendendo = linhas.filter(l => l.vendendo).length, rende = linhas.reduce((t, l) => t + l.rendeHora, 0);
     const botao = (attr, rotulo, txt, ok = true) => meu ? `<button type="button" class="cardapio-btn" ${attr} aria-label="${rotulo}" title="${rotulo}" ${ok ? '' : 'disabled'}>${txt}</button>` : '';
-    let h = `<p class="ajuda-bar-intro">Os clientes compram <b>só o que está no cardápio</b>, toda hora, e o dinheiro cai no cofre. Cada item vendendo dá <b>+${Math.round(CK.CARDAPIO_MULT * 100)}% de F$</b> nas máquinas.</p>`;
-    h += `<div class="cardapio-resumo"><span><b>${lista.length}</b> de ${vagas} vagas</span><span><b>${vendendo}</b> vendendo · +${Math.round(vendendo * CK.CARDAPIO_MULT * 100)}% de F$</span><span>Rende <b>${fmt(rende)} coins/h</b></span></div>`;
-    h += '<ol class="cardapio-lista">' + (linhas.map((l, i) => `<li class="${l.vendendo ? '' : 'acabou'}">`
+    let h = `<div class="cardapio-cab">`
+      + `<p class="ajuda-bar-intro">Os clientes compram <b>só o que está no cardápio</b>, toda hora, e o dinheiro cai no cofre. Cada item vendendo dá <b>+${Math.round(CK.CARDAPIO_MULT * 100)}% de F$</b> nas máquinas.</p>`
+      + `<div class="cardapio-resumo"><span><b>${lista.length}</b> de ${vagas} vagas</span><span><b>${vendendo}</b> vendendo · +${Math.round(vendendo * CK.CARDAPIO_MULT * 100)}% de F$</span><span>Rende <b>${fmt(rende)} coins/h</b></span></div>`
+      + `</div>`;
+    const colAtual = `<section class="cardapio-col cardapio-col-atual" aria-label="Itens no cardápio">`
+      + `<h4 class="cardapio-col-titulo">No cardápio <small>${lista.length}/${vagas}</small></h4>`
+      + '<ol class="cardapio-lista">' + (linhas.map((l, i) => `<li class="${l.vendendo ? '' : 'acabou'}">`
       + `<img src="cassino/${l.icone}.png" alt="" draggable="false"><span class="cardapio-nome"><b>${esc(l.nome)}</b><small>${l.colheita ? 'Celeiro' : 'Despensa'} · ${fmt(l.estoque)} em estoque</small></span>`
       + `<span class="cardapio-conta">${l.vendendo ? `${dec(l.porHora)}/h × ${dec(l.preco)} = <b>${fmt(l.rendeHora)}/h</b><small>acaba em ${horasTxt(l.acabaEm)}</small>` : '<b class="cardapio-acabou">Acabou</b><small>não vende nem dá bônus</small>'}</span>`
       + `<span class="cardapio-acoes">${botao(`data-cardapio-subir="${i}"`, 'Subir', '↑', i > 0)}${botao(`data-cardapio-tirar="${l.id}"`, `Tirar ${esc(l.nome)} do cardápio`, '×')}</span></li>`).join('')
-      || '<li class="cardapio-vazio">Cardápio vazio: o bar não vende nada.</li>') + '</ol>';
+      || '<li class="cardapio-vazio">Cardápio vazio: o bar não vende nada.</li>') + '</ol></section>';
+    let colPor = '';
     if (meu) {
       const fora = [...Object.keys(R.CULTURAS).filter(c => x.culturas[c]), ...Object.keys(R.COZINHA)].filter(id => !lista.includes(id));
       const cheio = lista.length >= vagas;
@@ -583,10 +588,13 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         const nome = col ? R.CULTURAS[id].produto : R.COZINHA[id].nome, icone = col ? R.CULTURAS[id].icone : R.ITENS[id].icone;
         return { id, est, nome, icone };
       }).sort((a, b) => (b.est > 0.01) - (a.est > 0.01) || b.est - a.est);
-      h += `<h4 class="ajuda-bar-sub">Pôr no cardápio${cheio ? ` <small>(cheio: tire um ou compre o Cardápio maior na Loja)</small>` : ''}</h4>`
-        + '<ul class="cardapio-opcoes">' + itens.map(o => `<li><button type="button" class="cardapio-opcao${o.est > 0.01 ? '' : ' sem'}" data-cardapio-por="${o.id}" ${cheio ? 'disabled' : ''} title="${esc(o.nome)}: ${fmt(o.est)} em estoque">`
-          + `<img src="cassino/${o.icone}.png" alt="" draggable="false"><span>${esc(o.nome)}</span><small>${fmt(o.est)}</small></button></li>`).join('') + '</ul>';
+      colPor = `<section class="cardapio-col cardapio-col-por" aria-label="Pôr no cardápio">`
+        + `<h4 class="cardapio-col-titulo">Pôr no cardápio${cheio ? ' <small>(cheio: tire um ou amplie na Loja)</small>' : ` <small>${vagas - lista.length} vaga${vagas - lista.length === 1 ? '' : 's'} livre${vagas - lista.length === 1 ? '' : 's'}</small>`}</h4>`
+        + '<ul class="cardapio-opcoes">' + (itens.map(o => `<li><button type="button" class="cardapio-opcao${o.est > 0.01 ? '' : ' sem'}" data-cardapio-por="${o.id}" ${cheio ? 'disabled' : ''} title="${esc(o.nome)}: ${fmt(o.est)} em estoque">`
+          + `<img src="cassino/${o.icone}.png" alt="" draggable="false"><span>${esc(o.nome)}</span><small>${fmt(o.est)}</small></button></li>`).join('')
+          || '<li class="cardapio-vazio">Todos os itens já estão no cardápio.</li>') + '</ul></section>';
     }
+    h += `<div class="cardapio-cols${meu ? '' : ' so-atual'}">${colAtual}${colPor}</div>`;
     const barman = Math.round((R.BARMAN - 1) * 100);
     h += `<p class="ajuda-bar-agora">Colheita vende ${dec(R.consumoBar(x))}/h (4 + 1 por canteiro + o movimento do cassino); pratos vendem ${dec(R.porHoraCozinha(x))}/h. Barman: tudo +${barman}%${x.funcionarios.neves ? ' (tem)' : ''}. Com o cofre cheio o bar para.</p>`;
     return h;

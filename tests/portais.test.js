@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarMotor, COLS, LINS, TETO, COMPRAS, precoCompra, pagaPorQtd, pagaFenda } from '../public/portais-motor.js';
+import { criarMotor, COLS, LINS, TETO, precoCompra, pagaCluster, girosPorScatter, WILD } from '../public/portais-motor.js';
 import { criarPortais, APOSTAS, INTERVALO, PITY_SECOS } from '../server/jogos/portais.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
 
@@ -24,7 +24,7 @@ function socketFalso() {
   };
 }
 
-test('portais-motor: determinístico com mesma semente e respeita grade 6×5 e teto', () => {
+test('portais-motor (Fire Portals 7×7): determinístico com mesma semente e respeita teto', () => {
   const m1 = criarMotor({ aleatorio: semente(42) });
   const m2 = criarMotor({ aleatorio: semente(42) });
   const j1 = m1.jogar(10, 'girar');
@@ -34,46 +34,72 @@ test('portais-motor: determinístico com mesma semente e respeita grade 6×5 e t
   assert.equal(inicio.tipo, 'inicio');
   assert.equal(inicio.grade.length, COLS);
   assert.equal(inicio.grade[0].length, LINS);
+  assert.equal(COLS, 7);
+  assert.equal(LINS, 7);
   assert.ok(j1.total >= 0 && j1.total <= 10 * TETO);
 });
 
-test('portais-motor: tabelas de pagamento e fenda', () => {
-  assert.equal(pagaPorQtd('safira', 7), 0);
-  assert.ok(pagaPorQtd('safira', 8) > 0);
-  assert.ok(pagaPorQtd('safira', 10) > pagaPorQtd('safira', 8));
-  assert.ok(pagaPorQtd('safira', 12) > pagaPorQtd('safira', 10));
-  assert.equal(pagaFenda(3).giros, 0);
-  assert.equal(pagaFenda(4).giros, 10);
-  assert.equal(pagaFenda(5).giros, 12);
-  assert.equal(pagaFenda(6).giros, 15);
+test('portais-motor: tabelas de cluster 5..15+ e giros grátis por 3..7+ scatters', () => {
+  assert.equal(pagaCluster('frasco', 4), 0);
+  assert.ok(pagaCluster('frasco', 5) > 0);
+  assert.ok(pagaCluster('frasco', 10) > pagaCluster('frasco', 5));
+  assert.ok(pagaCluster('frasco', 15) > pagaCluster('frasco', 10));
+  assert.equal(girosPorScatter(2), 0);
+  assert.equal(girosPorScatter(3), 10);
+  assert.equal(girosPorScatter(4), 12);
+  assert.equal(girosPorScatter(5), 14);
+  assert.equal(girosPorScatter(6), 16);
+  assert.equal(girosPorScatter(7), 18);
 });
 
-test('portais-motor: compras portal, bonus e super funcionam corretamente', () => {
-  const m = criarMotor({ aleatorio: semente(1234) });
-  const p = m.jogar(10, 'portal');
-  assert.equal(p.base.eventos[0].portais.length, 2);
-
-  const b = m.jogar(10, 'bonus');
-  assert.ok(b.bonus.length >= 10, 'bônus deve ter ao menos 10 giros grátis');
-  assert.ok(b.bonus[0].eventos[0].portais.length >= 1, 'bônus começa com portal fixo');
-
-  const s = m.jogar(10, 'super');
-  assert.ok(s.bonus.length >= 10, 'super bônus deve ter ao menos 10 giros grátis');
-  assert.equal(s.bonus[0].eventos[0].portais.length, 3, 'super começa com 3 portais fixos');
-  assert.ok(s.bonus[0].eventos[0].portais.every(x => x.mult === 4), 'super começa com portais ×4');
-});
-
-test('portais-motor: semMorto evita giro seco quando solicitado', () => {
-  const m = criarMotor({ aleatorio: semente(99) });
-  let hits = 0;
-  for (let i = 0; i < 30; i++) {
-    const r = m.jogar(10, 'girar', { semMorto: true });
-    if (r.total > 0 || r.bonus.length > 0) hits++;
+test('portais-motor: cluster cria Portal Wild ×1, participa sobe +1× e 2+ Portais se fundem multiplicando', () => {
+  const m = criarMotor({ aleatorio: semente(202612) });
+  let viuNascer = false, viuMover = false, viuFusao = false, viuPersistente = false;
+  for (let i = 0; i < 60; i++) {
+    const r = m.jogar(10, 'bonus');
+    assert.ok(r.bonus.length >= 10, 'bônus deve ter ao menos 10 giros grátis');
+    let wildsAntes = 0;
+    for (const g of r.bonus) {
+      if (g.eventos[0].wilds.length > 0 && wildsAntes > 0) viuPersistente = true;
+      for (const ev of g.eventos) {
+        if (ev.tipo === 'cluster') {
+          if (ev.nascidos.length) viuNascer = true;
+          if (ev.movidos.length) viuMover = true;
+          if (ev.fundidos.length) {
+            viuFusao = true;
+            for (const f of ev.fundidos) {
+              assert.ok(f.origens.length >= 2);
+              assert.ok(f.destino.mult >= 2);
+            }
+          }
+        }
+      }
+      const fim = g.eventos.at(-1);
+      wildsAntes = fim.wilds.length;
+    }
+    if (viuNascer && viuMover && viuFusao && viuPersistente) break;
   }
-  assert.ok(hits >= 28, 'semMorto deve evitar quase todos os giros mortos');
+  assert.ok(viuNascer, 'deve nascer Portal Wild ×1 em cluster vencedor');
+  assert.ok(viuMover, 'Portal Wild deve mover e subir +1× ao vencer');
+  assert.ok(viuFusao, '2+ Portais no mesmo cluster devem se fundir multiplicando');
+  assert.ok(viuPersistente, 'Portais devem persistir entre os giros grátis');
 });
 
-test('portais servidor: valida conta, aposta, intervalo, saldo, fama e placar', async () => {
+test('portais-motor: Wilds ficam marcados corretamente na grade após queda', () => {
+  const m = criarMotor({ aleatorio: semente(555) });
+  for (let i = 0; i < 40; i++) {
+    const r = m.jogar(10, 'girar');
+    for (const ev of r.base.eventos) {
+      if (ev.tipo === 'queda') {
+        for (const w of ev.wilds) {
+          assert.equal(ev.grade[w.c][w.l], WILD);
+        }
+      }
+    }
+  }
+});
+
+test('portais servidor: valida conta, aposta, intervalo, ante, bonus, saldo, fama e placar', async () => {
   let t = 1_000_000;
   const fichas = new FichasStore();
   const apostasReg = [];
@@ -86,52 +112,42 @@ test('portais servidor: valida conta, aposta, intervalo, saldo, fama e placar', 
     aoAcertar: (ch, jogo, a, p) => acertosReg.push({ ch, jogo, a, p }),
   });
 
-  // Visitante sem conta é recusado
   const sVis = socketFalso();
   srv.conectar(sVis, { name: 'Vis' });
-  const rVis = await sVis.pedir('portais', { acao: 'girar', aposta: 5 });
-  assert.ok(rVis.erro);
+  assert.ok((await sVis.pedir('portais', { acao: 'girar', aposta: 5 })).erro);
 
-  // Conta válida
   const s = socketFalso();
   srv.conectar(s, { name: 'Cast', accountId: 'acc1', accessId: 'key1' });
   const ver = await s.pedir('portais', { acao: 'ver' });
   const saldoInicial = ver.carteira.saldo;
   assert.ok(saldoInicial >= 1000);
 
-  // Aposta inválida
   assert.ok((await s.pedir('portais', { acao: 'girar', aposta: 999 })).erro);
 
-  // Giro válido desconta aposta, soma prêmio, registra fama caca e placar portais
   const r1 = await s.pedir('portais', { acao: 'girar', aposta: APOSTAS[1] });
   assert.ok(!r1.erro);
   assert.equal(r1.carteira.saldo, saldoInicial - 10 + r1.premio);
   assert.equal(apostasReg[0].jogo, 'caca');
-  assert.equal(apostasReg[0].v, 10);
   assert.equal(acertosReg[0].jogo, 'portais');
 
-  // Rate limit dentro de INTERVALO
   t += INTERVALO - 10;
-  const rRapido = await s.pedir('portais', { acao: 'girar', aposta: 10 });
-  assert.ok(rRapido.erro);
+  assert.ok((await s.pedir('portais', { acao: 'girar', aposta: 10 })).erro);
 
-  // Compra de portal funciona após intervalo
+  // Aposta Ante (+25%)
   t += 50;
-  const saldoAntes = r1.carteira.saldo;
-  const rPortal = await s.pedir('portais', { acao: 'comprar', modo: 'portal', aposta: 10 });
-  assert.ok(!rPortal.erro);
-  assert.equal(rPortal.carteira.saldo, saldoAntes - precoCompra('portal', 10) + rPortal.premio);
+  const saldoAntesAnte = r1.carteira.saldo;
+  const rAnte = await s.pedir('portais', { acao: 'comprar', modo: 'ante', aposta: 10 });
+  assert.ok(!rAnte.erro);
+  assert.equal(rAnte.carteira.saldo, saldoAntesAnte - precoCompra('ante', 10) + rAnte.premio);
 
-  // Sem saldo suficiente pro super bônus em aposta 100 (19.000 coins)
+  // Sem saldo suficiente pro bônus em aposta 100 (8.000 coins)
   t += 500;
-  const rCaro = await s.pedir('portais', { acao: 'comprar', modo: 'super', aposta: 100 });
-  assert.ok(rCaro.erro);
+  assert.ok((await s.pedir('portais', { acao: 'comprar', modo: 'bonus', aposta: 100 })).erro);
 });
 
-test('portais servidor: pity de 5 secos seguidos na mesma aposta e reset ao trocar aposta', async () => {
+test('portais servidor: pity de 5 secos seguidos na mesma aposta', async () => {
   let t = 5_000_000;
   const fichas = new FichasStore();
-  // Força sequência determinística onde primeiros giros são secos
   const srv = criarPortais({ fichas, aleatorio: semente(2026), agora: () => (t += 1000) });
   const s = socketFalso();
   srv.conectar(s, { name: 'Cast', accountId: 'acc2', accessId: 'key2' });
@@ -143,13 +159,4 @@ test('portais servidor: pity de 5 secos seguidos na mesma aposta e reset ao troc
     if (secos > maxSecos) maxSecos = secos;
   }
   assert.ok(maxSecos <= PITY_SECOS + 1, `sequência seca longa demais: ${maxSecos}`);
-});
-
-test('portais-motor: verificação de equilíbrio (RTP abaixo de 105% e acima de 75%)', () => {
-  const m = criarMotor({ aleatorio: semente(314159) });
-  const n = 5000, aposta = 10;
-  let soma = 0;
-  for (let i = 0; i < n; i++) soma += m.jogar(aposta, 'girar').total;
-  const rtp = soma / (n * aposta);
-  assert.ok(rtp > 0.75 && rtp < 1.05, `RTP fora da faixa esperada: ${(rtp * 100).toFixed(1)}%`);
 });

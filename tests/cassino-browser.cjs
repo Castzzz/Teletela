@@ -108,6 +108,14 @@ app.whenReady().then(async () => {
   await click(a, '[data-fechar-loja]');
   await until(a, 'document.querySelector(".cassino-loja-modal").hidden');
 
+  // Cardápio do bar: abre em 2 colunas lado a lado e permite pôr itens sem esmagar
+  await click(a, '.cassino-cardapio-btn');
+  await until(a, '!document.querySelector(".cassino-ajuda-modal").hidden && Boolean(document.querySelector(".cardapio-cols"))');
+  await until(a, 'document.querySelector(".cardapio-col-por").getBoundingClientRect().height > 150');
+  await print(a, '1-cardapio-2cols');
+  await click(a, '[data-fechar-ajuda]');
+  await until(a, 'document.querySelector(".cassino-ajuda-modal").hidden');
+
   // Abre o 1º andar (injeta F$ até alcançar) e confere o tema próprio (tapete verde + parede bege)
   for (let k = 0; k < 3; k++) { await click(a, '[data-ck-teste]'); await wait(120); }
   await until(a, 'Boolean(document.querySelector(".ck-painel [data-ck-andar]:not([aria-disabled=true])"))');
@@ -239,9 +247,9 @@ app.whenReady().then(async () => {
   await click(d, '.ck-slot');
   await click(d, '#voltar-salao');
   await until(d, '!document.querySelector("#salao-jogos").hidden');
-  // 2º caça-níquel (Portais): abre fora da call, mostra grade 6×5 e gira
+  // 2º caça-níquel (Portais 7×7 Fire Portals): abre fora da call, mostra grade 7×7 e gira
   await click(d, '.salao-cartao[data-jogo="portais"]');
-  await until(d, '!document.querySelector("#jogo-portais").hidden && document.querySelectorAll(".portais-cel").length === 30');
+  await until(d, '!document.querySelector("#jogo-portais").hidden && document.querySelectorAll(".portais-cel").length === 49');
   await click(d, '.portais-turbo');
   await click(d, '.portais-girar');
   await until(d, 'document.querySelectorAll(".portais-hist-item").length === 1');

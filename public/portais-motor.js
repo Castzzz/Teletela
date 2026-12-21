@@ -1,313 +1,366 @@
-// Portais: 2º caça-níquel original (grade 6×5 em cascata com Portais Dimensionais).
-// Puro e determinístico (recebe gerador `aleatorio`): o servidor roda e envia os passos
-// (eventos) pro app animar. Nada de DOM ou Node aqui.
+// Portais: 2º caça-níquel original inspirado em Fire Portals (grade 7×7 Cluster Pays).
+// Mecânica:
+//  - Grade 7×7; clusters de 5+ símbolos iguais conectados (horizontal/vertical) explodem (Tumble).
+//  - Portal Wild nasce (×1) numa casa vazia de todo cluster vencedor que ainda não tinha Portal.
+//  - Quando um Portal participa de uma vitória, ele multiplica o ganho, sobe +1× (até 2500×)
+//    e salta pra uma casa adjacente do cluster.
+//  - Quando 2+ Portais participam do MESMO cluster vencedor, eles se FUNDEM num único Portal
+//    e seus multiplicadores se MULTIPLICAM entre si!
+//  - 3 a 7+ Scatters (Fendas) ativam 10 a 18 Giros Grátis: todos os Portais da grade passam
+//    pro bônus e ficam PERSISTENTES durante todos os giros grátis!
+// Puro e determinístico (recebe `aleatorio`): servidor sorteia, app só anima.
 
-export const COLS = 6;
-export const LINS = 5;
-export const TETO = 5000; // prêmio máximo = 5000× a aposta
+export const COLS = 7;
+export const LINS = 7;
+export const TETO = 10000; // prêmio máximo = 10.000× a aposta
+export const MAX_WILD_MULT = 2500;
 
-// 8 símbolos pagantes (4 gemas + 4 relíquias: 8+ em qualquer lugar da grade) + Fenda (scatter).
-// Valores em múltiplo da aposta para 8–9, 10–11 e 12+ unidades na grade.
+// 7 símbolos pagantes (3 menores + 4 relíquias maiores).
+// pagaBase é o pagamento para cluster de 5; escala exponencialmente até 15+ (Tabela Cluster 7×7).
 export const SIMBOLOS = {
-  safira:    { nome: 'Safira',          peso: 15, paga: [0.14, 0.38, 0.96] },
-  esmeralda: { nome: 'Esmeralda',       peso: 14, paga: [0.19, 0.48, 1.24] },
-  rubi:      { nome: 'Rubi',            peso: 13, paga: [0.24, 0.62, 1.60] },
-  ametista:  { nome: 'Ametista',        peso: 12, paga: [0.33, 0.86, 2.20] },
-  ampulheta: { nome: 'Ampulheta',       peso: 11, paga: [0.48, 1.24, 3.25] },
-  calice:    { nome: 'Cálice',          peso: 10, paga: [0.74, 1.90, 5.00] },
-  coroa:     { nome: 'Coroa',           peso: 9,  paga: [1.14, 2.95, 7.80] },
-  estrela:   { nome: 'Estrela Astral',  peso: 8,  paga: [1.95, 5.40, 14.5] },
+  frasco:     { nome: 'Poção Azul',     peso: 19, paga5: 0.32, paga15: 32 },
+  ampulheta:  { nome: 'Ampulheta',      peso: 18, paga5: 0.40, paga15: 40 },
+  pergaminho: { nome: 'Pergaminho',     peso: 17, paga5: 0.50, paga15: 55 },
+  anel:       { nome: 'Anel Arcano',    peso: 15, paga5: 0.65, paga15: 76 },
+  calice:     { nome: 'Cálice Rubi',    peso: 13, paga5: 0.88, paga15: 110 },
+  espada:     { nome: 'Lâmina Solar',   peso: 11, paga5: 1.20, paga15: 160 },
+  amuleto:    { nome: 'Amuleto Astral', peso: 9,  paga5: 1.70, paga15: 230 },
 };
 export const IDS_PAGANTES = Object.keys(SIMBOLOS);
-export const FENDA = 'fenda';
-export const PESO_FENDA_BASE = 2.0;
-export const PESO_FENDA_BONUS = 1.6;
+export const SCATTER = 'fenda';
+export const WILD = 'portal';
 
-// Degraus do multiplicador de cada Portal quando uma vitória explode em cima dele.
-export const DEGRAUS_PORTAL = [2, 3, 4, 6, 8, 12, 16, 25];
+export const PESO_SCATTER_BASE = 0.68;
+export const PESO_SCATTER_ANTE = 0.96; // Aposta Ante (+25%): mais chance de bônus
+export const PESO_SCATTER_BONUS = 0.62;
 
-// Compras especiais (em múltiplo da aposta).
+// Compras / modos especiais (em múltiplo da aposta).
 export const COMPRAS = {
-  portal: { nome: 'Portal Garantido', mult: 3,   desc: 'Começa o giro com 2 Portais ×2 já abertos na grade.' },
-  bonus:  { nome: 'Bônus Portais',    mult: 95,  desc: '10 giros grátis onde os Portais ficam fixos e só crescem.' },
-  super:  { nome: 'Super Bônus',      mult: 190, desc: '10 giros grátis começando com 3 Portais ×4 já fixos.' },
+  ante:  { nome: 'Aposta Ante',    mult: 1.25, desc: '+25% na aposta pra dobrar a chance de ativar os Giros Grátis.' },
+  bonus: { nome: 'Comprar Bônus',  mult: 80,   desc: 'Ativa imediatamente de 10 a 18 Giros Grátis (3 a 7 Fendas).' },
 };
 export const precoCompra = (modo, aposta) => COMPRAS[modo] ? Math.round(COMPRAS[modo].mult * aposta) : null;
 
-const CHANCE_PORTAL_INICIAL = 0.25; // chance de abrir 1 portal ×2 no começo do giro normal
-const MAX_PORTAIS = 6;
-const MAX_CASCATAS = 35;
-const CHAVE_POS = (c, l) => `${c},${l}`;
+const MAX_TUMBLES = 40;
+const CHAVE = (c, l) => `${c},${l}`;
 
-export function pagaPorQtd(id, qtd) {
+// Pagamento do cluster de tamanho `qtd` (5 até 15+), em múltiplo da aposta.
+export function pagaCluster(id, qtd) {
   const s = SIMBOLOS[id];
-  if (!s || qtd < 8) return 0;
-  if (qtd >= 12) return s.paga[2];
-  if (qtd >= 10) return s.paga[1];
-  return s.paga[0];
+  if (!s || qtd < 5) return 0;
+  const n = Math.min(15, qtd);
+  const t = (n - 5) / 10; // 0 em 5, 1 em 15+
+  const v = s.paga5 * Math.pow(s.paga15 / s.paga5, t);
+  return +v.toFixed(2);
 }
 
-export function pagaFenda(qtd) {
-  if (qtd >= 6) return { giros: 15, paga: 10 };
-  if (qtd === 5) return { giros: 12, paga: 5 };
-  if (qtd === 4) return { giros: 10, paga: 3 };
-  return { giros: 0, paga: 0 };
+// 3 a 7+ Scatters = 10, 12, 14, 16, 18 Giros Grátis (regra oficial do Fire Portals).
+export function girosPorScatter(qtd) {
+  if (qtd >= 7) return 18;
+  if (qtd === 6) return 16;
+  if (qtd === 5) return 14;
+  if (qtd === 4) return 12;
+  if (qtd === 3) return 10;
+  return 0;
 }
 
 export function criarMotor({ aleatorio = Math.random } = {}) {
   const somaPagantes = IDS_PAGANTES.reduce((s, id) => s + SIMBOLOS[id].peso, 0);
 
-  function sortearSimbolo(emBonus, semFenda = false) {
-    const pesoFenda = semFenda ? 0 : (emBonus ? PESO_FENDA_BONUS : PESO_FENDA_BASE);
-    let r = aleatorio() * (somaPagantes + pesoFenda);
+  function sortearSimbolo(pesoScatter) {
+    let r = aleatorio() * (somaPagantes + pesoScatter);
     for (const id of IDS_PAGANTES) {
       r -= SIMBOLOS[id].peso;
       if (r < 0) return id;
     }
-    return FENDA;
+    return SCATTER;
   }
 
-  function gradeAleatoria(emBonus, fendasForcadas = 0) {
-    const g = Array.from({ length: COLS }, () =>
-      Array.from({ length: LINS }, () => sortearSimbolo(emBonus, fendasForcadas > 0))
+  // Cria grade 7×7 mantendo eventuais Portal Wilds persistentes nas suas casas.
+  function novaGrade(pesoScatter, wildsFixos, scattersForcados = 0) {
+    const g = Array.from({ length: COLS }, (_, c) =>
+      Array.from({ length: LINS }, (_, l) => {
+        if (wildsFixos && wildsFixos.has(CHAVE(c, l))) return WILD;
+        return sortearSimbolo(scattersForcados > 0 ? 0 : pesoScatter);
+      })
     );
-    if (fendasForcadas > 0) {
-      const todas = [];
-      for (let c = 0; c < COLS; c++) for (let l = 0; l < LINS; l++) todas.push([c, l]);
-      for (let i = 0; i < Math.min(fendasForcadas, todas.length); i++) {
-        const j = i + Math.floor(aleatorio() * (todas.length - i));
-        [todas[i], todas[j]] = [todas[j], todas[i]];
-        g[todas[i][0]][todas[i][1]] = FENDA;
+    if (scattersForcados > 0) {
+      const livres = [];
+      for (let c = 0; c < COLS; c++) {
+        for (let l = 0; l < LINS; l++) {
+          if (g[c][l] !== WILD) livres.push([c, l]);
+        }
+      }
+      for (let i = 0; i < Math.min(scattersForcados, livres.length); i++) {
+        const j = i + Math.floor(aleatorio() * (livres.length - i));
+        [livres[i], livres[j]] = [livres[j], livres[i]];
+        g[livres[i][0]][livres[i][1]] = SCATTER;
       }
     }
     return g;
   }
 
-  function copiarGrade(g) {
-    return g.map(col => col.slice());
-  }
+  const copiarGrade = g => g.map(col => col.slice());
+  const clonarWilds = wilds => [...wilds.entries()].map(([k, w]) => {
+    const [c, l] = k.split(',').map(Number);
+    return { id: w.id, c, l, mult: w.mult };
+  });
 
-  function clonarPortais(portais) {
-    return [...portais.entries()].map(([k, deg]) => {
-      const [c, l] = k.split(',').map(Number);
-      return { c, l, mult: DEGRAUS_PORTAL[deg], deg };
-    });
-  }
-
-  function abrirPortalAleatorio(portais, degInicial = 0) {
-    if (portais.size >= MAX_PORTAIS) return null;
-    const livres = [];
-    for (let c = 0; c < COLS; c++) {
-      for (let l = 0; l < LINS; l++) {
-        const k = CHAVE_POS(c, l);
-        if (!portais.has(k)) livres.push([c, l, k]);
+  // Detecta todos os clusters vencedores (5+ casas conectadas ortogonalmente).
+  // Wilds substituem qualquer símbolo pagante (não substituem Scatter).
+  function acharClusters(g) {
+    const clusters = [];
+    for (const sym of IDS_PAGANTES) {
+      const visto = new Set();
+      for (let c = 0; c < COLS; c++) {
+        for (let l = 0; l < LINS; l++) {
+          if (g[c][l] !== sym) continue;
+          const k0 = CHAVE(c, l);
+          if (visto.has(k0)) continue;
+          // BFS pelo componente contendo `sym` e `WILD`
+          const fila = [[c, l]];
+          const comp = [];
+          const wildsComp = [];
+          const locais = new Set([k0]);
+          visto.add(k0);
+          for (let q = 0; q < fila.length; q++) {
+            const [cx, cy] = fila[q];
+            comp.push([cx, cy]);
+            if (g[cx][cy] === WILD) wildsComp.push([cx, cy]);
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              const nx = cx + dx, ny = cy + dy;
+              if (nx < 0 || nx >= COLS || ny < 0 || ny >= LINS) continue;
+              const cel = g[nx][ny];
+              if (cel !== sym && cel !== WILD) continue;
+              const nk = CHAVE(nx, ny);
+              if (locais.has(nk)) continue;
+              locais.add(nk);
+              if (cel === sym) visto.add(nk);
+              fila.push([nx, ny]);
+            }
+          }
+          if (comp.length >= 5) {
+            clusters.push({ simbolo: sym, casas: comp, wilds: wildsComp });
+          }
+        }
       }
     }
-    if (!livres.length) return null;
-    const [c, l, k] = livres[Math.floor(aleatorio() * livres.length)];
-    const d = Math.max(0, Math.min(DEGRAUS_PORTAL.length - 1, degInicial));
-    portais.set(k, d);
-    return { c, l, mult: DEGRAUS_PORTAL[d] };
+    return clusters;
   }
 
-  function rodarGiro(aposta, { emBonus = false, portaisFixos = null, portaisIniciais = 0, degInicial = 0, fendasForcadas = 0, tetoRestante = Infinity } = {}) {
+  // Roda um giro completo (queda inicial + todos os tumbles + nascimento/movimento/fusão de Portais).
+  function rodarGiro(aposta, { pesoScatter, wilds = new Map(), nextWildIdRef = { v: 1 }, scattersForcados = 0, tetoRestante = Infinity } = {}) {
     const eventos = [];
-    const portais = portaisFixos || new Map();
-    const g = gradeAleatoria(emBonus, fendasForcadas);
-
-    const novosInicio = [];
-    if (!emBonus) {
-      const qtd = portaisIniciais || (aleatorio() < CHANCE_PORTAL_INICIAL ? 1 : 0);
-      for (let i = 0; i < qtd; i++) {
-        const p = abrirPortalAleatorio(portais, degInicial);
-        if (p) novosInicio.push(p);
-      }
-    } else if (portaisIniciais > 0) {
-      for (let i = 0; i < portaisIniciais; i++) {
-        const p = abrirPortalAleatorio(portais, degInicial);
-        if (p) novosInicio.push(p);
-      }
-    }
+    const g = novaGrade(pesoScatter, wilds, scattersForcados);
 
     eventos.push({
       tipo: 'inicio',
       grade: copiarGrade(g),
-      portais: clonarPortais(portais),
-      novosPortais: novosInicio,
+      wilds: clonarWilds(wilds),
     });
 
-    let subtotal = 0;
-    const portaisAtivados = new Set();
-    const portaisUpados = new Set();
-    let cascatas = 0;
+    let ganhoGiro = 0;
+    let tumbles = 0;
+    let cortou = false;
 
-    while (cascatas < MAX_CASCATAS) {
-      const grupos = new Map();
-      for (let c = 0; c < COLS; c++) {
-        for (let l = 0; l < LINS; l++) {
-          const s = g[c][l];
-          if (!SIMBOLOS[s]) continue;
-          let arr = grupos.get(s);
-          if (!arr) { arr = []; grupos.set(s, arr); }
-          arr.push([c, l]);
-        }
-      }
+    while (tumbles < MAX_TUMBLES && !cortou) {
+      const clusters = acharClusters(g);
+      if (!clusters.length) break;
+      tumbles++;
 
-      const vencedores = [];
-      const remover = new Set();
-      let ganhoCascata = 0;
-      for (const [id, casas] of grupos.entries()) {
-        const mult = pagaPorQtd(id, casas.length);
-        if (mult > 0) {
-          const valor = +(aposta * mult).toFixed(2);
-          ganhoCascata = +(ganhoCascata + valor).toFixed(2);
-          vencedores.push({ simbolo: id, qtd: casas.length, valor, casas });
-          for (const [c, l] of casas) remover.add(CHAVE_POS(c, l));
-        }
-      }
+      const remover = new Set(); // casas de símbolos comuns que explodem
+      const wildsUsados = new Set();
+      const passosCluster = [];
+      let ganhoPasso = 0;
 
-      if (!vencedores.length) break;
-      cascatas++;
-      subtotal = +(subtotal + ganhoCascata).toFixed(2);
-
-      const carregados = [];
-      for (const k of remover) {
-        if (portais.has(k)) {
-          const antesDeg = portais.get(k);
-          const jaAtivo = portaisAtivados.has(k);
-          if ((!emBonus && jaAtivo) || (emBonus && !portaisUpados.has(k))) {
-            portais.set(k, Math.min(DEGRAUS_PORTAL.length - 1, antesDeg + 1));
-            portaisUpados.add(k);
+      // Calcula prêmio de cada cluster com os multiplicadores dos Portais participantes
+      for (const cl of clusters) {
+        const base = pagaCluster(cl.simbolo, cl.casas.length);
+        let mult = 1;
+        const wIds = [];
+        for (const [wc, wl] of cl.wilds) {
+          const wk = CHAVE(wc, wl);
+          const w = wilds.get(wk);
+          if (w) {
+            mult = Math.min(MAX_WILD_MULT, mult * w.mult);
+            wIds.push({ id: w.id, c: wc, l: wl, mult: w.mult });
+            wildsUsados.add(wk);
           }
-          portaisAtivados.add(k);
-          const [c, l] = k.split(',').map(Number);
-          carregados.push({ c, l, mult: DEGRAUS_PORTAL[portais.get(k)] });
+        }
+        const valor = +(aposta * base * mult).toFixed(2);
+        ganhoPasso = +(ganhoPasso + valor).toFixed(2);
+        const casasNormais = cl.casas.filter(([c, l]) => g[c][l] !== WILD);
+        for (const [c, l] of casasNormais) remover.add(CHAVE(c, l));
+        passosCluster.push({ simbolo: cl.simbolo, qtd: cl.casas.length, mult, valor, casas: cl.casas, wilds: wIds, casasNormais });
+      }
+
+      if (ganhoGiro + ganhoPasso > tetoRestante) {
+        ganhoPasso = Math.max(0, +(tetoRestante - ganhoGiro).toFixed(2));
+        cortou = true;
+      }
+      ganhoGiro = +(ganhoGiro + ganhoPasso).toFixed(2);
+
+      // Atualiza os Fire Portal Wilds: nascimentos, saltos (+1×) e FUSÕES (2+ no mesmo cluster)!
+      const nascidos = [];
+      const movidos = [];
+      const fundidos = [];
+      const reservados = new Set(); // casas ocupadas pelos Wilds após este tumble
+      // Wilds que NÃO participaram continuam onde estão
+      for (const k of wilds.keys()) if (!wildsUsados.has(k)) reservados.add(k);
+
+      const wildsProcessados = new Set(); // evita mover o mesmo wild 2× se tocou 2 clusters
+      const proximosWilds = new Map();
+      for (const [k, w] of wilds.entries()) if (!wildsUsados.has(k)) proximosWilds.set(k, w);
+
+      // Processa primeiro clusters com 2+ wilds (fusão!), depois 1 wild (sobe +1× e move), depois 0 wilds (nasce ×1)
+      const ordenados = [...passosCluster].sort((a, b) => b.wilds.length - a.wilds.length);
+
+      for (const cl of ordenados) {
+        const ativos = cl.wilds.filter(w => !wildsProcessados.has(CHAVE(w.c, w.l)));
+        const candidatas = cl.casas.filter(([c, l]) => !reservados.has(CHAVE(c, l)));
+
+        if (ativos.length >= 2) {
+          // FUSÃO DE PORTAIS: todos se fundem em 1 único Portal multiplicando seus multiplicadores!
+          let prod = 1;
+          for (const w of ativos) {
+            const wk = CHAVE(w.c, w.l);
+            wildsProcessados.add(wk);
+            prod = Math.min(MAX_WILD_MULT, prod * w.mult);
+          }
+          // Multiplica os multiplicadores dos Portais fundidos e soma +1 pela vitória atual
+          const novoMult = Math.min(MAX_WILD_MULT, prod + 1);
+          const destino = candidatas.length ? candidatas[Math.floor(aleatorio() * candidatas.length)] : [ativos[0].c, ativos[0].l];
+          const dk = CHAVE(destino[0], destino[1]);
+          reservados.add(dk);
+          const novoW = { id: nextWildIdRef.v++, mult: novoMult };
+          proximosWilds.set(dk, novoW);
+          fundidos.push({
+            origens: ativos.map(w => ({ id: w.id, c: w.c, l: w.l, mult: w.mult })),
+            destino: { id: novoW.id, c: destino[0], l: destino[1], mult: novoW.mult },
+          });
+        } else if (ativos.length === 1) {
+          // 1 PORTAL: sobe +1× e salta pra uma casa adjacente do cluster (ou aleatória do cluster)
+          const w = ativos[0];
+          const wk = CHAVE(w.c, w.l);
+          wildsProcessados.add(wk);
+          const adj = candidatas.filter(([c, l]) => Math.abs(c - w.c) + Math.abs(l - w.l) === 1);
+          const pool = adj.length ? adj : candidatas;
+          const destino = pool.length ? pool[Math.floor(aleatorio() * pool.length)] : [w.c, w.l];
+          const dk = CHAVE(destino[0], destino[1]);
+          reservados.add(dk);
+          const novoMult = Math.min(MAX_WILD_MULT, w.mult + 1);
+          proximosWilds.set(dk, { id: w.id, mult: novoMult });
+          movidos.push({ id: w.id, de: [w.c, w.l], para: [destino[0], destino[1]], mult: novoMult });
+        } else if (cl.wilds.length === 0 && candidatas.length > 0) {
+          // SEM PORTAL NO CLUSTER: nasce 1 novo Fire Portal Wild (×1) numa casa vazia do cluster!
+          const destino = candidatas[Math.floor(aleatorio() * candidatas.length)];
+          const dk = CHAVE(destino[0], destino[1]);
+          reservados.add(dk);
+          const novoW = { id: nextWildIdRef.v++, mult: 1 };
+          proximosWilds.set(dk, novoW);
+          nascidos.push({ id: novoW.id, c: destino[0], l: destino[1], mult: 1 });
         }
       }
 
-      // A cada 2 cascatas (ou na 1ª cascata do bônus se houver poucos), abre 1 portal novo
-      let portalNovo = null;
-      if ((cascatas % 2 === 0 || (emBonus && cascatas === 1 && portais.size < 3)) && portais.size < MAX_PORTAIS) {
-        portalNovo = abrirPortalAleatorio(portais, 0);
-      }
+      // Aplica o novo mapa de wilds
+      wilds.clear();
+      for (const [k, w] of proximosWilds.entries()) wilds.set(k, w);
 
       eventos.push({
-        tipo: 'cascata',
-        passo: cascatas,
-        vencedores,
-        ganho: ganhoCascata,
-        subtotal,
-        carregados,
-        portalNovo,
-        portais: clonarPortais(portais),
+        tipo: 'cluster',
+        passo: tumbles,
+        clusters: passosCluster.map(x => ({ simbolo: x.simbolo, qtd: x.qtd, mult: x.mult, valor: x.valor, casas: x.casas })),
+        ganho: ganhoPasso,
+        totalParcial: ganhoGiro,
+        nascidos,
+        movidos,
+        fundidos,
+        wilds: clonarWilds(wilds),
       });
 
+      if (cortou) break;
+
+      // Remove símbolos vencedores + posições antigas de wilds, fixa os novos wilds e aplica gravidade nos comuns!
       const novasCasas = [];
       for (let c = 0; c < COLS; c++) {
-        const fica = [];
+        // Símbolos que sobrevivem nesta coluna (não são wild e não explodiram)
+        const sobreviventes = [];
         for (let l = LINS - 1; l >= 0; l--) {
-          if (!remover.has(CHAVE_POS(c, l))) fica.push(g[c][l]);
+          const k = CHAVE(c, l);
+          if (g[c][l] === WILD) continue; // wilds são recolocados a partir do mapa `wilds`
+          if (remover.has(k)) continue;
+          sobreviventes.push(g[c][l]);
         }
-        const faltam = LINS - fica.length;
-        for (let k = 0; k < faltam; k++) fica.push(sortearSimbolo(emBonus, false));
-        for (let l = 0; l < LINS; l++) g[c][LINS - 1 - l] = fica[l];
-        if (faltam > 0) novasCasas.push({ c, qtd: faltam });
-      }
-
-      const teleportes = [];
-      if (carregados.length > 0 && cascatas <= 4) {
-        const cont = new Map();
-        for (let c = 0; c < COLS; c++) {
-          for (let l = 0; l < LINS; l++) {
-            const s = g[c][l];
-            if (SIMBOLOS[s]) cont.set(s, (cont.get(s) || 0) + 1);
+        // Preenche de baixo pra cima pulando as casas fixadas por Wilds nesta coluna
+        let idx = 0, novas = 0;
+        for (let l = LINS - 1; l >= 0; l--) {
+          const k = CHAVE(c, l);
+          if (wilds.has(k)) {
+            g[c][l] = WILD;
+          } else if (idx < sobreviventes.length) {
+            g[c][l] = sobreviventes[idx++];
+          } else {
+            g[c][l] = sortearSimbolo(pesoScatter);
+            novas++;
           }
         }
-        let alvoSym = 'rubi', melhor = -1;
-        for (const id of IDS_PAGANTES) {
-          const n = cont.get(id) || 0;
-          if (n >= melhor) { melhor = n; alvoSym = id; }
-        }
-        const origem = carregados[0];
-        const viz = [[1, 0], [-1, 0], [0, 1], [0, -1]]
-          .map(([dc, dl]) => [origem.c + dc, origem.l + dl])
-          .filter(([c, l]) => c >= 0 && c < COLS && l >= 0 && l < LINS && g[c][l] !== FENDA && g[c][l] !== alvoSym);
-        for (const [vc, vl] of viz.slice(0, 2)) {
-          g[vc][vl] = alvoSym;
-          teleportes.push({ de: [origem.c, origem.l], para: [vc, vl], simbolo: alvoSym });
-        }
+        if (novas > 0) novasCasas.push({ c, qtd: novas });
       }
 
       eventos.push({
         tipo: 'queda',
         grade: copiarGrade(g),
         novasCasas,
-        teleportes,
-        portais: clonarPortais(portais),
+        wilds: clonarWilds(wilds),
       });
     }
 
-    const fendasCasas = [];
+    // Conta Scatters (Fendas) na grade final
+    const scatters = [];
     for (let c = 0; c < COLS; c++) {
       for (let l = 0; l < LINS; l++) {
-        if (g[c][l] === FENDA) fendasCasas.push([c, l]);
+        if (g[c][l] === SCATTER) scatters.push([c, l]);
       }
     }
-    const fendasVistas = fendasCasas.length;
-
-    let multPortais = 0;
-    for (const k of portaisAtivados) multPortais += DEGRAUS_PORTAL[portais.get(k)];
-    const multAplicado = multPortais > 0 ? multPortais : 1;
-
-    let ganhoGiro = +(subtotal * multAplicado).toFixed(2);
-
-    let girosGanhos = 0, premioFenda = 0;
-    if (!emBonus && fendasVistas >= 4) {
-      const f = pagaFenda(fendasVistas);
-      girosGanhos = f.giros;
-      premioFenda = +(aposta * f.paga).toFixed(2);
-      ganhoGiro = +(ganhoGiro + premioFenda).toFixed(2);
-    } else if (emBonus && fendasVistas >= 3) {
-      girosGanhos = 5;
-    }
-
-    let cortou = false;
-    if (ganhoGiro > tetoRestante) {
-      ganhoGiro = +tetoRestante.toFixed(2);
-      cortou = true;
-    }
+    const girosGanhos = girosPorScatter(scatters.length);
 
     eventos.push({
       tipo: 'fim',
-      subtotal,
-      multPortais: multAplicado,
-      portaisAtivados: [...portaisAtivados].map(k => {
-        const [c, l] = k.split(',').map(Number);
-        return { c, l, mult: DEGRAUS_PORTAL[portais.get(k)] };
-      }),
-      fendas: fendasCasas,
-      premioFenda,
-      girosGanhos,
       total: ganhoGiro,
+      scatters,
+      girosGanhos,
+      wilds: clonarWilds(wilds),
       cortou,
     });
 
-    return { eventos, total: ganhoGiro, girosGanhos, fendas: fendasVistas, cortou };
+    return { eventos, total: ganhoGiro, girosGanhos, scatters: scatters.length, wilds, cortou };
+  }
+
+  // Sorteia quantos scatters caem numa compra de bônus (3: 74%, 4: 18%, 5: 6%, 6: 1.5%, 7: 0.5%)
+  function sortearScattersCompra() {
+    const r = aleatorio();
+    if (r < 0.74) return 3;
+    if (r < 0.92) return 4;
+    if (r < 0.98) return 5;
+    if (r < 0.995) return 6;
+    return 7;
   }
 
   function jogar(aposta, modo = 'girar', { semMorto = false } = {}) {
     const tetoValor = aposta * TETO;
-    const fendasForcadas = (modo === 'bonus' || modo === 'super') ? 4 : 0;
-    const portaisIniciaisBase = modo === 'portal' ? 2 : 0;
+    const pesoScatter = modo === 'ante' ? PESO_SCATTER_ANTE : PESO_SCATTER_BASE;
+    const scattersForcados = modo === 'bonus' ? sortearScattersCompra() : 0;
 
-    let base;
+    let base, nextWildIdRef;
     let tentativas = 0;
     do {
       tentativas++;
+      nextWildIdRef = { v: 1 };
       base = rodarGiro(aposta, {
-        emBonus: false,
-        portaisIniciais: portaisIniciaisBase,
-        fendasForcadas,
+        pesoScatter,
+        wilds: new Map(),
+        nextWildIdRef,
+        scattersForcados,
         tetoRestante: tetoValor,
       });
     } while (semMorto && modo === 'girar' && base.total <= 0 && base.girosGanhos === 0 && tentativas < 15);
@@ -316,21 +369,17 @@ export function criarMotor({ aleatorio = Math.random } = {}) {
     const bonus = [];
     let girosRestantes = base.girosGanhos;
 
-    if (girosRestantes > 0 && total < tetoValor) {
-      const portaisFixos = new Map();
-      let initBonus = modo === 'super' ? 3 : 1;
-      let degBonus = modo === 'super' ? 2 : 0; // super começa em ×4, normal em ×2
-      while (girosRestantes > 0 && bonus.length < 40 && total < tetoValor) {
+    // Os Fire Portal Wilds do giro que ativou o bônus PASSAM pro bônus e ficam persistentes!
+    if (girosRestantes > 0 && total < tetoValor && !base.cortou) {
+      const wildsPersistentes = new Map(base.wilds);
+      while (girosRestantes > 0 && bonus.length < 60 && total < tetoValor) {
         girosRestantes--;
         const r = rodarGiro(aposta, {
-          emBonus: true,
-          portaisFixos,
-          portaisIniciais: initBonus,
-          degInicial: degBonus,
+          pesoScatter: PESO_SCATTER_BONUS,
+          wilds: wildsPersistentes,
+          nextWildIdRef,
           tetoRestante: +(tetoValor - total).toFixed(2),
         });
-        initBonus = 0;
-        degBonus = 0;
         total = +(total + r.total).toFixed(2);
         girosRestantes += r.girosGanhos;
         bonus.push(r);
