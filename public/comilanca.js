@@ -9,7 +9,7 @@ const COR_HEX = { vermelho: '#e5322d', azul: '#2f7fe8', verde: '#22b45a', roxo: 
 const COR_CLARA = { vermelho: '#ff9b8f', azul: '#8cc9ff', verde: '#86f0a6', roxo: '#d6a6ff' };
 // Identificação provisória até entrar a turma do cassino.
 const TURMA = { vermelho: 'Rubi', azul: 'Safira', verde: 'Esmeralda', roxo: 'Ametista' };
-const APOSTAS = [5, 10, 25, 50, 100];
+const APOSTAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
 // Faixas de vitória sempre em múltiplos da APOSTA (inclusive em compras/bônus: na aposta de 10,
 // 10× = 100 coins já dispara Big Win). Comemora a cada coleta grande de um pássaro na hora!
 const FAIXAS = [[10, 'Big Win'], [30, 'Super Win'], [80, 'COLHEITA!']];
@@ -111,7 +111,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
   // Animação pela API (e não keyframe CSS): o app pausa as animações CSS com a janela em
   // segundo plano, e uma entrada pausada no começo deixaria a peça invisível.
   const animar = (el, quadros, opcoes) => (reduzido() || !el.animate ? null : el.animate(quadros, opcoes));
-  status.textContent = 'Solo · aposta de 5 a 100';
+  status.textContent = 'Solo · aposta de 5 a 5.000';
 
   // ---------- Carteira (a mesma de todas as atividades) ----------
   function novaCarteira(c) {

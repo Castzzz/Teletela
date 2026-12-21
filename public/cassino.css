@@ -233,7 +233,29 @@
 .cassino-obj > img.espelhada { transform: scaleX(-1); }
 .cassino-obj.fechado > img { filter: grayscale(.8) brightness(.6); }
 .cassino-obj > .cassino-placa { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); white-space: nowrap; }
-.cassino-bar-info { position: absolute; left: 0; top: 100%; display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+.cassino-bar-info { position: absolute; left: 0; top: 100%; display: flex; align-items: center; gap: 4px; margin-top: 2px; white-space: nowrap; }
+.cassino-bar-resumo {
+  position: relative; display: inline-flex; align-items: center; gap: 4px; cursor: default;
+  padding: 2px 6px; border-radius: 7px; background: rgb(0 0 0 / 72%); border: 1px solid rgb(255 255 255 / 18%);
+}
+.cassino-bar-resumo .cassino-aviso { padding: 0; background: none; font-size: calc(var(--k, 2) * 5px); line-height: 1.2; }
+.cassino-bar-qtd {
+  padding: 1px 4px; border-radius: 5px; background: rgb(254 231 97 / 18%); color: #fee761;
+  font: 700 calc(var(--k, 2) * 4.4px)/1.15 "Bricolage Grotesque", sans-serif;
+}
+.cassino-bar-popover {
+  position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 40000; pointer-events: none;
+  display: none; flex-direction: column; gap: 4px; padding: 6px 8px; border-radius: 9px;
+  background: rgb(18 13 28 / 96%); border: 1.5px solid #feae34; box-shadow: 0 10px 24px rgb(0 0 0 / 75%);
+  min-width: 11rem; max-width: 18rem;
+}
+.cassino-bar-resumo:hover .cassino-bar-popover,
+.cassino-bar-resumo:focus-within .cassino-bar-popover,
+.cassino-bar-info:hover .cassino-bar-popover { display: flex; }
+.bar-pop-tit { font: 700 11px/1.2 "Bricolage Grotesque", sans-serif; color: #fee761; }
+.bar-pop-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+.bar-pop-grid img { width: 22px; height: 22px; image-rendering: pixelated; object-fit: contain; }
+.bar-pop-grid img.vazio { opacity: .28; filter: grayscale(1); }
 .cassino-produtos { display: flex; gap: 3px; padding: 3px 5px; border-radius: 7px; background: rgb(0 0 0 / 65%); }
 .cassino-produtos img { width: calc(var(--k) * 10px); height: calc(var(--k) * 10px); image-rendering: pixelated; }
 .cassino-produtos img.vazio { opacity: .25; filter: grayscale(1); }

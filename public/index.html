@@ -806,7 +806,10 @@
                     <span class="portais-giros" hidden></span>
                   </div>
                 </div>
-                <div class="portais-grade"></div>
+                <div class="portais-grade-wrap">
+                  <div class="portais-grade"></div>
+                  <div class="portais-fx" aria-hidden="true"></div>
+                </div>
                 <div class="portais-aviso" hidden><div><strong></strong><span></span></div></div>
                 <div class="portais-vitoria" hidden><div class="portais-vitoria-miolo" role="status"><strong class="portais-faixa"></strong><span class="portais-contador"></span><small>Clique pra pular</small></div></div>
               </div>
@@ -817,11 +820,10 @@
                 </div>
                 <button type="button" class="portais-btn portais-ante" aria-pressed="false">Ante +25%</button>
                 <div class="portais-aposta" role="group" aria-label="Aposta">
-                  <button type="button" data-aposta="5" aria-pressed="true">5</button>
-                  <button type="button" data-aposta="10" aria-pressed="false">10</button>
-                  <button type="button" data-aposta="25" aria-pressed="false">25</button>
-                  <button type="button" data-aposta="50" aria-pressed="false">50</button>
-                  <button type="button" data-aposta="100" aria-pressed="false">100</button>
+                  <button type="button" data-aposta-delta="-1" aria-label="Diminuir aposta">−</button>
+                  <button type="button" class="portais-aposta-val" aria-expanded="false" aria-controls="portais-aposta-menu" title="Escolher valor da aposta">5</button>
+                  <button type="button" data-aposta-delta="1" aria-label="Aumentar aposta">+</button>
+                  <div class="portais-aposta-menu" id="portais-aposta-menu" role="group" aria-label="Valores de aposta" hidden></div>
                 </div>
                 <button type="button" class="portais-girar">Girar</button>
                 <div class="portais-auto">

@@ -282,28 +282,36 @@ export function criarMotor({ aleatorio = Math.random } = {}) {
 
       // Remove símbolos vencedores + posições antigas de wilds, fixa os novos wilds e aplica gravidade nos comuns!
       const novasCasas = [];
+      const quedas = Array.from({ length: COLS }, () => Array(LINS).fill(0));
       for (let c = 0; c < COLS; c++) {
-        // Símbolos que sobrevivem nesta coluna (não são wild e não explodiram)
+        // Símbolos que sobrevivem nesta coluna com sua linha original (pra gravidade exata na UI)
         const sobreviventes = [];
         for (let l = LINS - 1; l >= 0; l--) {
           const k = CHAVE(c, l);
-          if (g[c][l] === WILD) continue; // wilds são recolocados a partir do mapa `wilds`
+          if (g[c][l] === WILD) continue;
           if (remover.has(k)) continue;
-          sobreviventes.push(g[c][l]);
+          sobreviventes.push({ sym: g[c][l], deL: l });
         }
         // Preenche de baixo pra cima pulando as casas fixadas por Wilds nesta coluna
         let idx = 0, novas = 0;
+        const novasPos = [];
         for (let l = LINS - 1; l >= 0; l--) {
           const k = CHAVE(c, l);
           if (wilds.has(k)) {
             g[c][l] = WILD;
+            quedas[c][l] = 0;
           } else if (idx < sobreviventes.length) {
-            g[c][l] = sobreviventes[idx++];
+            const it = sobreviventes[idx++];
+            g[c][l] = it.sym;
+            quedas[c][l] = Math.max(0, l - it.deL);
           } else {
             g[c][l] = sortearSimbolo(pesoScatter);
             novas++;
+            novasPos.push(l);
           }
         }
+        // Símbolos novos caem de cima da grade (distância proporcional à profundidade + ordem)
+        novasPos.forEach((l, i) => { quedas[c][l] = l + 1 + (novasPos.length - 1 - i); });
         if (novas > 0) novasCasas.push({ c, qtd: novas });
       }
 
@@ -311,6 +319,7 @@ export function criarMotor({ aleatorio = Math.random } = {}) {
         tipo: 'queda',
         grade: copiarGrade(g),
         novasCasas,
+        quedas,
         wilds: clonarWilds(wilds),
       });
     }

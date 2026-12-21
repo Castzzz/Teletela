@@ -7,7 +7,7 @@ import path from 'node:path';
 import { FichasStore } from './fichas-store.js';
 import { criarMotor, precoCompra, COMPRAS } from '../../public/comilanca-motor.js';
 
-export const APOSTAS = [5, 10, 25, 50, 100];
+export const APOSTAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
 export const INTERVALO = 250; // ms entre giros da mesma conta (o giro mais curto, no turbo, anima ~0,4 s)
 export const PITY_SECOS = 5;  // após 5 giros normais secos seguidos, o próximo evita giro morto
 // Presente: um Super bônus de graça por conta (aposta 5, vale 2.500), uma vez só. Pra dar

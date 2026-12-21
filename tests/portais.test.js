@@ -143,6 +143,13 @@ test('portais servidor: valida conta, aposta, intervalo, ante, bonus, saldo, fam
   // Sem saldo suficiente pro bônus em aposta 100 (8.000 coins)
   t += 500;
   assert.ok((await s.pedir('portais', { acao: 'comprar', modo: 'bonus', aposta: 100 })).erro);
+
+  // Faixa de apostas estendida (até 5.000 coins) funciona quando há saldo
+  assert.ok(APOSTAS.includes(500) && APOSTAS.includes(5000));
+  fichas.mover('key1', 10000);
+  t += 500;
+  const rAlto = await s.pedir('portais', { acao: 'girar', aposta: 2500 });
+  assert.ok(!rAlto.erro);
 });
 
 test('portais servidor: pity de 5 secos seguidos na mesma aposta', async () => {

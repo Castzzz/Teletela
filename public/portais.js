@@ -1,9 +1,10 @@
 // Portais: interface do 2º caça-níquel inspirado em Fire Portals (grade 7×7 Cluster Pays).
 // O servidor sorteia a jogada inteira (server/jogos/portais.js) e devolve os eventos;
-// aqui animamos clusters 5+, tumbles, nascimento/salto/fusão de Fire Portal Wilds e Giros Grátis.
+// aqui animamos queda por coluna, clusters 5+ com popup no centro, explosão, nascimento/salto
+// físico/fusão de Fire Portal Wilds com raios convergentes, gravidade real (tumble) e Giros Grátis.
 import { COLS, LINS, SIMBOLOS, IDS_PAGANTES, SCATTER, WILD, COMPRAS, precoCompra } from './portais-motor.js';
 
-const APOSTAS = [5, 10, 25, 50, 100];
+const APOSTAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
 const fmt = n => Math.round(n).toLocaleString('pt-BR');
 const fmtDec = n => Number.isInteger(n) ? fmt(n) : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -40,7 +41,6 @@ function htmlArte(sym) {
   return SVG_SIMBOLO[sym] || '';
 }
 
-// Grade inicial decorativa 7×7 (antes do primeiro giro)
 const GRADE_DEMO = Array.from({ length: COLS }, (_, c) =>
   Array.from({ length: LINS }, (_, l) => IDS_PAGANTES[(c * 2 + l * 3) % IDS_PAGANTES.length])
 );
@@ -55,6 +55,7 @@ export function configurarPortais({ socket, appState, showToast }) {
   const carteiraEl = document.querySelector('#carteira-21');
   const statusCartao = document.querySelector('.salao-cartao[data-jogo="portais"] .salao-status');
   const gradeEl = $('.portais-grade');
+  const fxEl = $('.portais-fx');
   const ganhoEl = $('.portais-ganho');
   const multEl = $('.portais-mult-atual');
   const girosEl = $('.portais-giros');
@@ -65,6 +66,10 @@ export function configurarPortais({ socket, appState, showToast }) {
   const anteBtn = $('.portais-ante');
   const comprarBtn = $('.portais-comprar');
   const comprasMenu = $('.portais-compras-menu');
+  const apostaMenos = $('[data-aposta-delta="-1"]');
+  const apostaMais = $('[data-aposta-delta="1"]');
+  const apostaValBtn = $('.portais-aposta-val');
+  const apostaMenu = $('.portais-aposta-menu');
   const autoBtn = $('.portais-auto-botao');
   const autoMenu = $('.portais-auto-menu');
   const turboBtn = $('.portais-turbo');
@@ -73,16 +78,19 @@ export function configurarPortais({ socket, appState, showToast }) {
   const somRange = $('.portais-som-vol');
   const histEl = $('.portais-historico');
 
-  let aposta = APOSTAS[0];
+  let iAposta = 0;
+  const aposta = () => APOSTAS[iAposta];
   let ante = false;
   let rodando = false;
   let turbo = false;
   let autoRestantes = 0;
   let pularVitoria = null;
   let saldo = null;
+  let ganhoMostrado = 0;
+  let rafGanho = 0;
   const historico = [];
 
-  // ---- Áudio WebAudio temático ----
+  // ---- Áudio WebAudio com pacing de Fire Portals ----
   let audioCtx = null;
   let volume = Number(localStorage.getItem('teletela-portais-vol') ?? 0.5);
   let mudo = localStorage.getItem('teletela-portais-mudo') === '1';
@@ -122,22 +130,50 @@ export function configurarPortais({ socket, appState, showToast }) {
   }
 
   const som = {
-    girar: () => nota(210, { dura: 0.12, onda: 'triangle', ganho: 0.06, fimFreq: 320 }),
-    cluster: passo => {
-      const base = 340 * Math.pow(1.11, Math.min(passo - 1, 9));
-      nota(base, { dura: 0.14, onda: 'triangle', ganho: 0.07 });
-      nota(base * 1.25, { dura: 0.18, onda: 'sine', ganho: 0.06, atraso: 0.045 });
+    girar: () => {
+      for (let c = 0; c < COLS; c++) {
+        nota(135 + c * 14, { dura: 0.06, onda: 'triangle', ganho: 0.04, atraso: c * (turbo ? 0.018 : 0.042), fimFreq: 95 });
+      }
     },
+    hit: passo => {
+      const base = 330 * Math.pow(1.09, Math.min(passo - 1, 10));
+      nota(base, { dura: 0.13, onda: 'triangle', ganho: 0.07 });
+      nota(base * 1.25, { dura: 0.16, onda: 'sine', ganho: 0.06, atraso: 0.045 });
+    },
+    explode: () => nota(190, { dura: 0.11, onda: 'sawtooth', ganho: 0.035, fimFreq: 85 }),
+    tumble: () => nota(160, { dura: 0.07, onda: 'triangle', ganho: 0.045, fimFreq: 110 }),
     portal: () => {
-      nota(290, { dura: 0.24, onda: 'sawtooth', ganho: 0.045, fimFreq: 680 });
-      nota(580, { dura: 0.2, onda: 'triangle', ganho: 0.06, atraso: 0.05, fimFreq: 880 });
+      nota(310, { dura: 0.25, onda: 'sawtooth', ganho: 0.042, fimFreq: 740 });
+      nota(620, { dura: 0.22, onda: 'triangle', ganho: 0.06, atraso: 0.05, fimFreq: 960 });
     },
     fusao: () => {
-      [440, 660, 880, 1320].forEach((f, i) => nota(f, { dura: 0.22, onda: 'triangle', ganho: 0.08, atraso: i * 0.05 }));
+      [392, 523, 659, 784, 1175].forEach((f, i) => nota(f, { dura: 0.24, onda: 'triangle', ganho: 0.085, atraso: i * 0.045 }));
     },
-    bonus: () => [523, 659, 784, 1046].forEach((f, i) => nota(f, { dura: 0.22, onda: 'triangle', ganho: 0.08, atraso: i * 0.08 })),
-    vitoria: () => [523, 659, 784, 988, 1318].forEach((f, i) => nota(f, { dura: 0.26, onda: 'triangle', ganho: 0.08, atraso: i * 0.07 })),
+    bonus: () => [523, 659, 784, 1046, 1318].forEach((f, i) => nota(f, { dura: 0.24, onda: 'triangle', ganho: 0.08, atraso: i * 0.075 })),
+    vitoria: () => [523, 659, 784, 988, 1318, 1568].forEach((f, i) => nota(f, { dura: 0.28, onda: 'triangle', ganho: 0.08, atraso: i * 0.065 })),
   };
+
+  // ---- Contador suave do placar de ganho ----
+  function animarGanhoAte(alvo, duraMs = 340) {
+    cancelAnimationFrame(rafGanho);
+    const ini = ganhoMostrado;
+    if (Math.abs(alvo - ini) < 0.01) {
+      ganhoMostrado = alvo;
+      ganhoEl.textContent = fmtDec(alvo);
+      return;
+    }
+    const t0 = performance.now();
+    const d = turbo ? Math.max(90, duraMs * 0.45) : duraMs;
+    const passo = t => {
+      const k = Math.min(1, (t - t0) / d);
+      const ease = 1 - (1 - k) ** 3;
+      ganhoMostrado = ini + (alvo - ini) * ease;
+      ganhoEl.textContent = fmtDec(k >= 1 ? alvo : ganhoMostrado);
+      if (k < 1) rafGanho = requestAnimationFrame(passo);
+      else ganhoMostrado = alvo;
+    };
+    rafGanho = requestAnimationFrame(passo);
+  }
 
   // ---- Construção da grade 7×7 ----
   const celulas = Array.from({ length: COLS }, () => Array(LINS).fill(null));
@@ -157,15 +193,78 @@ export function configurarPortais({ socket, appState, showToast }) {
   }
   montarGradeDOM();
 
-  function desenharGrade(g, wilds = [], { cair = false, novasCasas = null, destaqueWilds = null } = {}) {
+  // ---- Camada FX sobre a grade (popups de cluster, ondas de portal e feixes de fusão) ----
+  const centroCelPct = (c, l) => [((c + 0.5) / COLS) * 100, ((l + 0.5) / LINS) * 100];
+
+  function soltarPopupCluster(cl) {
+    if (!fxEl || !cl.casas.length) return;
+    let sx = 0, sy = 0;
+    for (const [c, l] of cl.casas) { sx += c; sy += l; }
+    const [x, y] = centroCelPct(sx / cl.casas.length, sy / cl.casas.length);
+    const pop = document.createElement('span');
+    pop.className = 'portais-pop-valor' + (cl.mult > 1 ? ' com-mult' : '');
+    pop.style.left = `${x}%`;
+    pop.style.top = `${y}%`;
+    pop.innerHTML = `+${fmtDec(cl.valor)}${cl.mult > 1 ? ` <i>×${cl.mult}</i>` : ''}`;
+    fxEl.append(pop);
+    setTimeout(() => pop.remove(), turbo ? 520 : 1050);
+  }
+
+  function soltarOndaPortal(c, l, tipo = 'nasce', texto = '') {
+    if (!fxEl) return;
+    const [x, y] = centroCelPct(c, l);
+    const onda = document.createElement('span');
+    onda.className = `portais-onda ${tipo}`;
+    onda.style.left = `${x}%`;
+    onda.style.top = `${y}%`;
+    fxEl.append(onda);
+    setTimeout(() => onda.remove(), turbo ? 360 : 680);
+    if (texto) {
+      const tag = document.createElement('span');
+      tag.className = 'portais-pop-fusao';
+      tag.style.left = `${x}%`;
+      tag.style.top = `${y}%`;
+      tag.textContent = texto;
+      fxEl.append(tag);
+      setTimeout(() => tag.remove(), turbo ? 580 : 1150);
+    }
+  }
+
+  function soltarFeixesFusao(f) {
+    if (!fxEl) return;
+    const [tx, ty] = centroCelPct(f.destino.c, f.destino.l);
+    for (const o of f.origens) {
+      const [ox, oy] = centroCelPct(o.c, o.l);
+      const orbe = document.createElement('span');
+      orbe.className = 'portais-feixe';
+      orbe.style.setProperty('--ox', `${ox}%`);
+      orbe.style.setProperty('--oy', `${oy}%`);
+      orbe.style.setProperty('--tx', `${tx}%`);
+      orbe.style.setProperty('--ty', `${ty}%`);
+      orbe.textContent = `×${o.mult}`;
+      fxEl.append(orbe);
+      setTimeout(() => orbe.remove(), turbo ? 260 : 480);
+    }
+  }
+
+  function desenharGrade(g, wilds = [], {
+    quedaInicial = false,
+    quedas = null,
+    nascidos = null,
+    movidos = null,
+    fundidos = null,
+  } = {}) {
     const mapaW = new Map(wilds.map(w => [`${w.c},${w.l}`, w]));
-    const mapaNovas = novasCasas ? new Map(novasCasas.map(n => [n.c, n.qtd])) : null;
+    const setNasc = new Set((nascidos || []).map(n => `${n.c},${n.l}`));
+    const mapMov = new Map((movidos || []).map(m => [`${m.para[0]},${m.para[1]}`, m]));
+    const setFus = new Set((fundidos || []).map(f => `${f.destino.c},${f.destino.l}`));
+
     for (let c = 0; c < COLS; c++) {
-      const qtdNova = mapaNovas ? (mapaNovas.get(c) || 0) : 0;
       for (let l = 0; l < LINS; l++) {
         const el = celulas[c][l];
         const sym = g[c][l];
-        const w = mapaW.get(`${c},${l}`);
+        const chave = `${c},${l}`;
+        const w = mapaW.get(chave);
         const symEl = el.querySelector('.portais-sym');
         const multBadge = el.querySelector('.portais-wild-mult');
 
@@ -173,7 +272,12 @@ export function configurarPortais({ socket, appState, showToast }) {
           symEl.dataset.sym = sym;
           symEl.innerHTML = htmlArte(sym);
         }
-        el.classList.remove('explodindo', 'caindo', 'fenda-ativa', 'portal-nasce', 'portal-fusao');
+        el.classList.remove('cluster-hit', 'explodindo', 'caindo', 'tumble', 'fenda-ativa', 'portal-nasce', 'portal-salto', 'portal-fusao');
+        el.style.removeProperty('--dx');
+        el.style.removeProperty('--dy');
+        el.style.removeProperty('--queda');
+        el.style.removeProperty('--atraso');
+
         const ehWild = sym === WILD && Boolean(w);
         el.classList.toggle('eh-portal', ehWild);
         el.classList.toggle('eh-scatter', sym === SCATTER);
@@ -187,20 +291,37 @@ export function configurarPortais({ socket, appState, showToast }) {
           delete el.dataset.nivel;
         }
 
-        if (destaqueWilds?.has(`${c},${l}`)) {
-          const tipo = destaqueWilds.get(`${c},${l}`);
-          el.classList.add(tipo === 'fusao' ? 'portal-fusao' : 'portal-nasce');
-        } else if (!ehWild && (cair || (mapaNovas && l < qtdNova))) {
-          el.style.setProperty('--atraso', `${(c * 18 + l * 14)}ms`);
+        if (setFus.has(chave)) {
+          void el.offsetWidth;
+          el.classList.add('portal-fusao');
+        } else if (mapMov.has(chave)) {
+          const m = mapMov.get(chave);
+          el.style.setProperty('--dx', `${(m.de[0] - m.para[0]) * 108}%`);
+          el.style.setProperty('--dy', `${(m.de[1] - m.para[1]) * 108}%`);
+          void el.offsetWidth;
+          el.classList.add('portal-salto');
+        } else if (setNasc.has(chave)) {
+          void el.offsetWidth;
+          el.classList.add('portal-nasce');
+        } else if (quedaInicial && !ehWild) {
+          // Stagger por coluna (esquerda → direita, de baixo pra cima) estilo Pragmatic Play
+          const atraso = c * (turbo ? 16 : 44) + (LINS - 1 - l) * (turbo ? 7 : 18);
+          el.style.setProperty('--atraso', `${atraso}ms`);
           void el.offsetWidth;
           el.classList.add('caindo');
+        } else if (quedas && quedas[c][l] > 0 && !ehWild) {
+          const dist = quedas[c][l];
+          el.style.setProperty('--queda', String(dist));
+          el.style.setProperty('--atraso', `${c * (turbo ? 8 : 18)}ms`);
+          void el.offsetWidth;
+          el.classList.add('tumble');
         }
       }
     }
   }
   desenharGrade(GRADE_DEMO, []);
 
-  // ---- Tabela de pagamentos e compras ----
+  // ---- Tabela de pagamentos, apostas e compras ----
   function montarInfo() {
     const lista = $('.portais-tabela');
     if (lista) {
@@ -211,13 +332,19 @@ export function configurarPortais({ socket, appState, showToast }) {
         + `<li><span class="portais-mini-ic">${htmlArte(WILD)}</span><b>Portal Wild</b><small>Nasce em ×1, sobe +1× e salta; 2+ no mesmo cluster se fundem multiplicando!</small></li>`
         + `<li><span class="portais-mini-ic">${htmlArte(SCATTER)}</span><b>Fenda (Scatter)</b><small>3 a 7+ abrem 10 a 18 Giros Grátis com Portais persistentes</small></li>`;
     }
+    if (apostaMenu) {
+      apostaMenu.innerHTML = APOSTAS.map((v, i) =>
+        `<button type="button" data-aposta-idx="${i}">${fmt(v)}</button>`
+      ).join('');
+    }
     atualizarComprasMenu();
   }
 
   function atualizarComprasMenu() {
     if (!comprasMenu) return;
+    const ap = aposta();
     comprasMenu.innerHTML = Object.entries(COMPRAS).map(([id, c]) => {
-      const preco = precoCompra(id, aposta);
+      const preco = precoCompra(id, ap);
       const pode = saldo == null || saldo >= preco;
       return `<button type="button" class="portais-compra-item" data-comprar="${id}" ${pode && !rodando ? '' : 'disabled'}>`
         + `<strong>${c.nome}<span>${fmt(preco)} coins</span></strong><small>${c.desc}</small></button>`;
@@ -237,15 +364,17 @@ export function configurarPortais({ socket, appState, showToast }) {
   const comConta = () => Boolean(appState.myUser?.accountId);
   function atualizarStatusSalao() {
     if (!statusCartao) return;
-    statusCartao.textContent = comConta() ? 'Solo · 7×7 clusters e fusão de portais' : 'Entre na sua conta pra jogar';
+    statusCartao.textContent = comConta() ? 'Solo · aposta de 5 a 5.000 · 7×7' : 'Entre na sua conta pra jogar';
   }
 
   function custoGiroAtual() {
-    return ante ? precoCompra('ante', aposta) : aposta;
+    const ap = aposta();
+    return ante ? precoCompra('ante', ap) : ap;
   }
 
   function atualizarBotoes() {
     const logado = comConta();
+    const ap = aposta();
     if (contaEl) contaEl.textContent = logado ? '' : 'Entre na sua conta pra girar os Portais.';
     if (girarBtn) {
       girarBtn.disabled = !logado || rodando;
@@ -255,15 +384,22 @@ export function configurarPortais({ socket, appState, showToast }) {
     if (anteBtn) {
       anteBtn.disabled = !logado || rodando;
       anteBtn.setAttribute('aria-pressed', String(ante));
-      anteBtn.title = `Aposta Ante (+25% = ${fmt(precoCompra('ante', aposta))} coins): dobra a chance de Giros Grátis`;
+      anteBtn.title = `Aposta Ante (+25% = ${fmt(precoCompra('ante', ap))} coins): dobra a chance de Giros Grátis`;
     }
     if (comprarBtn) {
       comprarBtn.disabled = !logado || rodando;
-      comprarBtn.textContent = `Bônus (${fmt(precoCompra('bonus', aposta))})`;
+      comprarBtn.textContent = `Bônus (${fmt(precoCompra('bonus', ap))})`;
     }
-    for (const b of painel.querySelectorAll('[data-aposta]')) {
-      b.disabled = rodando;
-      b.setAttribute('aria-pressed', String(Number(b.dataset.aposta) === aposta));
+    if (apostaValBtn) {
+      apostaValBtn.textContent = fmt(ap);
+      apostaValBtn.disabled = rodando || autoRestantes > 0;
+    }
+    if (apostaMenos) apostaMenos.disabled = rodando || autoRestantes > 0 || iAposta === 0;
+    if (apostaMais) apostaMais.disabled = rodando || autoRestantes > 0 || iAposta === APOSTAS.length - 1;
+    if (apostaMenu) {
+      for (const b of apostaMenu.querySelectorAll('[data-aposta-idx]')) {
+        b.setAttribute('aria-pressed', String(Number(b.dataset.apostaIdx) === iAposta));
+      }
     }
     if (autoBtn) {
       autoBtn.classList.toggle('ativo', autoRestantes > 0);
@@ -272,9 +408,9 @@ export function configurarPortais({ socket, appState, showToast }) {
     atualizarComprasMenu();
   }
 
-  const espera = ms => new Promise(r => setTimeout(r, turbo ? Math.max(40, Math.round(ms * 0.42)) : ms));
+  const espera = ms => new Promise(r => setTimeout(r, turbo ? Math.max(35, Math.round(ms * 0.42)) : ms));
 
-  function mostrarAviso(tituloTxt, subTxt, ms = 1400) {
+  function mostrarAviso(tituloTxt, subTxt, ms = 1500) {
     avisoEl.hidden = false;
     avisoEl.querySelector('strong').textContent = tituloTxt;
     avisoEl.querySelector('span').textContent = subTxt;
@@ -312,75 +448,108 @@ export function configurarPortais({ socket, appState, showToast }) {
     }
   }
 
-  // ---- Reprodução animada dos eventos de um giro ----
+  // ---- Reprodução cadenciada estilo Fire Portals ----
   async function animarGiro(eventos, ganhoAcumuladoRef) {
-    let ultDestaque = null;
+    let pendNasc = null, pendMov = null, pendFus = null;
     for (const ev of eventos) {
       if (ev.tipo === 'inicio') {
-        desenharGrade(ev.grade, ev.wilds, { cair: true });
-        await espera(320);
+        desenharGrade(ev.grade, ev.wilds, { quedaInicial: true });
+        await espera(480);
       } else if (ev.tipo === 'cluster') {
-        som.cluster(ev.passo);
+        // Fase 1: destaca os clusters vencedores + solta popup de valor no centro de cada um
+        som.hit(ev.passo);
         for (const cl of ev.clusters) {
-          for (const [c, l] of cl.casas) celulas[c][l].classList.add('explodindo');
+          for (const [c, l] of cl.casas) celulas[c][l].classList.add('cluster-hit');
+          soltarPopupCluster(cl);
         }
-        ultDestaque = new Map();
-        if (ev.nascidos?.length) {
-          som.portal();
-          for (const n of ev.nascidos) ultDestaque.set(`${n.c},${n.l}`, 'nasce');
+        animarGanhoAte(ganhoAcumuladoRef.v + ev.totalParcial, 360);
+        await espera(330);
+
+        // Fase 2: explosão dos símbolos + feixes de fusão se 2+ portais se fundiram
+        som.explode();
+        for (const cl of ev.clusters) {
+          for (const [c, l] of cl.casas) {
+            celulas[c][l].classList.remove('cluster-hit');
+            celulas[c][l].classList.add('explodindo');
+          }
         }
         if (ev.fundidos?.length) {
           som.fusao();
+          for (const f of ev.fundidos) soltarFeixesFusao(f);
           const maior = Math.max(...ev.fundidos.map(f => f.destino.mult));
           multEl.hidden = false;
           multEl.textContent = `FUSÃO ×${maior}!`;
           multEl.classList.remove('pulsa'); void multEl.offsetWidth; multEl.classList.add('pulsa');
-          for (const f of ev.fundidos) ultDestaque.set(`${f.destino.c},${f.destino.l}`, 'fusao');
-        } else if (ev.wilds?.length) {
-          const maior = Math.max(...ev.wilds.map(w => w.mult));
-          if (maior > 1) {
-            multEl.hidden = false;
-            multEl.textContent = `Maior Portal ×${maior}`;
+          await espera(360);
+        } else {
+          if (ev.wilds?.length) {
+            const maior = Math.max(...ev.wilds.map(w => w.mult));
+            if (maior > 1) {
+              multEl.hidden = false;
+              multEl.textContent = `Maior Portal ×${maior}`;
+            }
           }
+          await espera(250);
         }
-        ganhoEl.textContent = fmtDec(ganhoAcumuladoRef.v + ev.totalParcial);
-        await espera(390);
+        pendNasc = ev.nascidos;
+        pendMov = ev.movidos;
+        pendFus = ev.fundidos;
       } else if (ev.tipo === 'queda') {
-        desenharGrade(ev.grade, ev.wilds, { novasCasas: ev.novasCasas, destaqueWilds: ultDestaque });
-        ultDestaque = null;
-        await espera(310);
+        // Fase 3: Portais nascem / saltam / fundem com ondas + gravidade real nos símbolos que caíram
+        desenharGrade(ev.grade, ev.wilds, {
+          quedas: ev.quedas,
+          nascidos: pendNasc,
+          movidos: pendMov,
+          fundidos: pendFus,
+        });
+        if (pendNasc?.length) {
+          som.portal();
+          for (const n of pendNasc) soltarOndaPortal(n.c, n.l, 'nasce');
+        }
+        if (pendFus?.length) {
+          for (const f of pendFus) soltarOndaPortal(f.destino.c, f.destino.l, 'fusao', `FUSÃO ×${f.destino.mult}!`);
+        }
+        som.tumble();
+        pendNasc = pendMov = pendFus = null;
+        await espera(340);
       } else if (ev.tipo === 'fim') {
         ganhoAcumuladoRef.v = +(ganhoAcumuladoRef.v + ev.total).toFixed(2);
-        ganhoEl.textContent = fmtDec(ganhoAcumuladoRef.v);
+        animarGanhoAte(ganhoAcumuladoRef.v, 220);
         if (ev.scatters?.length >= 3) {
           for (const [sc, sl] of ev.scatters) celulas[sc][sl].classList.add('fenda-ativa');
           if (ev.girosGanhos > 0) {
             som.bonus();
-            await espera(520);
+            await espera(580);
           }
         }
       }
     }
   }
 
+  function fecharMenus() {
+    if (comprasMenu) { comprasMenu.hidden = true; comprarBtn?.setAttribute('aria-expanded', 'false'); }
+    if (autoMenu) { autoMenu.hidden = true; autoBtn?.setAttribute('aria-expanded', 'false'); }
+    if (somMenu) { somMenu.hidden = true; somBtn?.setAttribute('aria-expanded', 'false'); }
+    if (apostaMenu) { apostaMenu.hidden = true; apostaValBtn?.setAttribute('aria-expanded', 'false'); }
+  }
+
   async function jogar(modoPedido = null) {
     if (rodando) return;
     if (!comConta()) return showToast('Entre na sua conta pra jogar Portais.', 'error');
     const modo = modoPedido || (ante ? 'ante' : 'girar');
-    comprasMenu.hidden = true;
-    comprarBtn.setAttribute('aria-expanded', 'false');
-    autoMenu.hidden = true;
-    autoBtn.setAttribute('aria-expanded', 'false');
+    fecharMenus();
 
-    const custo = modo === 'girar' ? aposta : precoCompra(modo, aposta);
+    const ap = aposta();
+    const custo = modo === 'girar' ? ap : precoCompra(modo, ap);
     rodando = true;
     multEl.hidden = true;
     girosEl.hidden = true;
+    ganhoMostrado = 0;
     ganhoEl.textContent = '0';
     atualizarBotoes();
     som.girar();
 
-    const pedido = modo === 'girar' ? { acao: 'girar', aposta } : { acao: 'comprar', modo, aposta };
+    const pedido = modo === 'girar' ? { acao: 'girar', aposta: ap } : { acao: 'comprar', modo, aposta: ap };
     const r = await new Promise(resolve => {
       socket.timeout(10000).emit('portais', pedido, (err, resp) => resolve(err ? { erro: 'Servidor não respondeu.' } : resp));
     });
@@ -403,12 +572,13 @@ export function configurarPortais({ socket, appState, showToast }) {
         girosEl.hidden = false;
         for (let i = 0; i < totalGiros; i++) {
           girosEl.textContent = `Giro grátis ${i + 1} / ${totalGiros}`;
+          som.girar();
           await animarGiro(r.jogada.bonus[i].eventos, acum);
-          await espera(240);
+          await espera(260);
         }
         girosEl.hidden = true;
       }
-      ganhoEl.textContent = fmt(r.premio);
+      animarGanhoAte(r.premio, 200);
       atualizarCarteira(r.carteira);
       registrarHistorico(modo, custo, r.premio, r.jogada.fator);
       if (r.jogada.fator >= 10) await mostrarVitoria(r.premio, r.jogada.fator);
@@ -421,7 +591,7 @@ export function configurarPortais({ socket, appState, showToast }) {
       if (autoRestantes !== Infinity) autoRestantes--;
       if (autoRestantes > 0 && (saldo == null || saldo >= custoGiroAtual())) {
         atualizarBotoes();
-        setTimeout(() => { if (!rodando && autoRestantes > 0 && !painel.hidden) jogar(); }, turbo ? 150 : 380);
+        setTimeout(() => { if (!rodando && autoRestantes > 0 && !painel.hidden) jogar(); }, turbo ? 160 : 400);
       } else {
         autoRestantes = 0;
         atualizarBotoes();
@@ -439,18 +609,32 @@ export function configurarPortais({ socket, appState, showToast }) {
     ante = !ante;
     atualizarBotoes();
   });
-  for (const b of painel.querySelectorAll('[data-aposta]')) {
-    b.addEventListener('click', () => {
-      if (rodando) return;
-      aposta = Number(b.dataset.aposta);
+  for (const b of [apostaMenos, apostaMais]) {
+    b?.addEventListener('click', () => {
+      if (rodando || autoRestantes > 0) return;
+      iAposta = Math.max(0, Math.min(APOSTAS.length - 1, iAposta + Number(b.dataset.apostaDelta)));
       atualizarBotoes();
     });
   }
+  apostaValBtn?.addEventListener('click', () => {
+    if (rodando || autoRestantes > 0) return;
+    const abrir = apostaMenu.hidden;
+    fecharMenus();
+    apostaMenu.hidden = !abrir;
+    apostaValBtn.setAttribute('aria-expanded', String(abrir));
+  });
+  apostaMenu?.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-aposta-idx]');
+    if (!b) return;
+    iAposta = Number(b.dataset.apostaIdx);
+    fecharMenus();
+    atualizarBotoes();
+  });
   comprarBtn?.addEventListener('click', () => {
     const abrir = comprasMenu.hidden;
+    fecharMenus();
     comprasMenu.hidden = !abrir;
     comprarBtn.setAttribute('aria-expanded', String(abrir));
-    autoMenu.hidden = true; somMenu.hidden = true;
   });
   comprasMenu?.addEventListener('click', ev => {
     const b = ev.target.closest('[data-comprar]');
@@ -460,16 +644,15 @@ export function configurarPortais({ socket, appState, showToast }) {
   autoBtn?.addEventListener('click', () => {
     if (autoRestantes > 0) { autoRestantes = 0; atualizarBotoes(); return; }
     const abrir = autoMenu.hidden;
+    fecharMenus();
     autoMenu.hidden = !abrir;
     autoBtn.setAttribute('aria-expanded', String(abrir));
-    comprasMenu.hidden = true; somMenu.hidden = true;
   });
   autoMenu?.addEventListener('click', ev => {
     const b = ev.target.closest('[data-auto]');
     if (!b) return;
     autoRestantes = b.dataset.auto === 'inf' ? Infinity : Number(b.dataset.auto);
-    autoMenu.hidden = true;
-    autoBtn.setAttribute('aria-expanded', 'false');
+    fecharMenus();
     jogar();
   });
   turboBtn?.addEventListener('click', () => {
@@ -478,9 +661,9 @@ export function configurarPortais({ socket, appState, showToast }) {
   });
   somBtn?.addEventListener('click', () => {
     const abrir = somMenu.hidden;
+    fecharMenus();
     somMenu.hidden = !abrir;
     somBtn.setAttribute('aria-expanded', String(abrir));
-    comprasMenu.hidden = true; autoMenu.hidden = true;
   });
   somRange?.addEventListener('input', () => {
     volume = Number(somRange.value) / 100;
@@ -513,7 +696,7 @@ export function configurarPortais({ socket, appState, showToast }) {
   window.addEventListener('teletela-aba-jogo', ev => {
     atualizarStatusSalao();
     if (ev.detail?.jogo === 'portais') aoAbrir();
-    else { autoRestantes = 0; comprasMenu.hidden = true; autoMenu.hidden = true; somMenu.hidden = true; }
+    else { autoRestantes = 0; fecharMenus(); }
   });
   new MutationObserver(() => {
     if (!palco.hidden) { atualizarStatusSalao(); atualizarBotoes(); }

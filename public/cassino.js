@@ -1457,10 +1457,19 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
     const info = $('.cassino-bar-info');
     if (info) {
-      // o que está no cardápio (apagado = acabou); o botão abre o cardápio pra trocar
-      por(info, '<span class="cassino-produtos">' + R.linhasCardapio(x).map(l =>
-        `<img src="cassino/${l.icone}.png" class="${l.vendendo ? '' : 'vazio'}" title="${l.nome}: ${l.vendendo ? `${fmt(l.estoque)} em estoque` : 'acabou'}" alt="${l.nome}">`).join('')
-        + `</span><span class="cassino-aviso" title="Média das próximas ${R.PREVISAO_HORAS} h">${fmt(prev(x, agora()).bar)}/h</span>`
+      // Barra compacta embaixo do balcão (só taxa/h, contagem e botão Cardápio);
+      // passar o mouse/focar abre um popover com a grade de ícones do cardápio.
+      const linhas = R.linhasCardapio(x);
+      const vendendo = linhas.filter(l => l.vendendo).length;
+      const pop = linhas.length
+        ? `<div class="cassino-bar-popover" role="tooltip"><span class="bar-pop-tit">No cardápio (${vendendo}/${linhas.length} vendendo)</span><span class="bar-pop-grid">`
+          + linhas.map(l => `<img src="cassino/${l.icone}.png" class="${l.vendendo ? '' : 'vazio'}" alt="${esc(l.nome)}">`).join('')
+          + '</span></div>'
+        : '';
+      por(info, `<span class="cassino-bar-resumo" tabindex="0" title="Média das próximas ${R.PREVISAO_HORAS} h (${vendendo} de ${linhas.length} itens vendendo)">`
+        + `<span class="cassino-aviso">${fmt(prev(x, agora()).bar)}/h</span>`
+        + `<span class="cassino-bar-qtd">${vendendo}/${linhas.length}</span>`
+        + `${pop}</span>`
         + `<button type="button" class="cassino-cardapio-btn" data-ajuda-bar title="Cardápio do bar">Cardápio</button>`);
     }
     atualizarGente(x);
