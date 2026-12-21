@@ -518,11 +518,16 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   const ARTE_CHAO = {
     vermelho: '<span class="loja-amostra-chao" style="background:#5b1520 url(cassino-local/tapete.png) 0 0/32px 32px repeat"></span>',
     azul: '<span class="loja-amostra-chao" style="background:#14224a url(cassino-local/tapete-azul.png) 0 0/32px 32px repeat"></span>',
+    verde: '<span class="loja-amostra-chao" style="background:#154a2e url(cassino-local/tapete-azul.png) 0 0/32px 32px repeat;background-blend-mode:soft-light"></span>',
+    dourado: '<span class="loja-amostra-chao" style="background:#7a4e16 url(cassino-local/tapete.png) 0 0/32px 32px repeat;background-blend-mode:soft-light"></span>',
+    vip: '<span class="loja-amostra-chao" style="background:#3a1448 url(cassino-local/tapete.png) 0 0/32px 32px repeat;background-blend-mode:soft-light"></span>',
   };
   const ARTE_PAREDE = {
     preta: '<span class="loja-amostra-parede" style="--pbg:#222229 url(cassino-local/parede-preta.png) 0 0/128px 32px repeat-x"></span>',
     vermelha: '<span class="loja-amostra-parede" style="--pbg:#7c1f2c url(cassino-local/parede-vermelha.png) 0 0/96px 32px repeat-x"></span>',
     bege: '<span class="loja-amostra-parede" style="--pbg:#b5aa91 url(cassino-local/parede-bege.png) 0 0/128px 32px repeat-x"></span>',
+    azul: '<span class="loja-amostra-parede" style="--pbg:#1c3d6e url(cassino-local/parede-preta.png) 0 0/128px 32px repeat-x;filter:hue-rotate(15deg) saturate(1.4)"></span>',
+    vip: '<span class="loja-amostra-parede" style="--pbg:#4e1d5c url(cassino-local/parede-preta.png) 0 0/128px 32px repeat-x;filter:sepia(.25) hue-rotate(255deg) saturate(1.6)"></span>',
   };
 
   function abrirLoja(abaInicial) {
@@ -1429,8 +1434,10 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       el.style.setProperty('--sw', s.w); el.style.setProperty('--sh', s.h);
       el.dataset.chao = dec.chao || 'vermelho';
       el.dataset.parede = dec.parede || 'preta';
+      el.dataset.andar = x.andar || 'terreo';
       const cenaSala = $('.cassino-cena[data-cena="cassino"]');
       cenaSala.dataset.chao = el.dataset.chao; cenaSala.dataset.parede = el.dataset.parede;
+      cenaSala.dataset.andar = el.dataset.andar;
       el.classList.toggle('editando', editando);
       let h = `<div class="cassino-porta" style="--x:${s.porta.x};--y:${s.porta.y};--w:${s.porta.w};--h:${s.porta.h}"></div>`;
       for (const [tipo, lista] of Object.entries(x.layout)) lista.forEach((pos, i) => { h += htmlPeca(x, tipo, i, pos); });
@@ -1587,8 +1594,9 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     const maquinas = pecas.filter(r => R.MAQUINAS[r.tipo] || CK.MAQ[r.tipo]);
     const mesas = pecas.filter(r => R.MAQUINAS[r.tipo]?.mesa || (CK.MAQ[r.tipo] && R.PECAS[r.tipo]?.w >= 10));
     if (p.papel === 'cliente') {
-      if (x.niveis.bar && Math.random() < 0.25) {
-        const doBar = pecas.filter(r => r.tipo === 'bar').flatMap(r => ladoPeca(r, R.pecaNoGiro(R.PECAS[r.tipo], r.giro).frente || 'baixo'));
+      const temCardapio = !x.andar && x.niveis.bar && R.linhasCardapio(x).some(l => l.vendendo);
+      if (x.niveis.bar && Math.random() < (temCardapio ? 0.35 : 0.25)) {
+        const doBar = pecas.filter(r => r.tipo === 'bar').flatMap(r => ladoPeca(r, R.pecaNoGiro(R.PECAS[r.tipo], r.giro).frente || 'baixo').map(a => ({ ...a, noBar: true })));
         if (doBar.length) return doBar;
       }
       return maquinas.flatMap(r => ladoPeca(r, R.pecaNoGiro(R.PECAS[r.tipo], r.giro).frente || 'baixo'));
@@ -1616,6 +1624,9 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       return;
     }
     p.fixo = null;
+    p.noBar = false;
+    p.pedido = null;
+    p.el.querySelector('.cassino-pedido-balao')?.remove();
     let opcoes = alvos(p, x);
     if (!opcoes.length) {
       opcoes = Array.from({ length: 30 }, () => [Math.floor(Math.random() * grade.w), R.PAREDE + Math.floor(Math.random() * (grade.h - R.PAREDE))])
@@ -1631,6 +1642,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       const parado = p.papel === 'cliente' ? 4000 + Math.random() * 9000 : p.papel === 'seguranca' ? 6000 + Math.random() * 8000 : p.papel === 'crupie' ? 5000 + Math.random() * 6000 : 1500 + Math.random() * 4000;
       p.espera = Infinity; p.parado = parado;
       p.olhar = alvo.olhar;
+      p.noBar = Boolean(alvo.noBar);
       return;
     }
     p.espera = performance.now() + 1500;
@@ -1683,7 +1695,35 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       const qPasso = reduzir ? 0 : Math.floor(t / (p.rota.length ? 112.5 : 225)) % 4;
       if (p.passo !== qPasso) { p.el.style.setProperty("--passo", qPasso); p.passo = qPasso; }
       if (!p.rota.length) {
-        if (p.espera === Infinity) p.espera = t + p.parado;
+        if (p.espera === Infinity) {
+          p.espera = t + p.parado;
+          // Cliente que chegou ao balcão pede um item do cardápio (balão + coins subindo)
+          if (p.noBar && !p.pedido) {
+            const xAtual = salaVista();
+            const vend = !xAtual?.andar && xAtual?.niveis?.bar ? R.linhasCardapio(xAtual).filter(l => l.vendendo) : [];
+            if (vend.length) {
+              const soma = vend.reduce((s, l) => s + Math.max(0.1, l.porHora), 0);
+              let r = Math.random() * soma, escItem = vend[0];
+              for (const l of vend) { r -= Math.max(0.1, l.porHora); if (r <= 0) { escItem = l; break; } }
+              const balao = document.createElement('span');
+              balao.className = 'cassino-pedido-balao';
+              balao.innerHTML = `<img src="cassino/${escItem.icone}.png" alt="" draggable="false">`;
+              p.el.append(balao);
+              p.pedido = { item: escItem, balao, serveEm: t + 1400 + Math.random() * 1400, servido: false };
+            }
+          }
+        }
+        if (p.pedido && !p.pedido.servido && t >= p.pedido.serveEm) {
+          p.pedido.servido = true;
+          p.pedido.balao.remove();
+          if (!reduzir) {
+            const moeda = document.createElement('span');
+            moeda.className = 'cassino-venda-bar';
+            moeda.innerHTML = `<img src="fichas/roxa-1.png" alt="" draggable="false">+${fmt(Math.max(1, Math.round(p.pedido.item.preco)))}`;
+            p.el.append(moeda);
+            setTimeout(() => moeda.remove(), 1450);
+          }
+        }
         if (p.andando) { p.andando = false; p.el.classList.remove('andando'); direcao(p, p.olhar ?? 0); }
         if (t >= p.espera) proximo(p);
         continue;
@@ -2317,7 +2357,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       b.el.classList.toggle('bicho-pronto', pronto && !visitando);
       b.el.classList.toggle('bicho-fome', stB.comeu == null);
     }
-    $('.cassino-acoes-fazenda').hidden = Boolean(visitando);
+    $('.cassino-acoes-fazenda').hidden = cena !== 'roca' || Boolean(visitando);
     const btSel = $('.cassino-acoes-fazenda [data-roca="selecionar"]');
     if (btSel) {
       btSel.classList.toggle('ouro', selecionandoCanteiros);

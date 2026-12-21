@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="roleta.css" />
   <link rel="stylesheet" href="aviaozinho.css" />
   <link rel="stylesheet" href="comilanca.css" />
+  <link rel="stylesheet" href="portais.css" />
   <link rel="stylesheet" href="mesa-pixel.css" />
   <link rel="stylesheet" href="dice.css" />
   <link rel="stylesheet" href="watch-together.css" />
@@ -548,6 +549,17 @@
                     <span class="salao-status"></span>
                   </span>
                 </button></li>
+                <li><button type="button" class="salao-cartao" data-jogo="portais">
+                  <span class="salao-capa" aria-hidden="true">
+                    <span class="salao-arte"><span class="salao-arte-portais"></span></span>
+                    <span class="salao-selo"></span>
+                  </span>
+                  <span class="salao-corpo">
+                    <span class="salao-cabeca"><strong>Portais</strong><svg class="icon-svg salao-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
+                    <span class="salao-descricao">Grade 6×5 em cascata: portais multiplicam e teleportam símbolos.</span>
+                    <span class="salao-status"></span>
+                  </span>
+                </button></li>
                 <li><button type="button" class="salao-cartao" data-jogo="apostas">
                   <span class="salao-capa" aria-hidden="true">
                     <span class="salao-arte"><img class="salao-pilha" src="fichas/azul-4.png" alt=""><img class="salao-pilha" src="fichas/verde-9.png" alt=""><img class="salao-pilha" src="fichas/vermelha-6.png" alt=""></span>
@@ -778,6 +790,63 @@
                 <p>Cada amigo come as pedras da cor dele e todos os especiais que estiverem encostados (em cima, embaixo ou do lado) e volta pelas pegadas para explorar as bifurcações. Quando ninguém tem mais o que comer, o resto cai e entram pedras novas. O giro pode pagar até 10.000× a aposta.</p>
                 <ul class="comilanca-turma" aria-label="Coletores e valores por pedra"></ul>
                 <ul class="comilanca-legenda"></ul>
+              </details>
+            </aside>
+          </div>
+        </div>
+        <!-- Portais (portais.js): 2º caça-níquel original 6×5 em cascata + Portais Dimensionais -->
+        <div id="jogo-portais" class="jogo-mesa" aria-labelledby="titulo-21" hidden>
+          <div class="portais">
+            <section class="portais-centro" aria-label="Grade dos Portais">
+              <div class="portais-caixa">
+                <div class="portais-topo-hud">
+                  <p class="portais-placar"><span>Ganho</span> <strong class="portais-ganho">0</strong></p>
+                  <div class="portais-badges">
+                    <span class="portais-mult-atual" hidden></span>
+                    <span class="portais-giros" hidden></span>
+                  </div>
+                </div>
+                <div class="portais-grade"></div>
+                <div class="portais-aviso" hidden><div><strong></strong><span></span></div></div>
+                <div class="portais-vitoria" hidden><div class="portais-vitoria-miolo" role="status"><strong class="portais-faixa"></strong><span class="portais-contador"></span><small>Clique pra pular</small></div></div>
+              </div>
+              <div class="portais-controles">
+                <div class="portais-compras">
+                  <button type="button" class="portais-btn portais-comprar" aria-expanded="false" aria-controls="portais-compras-menu">Comprar</button>
+                  <div class="portais-compras-menu" id="portais-compras-menu" role="group" aria-label="Compras" hidden></div>
+                </div>
+                <div class="portais-aposta" role="group" aria-label="Aposta">
+                  <button type="button" data-aposta="5" aria-pressed="true">5</button>
+                  <button type="button" data-aposta="10" aria-pressed="false">10</button>
+                  <button type="button" data-aposta="25" aria-pressed="false">25</button>
+                  <button type="button" data-aposta="50" aria-pressed="false">50</button>
+                  <button type="button" data-aposta="100" aria-pressed="false">100</button>
+                </div>
+                <button type="button" class="portais-girar">Girar</button>
+                <div class="portais-auto">
+                  <button type="button" class="portais-btn portais-auto-botao" aria-expanded="false" aria-controls="portais-auto-menu">Auto</button>
+                  <div class="portais-auto-menu" id="portais-auto-menu" role="group" aria-label="Quantos giros automáticos" hidden>
+                    <button type="button" class="portais-btn" data-auto="10">10</button>
+                    <button type="button" class="portais-btn" data-auto="25">25</button>
+                    <button type="button" class="portais-btn" data-auto="50">50</button>
+                    <button type="button" class="portais-btn" data-auto="inf">∞</button>
+                  </div>
+                </div>
+                <button type="button" class="portais-btn portais-turbo" aria-pressed="false">Turbo</button>
+                <div class="portais-som">
+                  <button type="button" class="portais-btn portais-som-botao" aria-expanded="false" aria-controls="portais-som-menu" aria-label="Volume de Portais" title="Volume de Portais"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
+                  <div class="portais-som-menu" id="portais-som-menu" hidden>
+                    <input type="range" class="portais-som-vol" min="0" max="100" step="1" value="50" aria-label="Volume de Portais">
+                  </div>
+                </div>
+              </div>
+              <p class="portais-aviso-conta" role="status"></p>
+            </section>
+            <aside class="portais-lado">
+              <section><h3>Últimos giros</h3><div class="portais-historico">Nenhum ainda.</div></section>
+              <details class="portais-regras" open><summary>Como funciona e valores</summary>
+                <p>8 ou mais símbolos iguais em qualquer lugar da grade explodem e novas peças caem em cascata. Quando uma explosão passa por um <b>Portal</b>, ele carrega (×2 → ×25), teleporta vizinhos pra ajudar a encadear cascatas e soma seu multiplicador no ganho do giro. 4+ <b>Fendas</b> abrem 10–15 Giros Grátis com Portais fixos que só crescem!</p>
+                <ul class="portais-tabela" aria-label="Valores dos símbolos"></ul>
               </details>
             </aside>
           </div>

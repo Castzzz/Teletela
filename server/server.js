@@ -30,6 +30,7 @@ import { criarMesasPoker } from './jogos/poker.js';
 import { criarMesasRoleta } from './jogos/roleta.js';
 import { criarAviaozinho } from './jogos/aviaozinho.js';
 import { criarComilanca } from './jogos/comilanca.js';
+import { criarPortais } from './jogos/portais.js';
 import { criarCassino } from './jogos/cassino.js';
 import { installWatchTogether } from './watch-together.js';
 import { normalizePresence, effectivePresence, presencePriority, PRESENCE_IDLE_MS } from '../public/presence.js';
@@ -1873,6 +1874,8 @@ const aviaozinho = criarAviaozinho({ io, channels, fichas, aoAcertar });
 // Lançada na 5.2.0: ligada por padrão; TELINHA_COMILANCA=0 desliga.
 const COMILANCA_LIGADA = process.env.TELINHA_COMILANCA !== '0';
 const comilanca = criarComilanca({ fichas, diretorio: DATA_DIR, aoApostar, aoAcertar, aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); } });
+const PORTAIS_LIGADO = process.env.TELINHA_PORTAIS !== '0';
+const portais = criarPortais({ fichas, aoApostar, aoAcertar, aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); } });
 // Apostas estilo Twitch nos canais de voz (apostas.json)
 const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.isOwner(u), diretorio: DATA_DIR, aoAcertar,
   // Saldo mudou na aposta: as mesas de 21 abertas mostram o valor novo nos assentos.
@@ -2016,6 +2019,7 @@ io.on('connection', (socket) => {
   mesasRoleta.conectar(socket, user);
   aviaozinho.conectar(socket, user);
   if (COMILANCA_LIGADA) comilanca.conectar(socket, user);
+  if (PORTAIS_LIGADO) portais.conectar(socket, user);
   apostas.conectar(socket, user);
   cassino.conectar(socket, user);
   scheduleMembers();

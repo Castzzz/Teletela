@@ -10,11 +10,11 @@ export const SEG = 1e3, MIN = 60e3, HORA = 3600e3;
 // arrumar do jeito que quiser (qualquer máquina comum em qualquer andar). A Sala VIP só aceita
 // as mesas VIP, e as mesas VIP só cabem nela.
 export const ANDARES = [
-  { id: 'terreo', nome: 'Térreo',   sigla: 'T',   custo: 0 },
-  { id: 'a1',     nome: '1º andar', sigla: '1',   custo: 67e3 },
-  { id: 'a2',     nome: '2º andar', sigla: '2',   custo: 18e6 },
-  { id: 'a3',     nome: '3º andar', sigla: '3',   custo: 5e9 },
-  { id: 'vip',    nome: 'Sala VIP', sigla: 'VIP', custo: 82e9, vip: true },
+  { id: 'terreo', nome: 'Térreo',   sigla: 'T',   tema: 'Salão Clássico',  custo: 0 },
+  { id: 'a1',     nome: '1º andar', sigla: '1',   tema: 'Salão Esmeralda', custo: 67e3 },
+  { id: 'a2',     nome: '2º andar', sigla: '2',   tema: 'Salão Safira',    custo: 18e6 },
+  { id: 'a3',     nome: '3º andar', sigla: '3',   tema: 'Grande Salão',    custo: 5e9 },
+  { id: 'vip',    nome: 'Sala VIP', sigla: 'VIP', tema: 'Salão Imperial',  custo: 82e9, vip: true },
 ];
 export const ANDAR = Object.fromEntries(ANDARES.map(a => [a.id, a]));
 export const COMUNS = ANDARES.filter(a => !a.vip).length - 1; // andares comuns compráveis
@@ -144,25 +144,32 @@ export const comprasHoje = (c, dia) => c.cambio?.dia === dia ? c.cambio.n : 0;
 
 // Conquistas: cada uma +1% no F$/s.
 export const CONQ_BONUS = 0.01;
+export const CONQ_CATS = [
+  { id: 'fat',      nome: 'Faturamento' },
+  { id: 'predio',   nome: 'Prédio e equipe' },
+  { id: 'maquinas', nome: 'Máquinas' },
+  { id: 'alavanca', nome: 'Alavanca e 7-7-7' },
+  { id: 'eventos',  nome: 'Eventos e câmbio' },
+];
 export const CONQUISTAS = {};
-const conq = (id, nome, teste) => { CONQUISTAS[id] = { nome, teste }; };
-[[1e3, 'Mil conto'], [1e6, 'Milionário'], [1e9, 'Bilionário'], [1e12, 'Trilionário'], [1e15, 'Quatrilionário'], [1e18, 'Dono do dinheiro']]
-  .forEach(([v, nome], i) => conq(`fat${i + 1}`, nome, c => c.total >= v));
+const conq = (id, nome, teste, cat = 'fat', desc = '') => { CONQUISTAS[id] = { nome, teste, cat, desc }; };
+[[1e3, 'Mil conto', 'Fature 1.000 F$ na temporada'], [1e6, 'Milionário', 'Fature 1 mi F$ na temporada'], [1e9, 'Bilionário', 'Fature 1 bi F$ na temporada'], [1e12, 'Trilionário', 'Fature 1 tri F$ na temporada'], [1e15, 'Quatrilionário', 'Fature 1 quatri F$ na temporada'], [1e18, 'Dono do dinheiro', 'Fature 1 quinti F$ na temporada']]
+  .forEach(([v, nome, desc], i) => conq(`fat${i + 1}`, nome, c => c.total >= v, 'fat', desc));
 for (const id of IDS) {
-  conq(`${id}_1`, `Estreia: ${MAQ[id].nome}`, c => (c.maq[id] || 0) >= 1);
-  conq(`${id}_100`, `100× ${MAQ[id].nome}`, c => (c.maq[id] || 0) >= 100);
+  conq(`${id}_1`, `Estreia: ${MAQ[id].nome}`, c => (c.maq[id] || 0) >= 1, 'maquinas', `Tenha pelo menos 1 ${MAQ[id].nome}`);
+  conq(`${id}_100`, `100× ${MAQ[id].nome}`, c => (c.maq[id] || 0) >= 100, 'maquinas', `Chegue a 100 unidades de ${MAQ[id].nome}`);
 }
-ANDARES.slice(1).forEach(a => conq(`andar_${a.id}`, `Abriu: ${a.nome}`, c => andarAberto(c, a.id)));
-[[100, 'Dedo nervoso'], [1e3, 'Tendinite'], [10e3, 'Alavanca gasta'], [50e3, 'Braço biônico']]
-  .forEach(([v, nome], i) => conq(`clique${i + 1}`, nome, c => (c.stats.cliques || 0) >= v));
-[[1, 'Sete, sete, sete!'], [100, 'Caçador de setes'], [1e3, 'O sete mora aqui']]
-  .forEach(([v, nome], i) => conq(`sete${i + 1}`, nome, c => (c.stats.setes || 0) >= v));
-[[1, 'Avistou uma baleia'], [25, 'Pescador de baleia'], [100, 'Arpão de ouro']]
-  .forEach(([v, nome], i) => conq(`baleia${i + 1}`, nome, c => (c.stats.baleias || 0) >= v));
-[[10, 'Casa de câmbio'], [100, 'Doleiro']]
-  .forEach(([v, nome], i) => conq(`cambio${i + 1}`, nome, c => (c.stats.cambios || 0) >= v));
-conq('fiscal1', 'Deu um jeitinho', c => (c.stats.jeitinhos || 0) >= 1);
-conq('gerentes', 'Toda máquina tem chefe', c => IDS.every(id => c.ger[id]));
+ANDARES.slice(1).forEach(a => conq(`andar_${a.id}`, `Abriu: ${a.nome}`, c => andarAberto(c, a.id), 'predio', `Abra o ${a.nome} (${a.tema})`));
+[[100, 'Dedo nervoso', 'Puxe a alavanca 100 vezes'], [1e3, 'Tendinite', 'Puxe a alavanca 1.000 vezes'], [10e3, 'Alavanca gasta', 'Puxe a alavanca 10.000 vezes'], [50e3, 'Braço biônico', 'Puxe a alavanca 50.000 vezes']]
+  .forEach(([v, nome, desc], i) => conq(`clique${i + 1}`, nome, c => (c.stats.cliques || 0) >= v, 'alavanca', desc));
+[[1, 'Sete, sete, sete!', 'Tire 7-7-7 pela primeira vez'], [100, 'Caçador de setes', 'Tire 7-7-7 cem vezes'], [1e3, 'O sete mora aqui', 'Tire 7-7-7 mil vezes']]
+  .forEach(([v, nome, desc], i) => conq(`sete${i + 1}`, nome, c => (c.stats.setes || 0) >= v, 'alavanca', desc));
+[[1, 'Avistou uma baleia', 'Clique em 1 Baleia VIP'], [25, 'Pescador de baleia', 'Clique em 25 Baleias VIP'], [100, 'Arpão de ouro', 'Clique em 100 Baleias VIP']]
+  .forEach(([v, nome, desc], i) => conq(`baleia${i + 1}`, nome, c => (c.stats.baleias || 0) >= v, 'eventos', desc));
+[[10, 'Casa de câmbio', 'Faça 10 trocas no Câmbio'], [100, 'Doleiro', 'Faça 100 trocas no Câmbio']]
+  .forEach(([v, nome, desc], i) => conq(`cambio${i + 1}`, nome, c => (c.stats.cambios || 0) >= v, 'eventos', desc));
+conq('fiscal1', 'Deu um jeitinho', c => (c.stats.jeitinhos || 0) >= 1, 'eventos', 'Saia no lucro ao clicar no Fiscal da Receita');
+conq('gerentes', 'Toda máquina tem chefe', c => IDS.every(id => c.ger[id]), 'predio', 'Contrate supervisor pra todas as 11 máquinas');
 
 // ★ extras na virada da temporada pelo faturamento total.
 export const ESTRELAS_FATURAMENTO = [1e9, 1e12, 1e15, 1e18];
@@ -325,6 +332,8 @@ export function eventosEm(c, agora) {
     const ev = sorteioEvento(c, s);
     if (ev && ev.de <= agora && agora < ev.ate && !c.eventosPegos.includes(s)) lista.push(ev);
   }
+  const tEv = c.eventoTeste;
+  if (tEv && tEv.de <= agora && agora < tEv.ate && !c.eventosPegos.includes(tEv.id)) lista.push(tEv);
   return lista;
 }
 
@@ -403,8 +412,10 @@ export const acoesClicker = {
   },
   evento(c, id, ctx, agora) {
     if (!Number.isSafeInteger(id)) return { ok: false, erro: '?' };
-    const ev = sorteioEvento(c, id);
+    const ehTeste = Boolean(c.eventoTeste && c.eventoTeste.id === id);
+    const ev = ehTeste ? c.eventoTeste : sorteioEvento(c, id);
     if (!ev || c.eventosPegos.includes(id) || agora < ev.de - EVENTO.folga || agora > ev.ate + EVENTO.folga) return { ok: false, erro: 'Sumiu!' };
+    if (ehTeste) c.eventoTeste = null;
     c.eventosPegos = [...c.eventosPegos.slice(-11), id];
     c.stats.eventos = (c.stats.eventos || 0) + 1;
     const fps = fpsBase(c, ctx);

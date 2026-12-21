@@ -1118,6 +1118,15 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
             const c = j.estado.clicker;
             const mais = Math.max(1e3, c.fat * 10, R.CK.fpsBase(c, R.ctxClicker(j.estado)) * 3600);
             c.fat += mais; c.total += mais;
+          } else if (p.tipo === 'evento' && j.estado.clicker) {
+            // Dispara um evento na tela na hora (cicla baleia → jackpot → chuva → fiscal)
+            const c = j.estado.clicker;
+            const ordem = ['baleia', 'jackpot', 'chuva', 'fiscal'];
+            const idx = (c._evTesteIdx || 0) % ordem.length;
+            const tipo = ordem.includes(p.evento) ? p.evento : ordem[idx];
+            c._evTesteIdx = idx + 1;
+            const id = -((c._evTesteSeq = (c._evTesteSeq || 0) + 1));
+            c.eventoTeste = { id, tipo, lugar: 0.25 + (idx * 0.18) % 0.55, sorte: idx % 2 === 0 ? 0.2 : 0.8, de: t - 5e3, ate: t + 25e3 };
           }
           salvarJa();
           break;

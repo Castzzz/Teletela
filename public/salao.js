@@ -6,7 +6,7 @@ export function configurarSalao({ socket, appState }) {
   const titulo = document.querySelector('#titulo-21');
   const salao = document.querySelector('#salao-jogos');
   const voltar = document.querySelector('#voltar-salao');
-  const paineis = { salao, '21': document.querySelector('#jogo-21'), poker: document.querySelector('#jogo-poker'), roleta: document.querySelector('#jogo-roleta'), aviaozinho: document.querySelector('#jogo-aviaozinho'), comilanca: document.querySelector('#jogo-comilanca'), cassino: document.querySelector('#jogo-cassino') };
+  const paineis = { salao, '21': document.querySelector('#jogo-21'), poker: document.querySelector('#jogo-poker'), roleta: document.querySelector('#jogo-roleta'), aviaozinho: document.querySelector('#jogo-aviaozinho'), comilanca: document.querySelector('#jogo-comilanca'), portais: document.querySelector('#jogo-portais'), cassino: document.querySelector('#jogo-cassino') };
   // Pela classe do cartão: o próprio palco também tem data-jogo (o jogo aberto), e o
   // seletor solto pegava o primeiro cartão de dentro dele.
   const cartao = nome => salao.querySelector('.salao-cartao[data-jogo="' + nome + '"]');

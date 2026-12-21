@@ -341,13 +341,25 @@ export const podeGirar = tipo => Boolean(Object.hasOwn(PECAS, tipo) && PECAS[tip
 // ---- Decoração do salão (cosmético; zera junto na temporada) ----
 // Mantido isolado em e.decoracao: pra virar legado no futuro, basta passar e.decoracao em fimTemporada().
 export const CHAOS = {
-  vermelho: { nome: 'Tapete vermelho', custo: 0 },
-  azul:     { nome: 'Tapete azul',     custo: 250 },
+  vermelho: { nome: 'Tapete vermelho',  custo: 0 },
+  azul:     { nome: 'Tapete azul',      custo: 250 },
+  verde:    { nome: 'Tapete esmeralda', custo: 250 },
+  dourado:  { nome: 'Tapete dourado',   custo: 350 },
+  vip:      { nome: 'Tapete imperial',  custo: 500 },
 };
 export const PAREDES = {
   preta:    { nome: 'Parede preta',    custo: 0 },
   vermelha: { nome: 'Parede vermelha', custo: 200 },
   bege:     { nome: 'Parede bege',     custo: 200 },
+  azul:     { nome: 'Parede safira',   custo: 250 },
+  vip:      { nome: 'Parede imperial', custo: 400 },
+};
+export const DECOR_ANDAR = {
+  terreo: { chao: 'vermelho', parede: 'preta' },
+  a1:     { chao: 'verde',    parede: 'bege' },
+  a2:     { chao: 'azul',     parede: 'azul' },
+  a3:     { chao: 'dourado',  parede: 'vermelha' },
+  vip:    { chao: 'vip',      parede: 'vip' },
 };
 export const DECOR_PECAS = {
   banquinho: { nome: 'Banquinho',       custo: 80,  max: 6 },
@@ -355,12 +367,13 @@ export const DECOR_PECAS = {
   grade:     { nome: 'Grade de naipes', custo: 150, max: 4 },
   luz:       { nome: 'Luminária',       custo: 120, max: 6 },
 };
-export function novaDecoracao() {
+export function novaDecoracao(andarId = null) {
+  const pad = DECOR_ANDAR[andarId] || DECOR_ANDAR.terreo;
   return {
-    chao: 'vermelho',
-    parede: 'preta',
-    chaos: { vermelho: true },
-    paredes: { preta: true },
+    chao: pad.chao,
+    parede: pad.parede,
+    chaos: { vermelho: true, [pad.chao]: true },
+    paredes: { preta: true, [pad.parede]: true },
     pecas: { banquinho: 0, cadeira: 0, grade: 0, luz: 0 },
   };
 }
@@ -885,7 +898,10 @@ export function vistaAndar(e, id) {
   garantirDecoracao(e);
   const d = e.decoracao;
   d.andares = d.andares && typeof d.andares === 'object' ? d.andares : {};
-  if (!d.andares[id]) d.andares[id] = novaDecoracao();
+  if (!d.andares[id]) d.andares[id] = novaDecoracao(id);
+  const da = d.andares[id];
+  if (!Object.hasOwn(CHAOS, da.chao)) da.chao = (DECOR_ANDAR[id] || DECOR_ANDAR.terreo).chao;
+  if (!Object.hasOwn(PAREDES, da.parede)) da.parede = (DECOR_ANDAR[id] || DECOR_ANDAR.terreo).parede;
   e.andaresMaq ??= {}; e.andaresLayout ??= {};
   if (!e.andaresMaq[id]) e.andaresMaq[id] = {};
   const v = Object.create(e);

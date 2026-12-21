@@ -111,6 +111,12 @@ const DESENHOS = {
     '..ksssssssssssk.', '..ksssssssssssk.', '...ksssssssssk..', '...ksssssssssk..',
     '....kssssssssk..', '....kkkkkkkkkk..', '....kbbbbbbbbk..', '....kkkkkkkkkk..',
   ],
+  trofeu: [
+    '................', '...kkkkkkkkkk...', '.kkkoyyyyyyokkk.', '.koykyyyyyykyok.',
+    '.kokkyyyyyykkok.', '.kookywyOyykook.', '..kkkyyOOyykkk..', '....koyyyyok....',
+    '.....koyyok.....', '......kOOk......', '......kOOk......', '.....koyyok.....',
+    '....koooooook...', '...kNNNNNNNNNk..', '...kkkkkkkkkkk..', '................',
+  ],
 };
 // Roleta VIP: a roleta de sempre em roxo e ouro.
 DESENHOS.roletavip = DESENHOS.roleta.map(l => l.replace(/R/g, 'P').replace(/r/g, 'p').replace(/N/g, 'O').replace(/n/g, 'o'));

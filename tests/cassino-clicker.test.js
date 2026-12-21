@@ -346,3 +346,28 @@ test('Gerente da equipe dá +10% de F$; colocarGuardadas põe o que couber e res
   assert.equal(e.andaresMaq.vip.bacara, 2);
   assert.ok(!e.maquinas.bacara && !e.andaresMaq.a1?.bacara, 'mesa VIP fora da Sala VIP não');
 });
+
+test('andares nascem com tema próprio (DECOR_ANDAR), conquistas têm categoria e servidor de teste dispara eventoTeste', () => {
+  const e = R.novoEstado(T0);
+  e.clicker.andares = K.COMUNS; e.clicker.vip = true;
+  for (const id of ['a1', 'a2', 'a3', 'vip']) {
+    const v = R.vistaAndar(e, id);
+    assert.equal(v.decoracao.chao, R.DECOR_ANDAR[id].chao);
+    assert.equal(v.decoracao.parede, R.DECOR_ANDAR[id].parede);
+    assert.ok(v.decoracao.chaos[R.DECOR_ANDAR[id].chao]);
+    assert.ok(v.decoracao.paredes[R.DECOR_ANDAR[id].parede]);
+  }
+  const cats = new Set(K.CONQ_CATS.map(x => x.id));
+  for (const [id, q] of Object.entries(K.CONQUISTAS)) {
+    assert.ok(cats.has(q.cat), `conquista ${id} sem categoria válida`);
+    assert.ok(q.desc && q.desc.length > 5, `conquista ${id} sem descrição`);
+  }
+  const s = montar({ teste: true });
+  const a = s.conectar('Cris');
+  assert.ok(!a.pedir('injetarTeste', { tipo: 'evento', evento: 'baleia' }).erro);
+  const v1 = a.pedir('ver').estado.clicker;
+  assert.ok(v1.eventoTeste && v1.eventoTeste.tipo === 'baleia');
+  const peg = a.pedir('clicker', { op: 'evento', id: v1.eventoTeste.id });
+  assert.ok(!peg.erro && peg.resultado.tipo === 'baleia');
+  assert.equal(a.pedir('ver').estado.clicker.eventoTeste, null);
+});
