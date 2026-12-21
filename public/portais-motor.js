@@ -12,27 +12,27 @@
 
 export const COLS = 7;
 export const LINS = 7;
-export const TETO = 10000; // prêmio máximo = 10.000× a aposta
-export const MAX_WILD_MULT = 2500;
+export const TETO = 2500; // prêmio máximo = 2.500× a aposta (menos cauda extrema → paga mais perto do apostado)
+export const MAX_WILD_MULT = 100;
 
-// 7 símbolos pagantes (3 menores + 4 relíquias maiores).
-// pagaBase é o pagamento para cluster de 5; escala exponencialmente até 15+ (Tabela Cluster 7×7).
+// 7 símbolos pagantes: clusters comuns (5–9) bem remunerados e teto suave pra manter mediana
+// alta (devolve perto do que apostou) com RTP estável ~95–96%.
 export const SIMBOLOS = {
-  frasco:     { nome: 'Poção Azul',     peso: 19, paga5: 0.37, paga15: 37 },
-  ampulheta:  { nome: 'Ampulheta',      peso: 18, paga5: 0.46, paga15: 46 },
-  pergaminho: { nome: 'Pergaminho',     peso: 17, paga5: 0.58, paga15: 64 },
-  anel:       { nome: 'Anel Arcano',    peso: 15, paga5: 0.76, paga15: 88 },
-  calice:     { nome: 'Cálice Rubi',    peso: 13, paga5: 1.02, paga15: 128 },
-  espada:     { nome: 'Lâmina Solar',   peso: 11, paga5: 1.40, paga15: 185 },
-  amuleto:    { nome: 'Amuleto Astral', peso: 9,  paga5: 1.95, paga15: 265 },
+  frasco:     { nome: 'Poção Azul',     peso: 18, paga5: 0.42, paga15: 7.2 },
+  ampulheta:  { nome: 'Ampulheta',      peso: 17, paga5: 0.52, paga15: 9.0 },
+  pergaminho: { nome: 'Pergaminho',     peso: 16, paga5: 0.64, paga15: 12.0 },
+  anel:       { nome: 'Anel Arcano',    peso: 15, paga5: 0.80, paga15: 15.8 },
+  calice:     { nome: 'Cálice Rubi',    peso: 13, paga5: 1.08, paga15: 22.0 },
+  espada:     { nome: 'Lâmina Solar',   peso: 11, paga5: 1.44, paga15: 30.5 },
+  amuleto:    { nome: 'Amuleto Astral', peso: 9,  paga5: 1.96, paga15: 44.0 },
 };
 export const IDS_PAGANTES = Object.keys(SIMBOLOS);
 export const SCATTER = 'fenda';
 export const WILD = 'portal';
 
-export const PESO_SCATTER_BASE = 0.70;
-export const PESO_SCATTER_ANTE = 0.88; // Aposta Ante (+25%): mais chance de bônus
-export const PESO_SCATTER_BONUS = 0.62;
+export const PESO_SCATTER_BASE = 0.72;
+export const PESO_SCATTER_ANTE = 0.90; // Aposta Ante (+25%): mais chance de bônus
+export const PESO_SCATTER_BONUS = 0.56;
 
 // Compras / modos especiais (em múltiplo da aposta).
 export const COMPRAS = {
@@ -392,8 +392,15 @@ export function criarMotor({ aleatorio = Math.random } = {}) {
     let girosRestantes = base.girosGanhos;
 
     // Os Fire Portal Wilds do giro que ativou o bônus PASSAM pro bônus e ficam persistentes!
+    // Garante ao menos 2 Portais iniciais no bônus pra dar ação e retorno consistente desde o 1º giro.
     if (girosRestantes > 0 && total < tetoValor && !base.cortou) {
       const wildsPersistentes = new Map(base.wilds);
+      while (wildsPersistentes.size < 2) {
+        const c0 = 1 + Math.floor(aleatorio() * (COLS - 2));
+        const l0 = 1 + Math.floor(aleatorio() * (LINS - 2));
+        const k0 = CHAVE(c0, l0);
+        if (!wildsPersistentes.has(k0)) wildsPersistentes.set(k0, { id: nextWildIdRef.v++, mult: 1 });
+      }
       while (girosRestantes > 0 && bonus.length < 60 && total < tetoValor) {
         girosRestantes--;
         const r = rodarGiro(aposta, {
