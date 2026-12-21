@@ -254,6 +254,18 @@ app.whenReady().then(async () => {
   await click(d, '.portais-girar');
   await until(d, 'document.querySelectorAll(".portais-hist-item").length === 1');
   await print(d, '9-portais');
+  await click(d, '#voltar-salao');
+  await until(d, '!document.querySelector("#salao-jogos").hidden');
+  // Xadrez: abre fora da call no Desafio do Chefão, inicia treino, faz e2->e4 e espera resposta do Bot
+  await click(d, '.salao-cartao[data-jogo="xadrez"]');
+  await until(d, '!document.querySelector("#jogo-xadrez").hidden && document.querySelectorAll(".xd-casa").length === 64');
+  await click(d, '[data-xd-bot-valendo="0"][data-xd-cor="w"]');
+  await until(d, 'document.querySelector(".xadrez-status").textContent.includes("Sua vez")');
+  await click(d, '.xd-casa[data-casa="52"]'); // e2
+  await until(d, 'Boolean(document.querySelector(".xd-casa[data-casa=\\"36\\"] .xd-alvo"))'); // e4 é alvo válido
+  await click(d, '.xd-casa[data-casa="36"]'); // e4
+  await until(d, 'document.querySelectorAll(".xd-lances-lista li b")[1]?.textContent.length > 0', 12000);
+  await print(d, '10-xadrez');
   await click(d, '#voltar-21');
   await until(d, 'document.querySelector("#mesa-21").hidden && document.querySelector("#atividades-open").getAttribute("aria-expanded") === "false"');
 

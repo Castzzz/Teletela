@@ -6,7 +6,7 @@ export function configurarSalao({ socket, appState }) {
   const titulo = document.querySelector('#titulo-21');
   const salao = document.querySelector('#salao-jogos');
   const voltar = document.querySelector('#voltar-salao');
-  const paineis = { salao, '21': document.querySelector('#jogo-21'), poker: document.querySelector('#jogo-poker'), roleta: document.querySelector('#jogo-roleta'), aviaozinho: document.querySelector('#jogo-aviaozinho'), comilanca: document.querySelector('#jogo-comilanca'), portais: document.querySelector('#jogo-portais'), cassino: document.querySelector('#jogo-cassino') };
+  const paineis = { salao, '21': document.querySelector('#jogo-21'), poker: document.querySelector('#jogo-poker'), roleta: document.querySelector('#jogo-roleta'), aviaozinho: document.querySelector('#jogo-aviaozinho'), xadrez: document.querySelector('#jogo-xadrez'), comilanca: document.querySelector('#jogo-comilanca'), portais: document.querySelector('#jogo-portais'), cassino: document.querySelector('#jogo-cassino') };
   // Pela classe do cartão: o próprio palco também tem data-jogo (o jogo aberto), e o
   // seletor solto pegava o primeiro cartão de dentro dele.
   const cartao = nome => salao.querySelector('.salao-cartao[data-jogo="' + nome + '"]');
@@ -18,7 +18,7 @@ export function configurarSalao({ socket, appState }) {
   const metaExtras = salao.querySelector('[data-meta="extras"]');
 
   let jogo = 'salao', canal = null;
-  const estado = { '21': null, poker: null, roleta: null, aviaozinho: null, aposta: null };
+  const estado = { '21': null, poker: null, roleta: null, aviaozinho: null, xadrez: null, aposta: null };
 
   function escolher(novo, focar = false) {
     jogo = novo;
@@ -38,6 +38,7 @@ export function configurarSalao({ socket, appState }) {
   // Sentado numa mesa: abrir Atividades leva de volta pra ela.
   const sentadoEm = () => estado.poker?.eu != null ? 'poker'
     : estado['21']?.some(m => m.voce) ? '21'
+    : estado.xadrez?.eu != null ? 'xadrez'
     : estado.roleta?.apostas.some(a => a.id === socket.id) ? 'roleta'
     : estado.aviaozinho?.apostas.some(a => a.id === socket.id && a.saiu == null) ? 'aviaozinho' : 'salao';
 
@@ -122,15 +123,30 @@ export function configurarSalao({ socket, appState }) {
       mv?.fase === 'voando' ? 'No ar · ' + nv : mv?.fase === 'caiu' ? mv.ponto.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + '×'
         : mv?.fase === 'apostando' ? (nv === 1 ? '1 a bordo' : nv + ' a bordo') : '');
 
+    const mx = estado.xadrez;
+    const nx = (mx?.assentos?.w ? 1 : 0) + (mx?.assentos?.b ? 1 : 0);
+    const xadrezVivo = Boolean(mx && (mx.fase === 'jogando' || nx > 0));
+    const suaVezXadrez = Boolean(mx && mx.fase === 'jogando' && mx.eu && mx.vez === mx.eu);
+    if (!canal) {
+      marcar('xadrez', 'Chefão disponível · entre numa call pra jogar com amigos', false, false, 'Chefão');
+    } else {
+      marcar('xadrez', suaVezXadrez ? 'Sua vez no Xadrez!'
+        : mx?.fase === 'jogando' ? 'Partida rolando' + (mx.aposta > 0 ? ' · pote ' + (mx.aposta * 2).toLocaleString('pt-BR') : '')
+        : nx === 1 ? '1 pessoa esperando adversário'
+        : 'Mesa livre · Chefão disponível',
+        xadrezVivo, suaVezXadrez,
+        suaVezXadrez ? 'Sua vez!' : mx?.fase === 'jogando' ? 'Jogando' : nx === 1 ? '1 esperando' : '');
+    }
+
     const a = estado.aposta;
     const aberta = a && a.fase === 'aberta';
     const apostaAtiva = Boolean(aberta || a?.fase === 'fechada');
     marcar('apostas', aberta ? 'Aberta: ' + a.titulo : a?.fase === 'fechada' ? 'Esperando o resultado' : 'Nenhuma aberta agora',
       apostaAtiva, false, aberta ? 'Aberta' : a?.fase === 'fechada' ? 'Aguardando' : '');
 
-    const ativas = (n21 > 0 ? 1 : 0) + (np > 0 ? 1 : 0) + (roletaViva ? 1 : 0) + (aviaoVivo ? 1 : 0);
-    const totalPessoas = n21 + np + (roletaViva ? nr : 0) + (aviaoVivo ? nv : 0);
-    atualizarGrupos(ativas, totalPessoas, suaVez, apostaAtiva);
+    const ativas = (n21 > 0 ? 1 : 0) + (np > 0 ? 1 : 0) + (roletaViva ? 1 : 0) + (aviaoVivo ? 1 : 0) + (xadrezVivo ? 1 : 0);
+    const totalPessoas = n21 + np + (roletaViva ? nr : 0) + (aviaoVivo ? nv : 0) + nx;
+    atualizarGrupos(ativas, totalPessoas, suaVez || suaVezXadrez, apostaAtiva);
 
     // Quem fala por leitor de tela ouve o jogo e o status juntos.
     for (const nome of ['21', 'poker', 'roleta', 'aviaozinho', 'apostas']) {
@@ -141,6 +157,8 @@ export function configurarSalao({ socket, appState }) {
       if (!canal) marcar(nome, 'Entre numa call pra jogar');
       c.setAttribute('aria-label', c.querySelector('strong').textContent + '. ' + statusEl(nome).textContent);
     }
+    const cx = cartao('xadrez');
+    if (cx) cx.setAttribute('aria-label', cx.querySelector('strong').textContent + '. ' + statusEl('xadrez').textContent);
   }
 
   // Pede o estado de todas ao entrar no canal e ao abrir o salão.
@@ -151,11 +169,12 @@ export function configurarSalao({ socket, appState }) {
     socket.timeout(6000).emit('jogar-poker', { canal, acao: 'ver' }, (erro, r) => { if (!erro && pedido === canal && r && !r.erro) { estado.poker = r.mesa; desenhar(); } });
     socket.timeout(6000).emit('jogar-roleta', { canal, acao: 'ver' }, (erro, r) => { if (!erro && pedido === canal && r && !r.erro) { estado.roleta = r.mesa; desenhar(); } });
     socket.timeout(6000).emit('jogar-aviaozinho', { canal, acao: 'ver' }, (erro, r) => { if (!erro && pedido === canal && r && !r.erro) { estado.aviaozinho = r.mesa; desenhar(); } });
+    socket.timeout(6000).emit('jogar-xadrez', { canal, acao: 'ver' }, (erro, r) => { if (!erro && pedido === canal && r && !r.erro) { estado.xadrez = r.mesa; desenhar(); } });
     socket.timeout(6000).emit('aposta', { canal, acao: 'ver' }, (erro, r) => { if (!erro && pedido === canal && r && !r.erro) { estado.aposta = r.aposta || null; desenhar(); } });
   }
   function entrarNoCanal() {
     canal = appState.currentChannelId || null;
-    estado['21'] = estado.poker = estado.roleta = estado.aviaozinho = estado.aposta = null;
+    estado['21'] = estado.poker = estado.roleta = estado.aviaozinho = estado.xadrez = estado.aposta = null;
     desenhar();
     consultar();
   }
@@ -164,6 +183,7 @@ export function configurarSalao({ socket, appState }) {
   socket.on('mesa-poker', d => { if (d.canal === canal) { estado.poker = d.mesa; desenhar(); } });
   socket.on('mesa-roleta', d => { if (d.canal === canal) { estado.roleta = d.mesa; desenhar(); } });
   socket.on('mesa-aviaozinho', d => { if (d.canal === canal) { estado.aviaozinho = d.mesa; desenhar(); } });
+  socket.on('mesa-xadrez', d => { if (d.canal === canal) { estado.xadrez = d.mesa; desenhar(); } });
   socket.on('aposta', d => { if (d?.canal === canal) { estado.aposta = d.aposta || null; desenhar(); } });
 
   salao.addEventListener('click', ev => {

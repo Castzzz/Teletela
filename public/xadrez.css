@@ -1,0 +1,166 @@
+/* Xadrez (xadrez.js): tabuleiro 8×8 escalável, 3 temas de tabuleiro, peças SVG, relógios e histórico. */
+
+.xadrez {
+  display: grid; grid-template-columns: minmax(0, 1fr) clamp(18.5rem, 22vw, 24rem); gap: clamp(.9rem, 1.5vw, 1.6rem);
+  align-items: start; padding: .6rem clamp(.8rem, 2vw, 2rem) 1rem;
+  max-width: min(96vw, 114rem); margin: 0 auto; width: 100%;
+}
+.xadrez-centro { display: grid; gap: .55rem; justify-items: center; min-width: 0; }
+.xadrez-palco {
+  position: relative; display: grid; gap: .45rem;
+  width: min(100%, clamp(21rem, calc(100vh - 15rem), 52rem));
+}
+
+/* Barra de cada jogador (topo e base do tabuleiro) */
+.xadrez-jog {
+  display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+  padding: .42rem .7rem; border-radius: 12px;
+  background: var(--bg-secondary); border: 1px solid var(--border-subtle);
+}
+.xd-jog-esq { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.xd-bola { width: .85rem; height: .85rem; border-radius: 50%; flex: none; border: 2px solid var(--border-medium, #555); }
+.xd-bola.w { background: #f6f3ea; border-color: #c2b9a5; }
+.xd-bola.b { background: #26222c; border-color: #6b6378; }
+.xd-bola.vez { box-shadow: 0 0 0 3px rgb(254 174 52 / 45%); border-color: #feae34; }
+.xd-jog-info { display: grid; line-height: 1.15; min-width: 0; }
+.xd-jog-info strong { font-size: .9rem; color: var(--text-header); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xd-jog-info small { font-size: .72rem; color: var(--text-muted); }
+.xd-caps { display: flex; align-items: center; gap: 1px; flex: 1; justify-content: flex-end; min-width: 0; overflow: hidden; }
+.xd-caps img { width: 18px; height: 18px; object-fit: contain; }
+.xd-vant { margin-left: .25rem; font: 800 .76rem "Bricolage Grotesque", inherit; color: var(--text-header); }
+.xd-relogio {
+  padding: .24rem .6rem; border-radius: 8px; flex: none;
+  background: var(--bg-tertiary); border: 1px solid var(--border-subtle); color: var(--text-muted);
+  font: 800 1rem/1.1 "Bricolage Grotesque", monospace; font-variant-numeric: tabular-nums;
+}
+.xd-relogio.ativo { background: #1e162c; border-color: #feae34; color: #fee761; }
+.xd-relogio.baixo { background: #4a1219; border-color: #e43b44; color: #ffb3b8; }
+.xd-relogio[hidden] { display: none; }
+
+/* Tabuleiro 8×8 com 3 temas */
+.xadrez-tab-wrap { position: relative; width: 100%; }
+.xadrez-tabuleiro {
+  display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; aspect-ratio: 1;
+  border-radius: 12px; overflow: hidden; border: 3px solid var(--border-subtle);
+  box-shadow: 0 18px 42px -14px rgb(0 0 0 / 70%);
+  --clara: #f0d9b5; --escura: #b58863; --coord-c: #8c6240; --coord-e: #f0d9b5;
+}
+.xadrez-tabuleiro[data-tema="torneio"] { --clara: #eeeed2; --escura: #769656; --coord-c: #5b7840; --coord-e: #eeeed2; }
+.xadrez-tabuleiro[data-tema="noite"] { --clara: #9ea9bd; --escura: #4c5a74; --coord-c: #323c4f; --coord-e: #d5deed; }
+
+.xd-casa {
+  position: relative; display: grid; place-items: center; padding: 0; border: 0; margin: 0;
+  cursor: pointer; user-select: none; -webkit-user-select: none;
+}
+.xd-casa.clara { background: var(--clara); }
+.xd-casa.escura { background: var(--escura); }
+.xd-casa.ult::before { content: ''; position: absolute; inset: 0; background: rgb(255 218 68 / 42%); pointer-events: none; }
+.xd-casa.sel::before { content: ''; position: absolute; inset: 0; background: rgb(44 232 245 / 42%); pointer-events: none; }
+.xd-casa.xeque { background: radial-gradient(circle, #ff4d5a 0%, #c81928 75%) !important; }
+.xd-casa:focus-visible { outline: 3px solid #2ce8f5; outline-offset: -3px; z-index: 4; }
+
+.xd-peca {
+  position: relative; z-index: 2; width: 86%; height: 86%; object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 35%)); pointer-events: none;
+}
+.xd-alvo {
+  position: absolute; z-index: 3; width: 30%; height: 30%; border-radius: 50%;
+  background: rgb(20 20 28 / 34%); pointer-events: none;
+}
+.xd-alvo.cap {
+  width: 86%; height: 86%; background: none; border: 5px solid rgb(20 20 28 / 36%); box-sizing: border-box;
+}
+.xd-c-lin, .xd-c-col {
+  position: absolute; z-index: 1; font: 700 .66rem/1 sans-serif; pointer-events: none; opacity: .82;
+}
+.xd-c-lin { left: 3px; top: 3px; }
+.xd-c-col { right: 3px; bottom: 2px; }
+.xd-casa.clara .xd-c-lin, .xd-casa.clara .xd-c-col { color: var(--coord-c); }
+.xd-casa.escura .xd-c-lin, .xd-casa.escura .xd-c-col { color: var(--coord-e); }
+
+/* Popup de promoção */
+.xadrez-promo {
+  position: absolute; inset: 0; z-index: 15; display: grid; place-items: center;
+  background: rgb(10 8 18 / 72%); border-radius: 12px;
+}
+.xadrez-promo[hidden] { display: none; }
+.xd-promo-box {
+  display: grid; gap: .6rem; padding: 1rem 1.2rem; border-radius: 14px; text-align: center;
+  background: var(--bg-secondary); border: 2px solid #feae34; box-shadow: 0 14px 34px rgb(0 0 0 / 70%);
+}
+.xd-promo-box p { margin: 0; font-weight: 700; font-size: .9rem; color: var(--text-header); }
+.xd-promo-opcoes { display: flex; gap: .45rem; }
+.xd-promo-opcoes button {
+  width: 3.6rem; height: 3.6rem; padding: .3rem; border-radius: 10px; cursor: pointer;
+  background: var(--bg-tertiary); border: 1.5px solid var(--border-subtle);
+}
+.xd-promo-opcoes button:hover { border-color: #feae34; transform: translateY(-2px); }
+.xd-promo-opcoes img { width: 100%; height: 100%; }
+
+/* Painel lateral (abas Amigos / Chefão, controles, aparência e lances) */
+.xadrez-lado { display: grid; gap: .7rem; }
+.xadrez-card {
+  display: grid; gap: .6rem; padding: .85rem; border-radius: 14px;
+  background: var(--bg-secondary); border: 1px solid var(--border-subtle);
+}
+.xadrez-abas { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; padding: 3px; border-radius: 10px; background: var(--bg-tertiary); }
+.xadrez-abas button {
+  padding: .42rem .5rem; border: 0; border-radius: 7px; background: none; color: var(--text-muted);
+  cursor: pointer; font: 700 .82rem inherit;
+}
+.xadrez-abas button[aria-selected="true"] { background: var(--accent-brand, #5865f2); color: #fff; }
+.xadrez-abas button:disabled { opacity: .45; cursor: not-allowed; }
+.xadrez-status {
+  margin: 0; padding: .5rem .65rem; border-radius: 9px; font-size: .84rem; font-weight: 600;
+  background: var(--bg-tertiary); color: var(--text-header); border: 1px solid var(--border-subtle);
+}
+.xd-cfg, .xd-aparencia { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
+.xd-cfg label, .xd-aparencia label { display: grid; gap: .2rem; font-size: .74rem; color: var(--text-muted); }
+.xd-cfg select, .xd-aparencia select {
+  padding: .36rem .45rem; border-radius: 8px; border: 1px solid var(--border-subtle);
+  background: var(--bg-tertiary); color: var(--text-header); font: 600 .8rem inherit;
+}
+.xd-linha-btns { display: flex; flex-wrap: wrap; gap: .4rem; }
+.xd-btn {
+  flex: 1 1 auto; padding: .48rem .7rem; border-radius: 9px; cursor: pointer;
+  border: 1px solid var(--border-subtle); background: var(--bg-tertiary); color: var(--text-header);
+  font: 700 .8rem inherit;
+}
+.xd-btn:hover:not(:disabled) { border-color: var(--text-muted); }
+.xd-btn:disabled { opacity: .45; cursor: not-allowed; }
+.xd-btn.ouro { background: linear-gradient(180deg, #fee761, #feae34); border-color: transparent; color: #1b1226; }
+.xd-btn.verde { background: #23a55a; border-color: transparent; color: #fff; }
+.xd-btn.perigo { border-color: color-mix(in srgb, #e43b44 55%, transparent); color: #ff8e94; }
+.xd-btn.ativo { border-color: #feae34; color: #fee761; }
+.xd-chefao-desc { margin: 0 0 .5rem; font-size: .8rem; line-height: 1.4; color: var(--text-muted); }
+.xd-chefao-desc b { color: var(--text-header); }
+.xd-espectador { margin: 0; font-size: .8rem; color: var(--text-muted); }
+.xd-empate-aviso {
+  display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; padding: .5rem; border-radius: 9px;
+  background: color-mix(in srgb, #feae34 14%, var(--bg-tertiary)); border: 1px solid #feae34; font-size: .8rem;
+}
+.xd-empate-aviso span { flex: 1 1 100%; font-weight: 700; color: var(--text-header); }
+
+.xadrez-card h4 { margin: 0; font-size: .84rem; color: var(--text-header); display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.xadrez-card h4 .xd-btn { flex: 0 0 auto; padding: .24rem .62rem; font-size: .76rem; }
+.xadrez-lances { max-height: 14rem; overflow-y: auto; font-size: .8rem; color: var(--text-muted); }
+.xd-vazio { margin: 0; }
+.xd-lances-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; }
+.xd-lances-lista li {
+  display: grid; grid-template-columns: 2rem 1fr 1fr; gap: .3rem; padding: .2rem .4rem; border-radius: 6px;
+}
+.xd-lances-lista li:nth-child(odd) { background: var(--bg-tertiary); }
+.xd-lances-lista .xd-num { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.xd-lances-lista b { color: var(--text-header); font-weight: 700; }
+
+/* Arte do cartão no Salão de Jogos */
+.salao-arte-xadrez {
+  display: inline-flex; align-items: flex-end; gap: 2px; padding: 4px 8px; border-radius: 10px;
+  background: repeating-conic-gradient(#f0d9b5 0 25%, #b58863 0 50%) 0 0 / 18px 18px;
+  border: 2px solid #8a5a2b; box-shadow: 0 4px 12px rgb(0 0 0 / 45%);
+}
+.salao-arte-xadrez img { width: 32px; height: 32px; object-fit: contain; filter: drop-shadow(0 2px 2px rgb(0 0 0 / 45%)); }
+
+@media (max-width: 920px) {
+  .xadrez { grid-template-columns: 1fr; }
+}

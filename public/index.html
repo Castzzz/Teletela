@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="aviaozinho.css" />
   <link rel="stylesheet" href="comilanca.css" />
   <link rel="stylesheet" href="portais.css" />
+  <link rel="stylesheet" href="xadrez.css" />
   <link rel="stylesheet" href="mesa-pixel.css" />
   <link rel="stylesheet" href="dice.css" />
   <link rel="stylesheet" href="watch-together.css" />
@@ -526,6 +527,17 @@
                     <span class="salao-status"></span>
                   </span>
                 </button></li>
+                <li><button type="button" class="salao-cartao" data-jogo="xadrez">
+                  <span class="salao-capa" aria-hidden="true">
+                    <span class="salao-arte salao-arte-xadrez"><img src="xadrez/chessnut/wK.svg" alt="" draggable="false"><img src="xadrez/chessnut/bQ.svg" alt="" draggable="false"></span>
+                    <span class="salao-selo"></span>
+                  </span>
+                  <span class="salao-corpo">
+                    <span class="salao-cabeca"><strong>Xadrez</strong><svg class="icon-svg salao-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
+                    <span class="salao-descricao">Partidas na call valendo Colheita Coins ou o Desafio do Chefão.</span>
+                    <span class="salao-status"></span>
+                  </span>
+                </button></li>
               </ul>
             </section>
 
@@ -851,6 +863,56 @@
                 <p><b>Grade 7×7 (Cluster Pays):</b> 5 ou mais símbolos iguais encostados explodem em cascata. Cluster vencedor sem Portal cria um <b>Portal Wild (×1)</b>. Cada naipe diferente que conecta no Portal soma <b>+1×</b> (2 naipes = +2×, 3 = +3×) e ele salta; se <b>2 ou mais Portais</b> entram no mesmo cluster, eles se <b>fundem multiplicando</b> (ex.: 4× e 5× vira 20×)! 3 Fendas dão <b>10 Giros Grátis</b> (4 a 7+ dão 12 a 18) com Portais persistentes.</p>
                 <ul class="portais-tabela" aria-label="Valores dos símbolos"></ul>
               </details>
+            </aside>
+          </div>
+        </div>
+        <!-- Xadrez (xadrez.js): partidas na call valendo coins + Desafio do Chefão (bot impossível) -->
+        <div id="jogo-xadrez" class="jogo-mesa" aria-labelledby="titulo-21" hidden>
+          <div class="xadrez">
+            <section class="xadrez-centro" aria-label="Tabuleiro de Xadrez">
+              <div class="xadrez-palco">
+                <div class="xadrez-jog xadrez-jog-topo"></div>
+                <div class="xadrez-tab-wrap">
+                  <div class="xadrez-tabuleiro" role="grid" aria-label="Tabuleiro 8 por 8"></div>
+                  <div class="xadrez-promo" hidden role="dialog" aria-label="Escolher peça de promoção"></div>
+                </div>
+                <div class="xadrez-jog xadrez-jog-base"></div>
+              </div>
+            </section>
+            <aside class="xadrez-lado">
+              <div class="xadrez-card">
+                <div class="xadrez-abas" role="tablist" aria-label="Modo de Xadrez">
+                  <button type="button" role="tab" data-xd-modo="amigos" aria-selected="true">Mesa da call</button>
+                  <button type="button" role="tab" data-xd-modo="bot" aria-selected="false">Desafio do Chefão</button>
+                </div>
+                <p class="xadrez-status" role="status"></p>
+                <div class="xadrez-controles"></div>
+              </div>
+              <div class="xadrez-card">
+                <h4>
+                  <span>Lances</span>
+                  <button type="button" class="xd-btn" data-xd-inverter>Inverter</button>
+                </h4>
+                <div class="xadrez-lances">Nenhum lance ainda.</div>
+              </div>
+              <div class="xadrez-card">
+                <h4>Aparência</h4>
+                <div class="xd-aparencia">
+                  <label><span>Tabuleiro</span>
+                    <select data-xd-estilo="tema">
+                      <option value="madeira">Madeira</option>
+                      <option value="torneio">Torneio</option>
+                      <option value="noite">Noite</option>
+                    </select>
+                  </label>
+                  <label><span>Peças</span>
+                    <select data-xd-estilo="pecas">
+                      <option value="chessnut">Clássico</option>
+                      <option value="pecas">Estilizado</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
             </aside>
           </div>
         </div>

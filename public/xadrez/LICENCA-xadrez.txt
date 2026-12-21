@@ -1,0 +1,11 @@
+Peças SVG de xadrez usadas em public/xadrez/:
+
+1. public/xadrez/chessnut/*.svg
+   Conjunto "chessnut" por Alexis Luengas (via lichess-org/lila)
+   Licença: Apache License 2.0
+   Fonte: https://github.com/lichess-org/lila/tree/master/public/piece/chessnut
+
+2. public/xadrez/pecas/*.svg
+   Conjunto "rhosgfx" por RhosGFX (via lichess-org/lila)
+   Licença: CC0 1.0 Universal (Domínio Público)
+   Fonte: https://github.com/lichess-org/lila/tree/master/public/piece/rhosgfx

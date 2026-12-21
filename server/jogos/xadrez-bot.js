@@ -1,0 +1,228 @@
+// Bot Chefão de Xadrez ("Mestre Impossível"):
+// 1) Se `stockfish` estiver instalado no sistema (ex.: `sudo apt install stockfish` na VM Ubuntu ARM64),
+//    usa o Stockfish nativo via protocolo UCI (~3.300+ Elo: literalmente impossível de bater).
+// 2) Sem `stockfish` no disco (ex.: dev/testes), usa o motor embutido em JS (Iterative Deepening +
+//    Negamax + Alpha-Beta + Quiescence + MVV-LVA + Piece-Square Tables), rápido e punitivo.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import * as X from '../../public/xadrez-regras.js';
+
+function acharStockfish() {
+  const cands = [process.env.STOCKFISH_PATH, '/usr/games/stockfish', '/usr/bin/stockfish', '/usr/local/bin/stockfish'].filter(Boolean);
+  for (const p of cands) {
+    try { if (fs.existsSync(p)) return p; } catch {}
+  }
+  return null;
+}
+
+const STOCKFISH_BIN = acharStockfish();
+export function infoBot() {
+  return STOCKFISH_BIN
+    ? { motor: 'Stockfish', elo: '3300+', bin: STOCKFISH_BIN }
+    : { motor: 'Motor Interno', elo: '2000+', bin: null };
+}
+
+// Consulta única ao Stockfish via UCI (com timeout de segurança).
+function buscarStockfish(fen, movetimeMs = 700, depth = 18) {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(STOCKFISH_BIN, [], { stdio: ['pipe', 'pipe', 'ignore'] });
+    let buf = '', pronto = false;
+    const timer = setTimeout(() => {
+      if (!pronto) { pronto = true; try { proc.kill('SIGKILL'); } catch {} reject(new Error('timeout stockfish')); }
+    }, movetimeMs + 3500);
+    proc.stdout.on('data', chunk => {
+      buf += chunk.toString('utf8');
+      const m = buf.match(/bestmove\s+([a-h][1-8][a-h][1-8][qrbn]?)/);
+      if (m && !pronto) {
+        pronto = true;
+        clearTimeout(timer);
+        try { proc.kill('SIGKILL'); } catch {}
+        resolve(m[1]);
+      }
+    });
+    proc.on('error', err => { if (!pronto) { pronto = true; clearTimeout(timer); reject(err); } });
+    proc.on('exit', () => { if (!pronto) { pronto = true; clearTimeout(timer); reject(new Error('stockfish encerrou')); } });
+    proc.stdin.write(`uci\nsetoption name Skill Level value 20\nisready\nposition fen ${fen}\ngo movetime ${movetimeMs} depth ${depth}\n`);
+  });
+}
+
+// ---- Fallback em JS puro: Negamax + Alpha-Beta + Quiescence + Piece-Square Tables ----
+const VAL = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 20000 };
+// Tabelas posicionais do ponto de vista das Brancas (linha 0 = rank 8, linha 7 = rank 1)
+const PST = {
+  P: [
+    0,  0,  0,  0,  0,  0,  0,  0,
+   50, 50, 50, 50, 50, 50, 50, 50,
+   10, 10, 20, 30, 30, 20, 10, 10,
+    5,  5, 10, 27, 27, 10,  5,  5,
+    0,  0,  0, 24, 24,  0,  0,  0,
+    5, -5,-10,  0,  0,-10, -5,  5,
+    5, 10, 10,-22,-22, 10, 10,  5,
+    0,  0,  0,  0,  0,  0,  0,  0,
+  ],
+  N: [
+  -50,-40,-30,-30,-30,-30,-40,-50,
+  -40,-20,  0,  0,  0,  0,-20,-40,
+  -30,  0, 10, 15, 15, 10,  0,-30,
+  -30,  5, 15, 20, 20, 15,  5,-30,
+  -30,  0, 15, 20, 20, 15,  0,-30,
+  -30,  5, 10, 15, 15, 10,  5,-30,
+  -40,-20,  0,  5,  5,  0,-20,-40,
+  -50,-40,-30,-30,-30,-30,-40,-50,
+  ],
+  B: [
+  -20,-10,-10,-10,-10,-10,-10,-20,
+  -10,  0,  0,  0,  0,  0,  0,-10,
+  -10,  0,  5, 10, 10,  5,  0,-10,
+  -10,  5,  5, 10, 10,  5,  5,-10,
+  -10,  0, 10, 10, 10, 10,  0,-10,
+  -10, 10, 10, 10, 10, 10, 10,-10,
+  -10,  5,  0,  0,  0,  0,  5,-10,
+  -20,-10,-10,-10,-10,-10,-10,-20,
+  ],
+  R: [
+    0,  0,  0,  0,  0,  0,  0,  0,
+    5, 10, 10, 10, 10, 10, 10,  5,
+   -5,  0,  0,  0,  0,  0,  0, -5,
+   -5,  0,  0,  0,  0,  0,  0, -5,
+   -5,  0,  0,  0,  0,  0,  0, -5,
+   -5,  0,  0,  0,  0,  0,  0, -5,
+   -5,  0,  0,  0,  0,  0,  0, -5,
+    0,  0,  0,  5,  5,  0,  0,  0,
+  ],
+  Q: [
+  -20,-10,-10, -5, -5,-10,-10,-20,
+  -10,  0,  0,  0,  0,  0,  0,-10,
+  -10,  0,  5,  5,  5,  5,  0,-10,
+   -5,  0,  5,  5,  5,  5,  0, -5,
+    0,  0,  5,  5,  5,  5,  0, -5,
+  -10,  5,  5,  5,  5,  5,  0,-10,
+  -10,  0,  5,  0,  0,  0,  0,-10,
+  -20,-10,-10, -5, -5,-10,-10,-20,
+  ],
+  K: [
+  -30,-40,-40,-50,-50,-40,-40,-30,
+  -30,-40,-40,-50,-50,-40,-40,-30,
+  -30,-40,-40,-50,-50,-40,-40,-30,
+  -30,-40,-40,-50,-50,-40,-40,-30,
+  -20,-30,-30,-40,-40,-30,-30,-20,
+  -10,-20,-20,-20,-20,-20,-20,-10,
+   20, 20,  0,  0,  0,  0, 20, 20,
+   20, 30, 10,  0,  0, 10, 30, 20,
+  ],
+};
+
+function avaliar(j) {
+  let score = 0;
+  for (let i = 0; i < 64; i++) {
+    const p = j.tab[i];
+    if (!p) continue;
+    const t = p[1], w = p[0] === 'w';
+    const pstIdx = w ? i : ((7 - (i >> 3)) << 3) | (i & 7);
+    const v = VAL[t] + (PST[t][pstIdx] || 0);
+    score += w ? v : -v;
+  }
+  return j.vez === 'w' ? score : -score;
+}
+
+function ordenar(lances, tab, melhorAnterior = null) {
+  return lances.sort((a, b) => {
+    if (melhorAnterior && a.de === melhorAnterior.de && a.para === melhorAnterior.para) return -1;
+    if (melhorAnterior && b.de === melhorAnterior.de && b.para === melhorAnterior.para) return 1;
+    const sa = (a.captura ? VAL[a.captura[1]] * 10 - VAL[tab[a.de][1]] : 0) + (a.promo ? VAL[a.promo] * 8 : 0);
+    const sb = (b.captura ? VAL[b.captura[1]] * 10 - VAL[tab[b.de][1]] : 0) + (b.promo ? VAL[b.promo] * 8 : 0);
+    return sb - sa;
+  });
+}
+
+// Aplica lance rápido sem calcular SAN (só pra árvore de busca da IA).
+function passoRapido(j, l) {
+  const tab = j.tab.slice();
+  const p = tab[l.de], cor = p[0], tipo = p[1];
+  tab[l.de] = null;
+  if (l.ep) tab[X.idxDe(X.linDe(l.de), X.colDe(l.para))] = null;
+  tab[l.para] = l.promo ? cor + l.promo : p;
+  if (l.roque === 'K') { const lr = X.linDe(l.de); tab[X.idxDe(lr, 7)] = null; tab[X.idxDe(lr, 5)] = cor + 'R'; }
+  else if (l.roque === 'Q') { const lr = X.linDe(l.de); tab[X.idxDe(lr, 0)] = null; tab[X.idxDe(lr, 3)] = cor + 'R'; }
+  const roque = { ...j.roque };
+  if (tipo === 'K') { roque[cor + 'K'] = false; roque[cor + 'Q'] = false; }
+  if (l.de === 63 || l.para === 63) roque.wK = false;
+  if (l.de === 56 || l.para === 56) roque.wQ = false;
+  if (l.de === 7 || l.para === 7) roque.bK = false;
+  if (l.de === 0 || l.para === 0) roque.bQ = false;
+  const ep = l.duplo ? X.idxDe((X.linDe(l.de) + X.linDe(l.para)) / 2, X.colDe(l.de)) : null;
+  return { tab, vez: X.oposta(cor), roque, ep, meios: (tipo === 'P' || l.captura) ? 0 : j.meios + 1, lance: j.lance, posicoes: j.posicoes, historico: [], capturas: j.capturas };
+}
+
+function buscarJS(j, limiteMs = 380, maxProf = 4) {
+  const fim = Date.now() + limiteMs;
+  const raiz = X.lancesLegais(j);
+  if (!raiz.length) return null;
+  if (raiz.length === 1) return raiz[0];
+  let melhorGlobal = raiz[0];
+  let abortou = false;
+
+  function quiesce(st, alpha, beta, qProf) {
+    const stand = avaliar(st);
+    if (stand >= beta) return beta;
+    if (stand > alpha) alpha = stand;
+    if (qProf <= 0 || Date.now() > fim) return alpha;
+    const caps = ordenar(X.lancesLegais(st).filter(l => l.captura || l.promo), st.tab);
+    for (const l of caps) {
+      const s = -quiesce(passoRapido(st, l), -beta, -alpha, qProf - 1);
+      if (s >= beta) return beta;
+      if (s > alpha) alpha = s;
+    }
+    return alpha;
+  }
+
+  function negamax(st, prof, alpha, beta, ply) {
+    if (Date.now() > fim) { abortou = true; return 0; }
+    const legais = X.lancesLegais(st);
+    if (!legais.length) return X.emXeque(st, st.vez) ? -100000 + ply : 0;
+    if (st.meios >= 100 || X.materialInsuficiente(st.tab)) return 0;
+    if (prof <= 0) return quiesce(st, alpha, beta, 3);
+    ordenar(legais, st.tab);
+    let best = -Infinity;
+    for (const l of legais) {
+      const s = -negamax(passoRapido(st, l), prof - 1, -beta, -alpha, ply + 1);
+      if (abortou) return 0;
+      if (s > best) best = s;
+      if (s > alpha) alpha = s;
+      if (alpha >= beta) break;
+    }
+    return best;
+  }
+
+  for (let prof = 1; prof <= maxProf; prof++) {
+    abortou = false;
+    ordenar(raiz, j.tab, melhorGlobal);
+    let melhorProf = raiz[0], best = -Infinity, alpha = -Infinity;
+    for (const l of raiz) {
+      const s = -negamax(passoRapido(j, l), prof - 1, -Infinity, -alpha, 1);
+      if (abortou) break;
+      if (s > best) { best = s; melhorProf = l; }
+      if (s > alpha) alpha = s;
+    }
+    if (!abortou) {
+      melhorGlobal = melhorProf;
+      if (best > 90000) break; // mate encontrado
+    } else break;
+  }
+  return melhorGlobal;
+}
+
+// Devolve um lance UCI (ex.: 'e7e5' ou 'e7e8q') ou null se não houver lances legais.
+export async function escolherLanceBot(estado, { movetimeMs = 650 } = {}) {
+  const legais = X.lancesLegais(estado);
+  if (!legais.length) return null;
+  if (STOCKFISH_BIN) {
+    try {
+      const uci = await buscarStockfish(X.paraFEN(estado), movetimeMs, 18);
+      if (uci) return uci;
+    } catch {}
+  }
+  const l = buscarJS(estado, Math.min(420, movetimeMs), 4);
+  if (!l) return null;
+  return X.casaNome(l.de) + X.casaNome(l.para) + (l.promo ? l.promo.toLowerCase() : '');
+}

@@ -31,6 +31,7 @@ import { criarMesasRoleta } from './jogos/roleta.js';
 import { criarAviaozinho } from './jogos/aviaozinho.js';
 import { criarComilanca } from './jogos/comilanca.js';
 import { criarPortais } from './jogos/portais.js';
+import { criarMesasXadrez } from './jogos/xadrez.js';
 import { criarCassino } from './jogos/cassino.js';
 import { installWatchTogether } from './watch-together.js';
 import { normalizePresence, effectivePresence, presencePriority, PRESENCE_IDLE_MS } from '../public/presence.js';
@@ -1870,16 +1871,18 @@ const mesasPoker = criarMesasPoker({ io, channels, fichas, aoApostar, aoAcertar 
 const mesasRoleta = criarMesasRoleta({ io, channels, fichas, lucroBanca, aoApostar, aoAcertar });
 // Aviãozinho na call (sobe o multiplicador até voar pra longe); mesma carteira
 const aviaozinho = criarAviaozinho({ io, channels, fichas, aoAcertar });
+// Xadrez na call (valendo coins) + Desafio do Chefão (bot impossível por conta); mesma carteira
+const mesasXadrez = criarMesasXadrez({ io, channels, fichas, diretorio: DATA_DIR, aoAcertar, aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); apostas.atualizarTodas(); } });
 // Colheita: slot de coleta solo de cada conta, mesma carteira (o app tem a chave em app.js).
 // Lançada na 5.2.0: ligada por padrão; TELINHA_COMILANCA=0 desliga.
 const COMILANCA_LIGADA = process.env.TELINHA_COMILANCA !== '0';
-const comilanca = criarComilanca({ fichas, diretorio: DATA_DIR, aoApostar, aoAcertar, aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); } });
+const comilanca = criarComilanca({ fichas, diretorio: DATA_DIR, aoApostar, aoAcertar, aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); mesasXadrez.atualizarTodas(); } });
 const PORTAIS_LIGADO = process.env.TELINHA_PORTAIS !== '0';
-const portais = criarPortais({ fichas, aoApostar, aoAcertar, aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); } });
+const portais = criarPortais({ fichas, aoApostar, aoAcertar, aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); mesasXadrez.atualizarTodas(); } });
 // Apostas estilo Twitch nos canais de voz (apostas.json)
 const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.isOwner(u), diretorio: DATA_DIR, aoAcertar,
   // Saldo mudou na aposta: as mesas de 21 abertas mostram o valor novo nos assentos.
-  aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); } });
+  aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); mesasXadrez.atualizarTodas(); } });
 // Cassino e roça de cada conta (atividade idle, cassino.json). TELINHA_CASSINO_TESTE=1
 // liga os botões de pular o tempo e os amigos de mentira (só em servidor local).
 // relancamento: roda uma vez (fica marcado no cassino.json). Na 5.2.0 a temporada de antes
@@ -1901,7 +1904,7 @@ const cassino = criarCassino({ io, fichas, diretorio: DATA_DIR, teste: process.e
       avatarCrop: avatarV ? normalizeImageCrop(profile?.avatarCrop || archived?.crop) : null,
     };
   },
-  aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); apostas.atualizarTodas(); } });
+  aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); mesasXadrez.atualizarTodas(); apostas.atualizarTodas(); } });
 server.on('close', () => cassino.gravar());
 // 5.2.2: 500 coins de desculpa pelos bugs da Colheita pra quem já girou (fama dos
 // caça-níqueis só sobe apostando nela; o Super bônus grátis também conta). Uma vez só.
@@ -2018,6 +2021,7 @@ io.on('connection', (socket) => {
   mesasPoker.conectar(socket, user);
   mesasRoleta.conectar(socket, user);
   aviaozinho.conectar(socket, user);
+  mesasXadrez.conectar(socket, user);
   if (COMILANCA_LIGADA) comilanca.conectar(socket, user);
   if (PORTAIS_LIGADO) portais.conectar(socket, user);
   apostas.conectar(socket, user);
@@ -2084,6 +2088,7 @@ io.on('connection', (socket) => {
     mesasPoker.atualizarTodas();
     mesasRoleta.atualizarTodas();
     aviaozinho.atualizarTodas();
+    mesasXadrez.atualizarTodas();
     apostas.atualizarTodas();
     cb({ success: true, quantos, lista: fichas.lista() });
   }));
@@ -2099,6 +2104,7 @@ io.on('connection', (socket) => {
     mesasPoker.atualizarTodas();
     mesasRoleta.atualizarTodas();
     aviaozinho.atualizarTodas();
+    mesasXadrez.atualizarTodas();
     apostas.atualizarTodas();
     cb({ success: true, saldo, lista: fichas.lista() });
   }));
@@ -3677,6 +3683,7 @@ function leaveCurrentChannel(socket) {
   mesasPoker.sair(user.channelId, socket.id);
   mesasRoleta.sair(user.channelId, socket.id);
   aviaozinho.sair(user.channelId, socket.id);
+  mesasXadrez.sairDaCall(socket.id, user.channelId);
   watchTogether.leave(socket.id);
   if (SFU_SECRET) for (const id of [user.mediaId, user.voiceHostId, user.voiceViewerId]) revokeSfuMedia(id);
 

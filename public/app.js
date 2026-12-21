@@ -60,6 +60,7 @@ import { configurarRoleta } from './roleta.js';
 import { configurarAviaozinho } from './aviaozinho.js';
 import { configurarComilanca } from './comilanca.js';
 import { configurarPortais } from './portais.js';
+import { configurarXadrez } from './xadrez.js';
 const COMILANCA_LIGADA = true;
 import { configurarSalao } from './salao.js';
 import { configurarCassino } from './cassino.js';
@@ -8867,6 +8868,7 @@ function initApp() {
   if (COMILANCA_LIGADA) configurarComilanca({ socket, appState, showToast });
   else document.querySelector('.salao-cartao[data-jogo="comilanca"]')?.closest('li')?.remove();
   configurarPortais({ socket, appState, showToast });
+  configurarXadrez({ socket, appState, showToast });
   configurarCassino({ socket, appState, showToast, serverUrl: SERVER_URL, avatar: avatarInnerHtml });
   diceUI = setupDice({ socket, appState, showToast, escapeHtml, mountStageOverlay });
   watchTogetherUI = setupWatchTogether({ socket, appState, serverUrl: SERVER_URL, mountStageOverlay, showToast });

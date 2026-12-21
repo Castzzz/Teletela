@@ -14,7 +14,7 @@ mais pra consulta do que pra contribuição.
 - 📌 Transmissão ou câmera numa janela à parte que pode ficar fixada por cima das outras (Windows)
 - 🧠 Cancelamento de ruído (RNNoise) e volume de cada amigo só pra você
 - 🎵 K7, o bot de música da call (YouTube e Spotify, com fila compartilhada)
-- 🎲 Atividades: 21, Poker, Roleta, Aviãozinho, Paraguaios, Portais, Apostas da call e o Seu cassino, com Colheita Coins (o Seu cassino e os caça-níqueis também abrem fora da call, pelo botão Atividades da barra lateral)
+- 🎲 Atividades: 21, Poker, Roleta, Aviãozinho, Xadrez, Paraguaios, Portais, Apostas da call e o Seu cassino, com Colheita Coins (o Seu cassino, os caça-níqueis e o Desafio do Chefão no Xadrez também abrem fora da call, pelo botão Atividades da barra lateral)
   - No Aviãozinho, a call aposta junta, o avião decola e o multiplicador sobe até ele voar pra longe. Quem sacar antes leva a aposta vezes o multiplicador; dá pra deixar um saque automático marcado.
   - No 21 contra a banca dá pra dividir um par (duas cartas do mesmo valor) em duas mãos, pagando outra aposta igual; dá até pra dobrar depois.
   - Cada call pode ter até 4 mesas de 21 ao mesmo tempo: se alguém fica parado numa, os outros abrem outra nas abas embaixo da mesa.
@@ -27,6 +27,7 @@ mais pra consulta do que pra contribuição.
   - A fazenda tem galinhas e vacas que comem ração do moinho e dão ovo e leite, padaria e laticínio pra transformar em pão, croissant, iogurte e queijo, um balcão onde os amigos do servidor (com foto) aparecem como vizinhos com pedidos rápidos e uma barraquinha de feira onde os amigos compram o que você pôs à venda, pelo preço que você escolher. No salão, clientes deixam gorjetas em cima das máquinas (às vezes um VIP).
   - Nos Paraguaios (caça-níquel), quatro amigos seguem as pedras da sua cor pelo tabuleiro; três trevos dão 5 giros grátis (o 4º trevo em diante enche um baú, e no bônus cada trevo dá mais um giro), o Bônus e o Super terminam com uma saideira se pagarem pouco, e dá pra comprar giros especiais de 3× a 500× a aposta. Ganho grande toca música dos amigos. Cada conta tem um Super bônus grátis (aposta 5), uma vez só, no botão dourado ao lado de Comprar.
   - Em **Portais** (2º caça-níquel, inspirado em Fire Portals), 5 ou mais símbolos iguais encostados na grade 7×7 explodem em cascata; cada cluster sem Portal cria um **Portal Wild (×1)** que sobe **+1×** e salta a cada vitória — e quando **2 ou mais Portais** vencem no mesmo cluster, eles se **fundem multiplicando os multiplicadores**! 3 a 7 Fendas abrem 10 a 18 giros grátis com Portais persistentes; também tem **Aposta Ante (+25%)** e **Comprar Bônus (80×)**.
+  - No **Xadrez**, dá pra jogar contra amigos na call valendo Colheita Coins (de 0 a 5.000 coins por lado, com relógio opcional `1+0`, `3+2`, `5+0`, `10+0`, empate, revanche e regras oficiais completas) ou encarar o **Desafio do Chefão** (bot nível mestre/Stockfish valendo um bolão de **50.000 coins** com entrada de 100 coins, 1× por conta, ou treino grátis), com 3 temas de tabuleiro e 2 estilos de peças.
   - Temporada 2 do Seu cassino: as máquinas faturam fichas do cassino (F$) sem limite, a alavanca gira os rolos (7-7-7 dobra o clique), o prédio tem andares que você arruma do jeito que quiser e uma Sala VIP, o câmbio troca F$ por coins e o bar vende o que você põe no cardápio. Jazz de fundo no cassino.
   - O Seu cassino tem temporadas de 30 dias com o cassino rendendo em dobro nas primeiras 48 h. No fim, tudo recomeça, a carteira volta pra 5.000 e você ganha 1 estrela, 2 com o cassino ou a fazenda no máximo, ou 3 com os dois.
 - 💬 Amigos, mensagens privadas, ligações, clipes de voz e soundboard
@@ -97,7 +98,8 @@ bindn = , F8, exec, curl -s --unix-socket $XDG_RUNTIME_DIR/telinha.sock http://t
 ## Créditos
 
 As cartas e fichas em pixel art são do pacote [(Pixel) Poker Cards](https://ivoryred.itch.io/pixel-poker-cards),
-de IvoryRed (CC BY 4.0). Os sons da mesa são do Casino Audio da [Kenney](https://www.kenney.nl) (CC0).
+de IvoryRed (CC BY 4.0). As peças de xadrez são [Chessnut](https://github.com/lichess-org/lila/tree/master/public/piece/chessnut)
+(Apache 2.0) e [rhosgfx](https://github.com/lichess-org/lila/tree/master/public/piece/rhosgfx) (CC0 1.0), via Lichess. Os sons da mesa são do Casino Audio da [Kenney](https://www.kenney.nl) (CC0).
 
 ---
 
