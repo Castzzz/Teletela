@@ -48,6 +48,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   // Relançamento feito (ex.: '5.2.0'): fica gravado pra não rodar de novo.
   let relancado = null;
   let relancar = false;
+  let migrou = false;
 
   if (arquivo && fs.existsSync(arquivo)) {
     const dados = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
@@ -61,6 +62,15 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     for (const j of jogadores.values()) R.migrarSalao(j.estado);
     // 5.1.6: celeiro de 10 níveis; a irrigação saiu e quem comprou recebe de volta.
     for (const [chave, j] of jogadores) { const devolve = R.migrarFazenda(j.estado); if (devolve) { fichas.pegar(chave, j.nome); fichas.mover(chave, devolve); } }
+    // Virada pra 6.0: estrelas da temporada 1 pelas regras em que ela foi jogada; se o servidor
+    // antigo já abriu a temporada 2, o cassino novo entra agora.
+    for (const [chave, j] of jogadores) {
+      if (j.estado.fazenda5) continue;
+      migrou = true;
+      if (j.estado.temporada === 1) { j.estado.estrelasGarantidas = R.estrelasAte55(j.estado); continue; }
+      const devolve = R.entrarNa60(j.estado, desde);
+      if (devolve) { fichas.pegar(chave, j.nome); fichas.mover(chave, devolve); }
+    }
     const t = dados.temporada;
     if (Number.isSafeInteger(t?.numero) && Number.isFinite(t.inicio) && Number.isFinite(t.fim)) temporada = t;
     if (dados.mutirao && Number.isFinite(dados.mutirao.semana)) mutirao = dados.mutirao;
@@ -89,6 +99,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   // A carteira grava na hora; quando a ação mexe em coins, o cassino também tem que gravar
   // na hora, senão uma queda no meio paga o pedido/gorjeta de novo ou perde a venda.
   function salvarJa() { if (timerSalvar) { clearTimeout(timerSalvar); timerSalvar = null; } gravar(); }
+  if (migrou) gravar(); // já grava: uma queda agora não devolve as máquinas duas vezes
 
   if (teste) {
     for (const [chave, c] of Object.entries(DEMOS)) {

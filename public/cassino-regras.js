@@ -712,6 +712,41 @@ export function migrarFazenda(e) {
   return devolve;
 }
 
+// ---- Virada pra 6.0 (temporada 1 → 2) ----
+// A temporada vira às 03h e o deploy da 6.0 sai logo depois: tanto o servidor antigo quanto o
+// novo podem fechar a temporada 1. Estado sem `fazenda5` veio da versão antiga (até a 5.5).
+const MAXIMO_ATE_55 = {
+  maquinas: { caca: 12, roleta: 8, vinte: 4, poker: 2 }, funcionarios: ['neves', 'll', 'gg', 'cast'],
+  cassino: { salao: 5, cofre: 3, bar: 2 },
+  fazenda: { canteiros: 17, fazendeiro: 3, adubo: 4, celeiro: 10, moinho: 3, tratador: 1, despensa: 6 },
+  culturas: ['milho', 'morango', 'laranja', 'cafe', 'uva', 'abacaxi'], bichos: { galinha: 6, vaca: 5 }, fabricas: ['moinho', 'padaria', 'laticinio'],
+};
+// Quem jogou a temporada 1 pelas regras antigas ganha as estrelas delas (1, 2 ou 3): pelas da 6.0
+// uma fazenda completa deixaria de estar completa, por não ter porco nem abelha.
+export function estrelasAte55(e) {
+  const M = MAXIMO_ATE_55, tem = (mapa, onde) => Object.entries(mapa).every(([id, n]) => (onde?.[id] || 0) >= n);
+  const cassino = tem(M.maquinas, e.maquinas) && tem(M.cassino, e.niveis) && M.funcionarios.every(id => e.funcionarios?.[id]);
+  const fazenda = tem(M.fazenda, e.niveis) && M.culturas.every(id => e.culturas?.[id]) && M.fabricas.every(id => e.fabricas?.[id])
+    && Object.entries(M.bichos).every(([id, n]) => (e.bichos?.[id]?.length || 0) >= n);
+  return ESTRELAS_BASE + (cassino ? 1 : 0) + (fazenda ? 1 : 0);
+}
+// Temporada 2 aberta pelo servidor antigo: ganha o cassino da 6.0 (F$, andares, um caça-níquel).
+// As máquinas compradas com coins nesse meio-tempo não existem mais: devolve quanto custaram.
+export function entrarNa60(e, agora) {
+  if (!clickerLigado || e.clicker) return 0;
+  let devolve = 0;
+  for (const [id, m] of Object.entries(MAQUINAS)) {
+    for (let i = 0; i < (e.maquinas[id] || 0); i++) devolve += redondo(m.custo * CRESCE ** i);
+    e.maquinas[id] = id === 'caca' ? 1 : 0;
+    if (e.layout) delete e.layout[id];
+  }
+  e.clicker = CK.novoClicker(agora);
+  if (legado(e, 'sementes')) { e.sementesGuardadas = { ...e.culturas }; e.culturas = { milho: true, trigo: true }; }
+  garantirFazenda(garantirAndares(garantirLayout(e)), agora);
+  liberarGuardadas(e);
+  return devolve;
+}
+
 // Sorteio com semente (mesmo resultado no app e no servidor).
 function sorteador(semente) {
   let a = semente >>> 0;
@@ -1534,13 +1569,13 @@ export function faltamProMaximo(e) {
 export function estrelasGanhas(e) {
   const f = faltamPorLado(e);
   const conqs = Object.keys(e.conquistas || {}).length;
-  return ESTRELAS_BASE
+  return Math.max(e.estrelasGarantidas || 0, ESTRELAS_BASE
     + (f.cassino === 0 ? 1 : 0)
     + (f.fazenda === 0 ? 1 : 0)
     + (marcoFazenda(e) >= 5 ? 1 : 0)
     + (conqs >= 15 ? 1 : 0)
     + ((e.vilaNivel || 0) >= 5 && (e.vilaPontos || 0) >= VILA_MIN_ESTRELA ? 1 : 0)
-    + CK.estrelasFaturamento(e.clicker);
+    + CK.estrelasFaturamento(e.clicker));
 }
 export function liberarGuardadas(e) {
   if (!e.sementesGuardadas) return;
