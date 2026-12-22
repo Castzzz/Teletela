@@ -339,7 +339,8 @@
 .cassino-venda-bar img { width: calc(var(--k, 2) * 5.5px); height: calc(var(--k, 2) * 5.5px); image-rendering: pixelated; }
 @keyframes cassino-balao-pop { from { opacity: 0; transform: translateY(4px) scale(.6); } }
 @keyframes cassino-venda-sobe { 0% { opacity: 0; transform: translateY(4px); } 18% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px); } }
-html.light-mode :is(.cassino-pedido-balao, .cassino-venda-bar) { animation: none !important; }
+/* Curtas e começam invisíveis: seguem com o app sem foco (pause-in-background pausaria no quadro vazio) */
+html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-balao, .cassino-venda-bar) { animation-play-state: running !important; }
 .cassino-pessoa .placa {
   position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); white-space: nowrap; margin-bottom: 2px;
   padding: .05rem .3rem; border-radius: 5px; background: var(--px-ouro); color: #2a1d00; font-weight: 750; font-size: .6rem;

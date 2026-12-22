@@ -5,8 +5,9 @@
 @font-face { font-family: "Jersey 20"; font-weight: 400 900; font-display: swap; src: url("fonts/jersey/jersey-20-latin.woff2") format("woff2"); }
 @font-face { font-family: "Jacquard 24"; font-weight: 400; font-display: swap; src: url("fonts/jacquard/jacquard-24-latin.woff2") format("woff2"); }
 
-/* Mantém animações do slot fluidas mesmo com modo leve do chat ligado (respeita prefers-reduced-motion) */
-html.light-mode #jogo-portais * { animation-play-state: running !important; }
+/* App sem foco pausa as animações (pause-in-background). As da jogada são curtas e umas começam invisíveis:
+   seguem, senão a grade ficava com buraco na 2ª tela. O Portal, que gira sem parar, pausa. */
+html.pause-in-background:is(.app-unfocused, .app-hidden) #jogo-portais :not(.portais-portal) { animation-play-state: running !important; }
 
 /* ---- Cenário: ocupa o palco inteiro, atrás do cabeçalho ---- */
 /* #jogo-portais no seletor: o Vidro deixa o palco transparente e aqui a paisagem tem que ganhar dele. */
@@ -296,7 +297,6 @@ html.light-mode #jogo-portais * { animation-play-state: running !important; }
   100% { left: var(--tx); top: var(--ty); opacity: 0; transform: scale(.3); }
 }
 @media (prefers-reduced-motion: reduce) {
-  html.light-mode #jogo-portais *,
   #jogo-portais *, .portais::before, .portais::after { animation: none !important; }
 }
 

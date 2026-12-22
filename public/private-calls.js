@@ -348,7 +348,8 @@ export function setupPrivateCalls({ socket, showToast, mic, output, mobileState,
           if (current !== call) return;
           audio.srcObject = remote;
           if (audio.setSinkId && output()) audio.setSinkId(output()).catch(() => {});
-          call.meters.push(speakingMeter(remote, on => {
+          // Outra faixa na mesma ligação avisa de novo, com o mesmo áudio: um medidor só.
+          if (!call.peerMeter) call.meters.push(call.peerMeter = speakingMeter(remote, on => {
             if (current === call) el('room-peer').dataset.speaking = String(on && el('room-peer').dataset.muted !== 'true');
           }));
           audio.play().then(() => {

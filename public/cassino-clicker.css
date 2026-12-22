@@ -437,8 +437,8 @@
   .ck-slot.puxou .ck-slot-alavanca, .ck-slot.puxou .ck-slot-janela, .ck-slot.premio .ck-slot-janela, .ck-slot-win.mostra, .ck-ev-banner.mostra { animation: none; }
   .ck-ganho { animation: none; opacity: 0; }
 }
-/* Modo leve pausa animations (animation-play-state: paused): desligamos animações que começam em opacity:0 */
-html.light-mode :is(.ck-evento, .ck-ev-banner.mostra, .ck-slot-win.mostra, .ck-ganho) { animation: none !important; }
+/* App sem foco pausa as animações (pause-in-background) e estas começam invisíveis: são curtas, então seguem */
+html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.ck-evento, .ck-ev-banner, .ck-slot-win, .ck-ganho) { animation-play-state: running !important; }
 /* Tela estreita: o elevador vira uma fileira em cima do salão */
 @media (max-width: 760px) {
   .cassino-cena[data-cena="cassino"].com-clicker { padding-left: 0; padding-top: 3.6rem; }

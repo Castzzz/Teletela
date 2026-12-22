@@ -805,7 +805,8 @@ function attachmentStorage(directory, maxBytes, temporary = false, privateFiles 
     bytes -= files[i].size;
     files.splice(i, 1);
   };
-  const trim = () => { while (bytes > maxBytes && files.length) remove(files[0].file); };
+  // Os endereços apagados por falta de espaço também saem do índice de quem pode ler.
+  const trim = () => { while (bytes > maxBytes && files.length) { const { file } = files[0]; remove(file); assetChannels.delete(`/api/text-file/${file}`); assetChannels.delete(`/api/chat-file/${file}`); } };
   if (!privateFiles) trim();
   return {
     directory, remove,
