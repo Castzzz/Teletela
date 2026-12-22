@@ -384,10 +384,10 @@ deploy/oracle/
   install.sh               Roda NA VM: instala Node/Caddy, serviços systemd, firewall, segredos
 
 tests/
-  runner.js                Runner próprio (npm test): 62 testes em 4 "tiers" (unit/mocks)
-  m1-*.test.js ...         Testes de servidor/áudio com node:test
+  *.test.js                Testes de lógica e de servidor (npm test roda todos)
+  *-browser.cjs            Testes de tela, sempre por npm run teste:tela
   m4-channels-admin.test.js  Teste de integração grande: sobe o server.js de verdade
-  helpers/, e2e/           Utilitários e cenários do runner
+  helpers/                 Utilitários (mocks de WebRTC, páginas de teste)
 
 README.md                  Curto: o que é, download, instalar, problemas comuns e anotações de dev
 docs/PROJETO.md            Este arquivo
@@ -616,8 +616,8 @@ nativas não vão dentro dos instaladores desktop.
 ## 5. Testes
 
 ```bash
-npm test                                   # runner próprio: 62 testes, devem passar todos
-node --test tests/m1-*.test.js tests/m2-*.test.js tests/m3-*.test.js
+npm test                                   # todas as suítes de lógica e servidor (~1 min, Node 22+), devem passar todas
+npm run teste:tela -- tests/reconexao-browser.cjs # mensagens da queda voltam depois de reconectar
 node tests/m4-channels-admin.test.js       # integração: sobe o server.js de verdade
 node --test tests/m4-permissions.test.js tests/identity-persistence.test.js # propriedade, hierarquia, texto/voz privados, provas e persistência
 node --test tests/identity-upgrade.test.js # Electron real: dados da 3.7 → código novo, URL diferente e recuperação de prefs
@@ -1137,9 +1137,8 @@ Cliente → servidor (com callback `cb({ success, error })` quando faz sentido):
 | `kick-user`, `admin-move-user`, `admin-mute-user`, `admin-deafen-user` | moderação autorizada pelos cargos |
 | `webrtc-offer` / `webrtc-answer` / `webrtc-ice-candidate` / `webrtc-signal` / `request-stream` | sinalização P2P (sala no PC) |
 
-Servidor → cliente (principais): `channels-list` (e `channels-summary`, mesmo conteúdo, pra
-app antigo), `channel-state`, `user-joined`, `user-left`, `user-state-changed` (e
-`user-state-updated`), `user-profile-updated`, `user-activity-updated` (`{ userId, activity }`), `chat-message`, `chat-message-updated`,
+Servidor → cliente (principais): `channels-list`, `channel-state`, `user-joined`, `user-left`,
+`user-state-changed`, `user-profile-updated`, `user-activity-updated` (`{ userId, activity }`), `chat-message`, `chat-message-updated`,
 `chat-message-deleted`, `text-channels`, `text-message`, `text-message-updated`,
 `text-message-deleted`, `text-channel-deleted`, `soundboard-list`, `soundboard-played`,
 `typing`, `member-key`, `room-info`, `room-password-changed`,
@@ -1461,9 +1460,7 @@ incluindo os três temas e o layout de celular.
 - Cores sempre pelos tokens CSS (`var(--bg-primary)` etc.) pra funcionar nos 3 temas.
 - O servidor valida tudo que vem do cliente (`safeObject`, regex, limites de tamanho) e nunca
   confia no app. Mídia enviada passa por checagem de tipo (`imageMatchesType`, `SOUND_RE`).
-- Compatibilidade: o servidor manda alguns eventos com dois nomes pra app antigo
-  (`channels-list` + `channels-summary`, `user-state-changed` + `user-state-updated`), e o
-  cliente só escuta um. Evento novo não pode quebrar quem ainda não atualizou.
+- Compatibilidade: evento novo ou mudado não pode quebrar quem ainda não atualizou o app.
 
 ## 13. Armadilhas conhecidas
 
@@ -1620,12 +1617,21 @@ serviço instalado antes dessa mudança.
   de fala nunca. No Wayland, minimizar pelo compositor só gera `blur` (sem `minimize`, `isMinimized()` fica
   falso; conferido num KWin virtual em 19/12/2026): lá só esconder pelo app conta. No Windows funciona.
 
+- **Ler arquivo de dados com erro não é o mesmo que arquivo vazio.** Só `ENOENT` quer dizer "não
+  existe"; qualquer outro erro tratado como vazio faz o próximo salvamento apagar os dados. Os
+  arquivos de canais, sala e soundboard ilegíveis são guardados como `<nome>.ilegivel-<hora>`
+  (`server/arquivo-ilegivel.js`) e o histórico de texto adia a limpeza.
+- **Ao reconectar, nada do que passou chega sozinho.** Quem guarda estado no app (como o
+  histórico em `appState.textMessages`) precisa buscar de novo no `connect`
+  (`refreshTextAfterReconnect`).
+- **Jogo novo com coins** entra em `atualizarMesas` (`server.js`), e estado preso a um canal precisa
+  de um fim quando o canal é apagado (como `apostas.encerrarCanal`).
+
 ## 14. Checklist pra uma mudança
 
 1. Ler a seção certa do `app.js`/`server.js` (tabela da §11) e seguir o estilo do redor.
 2. Mexeu no servidor: validar entrada, pensar em app antigo e acrescentar caso no `m4`.
-3. Rodar `npm test`, `node --test tests/m1-*.test.js tests/m2-*.test.js tests/m3-*.test.js`
-   e `node tests/m4-channels-admin.test.js`.
+3. Rodar `npm test` (já inclui o `m4`).
 4. Conferir na tela (`npm run app`, de preferência com dois apps num servidor local).
 5. Atualizar o README (curto: só a lista "O que tem" e "Deu problema?") se mudou algo que o usuário vê, e este arquivo se
    mudou arquitetura, deploy, dados ou uma armadilha nova.

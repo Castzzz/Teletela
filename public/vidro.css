@@ -273,7 +273,7 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 :root[data-vidro][data-theme="claro"] .chat-author[style*="--cor-autor"] { color: color-mix(in srgb, var(--cor-autor) 80%, #000) !important; }
 :root[data-vidro] .link-preview-card { border-radius: 16px; background: var(--vidro-bolha); border-color: var(--vidro-borda); }
 :root[data-vidro] .chat-own .chat-msg-actions { right: auto; left: 6px; }
-:root[data-vidro] .chat-msg :is(.chat-image, .chat-attachment, img.chat-img) { border-radius: 16px; }
+:root[data-vidro] .chat-msg :is(.chat-image, .chat-attachment) { border-radius: 16px; }
 :root[data-vidro] .chat-system-notice { border-radius: 14px; }
 /* Vídeo e arquivo no chat: viram uma peça só, como uma mídia do iMessage. O vídeo arredonda
    em cima e o arquivo vira a faixa de baixo, com o baixar num botão redondo à direita. */
@@ -1153,7 +1153,6 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
     background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta-forte), var(--vidro-tinta-forte));
     -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
   }
-  :root[data-vidro] .mobile-notification-dot { border-color: rgb(var(--vidro-base)); }
   :root[data-vidro] .lounge-header { display: none; }
   :root[data-vidro] .lounge-users-grid {
     --colunas: 1; width: 100%; margin: auto 0; padding: 16px; gap: 12px; justify-items: stretch;

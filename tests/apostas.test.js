@@ -6,10 +6,10 @@ import path from 'node:path';
 import { criarApostas } from '../server/jogos/apostas.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
 
-function montar({ diretorio = '', agora = () => 1000, dono = 'Dono' } = {}) {
+function montar({ diretorio = '', agora = () => 1000, dono = 'Dono', canais = ['geral'] } = {}) {
   const users = new Map(), sockets = new Map();
   const fichas = new FichasStore(diretorio, agora);
-  const apostas = criarApostas({ io: { sockets: { sockets } }, channels: new Map([['geral', { users }]]), fichas, isOwner: u => u.accessId === dono, diretorio, agora });
+  const apostas = criarApostas({ io: { sockets: { sockets } }, channels: new Map(canais.map(id => [id, { users }])), fichas, isOwner: u => u.accessId === dono, diretorio, agora });
   function conectar(nome, accountId = nome) {
     const ouvintes = {};
     let ultimo;
@@ -20,7 +20,7 @@ function montar({ diretorio = '', agora = () => 1000, dono = 'Dono' } = {}) {
     pedir('ver');
     return { pedir, get estado() { return ultimo; }, get saldo() { return fichas.resumo(nome).saldo; } };
   }
-  return { conectar, fichas };
+  return { conectar, fichas, apostas };
 }
 const criar = (p, extra = {}) => p.pedir('criar', { titulo: 'Quem morre primeiro?', opcoes: ['Ana', 'Bia', 'Caio'], segundos: 120, ...extra });
 
@@ -90,4 +90,23 @@ test('visitante vê apostas sem carteira e só conta pode criar e palpitar', () 
   assert.equal(visita.estado.carteira, null);
   assert.match(visita.pedir('palpitar', { opcao: 'o1', valor: 10, accountId: 'Ana' }).erro, /conta/);
   assert.deepEqual(fichas.lista().map(c => c.nome), ['Ana']);
+});
+
+test('canal apagado devolve os palpites, na hora ou na próxima vez que o servidor abrir', () => {
+  const { conectar, apostas } = montar();
+  const a = conectar('Ana'), b = conectar('Bia');
+  criar(a);
+  b.pedir('palpitar', { opcao: 'o2', valor: 300 });
+  apostas.encerrarCanal('geral');
+  assert.equal(b.saldo, 1000);
+  apostas.encerrarCanal('geral');
+  assert.equal(b.saldo, 1000, 'não devolve duas vezes');
+
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'apostas-'));
+  const c = montar({ diretorio: pasta }).conectar('Caio');
+  criar(c);
+  c.pedir('palpitar', { opcao: 'o1', valor: 200 });
+  assert.equal(montar({ diretorio: pasta, canais: ['outro'] }).fichas.resumo('Caio').saldo, 1000);
+  assert.equal(montar({ diretorio: pasta, canais: ['outro'] }).fichas.resumo('Caio').saldo, 1000, 'só uma vez');
+  fs.rmSync(pasta, { recursive: true, force: true });
 });

@@ -353,3 +353,16 @@ test('a banca recolhe a aposta abandonada uma vez e ignora o pote entre amigos',
   ana.jogar('criar', { modo: 'banca', mesa: 0 });
   assert.deepEqual(ana.mesa.lucroBanca, { hoje: 50, total: 50 });
 });
+
+test('entre amigos, todo mundo estourou: cada um recebe a própria aposta de volta', () => {
+  const conectar = montar(['10♣', '9♦', '10♠', '8♥', 'K♣', 'Q♦', 'J♠', 'K♥']);
+  const a = conectar('Ana'), b = conectar('Bia');
+  a.jogar('criar', { modo: 'amigos' });
+  b.jogar('entrar');
+  a.jogar('iniciar', { pilha: [100] });
+  b.jogar('iniciar', { pilha: [50, 10] });
+  for (const p of [a, b, a, b]) if (p.mesa.fase === 'jogando') p.jogar('pedir');
+  assert.equal(a.mesa.fase, 'resultado');
+  assert.deepEqual(a.mesa.pessoas.map(p => p.resultado), ['Estourou', 'Estourou']);
+  assert.deepEqual(saldos(a.mesa), [1000, 1000]);
+});

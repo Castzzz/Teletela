@@ -26,6 +26,7 @@ app.whenReady().then(async () => {
   const text = await emit('create-text-channel', { name: 'Conversa' }); assert(text.success);
   win = new BrowserWindow({ width: 1440, height: 940, show: false, webPreferences: { offscreen: true, backgroundThrottling: false, preload: path.join(__dirname, '../electron/preload.cjs') } });
   win.webContents.setAudioMuted(true); handleAppProtocol(win.webContents.session); await win.loadURL(roomUrl(base));
+  win.setSize(1441, 940); await pause(100); win.setSize(1440, 940); // sem isto a janela offscreen fica com 1 px de largura
   await until('Boolean(window.appState?.myId)'); await js("document.querySelectorAll('.modal-backdrop').forEach(el=>el.classList.add('hidden'));void 0");
   await until("Boolean(document.querySelector('[data-text-channel-id]'))");
   await click(`[data-text-channel-id="${text.channelId}"] .channel-row`);

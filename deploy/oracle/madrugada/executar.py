@@ -53,6 +53,14 @@ def rodar(*args):
     subprocess.run(args, check=True)
 
 
+def compactar(*args):
+    # O servidor grava durante a cópia e o tar avisa com código 1 ("file changed as we read
+    # it"). Os dados são trocados por rename, então o arquivo sai inteiro; erro de verdade é 2.
+    codigo = subprocess.run(['tar', '-czf', *args]).returncode
+    if codigo > 1 or codigo < 0:
+        raise RuntimeError('O backup falhou (tar saiu com código %d).' % codigo)
+
+
 def github(identificador, dados=None):
     token = (BASE / 'github.token').read_text().strip()
     req = Request(API + str(int(identificador)), headers={
@@ -135,7 +143,7 @@ def implantar():
               for nome, alvo, inode in json.loads(plano.read_text())]
     backup = FILA / 'backup.tar.gz'
     conferir()
-    rodar('tar', '-czf', FILA / 'backup.parcial', '--exclude=data/chat-files',
+    compactar(FILA / 'backup.parcial', '--exclude=data/chat-files',
           '--exclude=data/chat-images', '-C', str(APP), 'data', '-C', '/etc', 'telinha')
     (FILA / 'backup.parcial').replace(backup)
     conferir()

@@ -25,7 +25,6 @@ export function configurarPoker({ socket, appState, showToast, pessoaDaCall = ()
   const jogo = document.querySelector('#jogo-poker');
   const feltro = jogo.querySelector('.feltro-21');
   const lugaresEl = document.querySelector('#lugares-poker');
-  const centro = jogo.querySelector('.centro-poker');
   const monte = jogo.querySelector('.monte-poker');
   const mesaCartas = document.querySelector('#mesa-cartas-poker');
   const poteEl = document.querySelector('#pote-poker');

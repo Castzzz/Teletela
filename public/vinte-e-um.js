@@ -533,7 +533,7 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     for (const p of mesa.pessoas) {
       const roda = rodaDe(p.id);
       if (!roda || !p.cartas.length || p.confirmou) continue;
-      const final = p.resultado === 'Empatou' ? p.aposta : p.resultado.startsWith('Ganhou') ? p.ganho : 0;
+      const final = p.resultado === 'Empatou' ? p.aposta : mesa.modo === 'amigos' || p.resultado.startsWith('Ganhou') ? p.ganho : 0;
       if (!animar) { encher(roda, final); continue; }
       if (mesa.modo === 'banca') {
         if (p.resultado.startsWith('Ganhou')) { ganhou = true; voarFichas(bandeja, roda, p.ganho - p.aposta, 0, () => { encher(roda, final); brilhar(roda); }); }
@@ -555,7 +555,7 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
       const r = eu.resultado;
       if (r.startsWith('Ganhou')) { grande = r === 'Ganhou' ? (mesa.modo === 'banca' && !eu.segunda && eu.cartas.length === 2 && eu.pontos === 21 ? '21 de cara!' : eu.pontos === 21 ? 'Vinte e um!' : 'Você ganhou') : 'Ganhou por W.O.'; tom = 'ganhou'; }
       else if (r === 'Empatou') { grande = 'Empate'; tom = 'empatou'; pequeno = mesa.fichas && eu.aposta ? 'Aposta devolvida' : ''; }
-      else if (r === 'Estourou') { grande = 'Estourou'; tom = 'perdeu'; }
+      else if (r === 'Estourou') { grande = 'Estourou'; tom = 'perdeu'; pequeno = mesa.modo === 'amigos' && eu.aposta && !delta ? 'Ninguém ganhou: aposta devolvida' : ''; }
       else { grande = mesa.modo === 'banca' ? 'A banca levou' : 'Não foi dessa vez'; tom = 'perdeu'; }
       if (mesa.fichas && delta) pequeno = (delta > 0 ? '+' : '−') + fichasTexto(delta);
       // Dividiu: conta como foi cada mão.
