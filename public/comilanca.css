@@ -1,15 +1,12 @@
-/* Colheita: palco rural em pixel art com moldura de madeira/latão, HUD estilo Pirots e efeitos 32×32. */
+/* Paraguaios: a fazenda ocupa o palco inteiro, em pixel art, como o Portais. O cenário e as peças de madeira
+   saem de scripts/paraguaios-cenario.py; as gemas, os rostos e os efeitos 32×32 são de antes. A máquina tem
+   as próprias cores em todos os temas. */
 #jogo-comilanca, .salao-arte-comilanca {
-  --cml-veludo: #3d2a1e;
-  --cml-fundo: #17201c;
-  --cml-poco: #202c26;
-  --cml-madeira: #5c3d28;
-  --cml-madeira-escura: #291c15;
   --cml-ouro: #f5c34b;
   --cml-ouro-claro: #fff0a8;
-  --cml-bronze: #8a5614;
   --cml-creme: #fff4da;
-  --cml-titulo: 'Bricolage Grotesque', var(--fonte-titulo, inherit);
+  --cml-tinta: #150d08;
+  --cml-titulo: 'Jersey 20', 'Figtree', sans-serif;
   --cml-saida: cubic-bezier(0.22, 1, 0.36, 1);
   --cml-assento: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -17,178 +14,168 @@
 /* Cartão do salão: mesma paisagem e coletores em pixel art. */
 .salao-arte.salao-arte-comilanca {
   gap: 3%; align-items: center; padding-bottom: 0;
-  background: url("colheita/campo.png") center / cover;
+  background: url("colheita/fundo.png") center 70% / cover;
   image-rendering: pixelated;
 }
 .salao-arte-comilanca .arte-joia { width: 13%; max-width: 50px; filter: drop-shadow(0 3px 2px #2a1c15aa); image-rendering: pixelated; }
 .salao-arte-comilanca .arte-amigo { width: 25%; max-width: 92px; }
 .salao-arte-comilanca .arte-amigo img { display: block; width: 100%; image-rendering: pixelated; }
 
-#jogo-comilanca { container: comilanca / inline-size; }
-/* A máquina cresce com a altura da mesa (no 2K ficava pequena com sobra embaixo): a caixa usa
-   a altura que sobra tirando título, console e rodapé, e o palco acompanha na proporção. */
-.comilanca { --cml-altura: max(16rem, calc(97cqh - var(--cml-resto, 19.75rem))); width: min(100%, max(60rem, calc(var(--cml-altura) * 1.75))); margin-inline: auto; }
-.comilanca-centro { position: relative; min-width: 0; }
+/* ---- Cenário: ocupa o palco inteiro, atrás do cabeçalho; de noite nos giros grátis ---- */
+/* #jogo-comilanca no seletor: o Vidro deixa o palco transparente e aqui a paisagem tem que ganhar dele. */
+#mesa-21[data-jogo="comilanca"] { container-type: size; }
+#mesa-21[data-jogo="comilanca"]:has(#jogo-comilanca) {
+  --text-header: #fff4da; --text-normal: #f3e2c0; --text-muted: #dcc39a; --text-link: #ffd45c;
+  background: #1f2a4d url(colheita/fundo.png) center bottom / cover no-repeat; image-rendering: pixelated;
+}
+#mesa-21[data-jogo="comilanca"]:has(#jogo-comilanca .comilanca-giros:not([hidden])) { background-image: url(colheita/fundo-bonus.png); }
+#mesa-21[data-jogo="comilanca"] #carteira-21, #mesa-21[data-jogo="comilanca"] .cabecalho-21 .btn-secondary {
+  background: rgb(31 19 11 / 78%); border-color: rgb(150 105 60 / 65%); color: var(--text-header);
+}
+#mesa-21[data-jogo="comilanca"] .cabecalho-21 .btn-secondary { border-radius: 0; }
+#mesa-21[data-jogo="comilanca"] .cabecalho-21 .btn-secondary:hover { background: #5a3a23; }
+#mesa-21[data-jogo="comilanca"] #titulo-21 { font: 400 clamp(2rem, 4.6cqh, 3.1rem)/1 "Jersey 20", sans-serif; letter-spacing: .01em; text-shadow: 0 3px 0 #150d08, 2px 0 #150d08, -2px 0 #150d08, 0 -2px #150d08; }
 
-/* Palco: cenário da fazenda inteiro com a grade centralizada (moinho à esquerda, celeiro à direita) */
-.comilanca-paisagem {
-  position: relative; isolation: isolate; display: grid;
-  place-items: center;
-  padding: clamp(.85rem, 2.2cqw, 1.85rem); border: 2px solid #59412e;
-  border-bottom: 0; border-radius: 14px 14px 0 0;
-  background: #4e3b2e; overflow: hidden;
+/* --px: tamanho de um pixel da arte na tela, em passos inteiros. --hud: medidor e placar, em cima da grade.
+   --cml-lado: lado da grade; o que sobra do palco tirando cabeçalho, moldura, controles e as colunas. */
+.comilanca {
+  --px: 2px; --col-e: 10.5rem; --col-d: 15.5rem; --hud: calc(25 * var(--px));
+  --cml-lado: min(calc(100cqh - 10rem - 26 * var(--px) - var(--hud)), calc(100cqw - var(--col-e) - var(--col-d) - 3rem - 26 * var(--px)));
+  position: relative; display: grid; grid-template-columns: var(--col-e) auto var(--col-d);
+  justify-content: center; align-items: start; gap: clamp(.7rem, 1.4cqw, 2rem);
+  font: 400 1.25rem/1.2 var(--cml-titulo); color: var(--cml-creme);
 }
-.comilanca-paisagem::before {
-  content: ''; position: absolute; inset: 0; z-index: -2; border-radius: inherit;
-  /* o de cassino-local tem o celeiro do VectoRaith (fora do git); sem ele, fica o original */
-  background: url("cassino-local/colheita/campo.png") center / cover no-repeat, url("colheita/campo.png") center / cover no-repeat;
-  image-rendering: pixelated;
-  transition: filter .6s ease;
-}
-.comilanca-paisagem::after {
-  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(ellipse 62% 72% at 50% 50%, transparent 44%, rgb(16 10 6 / 46%) 100%);
-  transition: background .6s ease;
-}
+@container (min-height: 760px) and (min-width: 1150px) { .comilanca { --px: 3px; --col-e: 14.5rem; --col-d: clamp(20rem, 24cqw, 26rem); } }
+@container (min-height: 1100px) and (min-width: 1700px) { .comilanca { --px: 4px; --col-e: 19rem; --col-d: clamp(26rem, 22cqw, 34rem); font-size: 1.6rem; } }
+.comilanca :is(h3, p, ul) { margin: 0; }
+.comilanca [hidden] { display: none !important; }
+:where(.comilanca) button { font: inherit; cursor: pointer; }
+.comilanca button:disabled { cursor: not-allowed; }
+.comilanca > * { grid-row: 1; }
+.comilanca-esquerda { grid-column: 1; }
+.comilanca-centro { grid-column: 2; }
+.comilanca-quadro { grid-column: 3; }
 
-/* Tabela dos coletores dentro de "Como funciona e valores" */
-.comilanca-turma {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .4rem;
-  margin: 0 0 .85rem; padding: 0; list-style: none;
-  color: var(--text-header);
+/* No pé das colunas, o moinho girando e o celeiro; saem quando o palco não tem altura pra eles */
+.comilanca::before, .comilanca::after { content: ""; grid-row: 1; align-self: end; justify-self: center; pointer-events: none; image-rendering: pixelated; }
+.comilanca::before {
+  grid-column: 1; width: calc(64 * var(--px)); height: calc(92 * var(--px));
+  background: url(colheita/moinho.png) 0 0 / 800% 100%; animation: cml-moinho 1.6s steps(8) infinite;
 }
-.comilanca-turma li {
-  display: flex; gap: .45rem; align-items: center; min-width: 0;
-  padding: .42rem .5rem; border-radius: 9px;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border-subtle);
-  transition: border-color .2s ease, background .2s ease;
-}
-.comilanca-turma li.na-vez { border-color: var(--cor); }
-.comilanca-turma li.subiu { border-color: var(--cml-ouro); }
-.comilanca-turma .foto { flex: none; width: 34px; aspect-ratio: 1; }
-.comilanca-turma .foto img, .comilanca-amigo img {
-  display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated;
-}
-.comilanca-turma .dados { min-width: 0; flex: 1; }
-.comilanca-turma .topo-nome { display: flex; align-items: center; justify-content: space-between; gap: .3rem; }
-.comilanca-turma b { display: block; font: 800 .86rem/1.1 var(--cml-titulo); letter-spacing: .01em; color: var(--text-header); }
-.comilanca-turma .gema-mini { width: 20px; height: 20px; flex: none; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 50%)); }
-.comilanca-turma small { display: block; color: var(--text-muted); font-size: .72rem; font-variant-numeric: tabular-nums; }
-.comilanca-turma .pips { display: flex; gap: 2px; margin: 3px 0; }
-.comilanca-turma .pips i { flex: 1; max-width: .7rem; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text-muted) 28%, transparent); transition: background .25s ease; }
-.comilanca-turma .pips i.on { background: var(--cor); }
+.comilanca::after { grid-column: 3; width: calc(96 * var(--px)); height: calc(84 * var(--px)); background: url(colheita/celeiro.png) 0 0 / 100% 100%; }
+@keyframes cml-moinho { to { background-position-x: calc(800% / 7); } }
+@container (max-height: 860px) { .comilanca::before, .comilanca::after { content: none; } }
+/* As regras tomam a coluna inteira: sem o pé do celeiro sobrando embaixo */
+.comilanca:has(#comilanca-pag-regras:not([hidden]))::after { content: none; }
 
-/* Moldura da máquina (madeira + latão dourado centralizada) */
+/* Peças de madeira em 9 pedaços: o recorte tem 8 pixels de arte */
+.comilanca-tabua, .comilanca-compras-menu button, .comilanca-ultimos, .comilanca-placar, .comilanca-giros, .cml-armado,
+.comilanca-aposta, .comilanca-btn, .comilanca-girar, .comilanca-auto-menu, .comilanca-som-menu, .comilanca-aviso div, .comilanca-etiqueta {
+  border: 1px solid transparent; border-radius: 0; background: none; box-shadow: none;
+  border-image: url(colheita/tabua.png) 8 fill / calc(8 * var(--pp, 2px)) stretch; image-rendering: pixelated;
+}
+.comilanca-ultimos, .comilanca-placar, .cml-armado, .comilanca-aposta { border-image-source: url(colheita/tabua-funda.png); }
+
+/* ---- Compras: tábuas pregadas num poste, com o preço na aposta atual ---- */
+.comilanca-esquerda { position: relative; display: grid; gap: .8rem; min-width: 0; }
+.comilanca-esquerda::before {
+  content: ""; position: absolute; z-index: -1; left: 50%; top: calc(-3 * var(--px)); bottom: calc(-10 * var(--px)); width: calc(10 * var(--px)); translate: -50% 0;
+  background: linear-gradient(90deg, #1f130b 10%, #96693c 10% 20%, #74502f 20% 50%, #5a3a23 50% 80%, #3b2516 80% 90%, #1f130b 90%);
+}
+.comilanca { isolation: isolate; }
+.comilanca-compras-menu { display: grid; gap: calc(3 * var(--px)); }
+.comilanca-compras-menu button, .comilanca-presente {
+  --pp: var(--px); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: .5em; width: 100%;
+  padding: calc(3 * var(--px)) calc(5 * var(--px)) calc(4 * var(--px)); text-align: left; color: var(--cml-creme); transition: filter .12s;
+}
+.comilanca-compras-menu .cml-svg { grid-row: 1 / 3; width: calc(14 * var(--px)); height: calc(14 * var(--px)); }
+.comilanca-compras-menu b { font-size: 1.1em; font-weight: 600; line-height: 1; text-shadow: 0 2px 0 var(--cml-tinta); }
+.comilanca-compras-menu .cml-preco { font-size: 1.2em; font-weight: 700; line-height: 1; color: #ffd45c; text-shadow: 0 2px 0 var(--cml-tinta); font-variant-numeric: tabular-nums; }
+.comilanca-compras-menu small { grid-column: 1 / -1; font-size: .88em; line-height: 1.1; color: #f0d6a8; text-wrap: balance; }
+.comilanca-compras-menu [data-modo="super"] { border-image-source: url(colheita/tabua-vermelha.png); }
+/* O primeiro toque arma: a tábua vira latão, conta o que vem e pede pra confirmar */
+.comilanca-compras-menu button.armado { border-image-source: url(colheita/tabua-latao.png); color: #2e1702; }
+.comilanca-compras-menu button.armado :is(b, small, .cml-preco) { color: #2e1702; text-shadow: none; }
+.comilanca-compras-menu button:disabled { filter: saturate(.55) brightness(.68); }
+/* Presente (um Super bônus grátis por conta) */
+.comilanca-presente { display: block; text-align: center; border-image-source: url(colheita/tabua-latao.png); color: #2e1702; font-weight: 700; line-height: 1.05; }
+.comilanca-presente small { display: block; font-size: .85em; font-weight: 500; }
+.comilanca-presente:disabled { filter: saturate(.55) brightness(.75); }
+
+.comilanca-ultimos { --pp: var(--px); padding: calc(4 * var(--px)) calc(5 * var(--px)); min-width: 0; }
+.comilanca-ultimos h3 { font: 600 1.1em/1 var(--cml-titulo); color: var(--cml-creme); margin-bottom: .3em; }
+.comilanca-historico { display: flex; flex-wrap: wrap; gap: .1em .6em; max-height: 3.6em; overflow: hidden; color: #b99a6c; font-size: .95em; font-variant-numeric: tabular-nums; }
+.comilanca-historico .bom { color: #a5e86a; font-weight: 600; }
+
+/* ---- Máquina: moldura de tábuas com cantoneira de latão ---- */
+.comilanca-centro { position: relative; display: grid; gap: .5rem; justify-items: center; min-width: 0; }
 .comilanca-caixa {
-  position: relative; width: min(100%, var(--cml-altura)); justify-self: center;
-  box-sizing: border-box; padding: 7px; border-radius: 13px;
-  border: 2px solid #24150d;
-  background: linear-gradient(145deg, #f3cd80 0%, #bd823b 24%, #7e4b25 52%, #c68f45 80%, #683b1d 100%);
-  box-shadow:
-    inset 0 1px 0 #fff4c4aa,
-    inset 0 -2px 0 #3f2210aa,
-    0 6px 0 #341e10,
-    0 18px 34px rgb(0 0 0 / 54%);
-  transition: box-shadow .45s ease, background .45s ease;
+  position: relative; box-sizing: content-box; width: var(--cml-lado); max-width: 100%;
+  border: calc(13 * var(--px)) solid transparent; border-image: url(colheita/moldura.png) 13 fill repeat; image-rendering: pixelated;
+  box-shadow: 0 calc(3 * var(--px)) 0 rgb(21 13 8 / 55%); transition: box-shadow .3s ease;
 }
-.comilanca-veludo {
-  position: relative; display: grid; gap: .42rem; padding: .48rem; border-radius: 7px;
-  background: linear-gradient(180deg, rgb(28 19 14 / 82%) 0%, rgb(18 12 9 / 70%) 100%);
-  box-shadow: inset 0 0 0 1px #8a643d55, inset 0 2px 8px rgb(0 0 0 / 55%);
-}
+.comilanca-veludo { position: relative; }
 
-/* HUD no topo da grade: medidor estilo Pirots + placar */
-.comilanca-topo-hud { display: grid; gap: .38rem; }
-.comilanca-medidor {
-  display: flex; align-items: center; gap: .55rem;
-  padding: .3rem .5rem; border-radius: 8px;
-  background: linear-gradient(180deg, #1b130e, #2b1d14);
-  border: 1px solid #7d5b37;
-  box-shadow: inset 0 2px 5px rgb(0 0 0 / 65%);
-}
+/* Medidor e placar em cima da grade, em duas fileiras de altura fixa (a conta do lado depende dela) */
+.comilanca-topo-hud { display: grid; grid-template-rows: 1fr 1fr; gap: var(--px); height: var(--hud); padding: calc(1 * var(--px)) calc(2 * var(--px)) calc(2 * var(--px)); }
+.comilanca-medidor { display: flex; align-items: center; gap: calc(3 * var(--px)); min-height: 0; }
 .comilanca-barra {
-  position: relative; flex: 1; height: 14px; border-radius: 999px;
-  background: #100c0a; border: 1px solid #59412b; overflow: hidden;
-  box-shadow: inset 0 2px 4px rgb(0 0 0 / 80%);
+  position: relative; flex: 1; height: calc(7 * var(--px)); background: #0d0805; overflow: hidden;
+  box-shadow: 0 0 0 var(--px) #5a3a23, inset 0 var(--px) 0 #000;
 }
-.comilanca-barra i {
-  position: relative; display: block; height: 100%; width: 0; border-radius: inherit;
-  background: linear-gradient(180deg, #fff1a8 0%, var(--cml-ouro) 45%, #c77b16 100%);
-  box-shadow: 0 0 10px rgb(245 195 75 / 70%);
-  transition: width .22s var(--cml-saida);
+.comilanca-barra i { display: block; height: 100%; width: 0; background: linear-gradient(180deg, #fff0a8 0 28%, #ffd45c 28% 57%, #e0a83a 57% 85%, #b8781f 85%); transition: width .22s var(--cml-saida); }
+.comilanca-barra.pulso { box-shadow: 0 0 0 var(--px) var(--cml-ouro), inset 0 var(--px) 0 #000; }
+
+.comilanca-baus { display: flex; gap: 4px; align-items: center; }
+.comilanca-baus .cml-svg {
+  width: calc(10 * var(--px)); height: calc(10 * var(--px)); opacity: .45; filter: grayscale(.85) brightness(.75);
+  transition: opacity .2s ease, filter .2s ease, transform .22s var(--cml-assento);
 }
-.comilanca-barra.pulso { box-shadow: inset 0 2px 4px rgb(0 0 0 / 80%), 0 0 12px var(--cml-ouro); }
+.comilanca-baus .cml-svg.cheio {
+  opacity: 1; filter: drop-shadow(0 0 7px rgb(245 195 75 / 90%));
+  transform: scale(1.08);
+}
+.comilanca-baus .cml-svg.abrindo {
+  opacity: 1; filter: drop-shadow(0 0 12px #fff2a8);
+  transform: scale(1.22);
+}
+.comilanca-placa { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .4rem; min-height: 0; }
+.comilanca-placar { grid-column: 2; display: flex; align-items: baseline; gap: .5em; padding: 0 .7em .12em; font-size: clamp(1.1rem, calc(8 * var(--px)), 2rem); line-height: 1.1; white-space: nowrap; }
+.comilanca-placar span { font-size: .85em; color: #dcc39a; }
+.comilanca-ganho { font-weight: 700; font-size: 1.2em; color: #ffd45c; font-variant-numeric: tabular-nums; }
+.comilanca-placar.ativo { filter: brightness(1.2); }
+.comilanca-giros { grid-column: 3; justify-self: end; padding: 0 .6em .12em; border-image-source: url(colheita/tabua-vermelha.png); font-size: clamp(1rem, calc(6.6 * var(--px)), 1.7rem); font-weight: 600; line-height: 1.15; color: #fff0a8; white-space: nowrap; }
+
+/* A grade: canteiros de terra arada, dois tons alternados; --n cresce de 6 até 8 */
+.comilanca-grade {
+  --n: 6; --casa: calc(100% / var(--n));
+  position: relative; width: 100%; aspect-ratio: 1; overflow: hidden;
+  background: #241710 url(colheita/canteiro.png) 0 0 / calc(2 * var(--casa)) calc(2 * var(--casa)); image-rendering: pixelated;
+  transition: background-size .38s var(--cml-saida);
+}
+.comilanca-grade::after {
+  content: ''; position: absolute; inset: 0; z-index: 2;
+  background: rgb(10 6 16 / 48%); opacity: 0; pointer-events: none; transition: opacity .18s ease-out;
+}
+.comilanca-grade.foco::after { opacity: 1; }
+.comilanca-grade.clarao::after { background: #fff4c8; opacity: .72; transition-duration: .04s; }
+
+/* Faltando 1 trevo pro bônus, no bônus e no Super: contorno duro na moldura, sem mudar o material dela */
+.comilanca-caixa.modo-bonus { box-shadow: 0 0 0 var(--px) #ffd45c, 0 0 calc(12 * var(--px)) rgb(255 180 60 / 70%); }
+.comilanca-caixa.modo-super { box-shadow: 0 0 0 var(--px) #d08bff, 0 0 calc(14 * var(--px)) rgb(186 104 255 / 80%); }
+.comilanca-caixa.suspense { box-shadow: 0 0 0 calc(2 * var(--px)) #9af584; animation: cml-suspense .52s steps(2) infinite alternate; }
+@keyframes cml-suspense { to { box-shadow: 0 0 0 calc(2 * var(--px)) #ffd45c; } }
+.cml-brasa { position: absolute; bottom: 0; width: calc(2 * var(--px)); height: calc(2 * var(--px)); pointer-events: none; z-index: 2; background: var(--cor, #f5c34b); }
 
 /* Indicadores armados na rodada (trevos 1/3..2/3, bombas e espantalhos prontos) */
-.comilanca-armados { display: flex; align-items: center; gap: .32rem; min-width: 0; }
+.comilanca-armados { display: flex; align-items: center; gap: .25rem; min-width: 0; }
 .comilanca-armados:empty { visibility: hidden; }
-.cml-armado {
-  display: inline-flex; align-items: center; gap: .2rem;
-  padding: .15rem .45rem; border-radius: 999px;
-  background: rgb(26 18 14 / 90%); border: 1px solid #8a643d;
-  color: var(--cml-creme); font: 800 .78rem/1 var(--cml-titulo); font-variant-numeric: tabular-nums;
-  box-shadow: 0 2px 4px rgb(0 0 0 / 45%);
-}
-.cml-armado .cml-svg { width: 18px; height: 18px; }
-.cml-armado.trevos { border-color: #62c96e; color: #c8ffd0; }
-.cml-armado.trevos.quase {
-  border-color: #9af584; background: rgb(26 68 32 / 95%);
-  box-shadow: 0 0 14px rgb(110 230 124 / 70%);
-  animation: cml-pulsa-armado .55s ease-in-out infinite alternate;
-}
-.cml-armado.bomba-armada {
-  border-color: #ff8040; color: #ffd4b8;
-  animation: cml-pulsa-armado .7s ease-in-out infinite alternate;
-}
-.cml-armado.espantalho-armado { border-color: #e6b84c; color: #fff0c2; }
+.cml-armado { display: inline-flex; align-items: center; gap: .2rem; padding: 0 .4em .1em; font-size: clamp(1rem, calc(6.6 * var(--px)), 1.7rem); font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.cml-armado .cml-svg { width: 1.1em; height: 1.1em; }
+.cml-armado.trevos { color: #c8ffd0; }
+.cml-armado.trevos.quase { color: #9af584; animation: cml-pulsa-armado .55s ease-in-out infinite alternate; }
+.cml-armado.bomba-armada { color: #ffd4b8; animation: cml-pulsa-armado .7s ease-in-out infinite alternate; }
 @keyframes cml-pulsa-armado { to { transform: scale(1.1); filter: brightness(1.18); } }
-
-/* Modo suspense quando faltando 1 trevo (2/3) pro bônus! */
-.comilanca-caixa.suspense {
-  box-shadow:
-    inset 0 1px 0 #d8ffb8,
-    0 6px 0 #264a1c,
-    0 0 32px rgb(118 235 128 / 85%),
-    0 0 64px rgb(245 195 75 / 55%);
-  animation: cml-suspense .52s ease-in-out infinite alternate;
-}
-.comilanca-caixa.suspense .comilanca-grade::before {
-  content: ''; position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: inherit;
-  box-shadow: inset 0 0 34px rgb(110 230 124 / 62%), inset 0 0 14px rgb(245 195 75 / 45%);
-  animation: cml-suspense-borda .52s ease-in-out infinite alternate;
-}
-@keyframes cml-suspense { to { filter: brightness(1.11); } }
-@keyframes cml-suspense-borda { from { opacity: .45; } to { opacity: 1; } }
-
-/* Clima visual de Bônus (dourado vivo) e Super Bônus (roxo/prismático elétrico) */
-.comilanca-caixa.modo-bonus {
-  border-color: #f5c34b;
-  box-shadow:
-    inset 0 1px 0 #fff1b8,
-    0 6px 0 #5c3a0e,
-    0 0 28px rgb(245 195 75 / 62%),
-    0 0 54px rgb(255 170 40 / 32%);
-}
-.comilanca-caixa.modo-super {
-  border-color: #d08bff;
-  box-shadow:
-    inset 0 1px 0 #f2dcff,
-    0 6px 0 #3d1866,
-    0 0 32px rgb(186 104 255 / 78%),
-    0 0 60px rgb(245 195 75 / 42%);
-  animation: cml-super-aura 1.4s ease-in-out infinite alternate;
-}
-@keyframes cml-super-aura {
-  from { box-shadow: inset 0 1px 0 #f2dcff, 0 6px 0 #3d1866, 0 0 28px rgb(186 104 255 / 72%), 0 0 52px rgb(245 195 75 / 35%); }
-  to   { box-shadow: inset 0 1px 0 #fff2b8, 0 6px 0 #3d1866, 0 0 38px rgb(245 195 75 / 78%), 0 0 68px rgb(154 72 224 / 58%); }
-}
-.cml-brasa {
-  position: absolute; bottom: 0; width: 6px; height: 6px; border-radius: 50%;
-  pointer-events: none; z-index: 2;
-  background: radial-gradient(circle, #fff 15%, var(--cor, #f5c34b) 65%, transparent);
-  box-shadow: 0 0 8px var(--cor, #f5c34b);
-}
 
 /* Medidor quase cheio (faltam <= 4 pedras pro baú) */
 .comilanca-medidor.quase-cheio .comilanca-barra i {
@@ -217,24 +204,14 @@
 
 /* Números flutuantes proporcionais ao valor */
 .comilanca-voa.voa-medio {
-  font-size: clamp(1.05rem, 3.6cqw, 1.45rem);
+  font-size: clamp(1.5rem, 4cqw, 2rem);
   text-shadow: 0 2px 0 rgb(20 12 4 / 85%), 0 0 12px rgb(245 195 75 / 75%);
 }
 .comilanca-voa.voa-grande {
-  font-size: clamp(1.3rem, 4.6cqw, 1.85rem);
+  font-size: clamp(1.9rem, 5cqw, 2.6rem);
   color: #fff6c2;
   text-shadow: 0 3px 0 #5a2604, 0 0 18px rgb(255 208 64 / 95%);
 }
-
-/* Destaque dourado pro aviso de Saideira */
-.comilanca-aviso.aviso-saideira div {
-  border-color: #ffd859;
-  background: linear-gradient(180deg, rgb(74 34 8 / 94%), rgb(34 14 4 / 96%));
-  box-shadow: 0 12px 34px rgb(0 0 0 / 65%), 0 0 36px rgb(255 186 48 / 75%);
-}
-.comilanca-aviso.aviso-saideira strong { color: #ffe784; text-shadow: 0 3px 0 #5c2404; }
-.comilanca-aviso.aviso-saideira span { color: #ffe8c2; }
-
 /* Partícula voando da pedra pro medidor e projétil dourado do baú pra grade */
 .cml-orbe {
   position: absolute; z-index: 9; width: 11px; height: 11px; border-radius: 50%;
@@ -254,87 +231,7 @@
   transform: translate(-50%, -50%); pointer-events: none;
   filter: drop-shadow(0 0 16px #ff5a22);
 }
-.cml-bomba-aviso .cml-svg { width: 100%; height: 100%; }
-.comilanca-baus { display: flex; gap: 4px; align-items: center; }
-.comilanca-baus .cml-svg {
-  width: 28px; height: 28px; opacity: .35; filter: grayscale(.85) brightness(.75);
-  transition: opacity .2s ease, filter .2s ease, transform .22s var(--cml-assento);
-}
-.comilanca-baus .cml-svg.cheio {
-  opacity: 1; filter: drop-shadow(0 0 7px rgb(245 195 75 / 90%));
-  transform: scale(1.08);
-}
-.comilanca-baus .cml-svg.abrindo {
-  opacity: 1; filter: drop-shadow(0 0 12px #fff2a8);
-  transform: scale(1.22);
-}
-
-.comilanca-placa {
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .5rem;
-  min-height: 2.15rem; padding-inline: .2rem;
-}
-.comilanca-placar {
-  grid-column: 2; justify-self: center;
-  display: inline-flex; align-items: baseline; gap: .48rem; margin: 0;
-  padding: .16rem .78rem; border-radius: 999px;
-  background: rgb(16 11 8 / 60%); border: 1px solid rgb(201 146 71 / 24%);
-  transition: border-color .22s ease, background .22s ease, box-shadow .22s ease;
-}
-.comilanca-placar.ativo {
-  border-color: rgb(245 195 75 / 55%);
-  background: rgb(36 24 12 / 78%);
-  box-shadow: 0 0 14px rgb(245 195 75 / 18%);
-}
-.comilanca-placar span { color: #cbb290; font-size: .74rem; font-weight: 750; text-transform: uppercase; letter-spacing: .08em; }
-.comilanca-ganho {
-  color: var(--cml-ouro-claro); font: 900 1.62rem/1 var(--cml-titulo);
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 0 #5a2c08, 0 0 12px rgb(245 195 75 / 32%);
-}
-.comilanca-giros {
-  grid-column: 3; justify-self: end;
-  padding: .26rem .78rem; border-radius: 999px;
-  background: linear-gradient(180deg, #52a43b, #2e6b1e);
-  color: #f3ffe8; font: 800 .8rem/1.1 var(--cml-titulo); letter-spacing: .01em;
-  border: 1px solid #a8ed82;
-  box-shadow: 0 2px 0 #193d10, 0 0 14px rgb(134 226 98 / 45%);
-  white-space: nowrap;
-}
-.comilanca-giros[hidden] { display: none; }
-
-/* Modo bônus: pôr-do-sol mágico e moldura dourada acesa */
-.comilanca-paisagem:has(.comilanca-giros:not([hidden]))::before {
-  filter: saturate(1.15) brightness(.58) hue-rotate(-22deg);
-}
-.comilanca-paisagem:has(.comilanca-giros:not([hidden]))::after {
-  background: radial-gradient(ellipse 64% 68% at 54% 50%, rgb(255 196 68 / 12%) 0%, rgb(26 10 38 / 65%) 100%);
-}
-.comilanca-paisagem:has(.comilanca-giros:not([hidden])) .comilanca-caixa {
-  background: linear-gradient(145deg, #fff3b8 0%, #f5c34b 30%, #c98622 60%, #ffe694 100%);
-  box-shadow: inset 0 1px 0 #fff, 0 6px 0 #5c3712, 0 0 32px rgb(255 204 78 / 65%);
-}
-
-/* A grade: translúcida sobre a paisagem da fazenda (igual Pirots), mantendo contraste alto pras gemas */
-.comilanca-grade {
-  --n: 6; position: relative; width: 100%; margin: 0 auto; aspect-ratio: 1; overflow: hidden; border-radius: 6px;
-  background-color: rgb(14 22 19 / 58%);
-  background-image:
-    linear-gradient(90deg, rgb(245 195 75 / 13%) 1px, transparent 1px),
-    linear-gradient(rgb(245 195 75 / 13%) 1px, transparent 1px),
-    conic-gradient(rgb(255 245 220 / 6%) 25%, transparent 0 50%, rgb(255 245 220 / 6%) 0 75%, transparent 0);
-  --casa: calc(100% / var(--n));
-  background-size: var(--casa) var(--casa), var(--casa) var(--casa), calc(2 * var(--casa)) calc(2 * var(--casa));
-  box-shadow: inset 0 0 0 1px rgb(245 195 75 / 26%), inset 0 4px 16px rgb(0 0 0 / 48%);
-  transition: background-size .38s var(--cml-saida);
-}
-.comilanca-grade::after {
-  content: ''; position: absolute; inset: 0; z-index: 2;
-  background: rgb(10 6 16 / 48%); opacity: 0; pointer-events: none; transition: opacity .18s ease-out;
-}
-.comilanca-grade.foco::after { opacity: 1; }
-.comilanca-grade.clarao::after { background: #fff4c8; opacity: .72; transition-duration: .04s; }
-
-/* Peças e amigos */
+.cml-bomba-aviso .cml-svg { width: 100%; height: 100%; }/* Peças e amigos */
 .comilanca-peca, .comilanca-amigo {
   position: absolute; left: 0; top: 0; width: calc(100% / var(--n)); height: calc(100% / var(--n));
   transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100%)); display: grid; place-items: center;
@@ -390,7 +287,7 @@
 .cml-passos {
   position: absolute; right: 5%; bottom: 4%; padding: 0 .32em; border-radius: 999px;
   background: #23112e; color: #fff6d8;
-  font: 900 clamp(9px, 1.3cqw, 14px)/1.35 var(--cml-titulo);
+  font: 900 clamp(13px, 1.6cqw, 20px)/1.1 var(--cml-titulo);
   box-shadow: 0 0 0 1.5px var(--cml-ouro), 0 2px 4px rgb(0 0 0 / 65%);
   pointer-events: none;
 }
@@ -454,7 +351,7 @@
   padding: .06rem .4rem; border-radius: 999px;
   background: rgb(20 12 6 / 82%); color: #ffe27a;
   border: 1.5px solid color-mix(in srgb, var(--cor, #f5c34b) 70%, #fff);
-  font: 800 clamp(.6rem, 1.6cqw, .9rem)/1.15 var(--cml-titulo, inherit); font-variant-numeric: tabular-nums;
+  font: 800 clamp(.95rem, 1.7cqw, 1.3rem)/1.05 var(--cml-titulo, inherit); font-variant-numeric: tabular-nums;
   white-space: nowrap; pointer-events: none;
   text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
 }
@@ -518,7 +415,7 @@
 .comilanca-voa {
   position: absolute; z-index: 7; pointer-events: none;
   color: var(--cor-voa, var(--cml-ouro-claro));
-  font: 900 clamp(.85rem, 2.2cqw, 1.2rem)/1 var(--cml-titulo);
+  font: 900 clamp(1.2rem, 2.6cqw, 1.7rem)/1 var(--cml-titulo);
   text-shadow: 0 2px 0 #1f0e06, 0 -1px 0 #1f0e06, 1px 0 0 #1f0e06, -1px 0 0 #1f0e06, 0 0 10px rgb(0 0 0 / 60%);
   white-space: nowrap;
 }
@@ -549,29 +446,19 @@
 
 /* Poeira de área da briga (combinada com FX 32×32) */
 @keyframes cml-poeira { to { transform: scale(1.06) rotate(2deg); } }
-
-/* Etiqueta de especial (logo abaixo do placar GANHO, sem tampar o número) */
+/* Etiqueta de especial (logo abaixo do placar, sem tampar o número) */
 .comilanca-etiqueta {
-  position: absolute; z-index: 8; left: 50%; top: 6.9rem;
-  padding: .36rem 1.05rem; border-radius: 999px;
-  background: linear-gradient(180deg, #2b1d14, #18100b);
-  border: 2px solid var(--cor); color: var(--cml-creme);
-  font: 800 1rem/1.15 var(--cml-titulo); white-space: nowrap;
-  box-shadow: 0 0 24px color-mix(in srgb, var(--cor) 55%, transparent), 0 8px 18px rgb(0 0 0 / 55%);
-  pointer-events: none; transform: translate(-50%, 0);
+  --pp: 2px; position: absolute; z-index: 8; left: 50%; top: calc(var(--hud) + .4rem); transform: translate(-50%, 0);
+  padding: .1em .8em .25em; color: var(--cor); font-size: 1.15em; font-weight: 600; white-space: nowrap; text-shadow: 0 2px 0 var(--cml-tinta); pointer-events: none;
 }
 
 /* Aviso de giros grátis */
 .comilanca-aviso { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; pointer-events: none; }
-.comilanca-aviso[hidden] { display: none; }
-.comilanca-aviso div {
-  padding: 1.2rem 2rem; border-radius: 16px;
-  background: linear-gradient(180deg, rgb(28 66 26 / 95%), rgb(14 34 15 / 96%));
-  border: 2px solid #9ae372; text-align: center;
-  box-shadow: 0 0 42px rgb(143 212 108 / 45%), 0 14px 30px rgb(0 0 0 / 65%);
-}
-.comilanca-aviso strong { display: block; color: #f1ffe6; font: 900 clamp(1.6rem, 6cqw, 2.6rem)/1.05 var(--cml-titulo); text-shadow: 0 3px 0 #143310; }
-.comilanca-aviso span { color: #d6f0c8; font-weight: 700; }
+.comilanca-aviso div { --pp: var(--px); max-width: 94%; padding: calc(9 * var(--px)) calc(13 * var(--px)); border-image-source: url(colheita/tabua-vermelha.png); text-align: center; }
+.comilanca-aviso strong { display: block; color: #ffd45c; font: 700 clamp(2rem, calc(15 * var(--px)), 3.8rem)/1 var(--cml-titulo); text-shadow: 0 var(--px) 0 var(--cml-tinta); }
+.comilanca-aviso span { color: #ffe9c4; font-size: 1.1em; }
+.comilanca-aviso.aviso-saideira div { border-image-source: url(colheita/tabua-latao.png); }
+.comilanca-aviso.aviso-saideira :is(strong, span) { color: #2e1702; text-shadow: none; }
 
 /* Big Win / Super Win / COLHEITA! */
 .comilanca-vitoria {
@@ -641,7 +528,7 @@
 @keyframes cml-meme-zoom { from { scale: 1; } to { scale: 1.09; } }
 @keyframes cml-meme-brilho { 0% { translate: -120% 0; } 45%, 100% { translate: 120% 0; } }
 .comilanca-faixa {
-  font: 900 clamp(2.2rem, 10cqw, 4.5rem)/.94 var(--cml-titulo); letter-spacing: -.01em; text-transform: uppercase;
+  font: 900 clamp(2.8rem, 11cqw, 5.6rem)/.94 var(--cml-titulo); letter-spacing: -.01em; text-transform: uppercase;
   color: var(--cml-ouro-claro);
   text-shadow: 0 4px 0 #7a410c, 0 8px 18px rgb(0 0 0 / 55%), 0 0 32px rgb(245 195 75 / 75%);
   animation: cml-faixa-pulso .9s ease-in-out infinite alternate;
@@ -668,271 +555,98 @@
   image-rendering: pixelated; pointer-events: none;
   filter: drop-shadow(0 2px 3px rgb(0 0 0 / 55%));
 }
-
-/* Console de madeira com acabamento de latão, no mesmo material da moldura: tábuas,
-   botões com sombra dura (cara de pixel) e o Girar em latão. */
-.comilanca-controles {
-  --cml-tabua: #5a3a23; --cml-tabua-escura: #3b2516; --cml-contorno: #1f130b; --cml-latao: #d9a441;
-  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .5rem .7rem;
-  padding: .72rem .9rem;
-  border: 2px solid #59412e; border-top: 0; border-radius: 0 0 14px 14px;
-  background:
-    repeating-linear-gradient(180deg, transparent 0 15px, rgb(0 0 0 / 22%) 15px 17px),
-    linear-gradient(180deg, #43291a 0%, #2e1c11 100%);
-  box-shadow: inset 0 3px 0 var(--cml-latao), inset 0 5px 0 #6e4a1c;
-}
-/* Telas largas (2K): a máquina cresce, então o console cresce junto. */
-@container comilanca (min-width: 1500px) { .comilanca-controles { zoom: 1.3; } .comilanca { --cml-resto: 21.25rem; } }
-@container comilanca (min-width: 1200px) and (max-width: 1499.98px) { .comilanca-controles { zoom: 1.12; } .comilanca { --cml-resto: 20.5rem; } }
-
-/* Peças de madeira: aposta, Auto e Turbo */
-.comilanca-aposta {
-  display: flex; align-items: center; gap: .25rem; padding: .22rem;
-  border-radius: 7px; border: 2px solid var(--cml-contorno); background: #1a100a;
-  box-shadow: inset 0 2px 0 rgb(0 0 0 / 55%), 0 1px 0 rgb(255 220 150 / 14%);
-}
-.comilanca-aposta button, .comilanca-auto-botao, .comilanca-turbo {
-  border: 2px solid var(--cml-contorno); border-radius: 6px; cursor: pointer;
-  color: var(--cml-creme);
-  background:
-    linear-gradient(180deg, rgb(255 225 170 / 16%) 0 2px, transparent 2px),
-    linear-gradient(180deg, #74502f 0%, var(--cml-tabua) 55%, var(--cml-tabua-escura) 100%);
-  box-shadow: 0 3px 0 var(--cml-contorno);
-  transition: filter .12s ease, transform .08s ease, box-shadow .08s ease;
-}
-.comilanca-aposta button { width: 34px; height: 34px; font: 900 1.15rem/1 var(--cml-titulo); box-shadow: 0 2px 0 var(--cml-contorno); }
-.comilanca-aposta button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 0 0 var(--cml-contorno); }
-.comilanca-aposta button:disabled { opacity: .35; cursor: default; }
-.comilanca-aposta output { min-width: 4.3rem; text-align: center; color: var(--cml-ouro-claro); font: 900 1.15rem/1.1 var(--cml-titulo); font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 #000; }
-.comilanca-aposta small { display: block; color: #c9a878; font: 700 .64rem/1.15 var(--font-family, inherit); text-transform: uppercase; letter-spacing: .08em; text-shadow: none; }
-
-.comilanca-auto-botao, .comilanca-turbo {
-  min-height: 2.75rem; padding: 0 1rem;
-  font: 800 .9rem/1 var(--cml-titulo); letter-spacing: .02em;
-}
-.comilanca-auto-botao:active:not(:disabled), .comilanca-turbo:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 var(--cml-contorno); }
-
-/* Girar: placa de latão grande */
-.comilanca-girar {
-  min-width: 9.8rem; min-height: 3.3rem; padding: 0 1.45rem;
-  border: 2px solid var(--cml-contorno); border-radius: 8px; cursor: pointer;
-  color: #2e1702; font: 900 1.38rem/1 var(--cml-titulo); letter-spacing: .02em;
-  text-shadow: 0 1px 0 rgb(255 246 200 / 70%);
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 55%) 0 3px, transparent 3px),
-    linear-gradient(180deg, #fff2b0 0%, var(--cml-ouro) 46%, #c47d16 100%);
-  box-shadow: inset 0 0 0 2px rgb(255 240 170 / 65%), inset 0 -4px 0 #a0610f, 0 5px 0 var(--cml-contorno), 0 10px 18px rgb(0 0 0 / 38%);
-  transition: transform .08s ease, box-shadow .08s ease, filter .15s ease;
-}
-.comilanca-girar:active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 0 0 2px rgb(255 240 170 / 65%), inset 0 -2px 0 #a0610f, 0 1px 0 var(--cml-contorno), 0 4px 10px rgb(0 0 0 / 35%); }
-@media (hover: hover) and (pointer: fine) { .comilanca-girar:hover:not(:disabled) { filter: brightness(1.08); } }
-.comilanca-girar:disabled { filter: grayscale(.7) brightness(.72); cursor: default; }
-.comilanca-girar.parar {
-  color: #fff; text-shadow: 0 2px 0 #5e1009;
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 40%) 0 3px, transparent 3px),
-    linear-gradient(180deg, #ff9e8f, #df4432 48%, #9c1f14);
-  box-shadow: inset 0 0 0 2px rgb(255 200 190 / 55%), inset 0 -4px 0 #6e130b, 0 5px 0 var(--cml-contorno), 0 10px 18px rgb(0 0 0 / 38%);
-}
-
-/* Comprar: tábua vermelha de celeiro com borda de latão (a vitrine das compras) */
-.comilanca-comprar {
-  min-height: 2.75rem; padding: 0 1.05rem; border-radius: 6px;
-  border: 2px solid var(--cml-contorno);
-  background:
-    linear-gradient(180deg, rgb(255 210 190 / 22%) 0 2px, transparent 2px),
-    linear-gradient(180deg, #b4402f 0%, #8e2a1f 60%, #6a1d15 100%);
-  color: #ffe9b0; font: 900 .92rem/1 var(--cml-titulo); letter-spacing: .02em; cursor: pointer;
-  text-shadow: 0 2px 0 #3c0e09;
-  box-shadow: inset 0 0 0 2px #d9a44199, 0 3px 0 var(--cml-contorno);
-  transition: filter .12s ease, transform .08s ease, box-shadow .08s ease;
-}
-.comilanca-comprar:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 0 0 2px #d9a44199, 0 0 0 var(--cml-contorno); }
-@media (hover: hover) and (pointer: fine) {
-  :is(.comilanca-comprar, .comilanca-auto-botao, .comilanca-turbo, .comilanca-aposta button):hover:not(:disabled) { filter: brightness(1.16); }
-}
-.comilanca-comprar:disabled, .comilanca-auto-botao:disabled { opacity: .45; cursor: default; }
-/* Presente (um Super bônus grátis por conta): latão aceso pra chamar atenção até ser usado */
-.comilanca-presente {
-  display: grid; justify-items: center; gap: .15rem;
-  min-height: 2.75rem; padding: .3rem 1.05rem; border-radius: 6px;
-  border: 2px solid var(--cml-contorno);
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 40%) 0 2px, transparent 2px),
-    linear-gradient(180deg, #ffe08a 0%, #e0a83a 55%, #a8701c 100%);
-  color: #3a2206; font: 900 .92rem/1 var(--cml-titulo); cursor: pointer;
-  text-shadow: 0 1px 0 rgb(255 240 200 / 60%);
-  box-shadow: inset 0 0 0 2px rgb(255 245 210 / 70%), 0 3px 0 var(--cml-contorno), 0 0 14px rgb(255 205 90 / 45%);
-}
-.comilanca-presente small { font: 700 .68rem/1 var(--cml-titulo); opacity: .8; }
-.comilanca-presente:active:not(:disabled) { transform: translateY(3px); }
-.comilanca-presente:disabled { opacity: .45; cursor: default; }
-.comilanca-presente[hidden] { display: none; }
-/* Ligado (Turbo, Auto/Comprar abertos): latão aceso na borda */
-.comilanca-controles button:is([aria-pressed="true"],[aria-expanded="true"]) {
-  color: var(--cml-ouro-claro); border-color: var(--cml-contorno);
-  box-shadow: inset 0 0 0 2px var(--cml-ouro), 0 3px 0 var(--cml-contorno), 0 0 12px rgb(245 195 75 / 35%);
-}
-
-/* Menus (compras e auto): painel de madeira escura com moldura de latão */
-.comilanca-auto, .comilanca-compras { position: relative; }
-.comilanca-compras-menu, .comilanca-auto-menu {
-  position: absolute; bottom: calc(100% + .6rem); left: 50%; z-index: 12;
-  border: 2px solid var(--cml-contorno); border-radius: 10px;
-  background:
-    repeating-linear-gradient(180deg, transparent 0 22px, rgb(0 0 0 / 20%) 22px 24px),
-    linear-gradient(180deg, #3e2717, #2a190e);
-  box-shadow: inset 0 0 0 2px var(--cml-latao), inset 0 0 0 4px #5b3a17, 0 6px 0 var(--cml-contorno), 0 16px 30px rgb(0 0 0 / 55%);
-  transform: translateX(-50%); transform-origin: 50% 100%;
-  transition: opacity .15s var(--cml-saida), transform .15s var(--cml-saida);
-}
-.comilanca-compras-menu { display: grid; gap: .36rem; width: 18.5rem; padding: .6rem; }
-.comilanca-compras-menu[hidden], .comilanca-auto-menu[hidden] { display: none; }
-@starting-style { :is(.comilanca-compras-menu, .comilanca-auto-menu) { opacity: 0; transform: translateX(-50%) scale(.95); } }
-.comilanca-compras-menu button {
-  display: grid; grid-template-columns: 1fr auto; gap: .1rem .6rem; align-items: center;
-  padding: .5rem .6rem .5rem .7rem; border: 2px solid var(--cml-contorno); border-radius: 6px;
-  background:
-    linear-gradient(180deg, rgb(255 225 170 / 12%) 0 2px, transparent 2px),
-    linear-gradient(180deg, #6a462a, #4c311d);
-  box-shadow: 0 2px 0 var(--cml-contorno);
-  color: var(--cml-creme); text-align: left; cursor: pointer;
-  transition: filter .12s ease, transform .08s ease;
-}
-.comilanca-compras-menu button b { font: 800 .9rem/1.1 var(--cml-titulo); color: var(--cml-creme); }
-.comilanca-compras-menu button small { grid-column: 1; color: #d6bb91; font-size: .74rem; line-height: 1.25; }
-/* Preço numa plaquinha de latão */
-.comilanca-compras-menu button span {
-  grid-row: 1 / 3; grid-column: 2; padding: .3rem .5rem; border-radius: 4px;
-  border: 2px solid var(--cml-contorno);
-  background: linear-gradient(180deg, #fff0a8, var(--cml-ouro) 55%, #c4811f);
-  color: #2e1702; font: 900 .84rem/1 var(--cml-titulo); font-variant-numeric: tabular-nums; white-space: nowrap;
-  box-shadow: 0 2px 0 var(--cml-contorno);
-}
-.comilanca-compras-menu button:disabled { opacity: .45; cursor: default; }
-.comilanca-compras-menu button:active:not(:disabled) { transform: translateY(2px); }
-@media (hover: hover) and (pointer: fine) { .comilanca-compras-menu button:hover:not(:disabled) { filter: brightness(1.18); } }
-/* Primeiro toque arma: a tábua acende em latão e o preço vira "Confirmar" */
-.comilanca-compras-menu button.armado { background: linear-gradient(180deg, #fff0a8, var(--cml-ouro) 55%, #c4811f); }
-.comilanca-compras-menu button.armado :is(b, small) { color: #2a1a05; }
-.comilanca-compras-menu button.armado span { background: #2a190e; color: var(--cml-ouro-claro); }
-
-.comilanca-auto-menu { display: flex; gap: .3rem; padding: .45rem; }
-.comilanca-auto-menu button {
-  min-width: 2.8rem; min-height: 2.4rem; border: 2px solid var(--cml-contorno); border-radius: 6px;
-  background: linear-gradient(180deg, #6a462a, #4c311d); box-shadow: 0 2px 0 var(--cml-contorno);
-  color: var(--cml-creme); font: 900 1rem/1 var(--cml-titulo); cursor: pointer;
-}
-@media (hover: hover) and (pointer: fine) { .comilanca-auto-menu button:hover { background: linear-gradient(180deg, #fff0a8, var(--cml-ouro) 55%, #c4811f); color: #2e1702; } }
-
-.comilanca-aviso-conta { margin: .35rem 0 0; color: var(--text-muted); text-align: center; }
+/* ---- Controles: tábuas soltas em cima da lavoura ---- */
+.comilanca-controles { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .5rem; }
+.comilanca-btn { min-height: 2.7rem; padding: .3rem .95rem .45rem; font-size: 1.1em; font-weight: 600; color: var(--cml-creme); display: inline-grid; place-items: center; text-shadow: 0 2px 0 var(--cml-tinta); }
+.comilanca-btn .icon-svg { width: 1.25em; height: 1.25em; }
+.comilanca-btn:is([aria-pressed="true"], [aria-expanded="true"]) { border-image-source: url(colheita/tabua-vermelha.png); color: #fff0a8; }
+.comilanca-girar { min-height: 3.1rem; min-width: 9.5rem; padding: .3rem 1.4rem .55rem; border-image-source: url(colheita/tabua-latao.png); color: #2e1702; font-size: 1.7em; font-weight: 700; line-height: 1; }
+.comilanca-girar.parar { border-image-source: url(colheita/tabua-vermelha.png); color: #fff0a8; }
+.comilanca :is(.comilanca-btn, .comilanca-girar, .comilanca-presente, .comilanca-compras-menu button):hover:not(:disabled) { filter: brightness(1.14); }
+.comilanca :is(.comilanca-btn, .comilanca-girar, .comilanca-presente, .comilanca-compras-menu button):active:not(:disabled) { translate: 0 var(--px); }
+.comilanca :is(.comilanca-btn, .comilanca-girar):disabled { filter: saturate(.5) brightness(.7); }
+.comilanca-aposta { display: inline-flex; align-items: center; min-height: 2.7rem; padding: 0 .35rem .1rem; }
+.comilanca-aposta button { min-width: 2.2rem; height: 2.4rem; padding: 0 .4rem; border: 0; background: none; color: var(--cml-creme); font-size: 1.35em; line-height: 1; }
+.comilanca-aposta button:hover:not(:disabled) { color: #ffd45c; }
+.comilanca-aposta button:disabled { opacity: .4; }
+.comilanca-aposta output { min-width: 4.2rem; text-align: center; color: #ffd45c; font-size: 1.35em; font-variant-numeric: tabular-nums; }
+.comilanca-aposta output b { font-weight: 500; }
+.comilanca-auto, .comilanca-som { position: relative; }
+.comilanca-auto-menu, .comilanca-som-menu { position: absolute; bottom: calc(100% + .5rem); left: 50%; translate: -50% 0; z-index: 30; display: grid; gap: .5rem; padding: 1rem; }
+.comilanca-auto-menu { grid-auto-flow: column; }
+.comilanca-aviso-conta { text-align: center; color: var(--cml-creme); }
 .comilanca-aviso-conta:empty { display: none; }
 
-/* Rodapé enxuto: últimos giros numa faixa fina e "Como funciona e valores" dobrável */
-.comilanca-lado { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .55rem; align-items: start; margin-top: .55rem; }
-.comilanca-lado > * { padding: .62rem .85rem; border-radius: 12px; border: 1px solid var(--border-subtle); background: var(--bg-secondary); }
-.comilanca-bloco-hist { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; min-height: 2.45rem; box-sizing: border-box; }
-.comilanca-lado h3 { margin: 0; color: var(--text-muted); font-size: .78rem; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
-.comilanca-regras summary { margin: 0; color: var(--text-header); font-size: .86rem; font-weight: 700; cursor: pointer; }
-.comilanca-regras[open] summary { margin-bottom: .55rem; }
-.comilanca-regras p { margin: 0 0 .7rem; color: var(--text-normal, var(--text-muted)); font-size: .84rem; line-height: 1.45; }
-.comilanca-legenda { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; font-size: .82rem; line-height: 1.35; color: var(--text-muted); }
-.comilanca-legenda li { display: grid; grid-template-columns: 2.8rem minmax(0, 1fr); gap: .5rem; align-items: center; }
+/* Volume: efeitos e música dos amigos */
+.comilanca-som .cml-som-mudo, .comilanca-som.mudo .cml-som-onda { display: none; }
+.comilanca-som.mudo .cml-som-mudo { display: inline; }
+.comilanca-som-menu { width: 15rem; }
+.comilanca-som-menu label { display: grid; grid-template-columns: 1fr auto; gap: .2rem .5rem; }
+.comilanca-som-menu output { color: #ffd45c; font-variant-numeric: tabular-nums; }
+.comilanca-som-menu input { grid-column: 1 / -1; width: 100%; accent-color: #e0a83a; }
+
+/* ---- Quadro da turma: a folha pregada com os valores e as regras ---- */
+.comilanca-quadro { position: relative; min-width: 0; color: #3a2414; }
+.comilanca-abas { display: flex; gap: .35rem; padding-left: calc(10 * var(--px)); }
+.comilanca-abas button { min-height: 2.4rem; padding: .3rem .8rem .45rem; border: 0; border-radius: 0; background: #3b2516; color: #f0d6a8; font-weight: 600; box-shadow: inset 0 0 0 2px #1f130b; }
+.comilanca-abas button:hover { background: #5a3a23; }
+.comilanca-abas button[aria-selected="true"] { background: #a83a2b; color: #fff0a8; }
+.comilanca-folha {
+  border: calc(12 * var(--px)) solid transparent; padding: calc(4 * var(--px)) calc(3 * var(--px));
+  border-image: url(colheita/quadro.png) 20 fill / calc(20 * var(--px)) stretch; image-rendering: pixelated;
+}
+/* As regras são compridas: rolam dentro da folha, que nunca passa do palco */
+.comilanca-pagina { max-height: calc(100cqh - 9.5rem - 32 * var(--px)); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #a98a5c transparent; }
+.comilanca-pagina h3 { font: 600 clamp(1.6rem, calc(10 * var(--px)), 2.5rem)/1 var(--cml-titulo); color: #8e2a1f; }
+.comilanca-pagina p { margin-top: .25em; line-height: 1.15; }
+.comilanca-turma { margin-top: .5em !important; padding: 0; list-style: none; }
+.comilanca-turma li { position: relative; display: flex; align-items: center; gap: .5em; padding-block: .3em; }
+.comilanca-turma li + li { border-top: 2px solid #d8c08c; }
+/* Quem está comendo agora ganha uma faixa da cor dele */
+.comilanca-turma li::before { content: ""; position: absolute; inset: 0; background: var(--cor); opacity: 0; transition: opacity .15s; }
+.comilanca-turma li.na-vez::before { opacity: .2; }
+.comilanca-turma li > * { position: relative; }
+.comilanca-turma .foto { flex: none; width: calc(17 * var(--px)); aspect-ratio: 1; }
+.comilanca-turma .foto img, .comilanca-amigo img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.comilanca-turma .dados { flex: 1; min-width: 0; }
+.comilanca-turma .topo-nome { display: flex; align-items: center; justify-content: space-between; gap: .3em; }
+.comilanca-turma b { font-size: 1.1em; font-weight: 600; line-height: 1; }
+.comilanca-turma .gema-mini { width: 1.35em; height: 1.35em; flex: none; }
+.comilanca-turma .valor { min-width: 3.2em; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.comilanca-turma .pips { display: flex; gap: var(--px); margin-top: .2em; }
+.comilanca-turma .pips i { flex: 1; height: calc(2 * var(--px)); background: #d8c08c; transition: background .25s ease; }
+.comilanca-turma .pips i.on { background: var(--cor); }
+.comilanca-legenda { display: grid; gap: .6em; margin-top: .6em !important; padding: 0; list-style: none; line-height: 1.12; }
+.comilanca-legenda li { display: grid; grid-template-columns: 2.4em minmax(0, 1fr); gap: .5em; align-items: start; }
 .comilanca-legenda .icones { display: flex; justify-content: center; }
-.comilanca-legenda .cml-svg { width: 26px; height: 26px; }
-.comilanca-legenda .icones .cml-svg + .cml-svg { margin-left: -6px; }
-.comilanca-legenda b { color: var(--text-header); }
-.comilanca-historico { display: flex; flex-wrap: wrap; gap: .25rem .45rem; margin: 0; color: var(--text-muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
-.comilanca-historico span { padding: .08rem .4rem; border-radius: 999px; background: var(--bg-tertiary); }
-.comilanca-historico .bom { color: var(--accent-green); font-weight: 750; background: color-mix(in srgb, var(--accent-green) 14%, var(--bg-tertiary)); }
+.comilanca-legenda .cml-svg { width: 1.9em; height: 1.9em; }
+.comilanca-legenda .icones .cml-svg + .cml-svg { margin-left: -.7em; }
+.comilanca-legenda b { font-weight: 700; color: #8e2a1f; }
 
 @media (prefers-reduced-motion: reduce) {
+  .comilanca::before { animation: none !important; }
   .comilanca-peca, .comilanca-amigo { transition-duration: .01s !important; }
   .comilanca-amigo .rosto, .comilanca-raios { animation: none !important; }
   .comilanca-peca.no-caminho::before { animation: none !important; }
   .comilanca-vitoria-meme, .comilanca-vitoria-meme img, .comilanca-vitoria-meme::after { animation: none !important; }
-  .comilanca-caixa.suspense, .comilanca-caixa.suspense .comilanca-grade::before, .comilanca-caixa.modo-super, .comilanca-medidor.quase-cheio .comilanca-barra i, .comilanca-medidor.quase-cheio .comilanca-baus .cml-svg { animation: none !important; }
+  .comilanca-caixa.suspense, .comilanca-medidor.quase-cheio .comilanca-barra i, .comilanca-medidor.quase-cheio .comilanca-baus .cml-svg { animation: none !important; }
 }
 
-/* Responsividade */
-#mesa-21[data-jogo="comilanca"] { container-type: size; }
-@container comilanca (max-width: 680px) {
-  .comilanca-paisagem { padding: .55rem; }
-  .comilanca-controles { gap: .45rem; position: relative; z-index: 10; }
+/* Palco médio (1366 com os painéis abertos): compras ao lado da grade, quadro embaixo */
+@container (max-width: 960px) {
+  .comilanca { --cml-lado: min(calc(100cqh - 10rem - 26 * var(--px) - var(--hud)), calc(100cqw - var(--col-e) - 3.5rem - 26 * var(--px))); grid-template-columns: var(--col-e) auto; }
+  .comilanca-quadro { grid-column: 1 / -1; grid-row: 2; width: min(100%, 32rem); justify-self: center; }
+  .comilanca-pagina { max-height: none; }
 }
-@container comilanca (max-width: 480px) {
-  .comilanca-paisagem { padding: .42rem; }
-  .comilanca-caixa { width: min(100%, max(14rem, calc(100cqh - 21.5rem))); padding: 5px; }
-  .comilanca-veludo { padding: .32rem; gap: .26rem; }
-  .comilanca-topo-hud { gap: .22rem; }
-  .comilanca-medidor { padding: .18rem .38rem; }
-  .comilanca-barra { height: 10px; }
-  .comilanca-baus .cml-svg { width: 20px; height: 20px; }
-  .comilanca-placa { min-height: 1.65rem; }
-  .comilanca-placar { padding: .12rem .55rem; }
-  .comilanca-ganho { font-size: 1.25rem; }
-  .comilanca-controles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .35rem; padding: .45rem .4rem; }
-  .comilanca-controles > * { grid-column: span 2; min-width: 0; }
-  .comilanca-controles > :is(.comilanca-aposta, .comilanca-girar) { grid-column: span 3; order: -1; }
-  .comilanca-aposta { justify-content: space-between; }
-  .comilanca-aposta button { width: 32px; height: 32px; }
-  .comilanca-aposta output { min-width: 2rem; font-size: 1rem; }
-  .comilanca-girar { min-width: 0; min-height: 2.65rem; font-size: 1.1rem; }
-  .comilanca-controles :is(.comilanca-comprar, .comilanca-auto-botao, .comilanca-turbo) { width: 100%; min-height: 2.3rem; padding-inline: .4rem; font-size: .84rem; }
-  .comilanca-lado { grid-template-columns: 1fr; }
-  .comilanca-controles :is(.comilanca-compras, .comilanca-auto) { position: static; }
-  .comilanca-controles :is(.comilanca-compras-menu, .comilanca-auto-menu) { left: 50%; transform: translateX(-50%); }
-  .comilanca-compras-menu { width: min(17.5rem, 88cqw); }
+/* Celular e janela dividida: uma coluna, com as compras logo abaixo da grade */
+@container (max-width: 620px) {
+  .comilanca { --cml-lado: calc(100cqw - 1.6rem - 26 * var(--px)); grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .comilanca > .comilanca-centro { grid-area: 1 / 1; }
+  .comilanca > .comilanca-esquerda { grid-area: 2 / 1; width: 100%; }
+  .comilanca > .comilanca-quadro { grid-area: 3 / 1; }
+  .comilanca-esquerda::before { content: none; }
+  .comilanca-compras-menu { grid-template-columns: 1fr 1fr; align-items: start; }
 }
-
-/* Volume da Colheita (5.2): botão de tábua com alto-falante e painel com dois controles */
-.comilanca-som { position: relative; }
-.comilanca-som-botao {
-  display: grid; place-items: center; width: 2.75rem; min-height: 2.75rem; padding: 0;
-  border: 2px solid var(--cml-contorno); border-radius: 6px; cursor: pointer; color: var(--cml-creme);
-  background:
-    linear-gradient(180deg, rgb(255 225 170 / 16%) 0 2px, transparent 2px),
-    linear-gradient(180deg, #74502f 0%, var(--cml-tabua) 55%, var(--cml-tabua-escura) 100%);
-  box-shadow: 0 3px 0 var(--cml-contorno);
-  transition: filter .12s ease, transform .08s ease, box-shadow .08s ease;
-}
-.comilanca-som-botao .icon-svg { width: 1.3rem; height: 1.3rem; }
-.comilanca-som-botao:active { transform: translateY(3px); box-shadow: 0 0 0 var(--cml-contorno); }
-@media (hover: hover) and (pointer: fine) { .comilanca-som-botao:hover { filter: brightness(1.16); } }
-.comilanca-som .cml-som-mudo, .comilanca-som.mudo .cml-som-onda { display: none; }
-.comilanca-som.mudo .cml-som-mudo { display: inline; }
-.comilanca-som-menu {
-  position: absolute; bottom: calc(100% + .6rem); right: 0; z-index: 12;
-  display: grid; gap: .7rem; width: 15rem; padding: .75rem .85rem .8rem;
-  border: 2px solid var(--cml-contorno); border-radius: 10px;
-  background:
-    repeating-linear-gradient(180deg, transparent 0 22px, rgb(0 0 0 / 20%) 22px 24px),
-    linear-gradient(180deg, #3e2717, #2a190e);
-  box-shadow: inset 0 0 0 2px var(--cml-latao), inset 0 0 0 4px #5b3a17, 0 6px 0 var(--cml-contorno), 0 16px 30px rgb(0 0 0 / 55%);
-  transform-origin: 100% 100%;
-  transition: opacity .15s var(--cml-saida), transform .15s var(--cml-saida);
-}
-.comilanca-som-menu[hidden] { display: none; }
-@starting-style { .comilanca-som-menu { opacity: 0; transform: scale(.95); } }
-.comilanca-som-menu label {
-  display: grid; grid-template-columns: 1fr auto; gap: .35rem .5rem; align-items: center;
-  color: var(--cml-creme); font: 800 .8rem/1.1 var(--cml-titulo);
-}
-.comilanca-som-menu output { color: var(--cml-ouro-claro); font-variant-numeric: tabular-nums; }
-.comilanca-som-menu input[type="range"] {
-  grid-column: 1 / -1; width: 100%; height: 1.1rem; margin: 0; cursor: pointer;
-  appearance: none; background: transparent;
-}
-.comilanca-som-menu input[type="range"]::-webkit-slider-runnable-track {
-  height: 8px; border: 2px solid var(--cml-contorno); border-radius: 5px;
-  background: linear-gradient(90deg, var(--cml-ouro) var(--valor, 100%), #1d120a var(--valor, 100%));
-}
-.comilanca-som-menu input[type="range"]::-webkit-slider-thumb {
-  appearance: none; width: 16px; height: 18px; margin-top: -7px;
-  border: 2px solid var(--cml-contorno); border-radius: 4px;
-  background: linear-gradient(180deg, #fff0a8, var(--cml-ouro) 60%, #c4811f);
-}
-.comilanca-som-menu input[type="range"]:focus-visible { outline: 2px solid var(--cml-ouro-claro); outline-offset: 3px; border-radius: 4px; }
 
 /* Horário bugado: o placar "dá pau" antes de cair no valor (separação de cor e tremida). */
 .comilanca-placar.bugado { animation: cml-bug .11s steps(2) infinite; }

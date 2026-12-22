@@ -189,12 +189,13 @@ test('portais servidor: valida conta, aposta, intervalo, ante, bonus, saldo, fam
   assert.ok(!rAnte.erro);
   assert.equal(rAnte.carteira.saldo, saldoAntesAnte - precoCompra('ante', 10) + rAnte.premio);
 
-  // Sem saldo suficiente pro bônus em aposta 100 (8.000 coins)
+  // Sem saldo suficiente pro bônus em aposta 100 (10.000 coins)
   t += 500;
   assert.ok((await s.pedir('portais', { acao: 'comprar', modo: 'bonus', aposta: 100 })).erro);
 
-  // Faixa de apostas estendida (até 5.000 coins) funciona quando há saldo
-  assert.ok(APOSTAS.includes(500) && APOSTAS.includes(5000));
+  // Apostas até 10.000 e giros grátis a 100× a aposta, como no Fire Portals
+  assert.equal(APOSTAS.at(-1), 10000);
+  assert.equal(precoCompra('bonus', 5000), 500_000);
   fichas.mover('key1', 10000);
   t += 500;
   const rAlto = await s.pedir('portais', { acao: 'girar', aposta: 2500 });
@@ -238,4 +239,12 @@ test('portais-motor: o bônus começa sem Portal nenhum e nenhum Portal passa do
     for (const g of r.bonus) for (const w of g.wilds.values()) assert.ok(w.mult <= MAX_WILD_MULT);
   }
   assert.ok(vistos >= 200);
+});
+
+test('portais-motor: a compra de 100× devolve perto do que custa e a típica não é migalha', () => {
+  const m = criarMotor({ aleatorio: semente(2027) });
+  const v = Array.from({ length: 6000 }, () => m.jogar(100, 'bonus').total / 100).sort((a, b) => a - b);
+  const media = v.reduce((a, b) => a + b, 0) / v.length;
+  assert.ok(media > 85 && media < 100, `média de ${media.toFixed(1)}× numa compra de 100×`);
+  assert.ok(v[3000] > 35, `metade das compras paga menos de ${v[3000]}×`);
 });

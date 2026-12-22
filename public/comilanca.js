@@ -139,8 +139,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
       return `<li data-cor="${cor}" style="--cor:${COR_HEX[cor]}"><span class="foto">${rosto(cor)}</span>`
         + `<span class="dados"><span class="topo-nome"><b>${TURMA[cor]}</b>${usar(cor + (n || ''), 'gema-mini')}</span>`
         + `<span class="pips" role="img" aria-label="Nível ${n + 1} de ${NIVEIS}">${PAGA[cor].map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`
-        + `<small>${fmt(PAGA[cor][n] * ESCALA * aposta() * fator)} por pedra</small></span></li>`;
+        + `</span><span class="valor">${fmt(PAGA[cor][n] * ESCALA * aposta() * fator)}</span></li>`;
     }).join('');
+    $('.comilanca-nota').textContent = `Coins por pedra, na aposta de ${inteiro(aposta())}. Cada nível sobe o valor.`;
   }
   $('.comilanca-legenda').innerHTML = [
     [usar('vermelho2') + usar('azul2'), '<b>Pedras</b>: cada amigo segue as pedras da sua cor até o caminho acabar, indo primeiro nos especiais encostados nele. Todas as cores pagam igual; quem está em nível mais alto anda primeiro.'],
@@ -158,27 +159,31 @@ export function configurarComilanca({ socket, appState, showToast }) {
     [usar('trevo'), '<b>Trevo</b>: 3 no mesmo giro dão 5 giros grátis, que guardam a grade, os níveis e o medidor. Dentro do bônus, cada trevo dá +1 giro grátis.'],
   ].map(([s, t]) => `<li><span class="icones">${s}</span><span>${t}</span></li>`).join('');
 
+  const ICONE_COMPRA = { caca: 'trevo', pipoca: 'pipoca', grade: 'bau', bonus: 'nivel', super: 'prisma' };
   function desenharControles() {
     const saldo = carteira?.saldo;
     const semCoins = comConta() && saldo != null && saldo < aposta();
-    $('.comilanca-aposta b').textContent = aposta();
+    $('.comilanca-aposta b').textContent = inteiro(aposta());
     $('[data-aposta="-1"]').disabled = rodando || auto > 0 || iAposta === 0;
     $('[data-aposta="1"]').disabled = rodando || auto > 0 || iAposta === APOSTAS.length - 1;
     const girar = $('.comilanca-girar');
     girar.classList.toggle('parar', auto > 0);
     girar.disabled = auto > 0 ? false : rodando || !comConta() || semCoins;
     girar.textContent = auto > 0 ? `Parar · ${auto}` : semCoins && !rodando ? 'Sem coins' : 'Girar';
-    $('.comilanca-comprar').disabled = auto > 0 || rodando || !comConta();
     const btPresente = $('.comilanca-presente');
     btPresente.hidden = !presente || !comConta();
     btPresente.disabled = auto > 0 || rodando;
-    if (auto > 0 || rodando) fecharCompras();
+    const parado = auto === 0 && !rodando && comConta();
+    if (!parado && armado) { clearTimeout(armado.timer); armado = null; }
     // Cada compra mostra o preço na aposta atual; o primeiro toque arma, o segundo compra.
-    $('.comilanca-compras-menu').innerHTML = Object.entries(COMPRAS).map(([modo, c]) => {
+    // Redesenhar tiraria o foco de quem está nas compras pelo teclado: devolve pro mesmo botão.
+    const menu = $('.comilanca-compras-menu'), focado = menu.contains(document.activeElement) ? document.activeElement.dataset.modo : null;
+    menu.innerHTML = Object.entries(COMPRAS).map(([modo, c]) => {
       const preco = precoCompra(modo, aposta()), arm = armado?.modo === modo;
-      return `<button type="button" data-modo="${modo}" class="${arm ? 'armado' : ''}" ${saldo >= preco ? '' : 'disabled'}>`
-        + `<b>${arm ? 'Confirmar' : c.nome}</b><small>${c.texto}</small><span>${inteiro(preco)} coins</span></button>`;
+      return `<button type="button" data-modo="${modo}" class="${arm ? 'armado' : ''}" title="${c.texto}" ${parado && saldo >= preco ? '' : 'disabled'}>`
+        + `${usar(ICONE_COMPRA[modo])}<b>${arm ? 'Confirmar' : c.nome}</b><span class="cml-preco">${inteiro(preco)}</span>${arm ? `<small>${c.texto}</small>` : ''}</button>`;
     }).join('');
+    if (focado) menu.querySelector(`[data-modo="${focado}"]`)?.focus();
     $('.comilanca-auto-botao').disabled = auto > 0 || rodando || !comConta() || semCoins;
     $('.comilanca-aviso-conta').textContent = comConta() ? '' : 'Entre na sua conta pra jogar valendo coins.';
   }
@@ -1492,33 +1497,42 @@ export function configurarComilanca({ socket, appState, showToast }) {
   desenharSom();
 
   // ---------- Botões ----------
-  // Compras: o botão abre o menu; numa compra, o primeiro toque arma e o segundo (em até
-  // 3 s) compra. Depois o foco sai do menu pra o Espaço (girar) não comprar de novo.
-  const menuCompras = $('.comilanca-compras-menu'), botaoCompras = $('.comilanca-comprar');
-  function fecharCompras() { menuCompras.hidden = true; botaoCompras.setAttribute('aria-expanded', 'false'); }
+  // Compras: o primeiro toque arma (conta o que vem) e o segundo, em até 4 s, compra.
+  // Depois o foco sai do botão pra o Espaço (girar) não comprar de novo.
+  const menuCompras = $('.comilanca-compras-menu');
   const desarmar = () => { clearTimeout(armado?.timer); armado = null; desenharControles(); };
-  botaoCompras.addEventListener('click', () => {
-    const abrir = menuCompras.hidden;
-    if (!abrir) desarmar();
-    menuCompras.hidden = !abrir; botaoCompras.setAttribute('aria-expanded', String(abrir));
-    if (abrir) menuCompras.querySelector('button:not(:disabled)')?.focus();
-  });
   menuCompras.addEventListener('click', e => {
     const b = e.target.closest('[data-modo]');
     if (!b || b.disabled) return;
     const modo = b.dataset.modo;
     if (armado?.modo !== modo) {
       clearTimeout(armado?.timer);
-      armado = { modo, timer: setTimeout(desarmar, 3000) };
+      armado = { modo, timer: setTimeout(desarmar, 4000) };
       desenharControles();
       menuCompras.querySelector(`[data-modo="${modo}"]`)?.focus();
       return;
     }
-    desarmar(); fecharCompras(); botaoCompras.blur(); girar(modo);
+    document.activeElement?.blur(); desarmar(); girar(modo);
   });
   // composedPath: o botão clicado é redesenhado ao armar e sai do documento antes daqui.
-  document.addEventListener('click', e => { if (!menuCompras.hidden && !e.composedPath().includes($('.comilanca-compras'))) { desarmar(); fecharCompras(); } });
-  jogo.addEventListener('keydown', e => { if (e.key === 'Escape' && !menuCompras.hidden) { desarmar(); fecharCompras(); botaoCompras.focus(); } });
+  document.addEventListener('click', e => { if (armado && !e.composedPath().includes(menuCompras)) desarmar(); });
+  jogo.addEventListener('keydown', e => { if (e.key === 'Escape' && armado) desarmar(); });
+
+  // Quadro da turma: duas páginas, trocadas pelas abas (setas no teclado)
+  const abas = [...jogo.querySelectorAll('.comilanca-abas [role="tab"]')];
+  function abrirPagina(aba) {
+    for (const b of abas) {
+      const sim = b === aba;
+      b.setAttribute('aria-selected', String(sim)); b.tabIndex = sim ? 0 : -1;
+      document.getElementById(b.getAttribute('aria-controls')).hidden = !sim;
+    }
+  }
+  $('.comilanca-abas').addEventListener('click', e => { const b = e.target.closest('[role="tab"]'); if (b) abrirPagina(b); });
+  $('.comilanca-abas').addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const b = abas[(abas.indexOf(e.target) + 1) % abas.length]; abrirPagina(b); b.focus();
+  });
   // Presente: gira o Super bônus na aposta de 5 (a turma mostra os valores dessa aposta).
   $('.comilanca-presente').addEventListener('click', () => {
     if (rodando || auto > 0 || !presente) return;

@@ -2,9 +2,9 @@
 // O servidor sorteia a jogada inteira (server/jogos/portais.js) e devolve os eventos;
 // aqui animamos queda por coluna, clusters 5+ com popup no centro, explosão, nascimento/salto
 // físico/fusão de Fire Portal Wilds com raios convergentes, gravidade real (tumble) e Giros Grátis.
-import { COLS, LINS, SIMBOLOS, IDS_PAGANTES, SCATTER, WILD, COMPRAS, precoCompra, pagaCluster } from './portais-motor.js';
+import { COLS, LINS, SIMBOLOS, IDS_PAGANTES, SCATTER, WILD, COMPRAS, precoCompra, pagaCluster, MAX_WILD_MULT } from './portais-motor.js';
 
-const APOSTAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
+const APOSTAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 const fmt = n => Math.round(n).toLocaleString('pt-BR');
 const fmtDec = n => Number.isInteger(n) ? fmt(n) : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -300,7 +300,7 @@ export function configurarPortais({ socket, appState, showToast }) {
     ['livro', '<b>5 ou mais iguais</b> encostados explodem, pagam e deixam cair peças novas.'],
     [WILD, 'Se o grupo não tinha Portal, nasce um <b>Portal ×1</b> no lugar. Ele serve como qualquer símbolo.', '×1'],
     [WILD, 'Cada tipo de símbolo que se liga ao Portal soma <b>+1×</b> nele, e o Portal salta pra outra casa.', '×3'],
-    [WILD, 'Portais no mesmo grupo <b>se multiplicam</b>: 4× com 5× vira 20×. Cada um vai até 500×.', '×20'],
+    [WILD, `Portais no mesmo grupo <b>se multiplicam</b>: 4× com 5× vira 20×. Cada um vai até ${MAX_WILD_MULT}×.`, '×20'],
     [SCATTER, '<b>3 Chaves</b> abrem 10 giros grátis, e 7 ou mais abrem 18. Neles, os Portais que nascem ficam até o fim.'],
   ];
   function montarInfo() {
@@ -332,7 +332,7 @@ export function configurarPortais({ socket, appState, showToast }) {
       + [5, 10, 15].map(n => `<td>${valor(id, n)}</td>`).join('') + '</tr>').join('');
   }
 
-  // Confirmação da compra, por cima da grade: custa 75 apostas, não pode sair num clique só.
+  // Confirmação da compra, por cima da grade: custa 100 apostas, não pode sair num clique só.
   function atualizarComprasMenu() {
     if (!comprasMenu) return;
     const preco = precoCompra('bonus', aposta());
@@ -356,7 +356,7 @@ export function configurarPortais({ socket, appState, showToast }) {
   const comConta = () => Boolean(appState.myUser?.accountId);
   function atualizarStatusSalao() {
     if (!statusCartao) return;
-    statusCartao.textContent = comConta() ? 'Solo · aposta de 5 a 5.000 · 7×7' : 'Entre na sua conta pra jogar';
+    statusCartao.textContent = comConta() ? 'Solo · aposta de 5 a 10.000 · 7×7' : 'Entre na sua conta pra jogar';
   }
 
   function custoGiroAtual() {

@@ -96,16 +96,19 @@ app.whenReady().then(async () => {
     throw Error('Nenhum giro foi completado no horário bugado');
   }
   if (PRINTS) {
-    // Tamanhos dos amigos (Full HD), do dono (2K) e notebook: a máquina tem que ocupar a altura sem rolar.
+    // Tamanhos dos amigos (Full HD), do dono (2K) e notebook. Com espaço pras três colunas, tudo cabe sem rolar.
     for (const [w, h] of [[1366, 768], [1920, 1080], [2560, 1440]]) {
       a.setSize(w, h); await wait(500);
-      const medida = await js(a, `(() => { const m = document.querySelector('#mesa-21'), g = document.querySelector('.comilanca-girar').getBoundingClientRect(), c = document.querySelector('.comilanca-caixa').getBoundingClientRect(); return { rola: m.scrollHeight - m.clientHeight, girar: Math.round(g.bottom), alto: innerHeight, caixa: Math.round(c.width), sobra: Math.round(m.getBoundingClientRect().bottom - document.querySelector('.comilanca-lado').getBoundingClientRect().bottom) }; })()`);
-      if (process.env.MEDIR) console.log(w, h, JSON.stringify(medida));
-      if (medida.rola > 2) throw Error(`A Colheita rola em ${w}×${h}: ${JSON.stringify(medida)}`);
+      const m = await js(a, `(() => { const q = s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), dir: Math.round(r.right), pe: Math.round(r.bottom) }; };
+        const m = document.querySelector('#mesa-21'); return { rola: m.scrollHeight - m.clientHeight, pe: Math.round(m.getBoundingClientRect().bottom), esquerda: q('.comilanca-esquerda'), caixa: q('.comilanca-caixa'), grade: q('.comilanca-grade'), girar: q('.comilanca-girar'), quadro: q('.comilanca-quadro') }; })()`);
+      if (process.env.MEDIR) console.log(w, h, JSON.stringify(m));
+      if (m.girar.pe > m.pe) throw Error(`O Girar sai da tela em ${w}×${h}: ${JSON.stringify(m)}`);
+      if (m.esquerda.dir > m.caixa.x) throw Error(`As compras encostam na máquina em ${w}×${h}: ${JSON.stringify(m)}`);
+      if (w >= 1920 && (m.rola > 2 || m.caixa.dir > m.quadro.x)) throw Error(`Os Paraguaios não cabem em ${w}×${h}: ${JSON.stringify(m)}`);
       await print(a, `1-tela-${w}`);
-      await click(a, '.comilanca-comprar');
-      await print(a, `1-compras-${w}`);
-      await click(a, '.comilanca-comprar');
+      await click(a, '#comilanca-aba-regras');
+      await print(a, `1-regras-${w}`);
+      await click(a, '#comilanca-aba-valores');
     }
     a.setSize(1440, 960); await wait(400);
   }
@@ -153,18 +156,21 @@ app.whenReady().then(async () => {
   await print(a, '2d2-vitoria-amigo');
   await js(a, 'document.querySelector(".comilanca-vitoria").classList.remove("com-meme"); document.querySelector(".comilanca-vitoria-meme").hidden = true; document.querySelector(".cml-vitoria-turma").hidden = false; void 0');
   await js(a, 'document.querySelector(".comilanca-vitoria").hidden = true; void 0');
-  // O menu de compras mostra as 5 com o preço da aposta (10 coins). O primeiro toque só
-  // arma (não gasta); o segundo compra. O bônus começa com três trevos na grade.
-  await click(a, '.comilanca-comprar');
-  await until(a, '!document.querySelector(".comilanca-compras-menu").hidden && document.querySelectorAll(".comilanca-compras-menu [data-modo]").length === 5');
-  const precos = await js(a, '[...document.querySelectorAll(".comilanca-compras-menu [data-modo] span")].map(s => s.textContent).join("|")');
-  if (precos !== '30 coins|100 coins|250 coins|1.000 coins|5.000 coins') throw Error('Preços das compras: ' + precos);
+  // As 5 tábuas mostram o preço na aposta (10 coins). O primeiro toque só arma (não gasta) e
+  // clicar fora desarma; o segundo compra. O bônus começa com três trevos na grade.
+  await until(a, 'document.querySelectorAll(".comilanca-compras-menu [data-modo]").length === 5 && !document.querySelector("[data-modo=bonus]").disabled');
+  const precos = await js(a, '[...document.querySelectorAll(".comilanca-compras-menu [data-modo] .cml-preco")].map(s => s.textContent).join("|")');
+  if (precos !== '30|100|250|1.000|5.000') throw Error('Preços das compras: ' + precos);
   await print(a, '2e-compras');
   await click(a, '[data-modo="bonus"]');
   await until(a, 'document.querySelector("[data-modo=bonus] b").textContent === "Confirmar"');
+  await print(a, '2f-armada');
+  await click(a, '.comilanca-quadro');
+  await until(a, 'document.querySelector("[data-modo=bonus] b").textContent === "Bônus"');
+  await click(a, '[data-modo="bonus"]');
   const antesBonus = await saldo(a);
   await click(a, '[data-modo="bonus"]');
-  await until(a, 'document.querySelector(".comilanca-compras-menu").hidden && document.querySelectorAll(".comilanca-grade .trevo").length === 3 && document.querySelector(".comilanca-giros").hidden');
+  await until(a, 'document.querySelector("[data-modo=bonus]").disabled && document.querySelectorAll(".comilanca-grade .trevo").length === 3 && document.querySelector(".comilanca-giros").hidden');
   // Sem spoiler: o contador só desconta a compra (o prêmio entra no fim) e os giros
   // começam nos 5 da entrada, não no total que a rodada vai ter.
   const durante = await saldo(a);
@@ -186,7 +192,7 @@ app.whenReady().then(async () => {
   await until(c, '!document.querySelector("#jogo-comilanca").hidden');
   await wait(1500);
   await print(c, '3-celular');
-  // Celular: Girar visível sem rolar (a barra gruda no pé da área do jogo).
+  // Celular: Girar visível sem rolar.
   await until(c, '(() => { const r = document.querySelector(".comilanca-girar").getBoundingClientRect(); return r.height > 0 && r.bottom <= innerHeight; })()');
 
   if (errors.length) throw Error('Erros na interface: ' + errors.join(' | '));
