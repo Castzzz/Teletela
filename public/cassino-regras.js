@@ -143,8 +143,8 @@ export function erroMarco(e, categoria, id) {
 }
 
 // Fama das mesas (5.1.6): apostar no jogo de verdade dá fama ao tipo de máquina daquele
-// jogo, +5% por nível na renda dela. Conta o apostado (Colheita → caça-níquel, roleta,
-// 21 contra a banca) ou, no poker, as mãos jogadas valendo coins (até 100 por dia). As
+// jogo, +5% por nível na renda dela. Conta o apostado (Colheita → caça-níquel, 21 contra a
+// banca; na roleta só o que arrisca de verdade, ver apostaArriscada em server/jogos/roleta.js) ou, no poker, as mãos jogadas valendo coins (até 100 por dia). As
 // apostas da call e o 21 entre amigos não contam. Zera a cada temporada.
 export const FAMA = {
   caca:   { jogo: 'nos Paraguaios',        metas: [10e3, 50e3, 150e3, 400e3, 1e6] },
@@ -2288,7 +2288,7 @@ function operarMinistro(e, t, forcar = false) {
       const qtd = Math.min(liberar, Math.floor(q - res));
       if (qtd <= 0) continue;
       e.despensa[k] -= qtd;
-      const valor = Math.round(qtd * ITENS[k].valor * multiplicadorGeral(e));
+      const valor = Math.round(qtd * ITENS[k].valor * VENDA_DIRETA); // preço da feira, como no celeiro logo abaixo
       e.cofre += valor;
       log.vendas += qtd;
       log.coins += valor;
@@ -2687,8 +2687,9 @@ export const DECOR_FAZENDA = {
 };
 
 // ---- Barraquinha: você põe à venda e os amigos que visitam ou veem no Jornal compram ----
-// Se ninguém comprar em 12h (e o preço for justo, até 2× o valor base), um morador da vila compra.
-export const BARRACA = { vagas: 4, maxQtd: 20, min: 0, max: 10, destaqueCooldown: 5 * MIN, destaqueDura: 35 * MIN, npcApos: 12 * HORA, npcMaxMult: 2 };
+// Se ninguém comprar em 12h (e o preço for justo, até o valor base), um morador da vila compra.
+// Era até 2×: com 8 vagas virava o melhor jeito de vender tudo. 1× ainda é o dobro da feira, mas demora 12h.
+export const BARRACA = { vagas: 4, maxQtd: 20, min: 0, max: 10, destaqueCooldown: 5 * MIN, destaqueDura: 35 * MIN, npcApos: 12 * HORA, npcMaxMult: 1 };
 export const faixaPreco = (k, qtd) => [Math.max(1, Math.ceil(valorDe(k) * qtd * BARRACA.min)), Math.max(1, Math.floor(valorDe(k) * qtd * BARRACA.max))];
 export const tetoNpcBarraca = (k, qtd) => Math.max(1, Math.ceil(valorDe(k) * qtd * BARRACA.npcMaxMult));
 

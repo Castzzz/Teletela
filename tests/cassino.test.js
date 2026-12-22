@@ -2224,6 +2224,7 @@ test('6.0: Ministro da Colheita (Marco 5, contrato 24h em coins + Vales, diretri
   assert.ok(e.despensa.queijo < 30, 'Ministro escoa excedente não protegido da despensa');
   assert.ok(e.cofre > cofreAntes, 'renda do escoamento cai no cofre');
   assert.ok(e.ministro.log.vendas > 0, 'relatório registra vendas do expediente');
+  assert.equal(e.ministro.log.coins, Math.round((30 - e.despensa.queijo) * R.ITENS.queijo.valor * R.VENDA_DIRETA), 'vende a despensa pelo preço da feira');
 
   // Troca diretriz livremente sem custo
   assert.equal(R.acoes.diretrizMinistro(e, 'entregas', t0 + 25 * 60e3).ok, true);
@@ -2361,13 +2362,13 @@ test('editor da fazenda em rascunho: conflitosLayoutFazenda, autoOrganizarFazend
   assert.equal(R.acoes.salvarLayoutFazenda(e, org).ok, true);
 });
 
-test('barraquinha: morador da vila compra oferta encalhada após 12h se preço for justo (<= 2x)', () => {
+test('barraquinha: morador da vila compra oferta encalhada após 12h se o preço for justo (até o valor do item)', () => {
   const t0 = 1_700_000_000_000;
   const e = R.novoEstado(t0);
   e.estoque.trigo = 20;
   const tetoJusto = R.tetoNpcBarraca('trigo', 5);
-  const precoCaro = R.faixaPreco('trigo', 5)[1];
-  assert.ok(precoCaro > tetoJusto);
+  const precoCaro = tetoJusto + 1;
+  assert.equal(tetoJusto, R.valorDe('trigo') * 5);
   assert.equal(R.acoes.porNaBarraca(e, 0, 'trigo', 5, tetoJusto, t0).ok, true);
   assert.equal(R.acoes.porNaBarraca(e, 1, 'trigo', 5, precoCaro, t0).ok, true);
 
@@ -2379,7 +2380,7 @@ test('barraquinha: morador da vila compra oferta encalhada após 12h se preço f
   const cofreAntes = e.cofre;
   R.avancar(e, t0 + 12 * R.HORA);
   assert.equal(e.barraca[0], null, 'oferta justa foi comprada pelo morador');
-  assert.ok(e.barraca[1], 'oferta acima de 2x não é comprada por NPC');
+  assert.ok(e.barraca[1], 'oferta acima do valor não é comprada por NPC');
   assert.ok(e.cofre - cofreAntes >= tetoJusto, 'o valor da venda cai no cofre');
   assert.equal(e.barracaVendasNpc.length, 1);
   assert.equal(e.barracaVendasNpc[0].preco, tetoJusto);

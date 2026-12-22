@@ -95,7 +95,8 @@ app.whenReady().then(async () => {
   const topo = (((angulo + RODA.indexOf(n) * 360 / 37) % 360) + 360) % 360;
   if (Math.min(topo, 360 - topo) > .5) throw Error(`A roda parou fora do número ${n} (${topo}°)`);
 
-  // Salão com 6 cartões (7 com a Colheita ligada) em várias telas: nada se sobrepõe, todos do mesmo tamanho, a fileira
+  // Salão com 6 cartões (7 com a Colheita ligada) em várias telas: nada se sobrepõe, cartões do mesmo tamanho dentro
+  // de cada grupo (mesas são 5 por fileira e o resto 4), a fileira
   // de baixo centralizada e, de 1600x900 pra cima, sem rolar (em 1366x768 rola um pouco).
   for (const [w, h] of [[1920, 1080], [1745, 980], [1600, 900], [1366, 768], [1100, 800]]) {
     const t = await open('Tela' + w, w, h);
@@ -103,7 +104,7 @@ app.whenReady().then(async () => {
     const m = await js(t, `(() => {
       const cs = [...document.querySelectorAll('#salao-jogos .salao-cartao')].map(e => e.getBoundingClientRect());
       const sobre = cs.some((x, i) => cs.some((y, j) => i < j && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1));
-      const larg = Math.round(Math.max(...cs.map(c => c.width)) - Math.min(...cs.map(c => c.width)));
+      const larg = Math.max(...[...document.querySelectorAll('#salao-jogos .salao-cartoes')].map(g => { const ls = [...g.querySelectorAll('.salao-cartao')].map(e => e.getBoundingClientRect().width); return Math.round(Math.max(...ls) - Math.min(...ls)); }));
       const lista = document.querySelector('#salao-jogos .salao-cartoes').getBoundingClientRect();
       const ult = cs.filter(c => Math.abs(c.top - cs.at(-1).top) < 2);
       const centro = Math.round(Math.abs((ult[0].left + ult.at(-1).right) / 2 - (lista.left + lista.right) / 2));

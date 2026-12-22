@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarMesasRoleta, multiplicador, alvoValido, RODA, TEMPO_APOSTAS, TEMPO_GIRO, PAUSA_RESULTADO } from '../server/jogos/roleta.js';
+import { criarMesasRoleta, apostaArriscada, multiplicador, alvoValido, RODA, TEMPO_APOSTAS, TEMPO_GIRO, PAUSA_RESULTADO } from '../server/jogos/roleta.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -137,6 +137,23 @@ test('fama da roleta: avisa o que ficou na mesa na hora do giro', () => {
   assert.deepEqual(avisos, [], 'só conta no giro');
   passar(TEMPO_APOSTAS);
   assert.deepEqual(avisos, [['Ana', 'roleta', 10]]);
+});
+
+test('fama da roleta: aposta que se cobre conta só o que arrisca', () => {
+  assert.equal(apostaArriscada([['vermelho', 100]]), 100);
+  assert.equal(apostaArriscada([['n17', 100]]), 100);
+  assert.equal(apostaArriscada([['d1', 100]]), 100);
+  assert.equal(apostaArriscada([['vermelho', 1000], ['preto', 1000]]), 105, 'só perde no 0');
+  assert.equal(apostaArriscada([['d1', 1000], ['d2', 1000], ['d3', 1000]]), 158);
+  assert.equal(apostaArriscada(Array.from({ length: 37 }, (_, i) => ['n' + i, 10])), 19, 'todos os números: perde 10 sempre');
+  assert.equal(apostaArriscada([['vermelho', 1000], ['preto', 1000], ['n17', 100]]), 295, 'a ficha no 17 arrisca, o par não');
+  const avisos = [];
+  const { conectar, passar } = montar(17, (...a) => avisos.push(a));
+  const ana = conectar('Ana');
+  ana.jogar('apostar', { alvo: 'vermelho', valor: 100 });
+  ana.jogar('apostar', { alvo: 'preto', valor: 100 });
+  passar(TEMPO_APOSTAS);
+  assert.deepEqual(avisos, [['Ana', 'roleta', 11]]);
 });
 
 test('lucro persiste por jogo e o dia da roleta vira à meia-noite de Brasília', t => {

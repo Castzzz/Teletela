@@ -1019,7 +1019,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   const fmtCurto = v => v >= 1e6 ? `${String(+(v / 1e6).toFixed(1)).replace('.', ',')} mi` : v >= 1e4 ? `${fmt(v / 1e3)} mil` : fmt(v);
   function textoFama(id) {
     const f = R.FAMA[id], n = R.nivelFama(e, id), feito = e.fama?.[id] || 0;
-    const dica = `Fama: ${f.maos ? 'jogue poker valendo coins' : `aposte ${f.jogo}`} pra subir de nível. Cada nível dá +${Math.round(R.FAMA_BONUS * 100)}% nesta máquina. Zera na temporada.`;
+    const dica = `Fama: ${f.maos ? 'jogue poker valendo coins' : `aposte ${f.jogo}`} pra subir de nível.${id === 'roleta' ? ' Aposta que se cobre (vermelho e preto juntos) conta pouco.' : ''} Cada nível dá +${Math.round(R.FAMA_BONUS * 100)}% nesta máquina. Zera na temporada.`;
     const falta = n >= f.metas.length ? 'máximo'
       : f.maos ? `${fmt(feito)}/${fmt(f.metas[n])} mãos` : `${fmtCurto(feito)}/${fmtCurto(f.metas[n])} ${f.jogo}`;
     return `<div class="loja-fama" title="${dica}" aria-label="${dica}"><span class="cassino-fama">${'★'.repeat(n)}<i>${'★'.repeat(f.metas.length - n)}</i></span><span class="loja-fama-meta">${n ? `+${Math.round(n * R.FAMA_BONUS * 100)}% · ` : ''}${falta}</span></div>`;
@@ -2247,6 +2247,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   }
   function desenharRoca() {
     const x = vendo(), t = agora();
+    if (!x) return; // abrir outro jogo antes de chegarem os dados do cassino passa por aqui
     const el = fazEl(), ter = terrenoAtual(x);
     el.style.setProperty('--fw-grid', ter.w);
     el.style.setProperty('--fh-grid', ter.h);
@@ -2873,7 +2874,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   function htmlBarraca(x) {
     const dono = visitando ? visitando.nome : null, t = agora();
     const emCooldown = !dono && x.barracaDestaque?.em && (t - x.barracaDestaque.em < R.BARRACA.destaqueCooldown);
-    let h = `<div class="cassino-barraca painel-aba-corpo"><p class="painel-dica">${dono ? 'Compre itens que este amigo colocou à venda.' : 'Anuncie itens ou materiais — aparece no Jornal! Ofertas com preço justo (até 2×) que ficarem 12h sem comprador são compradas por um morador da vila.'}</p><ul class="banca">`;
+    let h = `<div class="cassino-barraca painel-aba-corpo"><p class="painel-dica">${dono ? 'Compre itens que este amigo colocou à venda.' : 'Anuncie itens ou materiais — aparece no Jornal! Ofertas até o preço justo que ficarem 12h sem comprador são compradas por um morador da vila.'}</p><ul class="banca">`;
     (x.barraca || []).forEach((o, vaga) => {
       if (!o) {
         h += dono ? '<li class="banca-vaga vazia"><span class="caixote"></span><small>Vaga vazia</small></li>'
@@ -2885,7 +2886,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       const justoNpc = o.preco <= R.tetoNpcBarraca(o.item, o.qtd);
       const faltaNpc = Math.max(0, (o.em ?? t) + R.BARRACA.npcApos - t);
       const dicaNpc = !dono
-        ? (justoNpc ? ` · morador compra em ${fmtTempo(faltaNpc)}` : ' · só amigos (acima de 2×)')
+        ? (justoNpc ? ` · morador compra em ${fmtTempo(faltaNpc)}` : ' · só amigos (acima do preço justo)')
         : '';
       h += `<li class="banca-vaga${destaque ? ' destaque' : ''}"><span class="caixote"></span><span class="item" style="${iconeItem(o.item, 2.5)}" role="img" aria-label="${R.nomeDe(o.item)}"></span>`
         + `<span class="qtd">×${fmt(o.qtd)}</span><span class="etiqueta" title="${fmt(o.qtd)} ${R.nomeDe(o.item)} por ${fmt(o.preco)} coins${dicaNpc}">${fmt(o.preco)}</span>`

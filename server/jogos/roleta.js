@@ -29,6 +29,16 @@ export function multiplicador(alvo, n) {
   return ok ? (alvo[0] === 'd' || alvo[0] === 'c' ? 3 : 2) : 0;
 }
 
+// Quanto da aposta corre risco de verdade, pra fama: a perda média nos 37 números, na escala em
+// que uma aposta simples (só vermelho) conta inteira. Vermelho e preto juntos se cobrem e só
+// perdem no 0, então contam uns 5% do que foi posto na mesa. Nunca passa do apostado.
+export function apostaArriscada(fichas) {
+  const apostado = soma(fichas);
+  let perda = 0;
+  for (let n = 0; n < 37; n++) perda += Math.max(0, apostado - fichas.reduce((t, [alvo, v]) => t + v * multiplicador(alvo, n), 0));
+  return Math.min(apostado, Math.round(perda / 19));
+}
+
 const relogioReal = { setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; }, clearTimeout };
 const soma = lista => lista.reduce((a, [, v]) => a + v, 0);
 
@@ -53,7 +63,8 @@ export function criarMesasRoleta({ io, channels, fichas = new FichasStore(), luc
     if (!mesa.apostas.size) return voltarPraEspera(mesa);
     mesa.fase = 'girando';
     // fama da roleta no Seu cassino: conta o que ficou na mesa na hora do giro (desfazer não conta)
-    for (const a of mesa.apostas.values()) aoApostar(a.chave, 'roleta', soma(a.fichas));
+    // e só a parte que arrisca de verdade
+    for (const a of mesa.apostas.values()) aoApostar(a.chave, 'roleta', apostaArriscada(a.fichas));
     mesa.numero = sortear();
     agendar(mesa, TEMPO_GIRO, () => pagar(mesa));
     atualizar(mesa.canal);
