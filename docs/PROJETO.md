@@ -1464,6 +1464,8 @@ anexos de salas com senha e tokens de mídia após moderação. Há também depe
 vulnerável identificada. As cinco falhas receberam correções e regressões;
 release e deploy concluídos na 4.5.1 em 13/11/2026. Riscos adicionais da auditoria continuam registrados.
 
+- **`room-info` tem que ir sempre completo** (`roomInfoFor(user)`): vários módulos do app desligam o recurso que não vier nele. Mandar só um pedaço apagava as prévias de link ao trocar a senha da sala.
+- **Medir janelinha pra posicionar: use `offsetWidth`/`offsetHeight`.** No Vidro elas nascem encolhidas pela animação (`scale: .88`) e o `getBoundingClientRect()` mede a menos, cortando a parte de baixo.
 - **Identidade pública não autoriza autoria (correção local de 10/11/2026):** mensagens
   usam `authorMemberId`; canais novos persistem `createdByMemberId` em `channels.json`;
   sons novos persistem `ownerMemberId` no índice do soundboard; reações novas incluem

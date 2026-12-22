@@ -4,7 +4,7 @@
   pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 8px;
   max-width: calc(100% - 32px);
 }
-.stage-cinema-bar.has-stage-controls { bottom: 76px; }
+.stage-cinema-bar.has-stage-controls { bottom: var(--stage-controls-offset, 76px); }
 body.stage-fullscreen .stage-cinema-bar, :fullscreen .stage-cinema-bar { bottom: 18px; z-index: 1512; }
 .stage-cinema-header { display: flex; justify-content: center; }
 .stage-cinema-toggle {
@@ -170,7 +170,7 @@ html.android-pip .stage-cinema-reactions {
 
 @media (max-width: 760px) {
   .stage-cinema-bar { max-width: calc(100% - 16px); }
-  .stage-cinema-bar.has-stage-controls { bottom: 64px; }
+  .stage-cinema-bar.has-stage-controls { bottom: var(--stage-controls-offset, 64px); }
   .stage-cinema-participant { min-width: 112px; max-width: 168px; padding: 8px; gap: 8px; }
   .stage-cinema-music-bot { min-width: 148px; }
   .stage-cinema-name .user-name-text, .stage-cinema-bot-title { max-width: 98px; }
@@ -185,5 +185,5 @@ html.android-pip .stage-cinema-reactions {
 @media (hover: hover) { .stage-cinema-bar:hover { opacity: 1; pointer-events: auto; } }
 .stage-cinema-bar:has(:focus-visible) { opacity: 1; pointer-events: auto; }
 body.stage-fullscreen .stage-cinema-bar.has-stage-controls,
-:fullscreen .stage-cinema-bar.has-stage-controls { bottom: 76px; }
+:fullscreen .stage-cinema-bar.has-stage-controls { bottom: var(--stage-controls-offset, 76px); }
 @media (prefers-reduced-motion: reduce) { .stage-cinema-bar { transition: none; } }

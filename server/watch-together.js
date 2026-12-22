@@ -8,8 +8,8 @@ function mediaUrl(raw) {
     const url = new URL(raw);
     if (url.protocol !== 'https:') return null;
     if (['www.youtube.com', 'youtube.com', 'youtu.be'].includes(url.hostname)) {
-      const id = url.hostname === 'youtu.be' ? url.pathname.slice(1)
-        : url.pathname === '/watch' ? url.searchParams.get('v') : url.pathname.match(/^\/shorts\/([^/]+)$/)?.[1];
+      const id = url.hostname === 'youtu.be' ? url.pathname.replace(/^\/|\/$/g, '')
+        : url.pathname === '/watch' ? url.searchParams.get('v') : url.pathname.match(/^\/(?:shorts|live)\/([^/]+)\/?$/)?.[1];
       if (/^[\w-]{11}$/.test(id || '')) return `https://www.youtube.com/watch?v=${id}`;
     }
     if (['www.netflix.com', 'netflix.com'].includes(url.hostname)) {

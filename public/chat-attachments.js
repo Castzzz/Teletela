@@ -67,6 +67,8 @@ export function attachmentDraft({ picker, input, preview, dropZone, destination,
       report(!next.size ? 'Esse arquivo está vazio.' : 'Arquivo grande demais (máximo 20 MB).');
       return;
     }
+    // GIF vai do jeito que está; as outras imagens são reduzidas antes de enviar.
+    if (next.type === 'image/gif' && next.size > MAX_CHAT_IMAGE_BYTES) return report('GIF grande demais (máximo 15 MB).');
     clear(); file = next; target = destination();
     if (CHAT_IMAGE_TYPES.includes(file.type) || ['video/mp4', 'video/webm'].includes(file.type)) {
       const media = document.createElement(file.type.startsWith('image/') ? 'img' : 'video');

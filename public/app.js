@@ -4869,9 +4869,9 @@ function openUserPopover(userId, anchorEvent) {
 
   pop.classList.remove('hidden');
   // Abre ao lado do clique, sem sair da janela
-  const rect = pop.getBoundingClientRect();
-  const x = Math.min(anchorEvent.clientX + 8, window.innerWidth - rect.width - 8);
-  const y = Math.min(anchorEvent.clientY + 8, window.innerHeight - rect.height - 8);
+  // (offset*: no Vidro ele nasce encolhido pela animação e o getBoundingClientRect mede a menos)
+  const x = Math.min(anchorEvent.clientX + 8, window.innerWidth - pop.offsetWidth - 8);
+  const y = Math.min(anchorEvent.clientY + 8, window.innerHeight - pop.offsetHeight - 8);
   pop.style.left = `${Math.max(8, x)}px`;
   pop.style.top = `${Math.max(8, y)}px`;
 }
@@ -6716,12 +6716,12 @@ let mesa21UI;
 function updateStageControls() {
   mesa21UI?.sincronizar();
   musicUI?.syncChannel();
-  stageSocialUI?.update();
   const inCall = Boolean(appState.currentChannelId);
   const watching = appState.activeStreams.size > 0;
   const quantidadeRemotas = transmissoesParaFechar().length;
   $('#stage-controls-bar')?.classList.toggle('hidden', appState.browsingHome || (!inCall && !watching));
   $('#stage-controls-bar')?.classList.toggle('has-streams', watching);
+  stageSocialUI?.update(); // depois da barra aparecer: a faixa se apoia na altura dela
   $('.stage-controls-left')?.classList.toggle('hidden', !watching);
   $('.reactions-bar')?.classList.toggle('hidden', !inCall);
   $('.lounge-cta')?.classList.toggle('hidden', !inCall);

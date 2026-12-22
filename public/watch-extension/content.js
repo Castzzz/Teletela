@@ -22,7 +22,7 @@
         return id ? `https://www.netflix.com/watch/${id}` : null;
       }
       if (url.hostname === 'www.youtube.com') {
-        const id = url.pathname === '/watch' ? url.searchParams.get('v') : url.pathname.match(/^\/shorts\/([^/]+)$/)?.[1];
+        const id = url.pathname === '/watch' ? url.searchParams.get('v') : url.pathname.match(/^\/(?:shorts|live)\/([^/]+)\/?$/)?.[1];
         return /^[\w-]{11}$/.test(id || '') ? `https://www.youtube.com/watch?v=${id}` : null;
       }
     } catch {}
