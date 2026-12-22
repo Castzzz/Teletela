@@ -4,6 +4,9 @@
 //   Quem vence leva o pote (2× aposta); empate devolve a aposta pros dois.
 //   Ninguém aposta sem querer: a partida só começa com os dois "prontos" na aposta que estão
 //   vendo. Sentar já conta como pronto; mudar a aposta/relógio ou acabar a partida desfaz.
+//   Quem cai (ou sai da call) no meio tem VOLTA_MS pra voltar, com o relógio correndo.
+//   Plateia: quem assiste aposta num dos dois nos primeiros lances; o pote dos palpites é
+//   dividido entre quem acertou (a banca não paga nada, então entregar a partida não dá lucro).
 // - Desafio do Chefão (solo, funciona inclusive fora da call): treino grátis (0 coins) ou
 //   valendo o Bolão (entrada 100 coins, relógio 3+0, prêmio 50.000 coins 1× por conta se vencer!).
 import fs from 'node:fs';
@@ -20,6 +23,8 @@ export const TEMPOS = {
   '5+0': { nome: '5 min',       ms: 5 * 60e3,    inc: 0 },
   '10+0':{ nome: '10 min',      ms: 10 * 60e3,   inc: 0 },
 };
+export const VOLTA_MS = 60e3;
+export const PALPITE_ATE = 10; // meios-lances (5 de cada lado) até fechar os palpites
 export const CHEFAO = {
   entrada: 100,
   premio: 50000,
@@ -36,6 +41,7 @@ export function criarMesasXadrez({
   aoAcertar = () => {},
   aoMudarFichas = () => {},
   botFn = escolherLanceBot,
+  bolaoAberto = () => infoBot().stockfish, // sem o Stockfish o Chefão é fácil demais pra valer o bolão
 } = {}) {
   const mesas = new Map();     // canal -> mesa PvP
   const botJogos = new Map();  // chave -> partida privada contra o Chefão
@@ -60,14 +66,16 @@ export function criarMesasXadrez({
     fase: 'espera', // 'espera' | 'jogando' | 'fim'
     aposta: 100,
     tempoId: '5+0',
-    assentos: { w: null, b: null }, // { socketId, chave, nome, apostaPaga, pronto }
+    assentos: { w: null, b: null }, // { socketId, pessoa, chave, nome, apostaPaga, pronto, caiuEm, timerVolta }
     trocarCores: false, // revanche entre os mesmos dois inverte as cores
     jogo: X.novoJogo(),
     relogios: { w: TEMPOS['5+0'].ms, b: TEMPOS['5+0'].ms },
     turnoDesde: null,
     timer: null,
     empatePropostoPor: null,
-    resultado: null, // { vencedor: 'w'|'b'|null, motivo, premio }
+    resultado: null, // { vencedor: 'w'|'b'|null, motivo, premio, nomes, palpites }
+    partida: 0,
+    palpites: [], // { chave, nome, cor, valor }
   });
 
   const pegarMesa = canal => {
@@ -89,7 +97,24 @@ export function criarMesasXadrez({
     return r;
   }
 
+  const resumoAssento = (a, t) => a && {
+    id: a.socketId, nome: a.nome, pronto: a.pronto,
+    volta: a.caiuEm == null ? null : Math.max(0, VOLTA_MS - (t - a.caiuEm)), // ms que restam pra voltar
+  };
+
+  const palpitesAbertos = m => m.fase === 'jogando' && m.jogo.historico.length < PALPITE_ATE;
+  function resumoPalpites(m, chave) {
+    const total = m.palpites.reduce((s, p) => s + p.valor, 0);
+    const lado = cor => {
+      const deles = m.palpites.filter(p => p.cor === cor), soma = deles.reduce((s, p) => s + p.valor, 0);
+      return { total: soma, paga: soma ? total / soma : null, pessoas: deles.map(p => ({ nome: p.nome, valor: p.valor })) };
+    };
+    const meu = chave && m.palpites.find(p => p.chave === chave);
+    return { abertos: palpitesAbertos(m), faltam: Math.max(0, PALPITE_ATE - m.jogo.historico.length), w: lado('w'), b: lado('b'), meu: meu ? { cor: meu.cor, valor: meu.valor } : null };
+  }
+
   function resumoMesa(m, socketId = null) {
+    const quem = channels?.get(m.canal)?.users.get(socketId);
     const t = agora();
     const cor = m.assentos.w?.socketId === socketId ? 'w' : m.assentos.b?.socketId === socketId ? 'b' : null;
     const rel = relogioAtual(m, t);
@@ -99,8 +124,8 @@ export function criarMesasXadrez({
       aposta: m.aposta,
       tempoId: m.tempoId,
       assentos: {
-        w: m.assentos.w ? { id: m.assentos.w.socketId, nome: m.assentos.w.nome, pronto: m.assentos.w.pronto } : null,
-        b: m.assentos.b ? { id: m.assentos.b.socketId, nome: m.assentos.b.nome, pronto: m.assentos.b.pronto } : null,
+        w: resumoAssento(m.assentos.w, t),
+        b: resumoAssento(m.assentos.b, t),
       },
       eu: cor,
       tab: m.jogo.tab,
@@ -115,6 +140,8 @@ export function criarMesasXadrez({
       tempoTotal: TEMPOS[m.tempoId]?.ms || 0,
       empatePropostoPor: m.empatePropostoPor,
       resultado: m.resultado,
+      partida: m.partida,
+      palpites: resumoPalpites(m, quem?.accountId ? quem.accessId : null),
       agora: t,
     };
   }
@@ -123,11 +150,30 @@ export function criarMesasXadrez({
     if (!io) return;
     const sala = channels?.get(m.canal);
     if (!sala) return;
-    for (const id of sala.users.keys()) {
-      // Quem joga recebe o saldo junto: o prêmio pode vir de um lance (ou desistência) do outro.
-      const eu = [m.assentos.w, m.assentos.b].find(a => a?.socketId === id);
-      io.to(id).emit('mesa-xadrez', { canal: m.canal, mesa: resumoMesa(m, id), ...(eu?.chave ? { carteira: fichas.resumo(eu.chave, eu.nome) } : {}) });
+    for (const [id, u] of sala.users) {
+      // Quem joga ou deu palpite recebe o saldo junto: o prêmio pode vir de um lance do outro.
+      const chave = u.accountId ? u.accessId : null;
+      const envolvido = chave && (corDoSocket(m, id) || m.palpites.some(p => p.chave === chave));
+      io.to(id).emit('mesa-xadrez', { canal: m.canal, mesa: resumoMesa(m, id), ...(envolvido ? { carteira: fichas.resumo(chave, u.name) } : {}) });
     }
+  }
+
+  // Divide o pote da plateia. Devolve tudo se empatou, se ninguém apostou contra (ou ninguém
+  // acertou) e se a partida acabou antes de os palpites fecharem sem ser no mate.
+  function pagarPalpites(m, vencedor, motivo) {
+    if (!m.palpites.length) return null;
+    const certos = m.palpites.filter(p => p.cor === vencedor);
+    const total = m.palpites.reduce((s, p) => s + p.valor, 0), soma = certos.reduce((s, p) => s + p.valor, 0);
+    const devolve = !vencedor || !soma || soma === total || (m.jogo.historico.length < PALPITE_ATE && motivo !== 'mate');
+    const pagos = m.palpites.map(p => devolve ? p.valor : p.cor === vencedor ? Math.floor(total * p.valor / soma) : 0);
+    // A sobra do arredondamento vai pra quem pôs mais entre os que acertaram.
+    if (!devolve) pagos[m.palpites.indexOf(certos.reduce((a, b) => (b.valor > a.valor ? b : a)))] += total - pagos.reduce((s, v) => s + v, 0);
+    m.palpites.forEach((p, i) => {
+      if (pagos[i]) fichas.mover(p.chave, pagos[i]);
+      aoAcertar(p.chave, 'xadrez-palpite', p.valor, pagos[i]);
+    });
+    aoMudarFichas();
+    return { devolvido: devolve, pessoas: m.palpites.map((p, i) => ({ nome: p.nome, cor: p.cor, valor: p.valor, pago: pagos[i] })) };
   }
 
   function finalizarMesa(m, vencedor, motivo) {
@@ -169,7 +215,8 @@ export function criarMesasXadrez({
     if (b) b.pronto = false;
     m.trocarCores = true;
 
-    m.resultado = { vencedor, motivo, premio };
+    m.resultado = { vencedor, motivo, premio, nomes: { w: w?.nome || '', b: b?.nome || '' }, palpites: pagarPalpites(m, vencedor, motivo) };
+    for (const cor of ['w', 'b']) if (m.assentos[cor]?.caiuEm != null) esvaziar(m, cor); // não voltou: libera a cadeira
     difundir(m);
   }
 
@@ -186,6 +233,20 @@ export function criarMesasXadrez({
       const vencedor = X.temMaterialDeMate(m.jogo.tab, rival) ? rival : null;
       finalizarMesa(m, vencedor, vencedor ? 'tempo' : 'tempo-material');
     }, falta);
+  }
+
+  function esvaziar(m, cor) {
+    if (m.assentos[cor]?.timerVolta) relogio.clearTimeout(m.assentos[cor].timerVolta);
+    m.assentos[cor] = null;
+    m.trocarCores = false;
+    if (m.fase === 'fim' && !m.assentos.w && !m.assentos.b) { m.palpites = []; if (!channels?.get(m.canal)?.users.size) limparTabuleiro(m); }
+  }
+
+  // Passa a cadeira pra conexão nova da mesma pessoa.
+  function reassumir(m, cor, socketId) {
+    const a = m.assentos[cor];
+    if (a.timerVolta) relogio.clearTimeout(a.timerVolta);
+    a.socketId = socketId; a.caiuEm = null; a.timerVolta = null;
   }
 
   const corDoSocket = (m, id) => (m.assentos.w?.socketId === id ? 'w' : m.assentos.b?.socketId === id ? 'b' : null);
@@ -229,6 +290,8 @@ export function criarMesasXadrez({
     m.fase = 'jogando';
     m.resultado = null;
     m.empatePropostoPor = null;
+    m.partida++;
+    m.palpites = [];
     agendarRelogio(m);
     difundir(m);
     return { ok: true };
@@ -245,6 +308,7 @@ export function criarMesasXadrez({
         info,
         chefao: CHEFAO,
         jaVenceu: venceramChefao.has(chave),
+        bolao: bolaoAberto(),
       };
     }
     let relJog = b.relogioJog;
@@ -271,6 +335,7 @@ export function criarMesasXadrez({
       info,
       chefao: CHEFAO,
       jaVenceu: venceramChefao.has(chave),
+      bolao: bolaoAberto(),
       nomeJogador: nome,
       agora: t,
     };
@@ -335,7 +400,7 @@ export function criarMesasXadrez({
     if (b.socket) b.socket.emit('xadrez-bot', { bot: resumoBot(b.chave, b.nome) });
     const geracao = b.geracao;
     try {
-      const uci = await botFn(b.jogo, { movetimeMs: 650 });
+      const uci = await botFn(b.jogo, { movetimeMs: 1000, soStockfish: b.valendo });
       if (b.fase !== 'jogando' || b.geracao !== geracao) return;
       b.pensando = false;
       if (!uci) {
@@ -357,19 +422,25 @@ export function criarMesasXadrez({
     }
   }
 
-  // Sai da mesa ao sair da call ou desconectar
+  // Saiu da call ou caiu. No meio da partida a cadeira fica guardada por VOLTA_MS.
   function sairDaCall(socketId, canal) {
-    if (!canal) return;
-    const m = mesas.get(canal);
-    if (!m) return;
-    const cor = corDoSocket(m, socketId);
+    const m = canal && mesas.get(canal);
+    const cor = m && corDoSocket(m, socketId);
     if (!cor) return;
-    if (m.fase === 'jogando') {
-      finalizarMesa(m, X.oposta(cor), 'abandono');
+    const a = m.assentos[cor];
+    // A conexão nova pode entrar antes de o servidor notar que a antiga morreu.
+    const outra = a.pessoa && [...(channels?.get(canal)?.users || [])].find(([id, u]) => id !== socketId && u.accessId === a.pessoa);
+    if (outra) reassumir(m, cor, outra[0]);
+    else if (m.fase !== 'jogando') esvaziar(m, cor);
+    else {
+      a.caiuEm = agora();
+      a.timerVolta = relogio.setTimeout(() => {
+        if (m.assentos[cor] !== a || a.caiuEm == null || m.fase !== 'jogando') return;
+        const rival = X.oposta(cor);
+        // Os dois fora: ninguém perde.
+        finalizarMesa(m, m.assentos[rival]?.caiuEm != null ? null : rival, 'abandono');
+      }, VOLTA_MS);
     }
-    m.assentos[cor] = null;
-    m.trocarCores = false;
-    if (m.fase === 'fim' && !m.assentos.w && !m.assentos.b) limparTabuleiro(m);
     difundir(m);
   }
 
@@ -383,7 +454,7 @@ export function criarMesasXadrez({
 
       // ---- Ações do Desafio do Chefão (funcionam dentro ou fora da call) ----
       if (acao === 'ver-bot') {
-        if (!chave) return cb({ bot: { ativo: false, info: infoBot(), chefao: CHEFAO, jaVenceu: false } });
+        if (!chave) return cb({ bot: { ativo: false, info: infoBot(), chefao: CHEFAO, jaVenceu: false, bolao: bolaoAberto() } });
         const b = botJogos.get(chave);
         if (b) b.socket = socket;
         return cb({ bot: resumoBot(chave, user.name), carteira: carteira() });
@@ -391,6 +462,7 @@ export function criarMesasXadrez({
       if (acao === 'iniciar-bot') {
         if (!chave) return cb({ erro: 'Entre na sua conta pra desafiar o Chefão.' });
         const valendo = Boolean(p.valendo);
+        if (valendo && !bolaoAberto()) return cb({ erro: 'O bolão está fechado agora. O treino continua aberto.' });
         const corJogador = p.cor === 'b' ? 'b' : 'w';
         const anterior = botJogos.get(chave);
         if (anterior) {
@@ -468,6 +540,9 @@ export function criarMesasXadrez({
       const canal = user.channelId;
       if (!canal || (p?.canal && p.canal !== canal) || !channels?.get(canal)?.users.has(socket.id)) return cb({ erro: 'Entre numa call pra jogar na mesa.' });
       const m = pegarMesa(canal);
+      // Voltou depois de cair: qualquer pedido (o app pede 'ver' ao entrar na call) devolve a cadeira.
+      const perdida = !corDoSocket(m, socket.id) && user.accessId && ['w', 'b'].find(c => m.assentos[c]?.caiuEm != null && m.assentos[c].pessoa === user.accessId);
+      if (perdida) { reassumir(m, perdida, socket.id); difundir(m); }
 
       if (acao === 'ver') {
         return cb({ mesa: resumoMesa(m, socket.id), carteira: carteira() });
@@ -505,7 +580,7 @@ export function criarMesasXadrez({
         if (m.assentos[outro]?.socketId === socket.id) m.assentos[outro] = null;
         if (m.fase === 'fim') limparTabuleiro(m);
         m.trocarCores = false;
-        m.assentos[cor] = { socketId: socket.id, chave, nome: user.name, apostaPaga: 0, pronto: true };
+        m.assentos[cor] = { socketId: socket.id, pessoa: user.accessId || null, chave, nome: user.name, apostaPaga: 0, pronto: true, caiuEm: null, timerVolta: null };
         const erro = tentarIniciar(m);
         if (m.fase !== 'jogando') difundir(m);
         return cb({ ...(erro ? { erro } : {}), mesa: resumoMesa(m, socket.id), carteira: carteira() });
@@ -514,8 +589,7 @@ export function criarMesasXadrez({
         const cor = m.assentos.w?.socketId === socket.id ? 'w' : m.assentos.b?.socketId === socket.id ? 'b' : null;
         if (!cor) return cb({ mesa: resumoMesa(m, socket.id) });
         if (m.fase === 'jogando') return cb({ erro: 'Use Desistir pra sair no meio da partida.' });
-        m.assentos[cor] = null;
-        m.trocarCores = false;
+        esvaziar(m, cor);
         if (m.fase === 'fim' && !m.assentos.w && !m.assentos.b) limparTabuleiro(m);
         difundir(m);
         return cb({ mesa: resumoMesa(m, socket.id) });
@@ -557,6 +631,21 @@ export function criarMesasXadrez({
           return cb({ mesa: resumoMesa(m, socket.id), carteira: carteira() });
         }
         agendarRelogio(m);
+        difundir(m);
+        return cb({ mesa: resumoMesa(m, socket.id), carteira: carteira() });
+      }
+      if (acao === 'palpite') {
+        if (!chave) return cb({ erro: 'Entre na sua conta pra apostar.' });
+        if (corDoSocket(m, socket.id) || [m.assentos.w, m.assentos.b].some(a => a?.chave === chave)) return cb({ erro: 'Quem joga não aposta na plateia.' });
+        if (!palpitesAbertos(m) || p.partida !== m.partida) return cb({ erro: 'Os palpites dessa partida já fecharam.', mesa: resumoMesa(m, socket.id) });
+        if (!['w', 'b'].includes(p.cor) || !p.valor || !APOSTAS.includes(p.valor)) return cb({ erro: 'Palpite inválido.' });
+        const meu = m.palpites.find(x => x.chave === chave);
+        if (meu && meu.cor !== p.cor) return cb({ erro: `Você já apostou em ${m.assentos[meu.cor]?.nome || 'outra pessoa'}.` });
+        if (fichas.pegar(chave, user.name).saldo < p.valor) return cb({ erro: `Você não tem ${p.valor} coins.` });
+        fichas.mover(chave, -p.valor);
+        if (meu) meu.valor += p.valor;
+        else m.palpites.push({ chave, nome: user.name, cor: p.cor, valor: p.valor });
+        aoMudarFichas();
         difundir(m);
         return cb({ mesa: resumoMesa(m, socket.id), carteira: carteira() });
       }

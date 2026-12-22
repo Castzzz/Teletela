@@ -96,6 +96,13 @@ if ! /usr/local/bin/caddy version 2>/dev/null | grep -q "v$CADDY_VERSION"; then
   rm -rf "$tmp"
 fi
 
+# Chefão do Xadrez. Opcional: sem ele o servidor fecha o bolão e usa um motor simples.
+if [ ! -x /usr/games/stockfish ] && command -v apt-get >/dev/null; then
+  log "Stockfish (Desafio do Chefão)"
+  { apt-get update -qq && DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y --no-install-recommends stockfish; } ||
+    echo "Aviso: Stockfish não instalou; o bolão do Chefão fica fechado." >&2
+fi
+
 if [ "$ENABLE_MUSIC" = 1 ]; then
   log "Ferramentas do bot de música (antes de parar a sala)"
   if ! command -v python3 >/dev/null || ! command -v ffmpeg >/dev/null; then

@@ -7,13 +7,15 @@ import { PITY_SECOS } from '../server/jogos/portais.js';
 const [modo = 'girar', segundos = '50', aposta = '100'] = process.argv.slice(2);
 const A = Number(aposta), custo = modo === 'girar' ? A : precoCompra(modo, A);
 const motor = criarMotor();
-let n = 0, pago = 0, secos = 0, zeros = 0, lucro = 0, bonus = 0, lote = 0;
+let n = 0, pago = 0, secos = 0, zeros = 0, lucro = 0, bonus = 0, lote = 0, maior = 0;
+const valores = [];
 const lotes = [], fim = Date.now() + Number(segundos) * 1000;
 while (Date.now() < fim) {
   const j = motor.jogar(A, modo, { semMorto: modo === 'girar' && secos >= PITY_SECOS });
   const p = Math.round(j.total);
   secos = p ? 0 : secos + 1;
-  n++; pago += p; lote += p;
+  n++; pago += p; lote += p; maior = Math.max(maior, p / A);
+  valores.push(p / custo);
   if (!p) zeros++;
   if (p >= custo) lucro++;
   if (j.bonus.length) bonus++;
@@ -22,4 +24,5 @@ while (Date.now() < fim) {
 const rtp = pago / (n * custo);
 const desvio = Math.sqrt(lotes.reduce((s, x) => s + (x - rtp) ** 2, 0) / Math.max(1, lotes.length - 1));
 const pc = x => (x * 100).toFixed(1) + '%';
-console.log(`${modo} aposta ${A}: ${n} jogadas · RTP ${pc(rtp)} ± ${pc(1.96 * desvio / Math.sqrt(lotes.length))} · zero ${pc(zeros / n)} · paga o custo ou mais ${pc(lucro / n)} · bônus 1 em ${Math.round(n / Math.max(1, bonus))}`);
+const med = valores.sort((a, b) => a - b)[valores.length >> 1];
+console.log(`${modo} aposta ${A}: ${n} jogadas · RTP ${pc(rtp)} ± ${pc(1.96 * desvio / Math.sqrt(lotes.length))} · zero ${pc(zeros / n)} · paga o custo ou mais ${pc(lucro / n)} · mediana ${med.toFixed(2)}× · maior ${Math.round(maior)}× · bônus 1 em ${Math.round(n / Math.max(1, bonus))}`);

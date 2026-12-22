@@ -150,6 +150,23 @@
 }
 .xd-empate-aviso span { flex: 1 1 100%; font-weight: 700; color: var(--text-header); }
 
+.xd-palpites { display: grid; gap: .35rem; margin-top: .7rem; padding-top: .7rem; border-top: 1px solid var(--border-subtle); }
+.xd-palpites-topo { display: flex; justify-content: space-between; align-items: baseline; font-size: .8rem; color: var(--text-header); }
+.xd-palpites-topo small, .xd-palpite small, .xd-palpite-valor { color: var(--text-muted); font-size: .74rem; }
+.xd-palpite {
+  display: flex; align-items: center; gap: .55rem; width: 100%; padding: .45rem .6rem; border-radius: 9px; text-align: left;
+  border: 1px solid var(--border-subtle); background: var(--bg-tertiary); color: var(--text-header); font: inherit; font-size: .8rem;
+}
+button.xd-palpite { cursor: pointer; }
+button.xd-palpite:hover { border-color: #feae34; }
+.xd-palpite-txt { display: grid; flex: 1; min-width: 0; line-height: 1.3; }
+.xd-palpite i { flex: none; padding: .2rem .5rem; border-radius: 7px; background: linear-gradient(180deg, #fee761, #feae34); color: #1b1226; font-style: normal; font-weight: 700; font-size: .76rem; }
+.xd-palpite-valor { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.xd-palpite-valor select {
+  padding: .3rem .45rem; border-radius: 8px; border: 1px solid var(--border-subtle);
+  background: var(--bg-tertiary); color: var(--text-header); font: 600 .78rem inherit;
+}
+
 .xadrez-card h4 { margin: 0; font-size: .84rem; color: var(--text-header); display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .xadrez-card h4 .xd-btn { flex: 0 0 auto; padding: .24rem .62rem; font-size: .76rem; }
 .xadrez-lances { max-height: 14rem; overflow-y: auto; font-size: .8rem; color: var(--text-muted); }
@@ -182,6 +199,6 @@
   box-shadow: inset 0 1px 0 var(--vidro-brilho);
 }
 :root[data-vidro] .xadrez-card { border-radius: 18px; }
-:root[data-vidro] :is(.xadrez-abas, .xadrez-status, .xd-relogio:not(.ativo, .baixo), .xd-btn:not(.ouro, .verde), .xd-cfg select, .xd-aparencia select) {
+:root[data-vidro] :is(.xadrez-abas, .xadrez-status, .xd-relogio:not(.ativo, .baixo), .xd-btn:not(.ouro, .verde), .xd-palpite, .xd-palpite-valor select, .xd-cfg select, .xd-aparencia select) {
   background-color: var(--vidro-peca); border-color: var(--vidro-borda);
 }

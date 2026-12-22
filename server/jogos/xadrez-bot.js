@@ -18,14 +18,15 @@ function acharStockfish() {
 }
 
 const STOCKFISH_BIN = acharStockfish();
+let stockfishOk = false; // só depois de responder um lance de verdade (ver o fim do arquivo)
 export function infoBot() {
-  return STOCKFISH_BIN
-    ? { motor: 'Stockfish', elo: '3300+' }
-    : { motor: 'Motor Interno', elo: null };
+  return stockfishOk
+    ? { motor: 'Stockfish', elo: '3300+', stockfish: true }
+    : { motor: 'Motor Interno', elo: null, stockfish: false };
 }
 
 // Consulta única ao Stockfish via UCI (com timeout de segurança).
-function buscarStockfish(fen, movetimeMs = 700, depth = 18) {
+function buscarStockfish(fen, movetimeMs = 1000) {
   return new Promise((resolve, reject) => {
     const proc = spawn(STOCKFISH_BIN, [], { stdio: ['pipe', 'pipe', 'ignore'] });
     let buf = '', pronto = false;
@@ -44,7 +45,9 @@ function buscarStockfish(fen, movetimeMs = 700, depth = 18) {
     });
     proc.on('error', err => { if (!pronto) { pronto = true; clearTimeout(timer); reject(err); } });
     proc.on('exit', () => { if (!pronto) { pronto = true; clearTimeout(timer); reject(new Error('stockfish encerrou')); } });
-    proc.stdin.write(`uci\nsetoption name Skill Level value 20\nisready\nposition fen ${fen}\ngo movetime ${movetimeMs} depth ${depth}\n`);
+    proc.stdin.on('error', () => {}); // morreu antes de ler: o 'exit' acima já trata
+    // Força máxima é o padrão; um núcleo só, pra não disputar com a voz.
+    proc.stdin.write(`uci\nsetoption name Threads value 1\nsetoption name Hash value 64\nisready\nposition fen ${fen}\ngo movetime ${movetimeMs}\n`);
   });
 }
 
@@ -229,13 +232,14 @@ if (!isMainThread && workerData?.xadrezBot) {
   parentPort.postMessage(l ? X.casaNome(l.de) + X.casaNome(l.para) + (l.promo ? l.promo.toLowerCase() : '') : null);
 }
 
-async function pensar(estado, movetimeMs) {
-  if (STOCKFISH_BIN) {
-    try {
-      const uci = await buscarStockfish(X.paraFEN(estado), movetimeMs, 18);
-      if (uci) return uci;
-    } catch {}
+// Valendo o bolão (soStockfish) não troca pelo motor fraco no meio: dá erro e a entrada volta.
+async function pensar(estado, movetimeMs, soStockfish) {
+  if (stockfishOk) {
+    for (let i = 0; i < 2; i++) {
+      try { return await buscarStockfish(X.paraFEN(estado), movetimeMs); } catch {}
+    }
   }
+  if (soStockfish) throw new Error('Stockfish não respondeu');
   return buscarNoWorker(estado, movetimeMs);
 }
 
@@ -244,9 +248,14 @@ async function pensar(estado, movetimeMs) {
 let fila = Promise.resolve();
 
 // Devolve um lance UCI (ex.: 'e7e5' ou 'e7e8q') ou null se não houver lances legais.
-export function escolherLanceBot(estado, { movetimeMs = 650 } = {}) {
+export function escolherLanceBot(estado, { movetimeMs = 650, soStockfish = false } = {}) {
   if (!X.lancesLegais(estado).length) return Promise.resolve(null);
-  const vez = fila.then(() => pensar(estado, movetimeMs));
+  const vez = fila.then(() => pensar(estado, movetimeMs, soStockfish));
   fila = vez.catch(() => {});
   return vez;
 }
+
+// Achar o arquivo não basta (pode ser de outro processador ou vir sem a rede neural).
+export const stockfishTestado = isMainThread && STOCKFISH_BIN
+  ? buscarStockfish(X.FEN_INICIAL, 100).then(() => { stockfishOk = true; }, err => console.warn('♟️ Stockfish não funcionou, Chefão no motor interno e bolão fechado:', err.message))
+  : Promise.resolve();

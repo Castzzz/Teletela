@@ -19,8 +19,9 @@ const MOTIVOS = {
   '50lances': 'Empate pela regra dos 50 lances',
   repeticao: 'Empate por repetição tripla',
   acordo: 'Empate por comum acordo',
+  'erro-bot': 'O Chefão travou e a entrada voltou',
   desistencia: 'Desistência',
-  abandono: 'Abandono da call',
+  abandono: 'O outro saiu e não voltou a tempo',
   tempo: 'Tempo esgotado',
   'tempo-material': 'Tempo esgotado (sem material pra mate — empate)',
 };
@@ -59,6 +60,7 @@ export function configurarXadrez({ socket, appState, showToast }) {
   let invertidoManual = false;
   let selecionada = null; // índice 0..63
   let promoPendente = null; // { de, para }
+  let valorPalpite = 100;
   let ignorarClique = false;
   let arraste = null; // { de, x, y, fantasma }: peça sendo arrastada
 
@@ -193,11 +195,44 @@ export function configurarXadrez({ socket, appState, showToast }) {
     } else if (st?.assentos?.[cor]) {
       nome = st.assentos[cor].nome;
       sub = cor === 'w' ? 'Brancas' : 'Pretas';
+      if (st.assentos[cor].volta != null) sub = 'Caiu…';
     }
     const vezAtiva = st?.fase === 'jogando' && st.vez === cor;
     return `<div class="xd-jog-esq"><span class="xd-bola ${cor}${vezAtiva ? ' vez' : ''}"></span><div class="xd-jog-info"><strong>${esc(nome)}</strong><small>${esc(sub)}</small></div></div>`
       + `<div class="xd-caps">${capsHtml}</div>`
       + `<span class="xd-relogio" data-relogio-cor="${cor}" hidden>0:00</span>`;
+  }
+
+  // Contagem de quem caiu, ao vivo na linha de status.
+  function textoQueda() {
+    const cor = modo === 'amigos' && mesa?.fase === 'jogando' && ['w', 'b'].find(c => mesa.assentos[c]?.volta != null);
+    if (!cor) return '';
+    const s = Math.max(0, Math.ceil((mesa.assentos[cor].volta - (performance.now() - recebidoEm)) / 1000));
+    return `${mesa.assentos[cor].nome} caiu. Tem ${s} s pra voltar.`;
+  }
+
+  // Plateia: quem assiste aposta num dos dois; o pote é dividido entre quem acertou.
+  function htmlPalpites(m) {
+    const p = m.palpites;
+    if (!p || m.fase !== 'jogando' || (!p.abertos && !p.w.total && !p.b.total)) return '';
+    const paga = cor => p[cor].paga ? `paga ${p[cor].paga.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}×` : 'ninguém ainda';
+    const linha = cor => {
+      const quem = p[cor].pessoas.map(x => `${esc(x.nome)} ${fmt(x.valor)}`).join(', ');
+      const pode = !m.eu && p.abertos && (!p.meu || p.meu.cor === cor);
+      const miolo = `<span class="xd-bola ${cor}"></span><span class="xd-palpite-txt"><b>${esc(m.assentos[cor]?.nome || '')}</b><small>${fmt(p[cor].total)} coins · ${paga(cor)}${quem ? `<br>${quem}` : ''}</small></span>`;
+      return pode ? `<button type="button" class="xd-palpite" data-xd-palpite="${cor}">${miolo}<i>${p.meu ? '+' : 'Apostar '}${fmt(valorPalpite)}</i></button>` : `<div class="xd-palpite">${miolo}</div>`;
+    };
+    const jogadas = Math.ceil(p.faltam / 2);
+    return `<div class="xd-palpites"><div class="xd-palpites-topo"><b>Apostas da plateia</b><small>${p.abertos ? `fecham em ${jogadas} ${jogadas === 1 ? 'lance' : 'lances'}` : 'fechadas'}</small></div>
+      ${linha('w')}${linha('b')}
+      ${!m.eu && p.abertos ? `<label class="xd-palpite-valor"><span>Valor</span><select data-xd-valor-palpite>${APOSTAS.filter(Boolean).map(v => `<option value="${v}"${v === valorPalpite ? ' selected' : ''}>${fmt(v)} coins</option>`).join('')}</select></label>` : ''}
+    </div>`;
+  }
+
+  function textoPalpites(r) {
+    if (!r) return '';
+    if (r.devolvido) return ' As apostas da plateia voltaram.';
+    return ' Plateia: ' + r.pessoas.filter(p => p.pago > 0).map(p => `${p.nome} +${fmt(p.pago - p.valor)}`).join(', ') + '.';
   }
 
   function desenharTabuleiro() {
@@ -266,7 +301,7 @@ export function configurarXadrez({ socket, appState, showToast }) {
     tabBtnAmigos.disabled = !naCall;
 
     if (modo === 'bot') {
-      const b = bot || { ativo: false, info: { motor: 'Bot' }, chefao: { entrada: 100, premio: 50000 } };
+      const b = bot || { ativo: false, bolao: false, info: { motor: 'Bot' }, chefao: { entrada: 100, premio: 50000 } };
       const ch = b.chefao || { entrada: 100, premio: 50000 };
       if (!b.ativo) {
         statusEl.textContent = `Enfrente o Chefão (${b.info?.motor || 'Bot'}${b.info?.elo ? `, Elo ${b.info.elo}` : ''}).`;
@@ -282,10 +317,10 @@ export function configurarXadrez({ socket, appState, showToast }) {
       const jogando = b.ativo && b.fase === 'jogando';
       painelControles.innerHTML = `
         <div class="xd-bloco-chefao">
-          <p class="xd-chefao-desc"><b>Bolão do Chefão:</b> entre com <b>${fmt(ch.entrada)} coins</b> (3 min sem acréscimo). Se derrotar o Chefão, leva <b>${fmt(ch.premio)} coins</b>${b.jaVenceu ? ' (bolão já conquistado)' : ''}! Empate devolve a entrada.</p>
+          <p class="xd-chefao-desc"><b>Bolão do Chefão:</b> entre com <b>${fmt(ch.entrada)} coins</b> (3 min sem acréscimo). Se derrotar o Chefão, leva <b>${fmt(ch.premio)} coins</b>${b.jaVenceu ? ' (bolão já conquistado)' : ''}! Empate devolve a entrada.${ch && b.bolao === false ? ' <b>O bolão está fechado agora</b>, só treino.' : ''}</p>
           ${!jogando ? `
             <div class="xd-linha-btns">
-              <button type="button" class="xd-btn ouro" data-xd-bot-valendo="1" data-xd-cor="w">Desafiar (${fmt(ch.entrada)} coins)</button>
+              <button type="button" class="xd-btn ouro" data-xd-bot-valendo="1" data-xd-cor="w"${b.bolao === false ? ' disabled' : ''}>Desafiar (${fmt(ch.entrada)} coins)</button>
               <button type="button" class="xd-btn" data-xd-bot-valendo="0" data-xd-cor="w">Treino grátis (Brancas)</button>
               <button type="button" class="xd-btn" data-xd-bot-valendo="0" data-xd-cor="b">Treino grátis (Pretas)</button>
             </div>
@@ -312,11 +347,13 @@ export function configurarXadrez({ socket, appState, showToast }) {
         statusEl.textContent = (m.xeque ? 'Xeque! ' : '') + (m.eu === m.vez ? 'Sua vez de jogar.' : `Vez de ${nomeVez}.`)
           + (m.aposta > 0 ? ` · Pote: ${fmt(m.aposta * 2)} coins` : ' · Amistoso');
       } else if (m.fase === 'fim' && m.resultado) {
-        const vencNome = m.resultado.vencedor ? (m.assentos[m.resultado.vencedor]?.nome || (m.resultado.vencedor === 'w' ? 'Brancas' : 'Pretas')) : null;
+        const vencNome = m.resultado.vencedor ? (m.resultado.nomes?.[m.resultado.vencedor] || (m.resultado.vencedor === 'w' ? 'Brancas' : 'Pretas')) : null;
         statusEl.textContent = (vencNome ? `${vencNome} venceu! ` : 'Empate! ')
           + (MOTIVOS[m.resultado.motivo] || '')
-          + (m.resultado.premio ? ` (+${fmt(m.resultado.premio)} coins)` : '');
+          + (m.resultado.premio ? ` (+${fmt(m.resultado.premio)} coins)` : '') + textoPalpites(m.resultado.palpites);
       }
+      const queda = textoQueda();
+      if (queda) statusEl.textContent = queda;
 
       let h = '';
       if (m.fase !== 'jogando') {
@@ -349,9 +386,9 @@ export function configurarXadrez({ socket, appState, showToast }) {
               <button type="button" class="xd-btn perigo" data-xd-desistir>Desistir</button>
             </div>`;
       } else {
-        h += '<p class="xd-espectador">Você está assistindo a partida da call.</p>';
+        h += `<p class="xd-espectador">Você está assistindo${m.palpites?.meu ? ` e apostou ${fmt(m.palpites.meu.valor)} em <b>${esc(m.assentos[m.palpites.meu.cor]?.nome || '')}</b>` : ''}.</p>`;
       }
-      painelControles.innerHTML = h;
+      painelControles.innerHTML = h + htmlPalpites(m);
     }
   }
 
@@ -512,6 +549,13 @@ export function configurarXadrez({ socket, appState, showToast }) {
     }
     if (d.xdLevantar != null) { const r = await pedir({ acao: 'levantar' }); if (r.erro) showToast(r.erro, 'error'); aplicarEstado(r); return; }
     if (d.xdPronto) { const r = await pedir({ acao: 'pronto', aposta: mesa?.aposta, pronto: d.xdPronto === '1' }); if (r.erro) showToast(r.erro, 'error'); if (r.carteira) atualizarCarteira(r.carteira); aplicarEstado(r); return; }
+    if (d.xdPalpite) {
+      const r = await pedir({ acao: 'palpite', cor: d.xdPalpite, valor: valorPalpite, partida: mesa?.partida });
+      if (r.erro) showToast(r.erro, 'error');
+      if (r.carteira) atualizarCarteira(r.carteira);
+      aplicarEstado(r);
+      return;
+    }
     if (d.xdDesistir != null) { const r = await pedir({ acao: 'desistir' }); if (r.erro) showToast(r.erro, 'error'); if (r.carteira) atualizarCarteira(r.carteira); aplicarEstado(r); return; }
     if (d.xdProporEmpate != null) { const r = await pedir({ acao: 'propor-empate' }); if (r.erro) showToast(r.erro, 'error'); aplicarEstado(r); return; }
     if (d.xdAceitarEmpate != null) { const r = await pedir({ acao: 'aceitar-empate' }); if (r.erro) showToast(r.erro, 'error'); if (r.carteira) atualizarCarteira(r.carteira); aplicarEstado(r); return; }
@@ -536,6 +580,7 @@ export function configurarXadrez({ socket, appState, showToast }) {
   painel.addEventListener('change', async ev => {
     const sel = ev.target.closest('select');
     if (!sel) return;
+    if (sel.dataset.xdValorPalpite != null) { valorPalpite = Number(sel.value); desenharPainel(); return; }
     if (sel.dataset.xdCfg === 'aposta') {
       const r = await pedir({ acao: 'configurar', aposta: Number(sel.value) });
       if (r.erro) showToast(r.erro, 'error');
@@ -588,7 +633,10 @@ export function configurarXadrez({ socket, appState, showToast }) {
 
   // Atualiza relógios ao vivo 4× por segundo só enquanto o Xadrez está aberto
   setInterval(() => {
-    if (!painel.hidden && !palco.hidden) atualizarRelogiosDOM();
+    if (painel.hidden || palco.hidden) return;
+    atualizarRelogiosDOM();
+    const queda = textoQueda();
+    if (queda && statusEl.textContent !== queda) statusEl.textContent = queda;
   }, 250);
 
   window.addEventListener('teletela-aba-jogo', ev => {
