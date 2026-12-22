@@ -1221,7 +1221,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           for (const id of Object.keys(R.DECOR_FAZENDA)) e.fazendaDecor[id] = true;
           e.fazendaTemas ??= { primavera: true };
           for (const id of Object.keys(R.TEMAS_FAZENDA)) e.fazendaTemas[id] = true;
-          for (const [id, m] of Object.entries(R.MAQUINAS)) e.maquinas[id] = m.max;
+          if (!e.clicker) for (const [id, m] of Object.entries(R.MAQUINAS)) e.maquinas[id] = m.max;
           // clicker: prédio inteiro aberto, 100 de cada máquina e um saldo pra testar a loja
           if (e.clicker) {
             e.clicker.andares = R.CK.COMUNS; e.clicker.vip = true;

@@ -50,10 +50,12 @@ export const materialDe = n => MATERIAIS.filter(m => n >= m.em).length - 1;
 export const REFORMA = [
   { id: 'goteira', em: 10, nome: 'goteira consertada' }, { id: 'luz', em: 30, nome: 'luz arrumada' },
   { id: 'reboco', em: 60, nome: 'parede rebocada' },     { id: 'piso', em: 100, nome: 'piso trocado' },
-  { id: 'lixo', em: 150, nome: 'lixo pra fora, TV na parede' }, { id: 'letreiro', em: 200, nome: 'letreiro novo aceso' },
+  { id: 'lixo', em: 150, nome: 'lixo pra fora, TV na parede' }, { id: 'letreiro', em: 200, nome: 'letreiro aceso e caça-níquel consertado' },
 ];
 export const unidadesBoteco = c => jogosDo('terreo').reduce((t, id) => t + (c.maq[id] || 0), 0);
 export const reformas = c => REFORMA.filter(r => unidadesBoteco(c) >= r.em).length;
+// O caça-níquel torto do boteco (e a alavanca do painel, que é ele) fica novo no fim da reforma.
+export const maquinaTorta = c => reformas(c) < REFORMA.length;
 // Andares abertos, de baixo pra cima.
 export const andaresAbertos = c => ANDARES.filter(a => a.id === 'terreo' || (a.vip ? c.vip : ANDARES.indexOf(a) <= (c.andares || 0)));
 export const andarAberto = (c, id) => andaresAbertos(c).some(a => a.id === id);

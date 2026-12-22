@@ -225,6 +225,9 @@ test('andares: compra em ordem, cada um libera 3 jogos e tem decoração própri
   e.andaresMaq.a1 = { caca: 999, bacara: 1 }; e.andaresMaq.a9 = { caca: 1 }; e.maquinas.caca = 5;
   R.garantirAndares(e);
   assert.deepEqual(e.andaresMaq.a1, { caca: 1 });
+  e.maquinas.roleta = 8; e.layout.roleta = [[2, 12]];
+  R.garantirAndares(e);
+  assert.ok(!e.maquinas.roleta && !e.layout.roleta, 'roleta não fica no boteco nem com o save mexido');
   assert.ok(!e.andaresMaq.a9 && !e.maquinas.caca);
 });
 
@@ -282,12 +285,33 @@ test('lugar no salão: cada jogo tem a sua regra e o bônus entra no F$', () => 
   perto(K.fpsMaquina(c, 'truco', R.ctxClicker(e)), longe * 1.3);
 });
 
+test('bar em todos os andares: só visual', () => {
+  const e = R.novoEstado(T0), c = e.clicker;
+  c.andares = K.COMUNS; c.vip = true;
+  const antes = JSON.stringify(R.previsao?.(e, T0) ?? R.taxaHora(e, T0));
+  for (const id of R.ANDARES_CIMA) assert.equal(R.vistaAndar(e, id).layout.bar.length, 1, id);
+  assert.equal(JSON.stringify(R.previsao?.(e, T0) ?? R.taxaHora(e, T0)), antes, 'não rende nada a mais');
+  const b = layout => R.lugaresDe(e, layout).find(m => m.tipo === 'pokervip').bonus;
+  assert.equal(b({ pokervip: [[5, 5]], bar: [[20, 5]] }), 0.3, 'nem atrapalha o lugar das mesas');
+});
+
+test('servidor de teste: Evolução completa deixa cada jogo no andar dele', () => {
+  const s = montar({ teste: true }), a = s.conectar('Duda');
+  const r = a.pedir('maximizarTeste');
+  assert.ok(!r.erro, r.erro);
+  const v = a.pedir('ver').estado;
+  assert.deepEqual(Object.keys(v.maquinas).sort(), ['domino', 'sinuca', 'truco']);
+  assert.ok(['caca', 'roleta', 'vinte', 'poker'].every(id => !v.layout[id]?.length));
+});
+
 test('reforma do boteco: conta os jogos do térreo', () => {
   const c = K.novoClicker(T0);
   assert.equal(K.reformas(c), 0);
   c.maq.caca = 500; assert.equal(K.reformas(c), 0, 'jogo de cima não conserta o boteco');
   c.maq.domino = 60; c.maq.sinuca = 40; assert.equal(K.reformas(c), 4);
+  assert.ok(K.maquinaTorta(c));
   c.maq.truco = 100; assert.equal(K.reformas(c), K.REFORMA.length);
+  assert.equal(K.maquinaTorta(c), false, 'boteco pronto, caça-níquel consertado');
 });
 
 test('movimento: o bar vende mais com o cassino maior; equipe, fama e cardápio mexem no F$', () => {

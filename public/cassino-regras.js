@@ -318,7 +318,7 @@ export const PECAS = {
   },
   truco:  { nome: 'Truco',  w: 8, h: 8, px: [64, 62], img: 'truco',  boteco: true, assentos: [[31, 17, 0], [8, 38, 2], [56, 38, 1], [31, 62, 3]] },
   domino: { nome: 'Dominó', w: 8, h: 8, px: [62, 60], img: 'domino', boteco: true, assentos: [[31, 15, 0], [8, 36, 2], [54, 36, 1], [31, 59, 3]] },
-  velha:     { nome: 'Caça-níquel velho', w: 2, h: 6, px: [16, 48] },
+  velha:     { nome: 'Caça-níquel do boteco', w: 2, h: 6, px: [16, 48] },
   engradado: { nome: 'Engradado de cerveja', w: 5, h: 5, px: [38, 40], boteco: true, img: 'engradado' },
   // Arte provisória (img de outra peça): andares de cima, ainda sem desenho próprio.
   mesadados: { nome: 'Mesa de dados',      w: 12, h: 7,  px: [96, 50],  img: 'blackjack', provisoria: true },
@@ -410,7 +410,7 @@ export function sala(e) {
   return { w, h, porta: { x: Math.floor(w / 2) - 4, y: h - 4, w: 8, h: 4 } };
 }
 const quantasPecas = e => {
-  const q = e.andar === 'a1' ? { ...e.maquinas, vaso: 2, dados: 2 } : e.andar ? { ...e.maquinas, vaso: 2 }
+  const q = e.andar === 'a1' ? { ...e.maquinas, bar: 1, vaso: 2, dados: 2 } : e.andar ? { ...e.maquinas, bar: 1, vaso: 2 }
     : e.clicker ? { ...e.maquinas, bar: 1, velha: 1, engradado: 2 } : { ...e.maquinas, bar: 1, vaso: 2, dados: 2 };
   for (const id of Object.keys(DECOR_PECAS)) q[id] = e.decoracao?.pecas?.[id] || 0;
   return q;
@@ -494,7 +494,7 @@ const layoutInicial = e => {
   const bar = [[w - PECAS.bar.w - 2, PAREDE + 1]];
   const cantos = p => [[1, h - PECAS[p].h - 1], [w - PECAS[p].w - 1, h - PECAS[p].h - 1]];
   const dados = [[porta.x - PECAS.dados.w - 1, h - PECAS.dados.h - 1], [porta.x + porta.w + 1, h - PECAS.dados.h - 1]];
-  if (e.andar) return e.andar === 'a1' ? { vaso: cantos('vaso'), dados } : { vaso: cantos('vaso') };
+  if (e.andar) return { bar, vaso: cantos('vaso'), ...(e.andar === 'a1' ? { dados } : {}) };
   if (e.clicker) return { bar, velha: [[2, PAREDE + 1]], engradado: cantos('engradado') };
   return { bar, dados, vaso: cantos('vaso') };
 };
@@ -926,6 +926,9 @@ export function garantirAndares(e) {
       const max = CK.MAQ[t] && CK.andarDe(t) === andar ? CK.mesasDe(t, e.clicker.maq[t] || 0) : 0;
       if (!max || !(n > 0)) delete q[t]; else if (n > max || !Number.isSafeInteger(n)) q[t] = max;
     }
+    // e a peça some do chão junto
+    const chao = (andar === 'terreo' ? e.layout : e.andaresLayout[andar]) || {};
+    for (const t of Object.keys(chao)) if ((CK.MAQ[t] || MAQUINAS[t]) && !q[t]) delete chao[t];
   }
   return e;
 }
@@ -974,7 +977,7 @@ export function lugaresDe(e, layout) {
   return jogos.map(r => {
     const g = REGRAS_LUGAR[r.tipo], outras = pecas.filter(o => o !== r);
     let bonus = 0;
-    if (g.tipo === 'folga') bonus = outras.some(o => (CK.MAQ[o.tipo] || o.tipo === 'bar') && distancia(r, o) < g.n) ? 0 : g.max;
+    if (g.tipo === 'folga') bonus = outras.some(o => (CK.MAQ[o.tipo] || (o.tipo === 'bar' && r.tipo === 'sinuca')) && distancia(r, o) < g.n) ? 0 : g.max;
     else if (g.tipo === 'perto') bonus = outras.some(o => g.de.includes(o.tipo) && distancia(r, o) <= g.n) ? g.max : 0;
     else if (g.tipo === 'turma') bonus = outras.filter(o => g.de.includes(o.tipo) && distancia(r, o) <= g.n).length * g.cada;
     else if (g.tipo === 'parede') bonus = r.y - PAREDE <= g.n ? g.max : 0;

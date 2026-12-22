@@ -1411,9 +1411,9 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     const esp = d.espelhar ? ' class="espelhada"' : '';
     let dentro;
     if ((tipo === 'caca' || p.img === 'caca') && giro === 0) dentro = `<span class="cassino-slot" style="animation-delay:${-((i * 0.37) % 2.4).toFixed(2)}s"></span>`;
-    else if (tipo === 'velha') dentro = `<button type="button" class="ck-velha" data-ck-velha tabindex="-1" title="Dá um tapa que ele funciona" aria-label="Bater no caça-níquel velho"><span class="cassino-slot"></span></button>`;
+    else if (tipo === 'velha') dentro = `<button type="button" class="ck-velha${CK.maquinaTorta(x.clicker) ? '' : ' nova'}" data-ck-velha tabindex="-1" title="${CK.maquinaTorta(x.clicker) ? 'Dá um tapa que ele funciona' : 'Consertado! Pode jogar'}" aria-label="Jogar no caça-níquel do boteco"><span class="cassino-slot"></span></button>`;
     else if (p.boteco) dentro = `<img src="cassino/boteco/${d.img}${CK.MAQ[tipo] ? `-${CK.materialDe(x.clicker?.maq[tipo] || 0)}` : ''}.png" alt="">`;
-    else if (tipo === 'bar') dentro = `<img${esp} src="${x.clicker ? 'cassino/boteco/balcao' : `cassino-local/${d.img}`}.png" alt="">` + (x.niveis.bar ? '<span class="cassino-bar-info"></span>' : '<span class="cassino-placa">Bar fechado</span>');
+    else if (tipo === 'bar') dentro = `<img${esp} src="${!x.clicker ? `cassino-local/${d.img}` : x.andar ? `cassino/boteco/bar-${x.andar}` : 'cassino/boteco/balcao'}.png" alt="">` + (x.niveis.bar ? (x.andar ? '' : '<span class="cassino-bar-info"></span>') : '<span class="cassino-placa">Bar fechado</span>');
     else if (tipo === 'dados') dentro = `<img src="cassino-local/dado-${i % 2 ? 2 : 1}.png" alt="">`;
     else {
       const arq = d.img || { roleta: 'roleta', vinte: 'blackjack', poker: 'poker-duplo', vaso: 'planta', banquinho: 'banquinho', cadeira: 'cadeira', grade: 'grade', luz: 'luz' }[tipo];
@@ -1561,8 +1561,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     // Começa com 5 pra não parecer vazio e ganha 1 a cada 50 coins/h de máquinas (até 20).
     // Com o clicker, vem do movimento do cassino (cresce com o log do F$/s).
     const clientes = Math.min(20, 5 + Math.floor(x.clicker ? Math.sqrt(R.movimentoCassino(x)) : R.taxaBase(x) / 50));
-    // nos andares de cima não tem bar: só o gerente e o segurança circulam
-    const equipe = Object.keys(x.funcionarios).filter(id => x.funcionarios[id] && (!x.andar || PAPEL[id] === 'gerente' || PAPEL[id] === 'seguranca'));
+    // no clicker o crupiê trabalha nos andares de cima (boteco não tem); o bar de lá é só visual, mas tem barman
+    const equipe = Object.keys(x.funcionarios).filter(id => x.funcionarios[id] && (!x.clicker || x.andar || PAPEL[id] !== 'crupie'));
     const nova = `${visitando?.chave}|${x.andar || ''}|${clientes}|${equipe}`;
     if (nova === assinatura) return;
     assinatura = nova;
@@ -1676,7 +1676,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     const mesas = pecas.filter(r => R.MAQUINAS[r.tipo]?.mesa || (CK.MAQ[r.tipo] && R.PECAS[r.tipo]?.w >= 10));
     if (p.papel === 'especial' && p.saindo) return Array.from({ length: s.porta.w - 2 }, (_, i) => ({ cel: [s.porta.x + 1 + i, s.h - 1], olhar: 0, some: true }));
     if (p.papel === 'cliente' || p.papel === 'especial') {
-      const temCardapio = !x.andar && x.niveis.bar && R.linhasCardapio(x).some(l => l.vendendo);
+      const temCardapio = x.niveis.bar && R.linhasCardapio(x).some(l => l.vendendo);
       if (p.papel === 'cliente' && x.niveis.bar && Math.random() < (temCardapio ? 0.35 : 0.25)) {
         const doBar = pecas.filter(r => r.tipo === 'bar').flatMap(r => ladoPeca(r, R.pecaNoGiro(R.PECAS[r.tipo], r.giro).frente || 'baixo').map(a => ({ ...a, noBar: true })));
         if (doBar.length) return doBar;
@@ -1795,7 +1795,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
           // Cliente que chegou ao balcão pede um item do cardápio (balão + coins subindo)
           if (p.noBar && !p.pedido) {
             const xAtual = salaVista();
-            const vend = !xAtual?.andar && xAtual?.niveis?.bar ? R.linhasCardapio(xAtual).filter(l => l.vendendo) : [];
+            const vend = xAtual?.niveis?.bar ? R.linhasCardapio(xAtual).filter(l => l.vendendo) : [];
             if (vend.length) {
               const soma = vend.reduce((s, l) => s + Math.max(0.1, l.porHora), 0);
               let r = Math.random() * soma, escItem = vend[0];
@@ -1811,7 +1811,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         if (p.pedido && !p.pedido.servido && t >= p.pedido.serveEm) {
           p.pedido.servido = true;
           p.pedido.balao.remove();
-          if (!reduzir) {
+          // o dinheiro do bar é um só: em cima o cliente é servido sem mostrar coins
+          if (!reduzir && !salaVista()?.andar) {
             const moeda = document.createElement('span');
             moeda.className = 'cassino-venda-bar';
             moeda.innerHTML = `<img src="fichas/roxa-1.png" alt="" draggable="false">+${fmt(Math.max(1, Math.round(p.pedido.item.preco)))}`;

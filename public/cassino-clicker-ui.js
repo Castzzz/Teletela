@@ -218,7 +218,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     const nome = K.MAQ[id].nome, n = c.maq[id], obra = K.reformas(c), mat = K.materialDe(n);
     if (obra > reformaAntes) showToast(`Boteco: ${K.REFORMA[obra - 1].nome}!`, 'success', 3500);
     if (!antes) showToast(`${nome} chegou! Já está no ${nomeAndar(K.andarDe(id))}.`, 'success', 3500);
-    else if (mat > K.materialDe(antes)) showToast(`${nome}: as mesas agora são de ${K.MATERIAIS[mat].nome.toLowerCase()} e rendem o dobro!`, 'success', 3500);
+    else if (mat > K.materialDe(antes)) showToast(`${nome}: acabamento em ${K.MATERIAIS[mat].nome.toLowerCase()} nas mesas, e rende o dobro!`, 'success', 3500);
     else if (r.marco) showToast(`${nome} chegou a ${n}: rende o dobro!`, 'success', 3500);
     else if (K.mesasDe(id, n) > K.mesasDe(id, antes)) {
       const fora = R.semLugar(estado(), id);
@@ -369,7 +369,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       h += `<div class="ck-compra${n ? '' : ' nova'}${pode ? ' pode-comprar' : ''}">${sprite(id, 30)}`
         + `<span class="ck-compra-nome"><b>${esc(K.MAQ[id].nome)}</b><small>${n ? `<span class="ck-qtd-tem">${n.toLocaleString('pt-BR')}</span> · ` : ''}${rende}${ctx.lugar[id] ? ` · <span class="ck-lugar-tag" title="Bônus pela arrumação do salão">${bonusPct(ctx.lugar[id])}</span>` : ''}${g ? ` · <span class="ck-guardada" title="O jogo rende igual. Abra espaço em Editar salão pra mesa aparecer">${g} mesa${g > 1 ? 's' : ''} sem lugar</span>` : ''}</small></span>`
         + botaoCompra(c, id, fat)
-        + (n ? `<div class="ck-marco-linha" title="${mesa ? `Com ${mesa} chega mais uma mesa. ` : ''}${prox ? `Com ${prox} rende o dobro${K.materialDe(prox) > mat ? ` e as mesas viram ${K.MATERIAIS[mat + 1].nome.toLowerCase()}` : ''}` : 'Todos os marcos alcançados'}"><span class="ck-marco"><i style="width:${pct}%"></i></span><small>${prox ? `${n}/${prox}` : 'MAX'}</small></div>` : '')
+        + (n ? `<div class="ck-marco-linha" title="${mesa ? `Com ${mesa} chega mais uma mesa. ` : ''}${prox ? `Com ${prox} rende o dobro${K.materialDe(prox) > mat ? ` e as mesas ganham acabamento em ${K.MATERIAIS[mat + 1].nome.toLowerCase()}` : ''}` : 'Todos os marcos alcançados'}"><span class="ck-marco"><i style="width:${pct}%"></i></span><small>${prox ? `${n}/${prox}` : 'MAX'}</small></div>` : '')
         + '</div>';
     }
     const obra = K.REFORMA[K.reformas(c)];
@@ -451,7 +451,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     por($('.ck-fps'), `<b>${fmtF(K.fpsAgora(c, ctx, t))}</b> F$/s faturando sozinho`);
     const vc = K.valorClique(c, ctx, t), m7 = K.mult777(c);
     slot.setAttribute('aria-label', `Puxar a alavanca: +${fmtF(vc)} F$ por giro, 7-7-7 vale ${m7}×`);
-    $('.ck-slot-letreiro').textContent = c.andares ? `7·7·7 ×${m7}` : 'NO TAPA';
+    $('.ck-slot-letreiro').textContent = K.maquinaTorta(c) ? 'NO TAPA' : `7·7·7 ×${m7}`;
     $('.ck-slot-valor').textContent = `+${fmtF(vc)} F$`;
     const giros = c.stats.giros || 0, setes = c.stats.setes || 0;
     por($('.ck-slot-dica'), `<b>7-7-7</b> (${Math.round(K.chance777(c) * 100)}%) paga <b>${m7}×</b>${giros ? ` · ${giros.toLocaleString('pt-BR')} giros (${setes}× 777)` : ''}`);
@@ -466,7 +466,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     guard.hidden = !editando();
     if (editando()) previaLugar(previa);
     $('.ck-teste-barra').hidden = !teste();
-    slot.classList.toggle('velha', !c.andares);
+    slot.classList.toggle('velha', K.maquinaTorta(c));
   }
 
   // ---- Renda passiva: as máquinas do andar soltam o que renderam (a cada 1 s) ----

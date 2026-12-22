@@ -353,7 +353,9 @@
 .ck-velha.tapa { animation: ck-tapa .32s cubic-bezier(.16, 1, .3, 1); }
 @keyframes ck-tapa { 20% { transform: rotate(9deg) translateX(3px); } 55% { transform: rotate(-9deg); } }
 .cassino-sala.editando .ck-velha { pointer-events: none; }
-/* enquanto só tem o boteco, a alavanca é a máquina velha dele */
+.ck-velha.nova { filter: none; transform: none; }
+.ck-velha.nova:hover { filter: brightness(1.12); }
+/* até o boteco ficar pronto, a alavanca é a máquina torta dele */
 .ck-slot.velha :is(.ck-slot-janela, .ck-slot-bandeja) { background: linear-gradient(170deg, #8d6a5b, #6b4a40 45%, #47302d); }
 .ck-slot.velha .ck-slot-topo { background: linear-gradient(180deg, #cfc09b, #a08b62); color: #3b2320; transform: rotate(-1.5deg); }
 .ck-slot.velha .ck-slot-topo i { animation-duration: 3.1s; opacity: .55; }
