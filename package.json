@@ -19,7 +19,7 @@
     "test:music:call": "bash scripts/electron-teste.sh tests/music-call-browser.cjs",
     "test:music:ui": "bash scripts/electron-teste.sh tests/music-lab-browser.cjs",
     "app": "sh -c '($(command -v electron || ls /usr/lib/electron*/electron | head -n1) electron/main.cjs)'",
-    "test": "node tests/runner.js",
+    "test": "node --test --test-concurrency=4 \"tests/*.test.js\"",
     "test:security": "node --test tests/security-regressions.test.js",
     "test:security:ui": "bash scripts/electron-teste.sh tests/security-browser.cjs",
     "test:microphone": "bash scripts/electron-teste.sh tests/microphone-browser.cjs",

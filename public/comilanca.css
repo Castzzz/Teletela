@@ -548,11 +548,6 @@
 }
 
 /* Poeira de área da briga (combinada com FX 32×32) */
-.comilanca-poeira {
-  position: absolute; z-index: 4; border-radius: 36%; pointer-events: none;
-  background: radial-gradient(closest-side, rgb(236 224 198 / 60%), rgb(210 192 160 / 28%) 70%, transparent);
-  animation: cml-poeira .35s ease-in-out infinite alternate;
-}
 @keyframes cml-poeira { to { transform: scale(1.06) rotate(2deg); } }
 
 /* Etiqueta de especial (logo abaixo do placar GANHO, sem tampar o número) */
@@ -853,7 +848,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .comilanca-peca, .comilanca-amigo { transition-duration: .01s !important; }
-  .comilanca-amigo .rosto, .comilanca-raios, .comilanca-poeira { animation: none !important; }
+  .comilanca-amigo .rosto, .comilanca-raios { animation: none !important; }
   .comilanca-peca.no-caminho::before { animation: none !important; }
   .comilanca-vitoria-meme, .comilanca-vitoria-meme img, .comilanca-vitoria-meme::after { animation: none !important; }
   .comilanca-caixa.suspense, .comilanca-caixa.suspense .comilanca-grade::before, .comilanca-caixa.modo-super, .comilanca-medidor.quase-cheio .comilanca-barra i, .comilanca-medidor.quase-cheio .comilanca-baus .cml-svg { animation: none !important; }

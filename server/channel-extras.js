@@ -2,6 +2,7 @@ import { validServerIcon } from '../public/server-branding.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { guardarIlegivel } from './arquivo-ilegivel.js';
 
 const defaults = () => ({ categories: [{ id: 'voice', type: 'voice', name: 'Canais de Voz' }, { id: 'text', type: 'text', name: 'Canais de Texto' }], placements: {}, nicknames: {}, afk: { channelId: '', minutes: 15 }, server: { icon: '', iconVersion: 0 } });
 const plain = value => value && typeof value === 'object' && !Array.isArray(value);
@@ -27,7 +28,10 @@ export class ChannelExtras {
         if (Object.keys(valid).length) this.data.nicknames[identity] = valid;
       }
       if (plain(saved.afk) && typeof saved.afk.channelId === 'string' && [5,10,15,30,60].includes(saved.afk.minutes)) this.data.afk = { channelId: saved.afk.channelId, minutes: saved.afk.minutes };
-    } catch { /* Sem dados novos, os canais existentes continuam nos grupos padrão. */ }
+    } catch (err) {
+      // Sem dados novos, os canais existentes continuam nos grupos padrão.
+      if (this.file) guardarIlegivel(this.file, err);
+    }
   }
   change(action) {
     const previous = structuredClone(this.data);

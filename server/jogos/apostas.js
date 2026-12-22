@@ -95,6 +95,19 @@ export function criarApostas({ io, channels, fichas, isOwner = () => false, dire
     aposta.terminouEm = agora();
   }
 
+  // Ninguém mais consegue resolver a aposta de um canal apagado: devolve o que cada um pôs.
+  function devolver(canal) {
+    const aposta = apostas.get(canal);
+    if (!aposta) return false;
+    const pendente = ['aberta', 'fechada'].includes(aposta.fase);
+    if (pendente) liquidar(aposta, null);
+    clearTimeout(timers.get(canal));
+    timers.delete(canal);
+    apostas.delete(canal);
+    salvar();
+    return pendente;
+  }
+
   // Volta do arquivo: apostas abertas que venceram durante a parada ficam fechadas.
   if (arquivo && fs.existsSync(arquivo)) {
     const dados = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
@@ -102,7 +115,9 @@ export function criarApostas({ io, channels, fichas, isOwner = () => false, dire
       if (!a?.canal || !Array.isArray(a.palpites) || !Array.isArray(a.opcoes)) continue;
       if (a.fase === 'aberta' && agora() >= a.fechaEm) a.fase = 'fechada';
       apostas.set(a.canal, a);
-      agendar(a);
+      // Canal apagado antes de o servidor devolver: os coins estavam presos, voltam agora.
+      if (channels.has(a.canal)) agendar(a);
+      else devolver(a.canal);
     }
   }
 
@@ -170,5 +185,6 @@ export function criarApostas({ io, channels, fichas, isOwner = () => false, dire
   }
 
   function atualizarTodas() { for (const canal of apostas.keys()) atualizar(canal); }
-  return { conectar, atualizar, atualizarTodas };
+  function encerrarCanal(canal) { if (devolver(canal)) aoMudarFichas(canal); }
+  return { conectar, atualizar, atualizarTodas, encerrarCanal };
 }

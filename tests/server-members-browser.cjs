@@ -168,7 +168,7 @@ app.whenReady().then(async () => {
   owner.emit('chat-message',{text:'@todos teste com aviso'});await until('window.testNotifications.length === 1');
   await js('window.Notification=window.savedNotification;document.hasFocus=window.savedHasFocus;void 0');
   assert(await js("(() => { const chat=document.querySelector('#channel-geral .channel-chat-btn').getBoundingClientRect(); const settings=document.querySelector('#channel-geral .channel-settings-btn').getBoundingClientRect(); return chat.right <= settings.left; })()"), 'Ações não cobrem o chat da call.');
-  await js('window.confirm=()=>true;void 0'); await click('#channel-geral .channel-delete-btn');
+  await click('#channel-geral .channel-delete-btn'); await click('.confirmar-dialogo button[value="sim"]');
   await until("!document.querySelector('#channel-geral') && !appState.channels.has('geral')");
   win.setSize(390, 844); await pause(150); await click('#btn-mobile-members');
   await until("document.querySelector('#server-members').getAttribute('aria-modal') === 'true'");

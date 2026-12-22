@@ -15,8 +15,7 @@ import { Server } from 'socket.io';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
-import { execSync } from 'node:child_process';
-import { randomUUID, createHash, createHmac, timingSafeEqual, scryptSync, randomBytes, createPublicKey, verify } from 'node:crypto';
+import { randomUUID, createHmac, timingSafeEqual, scryptSync, randomBytes, createPublicKey, verify } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { normalizeImageCrop } from '../public/image-crop.js';
 import { PermissionStore, PERMISSIONS } from './permission-store.js';
@@ -38,6 +37,7 @@ import { MemberAvatarStore } from './member-avatar-store.js';
 import { AccountStore, createAccountLimiter, accountClientAddress } from './account-store.js';
 import { installAccountHandlers, installAccountHttp, sendAccountState } from './accounts-protocol.js';
 import { criarGravacoes } from './gravacao.js';
+import { guardarIlegivel } from './arquivo-ilegivel.js';
 
 // Process-Level Defensive Error Boundaries
 process.on('uncaughtException', (err) => {
@@ -108,111 +108,6 @@ app.use((req, res, next) => {
 
 // Serve static assets from public/
 app.use(express.static(PUBLIC_DIR));
-
-// ----------------------------------------------------
-// Signaling / Compatibility Endpoints & Raw WebSocket Handler
-// ----------------------------------------------------
-const ROOM_RE = /^[\w-]{1,64}$/;
-
-function wsFrame(opcode, payload = Buffer.alloc(0)) {
-  const len = payload.length;
-  let head;
-  if (len < 126) {
-    head = Buffer.from([0x80 | opcode, len]);
-  } else if (len < 65536) {
-    head = Buffer.alloc(4);
-    head[1] = 126;
-    head.writeUInt16BE(len, 2);
-  } else {
-    head = Buffer.alloc(10);
-    head[1] = 127;
-    head.writeBigUInt64BE(BigInt(len), 2);
-  }
-  head[0] = 0x80 | opcode;
-  return Buffer.concat([head, payload]);
-}
-
-function wsAccept(req, socket, onText) {
-  const key = req.headers['sec-websocket-key'];
-  if (!key) {
-    socket.destroy();
-    return;
-  }
-  const accept = createHash('sha1').update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
-  socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
-    + `Sec-WebSocket-Accept: ${accept}\r\n\r\n`);
-  socket.setNoDelay(true);
-
-  let buf = Buffer.alloc(0);
-  let fragments = [];
-  let fragmentsBytes = 0;
-  socket.on('data', (chunk) => {
-    buf = Buffer.concat([buf, chunk]);
-    while (buf.length >= 2) {
-      const fin = buf[0] & 0x80;
-      const opcode = buf[0] & 0x0f;
-      const maskLen = buf[1] & 0x80 ? 4 : 0;
-      let len = buf[1] & 0x7f;
-      let off = 2;
-      if (len === 126) {
-        if (buf.length < 4) return;
-        len = buf.readUInt16BE(2);
-        off = 4;
-      } else if (len === 127) {
-        if (buf.length < 10) return;
-        len = Number(buf.readBigUInt64BE(2));
-        off = 10;
-      }
-      if (len > 1 << 20) return socket.destroy();
-      if (buf.length < off + maskLen + len) return;
-
-      const mask = buf.subarray(off, off + maskLen);
-      const payload = Buffer.from(buf.subarray(off + maskLen, off + maskLen + len));
-      if (maskLen) for (let i = 0; i < len; i++) payload[i] ^= mask[i & 3];
-      buf = buf.subarray(off + maskLen + len);
-
-      if (opcode === 0x8) return socket.end(wsFrame(0x8)); // close
-      if (opcode === 0x9) socket.write(wsFrame(0xa, payload)); // ping -> pong
-      else if (opcode === 0x1 || opcode === 0x0) {
-        // O limite vale pra mensagem inteira: sem ele, pedaços sem FIN enchem a memória sem login.
-        fragmentsBytes += payload.length;
-        if (fragmentsBytes > 1 << 20) return socket.destroy();
-        fragments.push(payload);
-        if (fin) {
-          const text = Buffer.concat(fragments).toString();
-          fragments = [];
-          fragmentsBytes = 0;
-          if (onText) onText(text);
-        }
-      }
-    }
-  });
-  socket.on('error', () => socket.destroy());
-}
-
-// Attach upgrade listener for /ws endpoint
-server.on('upgrade', (req, socket, head) => {
-  const url = new URL(req.url, 'http://localhost');
-  if (url.pathname === '/ws' && req.headers.upgrade?.toLowerCase() === 'websocket') {
-    const sala = url.searchParams.get('sala') ?? '';
-    if (!ROOM_RE.test(sala)) {
-      socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
-      return;
-    }
-    wsAccept(req, socket, (text) => {
-      // Raw WebSocket message handler (if used)
-    });
-  }
-});
-
-// Endpoint for checking WS compatibility & room validation over HTTP (T2.1.2)
-app.all('/ws', (req, res) => {
-  const sala = req.query.sala;
-  if (!sala || !ROOM_RE.test(sala)) {
-    return res.status(400).send('Invalid room name');
-  }
-  return res.status(426).send('Upgrade Required');
-});
 
 // ----------------------------------------------------
 // Data Store: Channels & Users
@@ -305,7 +200,7 @@ function loadSavedChannels() {
       }));
     }
   } catch (err) {
-    if (err.code !== 'ENOENT') console.error('⚠️ [Canais] Não deu pra ler os canais salvos:', err.message);
+    guardarIlegivel(CHANNELS_FILE, err);
   }
 }
 
@@ -383,7 +278,9 @@ function readTextLines(id) {
       try { return [JSON.parse(line)]; } catch { return []; }
     });
   } catch (err) {
-    if (err.code !== 'ENOENT') console.error(`⚠️ [Texto] Não deu pra ler #${id}:`, err.message);
+    // Só "não existe" quer dizer canal vazio. Com outro erro, devolver [] faria a limpeza
+    // regravar o arquivo em branco e apagar o histórico inteiro.
+    if (err.code !== 'ENOENT') throw new Error(`Não deu pra ler o histórico de #${id}: ${err.message}`);
     return [];
   }
 }
@@ -427,7 +324,10 @@ function appendTextOp(ch, op) {
   fs.mkdirSync(TEXT_DIR, { recursive: true });
   fs.appendFileSync(textFile(ch.id), `${JSON.stringify(op)}\n`);
   ch.opCount = (ch.opCount || 0) + 1;
-  if (ch.opCount > MAX_TEXT_OPS_BEFORE_COMPACT) rewriteTextFile(ch, readTextMessages(ch.id));
+  if (ch.opCount <= MAX_TEXT_OPS_BEFORE_COMPACT) return;
+  // A mudança já está salva: se a limpeza falhar, tenta de novo na próxima.
+  try { rewriteTextFile(ch, readTextMessages(ch.id)); }
+  catch (err) { console.error('⚠️ [Texto] Limpeza adiada:', err.message); }
 }
 
 function loadTextChannelHistory(ch) {
@@ -464,15 +364,21 @@ function appendTextMessage(ch, msg) {
   ch.lastMessageAt = msg.timestamp;
   // Passou do limite: fica com 90% (não reescreve o arquivo a cada mensagem nova)
   if (ch.count > MAX_TEXT_MESSAGES_PER_CHANNEL) {
-    const all = readTextMessages(ch.id);
-    const keep = all.slice(-Math.floor(MAX_TEXT_MESSAGES_PER_CHANNEL * 0.9));
-    for (const old of all.slice(0, all.length - keep.length)) {
-      const file = textImageFileOf(old);
-      if (file) removeTextImage(file);
-      removeTextAttachment(old);
-    }
-    rewriteTextFile(ch, keep);
-    ch.count = keep.length;
+    try { cortarHistorico(ch); }
+    catch (err) { console.error('⚠️ [Texto] Corte do histórico adiado:', err.message); }
+  }
+}
+
+function cortarHistorico(ch) {
+  const all = readTextMessages(ch.id);
+  const keep = all.slice(-Math.floor(MAX_TEXT_MESSAGES_PER_CHANNEL * 0.9));
+  // Regrava antes de apagar as imagens: se falhar, nenhuma mensagem fica sem a dela.
+  rewriteTextFile(ch, keep);
+  ch.count = keep.length;
+  for (const old of all.slice(0, all.length - keep.length)) {
+    const file = textImageFileOf(old);
+    if (file) removeTextImage(file);
+    removeTextAttachment(old);
   }
 }
 
@@ -503,7 +409,10 @@ function loadTextStorage() {
   } catch (err) {
     console.error('⚠️ [Texto] Pasta de imagens indisponível:', err.message);
   }
-  for (const ch of textChannels.values()) loadTextChannelHistory(ch);
+  for (const ch of textChannels.values()) {
+    try { loadTextChannelHistory(ch); }
+    catch (err) { console.error('⚠️ [Texto]', err.message); }
+  }
 }
 
 function roomInfoFor(user) {
@@ -511,7 +420,10 @@ function roomInfoFor(user) {
 }
 
 function deleteTextChannelData(ch) {
-  for (const msg of readTextMessages(ch.id)) {
+  let messages = [];
+  try { messages = readTextMessages(ch.id); }
+  catch (err) { console.error('⚠️ [Texto] Imagens do canal apagado ficaram no disco:', err.message); }
+  for (const msg of messages) {
     const file = textImageFileOf(msg);
     if (file) removeTextImage(file);
     removeTextAttachment(msg);
@@ -786,7 +698,7 @@ function loadSoundboard() {
       soundboard = list.filter((s) => s && SOUNDBOARD_ID_RE.test(s.id) && fs.existsSync(path.join(SOUNDBOARD_DIR, s.file || '')));
     }
   } catch (err) {
-    if (err.code !== 'ENOENT') console.error('⚠️ [Soundboard] Não deu pra ler:', err.message);
+    guardarIlegivel(SOUNDBOARD_INDEX, err);
   }
 }
 
@@ -855,9 +767,20 @@ function saveChatImage(data, mime) {
   while (chatImagesBytes > MAX_CHAT_IMAGES_TOTAL_BYTES && chatImages.length > 1) {
     const old = chatImages.shift();
     chatImagesBytes -= old.size;
+    assetChannels.delete(`/api/chat-image/${old.file}`);
     fs.rm(path.join(CHAT_IMAGE_DIR, old.file), { force: true }, () => {});
   }
   return file;
+}
+
+function removeChatImage(url) {
+  const file = String(url).split('/').pop();
+  assetChannels.delete(url);
+  const i = chatImages.findIndex(img => img.file === file);
+  if (i < 0) return;
+  chatImagesBytes -= chatImages[i].size;
+  chatImages.splice(i, 1);
+  fs.rm(path.join(CHAT_IMAGE_DIR, file), { force: true }, () => {});
 }
 
 // Arquivos ficam fora da pasta pública; só vídeos reconhecidos podem abrir no player.
@@ -1289,7 +1212,6 @@ function broadcastChannels() {
   for (const socket of io.sockets.sockets.values()) {
     const list = getChannelsSummary(socket.data.user, presence);
     socket.emit('channels-list', list);
-    socket.emit('channels-summary', list);
   }
 }
 
@@ -1712,8 +1634,9 @@ function loadRoomPassword() {
     if (typeof data?.memberSecret === 'string' && data.memberSecret.length >= 32) memberSecret = data.memberSecret;
     else saveRoomFile();
   } catch (err) {
-    if (err.code !== 'ENOENT') console.error('⚠️ [Sala] Não deu pra ler a senha da sala:', err.message);
-    else saveRoomFile();
+    // Sem saber se a sala tinha senha, ela fecha: entram as contas, e o dono põe uma senha nova.
+    if (guardarIlegivel(ROOM_FILE, err)) roomPassword = { salt: randomBytes(16).toString('hex'), hash: randomBytes(32).toString('hex') };
+    saveRoomFile();
   }
 }
 
@@ -1874,14 +1797,16 @@ const mesasPoker = criarMesasPoker({ io, channels, fichas, aoApostar, aoAcertar 
 const mesasRoleta = criarMesasRoleta({ io, channels, fichas, lucroBanca, aoApostar, aoAcertar });
 // Aviãozinho na call (sobe o multiplicador até voar pra longe); mesma carteira
 const aviaozinho = criarAviaozinho({ io, channels, fichas, aoAcertar });
+// Saldo mudou por fora da mesa: quem está jogando vê o valor novo. Jogo novo com coins entra aqui.
+const atualizarMesas = () => { for (const jogo of [mesas21, mesasPoker, mesasRoleta, aviaozinho, apostas]) jogo.atualizarTodas(); };
 // Colheita: slot de coleta solo de cada conta, mesma carteira (o app tem a chave em app.js).
 // Lançada na 5.2.0: ligada por padrão; TELINHA_COMILANCA=0 desliga.
 const COMILANCA_LIGADA = process.env.TELINHA_COMILANCA !== '0';
-const comilanca = criarComilanca({ fichas, diretorio: DATA_DIR, aoApostar, aoAcertar, aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); } });
+const comilanca = criarComilanca({ fichas, diretorio: DATA_DIR, aoApostar, aoAcertar, aoMudarFichas: atualizarMesas });
 // Apostas estilo Twitch nos canais de voz (apostas.json)
 const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.isOwner(u), diretorio: DATA_DIR, aoAcertar,
   // Saldo mudou na aposta: as mesas de 21 abertas mostram o valor novo nos assentos.
-  aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); } });
+  aoMudarFichas: atualizarMesas });
 // Cassino e roça de cada conta (atividade idle, cassino.json). TELINHA_CASSINO_TESTE=1
 // liga os botões de pular o tempo e os amigos de mentira (só em servidor local).
 // relancamento: roda uma vez (fica marcado no cassino.json). Na 5.2.0 a temporada de antes
@@ -1903,8 +1828,8 @@ const cassino = criarCassino({ io, fichas, diretorio: DATA_DIR, teste: process.e
       avatarCrop: avatarV ? normalizeImageCrop(profile?.avatarCrop || archived?.crop) : null,
     };
   },
-  aoMudarFichas: () => { mesas21.atualizarTodas(); mesasPoker.atualizarTodas(); mesasRoleta.atualizarTodas(); aviaozinho.atualizarTodas(); apostas.atualizarTodas(); } });
-server.on('close', () => cassino.gravar());
+  aoMudarFichas: atualizarMesas });
+server.on('close', () => { cassino.gravar(); cassino.parar(); });
 // 5.2.2: 500 coins de desculpa pelos bugs da Colheita pra quem já girou (fama dos
 // caça-níqueis só sobe apostando nela; o Super bônus grátis também conta). Uma vez só.
 comilanca.umaVez('desculpa-5.2.2', () => {
@@ -1915,6 +1840,8 @@ comilanca.umaVez('desculpa-5.2.2', () => {
 });
 const watchTogether = installWatchTogether({ app, io, channels, server });
 
+const PASSWORD_WINDOW_MS = 10 * 60 * 1000;
+const clientAddress = socket => accountClientAddress(socket.handshake.address, socket.handshake.headers['x-forwarded-for']);
 // Quem não tem a senha nem chega a entrar (a senha de admin também abre a porta)
 io.use((socket, next) => {
   const auth = socket.handshake.auth || {};
@@ -1933,9 +1860,13 @@ io.use((socket, next) => {
     socket.data.blockLegacyIdentity = true;
   }
   if (permissions.isOwner({ accessId })) return next();
-  if (isRoomPassword(auth.roomPassword) || isAdminKey(auth.adminKey) || isMemberKey(auth.profileId, auth.memberKey)) return next();
+  if (!roomPassword || isAdminKey(auth.adminKey) || isMemberKey(auth.profileId, auth.memberKey)) return next();
+  // Quem já entrou usa a chave de membro acima; só chute de senha gasta tentativa. O limite
+  // vem antes da conta porque o scrypt para o servidor inteiro por um instante.
+  const limited = Boolean(auth.roomPassword) && accountLimit(`room-password:${clientAddress(socket)}`, 10, PASSWORD_WINDOW_MS);
+  if (!limited && isRoomPassword(auth.roomPassword)) return next();
   const err = new Error('room-password');
-  err.data = { reason: auth.roomPassword ? 'wrong' : 'required' };
+  err.data = { reason: limited ? 'rate-limited' : auth.roomPassword ? 'wrong' : 'required' };
   next(err);
 });
 
@@ -2038,7 +1969,7 @@ io.on('connection', (socket) => {
   privateCalls.setup(socket);
   installDirectMessages({ socket, accounts, directory: DATA_DIR, io, limit: accountLimit, saveFile: saveDmFile, removeFile: file => dmFiles.remove(file) });
   if (accountSession) queueMicrotask(broadcastFriends);
-  const previewAddress = accountClientAddress(socket.handshake.address, socket.handshake.headers['x-forwarded-for']);
+  const previewAddress = clientAddress(socket);
   socket.on('link-preview', safeHandler(async (url, callback) => {
     if (typeof callback !== 'function') return;
     if (accountLimit('link-preview:' + previewAddress, 60)) return callback(null);
@@ -2062,7 +1993,6 @@ io.on('connection', (socket) => {
   // Send initial channel list and identity to client
   const summary = getChannelsSummary(user);
   socket.emit('channels-list', summary);
-  socket.emit('channels-summary', summary);
   socket.emit('me', { id: user.id, name: user.name, color: user.color, sfu: Boolean(SFU_SECRET), admin: Boolean(OWNER_KEY), music: Boolean(music) });
 
 
@@ -2081,11 +2011,7 @@ io.on('connection', (socket) => {
     if (todos === true) quantos = fichas.resetarTodas();
     else if (typeof chave === 'string' && fichas.resetar(chave)) quantos = 1;
     else return cb({ success: false, error: 'Essa pessoa não tem coins ainda.' });
-    mesas21.atualizarTodas();
-    mesasPoker.atualizarTodas();
-    mesasRoleta.atualizarTodas();
-    aviaozinho.atualizarTodas();
-    apostas.atualizarTodas();
+    atualizarMesas();
     cb({ success: true, quantos, lista: fichas.lista() });
   }));
   // O dono soma ou tira quantas fichas quiser de uma pessoa.
@@ -2096,11 +2022,7 @@ io.on('connection', (socket) => {
     if (!Number.isSafeInteger(quanto) || !quanto || Math.abs(quanto) > 1_000_000_000) return cb({ success: false, error: 'Digite quantos coins.' });
     const saldo = typeof chave === 'string' ? fichas.ajustar(chave, quanto) : null;
     if (saldo == null) return cb({ success: false, error: 'Essa pessoa não tem coins ainda.' });
-    mesas21.atualizarTodas();
-    mesasPoker.atualizarTodas();
-    mesasRoleta.atualizarTodas();
-    aviaozinho.atualizarTodas();
-    apostas.atualizarTodas();
+    atualizarMesas();
     cb({ success: true, saldo, lista: fichas.lista() });
   }));
   socket.on('admin-login', safeHandler((raw, callback) => {
@@ -2112,12 +2034,14 @@ io.on('connection', (socket) => {
     const cb = safeCallback(callback);
     if (permissions.isOwner(user)) return cb({ success: true });
     if (permissions.data.ownerId) return cb({ success: false, error: 'O servidor já tem dono. Peça um cargo ou use a recuperação de propriedade.' });
+    if (accountLimit(`owner-key:${clientAddress(socket)}`, 10, PASSWORD_WINDOW_MS)) return cb({ success: false, error: 'Muitas tentativas. Espere 10 minutos.' });
     if (!isOwnerKey(safeObject(raw).key)) return cb({ success: false, error: 'Chave de propriedade incorreta.' });
     try { permissions.setOwner(user.accessId); refreshPermissions(); cb({ success: true }); }
     catch { cb({ success: false, error: 'Não foi possível salvar a propriedade.' }); }
   }));
   socket.on('owner-recover', safeHandler((raw, callback) => {
     const cb = safeCallback(callback);
+    if (accountLimit(`owner-key:${clientAddress(socket)}`, 10, PASSWORD_WINDOW_MS)) return cb({ success: false, error: 'Muitas tentativas. Espere 10 minutos.' });
     if (!isOwnerKey(safeObject(raw).key)) return cb({ success: false, error: 'Chave de recuperação incorreta.' });
     try { permissions.setOwner(user.accessId); refreshPermissions(); cb({ success: true }); }
     catch { cb({ success: false, error: 'Não foi possível recuperar a propriedade.' }); }
@@ -2386,7 +2310,6 @@ io.on('connection', (socket) => {
         streamQuality: targetUser.streamQuality
       };
       io.to(targetUser.channelId).emit('user-state-changed', statePayload);
-      io.to(targetUser.channelId).emit('user-state-updated', statePayload);
     }
     broadcastChannels();
     cb({ success: true });
@@ -2423,6 +2346,7 @@ io.on('connection', (socket) => {
     }
     channels.delete(channel.id);
     saveChannels();
+    apostas.encerrarCanal(channel.id);
     dailyCalls.removeChannel(channel.id);
     broadcastChannels();
     cb({ success: true });
@@ -2432,7 +2356,6 @@ io.on('connection', (socket) => {
   socket.on('get-channels', safeHandler(() => {
     const list = getChannelsSummary(user);
     socket.emit('channels-list', list);
-    socket.emit('channels-summary', list);
   }));
 
   // Dynamic channel creation (Defensive & collision-safe)
@@ -2509,7 +2432,10 @@ io.on('connection', (socket) => {
     const cb = safeCallback(maybeCallback);
     if (privateCalls.busy(socket)) return cb({ success: false, error: 'Encerre a ligação privada antes de entrar no canal.' });
     const rawChanId = typeof payload.channelId === 'string' ? payload.channelId.trim().toLowerCase() : '';
-    const cleanChannelId = rawChanId.slice(0, 64).replace(/[^a-z0-9_-]/g, '') || 'geral';
+    const safeChannelId = rawChanId.slice(0, 64).replace(/[^a-z0-9_-]/g, '') || 'geral';
+    // Canal temporário novo segue a regra do "Criar canal": "__" separa canal e pessoa no SFU, e
+    // a voz de "geral__x" cairia na gravação de "geral" sem o aviso de REC.
+    const cleanChannelId = channels.has(safeChannelId) ? safeChannelId : safeChannelId.replace(/_{2,}/g, '_');
 
     // Confere antes de mexer no perfil ou sair da call atual. Admin e criador também precisam.
     const destination = channels.get(cleanChannelId);
@@ -2566,7 +2492,6 @@ io.on('connection', (socket) => {
         isSpeaking: user.isSpeaking
       };
       io.to(cleanChannelId).emit('user-state-changed', stateEvt);
-      io.to(cleanChannelId).emit('user-state-updated', stateEvt);
       broadcastChannels();
       return cb({ success: true });
     }
@@ -2635,7 +2560,6 @@ io.on('connection', (socket) => {
       soundSeed
     };
     socket.to(cleanChannelId).emit('user-joined', joinedPayload);
-    socket.to(cleanChannelId).emit('user-channel-joined', joinedPayload);
 
     // 3. Broadcast channels list globally so all users see updated presence
     broadcastChannels();
@@ -2716,7 +2640,6 @@ io.on('connection', (socket) => {
 
     // Emit state update to everyone in the channel
     io.to(channelId).emit('user-state-changed', statePayload);
-    io.to(channelId).emit('user-state-updated', statePayload);
 
     // If presence-affecting attributes changed, broadcast global channels-list
     if (presenceChanged) {
@@ -3140,9 +3063,13 @@ io.on('connection', (socket) => {
         if (file) removeTextImage(file);
         removeTextAttachment(msg);
         if (!ephemeral) target.ch.count = Math.max(0, target.ch.count - 1);
-      } else if (msg.attachment) {
-        const file = msg.attachment.url.split('/').pop();
-        if (ATTACHMENT_FILE_RE.test(file)) chatAttachments.remove(file);
+      } else {
+        if (msg.image) removeChatImage(msg.image.url);
+        if (msg.attachment) {
+          const file = msg.attachment.url.split('/').pop();
+          if (ATTACHMENT_FILE_RE.test(file)) chatAttachments.remove(file);
+          assetChannels.delete(msg.attachment.url);
+        }
       }
     } catch (err) {
       console.error('⚠️ [Texto] Não deu pra apagar:', err.message);
@@ -3395,10 +3322,17 @@ io.on('connection', (socket) => {
     if (!ch || !permissions.visible(user, ch)) return cb({ success: false, messages: [], hasMore: false });
     if (typeof payload.before !== 'string') {
       const messages = ch.recent.filter(m => canSeeChatMessage(user, m)).slice(-TEXT_PAGE_SIZE);
-      return cb({ success: true, messages: messages.map(messageAuthor), hasMore: ch.count > messages.length });
+      // Sussurro e temporária não vão pro disco nem entram na conta.
+      const saved = messages.filter(m => !m.whisperTo?.length && !m.expiresAt).length;
+      return cb({ success: true, messages: messages.map(messageAuthor), hasMore: ch.count > saved });
     }
     const all = readTextMessages(ch.id).filter(m => canSeeChatMessage(user, m));
-    const idx = all.findIndex((m) => m.id === payload.before);
+    let idx = all.findIndex((m) => m.id === payload.before);
+    if (idx < 0) {
+      // A mais antiga da tela era um sussurro ou temporária (só em memória): continua pela data.
+      const at = ch.recent.find(m => m.id === payload.before && canSeeChatMessage(user, m))?.timestamp ?? payload.beforeAt;
+      if (Number.isFinite(at)) idx = all.findLastIndex(m => m.timestamp <= at) + 1;
+    }
     if (idx <= 0) return cb({ success: true, messages: [], hasMore: false });
     const start = Math.max(0, idx - TEXT_PAGE_SIZE);
     cb({ success: true, messages: all.slice(start, idx).map(messageAuthor), hasMore: start > 0 });
@@ -3633,6 +3567,7 @@ io.on('connection', (socket) => {
   }));
 
   // Stage reactions (floating emojis)
+  const reactionTimes = []; // até 15 a cada 3 s
   socket.on('reaction', safeHandler((rawPayload) => {
     if (!isPlainObject(rawPayload) || !user.channelId) return;
     if (typeof rawPayload.emoji !== 'string') return;
@@ -3640,6 +3575,10 @@ io.on('connection', (socket) => {
     // Qualquer emoji (família, bandeira e tom de pele passam de 8 caracteres), mas só emoji
     const cleanEmoji = rawPayload.emoji.trim();
     if (!cleanEmoji || cleanEmoji.length > 32 || !EMOJI_RE.test(cleanEmoji)) return;
+    const now = Date.now();
+    while (reactionTimes.length && now - reactionTimes[0] > 3000) reactionTimes.shift();
+    if (reactionTimes.length >= 15) return;
+    reactionTimes.push(now);
 
     io.to(user.channelId).emit('reaction', {
       channelId: user.channelId,
@@ -3715,7 +3654,6 @@ function leaveCurrentChannel(socket) {
 
     // Notify remaining channel members
     socket.to(channelId).emit('user-left', leftPayload);
-    socket.to(channelId).emit('user-channel-left', leftPayload);
 
     // Canal temporário vazio some (os criados pelo "Criar Canal" ficam salvos)
     if (channel.temporary && channel.users.size === 0) {
@@ -3748,29 +3686,8 @@ function revokeSfuMedia(id, attempt = 0) {
 }
 
 // ----------------------------------------------------
-// System Loopback Initialization & Server Startup
+// Início do servidor
 // ----------------------------------------------------
-
-function ensureLinuxSystemAudioSource() {
-  if (process.platform !== 'linux') return;
-  try {
-    const sources = execSync('pactl list short sources', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    if (!sources.includes('som_do_pc')) {
-      const sink = execSync('pactl get-default-sink', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-      if (sink) {
-        execSync(
-          `pactl load-module module-remap-source master="${sink}.monitor" source_name=som_do_pc source_properties=device.description="Som_do_PC_Jogos_e_Videos"`,
-          { stdio: 'ignore' }
-        );
-        console.log('🔊 [Audio Loopback] Fonte virtual "som_do_pc" configurada via pactl.');
-      }
-    } else {
-      console.log('🔊 [Audio Loopback] Fonte virtual "som_do_pc" já ativa no PipeWire/PulseAudio.');
-    }
-  } catch {
-    // Silently continue if pactl is not installed or running in container
-  }
-}
 
 function getLocalIPs() {
   const interfaces = os.networkInterfaces();
@@ -3815,21 +3732,14 @@ const saveDailyCallsOnExit = () => dailyCalls.checkpoint();
 server.on('close', () => { clearInterval(dailyCallTimer); dailyCalls.checkpoint(); process.off('exit', saveDailyCallsOnExit); });
 
 function startServer(port = PORT, host = '0.0.0.0') {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
     server.listen(port, host, () => {
+      server.off('error', reject);
       process.once('exit', saveDailyCallsOnExit);
-      ensureLinuxSystemAudioSource();
-      const ips = getLocalIPs();
-      console.log('\n=======================================================');
-      console.log('📺 TELINHA - SERVIDOR DE SINALIZAÇÃO & CANAIS INICIADO');
-      console.log('📺 Telinha - Servidor de Sinalização & Canais Iniciado');
-      console.log('=======================================================');
-      console.log(`👉 Acesso Local:   http://localhost:${port}`);
-      ips.forEach(ip => {
-        console.log(`👉 Na mesma rede:  http://${ip}:${port}`);
-      });
-      console.log('🔊 Canais ativos: Geral, Cinema, Futebol, Gameplay');
-      console.log('=======================================================\n');
+      const real = server.address().port;
+      console.log(`📺 Telinha no ar: http://localhost:${real}`);
+      getLocalIPs().forEach(ip => console.log(`   Na mesma rede: http://${ip}:${real}`));
       resolve(server);
     });
   });
@@ -3841,7 +3751,11 @@ const isDirectRun = Boolean(process.argv[1]) && (
 );
 
 if (isDirectRun) {
-  startServer(PORT, '0.0.0.0');
+  // Porta ocupada: sai com erro (antes o processo ficava vivo sem atender ninguém).
+  startServer(PORT, '0.0.0.0').catch((err) => {
+    console.error('❌ O servidor não abriu a porta:', err.message);
+    process.exit(1);
+  });
   let closing = false;
   const stopServer = async () => {
     if (closing) return;

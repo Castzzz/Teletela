@@ -243,7 +243,7 @@
   .form-input, .form-select, .theme-btn, .primary-button, .server-members-search input,
   .soundboard-tile, .account-modes button, .dice-presets button, .screen-picker-item,
   .popover-menu-item, .toast, .server-member, .room-icon, .watch-connect, .dice-result,
-  .music-current, .music-result, .diagnostic-card, .search-result, .profile-card-big,
+  .music-result, .diagnostic-card, .search-result, .profile-card-big,
   .btn-topbar-action, .btn-topbar-tool, .dock-btn, .stream-tab-chip, .stage-cinema-strip,
   .stage-cinema-toggle, .music-stage-miniplayer,
   .settings-presence-row, .account-recovery-result, .mobile-settings-group, .mobile-row-icon,
@@ -333,7 +333,7 @@
   border-radius: 0; border-bottom: 1px solid var(--border-subtle);
 }
 [data-visual="terminal"] :is(.user-popover-label, .profile-quick-heading, .mobile-settings-row > span:nth-child(2),
-  .soundboard-name, .music-heading-copy h3, .dice-history strong, .pins-head, .friends-heading h2) { font-family: var(--term-fonte); }
+  .soundboard-name, .dice-history strong, .pins-head, .friends-heading h2) { font-family: var(--term-fonte); }
 [data-visual="terminal"] .mobile-profile-hero { background: var(--term-fundo); border-bottom: 2px solid var(--term-linha); }
 [data-visual="terminal"] .mobile-settings-group { background: var(--term-papel); border: 1px solid var(--term-linha); }
 [data-visual="terminal"] :is(.friends-panel, .mobile-sheet, .server-members) { border-top: 2px solid var(--term-destaque); }
@@ -377,9 +377,9 @@
 }
 
 [data-visual="terminal"] :is(.hotkey-btn, .permission-list, .screen-picker-item, .screen-picker-item img,
-  .music-heading-icon, .music-current-art, .player-stream-icon, .account-modes, .account-modes button,
+  .player-stream-icon, .account-modes, .account-modes button,
   #player-controls button, .mobile-callbar, .stage-controls-right > .btn-control-icon) { border-radius: 2px; }
-[data-visual="terminal"] :is(.music-current, .dice-result, .account-recovery-result) {
+[data-visual="terminal"] :is(.dice-result, .account-recovery-result) {
   background: var(--term-fundo); border-inline-start: 3px solid var(--term-destaque);
 }
 [data-visual="terminal"] .mic-test-meter {
@@ -392,7 +392,7 @@
 [data-visual="terminal"] #btn-mic-test:hover { background: var(--term-selecao); }
 [data-visual="terminal"] :is(.account-modes, .profile-preview-label, .permission-list legend, .hotkey-btn,
   .profile-card-name, .mobile-nav button, .mobile-callbar-open strong, .soundboard-head strong,
-  .watch-modal h3, .dice-history-heading h3, .music-current-heading) { font-family: var(--term-fonte); }
+  .watch-modal h3, .dice-history-heading h3) { font-family: var(--term-fonte); }
 [data-visual="terminal"] .friend-button {
   flex-direction: row; gap: 12px; padding: 10px 4px; border: 0;
   border-bottom: 1px solid var(--term-linha); border-radius: 0; background: transparent;
@@ -430,12 +430,12 @@
 
 /* O resto da moldura também fala em mono: botões, cabeçalhos, avisos e o chat. */
 [data-visual="terminal"] :is(.btn-topbar-action, .btn-topbar-tool, .home-header-actions button,
-  .reaction-trigger, .chat-welcome-banner, .server-member-name, .server-member, .chat-msg-author,
+  .reaction-trigger, .chat-welcome-banner, .server-member,
   .chat-msg-header, .chat-input, #chat-input, .voice-panel-info, .user-profile, .channel-user,
   .terminal-canal-nome small, .category-header) {
   font-family: var(--term-fonte);
 }
-[data-visual="terminal"] :is(.chat-msg-body, .chat-msg-text) { font: 13.5px/1.55 var(--term-fonte); }
+[data-visual="terminal"] .chat-msg-body { font: 13.5px/1.55 var(--term-fonte); }
 [data-visual="terminal"] :is(.category-header, .server-members-group h3) { letter-spacing: 0; }
 [data-visual="terminal"] :is(.user-dock, .reactions-bar, .reaction-trigger, .btn-chat-send,
   .chat-welcome-banner, .stage-controls-bar :is(button, .btn-control-icon)) { border-radius: 2px; }
@@ -547,7 +547,7 @@
 /* ---------- Letras: mono na linha inteira ---------- */
 /* Nome e tempo de quem está na call eram sem serifa no meio das colunas mono. */
 [data-visual="terminal"] :is(.lounge-user-name, .user-call-timer, .channel-user-name, .channel-user-time, .voice-panel-status, .voice-panel-channel,
-  .user-dock .user-name, .user-status-text, .server-member-name, .modal-card .form-group > label, .control-label) { font-family: var(--term-fonte); letter-spacing: 0; }
+  .user-dock .user-name, .user-status-text, .modal-card .form-group > label, .control-label) { font-family: var(--term-fonte); letter-spacing: 0; }
 
 /* ---------- Acabamentos ---------- */
 [data-visual="terminal"] :is(.category-header, .settings-nav-caption) { font-size: 11.5px; }

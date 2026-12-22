@@ -126,17 +126,19 @@ export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = 
         h.ganho = h.resultado === 'Empatou' ? h.aposta : h.resultado !== 'Ganhou' ? 0
           : !p.segunda && natural(h.cartas) ? h.aposta + Math.ceil(h.aposta * 3 / 2 / 5) * 5 : 2 * h.aposta;
       }
-    } else if (vencedores.length) {
+    } else {
       // Entre amigos o pote vai pros vencedores na proporção do que cada um apostou.
+      // Todo mundo estourou: não tem vencedor, e cada um recebe de volta o que pôs.
+      const recebem = vencedores.length ? vencedores : pessoas;
       // Partes de 5 em 5: a sobra vai pelos assentos, de 5 em 5 (o que não fecha 5, de 1 em 1).
       // Sem aposta de ninguém, divide igual.
-      const base = soma(vencedores.map(p => p.aposta));
+      const base = soma(recebem.map(p => p.aposta));
       let pago = 0;
-      for (const p of vencedores) {
-        p.ganho = Math.floor((base ? mesa.pote * p.aposta / base : mesa.pote / vencedores.length) / 5) * 5;
+      for (const p of recebem) {
+        p.ganho = base === mesa.pote ? p.aposta : Math.floor((base ? mesa.pote * p.aposta / base : mesa.pote / recebem.length) / 5) * 5;
         pago += p.ganho;
       }
-      for (let i = 0; pago < mesa.pote; i = (i + 1) % vencedores.length) { const d = mesa.pote - pago >= 5 ? 5 : 1; vencedores[i].ganho += d; pago += d; }
+      for (let i = 0; pago < mesa.pote; i = (i + 1) % recebem.length) { const d = mesa.pote - pago >= 5 ? 5 : 1; recebem[i].ganho += d; pago += d; }
     }
     let pago = 0;
     for (const p of pessoas) {

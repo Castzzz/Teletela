@@ -31,15 +31,10 @@ import {
   VoiceActivityDetector,
   VolumeMixerManager,
   DeafenController,
-  isSystemAudioLabel,
-  isMicrophoneLabel,
-  detectAudioDevices,
   refreshAudioDevices,
   generateSystemAudioConstraints,
-  generateMicrophoneConstraints,
   enhanceOpusStereoSdp,
   enhanceOpusVoiceSdp,
-  configureAudioSenderBitrate,
   sanitizeVolumePercent,
   setRemoteElementMuted
 } from './audio-manager.js';
@@ -644,14 +639,16 @@ socket.on('connect_error', (err) => {
   if (err?.message !== 'room-password') return;
   const wrong = err.data?.reason === 'wrong';
   if (wrong) saveRoomAccess({ password: '' });
-  openRoomPasswordModal(wrong);
+  const limited = err.data?.reason === 'rate-limited';
+  openRoomPasswordModal(limited ? 'Muitas tentativas. Espere 10 minutos e tente de novo.' : wrong ? 'Senha errada. Tenta de novo.' : '');
 });
 
-function openRoomPasswordModal(wrong) {
+function openRoomPasswordModal(error) {
   const modal = $('#modal-room-password');
   if (!modal) return;
   $('#modal-settings')?.classList.add('hidden');
-  $('#room-password-error').classList.toggle('hidden', !wrong);
+  $('#room-password-error').textContent = error;
+  $('#room-password-error').classList.toggle('hidden', !error);
   modal.classList.remove('hidden');
   const input = $('#input-room-password');
   input.value = '';
@@ -710,6 +707,7 @@ socket.on('connect', () => {
 
   // Reconectar retoma apenas a call já escolhida e a senha guardada nesta janela.
   if (appState.currentChannelId) requestChannelJoin(appState.currentChannelId, activeChannelPassword);
+  refreshTextAfterReconnect();
 });
 
 socket.on('disconnect', (reason) => {
@@ -797,8 +795,6 @@ const handleChannelsSummary = (channelsList) => {
   syncSfuVoice();
 };
 
-// O servidor manda cada evento com dois nomes (compatibilidade). Escutar os dois
-// rodava tudo duas vezes: avisos repetidos e ofertas de vídeo criadas em dobro.
 socket.on('channel-layout', payload => {
   if (!payload || !Array.isArray(payload.categories)) return;
   appState.channelLayout = payload;
@@ -3277,7 +3273,7 @@ function restoreReading() {
   }
   if (target.reply) {
     if (!chatMessageEl(target.reply) && state?.hasMore && oldest) {
-      loadTextHistory(id, oldest.id);
+      loadTextHistory(id, oldest);
       return;
     }
     readingTarget = null;
@@ -3289,7 +3285,7 @@ function restoreReading() {
     return;
   }
   if (target.at && state?.hasMore && oldest?.timestamp > target.at) {
-    loadTextHistory(id, oldest.id);
+    loadTextHistory(id, oldest);
     return;
   }
   readingTarget = null;
@@ -3451,13 +3447,13 @@ function closeTextView() {
   renderChannelChat(appState.currentChannelId);
 }
 
-function loadTextHistory(id, before = null) {
+function loadTextHistory(id, before = null) { // before: a mensagem mais antiga já carregada
   const state = appState.textMessages.get(id) || { messages: [], hasMore: false, loading: false };
   if (state.loading) return;
   state.loading = true;
   appState.textMessages.set(id, state);
   if (!before) renderTextChat(); // mostra "carregando" enquanto chega
-  socket.timeout(10000).emit('text-history', before ? { channelId: id, before } : { channelId: id }, (err, res) => {
+  socket.timeout(10000).emit('text-history', before ? { channelId: id, before: before.id, beforeAt: before.timestamp } : { channelId: id }, (err, res) => {
     state.loading = false;
     if (!appState.textChannels.has(id)) return;
     if (err || !res?.success) {
@@ -3482,6 +3478,31 @@ function loadTextHistory(id, before = null) {
     // Carregou as antigas em cima: a tela não pula
     if (manterLeitura) container.scrollTop = container.scrollHeight - keepFromBottom;
     restoreReading();
+  });
+}
+
+// O que mandaram, editaram ou apagaram enquanto o app estava sem conexão não chega sozinho.
+function refreshTextAfterReconnect() {
+  const id = appState.textView;
+  for (const other of [...appState.textMessages.keys()]) if (other !== id) appState.textMessages.delete(other);
+  const state = appState.textMessages.get(id);
+  if (!state?.messages.length) return;
+  socket.timeout(10000).emit('text-history', { channelId: id }, (err, res) => {
+    if (appState.textMessages.get(id) !== state) return;
+    // Sem resposta: esquece o que estava guardado, pra buscar tudo ao abrir de novo.
+    if (err || !res?.success) return void appState.textMessages.delete(id);
+    const page = new Set(res.messages.map((m) => m.id));
+    const overlap = state.messages.findIndex((m) => page.has(m.id));
+    // Sem mensagem em comum faltou mais que uma página: recomeça da mais nova.
+    if (overlap < 0) state.hasMore = res.hasMore;
+    state.messages = [...state.messages.slice(0, Math.max(0, overlap)), ...res.messages];
+    if (appState.textView !== id) return;
+    const container = $('#chat-messages');
+    const follow = overlap < 0 || container.classList.contains('follow-latest');
+    const top = container.scrollTop;
+    renderTextChat(follow);
+    if (!follow) container.scrollTop = top;
+    requestAnimationFrame(recordVisibleMessages);
   });
 }
 
@@ -3608,7 +3629,7 @@ function setupTextChannels() {
     e.target.classList.toggle('follow-latest', distance <= 2);
     if (distance <= 2 || !state.hasMore || state.loading || e.target.scrollTop > 60) return;
     const oldest = state.messages[0];
-    if (oldest) loadTextHistory(id, oldest.id);
+    if (oldest) loadTextHistory(id, oldest);
   });
 }
 
@@ -6925,12 +6946,14 @@ class SfuSession {
   retryLater() {
     if (this.closed) return;
     this.resetPeer();
-    if (++this.retries > 5) {
+    // A voz do canal não desiste: sem ela a pessoa ficaria muda sem aviso. Quem encerra é o
+    // syncSfuVoice, quando alguém sai ou muda de canal.
+    if (++this.retries > 5 && (this.kind !== 'voice' || this.privateId)) {
       console.warn(`[SFU] Desisti de conectar (${this.role} de ${this.ownerId})`);
       this.close();
       return;
     }
-    setTimeout(() => this.start(), 1500 * this.retries);
+    setTimeout(() => this.start(), 1500 * Math.min(this.retries, 10));
   }
 
   send(data) {

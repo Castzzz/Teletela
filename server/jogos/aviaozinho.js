@@ -180,7 +180,7 @@ export function criarAviaozinho({ io, channels, fichas = new FichasStore(), relo
     const chave = user.accountId ? user.accessId : null;
     socket.on('disconnect', () => {
       usuarios.delete(socket.id);
-      limites.delete(socket.id);
+      limites.delete(chave || socket.id);
     });
     socket.on('jogar-aviaozinho', (pedido, cb) => {
       if (typeof cb !== 'function') return;

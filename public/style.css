@@ -592,10 +592,8 @@ ul {
 .activity-game-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .activity-time { white-space: nowrap; flex-shrink: 0; }
 .channel-user-info .game-activity { display: grid; grid-template-columns: 13px minmax(0, 1fr); row-gap: 1px; }
-.channel-user-info .activity-game-prefix { display: none; }
 .channel-user-info .activity-time { grid-column: 2; font-size: 10px; }
 .lounge-user-card > .game-activity { display: grid; grid-template-columns: 13px minmax(0, 1fr); width: 100%; margin-top: 0; }
-.lounge-user-card .activity-game-prefix { display: none; }
 .lounge-user-card .activity-game-name { white-space: normal; overflow-wrap: anywhere; }
 .lounge-user-card .activity-time { grid-column: 1 / -1; text-align: center; }
 #profile-card-activity .game-activity, #user-popover-activity .game-activity { flex-wrap: wrap; font-size: 12px; }
@@ -796,7 +794,7 @@ ul {
 }
 
 
-.dock-btn.btn-dock-share.sharing, .dock-btn.active-sharing {
+.dock-btn.btn-dock-share.sharing {
   background: var(--accent-red);
   color: #fff;
 }
@@ -910,12 +908,6 @@ ul {
   color: var(--text-header);
 }
 
-.lounge-subtitle {
-  color: var(--text-muted);
-  max-width: 520px;
-  font-size: 14px;
-  margin-top: 6px;
-}
 
 .lounge-users-grid {
   display: flex;
@@ -985,12 +977,6 @@ ul {
   transform: translateY(-1px);
 }
 
-.hint-text {
-  font-size: 12.5px;
-  color: var(--text-muted);
-  max-width: 480px;
-  line-height: 1.4;
-}
 
 /* ================= VIDEOS GRID & TILES ================= */
 .videos-grid {
