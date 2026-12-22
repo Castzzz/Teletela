@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarMotor, COLS, LINS, TETO, CONSOLO_MAX, precoCompra, pagaCluster, girosPorScatter, WILD } from '../public/portais-motor.js';
+import { criarMotor, MAX_WILD_MULT, COLS, LINS, TETO, CONSOLO_MAX, precoCompra, pagaCluster, girosPorScatter, WILD } from '../public/portais-motor.js';
 import { criarPortais, APOSTAS, INTERVALO, PITY_SECOS } from '../server/jogos/portais.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
 
@@ -224,4 +224,18 @@ test('portais-motor: giro garantido paga pouco e nunca abre bônus (senão o RTP
     assert.ok(j.total > 0 && j.total <= 100 * CONSOLO_MAX, String(j.total));
     assert.equal(j.bonus.length, 0);
   }
+});
+
+test('portais-motor: o bônus começa sem Portal nenhum e nenhum Portal passa do limite', () => {
+  const m = criarMotor({ aleatorio: semente(77) });
+  let vistos = 0;
+  for (let i = 0; i < 400; i++) {
+    const r = m.jogar(10, i % 2 ? 'bonus' : 'ante');
+    if (!r.bonus.length) continue;
+    vistos++;
+    const inicio = r.bonus[0].eventos.find(e => e.tipo === 'inicio');
+    assert.equal(inicio.grade.flat().filter(c => (c?.id ?? c) === WILD).length, 0, 'primeiro giro sem Portal na grade');
+    for (const g of r.bonus) for (const w of g.wilds.values()) assert.ok(w.mult <= MAX_WILD_MULT);
+  }
+  assert.ok(vistos >= 200);
 });

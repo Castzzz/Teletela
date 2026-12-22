@@ -763,10 +763,11 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
     -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
     border: 1px solid var(--vidro-borda);
     box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 18px 48px rgb(0 0 0 / .4);
-    transform-origin: top center;
+    transform-origin: top center; max-height: min(440px, 60dvh); scrollbar-width: thin; scrollbar-color: var(--vidro-trilho) transparent;
   }
+  /* Sem fundo próprio: senão herda o cinza do Clássico e tampa o vidro da lista. */
   :root[data-vidro] select option {
-    flex-direction: row; gap: 8px; min-height: 42px; padding: 10px 16px 10px 12px; border-radius: 0;
+    background: transparent; flex-direction: row; gap: 8px; min-height: 42px; padding: 10px 16px 10px 12px; border-radius: 0;
     color: var(--text-header); font-size: 14px; font-weight: 450;
   }
   :root[data-vidro] select option + option { box-shadow: inset 0 1px 0 var(--vidro-borda); }
@@ -779,6 +780,11 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   :root[data-vidro] select option:not(:checked)::checkmark { visibility: hidden; content: '✓'; }
   :root[data-vidro] select optgroup { padding: 0; }
   :root[data-vidro] select optgroup::before, :root[data-vidro] select legend { padding: 10px 16px 4px; color: var(--text-muted); font-size: 12px; font-weight: 600; }
+}
+
+/* Firefox não deixa desenhar a lista: ela vem do sistema, então pelo menos usa a base opaca do Vidro. */
+@supports not (appearance: base-select) {
+  :root[data-vidro] select :is(option, optgroup) { background-color: rgb(var(--vidro-base)); color: var(--text-header); }
 }
 
 /* ---------- Reações rápidas (como as reações do iMessage) ---------- */

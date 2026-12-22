@@ -115,7 +115,7 @@
 .xadrez-abas { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; padding: 3px; border-radius: 10px; background: var(--bg-tertiary); }
 .xadrez-abas button {
   padding: .42rem .5rem; border: 0; border-radius: 7px; background: none; color: var(--text-muted);
-  cursor: pointer; font: 700 .82rem inherit;
+  cursor: pointer; font-family: inherit; font-weight: 700; font-size: .82rem;
 }
 .xadrez-abas button[aria-selected="true"] { background: var(--accent-brand, #5865f2); color: #fff; }
 .xadrez-abas button:disabled { opacity: .45; cursor: not-allowed; }
@@ -123,17 +123,19 @@
   margin: 0; padding: .5rem .65rem; border-radius: 9px; font-size: .84rem; font-weight: 600;
   background: var(--bg-tertiary); color: var(--text-header); border: 1px solid var(--border-subtle);
 }
+.xadrez-controles { display: grid; gap: .7rem; }
+.xadrez-controles:empty { display: none; }
 .xd-cfg, .xd-aparencia { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
 .xd-cfg label, .xd-aparencia label { display: grid; gap: .2rem; font-size: .74rem; color: var(--text-muted); }
 .xd-cfg select, .xd-aparencia select {
   padding: .36rem .45rem; border-radius: 8px; border: 1px solid var(--border-subtle);
-  background: var(--bg-tertiary); color: var(--text-header); font: 600 .8rem inherit;
+  background: var(--bg-tertiary); color: var(--text-header); font-family: inherit; font-weight: 600; font-size: .8rem;
 }
 .xd-linha-btns { display: flex; flex-wrap: wrap; gap: .4rem; }
 .xd-btn {
   flex: 1 1 auto; padding: .48rem .7rem; border-radius: 9px; cursor: pointer;
   border: 1px solid var(--border-subtle); background: var(--bg-tertiary); color: var(--text-header);
-  font: 700 .8rem inherit;
+  font-family: inherit; font-weight: 700; font-size: .8rem;
 }
 .xd-btn:hover:not(:disabled) { border-color: var(--text-muted); }
 .xd-btn:disabled { opacity: .45; cursor: not-allowed; }
@@ -164,7 +166,7 @@ button.xd-palpite:hover { border-color: #feae34; }
 .xd-palpite-valor { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .xd-palpite-valor select {
   padding: .3rem .45rem; border-radius: 8px; border: 1px solid var(--border-subtle);
-  background: var(--bg-tertiary); color: var(--text-header); font: 600 .78rem inherit;
+  background: var(--bg-tertiary); color: var(--text-header); font-family: inherit; font-weight: 600; font-size: .78rem;
 }
 
 .xadrez-card h4 { margin: 0; font-size: .84rem; color: var(--text-header); display: flex; align-items: center; justify-content: space-between; gap: .5rem; }

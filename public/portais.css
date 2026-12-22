@@ -207,7 +207,7 @@ html.light-mode #jogo-portais * { animation-play-state: running !important; }
 .portais-girar:disabled { opacity: .5; cursor: not-allowed; }
 .portais-btn {
   padding: .48rem .78rem; border-radius: 10px; border: 1px solid var(--border-subtle); cursor: pointer;
-  background: var(--bg-tertiary); color: var(--text-header); font: 700 .82rem inherit;
+  background: var(--bg-tertiary); color: var(--text-header); font-family: inherit; font-weight: 700; font-size: .82rem;
 }
 .portais-btn:hover:not(:disabled) { border-color: var(--text-muted); }
 .portais-btn[aria-pressed="true"], .portais-btn.ativo { border-color: #feae34; color: #fee761; background: color-mix(in srgb, #feae34 14%, var(--bg-tertiary)); }

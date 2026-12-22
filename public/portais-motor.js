@@ -13,7 +13,7 @@
 export const COLS = 7;
 export const LINS = 7;
 export const TETO = 2500; // prêmio máximo = 2.500× a aposta (menos cauda extrema → paga mais perto do apostado)
-export const MAX_WILD_MULT = 100;
+export const MAX_WILD_MULT = 500; // limite de um Portal só
 
 // 7 símbolos pagantes. O giro normal foi calibrado (pedido do dono) pra quase sempre devolver um
 // pouco menos que a aposta: ~97% dos giros pagam algo e a mediana é ~0,6×. O prêmio grande fica no
@@ -51,8 +51,9 @@ export const CONSOLO_MAX = 2;
 export const ABERTURA_COMUNS = [48, 18, 13, 10];
 export const ABERTURA_RAROS = [6, 4, 3];
 
-// Os Portais entram no bônus já valendo isto: é lá que fica o prêmio grande.
-export const PORTAL_BONUS_INICIAL = 7;
+// Mesma ideia nos giros grátis, mais espalhada: o bônus começa sem Portal, então os giros
+// precisam acertar o bastante pra eles nascerem, crescerem e se juntarem até o fim.
+export const ABERTURA_BONUS = [21, 18, 15, 13];
 
 const MAX_TUMBLES = 40;
 const CHAVE = (c, l) => `${c},${l}`;
@@ -83,11 +84,11 @@ export function criarMotor({ aleatorio = Math.random } = {}) {
   const pesosNormais = Object.fromEntries(IDS_PAGANTES.map(id => [id, SIMBOLOS[id].peso]));
 
   // Pesos da grade que abre o giro: um símbolo comum sorteado vem em maioria.
-  function pesosDaAbertura() {
-    const comuns = IDS_PAGANTES.slice(0, ABERTURA_COMUNS.length);
+  function pesosDaAbertura(doMaisComum = ABERTURA_COMUNS) {
+    const comuns = IDS_PAGANTES.slice(0, doMaisComum.length);
     const pesos = {};
-    for (const peso of ABERTURA_COMUNS) pesos[comuns.splice(Math.floor(aleatorio() * comuns.length), 1)[0]] = peso;
-    IDS_PAGANTES.slice(ABERTURA_COMUNS.length).forEach((id, i) => { pesos[id] = ABERTURA_RAROS[i]; });
+    for (const peso of doMaisComum) pesos[comuns.splice(Math.floor(aleatorio() * comuns.length), 1)[0]] = peso;
+    IDS_PAGANTES.slice(doMaisComum.length).forEach((id, i) => { pesos[id] = ABERTURA_RAROS[i]; });
     return pesos;
   }
 
@@ -419,21 +420,15 @@ export function criarMotor({ aleatorio = Math.random } = {}) {
     const bonus = [];
     let girosRestantes = base.girosGanhos;
 
-    // Os Fire Portal Wilds do giro que ativou o bônus PASSAM pro bônus e ficam persistentes!
-    // Garante ao menos 2 Portais iniciais no bônus pra dar ação e retorno consistente desde o 1º giro.
+    // O bônus começa sem Portal nenhum (pedido do dono). Os que nascem nele ficam até o fim.
     if (girosRestantes > 0 && total < tetoValor && !base.cortou) {
-      const wildsPersistentes = new Map([...base.wilds].map(([k, w]) => [k, { ...w, mult: Math.max(w.mult, PORTAL_BONUS_INICIAL) }]));
-      while (wildsPersistentes.size < 2) {
-        const c0 = 1 + Math.floor(aleatorio() * (COLS - 2));
-        const l0 = 1 + Math.floor(aleatorio() * (LINS - 2));
-        const k0 = CHAVE(c0, l0);
-        if (!wildsPersistentes.has(k0)) wildsPersistentes.set(k0, { id: nextWildIdRef.v++, mult: PORTAL_BONUS_INICIAL });
-      }
+      const wildsPersistentes = new Map();
       while (girosRestantes > 0 && bonus.length < 60 && total < tetoValor) {
         girosRestantes--;
         const r = rodarGiro(aposta, {
           pesoScatter: PESO_SCATTER_BONUS,
           wilds: wildsPersistentes,
+          pesosInicio: pesosDaAbertura(ABERTURA_BONUS),
           nextWildIdRef,
           tetoRestante: +(tetoValor - total).toFixed(2),
         });
