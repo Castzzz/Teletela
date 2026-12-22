@@ -345,7 +345,7 @@
 @keyframes cassino-balao-pop { from { opacity: 0; transform: translateY(4px) scale(.6); } }
 @keyframes cassino-venda-sobe { 0% { opacity: 0; transform: translateY(4px); } 18% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px); } }
 /* Curtas e começam invisíveis: seguem com o app sem foco (pause-in-background pausaria no quadro vazio) */
-html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-balao, .cassino-venda-bar) { animation-play-state: running !important; }
+html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-balao, .cassino-venda-bar, .cassino-marco-modal *) { animation-play-state: running !important; }
 .cassino-pessoa .placa {
   position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); white-space: nowrap; margin-bottom: 2px;
   padding: .05rem .3rem; border-radius: 5px; background: var(--px-ouro); color: #2a1d00; font-weight: 750; font-size: .6rem;
@@ -3254,3 +3254,25 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-bal
   from { opacity: 0; transform: translateY(calc(var(--k) * -3px)) scale(.7); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
+
+/* ---- Botões de jogo ----
+   Moldura em 9 fatias do UI Pack do Kenney (CC0, recolorido): estica sem deformar e tem 3 px de
+   relevo embaixo, que somem quando aperta. A borda transparente reserva o lugar do relevo. */
+#jogo-cassino :is(.cassino-botao, .cassino-preco, .ck-link) {
+  --bt: url(cassino/botoes/escuro.svg); --bt-fundo: url(cassino/botoes/escuro-fundo.svg);
+  border: 1px solid transparent; border-bottom-width: 4px; background: none; box-shadow: none; color: #f5efe2;
+  border-image: var(--bt) 8 8 12 8 fill / 5px 5px 7px 5px;
+  transition: transform .06s, filter .12s;
+}
+#jogo-cassino :is(.cassino-botao.ouro, .cassino-preco.pode, .ck-link.chama) {
+  --bt: url(cassino/botoes/ouro.svg); --bt-fundo: url(cassino/botoes/ouro-fundo.svg); color: #2b1800;
+}
+#jogo-cassino .cassino-botao.verde { --bt: url(cassino/botoes/verde.svg); --bt-fundo: url(cassino/botoes/verde-fundo.svg); color: #fff; text-shadow: 0 1px 0 rgb(0 0 0 / 35%); }
+#jogo-cassino .cassino-preco:not(.pode) { --bt: url(cassino/botoes/apagado.svg); color: #a9a5c0; }
+#jogo-cassino .cassino-preco.feito { --bt: url(cassino/botoes/apagado-fundo.svg); }
+#jogo-cassino :is(.cassino-botao, .cassino-preco.pode, .ck-link):hover:not(:disabled) { filter: brightness(1.1); }
+#jogo-cassino :is(.cassino-botao, .cassino-preco.pode, .ck-link):active:not(:disabled) {
+  border-image: var(--bt-fundo) 8 8 8 8 fill / 5px; transform: translateY(2px); filter: brightness(.94);
+}
+/* estes moram dentro de outro controle: seguem lisos */
+#jogo-cassino .cassino-musica-ctrl .cassino-botao { border: 0; border-image: none; color: var(--text-header); }

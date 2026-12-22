@@ -157,6 +157,11 @@ app.whenReady().then(async () => {
   // Sobe pro Marco 2 pra liberar fazendeiro, carga e moinho/galinheiro
   await click(a, '[data-subir-marco-teste="1"]');
   await until(a, 'Boolean(document.querySelector(".obj-moinho")) && Boolean(document.querySelector(".obj-galinheiro"))');
+  // o aviso do marco novo mostra o que liberou, mesmo com o app sem foco (as animações começam invisíveis)
+  await until(a, 'Boolean(document.querySelector(".cassino-marco-modal.aberto"))');
+  await until(a, '[...document.querySelectorAll(".cassino-marco-modal li")].length > 0 && [...document.querySelectorAll(".cassino-marco-modal li")].every(li => getComputedStyle(li).opacity === "1")');
+  await print(a, '3-marco');
+  await click(a, '[data-fechar-marco]');
   await print(a, '3-roca-marco2');
 
   // Barraquinha: abre painel e testa aba Barraquinha (pôr à venda e tirar) e Balcão
@@ -213,10 +218,6 @@ app.whenReady().then(async () => {
   await js(a, '{ const o = document.querySelector(".obj-sinuca[data-i=\\"0\\"]"); o.focus(); o.dispatchEvent(new KeyboardEvent("keydown", { key: "r", bubbles: true })); } void 0');
   await until(a, 'document.querySelector(".obj-sinuca[data-i=\\"0\\"]").dataset.giro === "1"');
   // arrastar o dominó pra longe mostra a queda na hora
-  // (o aviso de marco da fazenda pode estar na frente, e aqui o mouse é de verdade)
-  await js(a, '[...document.querySelectorAll(".cassino-marco-modal.aberto button")].at(-1)?.click(); void 0');
-  await until(a, '!document.querySelector(".cassino-marco-modal.aberto")');
-  await wait(300);
   const centro = await js(a, '(() => { const r = document.querySelector(".obj-domino[data-i=\\"1\\"] img").getBoundingClientRect(), s = document.querySelector(".cassino-sala").getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2), px: Math.round(s.x + s.width * .68), py: Math.round(s.y + s.height * .75) }; })()');
   const mouse = (type, x, y, aperta) => a.webContents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1, modifiers: aperta ? ['leftButtonDown'] : [] });
   mouse('mouseMove', centro.x, centro.y); mouse('mouseDown', centro.x, centro.y, true); mouse('mouseMove', centro.px, centro.py, true);
