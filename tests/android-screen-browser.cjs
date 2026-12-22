@@ -1,5 +1,6 @@
 // Emulador já aberto: valida a captura real de outro app, sem tocar na sala oficial.
 const { app, BrowserWindow } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const { execFileSync, spawn } = require('node:child_process');
 const { randomBytes } = require('node:crypto');
 const { once } = require('node:events');

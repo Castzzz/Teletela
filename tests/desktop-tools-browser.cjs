@@ -1,5 +1,6 @@
 // Teste local com duas janelas, WebRTC real e autostart em diretório temporário.
 const { app, BrowserWindow, ipcMain } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), assert = require('node:assert/strict');
 const { registerAppScheme, handleAppProtocol, roomUrl } = require('../electron/app-protocol.cjs');
 registerAppScheme();

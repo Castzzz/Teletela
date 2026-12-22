@@ -1,5 +1,6 @@
 // Testa o bot nas calls reais: um encoder Opus, dois ouvintes e isolamento entre canais.
 const { app, BrowserWindow } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');

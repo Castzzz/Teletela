@@ -1,4 +1,5 @@
 const { app, BrowserWindow, shell, ipcMain } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');

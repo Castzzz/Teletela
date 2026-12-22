@@ -44,7 +44,10 @@ export function installDirectMessages({ socket, accounts, directory, io, limit, 
           const data = await fs.promises.readFile(path.join(folderFor(me, peer), 'recentes.json'), 'utf8');
           const last = JSON.parse(data).at(-1);
           if (last) latest.push({ peer, id: last.id, from: last.from, timestamp: last.timestamp });
-        } catch (error) { if (error.code !== 'ENOENT') throw error; }
+        } catch (error) {
+          // Uma conversa estragada não esconde as outras.
+          if (error.code !== 'ENOENT') console.error('⚠️ [Mensagens] Não deu pra ler uma conversa:', error.message);
+        }
       }
       if (participant(socket) !== me) return ack({ success: false });
       const allowed = new Set(friendsOf(me));

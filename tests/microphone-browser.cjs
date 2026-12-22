@@ -1,5 +1,6 @@
 // Executar com o Electron do sistema: testa Web Audio e Opus de verdade, sem microfone físico.
 const { app, BrowserWindow } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');

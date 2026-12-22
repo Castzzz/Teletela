@@ -1,6 +1,7 @@
 // Tira prints de um visual nos 3 temas, sem abrir janela: início, call com duas pessoas,
 // chat, configurações e celular. Uso: VISUAL=aconchego OUT=/tmp/prints electron tests/visual-capture.cjs
 const { app, BrowserWindow, ipcMain } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { registerAppScheme, handleAppProtocol, roomUrl } = require('../electron/app-protocol.cjs');
 registerAppScheme();

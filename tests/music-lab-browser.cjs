@@ -1,5 +1,6 @@
 // Confere a interface e áudio de dois ouvintes usando o Electron do sistema.
 const { app, BrowserWindow } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');

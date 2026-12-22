@@ -622,7 +622,7 @@ node tests/m4-channels-admin.test.js       # integração: sobe o server.js de v
 node --test tests/m4-permissions.test.js tests/identity-persistence.test.js # propriedade, hierarquia, texto/voz privados, provas e persistência
 node --test tests/identity-upgrade.test.js # Electron real: dados da 3.7 → código novo, URL diferente e recuperação de prefs
 npm run test:permissions                  # formulários reais de cargos/acesso, móvel e desktop
-/usr/lib/electron42/electron tests/ownership-browser.cjs # regressão: interface nova contra servidor 3.7 real
+npm run teste:tela -- tests/ownership-browser.cjs # regressão: interface nova contra servidor 3.7 real
 npm run test:mobile                       # navegação, chat, mute e tamanhos móvel/desktop
 npm run test:microphone                   # áudio real: nível, Opus/mixer, mute e comparação com 3.7.0
 npm run test:microphone:ui                # controles reais, três temas e avatares durante a fala
@@ -641,6 +641,10 @@ go test -race ./sfu                       # SFU: erro de espectador não interro
   `m3-game-activity` cobre Windows/Linux/Proton, Minecraft, jogos manuais e o relógio.
   **Quando mexer no servidor, acrescente um caso
   lá.**
+- **Teste de tela sempre por `npm run teste:tela -- tests/<nome>.cjs`** (`scripts/electron-teste.sh`): não abre janela
+  no monitor, não toca som na caixa e não usa o D-Bus da sessão. Os `node --test` que abrem Electron
+  (`m3-cinema-music-connect`, `identity-upgrade`) já passam por ele. A exceção é `npm run test:stream:ui`, que abre
+  janela de verdade (veja §13): combine antes. No máximo uns 2 pesados por vez, senão os de microfone estouram o tempo.
 - Pra conferir a interface sem abrir o app na mão, o jeito usado até agora foi um script
   Electron "headless" (janelas `offscreen: true`) com dois ou três clientes conectados num
   servidor local, simulando cliques com `executeJavaScript` e tirando prints com
@@ -847,7 +851,7 @@ trocar: apague a linha `OWNER_KEY` desse arquivo e rode o deploy. **Ela nunca va
 | `channels.json` | `{ channels, textChannels, defaultSettings, deletedDefaultChannels }`: canais de voz/texto, regras de acesso/escrita, configurações do Geral inicial e registro da exclusão de canais iniciais |
 | `text/<canal>.jsonl` | histórico de cada canal de texto (veja abaixo) |
 | `text/images/` | imagens/GIFs dos canais de texto (15 MB por envio, até 15 GB no total) |
-| `text/files/` | vídeos e arquivos dos canais de texto (20 MB por envio, até 5 GB no total) |
+| `text/files/` | vídeos e arquivos dos canais de texto (20 MB por envio, até 20 GB no total; era 5 até 19/12/2026) |
 | `soundboard/index.json` + arquivos | sons do soundboard (16 por pessoa, até 1 MB, 300 no total) |
 | `room.json` | senha da sala (só o hash scrypt) e o segredo das chaves de membro |
 | `member-avatars/<memberId>.json` | última foto/GIF, recorte, perfil público e versão por identidade; arquivo atômico, até 15 MB por arquivo/256 MB no conjunto; entra no backup |
@@ -903,7 +907,7 @@ Mensagem fixada também é uma op (`{"op":"pin",...}`), guardada no campo `pinne
 
 **Backup:** `npm run backup` (`deploy/oracle/backup.sh`) baixa essa pasta (menos `chat-images/` e `chat-files/`)
 e o `/etc/telinha` da VM (senha de admin, segredo do SFU, token do DuckDNS) pra
-`~/Teletela-backups` no seu PC e guarda os 15 mais novos. `npm run backup:auto` liga um timer
+`~/Teletela-backups` no seu PC e guarda os 7 mais novos (eram 15 até 19/12/2026). `npm run backup:auto` liga um timer
 do systemd do seu usuário que faz isso uma vez por dia (`-- off` desliga). **Se a VM sumir:
 [docs/RECUPERAR-SERVIDOR.md](RECUPERAR-SERVIDOR.md).** O deploy faz um backup antes de
 mexer na VM (pule com `SKIP_BACKUP=1`). Pra voltar: `npm run restore -- <arquivo.tar.gz>`
@@ -1470,6 +1474,8 @@ anexos de salas com senha e tokens de mídia após moderação. Há também depe
 vulnerável identificada. As cinco falhas receberam correções e regressões;
 release e deploy concluídos na 4.5.1 em 13/11/2026. Riscos adicionais da auditoria continuam registrados.
 
+- **`room-info` tem que ir sempre completo** (`roomInfoFor(user)`): vários módulos do app desligam o recurso que não vier nele. Mandar só um pedaço apagava as prévias de link ao trocar a senha da sala.
+- **Medir janelinha pra posicionar: use `offsetWidth`/`offsetHeight`.** No Vidro elas nascem encolhidas pela animação (`scale: .88`) e o `getBoundingClientRect()` mede a menos, cortando a parte de baixo.
 - **Identidade pública não autoriza autoria (correção local de 10/11/2026):** mensagens
   usam `authorMemberId`; canais novos persistem `createdByMemberId` em `channels.json`;
   sons novos persistem `ownerMemberId` no índice do soundboard; reações novas incluem
@@ -2599,3 +2605,11 @@ do Electron e a rota local `/clip` no Wayland. Os clipes podem ser fixados como 
 - A tesoura e os anexos WAV do chat abrem o editor de trecho em `public/sound-trim.js`. O cliente gera um WAV mono a 24 kHz e usa o envio existente `soundboard-add`. Quinze segundos cabem no limite de 1 MB.
 - Os canais de texto usam a marca de leitura das preferências e carregam páginas anteriores ao retomar. O chat temporário da call usa uma marca em memória. As DMs usam a marca local por sala, conta e amigo.
 - O emissor gera um JPEG de até 320 × 180 por tela a cada 15 segundos. O evento `screen-preview-set` troca o quadro em memória no socket do emissor. A consulta `screen-preview-get` verifica a visibilidade do canal, a senha e a tela ativa. Encerrar a tela ou sair da call descarta o quadro. A prévia depende da atualização do servidor.
+
+**Importar canal do Discord** (`scripts/importar-discord.mjs`): lê o JSON do DiscordChatExporter (exportado
+com um bot do próprio servidor, formato Json com `--media`) e cria um canal de texto novo, escrevendo direto
+na pasta de dados com o servidor parado (`channels.json`, `text/<canal>.jsonl`, `text/images`, `text/files`).
+Mantém autor (nome do Discord, sem foto nem conta), data, respostas, reações de emoji comum, fixadas e editadas;
+mensagens de sistema ficam de fora e cada anexo vira uma mensagem. O vídeo dos links do Medal baixado pelo
+exportador entra como anexo, no lugar do link. `--so <membros>` deixa o canal privado; `--testar` só conta.
+As mensagens levam `importadoDe: 'discord'` e `discordId`.

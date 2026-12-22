@@ -115,9 +115,9 @@ export function setupPermissions({ socket, state, saveIdentity, showToast, escap
     $('#permission-role-delete').disabled = !role;
     $('#permission-role-flags').innerHTML = checks(Object.entries(permissionLabels).map(([id, name]) => ({ id, name })), role?.permissions);
   };
-  const fillMember = () => {
+  const fillMember = (_event, rascunho) => {
     const member = directory.members.find(m => m.id === $('#permission-member-id').value);
-    $('#permission-member-roles').innerHTML = checks(directory.roles, member?.roles);
+    $('#permission-member-roles').innerHTML = checks(directory.roles, rascunho || member?.roles);
     $('#permission-member-save').disabled = !member;
   };
   const loadChannel = async () => {
@@ -152,7 +152,9 @@ export function setupPermissions({ socket, state, saveIdentity, showToast, escap
   });
   $('#permission-role-delete').addEventListener('click', async () => {
     const id = $('#permission-role-id').value;
-    if (id && await request('role-delete', { id })) { fillRole(); showToast('Cargo removido.', 'success'); }
+    const cargo = directory.roles.find(r => r.id === id);
+    if (!cargo || !(await confirmar(`Excluir o cargo ${cargo.name}? Quem tem esse cargo perde as permissões dele.`, { confirmar: 'Excluir', perigo: true }))) return;
+    if (await request('role-delete', { id })) { fillRole(); showToast('Cargo removido.', 'success'); }
   });
   $('#permission-member-save').addEventListener('click', async () => {
     if (await request('member-roles', { memberId: $('#permission-member-id').value, roles: selected('#permission-member-roles') })) showToast('Cargos da pessoa salvos.', 'success');
@@ -202,12 +204,16 @@ export function setupPermissions({ socket, state, saveIdentity, showToast, escap
       if (rolesChanged || membersChanged) {
         const roleId = $('#permission-role-id').value, memberId = $('#permission-member-id').value;
         const draft = readAccess('new-channel-access');
+        // Marcações ainda não salvas sobrevivem a uma atualização da lista.
+        const marcados = selected('#permission-member-roles');
+        const salvos = previous.members.find(m => m.id === memberId)?.roles || [];
+        const editando = memberId && (marcados.length !== salvos.length || marcados.some(id => !salvos.includes(id)));
         if (rolesChanged) {
           $('#permission-role-id').innerHTML = '<option value="">Criar cargo</option>' + options(directory.roles, roleId);
           fillRole();
         }
         $('#permission-member-id').innerHTML = options(directory.members.map(m => ({ ...m, name: `${m.name} · ${m.id.slice(0, 6)}` })), memberId);
-        fillMember(); renderAccess('new-channel-access', draft);
+        fillMember(null, editando && $('#permission-member-id').value === memberId ? marcados : null); renderAccess('new-channel-access', draft);
         if (editingChannel) renderAccess('channel-access', readAccess('channel-access'));
       }
     }

@@ -7,6 +7,12 @@ import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
+// Header torto não pode derrubar uma gravação que já foi baixada.
+export function textoDoHeader(valor) {
+  const texto = valor.replace(/\+/g, ' ');
+  try { return decodeURIComponent(texto); } catch { return texto; }
+}
+
 export const MAX_GRAVACAO_MS = 12 * 60 * 60 * 1000;
 // Voz a 64 kbps ≈ 29 MB por pessoa por hora falando sem parar: 12 h com 10 pessoas ainda cabe. Acima disso é erro, não reunião.
 export const MAX_ZIP_BYTES = 4 * 1024 ** 3;
@@ -109,7 +115,7 @@ export function criarGravacoes({ secret, sfuUrl, publicar, avisar, espaco = () =
       throw err;
     }
     const problema = res.headers.get('x-gravacao-incompleta');
-    return { caminho, tamanho, incompleta: problema ? decodeURIComponent(problema.replace(/\+/g, ' ')) : '' };
+    return { caminho, tamanho, incompleta: problema ? textoDoHeader(problema) : '' };
   }
 
   // Renova a licença das gravações no SFU e descobre as que ele perdeu (reiniciou).

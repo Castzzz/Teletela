@@ -2205,11 +2205,14 @@ function buildChatMessage(msg) {
   if (isTemp) div.dataset.expiresAt = String(msg.expiresAt);
 
   const when = new Date(msg.timestamp || Date.now());
-  const hour = when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  // Canal de texto guarda mensagens de outros dias: aí mostra a data também
+  // Sempre no jeito brasileiro (dia/mês, 24 h): com [] o sistema em inglês mostrava 11/06 07:00 PM.
+  const hour = when.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  // Canal de texto guarda mensagens de outros dias: aí mostra a data também, e o ano se não for o atual
+  // (as conversas trazidas do Discord são de anos atrás).
+  const outroAno = when.getFullYear() !== new Date().getFullYear();
   const time = when.toDateString() === new Date().toDateString()
     ? hour
-    : `${when.toLocaleDateString([], { day: '2-digit', month: '2-digit' })} ${hour}`;
+    : `${when.toLocaleDateString('pt-BR', outroAno ? { day: '2-digit', month: '2-digit', year: 'numeric' } : { day: '2-digit', month: '2-digit' })} ${hour}`;
   const color = safeColor(msg.userColor);
   const current = msg.authorMemberId ? serverMembersUI?.findMember(msg.authorMemberId) : findUser(msg.senderId || msg.userId);
   const author = { ...current, id: current?.id || (msg.profileId === myProfile.id ? appState.myId : msg.senderId || msg.userId),
@@ -4868,9 +4871,9 @@ function openUserPopover(userId, anchorEvent) {
 
   pop.classList.remove('hidden');
   // Abre ao lado do clique, sem sair da janela
-  const rect = pop.getBoundingClientRect();
-  const x = Math.min(anchorEvent.clientX + 8, window.innerWidth - rect.width - 8);
-  const y = Math.min(anchorEvent.clientY + 8, window.innerHeight - rect.height - 8);
+  // (offset*: no Vidro ele nasce encolhido pela animação e o getBoundingClientRect mede a menos)
+  const x = Math.min(anchorEvent.clientX + 8, window.innerWidth - pop.offsetWidth - 8);
+  const y = Math.min(anchorEvent.clientY + 8, window.innerHeight - pop.offsetHeight - 8);
   pop.style.left = `${Math.max(8, x)}px`;
   pop.style.top = `${Math.max(8, y)}px`;
 }
@@ -5760,7 +5763,7 @@ function setupPerformanceSelect() {
 }
 
 // Novidades da versão: mostra uma vez só (quem abre o app pela primeira vez vê o perfil, não isso)
-const WHATS_NEW_VERSION = '5.5.1';
+const WHATS_NEW_VERSION = '5.5.3';
 let whatsNewReturnFocus = null;
 
 function openWhatsNew(seen = 0, returnFocus = document.activeElement) {
@@ -6715,12 +6718,12 @@ let mesa21UI;
 function updateStageControls() {
   mesa21UI?.sincronizar();
   musicUI?.syncChannel();
-  stageSocialUI?.update();
   const inCall = Boolean(appState.currentChannelId);
   const watching = appState.activeStreams.size > 0;
   const quantidadeRemotas = transmissoesParaFechar().length;
   $('#stage-controls-bar')?.classList.toggle('hidden', appState.browsingHome || (!inCall && !watching));
   $('#stage-controls-bar')?.classList.toggle('has-streams', watching);
+  stageSocialUI?.update(); // depois da barra aparecer: a faixa se apoia na altura dela
   $('.stage-controls-left')?.classList.toggle('hidden', !watching);
   $('.reactions-bar')?.classList.toggle('hidden', !inCall);
   $('.lounge-cta')?.classList.toggle('hidden', !inCall);

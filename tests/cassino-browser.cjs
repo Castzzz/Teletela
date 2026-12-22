@@ -5,6 +5,7 @@
 //   --ozone-platform=headless --disable-gpu tests/cassino-browser.cjs
 // Com PRINTS=/alguma/pasta, salva prints. Liga o servidor de teste (pular o tempo, amigos de mentira).
 const { app, BrowserWindow } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const os = require('node:os');

@@ -55,6 +55,8 @@ export function setupStageSocial(deps = {}) {
   let collapsed = Boolean(prefs.stageCinemaCollapsed);
   let musicState = null;
   let idleTimer = null;
+  let controlsObserver = null;
+  let palcoObservado = null;
   let stageVisible = false;
 
   const areaDaTransmissao = '#videos-grid, #video-stage';
@@ -252,6 +254,25 @@ export function setupStageSocial(deps = {}) {
     const controlsBar = document.getElementById('stage-controls-bar');
     const hasVisibleControls = Boolean(controlsBar && !controlsBar.classList.contains('hidden'));
     bar.classList.toggle('has-stage-controls', hasVisibleControls);
+    if (!hasVisibleControls) return;
+    // Mede a barra de verdade: no Vidro ela é mais alta e flutua com margem, e a faixa
+    // com distância fixa ficava atrás dela.
+    const medir = () => {
+      const parent = bar.offsetParent;
+      if (!parent || controlsBar.classList.contains('hidden')) return;
+      const folga = parent.getBoundingClientRect().bottom - controlsBar.getBoundingClientRect().top;
+      if (folga > 0) bar.style.setProperty('--stage-controls-offset', `${Math.round(folga + 10)}px`);
+    };
+    medir();
+    if (!controlsObserver && 'ResizeObserver' in window) {
+      controlsObserver = new ResizeObserver(() => syncControlsOffset(document.getElementById('stage-cinema-bar')));
+      controlsObserver.observe(controlsBar);
+    }
+    const palco = bar.offsetParent;
+    if (controlsObserver && palco && palco !== palcoObservado) {
+      if (palcoObservado) controlsObserver.unobserve(palcoObservado);
+      controlsObserver.observe(palcoObservado = palco);
+    }
   }
 
   function syncCollapsedUI(bar, users, st) {
@@ -361,7 +382,9 @@ export function setupStageSocial(deps = {}) {
     el.addEventListener('click', (e) => {
       e.stopPropagation();
       if (typeof openUserPopover === 'function') {
-        openUserPopover(u.id, e);
+        // Enter/Espaço não têm posição de mouse: abre em cima do cartão.
+        const r = el.getBoundingClientRect();
+        openUserPopover(u.id, e.detail === 0 ? { clientX: r.x + r.width / 2, clientY: r.y } : e);
       }
     });
     updateParticipantElement(el, u, st);
@@ -615,6 +638,8 @@ export function setupStageSocial(deps = {}) {
 
   function destroy() {
     clearTimeout(idleTimer);
+    controlsObserver?.disconnect();
+    controlsObserver = palcoObservado = null;
     for (const type of eventosDoPalco) document.removeEventListener(type, onStageInteraction, true);
     window.removeEventListener('teletela:music-state', onMusicStateEvent);
     document.removeEventListener('fullscreenchange', onFullscreenChange);

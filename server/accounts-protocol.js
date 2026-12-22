@@ -4,6 +4,12 @@ import express from 'express';
 const fallbackLimit = createAccountLimiter();
 
 // Login e recuperação precisam funcionar antes da senha da sala, em um aparelho novo.
+// Sair da conta não manda nome: sem isso, a sala inteira dividia o mesmo limite.
+const limitarNome = (limit, { username }) => {
+  const nome = String(username || '').trim().toLowerCase().slice(0, 80);
+  return Boolean(nome) && limit(`username:${nome}`, 10);
+};
+
 export function installAccountHttp({ app, store, limit = fallbackLimit, onRevoke = () => {} }) {
   const headers = (req, res, next) => {
     res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -18,7 +24,7 @@ export function installAccountHttp({ app, store, limit = fallbackLimit, onRevoke
     const payload = req.body;
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return res.status(400).json({ success: false, error: 'Pedido de conta inválido.' });
     const address = accountClientAddress(req.socket.remoteAddress, req.headers['x-forwarded-for']);
-    if (limit(`address:${address}`, 12) || limit(`username:${String(payload.username || '').trim().toLowerCase().slice(0, 80)}`, 10)) return res.status(429).json({ success: false, error: 'Muitas tentativas. Espere um minuto e tente de novo.' });
+    if (limit(`address:${address}`, 12) || limitarNome(limit, payload)) return res.status(429).json({ success: false, error: 'Muitas tentativas. Espere um minuto e tente de novo.' });
     if (!store.available) return res.status(503).json({ success: false, error: 'Contas indisponíveis nesta sala. Você pode continuar sem conta.' });
     if (Object.keys(payload).some(key => !['username', 'password', 'recoveryCode', 'token'].includes(key))
       || Object.entries(payload).some(([key, value]) => typeof value !== 'string' || value.length > (key === 'password' ? 128 : 100))) return res.status(400).json({ success: false, error: 'Pedido de conta inválido.' });
@@ -71,7 +77,7 @@ export function installAccountHandlers({ socket, store, getProfile, user, limit 
     if (typeof callback !== 'function') return;
     if (pending) return callback({ success: false, error: 'Espere o pedido anterior terminar.' });
     const payload = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-    if (limit(`address:${address}`, 12) || limit(`username:${String(payload.username || '').trim().toLowerCase().slice(0, 80)}`, 10)) return callback({ success: false, error: 'Muitas tentativas. Espere um minuto e tente de novo.' });
+    if (limit(`address:${address}`, 12) || limitarNome(limit, payload)) return callback({ success: false, error: 'Muitas tentativas. Espere um minuto e tente de novo.' });
     if (!store.available) return callback({ success: false, error: 'Contas indisponíveis nesta sala. Você pode continuar sem conta.' });
     if (token() && !session()) return callback({ success: false, error: 'Sua sessão terminou. Entre de novo.', code: 'session-expired' });
     pending = true;

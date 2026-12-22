@@ -138,6 +138,20 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   box-shadow: inset 0 1px 0 var(--vidro-brilho), var(--vidro-sombra);
 }
 
+/* Faixa de participantes do palco: o mesmo vidro da barra, logo acima dela. */
+:root[data-vidro] :is(.stage-cinema-strip, .stage-cinema-toggle) {
+  border-color: var(--vidro-borda);
+  background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta-forte), var(--vidro-tinta-forte));
+  -webkit-backdrop-filter: var(--vidro-desfoque);
+  backdrop-filter: var(--vidro-desfoque);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), var(--vidro-sombra);
+}
+:root[data-vidro] .stage-cinema-strip { border-radius: 22px; }
+:root[data-vidro] .stage-cinema-participant { border-radius: 15px; }
+:root[data-vidro] .stage-cinema-participant:hover:not(.is-speaking) { background: var(--vidro-peca-hover); }
+/* No modo leve não tem desfoque (fica em cima do vídeo), então o fundo é cheio. */
+:root[data-vidro].light-mode :is(.stage-cinema-strip, .stage-cinema-toggle) { background: var(--vidro-reflexo), rgb(var(--vidro-base)); }
+
 /* Botões da barra de cima viram pílulas de vidro. */
 :root[data-vidro] .btn-topbar-tool {
   background: var(--vidro-peca); border: 1px solid var(--vidro-borda);

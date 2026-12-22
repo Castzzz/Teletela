@@ -17,10 +17,9 @@ test('Electron real: atualizar 3.7 por cima, reabrir, mudar URL e recuperar pref
     assert.equal(extracted.status, 0, extracted.stderr?.toString());
     fs.symlinkSync(path.join(root, 'node_modules'), path.join(oldRoot, 'node_modules'));
     const runtime = path.join(directory, 'runtime'); fs.mkdirSync(runtime, { mode: 0o700 });
-    const electron = process.env.ELECTRON_PATH || '/usr/lib/electron42/electron';
     for (const stage of [0, 1, 2, 3]) {
       const output = await new Promise((resolve, reject) => {
-        const child = spawn(electron, ['--ozone-platform=x11', '--disable-gpu', 'tests/identity-desktop.cjs'], { cwd: root, env: { ...process.env,
+        const child = spawn('bash', ['scripts/electron-teste.sh', 'tests/identity-desktop.cjs'], { cwd: root, env: { ...process.env,
           XDG_RUNTIME_DIR: runtime, TELETELA_IDENTITY_STAGE: String(stage), TELETELA_IDENTITY_TEST_DIR: directory, TELETELA_IDENTITY_OLD_ROOT: oldRoot,
           TELINHA_DATA_DIR: path.join(directory, 'servidor'), ADMIN_KEY: 'admin-antigo-identidade-teste', OWNER_KEY: 'propriedade-identidade-teste' } });
         let logs = '';

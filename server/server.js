@@ -508,6 +508,10 @@ function loadTextStorage() {
   for (const ch of textChannels.values()) loadTextChannelHistory(ch);
 }
 
+function roomInfoFor(user) {
+  return { hasPassword: Boolean(roomPassword), connectionPing: true, linkPreviews: true, streamAccess: true, diceVersion: 2, accounts: accounts.available, dmFiles: Boolean(dmFiles), membersVersion: 1, presenceVersion: 2, brandingVersion: 1, server: publicServerInfo(), assetKey: user.assetKey };
+}
+
 function deleteTextChannelData(ch) {
   for (const msg of readTextMessages(ch.id)) {
     const file = textImageFileOf(msg);
@@ -897,7 +901,8 @@ function attachmentStorage(directory, maxBytes, temporary = false, privateFiles 
     }
   };
 }
-const textAttachments = attachmentStorage(path.join(TEXT_DIR, 'files'), 5 * 1024 ** 3);
+// 20 GB (era 5): cabem os clipes trazidos do Discord e os da call; passou disso, apaga os mais antigos.
+const textAttachments = attachmentStorage(path.join(TEXT_DIR, 'files'), 20 * 1024 ** 3);
 const chatAttachments = attachmentStorage(DATA_DIR ? path.join(DATA_DIR, 'chat-files') : path.join(os.tmpdir(), `teletela-files-${process.pid}`), 1024 ** 3, true);
 
 // Gravação de reunião: o SFU grava as faixas; o .zip vai pro canal de texto escolhido.
@@ -2287,7 +2292,7 @@ io.on('connection', (socket) => {
   sendMemberKey(socket);
 
   // Admin: define ou tira a senha da sala. Quem está conectado recebe a nova e guarda.
-  socket.emit('room-info', { hasPassword: Boolean(roomPassword), connectionPing: true, linkPreviews: true, streamAccess: true, diceVersion: 2, accounts: accounts.available, dmFiles: Boolean(dmFiles), membersVersion: 1, presenceVersion: 2, brandingVersion: 1, server: publicServerInfo(), assetKey: user.assetKey });
+  socket.emit('room-info', roomInfoFor(user));
   refreshPresence(user, true);
   socket.on('admin-reset-members', safeHandler((_rawPayload, maybeCallback) => {
     const cb = safeCallback(maybeCallback);
@@ -2310,7 +2315,8 @@ io.on('connection', (socket) => {
       return cb({ success: false, error: 'O servidor não conseguiu salvar.' });
     }
     io.emit('room-password-changed', { password, by: user.name });
-    io.emit('room-info', { hasPassword: Boolean(password), connectionPing: true, diceVersion: 2 });
+    // Sempre completo: o app desliga recurso (prévia de link, por exemplo) que não vier aqui.
+    for (const s of io.sockets.sockets.values()) if (s.data.user) s.emit('room-info', roomInfoFor(s.data.user));
     cb({ success: true });
   }));
 
@@ -2990,6 +2996,7 @@ io.on('connection', (socket) => {
     const channel = channels.get(user.channelId);
     if (!channel || !permissions.canWrite(user, channel)) return cb({ success: false, error: 'Você não pode escrever neste canal.' });
 
+    if (textRateLimited()) return cb({ success: false, error: 'Calma, muitas mensagens seguidas.' });
     const parsed = parseChatCommand(rawText, { scope: 'call', channel, sender: user });
     if (!parsed.ok) return cb({ success: false, error: parsed.error });
 
@@ -3331,10 +3338,18 @@ io.on('connection', (socket) => {
     const ch = typeof id === 'string' ? textChannels.get(id) : null;
     if (!ch || !permissions.visible(user, ch)) return cb({ success: false, error: 'Canal indisponível ou sem permissão para enviar.' });
     if (!canDeleteChannel(user, ch)) return cb({ success: false, error: 'Só quem gerencia canais ou quem criou o canal pode apagar.' });
-    channelExtras.removeChannel('text', ch.id);
+    // Confirma em disco antes de apagar o histórico e os anexos.
+    const antes = [...textChannels];
     textChannels.delete(ch.id);
+    try { saveChannels(true); }
+    catch {
+      textChannels.clear();
+      for (const [key, value] of antes) textChannels.set(key, value);
+      return cb({ success: false, error: 'O servidor não conseguiu salvar. O canal continua aí.' });
+    }
+    try { channelExtras.removeChannel('text', ch.id); }
+    catch (error) { console.error('⚠️ [Canais] Não deu para limpar a organização do canal excluído:', error.message); }
     deleteTextChannelData(ch);
-    saveChannels();
     emitText(ch, 'text-channel-deleted', { channelId: ch.id, channelName: ch.name, by: user.name });
     broadcastTextChannels();
     cb({ success: true });

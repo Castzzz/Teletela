@@ -3,6 +3,7 @@
 //   --ozone-platform=headless --disable-gpu tests/poker-browser.cjs
 // Com PRINTS=/alguma/pasta, salva prints da mesa pra conferir o visual.
 const { app, BrowserWindow } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const os = require('node:os');

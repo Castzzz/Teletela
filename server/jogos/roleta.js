@@ -140,8 +140,14 @@ export function criarMesasRoleta({ io, channels, fichas = new FichasStore(), luc
   function conectar(socket, user) {
     const chave = user.accountId ? user.accessId : null;
     socket.on('disconnect', () => usuarios.delete(socket.id));
+    // Cada ficha é um clique, então o limite é folgado: só segura programa disparando pedido.
+    const pedidos = [];
     socket.on('jogar-roleta', (pedido, cb) => {
       if (typeof cb !== 'function') return;
+      const agoraMs = Date.now();
+      while (pedidos.length && agoraMs - pedidos[0] > 3000) pedidos.shift();
+      if (pedidos.length >= 60) return cb({ erro: 'Calma, muita coisa seguida.' });
+      pedidos.push(agoraMs);
       usuarios.set(socket.id, { chave, nome: user.name });
       const canal = user.channelId;
       if (!canal || canal !== pedido?.canal || !channels.get(canal)?.users.has(socket.id)) return cb({ erro: 'Entre no canal de voz.' });

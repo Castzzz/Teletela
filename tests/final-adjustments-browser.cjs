@@ -1,5 +1,6 @@
 // Histórico offline, teste de voz real e redimensionamento no Electron do sistema.
 const { app, BrowserWindow, ipcMain } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { io } = require('socket.io-client');

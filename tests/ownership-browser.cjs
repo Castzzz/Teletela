@@ -1,5 +1,6 @@
 // Reproduz o problema contra o servidor 3.7 real, usando a interface nova.
 const { app, BrowserWindow } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');

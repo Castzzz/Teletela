@@ -1,5 +1,6 @@
 // Confere a escolha visual entre homônimos e o silêncio ao digitar uma privada temporária.
 const { app, BrowserWindow } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { io } = require('socket.io-client');
