@@ -222,7 +222,9 @@ async function runTests() {
     assert.equal((await emit(player, 'update-activity', null)).success, true);
     assert.deepEqual(await stopped, { userId: player.id, activity: null });
     assert.equal((await channelsList()).find((c) => c.id === 'geral').users.find((u) => u.id === player.id).activity, null);
+    const voltou = once(late, 'user-activity-updated'); // sem esperar este, o aviso de baixo podia pegar ele
     await emit(player, 'update-activity', activity);
+    await voltou;
     const playerId = player.id;
     const left = once(late, 'user-left');
     const offline = once(late, 'user-activity-updated');
