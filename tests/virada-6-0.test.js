@@ -76,12 +76,12 @@ test('o servidor antigo abriu a temporada 2: a 6.0 põe o cassino novo e devolve
   assert.equal(novo.erro, undefined);
   assert.equal(novo.temporada.numero, 2);
   assert.equal(novo.estado.estrelas, 3);
-  assert.ok(novo.estado.clicker.maq.caca === 1 && novo.estado.maquinas.caca === 1);
+  assert.ok(novo.estado.clicker.maq.domino === 1 && novo.estado.maquinas.domino === 1 && novo.estado.layout.velha);
   assert.equal(novo.carteira.saldo, 5000);
   // 200 + 240 + 290 dos caça-níqueis (20% mais caro a cada um) + 1.000 da roleta
   const devolvido = a.ver('comprou').carteira.saldo - 5000;
   assert.equal(devolvido, 200 + 240 + 290 + 1000);
-  assert.deepEqual(a.ver('comprou').estado.maquinas, { caca: 1, roleta: 0, vinte: 0, poker: 0 });
+  assert.deepEqual(a.ver('comprou').estado.maquinas, { domino: 1 });
   const s = a.ver('sementes').estado;
   assert.deepEqual(Object.keys(s.culturas).sort(), ['milho', 'trigo']);
   assert.ok(s.sementesGuardadas.uva, 'as sementes do legado voltam no Marco de cada uma');

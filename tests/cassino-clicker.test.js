@@ -23,12 +23,14 @@ function montar({ teste = false } = {}) {
   return { conectar, passar: ms => { relogio += ms; }, get agora() { return relogio; } };
 }
 
-test('estado novo: 1 caça-níquel no térreo, F$ entra e as máquinas não dão coins direto', () => {
+test('estado novo: 1 mesa de dominó no boteco, F$ entra e as máquinas não dão coins direto', () => {
   const e = R.novoEstado(T0);
-  assert.equal(e.clicker.maq.caca, 1);
+  assert.equal(e.clicker.maq.domino, 1);
   assert.equal(e.clicker.fat, 0);
-  assert.equal(e.maquinas.caca, 1, 'o caça-níquel aparece no térreo');
-  assert.equal(e.layout.caca.length, 1);
+  assert.deepEqual(e.maquinas, { domino: 1 }, 'a mesa aparece no térreo');
+  assert.equal(e.layout.domino.length, 1);
+  assert.ok(e.layout.velha.length === 1 && !e.layout.dados, 'o caça-níquel velho no lugar dos dados');
+  assert.equal(e.decoracao.chao, 'caquinho');
   assert.equal(R.taxaBase(e), 0, 'máquina não dá coin');
   const fps = K.fpsBase(e.clicker, R.ctxClicker(e));
   perto(fps, 0.1 * (1 + K.CONQ_BONUS), 1e-9); // a conquista da 1ª máquina já dá +1%
@@ -39,35 +41,35 @@ test('estado novo: 1 caça-níquel no térreo, F$ entra e as máquinas não dão
 
 test('compra: preço sobe 15% por unidade, lote de 10 é a soma, "max" gasta o que dá e marco dobra a máquina', () => {
   const c = K.novoClicker(T0);
-  assert.equal(K.custoMaq(c, 'caca'), 15 * 1.15);
+  assert.equal(K.custoMaq(c, 'domino'), 15 * 1.15);
   const dez = Array.from({ length: 10 }, (_, i) => 15 * 1.15 ** (1 + i)).reduce((a, b) => a + b);
-  perto(K.custoMaq(c, 'caca', 10), dez);
+  perto(K.custoMaq(c, 'domino', 10), dez);
   c.fat = dez;
-  const r = K.acoesClicker.comprar(c, 'caca', 10);
+  const r = K.acoesClicker.comprar(c, 'domino', 10);
   assert.ok(r.ok);
-  assert.equal(c.maq.caca, 11);
+  assert.equal(c.maq.domino, 11);
   assert.ok(c.fat < 1e-9);
-  assert.equal(K.acoesClicker.comprar(c, 'caca', 1).erro, 'F$ insuficiente.');
-  assert.equal(K.acoesClicker.comprar(c, 'caca', 'max').erro, 'F$ insuficiente.');
+  assert.equal(K.acoesClicker.comprar(c, 'domino', 1).erro, 'F$ insuficiente.');
+  assert.equal(K.acoesClicker.comprar(c, 'domino', 'max').erro, 'F$ insuficiente.');
   c.fat = 1e6;
-  const m = K.acoesClicker.comprar(c, 'caca', 'max');
+  const m = K.acoesClicker.comprar(c, 'domino', 'max');
   assert.ok(m.ok && m.qtd > 1);
-  assert.ok(c.fat < K.custoMaq(c, 'caca'), 'depois do máx não dá pra comprar mais uma');
+  assert.ok(c.fat < K.custoMaq(c, 'domino'), 'depois do máx não dá pra comprar mais uma');
   // marco de 25: dobra
   const d = K.novoClicker(T0);
-  d.maq.caca = 24;
-  const antes = K.fpsMaquina(d, 'caca', {}) / 24;
-  d.maq.caca = 25;
-  perto(K.fpsMaquina(d, 'caca', {}) / 25, antes * 2 * (1 + K.CONQ_BONUS * 0)); // sem conquista ainda
+  d.maq.domino = 24;
+  const antes = K.fpsMaquina(d, 'domino', {}) / 24;
+  d.maq.domino = 25;
+  perto(K.fpsMaquina(d, 'domino', {}) / 25, antes * 2 * (1 + K.CONQ_BONUS * 0)); // sem conquista ainda
   assert.equal(K.acoesClicker.comprar(d, 'nada', 1).erro, '?');
 });
 
 test('sem gerente a máquina para 2 h depois da visita; com gerente segue rendendo', () => {
   const c = K.novoClicker(T0);
-  c.maq.caca = 10; c.maq.roleta = 10;
+  c.maq.domino = 10; c.maq.truco = 10;
   const ctx = {};
-  const fpsC = K.fpsMaquina(c, 'caca', ctx), fpsR = K.fpsMaquina(c, 'roleta', ctx);
-  c.ger.roleta = true;
+  const fpsC = K.fpsMaquina(c, 'domino', ctx), fpsR = K.fpsMaquina(c, 'truco', ctx);
+  c.ger.truco = true;
   K.avancarClicker(c, T0 + 10 * 3600e3, ctx, T0);
   perto(c.fat, fpsC * 2 * 3600 + fpsR * 10 * 3600);
 });
@@ -82,7 +84,7 @@ test('baleia: ×7 só dentro dos 77 s, mesmo quando o avanço passa do fim', () 
   assert.equal(c.buff, null, 'acabou, sai');
 });
 
-test('cliques: até 12 por segundo desde o último lote (no máx. 3 s), jackpot ×77 e melhorias da alavanca', () => {
+test('cliques: até 12 por segundo desde o último lote (no máx. 3 s), azarão ×77 e melhorias da alavanca', () => {
   const c = K.novoClicker(T0);
   c.ultLote = T0;
   let r = K.acoesClicker.cliques(c, 100, {}, T0 + 1000);
@@ -98,17 +100,23 @@ test('cliques: até 12 por segundo desde o último lote (no máx. 3 s), jackpot 
   c.maq.caca = 100;
   const v = K.valorClique(c, {}, T0);
   perto(v, 2 + 0.01 * K.fpsBase(c, {}));
-  c.buff = { tipo: 'jackpot', mult: 77, ate: T0 + 13e3 };
+  c.buff = { tipo: 'azarao', mult: 77, ate: T0 + 13e3 };
   perto(K.valorClique(c, {}, T0 + 1000), v * 77);
   perto(K.valorClique(c, {}, T0 + 13e3), v);
 });
 
 test('eventos: sorteio fixo pela semente, pega uma vez só, dentro do tempo; fiscal leva no máx. 1 h', () => {
   const c = K.novoClicker(T0);
-  c.maq.caca = 50;
+  c.maq.domino = 50;
+  // só com o boteco, trapaceiro e azarão ainda não aparecem
+  const s0 = Math.floor(T0 / K.EVENTO.intervalo);
+  const tipos = () => new Set(Array.from({ length: 2000 }, (_, i) => K.sorteioEvento(c, s0 + i)?.tipo).filter(Boolean));
+  assert.deepEqual([...tipos()].sort(), ['baleia', 'fiado', 'fiscal']);
+  c.andares = 1; assert.ok(tipos().has('trapaceiro') && !tipos().has('azarao'));
+  c.andares = 2; assert.equal(tipos().size, 5);
   // acha um evento de cada tipo
   const achados = {};
-  for (let s = Math.floor(T0 / K.EVENTO.intervalo); Object.keys(achados).length < 4; s++) {
+  for (let s = Math.floor(T0 / K.EVENTO.intervalo); Object.keys(achados).length < 5; s++) {
     const ev = K.sorteioEvento(c, s);
     if (ev && !achados[ev.tipo]) achados[ev.tipo] = ev;
   }
@@ -126,8 +134,8 @@ test('eventos: sorteio fixo pela semente, pega uma vez só, dentro do tempo; fis
   const rf = K.acoesClicker.evento(c, fis.id, {}, fis.de);
   if (rf.jeitinho) perto(c.fat - antes, fps * 1800);
   else perto(antes - c.fat, Math.min(antes * 0.05, fps * 3600));
-  // chuva: 15 min de produção, no máximo 15% do saldo
-  const ch = achados.chuva;
+  // fiado: 15 min de produção, no máximo 15% do saldo
+  const ch = achados.fiado;
   c.fat = 100;
   const rc = K.acoesClicker.evento(c, ch.id, {}, ch.de);
   perto(rc.valor, 13 + Math.min(fps * 900, 100 * 0.15));
@@ -136,13 +144,13 @@ test('eventos: sorteio fixo pela semente, pega uma vez só, dentro do tempo; fis
 test('melhorias: liberam com N máquinas, dobram a máquina e não compram duas vezes', () => {
   const c = K.novoClicker(T0);
   c.fat = 1e6;
-  assert.equal(K.acoesClicker.melhoria(c, 'roleta1').erro, 'Ainda não liberou.');
-  c.maq.roleta = 1;
+  assert.equal(K.acoesClicker.melhoria(c, 'truco1').erro, 'Ainda não liberou.');
+  c.maq.truco = 1;
   K.conferirConquistas(c);
-  const f = K.fpsMaquina(c, 'roleta', {});
-  assert.ok(K.acoesClicker.melhoria(c, 'roleta1').ok);
-  perto(K.fpsMaquina(c, 'roleta', {}), f * 2);
-  assert.equal(K.acoesClicker.melhoria(c, 'roleta1').erro, 'Já comprada.');
+  const f = K.fpsMaquina(c, 'truco', {});
+  assert.ok(K.acoesClicker.melhoria(c, 'truco1').ok);
+  perto(K.fpsMaquina(c, 'truco', {}), f * 2);
+  assert.equal(K.acoesClicker.melhoria(c, 'truco1').erro, 'Já comprada.');
   assert.equal(K.acoesClicker.gerente(c, 'bacara').erro, 'Compre a máquina primeiro.');
   assert.equal(Object.keys(K.MELHORIAS).filter(k => K.MELHORIAS[k].tipo === 'maq').length, K.IDS.length * K.TIERS.length);
 });
@@ -194,48 +202,92 @@ test('câmbio: o pacote fica mais caro a cada compra no dia, dá mais coins e vo
   assert.equal(K.coinsCambio(0, 10), 110);
 });
 
-test('andares: compra em ordem, libera máquinas e a Sala VIP só recebe mesa VIP', () => {
+test('andares: compra em ordem, cada um libera 3 jogos e tem decoração própria', () => {
   const e = R.novoEstado(T0);
   const c = e.clicker;
   c.fat = 1e15;
-  assert.equal(K.acoesClicker.comprar(c, 'mesadados', 1).erro, 'Abra o 1º andar primeiro.');
-  assert.equal(R.acoes.colocar(e, 'a1', 'caca', 1).erro, 'Esse andar ainda não abriu.');
+  for (const a of K.ANDARES) assert.equal(K.jogosDo(a.id).length, 3, a.id);
+  assert.equal(K.acoesClicker.comprar(c, 'caca', 1).erro, 'Abra o 1º andar primeiro.');
   assert.deepEqual(R.acoes.clicker(e, 'andar', [], T0), { ok: true, andar: 'a1', novas: ['andar_a1'] });
-  assert.ok(R.acoes.clicker(e, 'comprar', ['mesadados', 1], T0).ok);
+  assert.ok(R.acoes.clicker(e, 'comprar', ['caca', 1], T0).ok);
   assert.equal(K.acoesClicker.comprar(c, 'bacara', 1).erro, 'Abra a Sala VIP primeiro.');
-  for (let i = 0; i < 3; i++) assert.ok(R.acoes.clicker(e, 'andar', [], T0).ok);
-  assert.ok(c.vip, 'depois do 3º andar vem a VIP');
+  for (let i = 0; i < 2; i++) assert.ok(R.acoes.clicker(e, 'andar', [], T0).ok);
+  assert.ok(c.vip, 'depois do 2º andar vem a VIP');
   assert.equal(R.acoes.clicker(e, 'andar', [], T0).erro, 'O prédio já está completo.');
-  // compra põe sozinho no primeiro andar com lugar; mesa VIP vai direto pra VIP
-  const r = R.acoes.clicker(e, 'comprar', ['bacara', 1], T0);
-  assert.equal(r.postas, 1);
+  assert.ok(R.acoes.clicker(e, 'comprar', ['bacara', 1], T0).ok);
   assert.equal(e.andaresMaq.vip.bacara, 1);
-  assert.equal(R.acoes.colocar(e, 'terreo', 'bacara', 1).erro, 'Mesa VIP só na Sala VIP.');
-  assert.equal(R.acoes.colocar(e, 'vip', 'caca', 1).erro, 'A Sala VIP só recebe mesas VIP.');
-  // mover entre andares: guarda num, põe no outro
-  assert.equal(e.maquinas.caca, 1);
-  assert.equal(R.acoes.colocar(e, 'a2', 'caca', 1).erro, 'Compre mais dessa máquina.');
-  assert.ok(R.acoes.colocar(e, 'terreo', 'caca', -1).ok);
-  assert.equal(R.guardadas(e, 'caca'), 1);
-  assert.ok(R.acoes.colocar(e, 'a2', 'caca', 1).ok);
-  assert.equal(e.andaresMaq.a2.caca, 1);
-  assert.equal(e.andaresLayout.a2.caca.length, 1, 'a peça entra na grade do andar');
-  // lugares: o andar enche com os lugares do salão
-  c.maq.caca = 50;
-  let postas = 0;
-  while (R.acoes.colocar(e, 'a2', 'caca', 1).ok) postas++;
-  assert.equal(R.usados(R.vistaAndar(e, 'a2')), R.lugares(e));
-  assert.equal(R.acoes.colocar(e, 'a2', 'caca', 1).erro, 'Andar cheio. Amplie o salão.');
-  // cada andar tem a própria decoração
+  assert.equal(e.andaresLayout.a1.caca.length, 1, 'a peça entra na grade do andar dela');
   e.fichas = 1e6;
   assert.ok(R.acoes.decoracao(e, 'chao', 'azul', 'a2').ok);
   assert.equal(e.decoracao.andares.a2.chao, 'azul');
-  assert.equal(e.decoracao.chao, 'vermelho', 'o térreo continua igual');
-  // nada colocado acima do comprado (save mexido)
-  e.andaresMaq.a3 = { caca: 999, bacara: 1 };
+  assert.equal(e.decoracao.chao, 'caquinho', 'o térreo continua igual');
+  // save mexido: nada além do comprado nem fora do andar certo
+  e.andaresMaq.a1 = { caca: 999, bacara: 1 }; e.andaresMaq.a9 = { caca: 1 }; e.maquinas.caca = 5;
   R.garantirAndares(e);
-  assert.equal(R.colocadas(e, 'caca') <= c.maq.caca, true);
-  assert.equal(e.andaresMaq.a3.bacara, undefined, 'mesa VIP fora da VIP sai');
+  assert.deepEqual(e.andaresMaq.a1, { caca: 1 });
+  assert.ok(!e.andaresMaq.a9 && !e.maquinas.caca);
+});
+
+test('toda compra aparece: chega mesa nova ou troca o material, sem mexer na arrumação', () => {
+  const e = R.novoEstado(T0), c = e.clicker;
+  c.fat = 1e12;
+  assert.ok(R.acoes.mover(e, 'domino', 0, 20, 20).ok);
+  R.acoes.clicker(e, 'comprar', ['domino', 10], T0);
+  assert.equal(e.maquinas.domino, 2, 'com 5 chega a 2ª mesa');
+  assert.deepEqual(e.layout.domino[0], [20, 20], 'a que já estava não sai do lugar');
+  assert.deepEqual([1, 24, 25, 50, 100, 200, 500].map(K.materialDe), [0, 0, 1, 2, 3, 4, 4]);
+  // cabe tudo o que dá pra ter, nos quatro andares, mesmo no salão pequeno
+  c.andares = K.COMUNS; c.vip = true;
+  for (const id of K.IDS) c.maq[id] = 500;
+  R.porMesas(e);
+  assert.deepEqual(K.IDS.filter(id => R.semLugar(e, id)), []);
+  // sem espaço: a mesa fica de fora e entra sozinha quando abrir um buraco
+  const f = R.novoEstado(T0);
+  f.clicker.maq.sinuca = 1;
+  const cheio = []; // engradados fechando o salão inteiro
+  for (let y = 2; y + 5 <= 34; y += 5) for (let x = 0; x + 5 <= 56; x += 5) cheio.push([x, y]);
+  f.layout = { engradado: cheio };
+  R.porMesas(f);
+  assert.equal(R.semLugar(f, 'sinuca'), 1);
+  f.layout.engradado = [[50, 28]];
+  assert.ok(R.acoes.mover(f, 'engradado', 0, 49, 28).ok);
+  assert.equal(R.semLugar(f, 'sinuca'), 0);
+});
+
+test('lugar no salão: cada jogo tem a sua regra e o bônus entra no F$', () => {
+  const e = R.novoEstado(T0), c = e.clicker;
+  c.andares = 1;
+  const b = (layout, tipo, i = 0) => R.lugaresDe(e, layout).find(m => m.tipo === tipo && m.i === i).bonus;
+  const bar = [[36, 3]];
+  assert.equal(b({ bar, truco: [[26, 3]] }, 'truco'), 0.3, 'perto do balcão');
+  assert.equal(b({ bar, truco: [[10, 20]] }, 'truco'), 0);
+  assert.equal(b({ domino: [[5, 5]] }, 'domino'), 0);
+  assert.equal(b({ domino: [[5, 5], [14, 5]] }, 'domino'), 0.15);
+  assert.equal(b({ domino: [[5, 5], [14, 5]], truco: [[5, 14]] }, 'domino'), 0.3);
+  assert.equal(b({ sinuca: [[5, 5]], domino: [[21, 5]] }, 'sinuca'), 0.3);
+  assert.equal(b({ sinuca: [[5, 5]], domino: [[20, 5]] }, 'sinuca'), 0, 'taco batendo na mesa do lado');
+  assert.equal(b({ sinuca: [[5, 5, 1]], domino: [[15, 5]] }, 'sinuca'), 0.3, 'em pé ocupa menos');
+  const fila = { caca: [[2, 3], [4, 3], [6, 3], [8, 3], [20, 3]] };
+  assert.equal(b(fila, 'caca', 0), 0.3); assert.equal(b(fila, 'caca', 4), 0);
+  assert.equal(b({ vinte: [[2, 4]] }, 'vinte'), 0.3); assert.equal(b({ vinte: [[2, 9]] }, 'vinte'), 0);
+  assert.equal(b({ roleta: [[20, 20]] }, 'roleta'), 0.3); assert.equal(b({ roleta: [[1, 3]] }, 'roleta'), 0);
+  for (const id of K.IDS) assert.ok(R.REGRAS_LUGAR[id].max === 0.3 && R.REGRAS_LUGAR[id].dica, id);
+  // mover muda o faturamento, e a prévia da tela dá o mesmo número que o servidor
+  c.maq.truco = 1; R.porMesas(e);
+  assert.ok(R.acoes.mover(e, 'truco', 0, 10, 22).ok);
+  const longe = K.fpsMaquina(c, 'truco', R.ctxClicker(e));
+  const previa = R.bonusLugar(e, { andar: 'terreo', layout: { ...e.layout, truco: [[38, 12]] } });
+  assert.ok(R.acoes.mover(e, 'truco', 0, 38, 12).ok);
+  assert.deepEqual(R.bonusLugar(e), previa);
+  perto(K.fpsMaquina(c, 'truco', R.ctxClicker(e)), longe * 1.3);
+});
+
+test('reforma do boteco: conta os jogos do térreo', () => {
+  const c = K.novoClicker(T0);
+  assert.equal(K.reformas(c), 0);
+  c.maq.caca = 500; assert.equal(K.reformas(c), 0, 'jogo de cima não conserta o boteco');
+  c.maq.domino = 60; c.maq.sinuca = 40; assert.equal(K.reformas(c), 4);
+  c.maq.truco = 100; assert.equal(K.reformas(c), K.REFORMA.length);
 });
 
 test('movimento: o bar vende mais com o cassino maior; equipe, fama e cardápio mexem no F$', () => {
@@ -287,28 +339,24 @@ test('estrelas: lado do cassino pede o prédio inteiro e 1 de cada máquina; fat
   assert.equal(estado.clicker.vip, false);
 });
 
-test('servidor: clicker valida a entrada, só o câmbio mexe na carteira; colocar e cardápio', () => {
+test('servidor: clicker valida a entrada, só o câmbio mexe na carteira; cardápio', () => {
   const s = montar();
   const a = s.conectar('Ana');
   const saldo = a.saldo;
   assert.ok(a.pedir('clicker', { op: 'comprar', id: 'constructor', qtd: 1 }).erro);
-  assert.ok(a.pedir('clicker', { op: 'comprar', id: 'caca', qtd: 7 }).erro);
+  assert.ok(a.pedir('clicker', { op: 'comprar', id: 'domino', qtd: 7 }).erro);
   assert.ok(a.pedir('clicker', { op: 'cliques', n: 1e9 }).erro);
   assert.ok(a.pedir('clicker', { op: 'hack' }).erro);
   s.passar(3000);
   const r = a.pedir('clicker', { op: 'cliques', n: 30 }).resultado;
   assert.equal(r.aceitos, 30);
   s.passar(1000);
-  const comprou = a.pedir('clicker', { op: 'comprar', id: 'caca', qtd: 1 });
+  const comprou = a.pedir('clicker', { op: 'comprar', id: 'domino', qtd: 1 });
   assert.ok(!comprou.erro && comprou.resultado.qtd === 1, comprou.erro);
   const v = a.pedir('ver');
-  assert.equal(v.estado.clicker.maq.caca, 2);
-  assert.equal(v.estado.maquinas.caca, 2, 'a nova foi pro térreo sozinha');
+  assert.equal(v.estado.clicker.maq.domino, 2);
+  assert.equal(v.estado.maquinas.domino, 1, 'a 2ª mesa só com 5');
   assert.equal(a.saldo, saldo, 'comprar e clicar não mexem na carteira');
-  // colocar
-  assert.ok(a.pedir('colocar', { andar: 'a9', tipo: 'caca', delta: 1 }).erro);
-  assert.ok(a.pedir('colocar', { andar: 'terreo', tipo: 'caca', delta: 5 }).erro);
-  assert.ok(!a.pedir('colocar', { andar: 'terreo', tipo: 'caca', delta: -1 }).erro);
   // câmbio: precisa de F$; com F$ põe coins na carteira
   assert.ok(a.pedir('clicker', { op: 'cambio' }).erro);
   s.passar(3 * 3600e3);
@@ -333,24 +381,15 @@ test('servidor de teste: pular o tempo também fatura no clicker', () => {
   assert.ok(depois > antes + 300, `${antes} → ${depois}`);
 });
 
-test('Gerente da equipe dá +10% de F$; colocarGuardadas põe o que couber e respeita a Sala VIP', () => {
+test('Gerente da equipe dá +10% de F$', () => {
   const c = K.novoClicker(T0);
   perto(K.multGeral(c, { cast: true }) / K.multGeral(c, {}), K.GERENTE_GERAL);
-  const e = R.novoEstado(T0);
-  e.clicker.andares = 1; e.clicker.vip = true;
-  e.clicker.maq.roleta = 3; e.clicker.maq.bacara = 2;
-  R.garantirAndares(e);
-  R.colocarGuardadas(e);
-  assert.equal(R.guardadas(e, 'roleta'), 0, 'as roletas foram pro salão');
-  assert.equal(R.guardadas(e, 'bacara'), 0, 'o bacará foi pra Sala VIP');
-  assert.equal(e.andaresMaq.vip.bacara, 2);
-  assert.ok(!e.maquinas.bacara && !e.andaresMaq.a1?.bacara, 'mesa VIP fora da Sala VIP não');
 });
 
 test('andares nascem com tema próprio (DECOR_ANDAR), conquistas têm categoria e servidor de teste dispara eventoTeste', () => {
   const e = R.novoEstado(T0);
   e.clicker.andares = K.COMUNS; e.clicker.vip = true;
-  for (const id of ['a1', 'a2', 'a3', 'vip']) {
+  for (const id of ['a1', 'a2', 'vip']) {
     const v = R.vistaAndar(e, id);
     assert.equal(v.decoracao.chao, R.DECOR_ANDAR[id].chao);
     assert.equal(v.decoracao.parede, R.DECOR_ANDAR[id].parede);

@@ -48,3 +48,4 @@ Novos sprites da Fazenda 6.0 (CC0 / CC BY):
 - vila_2_fonte.png e vila_5_monumento.png: "Statues & Fountains Collection" (OpenGameArt, CC0 — https://opengameart.org/content/statues-fountains-collection).
 - vila_4_praca.png: Open Pixel Project ("OPP2017 Village and Room", OpenGameArt, CC0 — https://opengameart.org/content/opp2017-village-and-room).
 - cerca_mad_*.png e prop_*.png: Kenney ("Tiny Farm" e "Tiny Town", CC0 — https://kenney.nl).
+- boteco/*.png: desenhados pro Teletela por scripts/arte-boteco.py.

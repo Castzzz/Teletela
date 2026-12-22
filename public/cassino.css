@@ -143,6 +143,8 @@
 .cassino-cena[data-cena="cassino"][data-chao="verde"] { --chao: linear-gradient(rgb(16 74 44 / 72%), rgb(16 74 44 / 72%)), #14452b url(cassino-local/tapete-azul.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 16px); }
 .cassino-cena[data-cena="cassino"][data-chao="dourado"] { --chao: linear-gradient(rgb(138 86 18 / 65%), rgb(118 68 14 / 65%)), #6b4312 url(cassino-local/tapete.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 16px); }
 .cassino-cena[data-cena="cassino"][data-chao="vip"] { --chao: linear-gradient(rgb(64 18 82 / 72%), rgb(46 12 62 / 72%)), #2e0f3f url(cassino-local/tapete.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 16px); }
+.cassino-cena[data-cena="cassino"][data-chao="caquinho"] { --chao: #6b3027 url(cassino/boteco/piso.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 128px); }
+.cassino-cena[data-cena="cassino"][data-parede="azulejo"] { --parede: url(cassino/boteco/parede.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 64px) calc(var(--k, 2) * 16px) repeat-x; }
 .cassino-cena[data-cena="cassino"][data-parede="vermelha"] { --parede: url(cassino-local/parede-vermelha.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 48px) calc(var(--k, 2) * 16px) repeat-x; }
 .cassino-cena[data-cena="cassino"][data-parede="bege"] { --parede: url(cassino-local/parede-bege.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 64px) calc(var(--k, 2) * 16px) repeat-x; }
 .cassino-cena[data-cena="cassino"][data-parede="azul"] { --parede: linear-gradient(rgb(22 52 104 / 68%), rgb(16 36 74 / 68%)), url(cassino-local/parede-preta.png) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * 64px) calc(var(--k, 2) * 16px) repeat-x; }
@@ -156,6 +158,7 @@
   background: linear-gradient(rgb(10 10 14 / 70%), rgb(10 10 14 / 15%)), var(--parede-alta);
   image-rendering: pixelated;
 }
+.cassino-cena[data-cena="cassino"][data-parede="azulejo"]::before { --parede-alta: url(cassino/boteco/parede-alta.png) var(--ox, 0) 100% / calc(var(--k, 2) * 64px) calc(var(--k, 2) * 16px) repeat; }
 .cassino-cena[data-cena="cassino"][data-parede="vermelha"]::before { --parede-alta: linear-gradient(#ab2738, #ab2738); }
 .cassino-cena[data-cena="cassino"][data-parede="bege"]::before { --parede-alta: url(cassino-local/parede-bege.png) var(--ox, 0) 100% / calc(var(--k, 2) * 64px) calc(var(--k, 2) * 16px) repeat; }
 .cassino-cena[data-cena="cassino"][data-parede="azul"]::before { --parede-alta: linear-gradient(#1b3a6e, #12284e); }
@@ -194,12 +197,14 @@
 .cassino-sala[data-chao="vip"] {
   background: linear-gradient(rgb(76 22 98 / 65%), rgb(48 14 66 / 65%)), #2e0f3f url(cassino-local/tapete.png) 0 0 / calc(var(--k) * 16px);
 }
+.cassino-sala[data-chao="caquinho"] { background: #6b3027 url(cassino/boteco/piso.png) 0 0 / calc(var(--k) * 128px); }
 /* parede no topo (16 px de altura na arte) */
 .cassino-sala::before {
   content: ''; position: absolute; inset: 0 0 auto; height: calc(2 * var(--c));
   background: #222229 url(cassino-local/parede-preta.png) 0 0 / calc(var(--k) * 64px) calc(var(--k) * 16px) repeat-x;
   box-shadow: inset 0 calc(var(--k) * -1px) 0 rgb(0 0 0 / 45%);
 }
+.cassino-sala[data-parede="azulejo"]::before { background: #7fa38c url(cassino/boteco/parede.png) 0 0 / calc(var(--k) * 64px) calc(var(--k) * 16px) repeat-x; box-shadow: none; }
 .cassino-sala[data-parede="vermelha"]::before {
   background: #7c1f2c url(cassino-local/parede-vermelha.png) 0 0 / calc(var(--k) * 48px) calc(var(--k) * 16px) repeat-x;
 }

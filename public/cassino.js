@@ -1028,8 +1028,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   // Com o clicker a equipe mexe nas fichas do cassino (multMaquina em cassino-clicker.js).
   const EFEITO_EQUIPE_CK = {
     neves: `O bar vende tudo ${Math.round((R.BARMAN - 1) * 100)}% mais caro (coins)`,
-    ll: 'Mesas de 21, poker, dados e bingo faturam +50% F$',
-    gg: 'Caça-níqueis, roletas e raspadinhas faturam +50% F$',
+    ll: 'Truco, dominó, 21, dados e poker faturam +50% F$',
+    gg: 'Sinuca, caça-níqueis e roleta faturam +50% F$',
     cast: '+10% em tudo: F$ das máquinas e coins do bar',
   };
   function desenharLoja() {
@@ -1062,8 +1062,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       if (lojaEmLinhas && ABAS_F.some(a => a.id === abaAtiva)) {
         ({ faixa, html: h } = clickerUI.loja(abaAtiva));
       } else if (abaAtiva === 'salao') {
-        faixa = '<span>Gasta coins da carteira. Os lugares valem pra cada andar; o bar vende o que está no cardápio e enche o cofre de coins.</span>';
-        h += melhoria('salao', arteImg('cassino-local/mesinha.png', 54, 75), v => `${v} lugares em cada andar`);
+        faixa = '<span>Gasta coins da carteira. A sala maior vale pra todos os andares; o bar vende o que está no cardápio e enche o cofre de coins.</span>';
+        h += melhoria('salao', arteImg('cassino-local/mesinha.png', 54, 75), () => 'Sala maior em todos os andares: mais espaço pra arrumar as mesas');
         if (!e.niveis.bar) h += melhoria('bar', arteImg('cassino-local/balcao.png', 144, 44), () => 'Abre o bar: os clientes compram o que está no cardápio (colheita e pratos da despensa) e o dinheiro cai no cofre', 'Abrir', 'vitrine-cassino', LINK_AJUDA_BAR);
         else {
           h += melhoria('cardapio', arteImg('cassino/bar_cerveja.png', 64, 64), v => `${v} itens no cardápio · cada item vendendo dá +${Math.round(CK.CARDAPIO_MULT * 100)}% de F$`, null, 'vitrine-cassino', LINK_AJUDA_BAR);
@@ -1411,7 +1411,9 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     const esp = d.espelhar ? ' class="espelhada"' : '';
     let dentro;
     if ((tipo === 'caca' || p.img === 'caca') && giro === 0) dentro = `<span class="cassino-slot" style="animation-delay:${-((i * 0.37) % 2.4).toFixed(2)}s"></span>`;
-    else if (tipo === 'bar') dentro = `<img${esp} src="cassino-local/${d.img}.png" alt="">` + (x.niveis.bar ? '<span class="cassino-bar-info"></span>' : '<span class="cassino-placa">Bar fechado</span>');
+    else if (tipo === 'velha') dentro = `<button type="button" class="ck-velha" data-ck-velha tabindex="-1" title="Dá um tapa que ele funciona" aria-label="Bater no caça-níquel velho"><span class="cassino-slot"></span></button>`;
+    else if (p.boteco) dentro = `<img src="cassino/boteco/${d.img}${CK.MAQ[tipo] ? `-${CK.materialDe(x.clicker?.maq[tipo] || 0)}` : ''}.png" alt="">`;
+    else if (tipo === 'bar') dentro = `<img${esp} src="${x.clicker ? 'cassino/boteco/balcao' : `cassino-local/${d.img}`}.png" alt="">` + (x.niveis.bar ? '<span class="cassino-bar-info"></span>' : '<span class="cassino-placa">Bar fechado</span>');
     else if (tipo === 'dados') dentro = `<img src="cassino-local/dado-${i % 2 ? 2 : 1}.png" alt="">`;
     else {
       const arq = d.img || { roleta: 'roleta', vinte: 'blackjack', poker: 'poker-duplo', vaso: 'planta', banquinho: 'banquinho', cadeira: 'cadeira', grade: 'grade', luz: 'luz' }[tipo];
@@ -1423,17 +1425,37 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     const btnGirar = editando && R.podeGirar(tipo)
       ? `<button type="button" class="cassino-btn-girar${btnPos}" data-girar-tipo="${tipo}" data-girar-i="${i}" title="Girar peça (R)" aria-label="Girar ${p.nome} (tecla R)">${ICONE_GIRAR}</button>`
       : '';
+    // os jogos do boteco têm um desenho por material; os outros ganham a medalha
+    const mat = CK.MAQ[tipo] && !p.boteco ? CK.materialDe(x.clicker?.maq[tipo] || 0) : 0;
+    if (mat) dentro += `<img class="ck-medalha" src="cassino/boteco/medalha-${mat}.png" alt="" title="${CK.MATERIAIS[mat].nome}">`;
     // arte provisória (até o pacote de arte): tom diferente e plaquinha com o nome
     if (p.provisoria) dentro += `<span class="cassino-placa-maq">${p.nome}</span>`;
     return `<div class="cassino-obj obj-${tipo}${p.provisoria ? ' provisoria' : ''}${tipo === 'bar' && !x.niveis.bar ? ' fechado' : ''}${sel ? ' selecionada' : ''}" data-tipo="${tipo}" data-i="${i}" data-giro="${giro}" role="img" aria-label="${p.nome}"`
       + ` style="--x:${px};--y:${py};--w:${d.w};--h:${d.h};--pw:${d.px[0]};--ph:${d.px[1]};z-index:${fundo}">${dentro}${btnGirar}</div>`;
   }
 
+  // O boteco (térreo): o que está quebrado some e o enfeite novo aparece conforme ele cresce
+  // (CK.REFORMA). Fica no chão e na parede, embaixo das peças, sem tomar lugar na grade.
+  function htmlBoteco(x, s) {
+    if (!x.clicker || x.andar) return '';
+    const feito = Object.fromEntries(CK.REFORMA.map((r, i) => [r.id, i < CK.reformas(x.clicker)])), W = s.w * C, H = s.h * C;
+    const img = (nome, px, py, classe = '') => `<img class="${classe}" src="cassino/boteco/${nome}.png" alt="" style="--px:${Math.round(px)};--py:${Math.round(py)}">`;
+    let h = '';
+    if (feito.goteira) h += img('samambaia', W * .3, 0) + img('samambaia', W * .93, 0);
+    else h += `<span class="boteco-gota" style="--px:${Math.round(W * .3) + 7};--cai:${Math.round(H * .56)}"></span>` + img('balde', W * .3, H * .55);
+    if (feito.reboco) h += img('quadros', 48, 0); else h += img('reboco', 48, 0) + img('reboco', W * .5, 0);
+    if (!feito.piso) h += img('buraco', W * .16, H * .72) + img('buraco', W * .62, H * .52) + img('buraco', W * .42, H * .34);
+    if (feito.lixo) h += img('tv', W * .6, 0); else h += img('lixo', s.porta.x * C - 36, H - 26);
+    if (feito.letreiro) h += img('neon', W * .76, 1, 'boteco-neon');
+    h += feito.luz ? '<span class="boteco-varal"></span>' : '<span class="boteco-escuro"></span>';
+    return `<div class="cassino-boteco" aria-hidden="true">${h}</div>`;
+  }
+
   function desenharCassino() {
     const x = salaVista();
     const s = R.sala(x);
     const dec = x.decoracao || R.novaDecoracao();
-    const nova = `${visitando?.chave}|${x.andar || ''}|${s.w}|${x.niveis.bar}|${dec.chao}|${dec.parede}|${JSON.stringify(x.layout)}|${editando}`;
+    const nova = `${visitando?.chave}|${x.andar || ''}|${s.w}|${x.niveis.bar}|${dec.chao}|${dec.parede}|${JSON.stringify(x.layout)}|${editando}|${x.clicker ? `${CK.reformas(x.clicker)}${CK.IDS.map(id => CK.materialDe(x.clicker.maq[id] || 0)).join('')}` : ''}`;
     $('.cassino-editar').hidden = Boolean(visitando);
     $('.cassino-editar').textContent = editando ? 'Pronto' : 'Editar salão';
     $('.cassino-editar').classList.toggle('ouro', editando);
@@ -1444,17 +1466,18 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       el.dataset.chao = dec.chao || 'vermelho';
       el.dataset.parede = dec.parede || 'preta';
       el.dataset.andar = x.andar || 'terreo';
+      el.classList.toggle('boteco', Boolean(x.clicker && !x.andar));
       const cenaSala = $('.cassino-cena[data-cena="cassino"]');
       cenaSala.dataset.chao = el.dataset.chao; cenaSala.dataset.parede = el.dataset.parede;
       cenaSala.dataset.andar = el.dataset.andar;
       el.classList.toggle('editando', editando);
-      let h = `<div class="cassino-porta" style="--x:${s.porta.x};--y:${s.porta.y};--w:${s.porta.w};--h:${s.porta.h}"></div>`;
+      let h = `<div class="cassino-porta" style="--x:${s.porta.x};--y:${s.porta.y};--w:${s.porta.w};--h:${s.porta.h}"></div>${htmlBoteco(x, s)}`;
       for (const [tipo, lista] of Object.entries(x.layout)) lista.forEach((pos, i) => { h += htmlPeca(x, tipo, i, pos); });
       $('.cassino-pecas').innerHTML = h;
       for (const p of gente) $('.cassino-pecas').append(p.el);
       montarGrade(x);
       medirEscala();
-      if (editando) for (const o of raiz.querySelectorAll('.cassino-obj')) o.tabIndex = 0;
+      if (editando) { for (const o of raiz.querySelectorAll('.cassino-obj')) o.tabIndex = 0; clickerUI.previaLugar(); }
     }
     const info = $('.cassino-bar-info');
     if (info) {
@@ -1544,12 +1567,40 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     if (nova === assinatura) return;
     assinatura = nova;
     for (const p of gente) p.el.remove();
-    gente = [];
+    gente = []; especiais.clear();
     for (const id of equipe) {
       const f = R.FUNCIONARIOS[id];
       gente.push(pessoa(corpo(f.corpo), PAPEL[id], f.cargo));
     }
     for (let i = 0; i < clientes; i++) gente.push(pessoa(corpoSorteado(), 'cliente'));
+  }
+  // Clientes especiais (eventos do clicker): entram pela porta, circulam e vão embora no fim do
+  // tempo. O botão em cima deles atende (cassino-clicker-ui.js). A baleia fica enquanto o ×7 dura.
+  const especiais = new Map(); // id do evento → pessoa
+  const FALA_ESPECIAL = { fiado: 'Cobrar o fiado', baleia: 'Atender a baleia', trapaceiro: 'Pegar o trapaceiro!', azarao: 'Aceitar a aposta', fiscal: 'Falar com o fiscal' };
+  const CORPO_ESPECIAL = { fiado: 1, baleia: 2, trapaceiro: 3, azarao: 1, fiscal: 2 };
+  function atualizarEspeciais() {
+    if (visitando || editando || !e?.clicker || !grade || !salaAtual) return;
+    const t = agora(), c = e.clicker, lista = CK.eventosEm(c, t), baleia = c.buff?.tipo === 'baleia' && t < c.buff.ate;
+    for (const ev of lista) {
+      let p = especiais.get(ev.id);
+      if (!p) {
+        p = pessoa(corpo(CORPO_ESPECIAL[ev.tipo]), 'especial');
+        p.tipo = ev.tipo; p.vel = ev.tipo === 'trapaceiro' ? 62 : 38;
+        p.espera = 0; // entra na hora, sem esperar na porta
+        p.el.classList.add('especial', `esp-${ev.tipo}`);
+        p.el.insertAdjacentHTML('beforeend', `<button type="button" class="ck-chamado" data-ck-evento="${ev.id}" title="${FALA_ESPECIAL[ev.tipo]}" aria-label="${CK.EVENTOS[ev.tipo].nome}: ${FALA_ESPECIAL[ev.tipo]}">`
+          + `${sprite(ev.tipo, 26)}<b>${CK.EVENTOS[ev.tipo].nome}</b><i></i></button>`);
+        gente.push(p); especiais.set(ev.id, p);
+      }
+      p.el.querySelector('.ck-chamado')?.style.setProperty('--resta', Math.max(0, (ev.ate - t) / (ev.ate - ev.de)).toFixed(3));
+    }
+    for (const [id, p] of especiais) {
+      if (p.saindo || lista.some(ev => ev.id === id)) continue;
+      p.el.querySelector('.ck-chamado')?.remove();
+      if (p.tipo === 'baleia' && baleia) { p.el.classList.add('jogando'); continue; }
+      p.saindo = true; p.rota = []; p.espera = 0;
+    }
   }
   function pessoa(sprite, papel, placa) {
     const el = document.createElement('div');
@@ -1569,7 +1620,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   // Só escreve no estilo quando muda: com os valores arredondados, a maior parte dos quadros
   // repetiria o mesmo transform/zIndex e ainda assim custaria um recálculo de estilo.
   function colocar(p) {
-    const z = p.fixo?.z ?? Math.round(p.fy);
+    const z = p.papel === 'especial' ? 20000 : p.fixo?.z ?? Math.round(p.fy); // o especial não some atrás de mesa
     const tr = `translate(${Math.round((p.fx - 8) * k)}px, ${Math.round((p.fy - 24) * k)}px)`;
     if (p.tr !== tr) { p.el.style.transform = tr; p.tr = tr; }
     if (p.z !== z) { p.el.style.zIndex = z; p.z = z; }
@@ -1606,18 +1657,34 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
     return cels.filter(c => livre(...c)).map(cel => ({ cel, olhar }));
   }
+  // Cadeiras vazias de uma mesa: a pessoa anda até a célula livre mais perto e dali senta.
+  function assentosLivres(p, r, d) {
+    const volta = [];
+    for (let i = -1; i <= r.w; i++) volta.push([r.x + i, r.y - 1], [r.x + i, r.y + r.h]);
+    for (let j = 0; j < r.h; j++) volta.push([r.x - 1, r.y + j], [r.x + r.w, r.y + j]);
+    const livres = volta.filter(c => livre(...c));
+    if (!livres.length) return [];
+    return d.assentos.map(([ax, ay, olhar], n) => {
+      const senta = [r.x * C + ax, r.y * C + ay], longe = c => Math.hypot(pe(c)[0] - senta[0], pe(c)[1] - senta[1]);
+      return { chave: `${r.tipo}${r.i}:${n}`, senta, olhar, z: (r.y + r.h) * C + 1 + Math.round(ay / 8), cel: livres.reduce((a, b) => longe(b) < longe(a) ? b : a) };
+    }).filter(a => !gente.some(o => o !== p && o.assento === a.chave));
+  }
   // Pra onde a pessoa vai agora (célula livre na frente/atrás de algo, respeitando o giro).
   function alvos(p, x) {
     const pecas = R.retangulos(x), s = R.sala(x);
     const maquinas = pecas.filter(r => R.MAQUINAS[r.tipo] || CK.MAQ[r.tipo]);
     const mesas = pecas.filter(r => R.MAQUINAS[r.tipo]?.mesa || (CK.MAQ[r.tipo] && R.PECAS[r.tipo]?.w >= 10));
-    if (p.papel === 'cliente') {
+    if (p.papel === 'especial' && p.saindo) return Array.from({ length: s.porta.w - 2 }, (_, i) => ({ cel: [s.porta.x + 1 + i, s.h - 1], olhar: 0, some: true }));
+    if (p.papel === 'cliente' || p.papel === 'especial') {
       const temCardapio = !x.andar && x.niveis.bar && R.linhasCardapio(x).some(l => l.vendendo);
-      if (x.niveis.bar && Math.random() < (temCardapio ? 0.35 : 0.25)) {
+      if (p.papel === 'cliente' && x.niveis.bar && Math.random() < (temCardapio ? 0.35 : 0.25)) {
         const doBar = pecas.filter(r => r.tipo === 'bar').flatMap(r => ladoPeca(r, R.pecaNoGiro(R.PECAS[r.tipo], r.giro).frente || 'baixo').map(a => ({ ...a, noBar: true })));
         if (doBar.length) return doBar;
       }
-      return maquinas.flatMap(r => ladoPeca(r, R.pecaNoGiro(R.PECAS[r.tipo], r.giro).frente || 'baixo'));
+      return maquinas.flatMap(r => {
+        const d = R.pecaNoGiro(R.PECAS[r.tipo], r.giro);
+        return d.assentos && p.papel === 'cliente' ? assentosLivres(p, r, d) : ladoPeca(r, d.frente || 'baixo');
+      });
     }
     if (p.papel === 'crupie') return mesas.flatMap(r => ladoPeca(r, R.pecaNoGiro(R.PECAS[r.tipo], r.giro).atras || 'cima', 'meio'));
     if (p.papel === 'seguranca' && Math.random() < 0.7) {
@@ -1627,7 +1694,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     return [];
   }
   function proximo(p, comeco = false) {
-    const x = vendo();
+    const x = salaVista(); // o andar na tela (com o térreo aqui, em cima iam até mesas que não existem)
     if (p.papel === 'barman') {
       const bar = R.retangulos(x).find(r => r.tipo === 'bar');
       if (!bar) return;
@@ -1641,6 +1708,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       p.olhar = 0; p.espera = Infinity; p.parado = 2000 + Math.random() * 5000;
       return;
     }
+    // levanta da cadeira por onde sentou
+    const levanta = p.saida; p.saida = null; p.assento = null; p.zSenta = null;
     p.fixo = null;
     p.noBar = false;
     p.pedido = null;
@@ -1650,14 +1719,16 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       opcoes = Array.from({ length: 30 }, () => [Math.floor(Math.random() * grade.w), R.PAREDE + Math.floor(Math.random() * (grade.h - R.PAREDE))])
         .filter(c => livre(...c)).map(cel => ({ cel, olhar: 0 }));
     }
-    const de = celulaDe(p);
+    const de = levanta || celulaDe(p);
     for (let tentativa = 0; tentativa < 6 && opcoes.length; tentativa++) {
       const alvo = sorteio(opcoes);
       const rota = comeco && p.papel !== 'cliente' ? [alvo.cel] : caminho(de, alvo.cel);
       if (!rota) continue;
       if (comeco && p.papel !== 'cliente') [p.fx, p.fy] = pe(alvo.cel);
-      p.rota = rota.map(pe);
-      const parado = p.papel === 'cliente' ? 4000 + Math.random() * 9000 : p.papel === 'seguranca' ? 6000 + Math.random() * 8000 : p.papel === 'crupie' ? 5000 + Math.random() * 6000 : 1500 + Math.random() * 4000;
+      p.rota = levanta ? [pe(levanta), ...rota.map(pe)] : rota.map(pe);
+      if (alvo.senta) { p.rota.push(alvo.senta); p.assento = alvo.chave; p.saida = alvo.cel; p.zSenta = alvo.z; }
+      p.some = Boolean(alvo.some);
+      const parado = p.papel === 'especial' ? (p.tipo === 'trapaceiro' ? 250 : 2500) : p.papel === 'cliente' ? (alvo.senta ? 8000 : 0) + 4000 + Math.random() * 9000 : p.papel === 'seguranca' ? 6000 + Math.random() * 8000 : p.papel === 'crupie' ? 5000 + Math.random() * 6000 : 1500 + Math.random() * 4000;
       p.espera = Infinity; p.parado = parado;
       p.olhar = alvo.olhar;
       p.noBar = Boolean(alvo.noBar);
@@ -1668,7 +1739,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   // O laço só roda com o cassino aberto e visível (antes rodava em todas as telas desde o boot)
   // e desenha no máximo 30 quadros/s: pixel art andando devagar fica igual e o custo cai muito
   // em monitor de 144/180 Hz.
-  let ultimoQuadro = 0, rafCassino = 0, ultimoTickFazenda = 0;
+  let ultEspecial = 0, ultimoQuadro = 0, rafCassino = 0, ultimoTickFazenda = 0;
   const fazendaVisivel = () => ativo() && cena === 'roca' && !document.hidden;
   function adiantarFazenda(tAgora) {
     if (!ultimoTickFazenda || !bichos.length || editandoFaz) { ultimoTickFazenda = tAgora; return; }
@@ -1708,10 +1779,16 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     }
     if (cena !== 'cassino' || editando || !grade) return;
     const reduzir = semMovimento.matches;
-    for (const p of gente) {
+    if (t - ultEspecial > 200) { ultEspecial = t; atualizarEspeciais(); }
+    for (const p of [...gente]) {
       // folha de 4 passos: 0,9 s por volta parado, 0,45 s andando (era o keyframe cassino-passo)
       const qPasso = reduzir ? 0 : Math.floor(t / (p.rota.length ? 112.5 : 225)) % 4;
       if (p.passo !== qPasso) { p.el.style.setProperty("--passo", qPasso); p.passo = qPasso; }
+      if (!p.rota.length && p.some) { // saiu pela porta
+        p.el.remove(); gente.splice(gente.indexOf(p), 1);
+        for (const [id, q] of especiais) if (q === p) especiais.delete(id);
+        continue;
+      }
       if (!p.rota.length) {
         if (p.espera === Infinity) {
           p.espera = t + p.parado;
@@ -1747,8 +1824,9 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
         continue;
       }
       const [ax, ay] = p.rota[0];
-      const dx = ax - p.fx, dy = ay - p.fy, d = Math.hypot(dx, dy), passo = (p.papel === 'barman' ? 14 : 24) * dt;
+      const dx = ax - p.fx, dy = ay - p.fy, d = Math.hypot(dx, dy), passo = (p.vel || (p.papel === 'barman' ? 14 : 24)) * dt;
       if (reduzir || d <= passo) { p.fx = ax; p.fy = ay; p.rota.shift(); } else { p.fx += dx / d * passo; p.fy += dy / d * passo; }
+      if (p.zSenta && p.rota.length <= 1) p.fixo = { z: p.zSenta };
       if (!p.andando) { p.andando = true; p.el.classList.add('andando'); }
       // linhas da folha: 0 frente, 1 esquerda, 2 direita, 3 costas
       if (d > 0.01) direcao(p, Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0));
@@ -1846,6 +1924,13 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
     arrasto.o.style.setProperty('--x', arrasto.nx); arrasto.o.style.setProperty('--y', arrasto.ny);
     arrasto.o.style.zIndex = 100000;
     arrasto.o.classList.toggle('nao-cabe', !ok);
+    // mostra na hora quanto o salão renderia se soltasse aqui
+    const alvo = ok ? `${arrasto.nx},${arrasto.ny}` : '';
+    if (alvo !== arrasto.previa) {
+      arrasto.previa = alvo;
+      const l = salaVista().layout, giro = l[arrasto.tipo][arrasto.i][2];
+      clickerUI.previaLugar(ok ? { ...l, [arrasto.tipo]: l[arrasto.tipo].map((q, i) => i === arrasto.i ? [arrasto.nx, arrasto.ny, ...(giro ? [giro] : [])] : q) } : null);
+    }
   });
   const soltar = () => {
     if (!arrasto) return;

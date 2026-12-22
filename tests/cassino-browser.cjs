@@ -65,7 +65,7 @@ app.whenReady().then(async () => {
   await until(a, '!document.querySelector(".cassino-teste").hidden && !document.querySelector(".ck-painel").hidden');
 
   // Clicker: começa com 1 caça-níquel no térreo; puxar alavanca soma F$; +F$ e +Evento funcionam.
-  await until(a, 'document.querySelectorAll(".obj-caca").length === 1');
+  await until(a, 'document.querySelectorAll(".obj-domino").length === 1');
   await click(a, '.ck-slot');
   await click(a, '[data-ck-teste]');
   await until(a, 'Number(document.querySelector(".ck-fat").textContent.replace(/\\D/g, "")) >= 1000');
@@ -74,20 +74,27 @@ app.whenReady().then(async () => {
 
   // Dispara evento de teste na tela, garante que está visível e coleta
   await click(a, '[data-ck-teste-ev]');
-  await until(a, '(() => { const el = document.querySelector(".ck-evento"); const r = el?.getBoundingClientRect(); return Boolean(r && r.width > 20 && r.height > 20); })()');
+  await until(a, '(() => { const el = document.querySelector(".ck-chamado"); const r = el?.getBoundingClientRect(); return Boolean(r && r.width > 20 && r.height > 20); })()');
   await print(a, '1-evento-na-tela');
-  await click(a, '.ck-evento');
-  await until(a, '!document.querySelector(".ck-evento")');
+  // (pelo id do teste, negativo: um cliente sorteado de verdade pode entrar no meio)
+  await click(a, '.ck-chamado[data-ck-evento^="-"]');
+  await until(a, '!document.querySelector(".ck-chamado[data-ck-evento^=\\"-\\"]")');
+  // o caça-níquel velho do boteco funciona no tapa
+  const giros = () => js(a, 'Number((document.querySelector(".ck-slot-dica").textContent.match(/· ([\\d.]+) giros/) || [0, 0])[1])');
+  const girosAntes = await giros();
+  await click(a, '.ck-velha');
+  for (let i = 0; i < 60 && await giros() <= girosAntes; i++) await wait(50);
+  if (await giros() <= girosAntes) throw Error('O tapa no caça-níquel velho não girou');
 
-  // Abre a Loja do cassino: compra caça-níqueis em F$, confere abas Conquistas, Prédio, Câmbio e Salão/bar.
+  // Abre a Loja do cassino: compra dominó (com 5 chega a 2ª mesa) e uma sinuca em F$, confere abas Conquistas, Prédio, Câmbio e Salão/bar.
   const saldo = () => js(a, 'Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, ""))');
   const saldoAntesCambio = await saldo();
   await click(a, '[data-abrir-loja]');
   await until(a, '!document.querySelector(".cassino-loja-modal").hidden && document.querySelector(".cassino-loja-titulo").textContent === "Loja do cassino"');
-  for (let i = 0; i < 3; i++) {
-    await click(a, '.cassino-loja-modal [data-ck-comprar="caca"][data-ck-qtd="1"]');
-    await until(a, `document.querySelectorAll(".obj-caca").length === ${i + 2}`);
-  }
+  await click(a, '.cassino-loja-modal [data-ck-comprar="domino"][data-ck-qtd="10"]');
+  await until(a, 'document.querySelectorAll(".obj-domino").length === 2 && !document.querySelector(".boteco-gota")');
+  await click(a, '.cassino-loja-modal [data-ck-comprar="sinuca"][data-ck-qtd="1"]');
+  await until(a, 'document.querySelectorAll(".obj-sinuca").length === 1');
   // Aba Conquistas mostra conquistas e estrelas de faturamento
   await click(a, '[data-loja-aba="conquistasF"]');
   await until(a, 'Boolean(document.querySelector(".ck-conq-resumo"))');
@@ -117,12 +124,12 @@ app.whenReady().then(async () => {
   await click(a, '[data-fechar-ajuda]');
   await until(a, 'document.querySelector(".cassino-ajuda-modal").hidden');
 
-  // Abre o 1º andar (injeta F$ até alcançar) e confere o tema próprio (tapete verde + parede bege)
+  // Abre o 1º andar (injeta F$ até alcançar) e confere o tema próprio (tapete vermelho + parede preta)
   for (let k = 0; k < 3; k++) { await click(a, '[data-ck-teste]'); await wait(120); }
   await until(a, 'Boolean(document.querySelector(".ck-painel [data-ck-andar]:not([aria-disabled=true])"))');
   await click(a, '.ck-painel [data-ck-andar]');
-  await until(a, 'document.querySelector(".cassino-sala").dataset.andar === "a1" && document.querySelector(".cassino-sala").dataset.chao === "verde" && document.querySelector(".cassino-sala").dataset.parede === "bege"');
-  await print(a, '1-andar-esmeralda');
+  await until(a, 'document.querySelector(".cassino-sala").dataset.andar === "a1" && document.querySelector(".cassino-sala").dataset.chao === "vermelho" && document.querySelector(".cassino-sala").dataset.parede === "preta"');
+  await print(a, '1-andar-bairro');
   // Volta pro térreo pelo elevador
   await click(a, '[data-ck-andar-ir="terreo"]');
   await until(a, 'document.querySelector(".cassino-sala").dataset.andar === "terreo"');
@@ -184,7 +191,7 @@ app.whenReady().then(async () => {
   await until(a, 'document.querySelectorAll(".cassino-amigo").length === 3');
   await print(a, '4-amigos');
   await click(a, '[data-visitar="demo-gg"]');
-  await until(a, '!document.querySelector(".cassino-visitando").hidden && document.querySelectorAll(".obj-poker").length === 2');
+  await until(a, '!document.querySelector(".cassino-visitando").hidden && document.querySelectorAll(".obj-sinuca").length === 2');
   const antesAjuda = await saldo();
   await click(a, '.cassino-ajudar');
   await until(a, 'document.querySelector(".cassino-ajudar").disabled');
@@ -193,18 +200,30 @@ app.whenReady().then(async () => {
   await click(a, '.cassino-voltar');
   await until(a, 'document.querySelector(".cassino-visitando").hidden');
 
-  // Editar o salão: mover + girar caça-níquel com R e conferir gravação no disco
+  // Editar o salão: mover + girar a sinuca com R, bônus ao arrastar e conferir gravação no disco
   await click(a, '[data-cena-aba="cassino"]');
   await until(a, '!document.querySelector(".cassino-sala").hidden');
   await click(a, '.cassino-editar');
   await until(a, 'document.querySelector(".cassino-sala").classList.contains("editando")');
-  const botoesOk = await js(a, 'Boolean(document.querySelector(".obj-caca .cassino-btn-girar")) && !document.querySelector(".obj-dados .cassino-btn-girar")');
+  const botoesOk = await js(a, 'Boolean(document.querySelector(".obj-sinuca .cassino-btn-girar")) && !document.querySelector(".obj-engradado .cassino-btn-girar")');
   if (!botoesOk) throw Error('Botão de girar errado nas peças');
-  const yAntes = Number(await js(a, 'document.querySelector(".obj-caca[data-i=\\"0\\"]").style.getPropertyValue("--y")'));
-  await js(a, '{ const o = document.querySelector(".obj-caca[data-i=\\"0\\"]"); o.focus(); o.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); } void 0');
-  await until(a, `document.querySelector(".obj-caca[data-i=\\"0\\"]").style.getPropertyValue("--y") === "${yAntes + 1}"`);
-  await js(a, '{ const o = document.querySelector(".obj-caca[data-i=\\"0\\"]"); o.focus(); o.dispatchEvent(new KeyboardEvent("keydown", { key: "r", bubbles: true })); } void 0');
-  await until(a, 'document.querySelector(".obj-caca[data-i=\\"0\\"]").dataset.giro === "1"');
+  const yAntes = Number(await js(a, 'document.querySelector(".obj-sinuca[data-i=\\"0\\"]").style.getPropertyValue("--y")'));
+  await js(a, '{ const o = document.querySelector(".obj-sinuca[data-i=\\"0\\"]"); o.focus(); o.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); } void 0');
+  await until(a, `document.querySelector(".obj-sinuca[data-i=\\"0\\"]").style.getPropertyValue("--y") === "${yAntes + 1}"`);
+  await js(a, '{ const o = document.querySelector(".obj-sinuca[data-i=\\"0\\"]"); o.focus(); o.dispatchEvent(new KeyboardEvent("keydown", { key: "r", bubbles: true })); } void 0');
+  await until(a, 'document.querySelector(".obj-sinuca[data-i=\\"0\\"]").dataset.giro === "1"');
+  // arrastar o dominó pra longe mostra a queda na hora
+  // (o aviso de marco da fazenda pode estar na frente, e aqui o mouse é de verdade)
+  await js(a, '[...document.querySelectorAll(".cassino-marco-modal.aberto button")].at(-1)?.click(); void 0');
+  await until(a, '!document.querySelector(".cassino-marco-modal.aberto")');
+  await wait(300);
+  const centro = await js(a, '(() => { const r = document.querySelector(".obj-domino[data-i=\\"1\\"] img").getBoundingClientRect(), s = document.querySelector(".cassino-sala").getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2), px: Math.round(s.x + s.width * .68), py: Math.round(s.y + s.height * .75) }; })()');
+  const mouse = (type, x, y, aperta) => a.webContents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1, modifiers: aperta ? ['leftButtonDown'] : [] });
+  mouse('mouseMove', centro.x, centro.y); mouse('mouseDown', centro.x, centro.y, true); mouse('mouseMove', centro.px, centro.py, true);
+  await until(a, 'Boolean(document.querySelector(".ck-dif.desce")) && [...document.querySelectorAll(".obj-domino .ck-bonus")].every(b => b.dataset.ok === "nada")');
+  await print(a, '7-arrastando');
+  mouse('mouseUp', centro.px, centro.py);
+  await until(a, '!document.querySelector(".arrastando") && !document.querySelector(".ck-dif.desce")');
   await print(a, '7-editar');
   await click(a, '.cassino-editar');
   await until(a, '!document.querySelector(".cassino-sala").classList.contains("editando")');
@@ -215,11 +234,11 @@ app.whenReady().then(async () => {
   await click(a, '#btn-atividades');
   await until(a, '!document.querySelector("#salao-jogos").hidden');
   await click(a, '.salao-cartao[data-jogo="cassino"]');
-  await until(a, '!document.querySelector("#jogo-cassino").hidden && document.querySelector(".obj-caca[data-i=\\"0\\"]")?.dataset.giro === "1"');
+  await until(a, '!document.querySelector("#jogo-cassino").hidden && document.querySelector(".obj-sinuca[data-i=\\"0\\"]")?.dataset.giro === "1"');
   await wait(1200);
   const salvoDisco = JSON.parse(await fs.readFile(path.join(process.env.TELINHA_DATA_DIR, 'cassino.json'), 'utf8'));
   const jogCast = Object.values(salvoDisco.jogadores).find(j => j.nome === 'Cast');
-  if (jogCast?.estado?.layout?.caca?.[0]?.[2] !== 1) throw Error('Servidor não gravou o giro no disco');
+  if (jogCast?.estado?.layout?.sinuca?.[0]?.[2] !== 1) throw Error('Servidor não gravou o giro no disco');
 
   // Em 1080p o cassino cabe sem rolar a mesa
   const c = await open('Caio', 1920, 1080);

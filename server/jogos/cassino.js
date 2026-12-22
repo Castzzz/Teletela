@@ -108,11 +108,13 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       const e = R.novoEstado(t - c.dias * R.DIA);
       Object.assign(e.maquinas, c.maq);
       Object.assign(e.niveis, c.niv);
-      // clicker: o amigo de mentira tem 10× as máquinas antigas (as do térreo continuam à vista)
+      // clicker: o amigo de mentira tem 10× as máquinas antigas
       if (e.clicker) {
         for (const [id, n] of Object.entries(c.maq)) e.clicker.maq[id] = n * 10;
+        Object.assign(e.clicker.maq, { domino: 90, truco: 60, sinuca: 30 }); // o boteco, que é o que a visita vê
+        e.clicker.andares = R.CK.COMUNS;
         e.clicker.total = c.ganho * 1e6;
-        R.garantirAndares(e);
+        R.garantirAndares(e); R.porMesas(e);
       }
       e.funcionarios = { ...c.func };
       for (const k of c.culturas) e.culturas[k] = true;
@@ -691,12 +693,6 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (r.ok) salvar();
           break;
         }
-        // Andares: põe ou guarda uma máquina comprada (só visual, o F$ vem da quantidade).
-        case 'colocar':
-          if (!(p.andar === 'terreo' || R.ehAndar(p.andar)) || !de(R.CK.MAQ, p.tipo) || (p.delta !== 1 && p.delta !== -1)) return cb({ erro: 'Escolha a máquina.' });
-          r = R.acoes.colocar(j.estado, p.andar, p.tipo, p.delta);
-          if (r.ok) salvar();
-          break;
         // Cardápio do bar: a lista inteira, na ordem.
         case 'cardapio':
           if (!Array.isArray(p.lista) || p.lista.length > 20) return cb({ erro: 'Cardápio inválido.' });
@@ -1130,9 +1126,9 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
             const mais = Math.max(1e3, c.fat * 10, R.CK.fpsBase(c, R.ctxClicker(j.estado)) * 3600);
             c.fat += mais; c.total += mais;
           } else if (p.tipo === 'evento' && j.estado.clicker) {
-            // Dispara um evento na tela na hora (cicla baleia → jackpot → chuva → fiscal)
+            // Dispara um evento na tela na hora (cicla os clientes especiais)
             const c = j.estado.clicker;
-            const ordem = ['baleia', 'jackpot', 'chuva', 'fiscal'];
+            const ordem = Object.keys(R.CK.EVENTOS);
             const idx = (c._evTesteIdx || 0) % ordem.length;
             const tipo = ordem.includes(p.evento) ? p.evento : ordem[idx];
             c._evTesteIdx = idx + 1;
@@ -1233,7 +1229,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
             e.clicker.fat = Math.max(e.clicker.fat, 1e18);
             for (const id of Object.keys(R.CK.MELHORIAS)) e.clicker.mel[id] = true;
             R.CK.conferirConquistas(e.clicker);
-            R.colocarGuardadas(e);
+            R.porMesas(e);
           }
           e.funcionarios ??= {};
           for (const id of Object.keys(R.FUNCIONARIOS)) e.funcionarios[id] = true;

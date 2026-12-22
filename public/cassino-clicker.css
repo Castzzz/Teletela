@@ -200,7 +200,7 @@
 .ck-link:hover { background: var(--ck-painel-2); border-color: var(--ck-ouro); }
 .ck-link .icon-svg { width: .9rem; height: .9rem; flex: none; }
 .ck-link.chama { border-color: var(--ck-ouro-claro); background: linear-gradient(180deg, var(--ck-ouro-claro), var(--ck-ouro)); color: var(--ck-noite); animation: ck-chama 1.8s cubic-bezier(.16, 1, .3, 1) infinite; }
-.ck-link:focus-visible, .ck-mais:focus-visible, .ck-piso:focus-visible, .ck-evento:focus-visible { outline: 3px solid var(--ck-ciano); outline-offset: 2px; }
+.ck-link:focus-visible, .ck-piso:focus-visible { outline: 3px solid var(--ck-ciano); outline-offset: 2px; }
 
 /* botões de preço em F$ (no painel e na Loja) */
 .ck-preco { flex-direction: column; gap: .05rem; min-width: 4.5rem; min-height: 2.35rem; padding: .22rem .5rem; line-height: 1.1; }
@@ -241,7 +241,6 @@
 .ck-piso[data-andar="terreo"] .ck-sigla { border-color: #c84b58; color: #ffadb5; }
 .ck-piso[data-andar="a1"] .ck-sigla { border-color: #3fa364; color: #9af0b5; }
 .ck-piso[data-andar="a2"] .ck-sigla { border-color: #3d85d6; color: #9ecbff; }
-.ck-piso[data-andar="a3"] .ck-sigla { border-color: #d99b26; color: #fee761; }
 .ck-piso.vip .ck-sigla { font-size: .58rem; color: #f8a2ff; border-color: #b55088; }
 .ck-piso[aria-pressed="true"] { border-color: var(--ck-ouro); background: var(--ck-painel-2); }
 .ck-piso[aria-pressed="true"] .ck-sigla { color: var(--ck-noite); border-color: var(--ck-ouro-claro); background: radial-gradient(circle at 40% 35%, var(--ck-ouro-claro), var(--ck-ouro)); box-shadow: 0 0 12px -1px rgb(254 231 97 / 75%); }
@@ -261,7 +260,6 @@
 }
 .ck-placa-andar[data-andar="a1"] { border-color: #49b870; }
 .ck-placa-andar[data-andar="a2"] { border-color: #4b96eb; }
-.ck-placa-andar[data-andar="a3"] { border-color: #feae34; }
 .ck-placa-andar[data-andar="vip"] { border-color: #d668b8; background: linear-gradient(90deg, rgb(48 18 54 / 95%), rgb(26 14 38 / 95%)); }
 .ck-placa-txt { display: inline-flex; align-items: baseline; gap: .4rem; font: 800 .86rem/1 var(--ck-num); }
 .ck-placa-txt small { font: 600 .72rem/1 var(--ck-num); color: var(--ck-suave); }
@@ -279,58 +277,32 @@
 .ck-ev-banner[data-tipo="fiscal"] { border-color: var(--ck-vermelho); }
 .ck-ev-banner.mostra { animation: ck-banner 3.2s cubic-bezier(.16, 1, .3, 1) forwards; }
 
-/* Editor: máquinas pra pôr ou guardar neste andar */
+/* Editor: quanto a arrumação rende neste andar */
 .ck-guardadas {
   position: absolute; right: .5rem; bottom: .5rem; width: min(18rem, 46%); max-height: calc(100% - 4rem); overflow: auto;
   padding: .5rem; border-radius: 10px; background: rgb(24 20 37 / 94%); border: 2px solid var(--ck-ouro); color: var(--ck-texto);
   box-shadow: 0 8px 20px -8px rgb(0 0 0 / 70%);
 }
 .ck-guardadas[hidden] { display: none; }
+/* arrastando: não esconde o lugar onde a mesa vai cair */
+.cassino-jogo:has(.arrastando) .ck-guardadas { opacity: .45; pointer-events: none; }
 .ck-guardadas-titulo { display: flex; justify-content: space-between; gap: .5rem; margin: 0 0 .35rem; font: 700 .82rem var(--ck-num); }
 .ck-guardadas-titulo small { color: var(--ck-suave); }
 .ck-guardadas-vazio { margin: 0; font-size: .8rem; color: var(--ck-suave); }
 .ck-guardadas ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
-.ck-guardadas li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: .4rem; }
+.ck-guardadas li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .4rem; }
 .ck-guardadas li span { display: grid; min-width: 0; line-height: 1.15; }
 .ck-guardadas li b { font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ck-guardadas li small { font: 600 .7rem var(--ck-num); color: var(--ck-suave); }
-.ck-mais {
-  width: 1.9rem; height: 1.9rem; border-radius: 7px; cursor: pointer; border: 2px solid var(--ck-ouro);
-  background: var(--ck-painel); color: var(--ck-ouro-claro); font: 800 1rem/1 var(--ck-num);
-}
-.ck-mais[aria-disabled="true"] { opacity: .35; cursor: not-allowed; border-color: var(--ck-aco); }
+.ck-guardadas li small { font-size: .72rem; line-height: 1.25; color: var(--ck-suave); }
+.ck-guardadas li em { font: 700 .8rem var(--ck-num); }
+.ck-guardadas em[data-ok="cheio"], .ck-dif.sobe, .ck-lugar-tag { color: #8be68f; }
+.ck-guardadas em[data-ok="meio"] { color: var(--ck-ouro-claro); }
+.ck-guardadas em[data-ok="nada"] { color: var(--ck-suave); }
+.ck-dif { min-width: 3.6rem; text-align: right; }
+.ck-dif.desce { color: #ff8e94; }
 
 /* Eventos na tela (disco + rótulo + barra de tempo) e renda passiva */
-.ck-eventos, .ck-ganhos { position: absolute; inset: 0; pointer-events: none !important; }
-.ck-evento {
-  position: absolute; pointer-events: auto; translate: -50% -50%;
-  display: grid; justify-items: center; gap: .22rem; padding: 0; border: 0; background: none; cursor: pointer;
-  animation: ck-boia 1.25s ease-in-out infinite alternate;
-}
-.ck-evento-disco {
-  display: grid; place-items: center; width: 4.1rem; height: 4.1rem; border-radius: 50%;
-  border: 3px solid var(--ck-ouro-claro); background: radial-gradient(circle at 35% 30%, var(--ck-painel-2), var(--ck-noite));
-  box-shadow: 0 8px 18px -4px rgb(0 0 0 / 75%), 0 0 0 5px rgb(254 231 97 / 24%);
-  transition: transform .15s;
-}
-.ck-evento:hover .ck-evento-disco { transform: scale(1.08); }
-.ck-evento img, .ck-evento svg { image-rendering: pixelated; }
-.ck-evento-etiqueta {
-  padding: .12rem .45rem; border-radius: 999px; white-space: nowrap;
-  background: rgb(16 12 28 / 92%); border: 1.5px solid var(--ck-ouro-claro); color: var(--ck-ouro-claro);
-  font: 800 .68rem/1.1 var(--ck-num); box-shadow: 0 3px 8px rgb(0 0 0 / 65%);
-}
-.ck-evento-tempo {
-  width: 3.4rem; height: 4px; border-radius: 999px; overflow: hidden;
-  background: rgb(0 0 0 / 65%); border: 1px solid rgb(255 255 255 / 15%);
-}
-.ck-evento-tempo i { display: block; height: 100%; background: var(--ck-ouro-claro); transition: width .25s linear; }
-.ck-evento.ck-ev-baleia .ck-evento-disco { border-color: var(--ck-ciano); box-shadow: 0 8px 18px -4px rgb(0 0 0 / 75%), 0 0 0 5px rgb(44 232 245 / 28%); }
-.ck-evento.ck-ev-baleia .ck-evento-etiqueta { border-color: var(--ck-ciano); color: var(--ck-ciano); }
-.ck-evento.ck-ev-baleia .ck-evento-tempo i { background: var(--ck-ciano); }
-.ck-evento.ck-ev-fiscal .ck-evento-disco { border-color: var(--ck-vermelho); box-shadow: 0 8px 18px -4px rgb(0 0 0 / 75%), 0 0 0 5px rgb(228 59 68 / 28%); }
-.ck-evento.ck-ev-fiscal .ck-evento-etiqueta { border-color: var(--ck-vermelho); color: #ff8e94; }
-.ck-evento.ck-ev-fiscal .ck-evento-tempo i { background: var(--ck-vermelho); }
+.ck-ganhos { position: absolute; inset: 0; pointer-events: none !important; }
 .ck-ganho {
   position: absolute; translate: -50% 0; white-space: nowrap; display: inline-flex; align-items: center; gap: .2rem;
   font: 700 .85rem var(--ck-num); color: var(--ck-ouro-claro); text-shadow: 0 2px 0 #000, 0 0 4px #000;
@@ -342,16 +314,70 @@
 /* Peças com arte provisória (até o pacote de arte): tom diferente e plaquinha com o nome */
 .cassino-obj.provisoria > :is(img, .cassino-slot) { filter: var(--tom, none); }
 .cassino-obj.obj-mesadados { --tom: hue-rotate(95deg) saturate(1.3); }
-.cassino-obj.obj-bingo { --tom: hue-rotate(250deg) saturate(1.4); }
-.cassino-obj.obj-raspadinha { --tom: hue-rotate(40deg) saturate(1.6) brightness(1.1); }
 .cassino-obj.obj-cavalos { --tom: hue-rotate(-70deg) saturate(1.2); }
 .cassino-obj.obj-bacara { --tom: sepia(.6) saturate(2) hue-rotate(-20deg); }
 .cassino-obj.obj-roletavip { --tom: hue-rotate(200deg) saturate(1.5); }
-.cassino-obj.obj-altorisco { --tom: grayscale(.4) sepia(.5) saturate(1.8) hue-rotate(-35deg); }
+.cassino-obj.obj-pokervip { --tom: grayscale(.4) sepia(.5) saturate(1.8) hue-rotate(-35deg); }
 .cassino-obj.provisoria .cassino-placa-maq {
   position: absolute; left: 50%; bottom: -2px; translate: -50% 0; padding: 1px 5px; border-radius: 4px; white-space: nowrap;
   background: rgb(24 20 37 / 88%); color: #fee761; font: 700 calc(var(--k, 2) * 4.2px)/1.2 "Bricolage Grotesque", sans-serif; pointer-events: none;
 }
+
+.ck-medalha { position: absolute; right: calc(var(--k, 2) * -2px); bottom: calc(var(--k, 2) * -3px); width: calc(var(--k, 2) * 8px) !important; height: calc(var(--k, 2) * 10px) !important; image-rendering: pixelated; }
+/* Arrumando o salão: quanto cada mesa rende a mais por causa do lugar */
+.ck-bonus {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: 1px 6px; border-radius: 6px; pointer-events: none; white-space: nowrap;
+  background: rgb(24 20 37 / 90%); border: 1.5px solid currentColor; color: #c0cbdc; font: 800 max(.72rem, calc(var(--k, 2) * 6px))/1.25 var(--ck-num, "Bricolage Grotesque", sans-serif);
+}
+.ck-bonus[data-ok="cheio"] { color: #8be68f; }
+.ck-bonus[data-ok="meio"] { color: #fee761; }
+
+/* ---- Boteco (térreo): piso de caquinho, azulejo e a reforma (arte: scripts/arte-boteco.py) ---- */
+.cassino-boteco { position: absolute; inset: 0; pointer-events: none; }
+.cassino-boteco > * { position: absolute; left: calc(var(--px, 0) * var(--k) * 1px); top: calc(var(--py, 0) * var(--k) * 1px); }
+.cassino-boteco > img { image-rendering: pixelated; zoom: 1; transform: scale(var(--k)); transform-origin: 0 0; }
+.boteco-gota {
+  width: calc(var(--k) * 2px); height: calc(var(--k) * 3px); top: 0; background: #8fd6f5;
+  animation: boteco-pinga 1.7s cubic-bezier(.5, 0, .9, .5) infinite;
+}
+@keyframes boteco-pinga { 0% { transform: none; opacity: 0; } 8% { opacity: 1; } 78% { opacity: 1; } 80%, 100% { transform: translateY(calc(var(--cai) * var(--k) * 1px)); opacity: 0; } }
+/* luz ruim: penumbra que falha de vez em quando (devagar, sem estrobo) */
+.boteco-escuro { inset: 0 -20rem !important; /* passa das bordas: a cena tem folga pro elevador */ z-index: 19000; background: radial-gradient(40rem 75% at 50% 45%, rgb(14 10 26 / 12%), rgb(14 10 26 / 52%)); animation: boteco-falha 7s linear infinite; }
+@keyframes boteco-falha { 0%, 62%, 74%, 100% { opacity: 1; } 66%, 70% { opacity: 1.35; background-color: rgb(14 10 26 / 26%); } }
+.boteco-varal { left: 0 !important; right: 0; top: calc(var(--k) * 12px) !important; height: calc(var(--k) * 12px); image-rendering: pixelated; background: url(cassino/boteco/varal.png) 0 0 / calc(var(--k) * 64px) repeat-x; filter: drop-shadow(0 0 calc(var(--k) * 2px) rgb(254 231 97 / 55%)); }
+.boteco-neon { filter: drop-shadow(0 0 3px rgb(255 122 192 / 85%)); }
+.cassino-sala.boteco .cassino-porta { background: url(cassino/boteco/porta.png) 0 0 / 100% 100%; box-shadow: none; opacity: 1; }
+.ck-velha { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; filter: sepia(.55) saturate(.6) brightness(.8); transform: rotate(-4deg); transform-origin: 50% 100%; }
+.ck-velha:hover { filter: sepia(.4) saturate(.8) brightness(1); }
+.ck-velha:focus-visible { outline: 3px solid var(--ck-ciano, #2ce8f5); outline-offset: 2px; }
+.ck-velha.tapa { animation: ck-tapa .32s cubic-bezier(.16, 1, .3, 1); }
+@keyframes ck-tapa { 20% { transform: rotate(9deg) translateX(3px); } 55% { transform: rotate(-9deg); } }
+.cassino-sala.editando .ck-velha { pointer-events: none; }
+/* enquanto só tem o boteco, a alavanca é a máquina velha dele */
+.ck-slot.velha :is(.ck-slot-janela, .ck-slot-bandeja) { background: linear-gradient(170deg, #8d6a5b, #6b4a40 45%, #47302d); }
+.ck-slot.velha .ck-slot-topo { background: linear-gradient(180deg, #cfc09b, #a08b62); color: #3b2320; transform: rotate(-1.5deg); }
+.ck-slot.velha .ck-slot-topo i { animation-duration: 3.1s; opacity: .55; }
+.ck-slot.velha .ck-rolo { filter: sepia(.35); }
+.ck-obra { margin: 0; padding: .35rem .5rem; border-radius: 8px; background: rgb(254 174 52 / 12%); border: 1px dashed rgb(254 174 52 / 45%); font-size: .76rem; color: var(--ck-ouro-claro); }
+
+/* ---- Clientes especiais: o chamado em cima da cabeça é o botão ---- */
+.ck-chamado {
+  position: absolute; left: 50%; bottom: calc(100% + 3px); translate: -50% 0; pointer-events: auto; cursor: pointer;
+  display: flex; align-items: center; gap: .35rem; min-height: 2.5rem; padding: .3rem .6rem .45rem .4rem; border-radius: 10px; white-space: nowrap;
+  background: rgb(24 20 37 / 95%); border: 2px solid #feae34; color: #fff; font: 700 .82rem/1.1 "Bricolage Grotesque", sans-serif;
+  box-shadow: 0 6px 14px -3px rgb(0 0 0 / 70%); animation: cassino-balao-pop .25s cubic-bezier(.16, 1, .3, 1);
+}
+.ck-chamado::before { content: ''; position: absolute; left: -1rem; right: -1rem; top: 0; height: calc(100% + var(--k, 2) * 26px); } /* a pessoa também é clicável */
+.ck-chamado:hover { background: #3a2f52; }
+.ck-chamado:focus-visible { outline: 3px solid #2ce8f5; outline-offset: 2px; }
+.ck-chamado i { position: absolute; left: .4rem; right: .4rem; bottom: .2rem; height: 3px; border-radius: 2px; background: #feae34; transform: scaleX(var(--resta, 1)); transform-origin: 0 50%; }
+.esp-baleia .ck-chamado { border-color: #2ce8f5; } .esp-baleia .ck-chamado i { background: #2ce8f5; }
+:is(.esp-trapaceiro, .esp-fiscal) .ck-chamado { border-color: #e43b44; } :is(.esp-trapaceiro, .esp-fiscal) .ck-chamado i { background: #e43b44; }
+.cassino-pessoa.esp-fiado .corpo { filter: sepia(.5) saturate(1.4); }
+.cassino-pessoa.esp-baleia .corpo { filter: drop-shadow(0 0 4px #2ce8f5) saturate(1.6); }
+.cassino-pessoa.esp-trapaceiro .corpo { filter: brightness(.55) contrast(1.2); }
+.cassino-pessoa.esp-azarao .corpo { filter: hue-rotate(80deg) saturate(1.5); }
+.cassino-pessoa.esp-fiscal .corpo { filter: grayscale(.9) brightness(.9); }
 
 /* ---- Loja: linhas (no lugar dos cartões grandes) e abas por moeda ---- */
 .cassino-loja-lista:has(> .loja-linha) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); gap: .5rem; align-content: start; }
@@ -384,7 +410,6 @@
 .ck-andar-arte { display: grid; place-items: center; width: 100%; height: 100%; background: linear-gradient(180deg, #4b202d, #181425); }
 .ck-andar-arte[data-andar="a1"] { background: linear-gradient(180deg, #1d573a, #11241c); }
 .ck-andar-arte[data-andar="a2"] { background: linear-gradient(180deg, #1b4378, #101b33); }
-.ck-andar-arte[data-andar="a3"] { background: linear-gradient(180deg, #754a18, #24170c); }
 .ck-andar-arte .ck-sigla { min-width: 2.2rem; height: 2.2rem; font-size: 1rem; color: #fee761; border-color: #feae34; background: radial-gradient(circle at 40% 35%, #3a4466, #0e0b16); }
 .ck-andar-arte.vip { background: linear-gradient(180deg, #68286c, #181025); }
 .ck-andar-arte.vip .ck-sigla { font-size: .75rem; color: #f8a2ff; border-color: #d668b8; }
@@ -433,12 +458,12 @@
 @keyframes ck-sobe { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-34px); } }
 @keyframes ck-banner { 0% { opacity: 0; transform: translateY(-8px) scale(.94); } 10%, 82% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) {
-  .ck-evento, .ck-link.chama, .ck-piso.proximo.pode .ck-sigla, .ck-slot-topo i, .ck-rolo.gira img,
+  .ck-link.chama, .ck-piso.proximo.pode .ck-sigla, .ck-slot-topo i, .ck-rolo.gira img,
   .ck-slot.puxou .ck-slot-alavanca, .ck-slot.puxou .ck-slot-janela, .ck-slot.premio .ck-slot-janela, .ck-slot-win.mostra, .ck-ev-banner.mostra { animation: none; }
   .ck-ganho { animation: none; opacity: 0; }
 }
 /* App sem foco pausa as animações (pause-in-background) e estas começam invisíveis: são curtas, então seguem */
-html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.ck-evento, .ck-ev-banner, .ck-slot-win, .ck-ganho) { animation-play-state: running !important; }
+html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.ck-ev-banner, .ck-slot-win, .ck-ganho) { animation-play-state: running !important; }
 /* Tela estreita: o elevador vira uma fileira em cima do salão */
 @media (max-width: 760px) {
   .cassino-cena[data-cena="cassino"].com-clicker { padding-left: 0; padding-top: 3.6rem; }
@@ -533,3 +558,6 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.ck-evento, .ck-ev-
   .cardapio-lista { max-height: 18rem; }
   .cardapio-opcoes { max-height: 16rem; }
 }
+
+@media (prefers-reduced-motion: reduce) { .boteco-gota, .boteco-escuro, .ck-velha.tapa, .ck-chamado { animation: none; } .boteco-gota { opacity: 0; } }
+html.pause-in-background:is(.app-unfocused, .app-hidden) .ck-chamado { animation-play-state: running !important; }

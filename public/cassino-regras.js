@@ -248,7 +248,7 @@ export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, cult
     canteiros: [null, null, null, null, null], // { cultura, plantado }
     estoque: {},                    // porções por cultura (fração conta)
     funcionarios: {},
-    decoracao: decoracao ? structuredClone(decoracao) : novaDecoracao(),
+    decoracao: decoracao ? structuredClone(decoracao) : novaDecoracao(clickerLigado ? 'boteco' : null),
     fazendaLayout: {},
     dia: diaDe(agora), cliquesHoje: 0, visitasHoje: 0, ajudasHoje: {}, bausHoje: {},
     stats: { colheitas: 0, bichos: 0, fabricas: 0, cargas: 0, ajudas: 0, baus: 0, trocas: 0 },
@@ -256,7 +256,7 @@ export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, cult
     cliquesRecentes: [],
     fama: {}, famaHoje: {},
     cardapio: ['trigo', 'milho'],
-    ...(clickerLigado ? { clicker: CK.novoClicker(agora), maquinas: { caca: 1, roleta: 0, vinte: 0, poker: 0 } } : {}),
+    ...(clickerLigado ? { clicker: CK.novoClicker(agora), maquinas: { domino: 1 } } : {}),
   }))), agora);
 }
 
@@ -307,14 +307,25 @@ export const PECAS = {
     ],
   },
   dados:     { nome: 'Dado',            w: 2,  h: 3,  px: [14, 24] },
-  // Temporada 2: máquinas novas do clicker. Arte provisória (img de outra peça) até o pacote novo.
-  mesadados:  { nome: 'Mesa de dados',      w: 12, h: 7,  px: [96, 50],  img: 'blackjack', provisoria: true },
-  bingo:      { nome: 'Bingo',              w: 12, h: 7,  px: [96, 50],  img: 'blackjack', provisoria: true },
-  raspadinha: { nome: 'Raspadinha',         w: 2,  h: 6,  px: [16, 48],  img: 'caca', provisoria: true },
-  cavalos:    { nome: 'Corrida de cavalos', w: 15, h: 7,  px: [118, 54], img: 'roleta', provisoria: true },
-  bacara:     { nome: 'Bacará',             w: 12, h: 7,  px: [96, 50],  img: 'blackjack', provisoria: true },
-  roletavip:  { nome: 'Roleta VIP',         w: 15, h: 7,  px: [118, 54], img: 'roleta', provisoria: true },
-  altorisco:  { nome: 'Mesa de alto risco', w: 14, h: 11, px: [110, 83], img: 'poker-duplo', provisoria: true },
+  // Boteco (térreo da 6.0): arte de scripts/arte-boteco.py, um desenho por material (sufixo -0 a -4).
+  // assentos: onde o cliente senta, em px da peça [x do meio, y do pé, pra onde olha].
+  sinuca: {
+    nome: 'Sinuca', w: 14, h: 8, px: [110, 62], boteco: true,
+    giros: [
+      { w: 14, h: 8, px: [110, 62], img: 'sinuca', assentos: [[-6, 40, 2], [116, 40, 1], [40, 69, 3]] },
+      { w: 8, h: 13, px: [62, 104], img: 'sinuca-pe', assentos: [[-6, 60, 2], [68, 60, 1], [30, 111, 3]] },
+    ],
+  },
+  truco:  { nome: 'Truco',  w: 8, h: 8, px: [64, 62], img: 'truco',  boteco: true, assentos: [[31, 17, 0], [8, 38, 2], [56, 38, 1], [31, 62, 3]] },
+  domino: { nome: 'Dominó', w: 8, h: 8, px: [62, 60], img: 'domino', boteco: true, assentos: [[31, 15, 0], [8, 36, 2], [54, 36, 1], [31, 59, 3]] },
+  velha:     { nome: 'Caça-níquel velho', w: 2, h: 6, px: [16, 48] },
+  engradado: { nome: 'Engradado de cerveja', w: 5, h: 5, px: [38, 40], boteco: true, img: 'engradado' },
+  // Arte provisória (img de outra peça): andares de cima, ainda sem desenho próprio.
+  mesadados: { nome: 'Mesa de dados',      w: 12, h: 7,  px: [96, 50],  img: 'blackjack', provisoria: true },
+  cavalos:   { nome: 'Corrida de cavalos', w: 15, h: 7,  px: [118, 54], img: 'roleta', provisoria: true },
+  bacara:    { nome: 'Bacará',             w: 12, h: 7,  px: [96, 50],  img: 'blackjack', provisoria: true },
+  roletavip: { nome: 'Roleta VIP',         w: 15, h: 7,  px: [118, 54], img: 'roleta', provisoria: true },
+  pokervip:  { nome: 'Poker VIP',          w: 14, h: 11, px: [110, 83], img: 'poker-duplo', provisoria: true },
   banquinho: { nome: 'Banquinho',       w: 2,  h: 3,  px: [16, 20] },
   cadeira: {
     nome: 'Cadeira', w: 2, h: 4, px: [13, 27],
@@ -346,6 +357,7 @@ export const CHAOS = {
   verde:    { nome: 'Tapete esmeralda', custo: 250 },
   dourado:  { nome: 'Tapete dourado',   custo: 350 },
   vip:      { nome: 'Tapete imperial',  custo: 500 },
+  caquinho: { nome: 'Piso de caquinho', custo: 200 },
 };
 export const PAREDES = {
   preta:    { nome: 'Parede preta',    custo: 0 },
@@ -353,12 +365,13 @@ export const PAREDES = {
   bege:     { nome: 'Parede bege',     custo: 200 },
   azul:     { nome: 'Parede safira',   custo: 250 },
   vip:      { nome: 'Parede imperial', custo: 400 },
+  azulejo:  { nome: 'Azulejo de boteco', custo: 200 },
 };
 export const DECOR_ANDAR = {
   terreo: { chao: 'vermelho', parede: 'preta' },
-  a1:     { chao: 'verde',    parede: 'bege' },
-  a2:     { chao: 'azul',     parede: 'azul' },
-  a3:     { chao: 'dourado',  parede: 'vermelha' },
+  boteco: { chao: 'caquinho', parede: 'azulejo' }, // o térreo com o clicker
+  a1:     { chao: 'vermelho', parede: 'preta' },
+  a2:     { chao: 'dourado',  parede: 'vermelha' },
   vip:    { chao: 'vip',      parede: 'vip' },
 };
 export const DECOR_PECAS = {
@@ -378,7 +391,7 @@ export function novaDecoracao(andarId = null) {
   };
 }
 export function garantirDecoracao(e) {
-  if (!e.decoracao || typeof e.decoracao !== 'object') e.decoracao = novaDecoracao();
+  if (!e.decoracao || typeof e.decoracao !== 'object') e.decoracao = novaDecoracao(e.clicker ? 'boteco' : null);
   const d = e.decoracao;
   if (!Object.hasOwn(CHAOS, d.chao)) d.chao = 'vermelho';
   if (!Object.hasOwn(PAREDES, d.parede)) d.parede = 'preta';
@@ -397,7 +410,8 @@ export function sala(e) {
   return { w, h, porta: { x: Math.floor(w / 2) - 4, y: h - 4, w: 8, h: 4 } };
 }
 const quantasPecas = e => {
-  const q = e.andar ? { ...e.maquinas, vaso: 2 } : { ...e.maquinas, bar: 1, vaso: 2, dados: 2 };
+  const q = e.andar === 'a1' ? { ...e.maquinas, vaso: 2, dados: 2 } : e.andar ? { ...e.maquinas, vaso: 2 }
+    : e.clicker ? { ...e.maquinas, bar: 1, velha: 1, engradado: 2 } : { ...e.maquinas, bar: 1, vaso: 2, dados: 2 };
   for (const id of Object.keys(DECOR_PECAS)) q[id] = e.decoracao?.pecas?.[id] || 0;
   return q;
 };
@@ -477,12 +491,12 @@ function lugarLivre(e, tipo) { return lugarLivreNaGrade(areaSala(e), e.layout, P
 // Põe no lugar o que ainda não tem posição (máquina nova, estado antigo, sala maior).
 const layoutInicial = e => {
   const { w, h, porta } = sala(e);
-  if (e.andar) return { vaso: [[1, h - PECAS.vaso.h - 1], [w - PECAS.vaso.w - 1, h - PECAS.vaso.h - 1]] };
-  return {
-    bar: [[w - PECAS.bar.w - 2, PAREDE + 1]],
-    dados: [[porta.x - PECAS.dados.w - 1, h - PECAS.dados.h - 1], [porta.x + porta.w + 1, h - PECAS.dados.h - 1]],
-    vaso: [[1, h - PECAS.vaso.h - 1], [w - PECAS.vaso.w - 1, h - PECAS.vaso.h - 1]],
-  };
+  const bar = [[w - PECAS.bar.w - 2, PAREDE + 1]];
+  const cantos = p => [[1, h - PECAS[p].h - 1], [w - PECAS[p].w - 1, h - PECAS[p].h - 1]];
+  const dados = [[porta.x - PECAS.dados.w - 1, h - PECAS.dados.h - 1], [porta.x + porta.w + 1, h - PECAS.dados.h - 1]];
+  if (e.andar) return e.andar === 'a1' ? { vaso: cantos('vaso'), dados } : { vaso: cantos('vaso') };
+  if (e.clicker) return { bar, velha: [[2, PAREDE + 1]], engradado: cantos('engradado') };
+  return { bar, dados, vaso: cantos('vaso') };
 };
 // Encaixa o que falta, na ordem dada. Devolve false se alguma peça ficou sem lugar.
 function encaixar(e, ordem) {
@@ -730,16 +744,15 @@ export function estrelasAte55(e) {
     && Object.entries(M.bichos).every(([id, n]) => (e.bichos?.[id]?.length || 0) >= n);
   return ESTRELAS_BASE + (cassino ? 1 : 0) + (fazenda ? 1 : 0);
 }
-// Temporada 2 aberta pelo servidor antigo: ganha o cassino da 6.0 (F$, andares, um caça-níquel).
+// Temporada 2 aberta pelo servidor antigo: ganha o cassino da 6.0 (F$, andares, o boteco com um dominó).
 // As máquinas compradas com coins nesse meio-tempo não existem mais: devolve quanto custaram.
 export function entrarNa60(e, agora) {
   if (!clickerLigado || e.clicker) return 0;
   let devolve = 0;
   for (const [id, m] of Object.entries(MAQUINAS)) {
     for (let i = 0; i < (e.maquinas[id] || 0); i++) devolve += redondo(m.custo * CRESCE ** i);
-    e.maquinas[id] = id === 'caca' ? 1 : 0;
-    if (e.layout) delete e.layout[id];
   }
+  e.maquinas = { domino: 1 }; e.layout = null; e.decoracao = novaDecoracao('boteco');
   e.clicker = CK.novoClicker(agora);
   if (legado(e, 'sementes')) { e.sementesGuardadas = { ...e.culturas }; e.culturas = { milho: true, trigo: true }; }
   garantirFazenda(garantirAndares(garantirLayout(e)), agora);
@@ -892,14 +905,14 @@ export function rendaCozinha(e) {
 export const famaTotal = e => Object.keys(FAMA).reduce((t, id) => t + nivelFama(e, id), 0);
 export function ctxClicker(e) {
   return { fama: Object.fromEntries(Object.keys(FAMA).map(id => [id, nivelFama(e, id)])), gg: Boolean(e.funcionarios?.gg), ll: Boolean(e.funcionarios?.ll), cast: Boolean(e.funcionarios?.cast),
-    cardapio: produtosNoBar(e).length + pratosNoBar(e).length, famaTotal: famaTotal(e) };
+    cardapio: produtosNoBar(e).length + pratosNoBar(e).length, famaTotal: famaTotal(e), lugar: bonusLugar(e) };
 }
 // ---- Andares do prédio ----
-// O térreo é o salão de sempre (e.maquinas = o que está colocado nele). Os andares de cima
+// O térreo é o salão de sempre (e.maquinas = as mesas que estão nele). Os andares de cima
 // reaproveitam todas as regras do salão: a "vista" é o estado com o layout, a decoração e as
-// máquinas daquele andar por cima (protótipo = o estado de verdade, então coins, níveis e equipe
-// são os mesmos). As máquinas compradas ficam "guardadas" até você colocar num andar; colocar
-// é só visual (o F$ vem da quantidade comprada). Mesa VIP só na Sala VIP e vice-versa.
+// mesas daquele andar por cima (protótipo = o estado de verdade, então coins, níveis e equipe
+// são os mesmos). Cada jogo mora no andar dele, e toda compra aparece: ou chega mais uma mesa
+// (CK.mesasDe) ou as que estão lá trocam de material (CK.materialDe).
 export const ANDARES_CIMA = CK.ANDARES.filter(a => a.id !== 'terreo').map(a => a.id);
 export const ehAndar = id => ANDARES_CIMA.includes(id);
 export function garantirAndares(e) {
@@ -907,27 +920,88 @@ export function garantirAndares(e) {
   e.andaresMaq = e.andaresMaq && typeof e.andaresMaq === 'object' ? e.andaresMaq : {};
   e.andaresLayout = e.andaresLayout && typeof e.andaresLayout === 'object' ? e.andaresLayout : {};
   for (const k of Object.keys(e.andaresMaq)) if (!ehAndar(k)) delete e.andaresMaq[k];
-  // nada colocado acima do que foi comprado, nem fora do andar certo
-  const conta = {};
-  const limpar = (andar, q) => {
+  // nada fora do andar certo nem além do que as compras dão
+  for (const [andar, q] of [['terreo', e.maquinas], ...Object.entries(e.andaresMaq)]) {
     for (const [t, n] of Object.entries(q)) {
-      const ok = CK.MAQ[t] && CK.cabeNoAndar(t, andar) && Number.isSafeInteger(n) && n > 0;
-      const cabe = ok ? Math.max(0, Math.min(n, (e.clicker.maq[t] || 0) - (conta[t] || 0))) : 0;
-      if (cabe) { q[t] = cabe; conta[t] = (conta[t] || 0) + cabe; }
-      else if (andar === 'terreo' && Object.hasOwn(MAQUINAS, t)) q[t] = 0; // a tela antiga lê as 4 clássicas
-      else delete q[t];
+      const max = CK.MAQ[t] && CK.andarDe(t) === andar ? CK.mesasDe(t, e.clicker.maq[t] || 0) : 0;
+      if (!max || !(n > 0)) delete q[t]; else if (n > max || !Number.isSafeInteger(n)) q[t] = max;
     }
-  };
-  limpar('terreo', e.maquinas);
-  for (const [andar, q] of Object.entries(e.andaresMaq)) limpar(andar, q);
+  }
   return e;
 }
-export function colocadas(e, tipo) {
-  let n = e.maquinas[tipo] || 0;
-  for (const q of Object.values(e.andaresMaq || {})) n += q[tipo] || 0;
-  return n;
+const mesasNoAndar = (e, andar) => (andar === 'terreo' ? e.maquinas : e.andaresMaq?.[andar]) || {};
+// Mesas que ainda não couberam no salão (o jogo rende igual; é só abrir espaço).
+export const semLugar = (e, id) => Math.max(0, CK.mesasDe(id, e.clicker?.maq[id] || 0) - (mesasNoAndar(e, CK.andarDe(id))[id] || 0));
+// Põe no salão as mesas que faltam, sem mexer na arrumação: se não couber, ficam pra depois.
+export function porMesas(e) {
+  for (const { id: andar } of CK.andaresAbertos(e.clicker)) {
+    const faltam = CK.jogosDo(andar).filter(id => semLugar(e, id));
+    if (!faltam.length) continue;
+    const v = andar === 'terreo' ? e : vistaAndar(e, andar);
+    for (const tipo of faltam) for (let n = semLugar(e, tipo); n > 0; n--) {
+      const pos = lugarLivre(v, tipo);
+      if (!pos) break;
+      (v.layout[tipo] ??= []).push(pos);
+      v.maquinas[tipo] = (v.maquinas[tipo] || 0) + 1;
+    }
+    salvarAndar(e, v);
+  }
+  return e;
 }
-export const guardadas = (e, tipo) => Math.max(0, (e.clicker?.maq[tipo] || 0) - colocadas(e, tipo));
+
+// ---- Lugar no salão: cada jogo tem um jeito de render mais ----
+// folga: n células livres em volta · perto: até n células de uma dessas peças · turma: cada
+// vizinha dessas a até n células conta · fila: coladas lado a lado · parede/porta: até n células.
+export const REGRAS_LUGAR = {
+  domino:    { tipo: 'turma', de: ['domino', 'truco'], n: 4, cada: 0.15, max: 0.3, dica: 'Perto de outras mesas de dominó ou truco' },
+  truco:     { tipo: 'perto', de: ['bar'], n: 6, max: 0.3, dica: 'Perto do balcão' },
+  sinuca:    { tipo: 'folga', n: 2, max: 0.3, dica: 'Espaço em volta pro taco' },
+  caca:      { tipo: 'fila', cada: 0.1, max: 0.3, dica: 'Em fileira, um colado no outro' },
+  vinte:     { tipo: 'parede', n: 2, max: 0.3, dica: 'Encostada na parede do fundo' },
+  roleta:    { tipo: 'porta', n: 8, max: 0.3, dica: 'Perto da porta, pra chamar gente' },
+  mesadados: { tipo: 'perto', de: ['cavalos'], n: 4, max: 0.3, dica: 'Perto da torcida dos cavalos' },
+  cavalos:   { tipo: 'parede', n: 2, max: 0.3, dica: 'Telão na parede do fundo' },
+  poker:     { tipo: 'folga', n: 4, max: 0.3, dica: 'No sossego, longe das outras mesas' },
+  bacara:    { tipo: 'folga', n: 3, max: 0.3, dica: 'Bem espaçada das outras mesas' },
+  roletavip: { tipo: 'folga', n: 3, max: 0.3, dica: 'Bem espaçada das outras mesas' },
+  pokervip:  { tipo: 'folga', n: 3, max: 0.3, dica: 'Bem espaçada das outras mesas' },
+};
+// Células livres entre dois retângulos (0 = encostados), na horizontal ou na vertical, a maior.
+const distancia = (a, b) => Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w, a.y - b.y - b.h, b.y - a.y - a.h);
+// O bônus de cada mesa de um layout: [{ tipo, i, bonus }].
+export function lugaresDe(e, layout) {
+  const pecas = retangulosDe(layout, PECAS), jogos = pecas.filter(r => CK.MAQ[r.tipo]), { porta } = sala(e);
+  return jogos.map(r => {
+    const g = REGRAS_LUGAR[r.tipo], outras = pecas.filter(o => o !== r);
+    let bonus = 0;
+    if (g.tipo === 'folga') bonus = outras.some(o => (CK.MAQ[o.tipo] || o.tipo === 'bar') && distancia(r, o) < g.n) ? 0 : g.max;
+    else if (g.tipo === 'perto') bonus = outras.some(o => g.de.includes(o.tipo) && distancia(r, o) <= g.n) ? g.max : 0;
+    else if (g.tipo === 'turma') bonus = outras.filter(o => g.de.includes(o.tipo) && distancia(r, o) <= g.n).length * g.cada;
+    else if (g.tipo === 'parede') bonus = r.y - PAREDE <= g.n ? g.max : 0;
+    else if (g.tipo === 'porta') bonus = distancia(r, porta) <= g.n ? g.max : 0;
+    else { // fila: anda pros dois lados enquanto houver outro colado na mesma linha
+      const linha = outras.filter(o => o.tipo === r.tipo && o.y === r.y);
+      let n = 0;
+      for (let x = r.x + r.w, o; (o = linha.find(p => p.x === x)); x += o.w) n++;
+      for (let x = r.x, o; (o = linha.find(p => p.x + p.w === x)); x = o.x) n++;
+      bonus = n * g.cada;
+    }
+    return { tipo: r.tipo, i: r.i, bonus: Math.min(g.max, bonus) };
+  });
+}
+// Média do bônus das mesas de cada jogo, somando no F$ dele (ctx.lugar). `troca` = { andar, layout }
+// pra ver quanto daria com outra arrumação (enquanto arrasta).
+export function bonusLugar(e, troca = null) {
+  const lugar = {};
+  if (!e.clicker) return lugar;
+  for (const { id: andar } of CK.andaresAbertos(e.clicker)) {
+    const layout = troca?.andar === andar ? troca.layout : andar === 'terreo' ? e.layout : e.andaresLayout?.[andar];
+    const soma = {};
+    for (const { tipo, bonus } of lugaresDe(e, layout)) { const s = soma[tipo] ??= [0, 0]; s[0] += bonus; s[1]++; }
+    for (const [tipo, [b, n]] of Object.entries(soma)) lugar[tipo] = b / n;
+  }
+  return lugar;
+}
 export function vistaAndar(e, id) {
   if (!ehAndar(id)) return e;
   garantirDecoracao(e);
@@ -951,52 +1025,6 @@ export function vistaAndar(e, id) {
 }
 function salvarAndar(e, v) { if (v !== e && v.andar) e.andaresLayout[v.andar] = v.layout; }
 const noAndar = (e, andar, f) => { const v = vistaAndar(e, andar); const r = f(v); salvarAndar(e, v); return r; };
-// Põe (+1) ou guarda (-1) uma máquina num andar. Só põe se couber nos lugares e na grade.
-function colocarNoAndar(e, andar, tipo, delta) {
-  if (!CK.MAQ[tipo]) return { ok: false, erro: 'Escolha a máquina.' };
-  if (!CK.andarAberto(e.clicker, andar)) return { ok: false, erro: 'Esse andar ainda não abriu.' };
-  if (!CK.cabeNoAndar(tipo, andar)) return { ok: false, erro: CK.MAQ[tipo].vip ? 'Mesa VIP só na Sala VIP.' : 'A Sala VIP só recebe mesas VIP.' };
-  const v = andar === 'terreo' ? e : vistaAndar(e, andar);
-  if (delta < 0) {
-    if (!(v.maquinas[tipo] > 0)) return { ok: false, erro: 'Não tem dessa máquina aqui.' };
-    v.maquinas[tipo]--;
-    if (!v.maquinas[tipo]) delete v.maquinas[tipo];
-    v.layout[tipo] = (v.layout[tipo] || []).slice(0, v.maquinas[tipo] || 0);
-    salvarAndar(e, v);
-    return { ok: true };
-  }
-  if (!(guardadas(e, tipo) > 0)) return { ok: false, erro: 'Compre mais dessa máquina.' };
-  if (usados(v) >= lugares(e)) return { ok: false, erro: 'Andar cheio. Amplie o salão.' };
-  const antes = structuredClone(v.layout);
-  v.maquinas[tipo] = (v.maquinas[tipo] || 0) + 1;
-  garantirLayout(v);
-  if ((v.layout[tipo] || []).length < v.maquinas[tipo]) {
-    v.maquinas[tipo]--;
-    if (!v.maquinas[tipo]) delete v.maquinas[tipo];
-    v.layout = antes;
-    salvarAndar(e, v);
-    return { ok: false, erro: 'Não cabe mais nada nesse andar.' };
-  }
-  salvarAndar(e, v);
-  return { ok: true };
-}
-// Máquina nova vai sozinha pro primeiro andar com lugar (até 30 por compra, o resto fica guardado).
-function colocarSozinho(e, tipo, n) {
-  let postas = 0;
-  for (const a of CK.andaresAbertos(e.clicker)) {
-    if (!CK.cabeNoAndar(tipo, a.id)) continue;
-    while (postas < Math.min(n, 30) && colocarNoAndar(e, a.id, tipo, 1).ok) postas++;
-  }
-  return postas;
-}
-
-// Põe todas as guardadas que couberem (servidor de teste e quem quiser arrumar de uma vez).
-export function colocarGuardadas(e) {
-  let postas = 0;
-  for (const tipo of CK.IDS) postas += colocarSozinho(e, tipo, guardadas(e, tipo));
-  return postas;
-}
-
 // Dentro do avancar o clicker não muda: o movimento do cassino (que o bar usa) é calculado
 // uma vez e guardado aqui (sem isso, 14 dias de avanço refaziam a conta dezenas de vezes por minuto).
 let movimentoFixo = null;
@@ -1480,13 +1508,6 @@ export const acoes = {
     e.cardapio = nova;
     return { ok: true };
   },
-  // Andares: põe (+1) ou guarda (-1) uma máquina comprada no andar.
-  colocar(e, andar, tipo, delta) {
-    if (!e.clicker) return { ok: false, erro: '?' };
-    if (andar !== 'terreo' && !ehAndar(andar)) return { ok: false, erro: 'Escolha o andar.' };
-    if (delta !== 1 && delta !== -1) return { ok: false, erro: '?' };
-    return colocarNoAndar(e, andar, tipo, delta);
-  },
   // Alavanca: vale 30 s de produção (mínimo 1), até CLIQUES_DIA por dia (só no cassino antigo).
   clicar(e, agora) {
     if (e.clicker) return acoes.clicker(e, 'cliques', [1], agora);
@@ -1509,7 +1530,7 @@ export const acoes = {
     let r;
     if (op === 'comprar') {
       r = CK.acoesClicker.comprar(c, args[0], args[1]);
-      if (r.ok) r.postas = colocarSozinho(e, args[0], r.qtd);
+      if (r.ok) porMesas(e);
     } else if (op === 'cliques' || op === 'evento') r = CK.acoesClicker[op](c, args[0], ctx, agora);
     else if (op === 'cambio') {
       r = CK.acoesClicker.cambio(c, diaDe(agora), ctx);
@@ -1538,6 +1559,15 @@ export const acoes = {
     return { ok: true, valor: v, vales };
   },
 };
+// Arrumou, tirou enfeite ou ampliou: as mesas que estavam sem lugar tentam entrar.
+for (const nome of ['mover', 'girar', 'removerDecoracao', 'melhorar']) {
+  const original = acoes[nome];
+  acoes[nome] = (e, ...args) => {
+    const r = original(e, ...args);
+    if (r.ok && e.clicker && !e.andar) porMesas(e);
+    return r;
+  };
+}
 
 // Estrelas da temporada: 1 pra todo mundo, 2 com um dos lados no máximo (cassino ou
 // fazenda) e 3 com os dois. Os lados custam parecido (~230 mil e ~255 mil), então

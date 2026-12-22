@@ -33,17 +33,23 @@ const DESENHOS = {
     '.kkkkkkk.krwrwrk', '.........krrrrrk', '.........krwrwrk', '.........krrrrrk',
     '.........kRRRRRk', '.........kkkkkkk', '.EEEEEEEEEEEEEE.', '................',
   ],
-  bingo: [
-    '................', '.....kkkkkk.....', '...kkllppppkk...', '..klwlpppppppk..',
-    '.kllppkkkkpppPk.', '.kpppkwwwwkppPk.', 'kpppkwwwwwwkppPk', 'kpppkwkkkwwkppPk',
-    'kpppkwwwkwwkppPk', 'kpppkwwkwwwkppPk', 'kpppkwwkwwwkppPk', '.kppPkwwwwkpPPk.',
-    '.kpppPkkkkpPPPk.', '..kpppPPPPPPPk..', '...kkPPPPPPkk...', '.....kkkkkk.....',
+  domino: [
+    '................', '................', '.kkkkkkkkkkkkkk.', '.kwwwwwkwwwwwwk.',
+    '.kwkwwwkwkwwkwk.', '.kwwwwwkwwwwwwk.', '.kwwwkwkwkwwkwk.', '.kwwwwwkwwwwwwk.',
+    '.kggggggggggggk.', '.kkkkkkkkkkkkkk.', '.....kwwwwwk....', '.....kwwkwwk....',
+    '.....kwwwwwk....', '.....kkkkkkk....', '................', '................',
   ],
-  raspadinha: [
-    '................', '..kkkkkkkkkkkk..', '..kyyyyyyyyyyk..', '..kyrryyyyrryk..',
-    '..kyyyyyyyyyyk..', '..kyGGGGGGGGyk..', '..kyGgGgGgGGyk..', '..kyGGGGGGGGyk..',
-    '..kyGGGgggggyk..', '..kyGGGwwwwwyk..', '..kyyyyyyyyyyk..', '..kyoyoyoyoyyk..',
-    '..kkkkkkkkkkkk..', '.........kkk....', '........koyok...', '.........kkk....',
+  truco: [
+    '......kkkkkkk...', '.kkkkkkwwwwwk...', '.kwwwwwkwwrwk...', '.kwkwwwkwrrrk...',
+    '.kkkkwwkwrrrk...', '.kwkwwwkwwrwk...', '.kwkwwwkwwwwkk..', '.kwwwwwkwwwwwk..',
+    '.kwwwwwkkkkkkk..', '.kwwwwkyyyyyyk..', '.kkkkkkyrwwryk..', '......kyrwwryk..',
+    '......kyyyyyyk..', '......kkkkkkkk..', '................', '................',
+  ],
+  sinuca: [
+    '.............kk.', '....kkkkkk..ksk.', '..kkddddddkksk..', '..kddkkkkkkskk..',
+    '.kdkkkkkkkskkkk.', '.kdkkkwwwwkkkkk.', 'kdkkkwwkkwwkkkkk', 'kdkkkwwkkwwkkkkk',
+    'kkkkkkwwwwkkkkkk', 'kkkkkwwkkwwkkkkk', 'kkkkkwwkkwwkkkkk', '.kkkkkwwwwkkkkk.',
+    '.kNkkkkkkkkkkkk.', '.kNkkkkkkkkkkk..', 'kNk.kkkkkkkk....', 'kk....kkkk......',
   ],
   poker: [
     '.....kkkkkk.....', '...kkrrwwrrkk...', '..krrrrwwrrrrk..', '.krrrkkkkkkrrrk.',
@@ -63,7 +69,25 @@ const DESENHOS = {
     '.kwwwwwkywwwyk..', '.kwwwrwkywkwyk..', '.kkkkkkkywwwyk..', '.......kyyyyyk..',
     '.......kkkkkkk..', '................', '.EEEEEEEEEEEEEE.', '................',
   ],
-  altorisco: [
+  fiado: [
+    '..kkkkkkkkkkk...', '..kssssssssskk..', '..kskkkkskkskk..', '..kssssssssskk..',
+    '..kskkkskkkskk..', '..kssssssssskk..', '..kskkkkkskskk..', '..kssssssssskk..',
+    '..kskkskkkkskk..', '..kssssssssskk..', '..kssssrrrrskk..', '..krrssrwwrskk..',
+    '..kssssrrrrskk..', '..kssssssssskk..', '..kNNNNNNNNNkk..', '..kkkkkkkkkkk...',
+  ],
+  trapaceiro: [
+    '.....kkkkkk.....', '....kPPPPPPk....', '....kPPPPPPk....', '..kkkkkkkkkkkk..',
+    '...kssssssssk...', '..kkkkkskkkkkk..', '..kkwwkkkwwkkk..', '..kkkkkskkkkkk..',
+    '...kssssssssk...', '...kssskkkssk...', '....kssssssk....', '...kkkkkkkkkk...',
+    '..kPPPkwwkPPPk..', '..kPPPPkkPPPPk..', '..kPPPPkkPPPPk..', '..kkkkkkkkkkkk..',
+  ],
+  azarao: [
+    '....kkk.kkk.....', '...keeekeeek....', '..keeeeEeeeek...', '..keeeeEeeeek...',
+    '...keeEEEeek....', '..kkkEEEEEkkk...', '.keeeEEEEEeeek..', '.keeeeEEEeeeek..',
+    '.keeeekEkeeeek..', '..keeekEkeeek...', '...kkk.kEkkk....', '.......kEk......',
+    '........kEk.....', '........kEk.....', '.........kk.....', '................',
+  ],
+  pokervip: [
     '................', '................', '......kkkkk.....', '......koook.....',
     '......kyyyk.....', '......koookkkkkk', '......kyyykkPPPk', '.kkkkkkoookkpppk',
     '.krrrkkyyykkPPPk', '.kwwwkkoookkpppk', '.krrrkkyyykkPPPk', '.kwwwkkoookkpppk',

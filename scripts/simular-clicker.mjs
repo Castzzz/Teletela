@@ -10,7 +10,7 @@ const DIAS = Number(process.argv[2]) || 30;
 const R = Number(process.env.R) || 0, S = Number(process.env.S) || 0;
 if (R && S) {
   K.IDS.forEach((id, k) => { K.MAQ[id].custo = 15 * R ** k; K.MAQ[id].fps = 0.1 * S ** k; });
-  const pos = { a1: 'mesadados', a2: 'raspadinha', a3: 'cavalos', vip: 'bacara' }; // andar custa ~1× a máquina que libera
+  const pos = { a1: 'caca', a2: 'mesadados', vip: 'bacara' }; // andar custa ~1× a máquina que libera
   for (const a of K.ANDARES) if (pos[a.id]) a.custo = K.MAQ[pos[a.id]].custo;
   for (const m of Object.values(K.MELHORIAS)) if (m.tipo === 'maq') m.custo = K.MAQ[m.maq].custo * K.TIERS[K.TIERS.findIndex(t => t.tem === m.tem)].custo;
 }
@@ -74,7 +74,8 @@ function comprar(c, ctx) {
 function simular(nome, p) {
   const t0 = Date.UTC(2027, 0, 3, 6);
   const c = K.novoClicker(t0);
-  const ctx = { cardapio: 3, famaTotal: 0 };
+  // metade do bônus de lugar: quem não caprichou na arrumação
+  const ctx = { cardapio: 3, famaTotal: 0, lugar: Object.fromEntries(K.IDS.map(id => [id, 0.15])) };
   let visto = t0, coins = 0, eventos = 0, coinsDia = 0;
   const linhas = [];
   let clickAcum = 0;
