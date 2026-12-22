@@ -399,9 +399,17 @@ async function runEmpiricalStressSuite() {
       otherRoomReceiver.on('chat-message', (msg) => receivedInOtherRoom.push(msg));
 
       const BURST_COUNT = 75;
+      // O servidor aceita 5 mensagens a cada 3 s por pessoa: a rajada vem de 15 pessoas.
+      const crowd = Array.from({ length: BURST_COUNT / 5 }, () => mainServer.createClient());
+      await Promise.all(crowd.map(c => new Promise(r => c.on('connect', r))));
+      crowd.forEach((c, i) => c.emit('join-channel', { channelId: 'futebol', userName: `Fan ${i}` }));
+      await wait(150);
       for (let i = 0; i < BURST_COUNT; i++) {
-        sender.emit('chat-message', { text: `Burst message #${i} - GOOOL!` });
+        const ack = await crowd[Math.floor(i / 5)].timeout(2000).emitWithAck('chat-message', { text: `Burst message #${i} - GOOOL!` });
+        assert.equal(ack.success, true);
       }
+      const blocked = await crowd.at(-1).timeout(2000).emitWithAck('chat-message', { text: 'sexta seguida' });
+      assert.equal(blocked.success, false, 'Chat rate limit must block the 6th message in 3 s');
 
       await wait(300);
 

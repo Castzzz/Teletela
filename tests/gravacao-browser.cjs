@@ -3,6 +3,7 @@
 // Rodar: env -u DISPLAY WAYLAND_DISPLAY=teletela-teste-sem-monitor /usr/lib/electron42/electron \
 //   --ozone-platform=headless --disable-gpu tests/gravacao-browser.cjs
 const { app, BrowserWindow } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { spawn, execFileSync } = require('node:child_process');

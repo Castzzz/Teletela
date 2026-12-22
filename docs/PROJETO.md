@@ -622,7 +622,7 @@ node tests/m4-channels-admin.test.js       # integração: sobe o server.js de v
 node --test tests/m4-permissions.test.js tests/identity-persistence.test.js # propriedade, hierarquia, texto/voz privados, provas e persistência
 node --test tests/identity-upgrade.test.js # Electron real: dados da 3.7 → código novo, URL diferente e recuperação de prefs
 npm run test:permissions                  # formulários reais de cargos/acesso, móvel e desktop
-/usr/lib/electron42/electron tests/ownership-browser.cjs # regressão: interface nova contra servidor 3.7 real
+npm run teste:tela -- tests/ownership-browser.cjs # regressão: interface nova contra servidor 3.7 real
 npm run test:mobile                       # navegação, chat, mute e tamanhos móvel/desktop
 npm run test:microphone                   # áudio real: nível, Opus/mixer, mute e comparação com 3.7.0
 npm run test:microphone:ui                # controles reais, três temas e avatares durante a fala
@@ -641,6 +641,10 @@ go test -race ./sfu                       # SFU: erro de espectador não interro
   `m3-game-activity` cobre Windows/Linux/Proton, Minecraft, jogos manuais e o relógio.
   **Quando mexer no servidor, acrescente um caso
   lá.**
+- **Teste de tela sempre por `npm run teste:tela -- tests/<nome>.cjs`** (`scripts/electron-teste.sh`): não abre janela
+  no monitor, não toca som na caixa e não usa o D-Bus da sessão. Os `node --test` que abrem Electron
+  (`m3-cinema-music-connect`, `identity-upgrade`) já passam por ele. A exceção é `npm run test:stream:ui`, que abre
+  janela de verdade (veja §13): combine antes. No máximo uns 2 pesados por vez, senão os de microfone estouram o tempo.
 - Pra conferir a interface sem abrir o app na mão, o jeito usado até agora foi um script
   Electron "headless" (janelas `offscreen: true`) com dois ou três clientes conectados num
   servidor local, simulando cliques com `executeJavaScript` e tirando prints com

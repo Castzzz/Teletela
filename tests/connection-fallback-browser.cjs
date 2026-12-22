@@ -1,5 +1,6 @@
 // Exercita a interface instalada com WebSocket liberado e bloqueado pela rede.
 const { app, BrowserWindow, ipcMain } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');

@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), assert = require('node:assert/strict');
 const { io } = require('socket.io-client');
 const { registerAppScheme, handleAppProtocol, roomUrl } = require('../electron/app-protocol.cjs');
@@ -27,7 +28,7 @@ app.whenReady().then(async () => {
   const registered = await emit(off, 'account-register', { username: 'nanda_teste', password: 'senha-dos-testes' }); assert(registered.success); off.disconnect();
   const nanda = await connect({ accountToken: registered.token }); const otherDevice = await connect({ accountToken: registered.token });
   win = new BrowserWindow({ width: 1440, height: 900, show: false, webPreferences: { offscreen: true, backgroundThrottling: false, preload: path.join(__dirname, '../electron/preload.cjs') } });
-  handleAppProtocol(win.webContents.session); await win.loadURL(roomUrl(url)); await until('Boolean(window.appState?.myId)');
+  handleAppProtocol(win.webContents.session); await win.loadURL(roomUrl(url)); win.setSize(1441, 900); win.setSize(1440, 900); /* sem monitor a janela nasce com 1 px */ await until('Boolean(window.appState?.myId)');
   await js("document.querySelectorAll('.modal-backdrop').forEach(el=>el.classList.add('hidden'));void 0");
   await until("document.querySelector('#server-members-groups').textContent.includes('Cast') && document.querySelector('#server-members-groups').textContent.includes('Neves')");
   assert(await js("!appState.currentChannelId && !document.querySelector('#server-members').classList.contains('hidden')"));

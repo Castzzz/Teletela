@@ -1,4 +1,5 @@
 const {app,BrowserWindow}=require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
 const {registerAppScheme,handleAppProtocol,roomUrl}=require('../electron/app-protocol.cjs');registerAppScheme();app.disableHardwareAcceleration();app.on('window-all-closed',()=>{});
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'teletela-tempo-diario-ui-'));app.setPath('userData',path.join(dir,'electron'));process.env.TELINHA_DATA_DIR=path.join(dir,'servidor');process.env.TELINHA_MUSIC='0';process.env.SFU_SECRET='';

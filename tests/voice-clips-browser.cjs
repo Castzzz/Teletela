@@ -1,5 +1,6 @@
 // Exercita o botão, a gravação e a leitura do anexo no Electron com microfone fictício.
 const { app, BrowserWindow } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { io } = require('socket.io-client');

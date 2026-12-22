@@ -1,5 +1,6 @@
 // Conferência visual com dados locais e dispositivos de mídia fictícios.
 const { app, BrowserWindow } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const http = require('node:http');

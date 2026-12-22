@@ -1,5 +1,6 @@
 // Duas pessoas com vídeo WebRTC real; lentes simuladas por cores e microfone separado.
 const {app,BrowserWindow}=require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
 const assert=require('node:assert/strict');
 const {registerAppScheme,handleAppProtocol,roomUrl}=require('../electron/app-protocol.cjs');
@@ -20,7 +21,7 @@ app.whenReady().then(async()=>{
   const {startMusicCall}=await import('../scripts/music-call.mjs');call=await startMusicCall({port:0,sfu});
   async function open(name,mobile=false){
     const w=new BrowserWindow({width:mobile?390:1100,height:844,show:false,webPreferences:{partition:'camera-'+name,offscreen:true,backgroundThrottling:false}});
-    windows.push(w);handleAppProtocol(w.webContents.session);await w.loadURL(roomUrl(call.url));
+    windows.push(w);handleAppProtocol(w.webContents.session);await w.loadURL(roomUrl(call.url));w.setSize((mobile?390:1100)+1,844);w.setSize(mobile?390:1100,844); /* sem monitor a janela nasce com 1 px */
     await until(w,'Boolean(window.appState?.myId)');
     await js(w,`localStorage.setItem('telinha_prefs',JSON.stringify({profile:{id:'perfil-${name}',name:'${name}',color:'#5865f2'},seenWhatsNew:'99'}));void 0`);
     w.reload();await until(w,`document.querySelector('#dock-user-name').textContent==='${name}'&&Boolean(appState.myId)`);

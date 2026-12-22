@@ -4,6 +4,7 @@
 // 3. Redesign da tela inicial em electron/connect.html
 
 const { app, BrowserWindow } = require('electron');
+app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -447,6 +448,7 @@ async function runConnectHtmlTests() {
   const js = code => win.webContents.executeJavaScript(code, true);
   async function until(code) { for (let i = 0; i < 100; i++) { if (await js(code)) return; await new Promise(resolve => setTimeout(resolve, 30)); } throw new Error(code); }
   await win.loadFile(connectHtmlPath);
+  win.setSize(961, 760); win.setSize(960, 760); // sem monitor a janela nasce com 1 px
   await until("document.querySelectorAll('.friend-button').length === 3");
   assert(await js("!document.querySelector('#btn-host') && !document.querySelector('#public-link')"), 'Hospedagem saiu do início.');
   assert.equal(await js("document.querySelector('#server-url').value"), 'https://outra-sala.test');
