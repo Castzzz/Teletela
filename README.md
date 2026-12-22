@@ -101,7 +101,7 @@ bindn = , F8, exec, curl -s --unix-socket $XDG_RUNTIME_DIR/telinha.sock http://t
 As cartas e fichas em pixel art são do pacote [(Pixel) Poker Cards](https://ivoryred.itch.io/pixel-poker-cards),
 de IvoryRed (CC BY 4.0). As peças de xadrez são [Chessnut](https://github.com/lichess-org/lila/tree/master/public/piece/chessnut)
 (Apache 2.0) e [rhosgfx](https://github.com/lichess-org/lila/tree/master/public/piece/rhosgfx) (CC0 1.0), via Lichess. Os ícones do Portais são do
-[Fantasy Inventory](https://kelano-studio.itch.io/fantasy-inventory-50-items-32x32), de Kelano Studio. Os sons da mesa são do Casino Audio da [Kenney](https://www.kenney.nl) (CC0).
+[Fantasy Inventory](https://kelano-studio.itch.io/fantasy-inventory-50-items-32x32), de Kelano Studio; o cenário é nosso, com as fontes Jersey 20 e Jacquard 24 (OFL). Os sons da mesa são do Casino Audio da [Kenney](https://www.kenney.nl) (CC0).
 
 ---
 

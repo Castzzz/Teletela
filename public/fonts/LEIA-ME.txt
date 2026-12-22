@@ -2,3 +2,5 @@ Fontes embutidas (funcionam sem internet), todas SIL Open Font License 1.1 (http
 baixadas do Google Fonts em 23/11/2026:
 - figtree/    Figtree (Erik Kennedy) — texto do visual padrão (Clássico)
 - bricolage/  Bricolage Grotesque (Mathieu Triay) — títulos do visual padrão (Clássico)
+- jersey/     Jersey 20 (Sarah Cadigan-Fried) — letras e números do Portais (baixada em 21/12/2026)
+- jacquard/   Jacquard 24 (Sarah Cadigan-Fried) — títulos do Portais (baixada em 21/12/2026)

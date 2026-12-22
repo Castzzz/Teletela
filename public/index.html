@@ -809,28 +809,35 @@
         <!-- Portais (portais.js): 2º caça-níquel original, grade 7×7 de grupos + Portais que se fundem -->
         <div id="jogo-portais" class="jogo-mesa" aria-labelledby="titulo-21" hidden>
           <div class="portais">
+            <!-- Lajes de compra e histórico, à esquerda da máquina -->
+            <div class="portais-compras">
+              <button type="button" class="portais-laje portais-comprar" aria-haspopup="dialog" aria-expanded="false" aria-controls="portais-compras-menu">
+                <span class="portais-laje-arte" aria-hidden="true"><span class="portais-portal"></span></span>
+                <strong>Comprar giros grátis</strong><span class="portais-laje-preco"></span>
+              </button>
+              <button type="button" class="portais-laje portais-ante" aria-pressed="false">
+                <strong>Aposta Ante</strong><span class="portais-laje-preco"></span>
+                <small>Mais que dobra a chance dos giros grátis</small>
+                <span class="portais-ante-estado"></span>
+              </button>
+              <section class="portais-ultimos"><h3>Últimos giros</h3><div class="portais-historico">Nenhum ainda.</div></section>
+            </div>
             <section class="portais-centro" aria-label="Grade dos Portais">
               <div class="portais-caixa">
                 <div class="portais-topo-hud">
+                  <span class="portais-giros" hidden></span>
                   <p class="portais-placar"><span>Ganho</span> <strong class="portais-ganho">0</strong></p>
-                  <div class="portais-badges">
-                    <span class="portais-mult-atual" hidden></span>
-                    <span class="portais-giros" hidden></span>
-                  </div>
+                  <span class="portais-mult-atual" hidden></span>
                 </div>
                 <div class="portais-grade-wrap">
                   <div class="portais-grade"></div>
                   <div class="portais-fx" aria-hidden="true"></div>
                 </div>
+                <div class="portais-compras-menu" id="portais-compras-menu" role="dialog" aria-label="Comprar giros grátis" hidden></div>
                 <div class="portais-aviso" hidden><div><strong></strong><span></span></div></div>
                 <div class="portais-vitoria" hidden><div class="portais-vitoria-miolo" role="status"><strong class="portais-faixa"></strong><span class="portais-contador"></span><small>Clique pra pular</small></div></div>
               </div>
               <div class="portais-controles">
-                <div class="portais-compras">
-                  <button type="button" class="portais-btn portais-comprar" aria-expanded="false" aria-controls="portais-compras-menu">Bônus</button>
-                  <div class="portais-compras-menu" id="portais-compras-menu" role="group" aria-label="Compras" hidden></div>
-                </div>
-                <button type="button" class="portais-btn portais-ante" aria-pressed="false">Ante +25%</button>
                 <div class="portais-aposta" role="group" aria-label="Aposta">
                   <button type="button" data-aposta-delta="-1" aria-label="Diminuir aposta">−</button>
                   <button type="button" class="portais-aposta-val" aria-expanded="false" aria-controls="portais-aposta-menu" title="Escolher valor da aposta">5</button>
@@ -857,12 +864,23 @@
               </div>
               <p class="portais-aviso-conta" role="status"></p>
             </section>
-            <aside class="portais-lado">
-              <section><h3>Últimos giros</h3><div class="portais-historico">Nenhum ainda.</div></section>
-              <details class="portais-regras" open><summary>Como funciona e valores</summary>
-                <p><b>Grade 7×7 (Cluster Pays):</b> 5 ou mais símbolos iguais encostados explodem em cascata. Cluster vencedor sem Portal cria um <b>Portal Wild (×1)</b>. Cada tipo de símbolo que conecta no Portal soma <b>+1×</b> (2 tipos = +2×, 3 = +3×) e ele salta; se <b>2 ou mais Portais</b> entram no mesmo cluster, eles se <b>fundem multiplicando</b> (ex.: 4× e 5× vira 20×)! Cada Portal vai até <b>500×</b>. 3 Chaves dão <b>10 Giros Grátis</b> (4 a 7+ dão 12 a 18): o bônus começa sem nenhum Portal, e os que nascem ficam na grade até o fim.</p>
-                <ul class="portais-tabela" aria-label="Valores dos símbolos"></ul>
-              </details>
+            <!-- Grimório: valores na aposta atual e as regras, em duas páginas -->
+            <aside class="portais-grimorio" aria-label="Grimório: valores e regras">
+              <div class="portais-marcadores" role="tablist" aria-label="Páginas do grimório">
+                <button type="button" role="tab" id="portais-aba-valores" data-pagina="valores" aria-selected="true" aria-controls="portais-pag-valores">Valores</button>
+                <button type="button" role="tab" id="portais-aba-regras" data-pagina="regras" aria-selected="false" aria-controls="portais-pag-regras" tabindex="-1">Como funciona</button>
+              </div>
+              <div class="portais-livro">
+                <div class="portais-pagina" id="portais-pag-valores" role="tabpanel" aria-labelledby="portais-aba-valores">
+                  <h3>Valores</h3>
+                  <p class="portais-pag-nota"></p>
+                  <table class="portais-tabela"><thead><tr><th scope="col">Juntos</th><th scope="col">5</th><th scope="col">10</th><th scope="col">15+</th></tr></thead><tbody></tbody></table>
+                </div>
+                <div class="portais-pagina" id="portais-pag-regras" role="tabpanel" aria-labelledby="portais-aba-regras" hidden>
+                  <h3>Como funciona</h3>
+                  <ol class="portais-passos"></ol>
+                </div>
+              </div>
             </aside>
           </div>
         </div>
