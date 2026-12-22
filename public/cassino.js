@@ -1146,7 +1146,7 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
       } else if (abaAtiva === 'estrelas') {
         const f = R.faltamPorLado(e);
         const lado = (nome, n) => n ? `${nome}: faltam ${n}` : `${nome}: no máximo!`;
-        faixa = `<span>Fica pra sempre, mesmo após o reset. Fim da temporada: ★ ${R.ESTRELAS_BASE} base, <b>+★ 1</b> no Marco 5, <b>+★ 1</b> com 15+ conquistas, <b>+★ 1</b> por lado completo. ${lado('Cassino', f.cassino)} · ${lado('Fazenda', f.fazenda)}. Agora: <b>★ ${R.estrelasGanhas(e)}</b>.</span>`;
+        faixa = `<span>Fica pra sempre, mesmo após o reset. Fim da temporada: ★ ${R.ESTRELAS_BASE} base, <b>+★ 1</b> no Marco 5, <b>+★ 1</b> com 15+ conquistas, <b>+★ 1</b> por lado completo, <b>+★ 1</b> com a Vila no Nv. 5 (e ${R.VILA_MIN_ESTRELA}+ pontos seus) e até <b>+★ ${CK.ESTRELAS_FATURAMENTO.length}</b> pelo faturamento em F$. ${lado('Cassino', f.cassino)} · ${lado('Fazenda', f.fazenda)}. Agora: <b>★ ${R.estrelasGanhas(e)}</b>.</span>`;
         for (const id of Object.keys(R.LEGADO)) h += itemLegado(id);
       }
     } else {
@@ -1182,7 +1182,8 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
             selo: ja ? 'Liberada' : errMarco ? `Marco ${reqMarco} · ${R.MARCOS_FAZENDA[reqMarco - 1].nome}` : '',
             bloqueado: Boolean(errMarco), dica: errMarco || '',
             nome: c.nome,
-            texto: `${fmtTempo(c.tempo)} · ${c.porcoes} porções · ${c.produto} a ${String(c.preco).replace('.', ',')} no bar`,
+            texto: e.sementesGuardadas?.[id] ? `No seu Banco de sementes: libera de graça no Marco ${reqMarco}`
+              : `${fmtTempo(c.tempo)} · ${c.porcoes} porções · ${c.produto} a ${String(c.preco).replace('.', ',')} no bar`,
             preco: c.desbloqueio, tipo: 'cultura', id,
             feito: ja ? 'Liberada' : null, rotulo: 'Liberar',
           }), Boolean(errMarco));

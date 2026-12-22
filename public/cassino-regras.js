@@ -205,7 +205,7 @@ export const LEGADO = {
   bar:       { nome: 'Bar da casa',       custo: [1],             efeito: () => 'O bar já começa aberto' },
   canteiros: { nome: 'Terra boa',         custo: [1, 1],          efeito: n => `Começa com +${n * 2} canteiros` },
   cofre:     { nome: 'Cofre reforçado',   custo: [1, 1],          efeito: n => `Cofre guarda +${n * 2} h` },
-  sementes:  { nome: 'Banco de sementes', custo: [1],             efeito: () => 'As sementes liberadas continuam no reset' },
+  sementes:  { nome: 'Banco de sementes', custo: [1],             efeito: () => 'As sementes liberadas voltam de graça, cada uma no seu Marco' },
   celeiro:   { nome: 'Celeiro de família', custo: [1, 1],         efeito: n => `Começa com o celeiro no nível ${n * 2 + 1}` },
   oficina:   { nome: 'Oficina de família', custo: [1, 2],         efeito: n => `+${n} vaga nas fábricas e na barraquinha` },
   mao_boa:   { nome: 'Mão boa',           custo: [1],             efeito: () => '+25% de chance de achar materiais de construção' },
@@ -1072,6 +1072,7 @@ function guardarColheita(e, c, porcoes) {
 export function avancar(e, agora) {
   garantirLayout(e); garantirFazenda(e, agora);
   garantirCardapio(e);
+  liberarGuardadas(e);
   if (e.clicker) {
     CK.garantirClicker(e, agora);
     CK.avancarClicker(e.clicker, agora, ctxClicker(e), e.visto ?? e.ultimo);
@@ -1541,10 +1542,24 @@ export function estrelasGanhas(e) {
     + ((e.vilaNivel || 0) >= 5 && (e.vilaPontos || 0) >= VILA_MIN_ESTRELA ? 1 : 0)
     + CK.estrelasFaturamento(e.clicker);
 }
+export function liberarGuardadas(e) {
+  if (!e.sementesGuardadas) return;
+  const marco = marcoFazenda(e);
+  for (const id of Object.keys(e.sementesGuardadas)) {
+    if (marcoNecessario('cultura', id) > marco) continue;
+    if (Object.hasOwn(CULTURAS, id)) e.culturas[id] = true;
+    delete e.sementesGuardadas[id];
+  }
+  if (!Object.keys(e.sementesGuardadas).length) delete e.sementesGuardadas;
+}
 export function fimTemporada(e, agora) {
   const novas = estrelasGanhas(e);
-  const culturas = legado(e, 'sementes') ? e.culturas : undefined;
-  const estado = novoEstado(agora, e.estrelas + novas, e.temporada + 1, e.legado, culturas);
+  const estado = novoEstado(agora, e.estrelas + novas, e.temporada + 1, e.legado);
+  // Banco de sementes: o que já era seu fica guardado e volta sem pagar quando chegar o Marco dela.
+  if (legado(e, 'sementes')) {
+    estado.sementesGuardadas = { ...e.sementesGuardadas, ...e.culturas };
+    liberarGuardadas(estado);
+  }
   // Preserva o perfil assimétrico como padrão (o servidor também rebalanceia entre jogadores).
   if (Array.isArray(e.perfilDrop) && e.perfilDrop.length === 3) estado.perfilDrop = [...e.perfilDrop];
   return { novas, estado };
@@ -2200,8 +2215,9 @@ function operarMinistro(e, t, forcar = false) {
     const ordenadas = candidatas.slice().sort((a, b) => score(b) - score(a));
     // Inclui até 4 receitas na ordem de prioridade: se a #1 ficar sem insumo, o Mestre pega a #2 sem parar
     const escolhidas = ordenadas.slice(0, Math.min(4, ordenadas.length));
-    // Garante meta saudável para o Mestre não travar em estoque baixo demais
-    const metaAlvo = (fabId === 'moinho' || fabId === 'laticinio') ? Math.max(cfg.meta || 0, 15) : Math.max(cfg.meta || 0, 10);
+    // Garante meta saudável para o Mestre não travar em estoque baixo demais (só valores de METAS_ESTOQUE,
+    // senão nenhum botão aparece marcado na fábrica)
+    const metaAlvo = Math.max(cfg.meta || 0, fabId === 'moinho' || fabId === 'laticinio' ? 20 : 10);
     if (cfg.meta > 0 && cfg.meta < metaAlvo) cfg.meta = metaAlvo;
     if (cfg.receitas?.[0] !== escolhidas[0]) {
       cfg.receitas = escolhidas;

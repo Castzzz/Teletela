@@ -2244,6 +2244,7 @@ test('6.0: Ministro da Colheita (Marco 5, contrato 24h em coins + Vales, diretri
   R.acoes.diretrizMinistro(e, 'lucro', t0 + 45 * 60e3);
   assert.equal(e.especialistas.cozinha.receitas[0], 'omelete', 'Cozinha escolhe receita produzível agora em vez de ficar ociosa');
   assert.ok(['manteiga', 'queijo'].includes(e.especialistas.laticinio.receitas[0]), 'Laticínio prioriza insumo faltante da cadeia de suprimentos');
+  assert.equal(e.especialistas.laticinio.meta, 20, 'o Ministro sobe a meta pra um valor que existe nos botões');
 
   // Após 24h, expediente encerra e permite renovação manual
   const t24 = t0 + 24 * 3600e3 + 1000;
@@ -2360,6 +2361,29 @@ test('editor da fazenda em rascunho: conflitosLayoutFazenda, autoOrganizarFazend
   const org = R.autoOrganizarFazenda(e);
   assert.equal(R.conflitosLayoutFazenda(e, org).size, 0);
   assert.equal(R.acoes.salvarLayoutFazenda(e, org).ok, true);
+});
+
+test('Banco de sementes: guarda no reset e devolve de graça no Marco de cada semente', () => {
+  const t0 = 1_700_000_000_000;
+  const e = R.novoEstado(t0);
+  for (const c of Object.keys(R.CULTURAS)) e.culturas[c] = true;
+  e.legado = { sementes: 1 };
+  const { estado } = R.fimTemporada(e, t0 + R.DIA);
+  assert.equal(R.marcoFazenda(estado), 1);
+  for (const c of Object.keys(R.CULTURAS)) assert.equal(Boolean(estado.culturas[c]), R.marcoNecessario('cultura', c) === 1, c);
+  assert.equal(R.acoes.plantar(estado, 0, 'uva', t0 + R.DIA).ok, false);
+  // Outro reset sem passar do Marco 1 não perde o que estava guardado.
+  assert.ok(R.fimTemporada(estado, t0 + 2 * R.DIA).estado.sementesGuardadas.uva);
+  // Chegou no Marco 2: o morango volta sem pagar, a uva continua guardada.
+  const troca = R.MARCOS_FAZENDA[1].reqs;
+  R.MARCOS_FAZENDA[1].reqs = [];
+  try {
+    const antes = estado.fichas;
+    R.avancar(estado, t0 + R.DIA + 1000);
+    assert.equal(estado.culturas.morango, true);
+    assert.equal(estado.fichas, antes);
+    assert.ok(!estado.culturas.uva && estado.sementesGuardadas.uva);
+  } finally { R.MARCOS_FAZENDA[1].reqs = troca; }
 });
 
 test('barraquinha: morador da vila compra oferta encalhada após 12h se o preço for justo (até o valor do item)', () => {
