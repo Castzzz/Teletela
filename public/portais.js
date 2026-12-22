@@ -2,7 +2,7 @@
 // O servidor sorteia a jogada inteira (server/jogos/portais.js) e devolve os eventos;
 // aqui animamos queda por coluna, clusters 5+ com popup no centro, explosão, nascimento/salto
 // físico/fusão de Fire Portal Wilds com raios convergentes, gravidade real (tumble) e Giros Grátis.
-import { COLS, LINS, SIMBOLOS, IDS_PAGANTES, SCATTER, WILD, COMPRAS, precoCompra, pagaCluster, MAX_WILD_MULT } from './portais-motor.js';
+import { COLS, LINS, SIMBOLOS, IDS_PAGANTES, SCATTER, WILD, COMPRAS, precoCompra, pagaCluster, MAX_WILD_MULT, TETO } from './portais-motor.js';
 
 const APOSTAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 const fmt = n => Math.round(n).toLocaleString('pt-BR');
@@ -413,7 +413,7 @@ export function configurarPortais({ socket, appState, showToast }) {
 
   function mostrarVitoria(total, fator) {
     return new Promise(resolve => {
-      const faixa = fator >= 100 ? 'Portal supremo!' : fator >= 40 ? 'Mega vitória!' : fator >= 15 ? 'Grande vitória!' : 'Vitória!';
+      const faixa = fator >= TETO ? 'Prêmio máximo!' : fator >= 100 ? 'Portal supremo!' : fator >= 40 ? 'Mega vitória!' : fator >= 15 ? 'Grande vitória!' : 'Vitória!';
       vitoriaEl.hidden = false;
       vitoriaEl.querySelector('.portais-faixa').textContent = faixa;
       vitoriaEl.querySelector('.portais-contador').textContent = `+${fmt(total)} coins (${fator.toLocaleString('pt-BR')}×)`;

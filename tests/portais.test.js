@@ -246,5 +246,5 @@ test('portais-motor: a compra de 100× devolve perto do que custa e a típica n�
   const v = Array.from({ length: 6000 }, () => m.jogar(100, 'bonus').total / 100).sort((a, b) => a - b);
   const media = v.reduce((a, b) => a + b, 0) / v.length;
   assert.ok(media > 85 && media < 100, `média de ${media.toFixed(1)}× numa compra de 100×`);
-  assert.ok(v[3000] > 35, `metade das compras paga menos de ${v[3000]}×`);
+  assert.ok(v[3000] > 30, `metade das compras paga menos de ${v[3000]}×`);
 });

@@ -4,7 +4,7 @@
 // gira (retorno da grade + chance de abrir cada bônus) e a outra metade só compra bônus (quanto cada
 // tamanho rende). O retorno do giro e da Ante sai da soma das duas partes.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { criarMotor, precoCompra } from '../public/portais-motor.js';
+import { criarMotor, precoCompra, TETO } from '../public/portais-motor.js';
 import { PITY_SECOS } from '../server/jogos/portais.js';
 
 const pc = x => (x * 100).toFixed(1) + '%';
@@ -60,5 +60,6 @@ if (!isMainThread) {
       console.log(`${modo}: grade ${pc(base / custo)} + bônus ${pc(bonus / custo)} · bônus 1 em ${Math.round(t.n / abre)} · zero ${pc(t.zeros / t.n)}`);
     }
     console.log(`${modo} aposta ${A}: ${t.n} jogadas · RTP ${pc(rtp)} ± ${pc(margem)} · paga o custo ou mais ${pc(t.lucro / t.n)} · p10 ${q(.1)} · mediana ${q(.5)} · p90 ${q(.9)} · p99 ${q(.99)} · maior ${v.at(-1).toFixed(0)}×`);
+    if (modo === 'bonus') console.log('bonus: ' + [500, 1000, 2500, TETO].map(x => { const n = v.filter(y => y >= x).length; return `${x}× ou mais ${n ? '1 em ' + Math.round(v.length / n) : 'nenhum'}`; }).join(' · '));
   }
 }

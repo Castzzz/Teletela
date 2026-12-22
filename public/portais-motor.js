@@ -12,10 +12,8 @@
 
 export const COLS = 7;
 export const LINS = 7;
-export const TETO = 2500; // prêmio máximo = 2.500× a aposta (menos cauda extrema → paga mais perto do apostado)
-// Limite de um Portal só. Com 500× poucas compras levavam quase todo o retorno; com 200× ele se
-// espalha, e a compra típica rende mais.
-export const MAX_WILD_MULT = 200;
+export const TETO = 5000; // prêmio máximo = 5.000× a aposta
+export const MAX_WILD_MULT = 500; // limite de um Portal só
 
 // 7 símbolos pagantes. O giro normal foi calibrado (pedido do dono) pra quase sempre devolver um
 // pouco menos que a aposta: ~97% dos giros pagam algo e a mediana é ~0,6×. O prêmio grande fica no
@@ -36,12 +34,14 @@ export const WILD = 'portal';
 // O bônus vale ~95× a aposta: quanto mais fácil ele abre, mais o giro normal devolve.
 export const PESO_SCATTER_BASE = 0.36;
 export const PESO_SCATTER_ANTE = 0.5; // Aposta Ante (+25%): bônus ~2,3× mais frequente
-export const PESO_SCATTER_BONUS = 0.56;
+// Dentro do bônus a Chave é mais rara: ganhar +10 giros com os Portais já crescidos é o que mais
+// inflava a média, e segurar isso deixa a compra típica render mais sem cortar o prêmio grande.
+export const PESO_SCATTER_BONUS = 0.42;
 
 // Compras / modos especiais (em múltiplo da aposta).
 export const COMPRAS = {
   ante:  { nome: 'Aposta Ante',    mult: 1.25, desc: '+25% na aposta: a chance de abrir os Giros Grátis mais que dobra.' },
-  bonus: { nome: 'Comprar Bônus',  mult: 100,  desc: '10 giros grátis com 3 Chaves (12 a 18 giros se cair 4 a 7 Chaves).' },
+  bonus: { nome: 'Comprar Bônus',  mult: 100,  desc: '10 giros grátis com 3 Chaves (12 a 18 giros se cair 4 a 7 Chaves). Paga até 5.000× a aposta.' },
 };
 export const precoCompra = (modo, aposta) => COMPRAS[modo] ? Math.round(COMPRAS[modo].mult * aposta) : null;
 
@@ -56,7 +56,7 @@ export const ABERTURA_RAROS = [6, 4, 3];
 
 // Mesma ideia nos giros grátis, mais espalhada: o bônus começa sem Portal, então os giros
 // precisam acertar o bastante pra eles nascerem, crescerem e se juntarem até o fim.
-export const ABERTURA_BONUS = [28, 20, 15, 12];
+export const ABERTURA_BONUS = [26, 20, 15, 12];
 
 const MAX_TUMBLES = 40;
 const CHAVE = (c, l) => `${c},${l}`;
