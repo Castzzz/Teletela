@@ -56,6 +56,8 @@ html.light-mode #jogo-portais * { animation-play-state: running !important; }
   width: 100%; padding: clamp(.38rem, 1cqi, .65rem); border-radius: 15px;
   background: rgb(8 4 16 / 80%); border: 1.5px solid rgb(254 174 52 / 30%);
   box-shadow: inset 0 6px 24px rgb(0 0 0 / 70%);
+  /* As peças caem de trás da borda de cima, sem passar por cima do placar; o brilho dos lados continua. */
+  clip-path: inset(0 -1.5rem -1.5rem);
 }
 .portais-fx {
   position: absolute; inset: 0; z-index: 12; pointer-events: none; overflow: hidden; border-radius: 15px;
@@ -67,8 +69,13 @@ html.light-mode #jogo-portais * { animation-play-state: running !important; }
   border: 1px solid rgb(255 150 90 / 16%); overflow: visible;
   transition: border-color .16s, box-shadow .16s;
 }
-.portais-sym { position: relative; z-index: 2; width: 82%; height: 82%; display: grid; place-items: center; will-change: transform, opacity; }
-.portais-sym svg, .portais-img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 4px rgb(0 0 0 / 55%)); }
+.portais-sym { position: relative; z-index: 2; width: 92%; height: 92%; display: grid; place-items: center; will-change: transform, opacity; }
+.portais-img { width: 100%; height: 100%; object-fit: contain; font-size: .7rem; filter: drop-shadow(0 3px 4px rgb(0 0 0 / 55%)); }
+/* Portal em pixel art: 8 quadros do redemoinho (scripts/portal-sprite.py) */
+.portais-portal { display: block; width: 100%; aspect-ratio: 1; background: url(portais/portal.png) 0 0 / 800% 100%; animation: portais-redemoinho .8s steps(8) infinite; }
+@keyframes portais-redemoinho { to { background-position-x: calc(800% / 7); } }
+.portais-cel.eh-portal[data-nivel="alto"] .portais-portal { filter: hue-rotate(285deg) brightness(1.15); }
+.portais-cel.eh-portal[data-nivel="max"] .portais-portal { filter: brightness(1.4) saturate(1.1); }
 
 /* Queda inicial (stagger por coluna) e gravidade real (distância --queda em casas) */
 .portais-cel.caindo .portais-sym { animation: portais-pousa .32s cubic-bezier(.22, 1.24, .36, 1) var(--atraso, 0ms) both; }
@@ -94,7 +101,6 @@ html.light-mode #jogo-portais * { animation-play-state: running !important; }
 .portais-cel.eh-portal[data-nivel="medio"] { border-color: #fee761; box-shadow: inset 0 0 16px rgb(254 174 52 / 80%), 0 0 20px rgb(254 174 52 / 70%); }
 .portais-cel.eh-portal[data-nivel="alto"] { border-color: #ff6be6; box-shadow: inset 0 0 18px rgb(217 107 255 / 85%), 0 0 24px rgb(217 107 255 / 80%); }
 .portais-cel.eh-portal[data-nivel="max"] { border-color: #ffffff; box-shadow: inset 0 0 20px #fee761, 0 0 28px #ff5e1a; }
-.portais-cel.eh-portal .portais-sym { animation: portais-gira 5s linear infinite; }
 .portais-cel.portal-nasce { animation: portais-nasce .38s cubic-bezier(.16, 1.35, .3, 1); }
 .portais-cel.portal-salto { animation: portais-salto .34s cubic-bezier(.22, 1.18, .36, 1); z-index: 8; }
 .portais-cel.portal-fusao { animation: portais-fusao .52s cubic-bezier(.16, 1.3, .3, 1); z-index: 9; }
@@ -106,9 +112,9 @@ html.light-mode #jogo-portais * { animation-play-state: running !important; }
 }
 .portais-wild-mult[hidden] { display: none; }
 
-.portais-cel.eh-scatter { border-color: rgb(254 231 97 / 55%); }
-.portais-cel.fenda-ativa { border-color: #fee761; box-shadow: 0 0 26px #feae34; z-index: 7; }
-.portais-cel.fenda-ativa .portais-sym { animation: portais-pulso .42s ease-in-out infinite alternate; }
+.portais-cel.eh-scatter { border-color: rgb(254 231 97 / 70%); background: radial-gradient(circle, rgb(158 59 232 / 60%), rgb(40 12 64 / 92%)); }
+.portais-cel.chave-ativa { border-color: #fee761; box-shadow: 0 0 26px #feae34; z-index: 7; }
+.portais-cel.chave-ativa .portais-sym { animation: portais-pulso .42s ease-in-out infinite alternate; }
 
 /* FX flutuantes sobre a grade */
 .portais-pop-valor {
@@ -250,15 +256,15 @@ html.light-mode #jogo-portais * { animation-play-state: running !important; }
 .portais-tabela li b { color: var(--text-header); }
 .portais-tabela li small { grid-column: 2; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .portais-mini-ic { grid-row: span 2; width: 26px; height: 26px; display: grid; place-items: center; }
-.portais-mini-ic svg, .portais-mini-ic img { width: 24px; height: 24px; object-fit: contain; }
+.portais-mini-ic > * { width: 26px; height: 26px; }
 
 /* Arte do cartão no Salão de Jogos */
 .salao-arte-portais {
   align-items: center; gap: 4%; padding-bottom: 0;
   background: radial-gradient(60% 90% at 50% 55%, rgb(255 94 26 / 55%), transparent 70%), linear-gradient(180deg, #2a1038, #0d0716);
 }
-.salao-arte-portais svg { width: 19%; height: auto; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 55%)); }
-.salao-arte-portais svg.grande { width: 36%; filter: drop-shadow(0 0 14px #ff5e1a); }
+.salao-arte.salao-arte-portais img { width: 24%; height: auto; image-rendering: auto; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 55%)); }
+.salao-arte-portais .portais-portal { width: 36%; animation: none; filter: drop-shadow(0 0 14px #ff5e1a); }
 
 @keyframes portais-pousa {
   0% { opacity: 0; transform: translateY(-220%) scale(.88); }
@@ -294,7 +300,6 @@ html.light-mode #jogo-portais * { animation-play-state: running !important; }
   100% { transform: scale(1); }
 }
 @keyframes portais-pulso { 50% { transform: scale(1.16); } }
-@keyframes portais-gira { to { transform: rotate(360deg); } }
 @keyframes portais-pop-sobe {
   0% { opacity: 0; transform: translateY(10px) scale(.7); }
   18% { opacity: 1; transform: translateY(0) scale(1.08); }

@@ -6,7 +6,7 @@
 //    e salta pra uma casa adjacente do cluster.
 //  - Quando 2+ Portais participam do MESMO cluster vencedor, eles se FUNDEM num único Portal
 //    e seus multiplicadores se MULTIPLICAM entre si!
-//  - 3 a 7+ Scatters (Fendas) ativam 10 a 18 Giros Grátis: todos os Portais da grade passam
+//  - 3 a 7+ Scatters (Chaves) ativam 10 a 18 Giros Grátis: todos os Portais da grade passam
 //    pro bônus e ficam PERSISTENTES durante todos os giros grátis!
 // Puro e determinístico (recebe `aleatorio`): servidor sorteia, app só anima.
 
@@ -19,16 +19,16 @@ export const MAX_WILD_MULT = 500; // limite de um Portal só
 // pouco menos que a aposta: ~97% dos giros pagam algo e a mediana é ~0,6×. O prêmio grande fica no
 // bônus. RTP ~94% em todos os modos; conferir com scripts/simular-portais.mjs.
 export const SIMBOLOS = {
-  frasco:     { nome: 'Poção Azul',     peso: 16, paga5: 0.19, paga15: 0.27 },
+  pocao:     { nome: 'Poção',     peso: 16, paga5: 0.19, paga15: 0.27 },
   ampulheta:  { nome: 'Ampulheta',      peso: 16, paga5: 0.19, paga15: 0.28 },
-  pergaminho: { nome: 'Pergaminho',     peso: 15, paga5: 0.2, paga15: 0.29 },
-  anel:       { nome: 'Anel Arcano',    peso: 14, paga5: 0.2, paga15: 0.3 },
-  calice:     { nome: 'Cálice Rubi',    peso: 13, paga5: 0.23, paga15: 0.55 },
-  espada:     { nome: 'Lâmina Solar',   peso: 13, paga5: 0.28, paga15: 1 },
-  amuleto:    { nome: 'Amuleto Astral', peso: 12,  paga5: 0.4, paga15: 2 },
+  livro: { nome: 'Livro Arcano',     peso: 15, paga5: 0.2, paga15: 0.29 },
+  anel:       { nome: 'Anel',    peso: 14, paga5: 0.2, paga15: 0.3 },
+  borboleta:     { nome: 'Borboleta',    peso: 13, paga5: 0.23, paga15: 0.55 },
+  cristal:     { nome: 'Cristal',   peso: 13, paga5: 0.28, paga15: 1 },
+  ceifador:    { nome: 'Ceifador', peso: 12,  paga5: 0.4, paga15: 2 },
 };
 export const IDS_PAGANTES = Object.keys(SIMBOLOS);
-export const SCATTER = 'fenda';
+export const SCATTER = 'chave';
 export const WILD = 'portal';
 
 export const PESO_SCATTER_BASE = 0.405;
@@ -38,7 +38,7 @@ export const PESO_SCATTER_BONUS = 0.56;
 // Compras / modos especiais (em múltiplo da aposta).
 export const COMPRAS = {
   ante:  { nome: 'Aposta Ante',    mult: 1.25, desc: '+25% na aposta: a chance de abrir os Giros Grátis mais que dobra.' },
-  bonus: { nome: 'Comprar Bônus',  mult: 75,   desc: '10 giros grátis com 3 Fendas (12 a 18 giros se cair 4 a 7 Fendas).' },
+  bonus: { nome: 'Comprar Bônus',  mult: 75,   desc: '10 giros grátis com 3 Chaves (12 a 18 giros se cair 4 a 7 Chaves).' },
 };
 export const precoCompra = (modo, aposta) => COMPRAS[modo] ? Math.round(COMPRAS[modo].mult * aposta) : null;
 
@@ -95,7 +95,7 @@ export function criarMotor({ aleatorio = Math.random } = {}) {
   function sortearSimbolo(pesoScatter, pesos = pesosNormais) {
     let soma = 0;
     for (const id of IDS_PAGANTES) soma += pesos[id];
-    // O peso da Fenda é relativo à soma normal: a grade de abertura não muda a chance dela.
+    // O peso da Chave é relativo à soma normal: a grade de abertura não muda a chance dela.
     let r = aleatorio() * soma * (1 + pesoScatter / somaPagantes);
     for (const id of IDS_PAGANTES) {
       r -= pesos[id];
@@ -365,7 +365,7 @@ export function criarMotor({ aleatorio = Math.random } = {}) {
       });
     }
 
-    // Conta Scatters (Fendas) na grade final
+    // Conta Scatters (Chaves) na grade final
     const scatters = [];
     for (let c = 0; c < COLS; c++) {
       for (let l = 0; l < LINS; l++) {
@@ -386,7 +386,7 @@ export function criarMotor({ aleatorio = Math.random } = {}) {
     return { eventos, total: ganhoGiro, girosGanhos, scatters: scatters.length, wilds, cortou };
   }
 
-  // Compra de bônus: normalmente 3 Fendas (10 giros grátis); raramente 4 a 7 Fendas (12 a 18 giros)
+  // Compra de bônus: normalmente 3 Chaves (10 giros grátis); raramente 4 a 7 Chaves (12 a 18 giros)
   function sortearScattersCompra() {
     const r = aleatorio();
     if (r < 0.85) return 3;

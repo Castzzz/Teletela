@@ -40,10 +40,10 @@ test('portais-motor (Fire Portals 7×7): determinístico com mesma semente e res
 });
 
 test('portais-motor: tabelas de cluster 5..15+ e giros grátis por 3..7+ scatters', () => {
-  assert.equal(pagaCluster('frasco', 4), 0);
-  assert.ok(pagaCluster('frasco', 5) > 0);
-  assert.ok(pagaCluster('frasco', 10) > pagaCluster('frasco', 5));
-  assert.ok(pagaCluster('frasco', 15) > pagaCluster('frasco', 10));
+  assert.equal(pagaCluster('pocao', 4), 0);
+  assert.ok(pagaCluster('pocao', 5) > 0);
+  assert.ok(pagaCluster('pocao', 10) > pagaCluster('pocao', 5));
+  assert.ok(pagaCluster('pocao', 15) > pagaCluster('pocao', 10));
   assert.equal(girosPorScatter(2), 0);
   assert.equal(girosPorScatter(3), 10);
   assert.equal(girosPorScatter(4), 12);
@@ -90,14 +90,14 @@ test('portais-motor: fusão 4× e 5× vira 20× exatos; Portal em 2 ou 3 naipes 
 
   // 1) Fusão exata: Portal 4× + Portal 5× no mesmo cluster de frascos → 20×!
   const gradeFusao = Array.from({ length: COLS }, (_, c) =>
-    Array.from({ length: LINS }, (_, l) => ['ampulheta', 'pergaminho', 'anel', 'calice'][(c + l) % 4])
+    Array.from({ length: LINS }, (_, l) => ['ampulheta', 'livro', 'anel', 'borboleta'][(c + l) % 4])
   );
-  // Cluster de 5: (0,0)=frasco, (1,0)=WILD(4×), (2,0)=frasco, (3,0)=WILD(5×), (4,0)=frasco
-  gradeFusao[0][0] = 'frasco';
+  // Cluster de 5: (0,0)=pocao, (1,0)=WILD(4×), (2,0)=pocao, (3,0)=WILD(5×), (4,0)=pocao
+  gradeFusao[0][0] = 'pocao';
   gradeFusao[1][0] = WILD;
-  gradeFusao[2][0] = 'frasco';
+  gradeFusao[2][0] = 'pocao';
   gradeFusao[3][0] = WILD;
-  gradeFusao[4][0] = 'frasco';
+  gradeFusao[4][0] = 'pocao';
   const wildsFusao = new Map([['1,0', { id: 1, mult: 4 }], ['3,0', { id: 2, mult: 5 }]]);
   const rFus = m.rodarGiro(10, { gradeInicial: gradeFusao, wilds: wildsFusao });
   const evFus = rFus.eventos.find(e => e.tipo === 'cluster');
@@ -107,12 +107,12 @@ test('portais-motor: fusão 4× e 5× vira 20× exatos; Portal em 2 ou 3 naipes 
 
   // 2) Portal conectando em 2 naipes diferentes ao mesmo tempo soma +2 (3× → 5×)
   const grade2 = Array.from({ length: COLS }, (_, c) =>
-    Array.from({ length: LINS }, (_, l) => ['ampulheta', 'pergaminho', 'anel', 'amuleto'][(c * 2 + l) % 4])
+    Array.from({ length: LINS }, (_, l) => ['ampulheta', 'livro', 'anel', 'ceifador'][(c * 2 + l) % 4])
   );
   // Portal em (2,2) com mult 3×: esquerda/cima tem 4 frascos, direita/baixo tem 4 calices
   grade2[2][2] = WILD;
-  for (const [c, l] of [[1, 2], [0, 2], [1, 1], [0, 1]]) grade2[c][l] = 'frasco';
-  for (const [c, l] of [[3, 2], [4, 2], [3, 3], [4, 3]]) grade2[c][l] = 'calice';
+  for (const [c, l] of [[1, 2], [0, 2], [1, 1], [0, 1]]) grade2[c][l] = 'pocao';
+  for (const [c, l] of [[3, 2], [4, 2], [3, 3], [4, 3]]) grade2[c][l] = 'borboleta';
   const r2 = m.rodarGiro(10, { gradeInicial: grade2, wilds: new Map([['2,2', { id: 1, mult: 3 }]]) });
   const ev2 = r2.eventos.find(e => e.tipo === 'cluster');
   assert.equal(ev2.movidos.length, 1);
@@ -121,12 +121,12 @@ test('portais-motor: fusão 4× e 5× vira 20× exatos; Portal em 2 ou 3 naipes 
 
   // 3) Portal conectando em 3 naipes diferentes ao mesmo tempo soma +3 (2× → 5×)
   const grade3 = Array.from({ length: COLS }, (_, c) =>
-    Array.from({ length: LINS }, (_, l) => ['ampulheta', 'pergaminho', 'anel', 'amuleto'][(c * 2 + l) % 4])
+    Array.from({ length: LINS }, (_, l) => ['ampulheta', 'livro', 'anel', 'ceifador'][(c * 2 + l) % 4])
   );
   grade3[3][3] = WILD;
-  for (const [c, l] of [[2, 3], [1, 3], [0, 3], [0, 2]]) grade3[c][l] = 'frasco';
-  for (const [c, l] of [[4, 3], [5, 3], [6, 3], [6, 2]]) grade3[c][l] = 'calice';
-  for (const [c, l] of [[3, 4], [3, 5], [3, 6], [4, 6]]) grade3[c][l] = 'espada';
+  for (const [c, l] of [[2, 3], [1, 3], [0, 3], [0, 2]]) grade3[c][l] = 'pocao';
+  for (const [c, l] of [[4, 3], [5, 3], [6, 3], [6, 2]]) grade3[c][l] = 'borboleta';
+  for (const [c, l] of [[3, 4], [3, 5], [3, 6], [4, 6]]) grade3[c][l] = 'cristal';
   const r3 = m.rodarGiro(10, { gradeInicial: grade3, wilds: new Map([['3,3', { id: 1, mult: 2 }]]) });
   const ev3 = r3.eventos.find(e => e.tipo === 'cluster');
   assert.equal(ev3.movidos.length, 1);

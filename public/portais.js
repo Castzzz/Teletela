@@ -8,37 +8,11 @@ const APOSTAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
 const fmt = n => Math.round(n).toLocaleString('pt-BR');
 const fmtDec = n => Number.isInteger(n) ? fmt(n) : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-// Mapa pronto pra plugar os assets personalizados do dono quando ele enviar
-// (ex.: { frasco: 'cassino-local/portais/frasco.png', ... }). Se null, usa o SVG provisório.
-export const ASSETS_SIMBOLO = {
-  frasco: null,
-  ampulheta: null,
-  pergaminho: null,
-  anel: null,
-  calice: null,
-  espada: null,
-  amuleto: null,
-  fenda: null,
-  portal: null,
-};
-
-// Arte vetorial provisória (cores diretas sem IDs de gradiente duplicados).
-const SVG_SIMBOLO = {
-  frasco:     '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="19" y="6" width="10" height="5" rx="2" fill="#d9a05b" stroke="#6e4214" stroke-width="1.5"/><path d="M20 11 H28 V17 L37 31 C39 35 36 42 30 42 H18 C12 42 9 35 11 31 L20 17 Z" fill="#1e88e5" stroke="#b6f0ff" stroke-width="2"/><path d="M14 31 H34 C35 35 33 39 29 39 H19 C15 39 13 35 14 31 Z" fill="#63d2ff"/><circle cx="21" cy="34" r="2.2" fill="#e1f5fe"/><circle cx="28" cy="30" r="1.6" fill="#e1f5fe"/></svg>',
-  ampulheta:  '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="11" y="6" width="26" height="5" rx="2" fill="#f7c85c" stroke="#7d4a10" stroke-width="1.5"/><rect x="11" y="37" width="26" height="5" rx="2" fill="#f7c85c" stroke="#7d4a10" stroke-width="1.5"/><path d="M15 11 H33 L26 24 L33 37 H15 L22 24 Z" fill="#2ce8f5" fill-opacity=".35" stroke="#aef8ff" stroke-width="2" stroke-linejoin="round"/><path d="M18 14 H30 L24 22 Z" fill="#fee761"/><path d="M19 35 H29 L24 28 Z" fill="#feae34"/></svg>',
-  pergaminho: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="10" y="9" width="28" height="30" rx="5" fill="#f2dcb3" stroke="#8a5a2b" stroke-width="2"/><rect x="7" y="8" width="34" height="6" rx="3" fill="#d9a760" stroke="#6e4214" stroke-width="1.6"/><rect x="7" y="34" width="34" height="6" rx="3" fill="#d9a760" stroke="#6e4214" stroke-width="1.6"/><path d="M16 19 H32 M16 24 H29 M16 29 H25" stroke="#7c471e" stroke-width="2.2" stroke-linecap="round"/></svg>',
-  anel:       '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="27" r="13" fill="none" stroke="#feae34" stroke-width="5"/><circle cx="24" cy="27" r="13" fill="none" stroke="#fff3a8" stroke-width="1.6"/><polygon points="24,6 32,14 24,22 16,14" fill="#22b563" stroke="#b5ffcb" stroke-width="1.8"/><polygon points="24,9 29,14 24,18 19,14" fill="#7cff9d"/></svg>',
-  calice:     '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 8 H36 V18 C36 25 31 29 24 29 C17 29 12 25 12 18 Z" fill="#e59724" stroke="#fff0b0" stroke-width="1.8"/><path d="M15 10 H33 V17 C33 22 29 25 24 25 C19 25 15 22 15 17 Z" fill="#ffd15c" opacity=".55"/><rect x="21" y="28" width="6" height="9" fill="#d9851e"/><rect x="14" y="36" width="20" height="5" rx="2" fill="#e59724" stroke="#fff0b0" stroke-width="1.5"/><circle cx="24" cy="18" r="4.5" fill="#e43b44" stroke="#ffd2d6" stroke-width="1.2"/></svg>',
-  espada:     '<svg viewBox="0 0 48 48" aria-hidden="true"><polygon points="38,7 41,10 21,30 17,26" fill="#e6f2ff" stroke="#5a6988" stroke-width="1.6"/><polygon points="38,7 40,9 21,28 19,26" fill="#ffffff"/><path d="M12 22 L26 36" stroke="#feae34" stroke-width="4.5" stroke-linecap="round"/><path d="M16 32 L9 39" stroke="#a22633" stroke-width="5" stroke-linecap="round"/><circle cx="8" cy="40" r="3" fill="#fee761" stroke="#7d4a10" stroke-width="1.4"/></svg>',
-  amuleto:    '<svg viewBox="0 0 48 48" aria-hidden="true"><polygon points="24,4 39,14 39,34 24,44 9,34 9,14" fill="#9e3be8" stroke="#fee761" stroke-width="2.4"/><polygon points="24,10 34,17 34,31 24,38 14,31 14,17" fill="#d98aff"/><polygon points="24,14 27.5,21 35,22 29.5,27 31,34 24,30.5 17,34 18.5,27 13,22 20.5,21" fill="#fee761"/></svg>',
-  fenda:      '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" fill="#4b147a" stroke="#fee761" stroke-width="2.4"/><circle cx="24" cy="24" r="13" fill="#e43b44"/><circle cx="24" cy="24" r="8" fill="#feae34"/><circle cx="24" cy="24" r="4" fill="#ffffff"/></svg>',
-  portal:     '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#2a0a18" stroke="#feae34" stroke-width="2.6"/><circle cx="24" cy="24" r="15" fill="none" stroke="#ff5e1a" stroke-width="3.5" stroke-dasharray="9 4"/><circle cx="24" cy="24" r="10" fill="#e43b44" opacity=".65"/><circle cx="24" cy="24" r="6" fill="#fee761"/></svg>',
-};
-
+// Ícones de Kelano Studio em cassino-local/portais (fora do git, ver LICENCA.txt de lá); o Portal é nosso.
 function htmlArte(sym) {
-  const arq = ASSETS_SIMBOLO[sym];
-  if (arq) return `<img class="portais-img" src="${arq}" alt="" draggable="false">`;
-  return SVG_SIMBOLO[sym] || '';
+  if (sym === WILD) return '<span class="portais-portal"></span>';
+  const nome = sym === SCATTER ? 'Chave' : SIMBOLOS[sym]?.nome;
+  return nome ? `<img class="portais-img" src="cassino-local/portais/${sym}.png" alt="${nome}" draggable="false">` : '';
 }
 
 const GRADE_DEMO = Array.from({ length: COLS }, (_, c) =>
@@ -272,7 +246,7 @@ export function configurarPortais({ socket, appState, showToast }) {
           symEl.dataset.sym = sym;
           symEl.innerHTML = htmlArte(sym);
         }
-        el.classList.remove('cluster-hit', 'explodindo', 'caindo', 'tumble', 'fenda-ativa', 'portal-nasce', 'portal-salto', 'portal-fusao');
+        el.classList.remove('cluster-hit', 'explodindo', 'caindo', 'tumble', 'chave-ativa', 'portal-nasce', 'portal-salto', 'portal-fusao');
         el.style.removeProperty('--dx');
         el.style.removeProperty('--dy');
         el.style.removeProperty('--queda');
@@ -329,8 +303,8 @@ export function configurarPortais({ socket, appState, showToast }) {
         const s = SIMBOLOS[id];
         return `<li><span class="portais-mini-ic">${htmlArte(id)}</span><b>${s.nome}</b><small>5 iguais: ${fmtDec(s.paga5)}× · 15+: ${s.paga15.toLocaleString('pt-BR')}×</small></li>`;
       }).join('')
-        + `<li><span class="portais-mini-ic">${htmlArte(WILD)}</span><b>Portal Wild</b><small>Nasce em ×1, soma +1× por naipe conectado (+2×/+3× em vários) e 2+ no mesmo cluster se multiplicam (4× e 5× → 20×), até 500× cada!</small></li>`
-        + `<li><span class="portais-mini-ic">${htmlArte(SCATTER)}</span><b>Fenda (Scatter)</b><small>3 = 10 Giros Grátis (4=12, 5=14, 6=16, 7+=18) começando sem Portal; os que nascem ficam até o fim</small></li>`;
+        + `<li><span class="portais-mini-ic">${htmlArte(WILD)}</span><b>Portal Wild</b><small>Nasce em ×1, soma +1× por tipo de símbolo conectado (+2×/+3× em vários) e 2+ no mesmo cluster se multiplicam (4× e 5× → 20×), até 500× cada!</small></li>`
+        + `<li><span class="portais-mini-ic">${htmlArte(SCATTER)}</span><b>Chave</b><small>3 = 10 Giros Grátis (4=12, 5=14, 6=16, 7+=18) começando sem Portal; os que nascem ficam até o fim</small></li>`;
     }
     if (apostaMenu) {
       apostaMenu.innerHTML = APOSTAS.map((v, i) =>
@@ -524,7 +498,7 @@ export function configurarPortais({ socket, appState, showToast }) {
         ganhoAcumuladoRef.v = +(ganhoAcumuladoRef.v + ev.total).toFixed(2);
         animarGanhoAte(ganhoAcumuladoRef.v, 220);
         if (ev.scatters?.length >= 3) {
-          for (const [sc, sl] of ev.scatters) celulas[sc][sl].classList.add('fenda-ativa');
+          for (const [sc, sl] of ev.scatters) celulas[sc][sl].classList.add('chave-ativa');
           if (ev.girosGanhos > 0) {
             som.bonus();
             await espera(580);
