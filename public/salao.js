@@ -2,6 +2,7 @@
 // Abrir Atividades cai aqui, a não ser que você esteja sentado numa mesa (aí volta
 // pra ela). O status vem dos mesmos eventos que o servidor já manda pras mesas.
 import { CAVALOS } from './corrida.js';
+import { criarCarrossel } from './carrossel.js';
 
 export function configurarSalao({ socket, appState }) {
   const palco = document.querySelector('#mesa-21');
@@ -19,10 +20,32 @@ export function configurarSalao({ socket, appState }) {
   const tituloExtras = salao.querySelector('#salao-titulo-extras span');
   const metaExtras = salao.querySelector('[data-meta="extras"]');
 
+  // As mesas deslizam de lado. A seta acende quando tem mesa ativa (ou a sua vez) fora da vista:
+  // sem isso, gente jogando nos cavalos passaria batido.
+  const grupoMesas = salao.querySelector('[data-grupo="mesas"]');
+  const setas = [...grupoMesas.querySelectorAll('.salao-passar')];
+  const carrossel = criarCarrossel(grupoMesas.querySelector('.salao-cartoes'), ...setas, () => acenderSetas());
+  function acenderSetas() {
+    const lados = { '-1': '', 1: '' };
+    if (canal && carrossel) for (const c of grupoMesas.querySelectorAll('.salao-cartao')) {
+      const lado = carrossel.ladoEscondido(c);
+      if (!lado) continue;
+      if (c.classList.contains('chamando')) lados[lado] = 'chamando';
+      else if (c.dataset.vivo && !lados[lado]) lados[lado] = 'vivo';
+    }
+    for (const seta of setas) {
+      const estado = lados[seta.dataset.lado];
+      seta.dataset.estado = estado;
+      seta.setAttribute('aria-label', (seta.dataset.lado === '1' ? 'Próximas mesas' : 'Mesas anteriores')
+        + (estado === 'chamando' ? ', é a sua vez numa delas' : estado ? ', tem gente jogando' : ''));
+    }
+  }
+
   let jogo = 'salao', canal = null;
   const estado = { '21': null, poker: null, roleta: null, aviaozinho: null, dados: null, cavalos: null, xadrez: null, aposta: null };
 
   function escolher(novo, focar = false) {
+    const saiuDe = jogo;
     jogo = novo;
     for (const [nome, el] of Object.entries(paineis)) el.hidden = nome !== novo;
     palco.dataset.jogo = novo;
@@ -31,7 +54,7 @@ export function configurarSalao({ socket, appState }) {
     window.dispatchEvent(new CustomEvent('teletela-aba-jogo', { detail: { jogo: novo } }));
     if (focar) {
       const alvo = novo === 'salao'
-        ? (salao.querySelector('.salao-cartao:not([aria-disabled="true"])') || salao.querySelector('.salao-cartao'))
+        ? (cartao(saiuDe) || salao.querySelector('.salao-cartao:not([aria-disabled="true"])') || salao.querySelector('.salao-cartao')) // volta pro cartão de onde veio, com a fileira no lugar
         : titulo;
       alvo?.focus();
     }
@@ -180,6 +203,7 @@ export function configurarSalao({ socket, appState }) {
       if (!canal) marcar(nome, 'Entre numa call pra jogar');
       c.setAttribute('aria-label', c.querySelector('strong').textContent + '. ' + statusEl(nome).textContent);
     }
+    acenderSetas();
     const cx = cartao('xadrez');
     if (cx) cx.setAttribute('aria-label', cx.querySelector('strong').textContent + '. ' + statusEl('xadrez').textContent);
   }

@@ -5,7 +5,12 @@
 .salao-dados { width: 120px; height: 80px; margin-right: 4px; }
 .salao-arte-dados { align-items: center; padding-bottom: 0; }
 .salao-arte-dados .salao-pilha { align-self: flex-end; margin-bottom: 20px; }
-/* 7 mesas na fileira deixam o cartão estreito: a arte principal fica inteira e as fichas saem da frente. */
+/* 4 à vista em 1080p: as fichas chegam mais perto, senão a arte encosta na moldura. */
+@container cartao (min-width: 240px) and (max-width: 299px) {
+  .salao-arte-roleta .salao-pilha + .salao-pilha { margin-left: -40px; }
+  .salao-arte-dados .salao-pilha { margin-left: -22px; }
+}
+/* Cartão bem estreito (janela de notebook): a arte principal fica inteira e as fichas saem da frente. */
 @container cartao (max-width: 199px) {
   [data-jogo="21"] .salao-pilha { margin-left: -26px; }
   .salao-arte-roleta .salao-pilha { margin-left: -20px; }
@@ -16,6 +21,8 @@
 .salao-cavalo { width: 128px; height: 96px; margin-bottom: 14px; }
 .salao-cartao .salao-cavalo { transition: transform .5s cubic-bezier(.2, .7, .2, 1); }
 .salao-cartao:hover .salao-cavalo { transform: translateX(14px); }
+@container cartao (min-width: 240px) { .salao-dados { width: 180px; height: 120px; } }
+@media (min-height: 1001px) { @container cartao (min-width: 240px) { .salao-cavalo { width: 192px; height: 144px; margin-bottom: 4px; } } }
 @container cartao (min-width: 400px) { .salao-dados { width: 180px; height: 120px; } .salao-cavalo { width: 192px; height: 144px; } }
 @container cartao (max-width: 239px) { .salao-dados { width: 120px; height: 80px; } .salao-arte-dados .salao-pilha { margin-bottom: 14px; } }
 @container salao (max-width: 600px) { .salao-dados { width: 60px; height: 40px; } .salao-cavalo { width: 64px; height: 48px; margin-bottom: 6px; } .salao-arte-dados .salao-pilha { margin-bottom: 10px; } }

@@ -162,6 +162,69 @@
   display: flex;
 }
 
+/* As mesas da call ficam numa fileira que desliza de lado (carrossel.js), com cartões do mesmo
+   tamanho e alinhados com os do grupo de baixo. A fileira vai até a borda do salão e o padding
+   devolve o alinhamento: é nessa margem que a ponta do próximo cartão aparece. */
+@container salao (min-width: 601px) {
+  #salao-jogos [data-grupo="mesas"] .salao-cartoes {
+    /* sem %: ele mede coisas diferentes no padding, no scroll-padding e na máscara */
+    --margem: calc((100cqw - var(--miolo, 100cqw)) / 2);
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    /* folga em cima e embaixo pro cartão levantar no hover sem ser cortado */
+    margin: -8px calc(var(--margem) * -1) -18px;
+    padding: 8px var(--margem) 18px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--margem);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    cursor: grab;
+    --esmaece: max(1.25rem, var(--margem));
+    --antes: 0px;
+    --depois: 0px;
+    mask-image: linear-gradient(90deg, transparent, #000 var(--antes), #000 calc(100% - var(--depois)), transparent);
+  }
+  #salao-jogos [data-grupo="mesas"] .salao-cartoes::-webkit-scrollbar { display: none; }
+  #salao-jogos [data-grupo="mesas"] .salao-cartoes[data-antes] { --antes: var(--esmaece); }
+  #salao-jogos [data-grupo="mesas"] .salao-cartoes[data-depois] { --depois: var(--esmaece); }
+  #salao-jogos [data-grupo="mesas"] .salao-cartoes > li { scroll-snap-align: start; }
+  #salao-jogos [data-grupo="mesas"] .salao-cartoes.deslizando { scroll-snap-type: none; }
+  #salao-jogos .salao-cartoes.arrastando { cursor: grabbing; }
+  #salao-jogos .salao-cartoes.arrastando .salao-cartao { cursor: grabbing; transform: none; }
+}
+.salao-passar {
+  order: 3;
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border-medium);
+  border-radius: 50%;
+  background: var(--bg-secondary);
+  color: var(--text-header);
+  cursor: pointer;
+  transition: background-color .15s, border-color .15s, opacity .15s, transform .15s;
+}
+.salao-passar[hidden] { display: none; }
+.salao-passar + .salao-passar { margin-left: -.3rem; }
+.salao-passar .icon-svg { width: 18px; height: 18px; }
+.salao-passar::before { content: ''; position: absolute; inset: -5px -3px; } /* área de clique maior que o desenho */
+.salao-passar:hover:not([aria-disabled="true"]) { background: var(--bg-card); border-color: var(--text-muted); }
+.salao-passar:active:not([aria-disabled="true"]) { transform: scale(.94); }
+.salao-passar:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
+.salao-passar[aria-disabled="true"] { opacity: .35; cursor: default; }
+/* Tem mesa ativa (ou a sua vez) escondida daquele lado */
+.salao-passar:is([data-estado="vivo"], [data-estado="chamando"]) { --cor-estado: var(--salao-verde); border-color: var(--cor-estado); background: color-mix(in srgb, var(--cor-estado) 16%, var(--bg-secondary)); }
+.salao-passar[data-estado="chamando"] { --cor-estado: var(--salao-ouro); }
+.salao-passar:is([data-estado="vivo"], [data-estado="chamando"])::after {
+  content: ''; position: absolute; top: -2px; right: -2px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--cor-estado); box-shadow: 0 0 0 2px var(--bg-primary);
+}
+
 /* ---------- Cartão de jogo ---------- */
 .salao-cartao {
   display: flex;
@@ -419,9 +482,8 @@
 
 /* Monitor Full HD e largo: mais respiro e letra um pouco maior */
 @container salao (min-width: 1000px) {
-  /* São 7 mesas: numa fileira só, senão o salão ganha uma terceira fileira e passa a rolar */
-  #salao-jogos [data-grupo="mesas"] .salao-cartoes { --colunas: 7; }
-  #salao-jogos .salao-miolo { width: min(100%, 90rem); }
+  /* Sobra uma margem dos lados pra ponta do próximo cartão da fileira de mesas aparecer */
+  #salao-jogos .salao-miolo { --miolo: min(100cqw - 5rem, 84rem); width: var(--miolo); }
   .salao-cartao { padding: .6rem .6rem .85rem; }
   .salao-cartao strong { font-size: 1.28rem; }
   .salao-descricao { font-size: .9rem; }
@@ -430,7 +492,7 @@
 
 /* Tela cheia 1440p ou maior: grupo mais largo mantendo 4 por linha sem estourar altura */
 @container salao (min-width: 1800px) {
-  #salao-jogos .salao-miolo { width: min(100%, 96rem); gap: 1.6rem; }
+  #salao-jogos .salao-miolo { --miolo: min(100cqw - 5rem, 96rem); gap: 1.6rem; }
   .salao-cartao { padding: .75rem .75rem 1.05rem; border-radius: 18px; }
   .salao-cartao strong { font-size: 1.45rem; }
   .salao-descricao { font-size: .98rem; }
