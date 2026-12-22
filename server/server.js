@@ -28,6 +28,8 @@ import { criarApostas } from './jogos/apostas.js';
 import { criarMesasPoker } from './jogos/poker.js';
 import { criarMesasRoleta } from './jogos/roleta.js';
 import { criarAviaozinho } from './jogos/aviaozinho.js';
+import { criarMesasDados } from './jogos/dados.js';
+import { criarMesasCavalos } from './jogos/cavalos.js';
 import { criarComilanca } from './jogos/comilanca.js';
 import { criarPortais } from './jogos/portais.js';
 import { criarMesasXadrez } from './jogos/xadrez.js';
@@ -1800,8 +1802,11 @@ const mesasPoker = criarMesasPoker({ io, channels, fichas, aoApostar, aoAcertar 
 const mesasRoleta = criarMesasRoleta({ io, channels, fichas, lucroBanca, aoApostar, aoAcertar });
 // Aviãozinho na call (sobe o multiplicador até voar pra longe); mesma carteira
 const aviaozinho = criarAviaozinho({ io, channels, fichas, aoAcertar });
+// Dados (alguém da call joga) e corrida de cavalos (cotação nova a cada páreo); mesma carteira
+const mesasDados = criarMesasDados({ io, channels, fichas, lucroBanca, aoAcertar });
+const mesasCavalos = criarMesasCavalos({ io, channels, fichas, lucroBanca, aoAcertar });
 // Saldo mudou por fora da mesa: quem está jogando vê o valor novo. Jogo novo com coins entra aqui.
-const atualizarMesas = () => { for (const jogo of [mesas21, mesasPoker, mesasRoleta, aviaozinho, apostas]) jogo.atualizarTodas(); };
+const atualizarMesas = () => { for (const jogo of [mesas21, mesasPoker, mesasRoleta, aviaozinho, mesasDados, mesasCavalos, apostas]) jogo.atualizarTodas(); };
 // Xadrez na call (valendo coins) + Desafio do Chefão (bot impossível por conta); mesma carteira
 const mesasXadrez = criarMesasXadrez({ io, channels, fichas, diretorio: DATA_DIR, aoAcertar, aoMudarFichas: atualizarMesas });
 // Colheita: slot de coleta solo de cada conta, mesma carteira (o app tem a chave em app.js).
@@ -1887,6 +1892,8 @@ const music = process.env.TELINHA_MUSIC === '1'
     sfuInternalUrl: process.env.SFU_INTERNAL_URL || 'http://127.0.0.1:8081' }) : null;
 
 io.on('connection', (socket) => {
+  // Cada jogo escuta a saída da pessoa; com os Dados e os Cavalos passou dos 10 do aviso do Node.
+  socket.setMaxListeners(30);
   // Mede a ida e volta até este servidor, inclusive sem ninguém mais na call.
   socket.on('connection-ping', (callback) => safeCallback(callback)({ success: true }));
   socket.on('error', (err) => {
@@ -1958,6 +1965,8 @@ io.on('connection', (socket) => {
   mesasPoker.conectar(socket, user);
   mesasRoleta.conectar(socket, user);
   aviaozinho.conectar(socket, user);
+  mesasDados.conectar(socket, user);
+  mesasCavalos.conectar(socket, user);
   mesasXadrez.conectar(socket, user);
   if (COMILANCA_LIGADA) comilanca.conectar(socket, user);
   if (PORTAIS_LIGADO) portais.conectar(socket, user);
@@ -3636,6 +3645,8 @@ function leaveCurrentChannel(socket) {
   mesasPoker.sair(user.channelId, socket.id);
   mesasRoleta.sair(user.channelId, socket.id);
   aviaozinho.sair(user.channelId, socket.id);
+  mesasDados.sair(user.channelId, socket.id);
+  mesasCavalos.sair(user.channelId, socket.id);
   mesasXadrez.sairDaCall(socket.id, user.channelId);
   watchTogether.leave(socket.id);
   if (SFU_SECRET) for (const id of [user.mediaId, user.voiceHostId, user.voiceViewerId]) revokeSfuMedia(id);

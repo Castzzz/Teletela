@@ -53,6 +53,8 @@ import { configurarApostas } from './apostas.js';
 import { configurarPoker } from './poker.js';
 import { configurarRoleta } from './roleta.js';
 import { configurarAviaozinho } from './aviaozinho.js';
+import { configurarDados } from './dados.js';
+import { configurarCavalos } from './cavalos.js';
 import { configurarComilanca } from './comilanca.js';
 import { configurarPortais } from './portais.js';
 import { configurarXadrez } from './xadrez.js';
@@ -8915,6 +8917,8 @@ function initApp() {
   else document.querySelector('.salao-cartao[data-jogo="comilanca"]')?.closest('li')?.remove();
   configurarPortais({ socket, appState, showToast });
   configurarXadrez({ socket, appState, showToast });
+  configurarDados({ socket, appState, showToast });
+  configurarCavalos({ socket, appState, showToast });
   configurarCassino({ socket, appState, showToast, serverUrl: SERVER_URL, avatar: avatarInnerHtml });
   diceUI = setupDice({ socket, appState, showToast, escapeHtml, mountStageOverlay });
   watchTogetherUI = setupWatchTogether({ socket, appState, serverUrl: SERVER_URL, mountStageOverlay, showToast });

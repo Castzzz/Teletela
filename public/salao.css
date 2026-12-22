@@ -419,8 +419,9 @@
 
 /* Monitor Full HD e largo: mais respiro e letra um pouco maior */
 @container salao (min-width: 1000px) {
-  /* São 5 mesas: numa fileira só, sem o Xadrez sobrando embaixo */
-  #salao-jogos [data-grupo="mesas"] .salao-cartoes { --colunas: 5; }
+  /* São 7 mesas: numa fileira só, senão o salão ganha uma terceira fileira e passa a rolar */
+  #salao-jogos [data-grupo="mesas"] .salao-cartoes { --colunas: 7; }
+  #salao-jogos .salao-miolo { width: min(100%, 90rem); }
   .salao-cartao { padding: .6rem .6rem .85rem; }
   .salao-cartao strong { font-size: 1.28rem; }
   .salao-descricao { font-size: .9rem; }

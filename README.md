@@ -14,13 +14,15 @@ mais pra consulta do que pra contribuição.
 - 📌 Transmissão ou câmera numa janela à parte que pode ficar fixada por cima das outras (Windows)
 - 🧠 Cancelamento de ruído (RNNoise) e volume de cada amigo só pra você
 - 🎵 K7, o bot de música da call (YouTube e Spotify, com fila compartilhada)
-- 🎲 Atividades: 21, Poker, Roleta, Aviãozinho, Xadrez, Paraguaios, Portais, Apostas da call e o Seu cassino, com Colheita Coins (o Seu cassino, os caça-níqueis e o Desafio do Chefão no Xadrez também abrem fora da call, pelo botão Atividades da barra lateral)
+- 🎲 Atividades: 21, Poker, Roleta, Aviãozinho, Dados, Cavalos, Xadrez, Paraguaios, Portais, Apostas da call e o Seu cassino, com Colheita Coins (o Seu cassino, os caça-níqueis e o Desafio do Chefão no Xadrez também abrem fora da call, pelo botão Atividades da barra lateral)
   - No Aviãozinho, a call aposta junta, o avião decola e o multiplicador sobe até ele voar pra longe. Quem sacar antes leva a aposta vezes o multiplicador; dá pra deixar um saque automático marcado.
+  - Nos Dados, a call aposta na soma (baixo, sete, alto, par, ímpar, dupla ou o número certo) e alguém da call joga. Quem está com os dados continua até sair um 7.
+  - Nos Cavalos são seis por páreo, com cotação nova a cada corrida: aposte em quem vence ou em quem chega no pódio, e todo mundo da call vê a mesma corrida.
   - No 21 contra a banca dá pra dividir um par (duas cartas do mesmo valor) em duas mãos, pagando outra aposta igual; dá até pra dobrar depois.
   - Cada call pode ter até 4 mesas de 21 ao mesmo tempo: se alguém fica parado numa, os outros abrem outra nas abas embaixo da mesa.
   - No 21 contra a banca, ás + carta de valor 10 na mão inicial paga 3:2 quando vence. Se sobrar meio coin, a carteira guarda até juntar um coin inteiro.
-  - No 21, na roleta e no Aviãozinho tem fichas de 5 a 100 mil (1k, 5k, 10k e 100k pra quem tem muito coin), e o All-in do 21 funciona com qualquer saldo. No poker, os valores prontos vão até 1 milhão e o − / + anda em passos maiores com muito coin.
-  - O 21 contra a banca e a roleta mostram quanto a casa ganhou ou perdeu hoje (horário de Brasília) e no total, separado por jogo.
+  - No 21, na roleta, nos Dados, nos Cavalos e no Aviãozinho tem fichas de 5 a 100 mil (1k, 5k, 10k e 100k pra quem tem muito coin), e o All-in do 21 funciona com qualquer saldo. No poker, os valores prontos vão até 1 milhão e o − / + anda em passos maiores com muito coin.
+  - O 21 contra a banca, a roleta, os Dados e os Cavalos mostram quanto a casa ganhou ou perdeu hoje (horário de Brasília) e no total, separado por jogo.
   - O Ranking das Atividades tem abas de **Temporada**, **Semana** (zera toda segunda às 00h de Brasília) e **Carteira**, somando lucro nos jogos, 5% do total apostado e renda do Seu cassino.
   - Apostar no 21 contra a banca, na roleta, no poker ou nos caça-níqueis dá fama às máquinas daquele jogo no Seu cassino: cada nível rende +5%. Na roleta conta o que você arrisca de verdade (vermelho e preto juntos quase não contam).
   - Na fazenda do Seu cassino, o fazendeiro colhe e replanta sozinho e o Tratador, contratado, cuida dos bichos (galinha, vaca, abelha e porco). Tem pomar e seis fábricas, do moinho à cozinha, e ela cresce em cinco Marcos, cada um com metas e coisas novas pra liberar. Canteiros, cercados e enfeites mudam de lugar no editor.

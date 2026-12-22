@@ -1,0 +1,158 @@
+/* Dados e Cavalos (mesa-casas.js, dados.js, cavalos.js). Usam o feltro, a madeira e as fichas do
+   21 (vinte-e-um.css, mesa-pixel.css) e a ficha em cima da casa da roleta (.marca-roleta). */
+
+/* ---------- Capas do salão: pixel sempre em múltiplo inteiro ---------- */
+.salao-dados { width: 120px; height: 80px; margin-right: 4px; }
+.salao-arte-dados { align-items: center; padding-bottom: 0; }
+.salao-arte-dados .salao-pilha { align-self: flex-end; margin-bottom: 20px; }
+/* 7 mesas na fileira deixam o cartão estreito: a arte principal fica inteira e as fichas saem da frente. */
+@container cartao (max-width: 199px) {
+  [data-jogo="21"] .salao-pilha { margin-left: -26px; }
+  .salao-arte-roleta .salao-pilha { margin-left: -20px; }
+  :is(.salao-arte-roleta .salao-pilha:last-child, .salao-arte-dados .salao-pilha) { display: none; }
+  .salao-arte .salao-dados { margin-right: 0; }
+}
+.salao-arte.salao-arte-cavalos { padding-bottom: 0; background: linear-gradient(#8fd0dc 0 46%, #58a35a 46% 54%, #8f5f3c 54% 56%, #c08a58 56%); }
+.salao-cavalo { width: 128px; height: 96px; margin-bottom: 14px; }
+.salao-cartao .salao-cavalo { transition: transform .5s cubic-bezier(.2, .7, .2, 1); }
+.salao-cartao:hover .salao-cavalo { transform: translateX(14px); }
+@container cartao (min-width: 400px) { .salao-dados { width: 180px; height: 120px; } .salao-cavalo { width: 192px; height: 144px; } }
+@container cartao (max-width: 239px) { .salao-dados { width: 120px; height: 80px; } .salao-arte-dados .salao-pilha { margin-bottom: 14px; } }
+@container salao (max-width: 600px) { .salao-dados { width: 60px; height: 40px; } .salao-cavalo { width: 64px; height: 48px; margin-bottom: 6px; } .salao-arte-dados .salao-pilha { margin-bottom: 10px; } }
+
+/* ---------- Mesa ---------- */
+.mesa-casas { display: flex; flex-direction: column; flex: 1 0 auto; container: casas / inline-size; }
+.mesa-casas[hidden] { display: none; }
+.mesa-casas .trilho-21 { border-radius: 2.2rem; }
+.mesa-casas .feltro-21 { gap: clamp(.7rem, 2cqw, 1.6rem); padding: clamp(1rem, 2.2cqw, 1.8rem); }
+
+.casa-mesa {
+  position: relative; min-width: 0; padding: .4rem .3rem;
+  display: grid; place-content: center; justify-items: center; gap: .1rem;
+  border: 1.5px solid color-mix(in srgb, var(--filete) 55%, transparent); border-radius: .5rem;
+  background: rgb(6 26 20 / 28%); color: var(--marfim);
+  font: 700 .85rem/1.15 var(--fonte-titulo, inherit); font-variant-numeric: tabular-nums;
+  cursor: pointer; transition: background-color .12s, box-shadow .12s;
+}
+.casa-mesa strong { font-weight: 800; font-size: clamp(1.15rem, 2cqw, 1.8rem); }
+.casa-mesa span:not(.marca-roleta) { color: var(--tinta-feltro); font-weight: 600; }
+.casa-mesa em { font-style: normal; font-weight: 800; color: var(--ouro); }
+.casa-mesa:hover:not([aria-disabled="true"]) { background: rgb(6 26 20 / 50%); box-shadow: inset 0 0 0 1.5px var(--ouro); }
+.casa-mesa:active:not([aria-disabled="true"]) { transform: scale(.98); }
+.casa-mesa:focus-visible { outline: 2px solid var(--ouro); outline-offset: 2px; z-index: 2; }
+.casa-mesa[aria-disabled="true"] { cursor: default; }
+.casa-mesa.ganhou { box-shadow: inset 0 0 0 3px var(--ouro); background: color-mix(in srgb, var(--ouro) 26%, transparent); animation: casa-ganhou 1s steps(2, end) 3; }
+@keyframes casa-ganhou { 50% { box-shadow: inset 0 0 0 3px transparent; } }
+.casa-mesa .marca-roleta { right: 4px; top: 4px; }
+
+.historico-casas { display: flex; flex-wrap: wrap; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.historico-casas:empty { display: none; }
+.historico-casas li {
+  min-width: 1.9rem; padding: .2rem .3rem; box-sizing: border-box; border-radius: .4rem; text-align: center; color: #fff;
+  font: 750 .85rem/1.2 var(--fonte-titulo, inherit); font-variant-numeric: tabular-nums; background: #1d1d22;
+  box-shadow: inset 0 0 0 1px rgb(251 245 230 / 18%);
+}
+.historico-casas .baixo { background: #2f5f9e; }
+.historico-casas .alto { background: #b3362e; }
+.historico-casas .sete { background: #d3a02c; color: #2a1520; }
+.historico-casas li:first-child { outline: 2px solid var(--ouro); outline-offset: 1px; }
+
+.placar-casas {
+  position: absolute; z-index: 5; left: 50%; top: 3rem; translate: -50% 0; width: max-content; max-width: calc(100% - 1.6rem); box-sizing: border-box;
+  display: grid; justify-items: center; gap: .1rem; padding: .5rem 1.4rem .6rem; text-align: center;
+  border-radius: .8rem; background: rgb(6 26 20 / 90%); border: 1.5px solid color-mix(in srgb, var(--filete) 70%, transparent);
+  box-shadow: 0 8px 20px -6px rgb(0 0 0 / 55%);
+}
+.placar-casas[hidden] { display: none; }
+.placar-casas strong { font: 800 clamp(1.2rem, 2.4cqw, 2rem)/1.1 var(--fonte-titulo, inherit); color: var(--marfim); }
+.placar-casas span:not(.brilho-pixel) { font-weight: 650; color: var(--tinta-feltro); }
+.placar-casas span:empty:not(.brilho-pixel) { display: none; }
+.placar-casas[data-tom="ganhou"] { border-color: var(--ouro); }
+.placar-casas[data-tom="ganhou"] span:not(.brilho-pixel) { color: var(--ouro); }
+
+.painel-casas { justify-content: center; }
+.aviso-casas { margin: 0; line-height: 1.45; }
+.apostadores-casas { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin: .3rem 0 0; color: var(--text-muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.apostadores-casas:empty { display: none; }
+.fichas-casas { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.fichas-casas[hidden], .acoes-casas[hidden] { display: none; }
+.fichas-casas .ficha-botao-21 { border: 0; color: #fff; font: 800 .8rem var(--fonte-titulo, inherit); text-shadow: 0 1px 1px #000; cursor: pointer; transition: transform .1s; }
+.fichas-casas .ficha-botao-21.branca { color: #2a1520; text-shadow: none; }
+.fichas-casas .ficha-botao-21[aria-pressed="true"] { transform: translateY(-5px); filter: drop-shadow(0 0 0 var(--ouro)) drop-shadow(0 3px 0 var(--ouro)); }
+.fichas-casas .ficha-botao-21:disabled { opacity: .4; cursor: default; }
+.acoes-casas { display: flex; gap: .55rem; flex-wrap: wrap; align-items: center; }
+
+/* ---------- Dados ---------- */
+#jogo-dados .feltro-21 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: stretch; }
+.arena-dados { position: relative; min-height: clamp(17rem, 30cqw, 27rem); overflow: hidden; border-radius: 1rem; background: rgb(6 26 20 / 32%); box-shadow: inset 0 3px 12px rgb(0 0 0 / 40%); }
+.arena-dados .historico-casas { position: absolute; inset: .8rem .8rem auto; }
+.mao-dados { position: absolute; inset: auto .9rem .8rem; margin: 0; font-weight: 700; color: var(--marfim); }
+#jogo-dados[data-fase="mao"] .mao-dados { inset: 3rem .9rem auto; text-align: center; font-size: 1.25rem; }
+.dado-mesa, .sombra-dado { position: absolute; left: 0; top: 0; pointer-events: none; }
+.arena-dados { --lado: 96px; }
+.dado-mesa { width: var(--lado); height: var(--lado); background: url(dados/dados.png) 0 0 / 1000% 200% no-repeat; image-rendering: pixelated; }
+.sombra-dado { width: var(--lado); height: calc(var(--lado) * .28); border-radius: 50%; background: rgb(4 18 12 / 45%); }
+.jogar-dados { position: absolute; left: 50%; bottom: 1rem; translate: -50% 0; font-size: 1.1rem; }
+.jogar-dados[hidden] { display: none; }
+.pano-dados { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: 1fr 1fr 1.1fr; gap: .5rem; }
+.pano-dados .casa-mesa { font-size: clamp(.85rem, 1.3cqw, 1.15rem); }
+.casa-mesa.grande strong { font-size: clamp(1.1rem, 2.5cqw, 2.2rem); }
+.casa-mesa.grande em { font-size: clamp(1rem, 1.9cqw, 1.7rem); }
+.casa-mesa.baixo { background: rgb(47 95 158 / 55%); }
+.casa-mesa.alto { background: rgb(179 54 46 / 55%); }
+.casa-mesa.sete { background: rgb(150 104 20 / 78%); }
+.casa-mesa:is(.baixo, .alto, .sete):hover:not([aria-disabled="true"]) { filter: brightness(1.15); }
+.somas-dados { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; }
+
+/* ---------- Cavalos ---------- */
+#jogo-cavalos .feltro-21 { flex-direction: column; }
+.pista-cavalos { position: relative; border-radius: .7rem; overflow: hidden; box-shadow: 0 0 0 3px #1a1423, 0 0 0 5px color-mix(in srgb, var(--filete) 60%, transparent); background: #c08a58; }
+.pista-cavalos canvas { display: block; image-rendering: pixelated; }
+.narracao-cavalos {
+  position: absolute; left: 50%; top: 2.2rem; translate: -50% 0; margin: 0; width: max-content; max-width: calc(100% - 1.2rem); box-sizing: border-box;
+  padding: .3rem .9rem; border-radius: .5rem; background: rgb(26 20 35 / 82%); color: #fbf5e6; font-weight: 700; text-align: center;
+}
+.narracao-cavalos:empty { display: none; }
+.cartoes-cavalos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.cartao-cavalo {
+  position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: .4rem .4rem; padding: .5rem .55rem .55rem 74px; min-width: 0;
+  border-radius: .7rem; background: rgb(6 26 20 / 34%); border-left: 5px solid var(--seda);
+}
+.retrato-cavalo { position: absolute; left: 4px; top: 50%; translate: 0 -50%; width: 64px; height: 48px; background: url(cavalos/cavalos.png) -384px calc(var(--linha) * -48px) no-repeat; image-rendering: pixelated; }
+.ficha-cavalo { grid-column: 1 / -1; min-width: 0; padding-right: 2.2rem; }
+.ficha-cavalo strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 750 1rem/1.25 var(--fonte-titulo, inherit); }
+.ficha-cavalo b { color: var(--seda); }
+.forma-cavalo { display: flex; gap: .4rem; color: var(--tinta-feltro); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.forma-cavalo i { font-style: normal; font-weight: 650; }
+.forma-cavalo i[data-lugar="1"] { color: var(--ouro); }
+.lugar-cavalo { position: absolute; right: .6rem; top: .45rem; font: 800 1.3rem/1.2 var(--fonte-titulo, inherit); color: var(--marfim); font-variant-numeric: tabular-nums; }
+.lugar-cavalo[data-lugar="1"] { color: var(--ouro); }
+.cartao-cavalo .casa-mesa { grid-auto-flow: column; gap: .4rem; min-height: 2.3rem; }
+/* A ficha fica na quina, metade pra fora, pra não tapar a cotação. */
+.cartao-cavalo .marca-roleta { top: -12px; right: -6px; }
+#jogo-cavalos .placar-casas { top: .8rem; }
+@container casas (max-width: 1000px) { .cartao-cavalo .marca-roleta { width: 20px; height: 19px; top: -13px; right: -5px; font-size: .5rem; } .narracao-cavalos { top: 1.4rem; font-size: .9rem; padding-block: .15rem; } }
+@media (min-height: 1000px) { @container casas (min-width: 1000px) { .cartoes-cavalos { gap: .8rem; } .cartao-cavalo { padding-block: .75rem; } .cartao-cavalo .casa-mesa { min-height: 2.6rem; font-size: .95rem; } } }
+
+[data-visual="terminal"] :is(.casa-mesa, .arena-dados, .pista-cavalos, .cartao-cavalo, .placar-casas, .narracao-cavalos, .historico-casas li) { border-radius: 2px; }
+
+/* ---------- Telas menores ---------- */
+@container casas (min-width: 1000px) { .arena-dados { --lado: 128px; } }
+@container casas (min-width: 1300px) { .arena-dados { --lado: 160px; } }
+@container casas (max-width: 760px) {
+  #jogo-dados .feltro-21 { grid-template-columns: 1fr; padding: .7rem .6rem; }
+  .arena-dados { min-height: 14.5rem; }
+  .pano-dados { grid-template-rows: none; grid-auto-rows: minmax(3.6rem, auto); }
+  .cartoes-cavalos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #jogo-cavalos .feltro-21 { padding: .7rem .6rem; }
+}
+@container casas (max-width: 560px) {
+  .cartoes-cavalos { grid-template-columns: 1fr; gap: .4rem; }
+  .cartao-cavalo { grid-template-columns: minmax(0, 1fr) 4.6rem 4.6rem; align-items: center; padding-block: .35rem; }
+  .ficha-cavalo { grid-column: auto; padding-right: 0; }
+  .ficha-cavalo strong { font-size: .88rem; white-space: normal; line-height: 1.15; }
+  .lugar-cavalo { right: auto; left: 6px; top: 2px; font-size: 1rem; text-shadow: 0 1px 2px #000; }
+  .cartao-cavalo .casa-mesa { grid-auto-flow: row; gap: 0; font-size: .74rem; min-height: 2.7rem; }
+  .pano-dados .marca-roleta { right: -3px; top: -5px; }
+}
+@media (prefers-reduced-motion: reduce) { .casa-mesa.ganhou { animation: none; } .salao-cartao .salao-cavalo { transition: none; } }

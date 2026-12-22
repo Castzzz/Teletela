@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="comilanca.css" />
   <link rel="stylesheet" href="portais.css" />
   <link rel="stylesheet" href="xadrez.css" />
+  <link rel="stylesheet" href="mesa-casas.css" />
   <link rel="stylesheet" href="mesa-pixel.css" />
   <link rel="stylesheet" href="dice.css" />
   <link rel="stylesheet" href="watch-together.css" />
@@ -527,6 +528,28 @@
                     <span class="salao-status"></span>
                   </span>
                 </button></li>
+                <li><button type="button" class="salao-cartao" data-jogo="dados">
+                  <span class="salao-capa" aria-hidden="true">
+                    <span class="salao-arte salao-arte-dados"><img class="salao-dados" src="dados/capa.png" alt="" draggable="false"><img class="salao-pilha" src="fichas/azul-4.png" alt=""></span>
+                    <span class="salao-selo"></span>
+                  </span>
+                  <span class="salao-corpo">
+                    <span class="salao-cabeca"><strong>Dados</strong><svg class="icon-svg salao-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
+                    <span class="salao-descricao">Aposte na soma. Alguém da call joga os dados até sair 7.</span>
+                    <span class="salao-status"></span>
+                  </span>
+                </button></li>
+                <li><button type="button" class="salao-cartao" data-jogo="cavalos">
+                  <span class="salao-capa" aria-hidden="true">
+                    <span class="salao-arte salao-arte-cavalos"><img class="salao-cavalo" src="cavalos/capa.png" alt="" draggable="false"></span>
+                    <span class="salao-selo"></span>
+                  </span>
+                  <span class="salao-corpo">
+                    <span class="salao-cabeca"><strong>Cavalos</strong><svg class="icon-svg salao-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
+                    <span class="salao-descricao">Seis cavalos, cotação nova a cada páreo. Vence ou pódio?</span>
+                    <span class="salao-status"></span>
+                  </span>
+                </button></li>
                 <li><button type="button" class="salao-cartao" data-jogo="xadrez">
                   <span class="salao-capa" aria-hidden="true">
                     <span class="salao-arte salao-arte-xadrez"><img src="xadrez/chessnut/wK.svg" alt="" draggable="false"><img src="xadrez/chessnut/bQ.svg" alt="" draggable="false"></span>
@@ -671,6 +694,9 @@
             </footer>
           </div>
         </div>
+        <!-- Dados (dados.js) e Cavalos (cavalos.js): a tela é montada por mesa-casas.js -->
+        <div id="jogo-dados" class="jogo-mesa" aria-labelledby="titulo-21" hidden></div>
+        <div id="jogo-cavalos" class="jogo-mesa" aria-labelledby="titulo-21" hidden></div>
         <!-- Aviãozinho (aviaozinho.js): todo mundo aposta, o avião decola e cada um saca quando quiser -->
         <!-- Avião clássico de aventura, de frente pra direita (cartão do salão e palco do voo) -->
         <div id="jogo-aviaozinho" class="jogo-mesa" aria-labelledby="titulo-21" hidden>
@@ -1606,6 +1632,7 @@
           <li><strong>Fazenda com os amigos.</strong> O Jornal junta a Vila, os classificados, os pedidos de ajuda, as trocas 1 por 1 e o mutirão da semana. O comboio leva suas cargas, e os amigos podem encher caixas. Tábua, prego e corda são diferentes pra cada um, então vale trocar.</li>
           <li><strong>Portais.</strong> Caça-níquel novo, em pixel art: grupos de 5 ou mais símbolos explodem, os Portais crescem a cada vitória e se multiplicam quando se juntam.</li>
           <li><strong>Xadrez.</strong> Contra um amigo da call, valendo coins ou não, com relógio e revanche. Quem assiste pode apostar em um dos dois. E tem o Desafio do Chefão: 50.000 coins pra quem ganhar dele. Boa sorte.</li>
+          <li><strong>Dados e Cavalos.</strong> Duas mesas novas na call. Nos Dados todo mundo aposta na soma e alguém da call joga, até sair um 7. Nos Cavalos são seis por páreo, com cotação nova a cada corrida: aposte em quem vence ou em quem chega no pódio.</li>
           <li><strong>Paraguaios até 5.000.</strong> A aposta máxima subiu.</li>
           <li><strong>Só os sons padrão.</strong> Em Configurações → Som, dá pra ouvir só os toques do app quando alguém entra ou sai, sem os áudios dos amigos. A gravação da call agora toca um aviso quando começa e quando termina.</li>
           <li><strong>Correções.</strong> Mensagens não se perdem mais quando a internet cai e volta, a voz continua tentando reconectar, aposta aberta num canal apagado volta pra carteira, e o 21 não some com o pote quando todo mundo estoura. Na roleta, apostar nos dois lados quase não dá mais fama.</li>

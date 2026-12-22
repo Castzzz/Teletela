@@ -96,7 +96,7 @@ app.whenReady().then(async () => {
   if (Math.min(topo, 360 - topo) > .5) throw Error(`A roda parou fora do número ${n} (${topo}°)`);
 
   // Salão com 6 cartões (7 com a Colheita ligada) em várias telas: nada se sobrepõe, cartões do mesmo tamanho dentro
-  // de cada grupo (mesas são 5 por fileira e o resto 4), a fileira
+  // de cada grupo (mesas são 7 por fileira e o resto 4), a fileira
   // de baixo centralizada e, de 1600x900 pra cima, sem rolar (em 1366x768 rola um pouco).
   for (const [w, h] of [[1920, 1080], [1745, 980], [1600, 900], [1366, 768], [1100, 800]]) {
     const t = await open('Tela' + w, w, h);

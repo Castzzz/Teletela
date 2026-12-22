@@ -1,0 +1,5 @@
+Arte e sons da mesa de dados (tudo CC0, domínio público):
+
+- Dados: "32x32 pixel d6 dice roll & results" de adhochero — https://opengameart.org/content/32x32-pixel-d6-dice-roll-results
+  Recoloridos por scripts/arte-cavalos.py.
+- Sons: "54 Casino sound effects" da Kenney (www.kenney.nl) — https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips

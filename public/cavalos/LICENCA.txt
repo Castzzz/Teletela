@@ -1,0 +1,8 @@
+Arte e sons da corrida de cavalos (tudo CC0, domínio público):
+
+- Cavalo: "Animated Horse" de ScratchIO — https://opengameart.org/content/animated-horse
+  Pelagens, jóqueis e números foram acrescentados por scripts/arte-cavalos.py.
+- Arquibancada, árvores, cerca, grama, terra e poeira: desenhadas por scripts/arte-cavalos.py.
+- sons/galope: "Horse gallop on different surfaces" (faixa ground, de "Single Horse Galopp" de D4XX, CC0)
+  — https://opengameart.org/content/horse-gallop-on-different-surfaces
+- sons/torcida: "Well Done" — https://opengameart.org/comment/81900
