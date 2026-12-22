@@ -157,7 +157,7 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   background: var(--vidro-peca); border: 1px solid var(--vidro-borda);
   box-shadow: inset 0 1px 0 var(--vidro-brilho);
 }
-:root[data-vidro] .btn-topbar-tool.active { background: color-mix(in srgb, var(--accent-brand) 30%, var(--vidro-peca)); }
+:root[data-vidro] :is(.btn-topbar-tool.active, #btn-server-members[aria-expanded="true"]) { background: color-mix(in srgb, var(--accent-brand) 30%, var(--vidro-peca)); color: var(--text-header); }
 
 /* ---------- Janelas ---------- */
 :root[data-vidro] .modal-card {
@@ -174,7 +174,37 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 /* ---------- Atividades ---------- */
 /* A sala das atividades deixa o vidro do palco aparecer; cada mesa e cena continua com o próprio fundo. */
 :root[data-vidro] #mesa-21 { background: transparent; }
-:root[data-vidro] .salao-cartao { border-radius: 18px; box-shadow: inset 0 1px 0 var(--vidro-brilho); }
+/* Cartões de Atividades: peça de vidro nos estados todos (o cinza do Clássico tampava o fundo). */
+:root[data-vidro] .salao-cartao {
+  --vidro-cartao: var(--vidro-peca); --vidro-tom: transparent;
+  border-radius: 18px; border-color: var(--vidro-borda); box-shadow: inset 0 1px 0 var(--vidro-brilho);
+  background: linear-gradient(var(--vidro-tom), var(--vidro-tom)), var(--vidro-cartao);
+}
+:root[data-vidro] .salao-cartao:hover:not([aria-disabled="true"]) {
+  --vidro-cartao: var(--vidro-peca-hover); background: linear-gradient(var(--vidro-tom), var(--vidro-tom)), var(--vidro-cartao);
+}
+:root[data-vidro] .salao-cartao[data-vivo="1"]:not([aria-disabled="true"]) {
+  --vidro-tom: color-mix(in srgb, var(--salao-verde) 12%, transparent); border-color: color-mix(in srgb, var(--salao-verde) 60%, transparent);
+  background: linear-gradient(var(--vidro-tom), var(--vidro-tom)), var(--vidro-cartao);
+}
+:root[data-vidro] .salao-cartao.chamando:not([aria-disabled="true"]) {
+  --vidro-tom: color-mix(in srgb, var(--salao-ouro) 14%, transparent); border-color: var(--salao-ouro);
+  background: linear-gradient(var(--vidro-tom), var(--vidro-tom)), var(--vidro-cartao);
+}
+:root[data-vidro] .salao-cartao:not([data-vivo="1"], .chamando) .salao-status { background: var(--vidro-peca); }
+:root[data-vidro] .salao-resumo { background: var(--vidro-peca); color: var(--text-header); box-shadow: none; }
+
+/* Iniciais na lista de Membros: brancas e em negrito, como nos outros avatares. */
+:root[data-vidro] .server-member-avatar { color: #fff; font-weight: 700; }
+:root[data-vidro] .channel-call-timer { font-size: 11.5px; }
+/* "Sair" e, no claro, os verdes e vermelhos pequenos: tons que dão leitura em cima do vidro. */
+:root[data-vidro] .user-dock #btn-dock-leave { color: #ff6a6d; }
+:root[data-vidro][data-theme="claro"] .user-dock #btn-dock-leave { color: #c01f28; }
+:root[data-vidro][data-theme="claro"] .voice-panel-status { color: #11683a; }
+:root[data-vidro][data-theme="claro"] .voice-panel-status[data-quality="fair"] { color: #7d5200; }
+:root[data-vidro][data-theme="claro"] .voice-panel-status[data-quality="bad"] { color: #c01f28; }
+:root[data-vidro][data-theme="claro"] .voice-panel-status[data-quality="measuring"] { color: var(--text-muted); }
+:root[data-vidro][data-theme="claro"] :is(.lounge-call-timer, .channel-call-timer) { color: #0f5c33; background: rgb(26 127 69 / .12); border-color: rgb(26 127 69 / .3); }
 
 /* ---------- Letras ---------- */
 /* Títulos na Figtree pesada e apertada, como o título grande do iPhone (a Bricolage do
@@ -234,9 +264,14 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 :root[data-vidro] .chat-own .chat-author { display: none; }
 :root[data-vidro] .chat-own .chat-text {
   border-radius: 18px 18px 6px 18px; color: #fff;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-brand) 85%, #fff), var(--accent-brand));
+  background: linear-gradient(180deg, var(--accent-brand), color-mix(in srgb, var(--accent-brand) 86%, #000));
 }
-:root[data-vidro] .chat-own .chat-text :is(a, .chat-edited) { color: inherit; opacity: .9; }
+:root[data-vidro] .chat-own .chat-text :is(a, .chat-edited) { color: inherit; }
+:root[data-vidro] .chat-own .chat-text a { text-decoration: underline; text-underline-offset: 2px; }
+/* Sem cor de nome escolhida, o nome usa a cor do avatar: puxa pro lado que dá leitura. */
+:root[data-vidro] .chat-author[style*="--cor-autor"] { color: color-mix(in srgb, var(--cor-autor) 68%, #fff) !important; }
+:root[data-vidro][data-theme="claro"] .chat-author[style*="--cor-autor"] { color: color-mix(in srgb, var(--cor-autor) 80%, #000) !important; }
+:root[data-vidro] .link-preview-card { border-radius: 16px; background: var(--vidro-bolha); border-color: var(--vidro-borda); }
 :root[data-vidro] .chat-own .chat-msg-actions { right: auto; left: 6px; }
 :root[data-vidro] .chat-msg :is(.chat-image, .chat-attachment, img.chat-img) { border-radius: 16px; }
 :root[data-vidro] .chat-system-notice { border-radius: 14px; }
@@ -892,8 +927,14 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   padding: 5px 11px; border-radius: 999px; font-size: 13px; color: #fff;
   background: rgb(0 0 0 / .35); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14);
 }
+/* No claro a cápsula escura ficava cinza e apagava o nome: vira branca com texto escuro. */
+:root[data-vidro][data-theme="claro"] .lounge-users-grid .lounge-user-name,
+:root[data-vidro][data-theme="claro"] .lounge-users-grid .lounge-user-card .user-indicators:not(:empty) {
+  color: var(--text-header); background: rgb(255 255 255 / .86); box-shadow: inset 0 0 0 1px rgb(60 60 67 / .12);
+}
+:root[data-vidro][data-theme="claro"] .lounge-users-grid .lounge-user-name .user-name-text:not([style]) { color: inherit; }
 :root[data-vidro] .lounge-users-grid .lounge-user-name { left: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
-:root[data-vidro] .lounge-users-grid .lounge-user-name .user-name-text:not([style]) { color: #fff; }
+:root[data-vidro]:not([data-theme="claro"]) .lounge-users-grid .lounge-user-name .user-name-text:not([style]) { color: #fff; }
 :root[data-vidro] .lounge-users-grid .lounge-user-card .user-indicators:not(:empty) { right: 12px; margin: 0; max-width: calc(45% - 18px); overflow: hidden; }
 :root[data-vidro] .lounge-users-grid .lounge-user-card .user-indicators:empty { display: none; }
 :root[data-vidro] .lounge-users-grid .lounge-user-card > .game-activity { position: absolute; top: 12px; left: 12px; right: 12px; width: auto; }
@@ -932,11 +973,18 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
     transition: background-color 200ms var(--vidro-curva), color 200ms var(--vidro-curva);
   }
   /* Com uma atividade aberta a mesa precisa da altura: a barra fica compacta, só os ícones
-     (o nome continua no title). Com os nomes, o fim do poker ia pra trás da borda da mesa. */
-  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar { padding: 6px 12px; margin-bottom: 10px; }
-  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) { gap: 0; min-width: 0; font-size: 0; }
-  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar .control-label { display: none; }
-  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) .icon-svg { padding: 9px; }
+     (o nome continua no title). Na tela de escolha sobra altura, então os nomes ficam. Com os nomes, o fim do poker ia pra trás da borda da mesa. */
+  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])):not(:has(#salao-jogos:not([hidden]))) .stage-controls-bar { padding: 6px 12px; margin-bottom: 10px; }
+  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])):not(:has(#salao-jogos:not([hidden]))) .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) { gap: 0; min-width: 0; font-size: 0; }
+  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])):not(:has(#salao-jogos:not([hidden]))) .stage-controls-bar .control-label { display: none; }
+  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])):not(:has(#salao-jogos:not([hidden]))) .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) .icon-svg { padding: 9px; }
+  /* Tela baixa (1366×768): compacta também na escolha, senão cobre os cartões. */
+  @media (max-height: 860px) {
+    :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar { padding: 6px 12px; margin-bottom: 10px; }
+    :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) { gap: 0; min-width: 0; font-size: 0; }
+    :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar .control-label { display: none; }
+    :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) .icon-svg { padding: 9px; }
+  }
   /* #stage-controls-bar (id) nos estados: a regra base leva o peso do #stage-more e ganhava deles. */
   :root[data-vidro] #stage-controls-bar :is(.reaction-trigger, .btn-control-icon, #stage-more > summary):hover .icon-svg { background: var(--vidro-peca-hover); }
   :root[data-vidro] #stage-controls-bar :is(.reaction-trigger, .btn-control-icon)[aria-expanded="true"] .icon-svg,

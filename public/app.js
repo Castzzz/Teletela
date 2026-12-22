@@ -940,7 +940,10 @@ socket.on('user-joined', handleUserJoined);
 const CALL_SOUNDS = Array.from({ length: 9 }, (_, i) => `/sounds/amigo-${i + 1}.ogg`);
 const callSoundBuffers = new Map();
 const STREAM_SOUNDS = { live: 'avisos/transmissao-iniciada.wav', viewer: 'avisos/espectador-entrou.wav', viewerLeft: 'avisos/espectador-saiu.wav' };
-const lastCallSoundAt = { join: 0, leave: 0, live: 0, viewer: 0, viewerLeft: 0 };
+// Toques do próprio app (scripts/sons-avisos.py), pra quem não quer ouvir áudio dos outros.
+const STANDARD_CALL_SOUNDS = { join: 'avisos/chamada-entrada.wav', leave: 'avisos/chamada-saida.wav' };
+const RECORDING_SOUNDS = { recStart: 'avisos/gravacao-inicio.wav', recStop: 'avisos/gravacao-fim.wav' };
+const lastCallSoundAt = { join: 0, leave: 0, live: 0, viewer: 0, viewerLeft: 0, recStart: 0, recStop: 0 };
 
 // Som de entrada próprio de quem entrou (perfil), senão um dos áudios dos amigos
 function joinSoundUrl(u) {
@@ -961,7 +964,7 @@ function setupCallSoundChoices() {
       + '<option value="off">Nenhum</option>';
     select.value = prefs[key] || 'random';
     const preview = () => {
-      const url = select.value === 'random' ? CALL_SOUNDS[Math.floor(Math.random() * CALL_SOUNDS.length)] : callSoundChoiceUrl(kind);
+      const url = prefs.standardCallSounds ? STANDARD_CALL_SOUNDS[kind] : select.value === 'random' ? CALL_SOUNDS[Math.floor(Math.random() * CALL_SOUNDS.length)] : callSoundChoiceUrl(kind);
       if (url) playCallSound(0, url, { force: true });
     };
     select.addEventListener('change', () => {
@@ -969,6 +972,20 @@ function setupCallSoundChoices() {
       if (select.value !== 'random') preview();
     });
     $(`#btn-preview-${kind}-sound`)?.addEventListener('click', preview);
+  }
+
+  // Só os toques do app: a escolha dos áudios dos amigos fica guardada, mas parada.
+  const standard = $('#input-standard-call-sounds');
+  if (standard) {
+    const sync = () => { for (const kind of ['join', 'leave']) $(`#select-${kind}-sound`).disabled = standard.checked; };
+    standard.checked = prefs.standardCallSounds === true;
+    standard.addEventListener('change', () => { savePrefs({ standardCallSounds: standard.checked }); sync(); });
+    sync();
+  }
+  const recSounds = $('#input-recording-sounds');
+  if (recSounds) {
+    recSounds.checked = prefs.recordingSounds !== false;
+    recSounds.addEventListener('change', () => savePrefs({ recordingSounds: recSounds.checked }));
   }
 
   // Volume dos sons de entrada e saída (inclusive personalizados)
@@ -1011,14 +1028,17 @@ async function loadSoundBuffer(ctx, url) {
 }
 
 async function playCallSound(soundSeed, customUrl = '', { force = false, kind = 'join' } = {}) {
-  const enabled = STREAM_SOUNDS[kind] ? prefs.streamSounds : prefs.callSounds;
+  const enabled = STREAM_SOUNDS[kind] ? prefs.streamSounds : RECORDING_SOUNDS[kind] ? prefs.recordingSounds : prefs.callSounds;
   if (!force && (enabled === false || savedPresence(prefs) === 'dnd')) return;
   const callVolPct = typeof prefs.callSoundsVolume === 'number' ? prefs.callSoundsVolume : 100;
   if (!force && callVolPct <= 0) return;
   const callVolGain = Math.max(0, callVolPct / 100);
 
+  // Com os toques do app ligados, nem o som de entrada do perfil da pessoa toca (a prévia, sim).
+  if (!force && prefs.standardCallSounds && STANDARD_CALL_SOUNDS[kind]) customUrl = STANDARD_CALL_SOUNDS[kind];
+
   // Muita gente entrando junto (servidor reiniciou): um som só
-  const url = customUrl || STREAM_SOUNDS[kind] || callSoundChoiceUrl(kind, soundSeed);
+  const url = customUrl || RECORDING_SOUNDS[kind] || STREAM_SOUNDS[kind] || callSoundChoiceUrl(kind, soundSeed);
   if (!url) return;
   const now = Date.now();
   if (!force && now - lastCallSoundAt[kind] < 1500) return;
@@ -2238,7 +2258,7 @@ function buildChatMessage(msg) {
     <div class="chat-msg-body">
       ${replyRefHtml(msg.replyTo)}
       <div class="chat-msg-header">
-        <span class="chat-author" title="${escapeHtml(msg.profileName || msg.userName || msg.senderName)}" style="${nameCss({ nameColor: msg.userNameColor, nameColor2: msg.userNameColor2 }) || `color: ${color};`}">${escapeHtml(msg.userName || msg.senderName)}</span>
+        <span class="chat-author" title="${escapeHtml(msg.profileName || msg.userName || msg.senderName)}" style="${nameCss({ nameColor: msg.userNameColor, nameColor2: msg.userNameColor2 }) || `color: ${color}; --cor-autor: ${color};`}">${escapeHtml(msg.userName || msg.senderName)}</span>
         <span class="chat-time">${time}</span>
         ${isWhisper ? `<span class="chat-badge chat-badge-whisper" title="Mensagem privada: só você e quem foi marcado veem">🔒 Privada para ${whisperNames}</span>` : ''}
         ${isTemp ? `<span class="chat-badge chat-badge-temp" data-expires-at="${Number(msg.expiresAt)}" title="Mensagem temporária: some sozinha"><span aria-hidden="true">⏱️</span> <span class="chat-temp-countdown">${tempLeftSec}s</span></span>` : ''}
@@ -8829,7 +8849,7 @@ function initApp() {
   }
   initAudioSystem();
   voiceClips = setupVoiceClips({ appState, socket, showToast });
-  gravacao = setupGravacao({ appState, socket, showToast });
+  gravacao = setupGravacao({ appState, socket, showToast, tocar: kind => playCallSound(undefined, '', { kind }) });
   musicUI = setupMusic({ socket, appState, prefs, savePrefs, showToast, createSfuSession: options => new SfuSession(options),
     onPanelChange: () => { updateTextLayout(); serverMembersUI?.renderVisibility(); } });
   configurarApostas({ socket, appState, showToast });

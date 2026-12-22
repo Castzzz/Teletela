@@ -1,7 +1,7 @@
 // Gravar reunião (estilo Craig): o servidor grava uma faixa por pessoa e, ao parar, manda um
 // .zip no canal de texto escolhido, com as faixas e quem falou quando. Qualquer um na call
 // começa ou para; todo mundo da call vê o REC.
-export function setupGravacao({ appState, socket, showToast }) {
+export function setupGravacao({ appState, socket, showToast, tocar = () => {} }) {
   const dialog = document.querySelector('#gravacao-dialog');
   const form = dialog.querySelector('form');
   const info = dialog.querySelector('.gravacao-info');
@@ -107,6 +107,9 @@ export function setupGravacao({ appState, socket, showToast }) {
     if (channelId !== appState.currentChannelId || !avisos[estado]) return;
     const [texto, tipo] = avisos[estado](por, incompleta);
     showToast(texto, tipo, tipo === 'error' ? 9000 : 5000);
+    // Todo mundo da call ouve quando começa e quando para (inclusive se parar por falha).
+    if (estado === 'gravando') tocar('recStart');
+    else if (estado === 'salvando' || estado === 'perdida') tocar('recStop');
   });
   // Roda depois do app.js atualizar appState.channels.
   socket.on('channels-list', () => queueMicrotask(render));

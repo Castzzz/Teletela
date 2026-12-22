@@ -32,6 +32,7 @@ mais pra consulta do que pra contribuição.
   - O Seu cassino tem temporadas de 30 dias com o cassino rendendo em dobro nas primeiras 48 h. No fim, tudo recomeça, a carteira volta pra 5.000 e você ganha 1 estrela, 2 com o cassino ou a fazenda no máximo, ou 3 com os dois.
 - 💬 Amigos, mensagens privadas, ligações, clipes de voz e soundboard
 - 🔴 Gravar reunião: uma faixa de áudio por pessoa e a lista de quem falou quando, num .zip enviado no canal de texto escolhido (ajuda a fazer a ata)
+- 🔔 Toques padrão do app na entrada e na saída da call, pra quem prefere não ouvir os áudios dos amigos nem os sons dos perfis (Configurações → Som), e um aviso sonoro quando a gravação começa e termina
 - 🕷️ Companhia da tela parada (opcional, em Configurações → Aparência): depois de alguns minutos sem mexer no app, uma aranha aparece num canto e vai tecendo a teia, ou um gatinho chega pela borda de baixo, se lambe, deita e dorme; os dois somem quando você volta
 - 🎨 Três visuais: Clássico, Terminal e Vidro (painéis de vidro fosco, com cores do fundo e estilo do vidro à escolha)
 - 🔄 Atualização automática no Windows e no Linux

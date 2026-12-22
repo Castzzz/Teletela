@@ -123,6 +123,11 @@ app.whenReady().then(async () => {
   await ana.js(`(() => { const f = document.querySelector('#gravacao-dialog form'); f.elements.channel.value = ${JSON.stringify(atas.channelId)}; f.requestSubmit(); })();void 0`);
   await until(ana.win, "!document.querySelector('#gravacao-dialog').open");
   for (const { win } of [ana, bia]) await until(win, "Boolean(document.querySelector('.lounge-rec') && document.querySelector('#channel-geral .channel-rec'))");
+  const ouviu = som => `performance.getEntriesByType('resource').some(r => r.name.endsWith('avisos/${som}.wav'))`;
+  for (const { win } of [ana, bia]) {
+    await until(win, ouviu('gravacao-inicio'), 5);
+    assert.equal(await win.webContents.executeJavaScript(ouviu('gravacao-fim')), false, 'o som do fim não pode tocar no começo');
+  }
   await foto(bia.win, process.env.GRAVACAO_SCREENSHOT);
   // App antigo que entra no meio da gravação recebe o aviso no chat da call.
   const tardio = io(url, { autoConnect: false });
@@ -147,6 +152,7 @@ app.whenReady().then(async () => {
   await until(bia.win, "!document.querySelector('#gravacao-dialog').open", 10).catch(async err => { console.log(await bia.js("document.querySelector('#gravacao-dialog').innerText")); throw err; });
   const msg = await Promise.race([mensagem, wait(30000).then(() => { throw new Error('O zip não chegou no canal.'); })]);
   await until(ana.win, "!document.querySelector('.lounge-rec')");
+  for (const { win } of [ana, bia]) await until(win, ouviu('gravacao-fim'), 5);
 
   // O zip tem que virar link no chat (a 5.5.0 quase saiu sem: o chat recusava o nome rec-…).
   await ana.js(`[...document.querySelectorAll('#text-channels-tree .channel-row')].find(r => /atas/i.test(r.textContent)).click();void 0`);

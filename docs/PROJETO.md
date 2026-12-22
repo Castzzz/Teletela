@@ -2169,6 +2169,10 @@ anteriores de áudio. Sem release/deploy; versão permanece 4.3.3.
   suporte, `@supports` mantém o controle nativo com as cores de texto/fundo disponíveis;
   o formato da lista pode continuar sendo definido pelo sistema. O laboratório de música
   em `scripts/music-lab/` é uma ferramenta separada da interface instalada.
+- Sons da call: tudo passa por `playCallSound` (`app.js`). `standardCallSounds` (Configurações → Som) troca,
+  só pra quem liga, os áudios dos amigos e o som de entrada dos perfis pelos toques de `public/avisos/chamada-*.wav`;
+  `recordingSounds` toca `gravacao-*.wav` nos estados `gravando` e `salvando`/`perdida` do evento `gravacao`.
+  Os toques são gerados por `scripts/sons-avisos.py`. Testes: `sons-call-browser.cjs` e `gravacao-browser.cjs`.
 - No Vidro, `select option` precisa de `background: transparent`: sem isso herda o cinza do Clássico
   e tampa a lista. O Firefox não aceita `base-select` e abre a lista do sistema (só dá pra trocar as cores).
 - `font: 600 .8rem inherit` é inválido e o navegador ignora a linha inteira; separe em `font-family`,
