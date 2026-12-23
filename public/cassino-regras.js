@@ -202,7 +202,7 @@ export function registrarMissao(e, tipo, agora) {
   if (antes.tipo !== tipo || antes.pronta) return null;
   e.missao = { dia: diaDe(agora), feito: antes.feito + 1, premio: 0 };
   if (e.missao.feito >= antes.meta && e.clicker) {
-    e.missao.premio = Math.max(MISSAO_PISO, Math.floor(CK.fpsBase(e.clicker, ctxClicker(e)) * 3600 * MISSAO_HORAS));
+    e.missao.premio = Math.max(MISSAO_PISO, Math.floor(CK.fpsBase(e.clicker, ctxClicker(e, agora)) * 3600 * MISSAO_HORAS));
     CK.receber(e.clicker, e.missao.premio);
     CK.conferirConquistas(e.clicker);
   }
@@ -280,7 +280,7 @@ export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, cult
     versao: 1, salao2: true, salao3: true, fazenda2: true, fazenda4: true, fazenda5: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, visto: agora, inauguracao: novaInauguracao(agora),
     fichas: FICHAS_TEMPORADA, cofre: 0, ganhoTemporada: 0,
     maquinas: { caca: 0, roleta: 0, vinte: 0, poker: 0 },
-    niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: 0, cardapio: 0, fazendeiro: 0, despensa: 0, moinho: 0, tratador: 0, coletor: 0, terreno: 0, barraca: 0, horta: 0 },
+    niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: clickerLigado ? 1 : 0, cardapio: 0, fazendeiro: 0, despensa: 0, moinho: 0, tratador: 0, coletor: 0, terreno: 0, barraca: 0, horta: 0 },
     culturas: { ...culturas, milho: true, trigo: true },
     canteiros: [null, null, null, null, null], // { cultura, plantado }
     estoque: {},                    // porções por cultura (fração conta)
@@ -538,6 +538,42 @@ const layoutInicial = e => {
 // Encaixa o que falta, na ordem dada. Devolve false se alguma peça ficou sem lugar.
 function encaixar(e, ordem) {
   return encaixarNaGrade(areaSala(e), e.layout, PECAS, quantasPecas(e), ordem, 'caca');
+}
+// Devolve um Set com as chaves "tipo:i" de todas as peças do salão fora da sala, na porta ou sobrepostas.
+export function conflitosLayoutSalao(e, layout = null, andar = null) {
+  const v = ehAndar(andar) ? vistaAndar(e, andar) : e;
+  const area = areaSala(v);
+  const lista = retangulosDe(layout || v.layout, PECAS);
+  const conf = new Set();
+  for (let a = 0; a < lista.length; a++) {
+    const r = lista[a];
+    const kA = `${r.tipo}:${r.i}`;
+    if (!Number.isInteger(r.x) || !Number.isInteger(r.y)
+      || r.x < 0 || r.y < area.topo || r.x + r.w > area.w || r.y + r.h > area.h
+      || area.fixos.some(f => cruza(r, f))) {
+      conf.add(kA);
+    }
+    for (let b = a + 1; b < lista.length; b++) {
+      const o = lista[b];
+      if (cruza(r, o)) {
+        conf.add(kA);
+        conf.add(`${o.tipo}:${o.i}`);
+      }
+    }
+  }
+  return conf;
+}
+// Gera uma sugestão de layout limpo (sem conflitos) para todas as peças do andar atual, sem alterar o estado.
+export function autoOrganizarSalao(e, andar = null) {
+  const v = ehAndar(andar) ? vistaAndar(e, andar) : e;
+  const q = quantasPecas(v);
+  const area = areaSala(v);
+  const ordem = Object.keys(PECAS).sort((a, b) => (PECAS[b].w * PECAS[b].h) - (PECAS[a].w * PECAS[a].h));
+  const novo = layoutInicial(v);
+  if (encaixarNaGrade(area, novo, PECAS, q, ordem, 'caca')) return novo;
+  const fallback = {};
+  encaixarNaGrade(area, fallback, PECAS, q, ordem, 'caca');
+  return fallback;
 }
 
 // ---- Layout da fazenda (mesma grade de 8 px do salão) ----
@@ -814,7 +850,11 @@ export const cofreHoras = e => nivel(e, 'cofre') + legado(e, 'cofre') * 2;
 export const capacidadeCeleiro = e => nivel(e, 'celeiro');
 // Até quando o fazendeiro trabalha sozinho: as horas dele (melhoria própria, separada do
 // cofre) depois da última vez que você abriu o cassino.
-export const fazendeiroAte = e => (e.visto ?? e.ultimo) + nivel(e, 'fazendeiro') * HORA;
+export const fazendeiroAte = e => {
+  const horas = nivel(e, 'fazendeiro');
+  if (!(horas > 0)) return 0;
+  return Math.max((e.visto ?? e.ultimo) + horas * HORA, e.fazendeiroBonusAte || 0);
+};
 export const totalEstoque = e => Object.values(e.estoque).reduce((a, b) => a + b, 0);
 // Bônus Diário do Jornal ("Edição Especial do Dia"): 12 temas em rotação fixa (não repete em dias seguidos).
 export const BONUS_DIARIOS = [
@@ -841,6 +881,7 @@ export const tempoCultura = (e, c, agora = null) => {
   let base = CULTURAS[c].tempo * (1 - nivel(e, 'adubo') / 100);
   if ((e?.vilaNivel || 0) >= 1) base *= 0.95;
   if (agora != null && bonusDoDia(agora, e)?.id === 'colheita') base *= 0.85;
+  if (agora != null && patrocinioAtivo(e, 'colheita', agora)) base *= 0.75;
   return agora != null && e.turboAte && agora < e.turboAte ? base * 0.5 : base;
 };
 
@@ -861,11 +902,11 @@ export function upgradesBarAtivos(e) {
 // O bar só vende o que você pôs no cardápio, sem regra escondida (antes guardava reserva no
 // celeiro e trocava a fruta pelo prato sozinho). Colheita sai consumoBar por hora; prato sai
 // porHoraCozinha por hora. Vende até zerar.
-export const vagasCardapio = e => e.niveis.bar ? nivel(e, 'cardapio') : 0;
+export const vagasCardapio = e => e.niveis.bar ? nivel(e, 'cardapio') + nivelImperio(e).vagasCardapio : 0;
 export const ehDoCardapio = id => Object.hasOwn(CULTURAS, id) || Object.hasOwn(COZINHA, id);
 export function garantirCardapio(e) {
   if (!Array.isArray(e.cardapio)) e.cardapio = ['trigo', 'milho'];
-  const max = Math.max(nivel(e, 'cardapio'), MELHORIAS.cardapio.valores[0]);
+  const max = Math.max(nivel(e, 'cardapio') + nivelImperio(e).vagasCardapio, MELHORIAS.cardapio.valores[0]);
   e.cardapio = [...new Set(e.cardapio.filter(id => typeof id === 'string' && ehDoCardapio(id)))].slice(0, max);
   return e;
 }
@@ -875,15 +916,20 @@ export function produtosNoBar(e) {
   return noCardapio(e).filter(c => Object.hasOwn(CULTURAS, c) && (e.estoque[c] || 0) > 0.01);
 }
 // Uma linha por item do cardápio, pra tela mostrar sem conta escondida.
-export function linhasCardapio(e) {
+export function linhasCardapio(e, agora = e?.ultimo || Date.now()) {
+  const harm = harmonizacaoAtiva(e, agora);
+  const multImp = 1 + nivelImperio(e).bar;
   return noCardapio(e).map(id => {
     const colheita = Object.hasOwn(CULTURAS, id);
     const estoque = colheita ? (e.estoque[id] || 0) : (e.despensa?.[id] || 0);
     const porHora = colheita ? consumoBar(e) : porHoraCozinha(e);
-    const preco = (colheita ? precoBar(e, id) : precoPrato(e, id)) * multiplicadorGeral(e);
+    const preco = (colheita ? precoBar(e, id) : precoPrato(e, id)) * multiplicadorGeral(e) * multImp;
     const vendendo = estoque > 0.01;
+    const tier = tierCardapio(id);
+    const andaresFav = CK.ANDARES.filter(a => harm[a.id]?.favoritos.includes(id)).map(a => a.id);
     return { id, colheita, nome: colheita ? CULTURAS[id].produto : COZINHA[id].nome, icone: colheita ? CULTURAS[id].icone : ITENS[id].icone,
-      estoque, porHora, preco, vendendo, rendeHora: vendendo ? porHora * preco : 0, acabaEm: vendendo ? estoque / porHora : 0 };
+      estoque, porHora, preco, vendendo, rendeHora: vendendo ? porHora * preco : 0, acabaEm: vendendo ? estoque / porHora : 0,
+      tier: tier.tier, tierNome: tier.nome, bonusFps: tier.bonus, andaresFav };
   });
 }
 const fatorBarman = e => e.funcionarios.neves ? BARMAN : 1;
@@ -927,22 +973,199 @@ export const COZINHA = {
 };
 export const COZINHA_PRECO = 1.4, COZINHA_CAPRICHADA = 1.8, COZINHA_RESERVA = 2;
 export const precoCozinha = e => e.niveis.bar >= 2 ? COZINHA_CAPRICHADA : COZINHA_PRECO;
-// pratos de cada tipo por hora: sustentável pra 1 leva da fábrica alimentar o Bar por horas (1 a 3/h)
-export const porHoraCozinha = e => Math.min(3, Math.max(1, consumoBar(e) / 15));
+// pratos de cada tipo por hora: escala com moderação pelos andares abertos (3 -> 4 -> 5 -> 6,5/h)
+// pra escoar fábricas avançadas sem inflacionar coins.
+export const TETO_COZINHA = [3, 4, 5, 6.5];
+export const andaresAbertosQtd = e => e?.clicker ? Math.min(3, (e.clicker.andares || 0) + (e.clicker.vip ? 1 : 0)) : 0;
+export const porHoraCozinha = e => {
+  const and = andaresAbertosQtd(e);
+  const teto = TETO_COZINHA[and] || 3;
+  const base = e?.clicker ? (consumoBar(e) / 10 + and * 0.6) : (consumoBar(e) / 15);
+  return Math.min(teto, Math.max(1, base));
+};
 export const precoPrato = (e, k) => ITENS[k].valor * precoCozinha(e) * fatorBarman(e);
 export function pratosNoBar(e) {
   if (!e.niveis.bar) return [];
   return noCardapio(e).filter(k => Object.hasOwn(COZINHA, k) && (e.despensa?.[k] || 0) > 0.01);
 }
 export function rendaCozinha(e) {
-  return pratosNoBar(e).reduce((t, k) => t + porHoraCozinha(e) * precoPrato(e, k), 0) * multiplicadorGeral(e);
+  return pratosNoBar(e).reduce((t, k) => t + porHoraCozinha(e) * precoPrato(e, k), 0) * multiplicadorGeral(e) * (1 + nivelImperio(e).bar);
 }
+
+// ---- Integração Cassino <-> Fazenda (6.0) ----
+// 1) Cardápio por Tier: pratos mais elaborados dão muito mais F$/s no cassino que colheita crua.
+export const TIER_CARDAPIO = {
+  1: { tier: 1, nome: 'Colheita',  bonus: 0.03 },
+  2: { tier: 2, nome: 'Básico',    bonus: 0.06 },
+  3: { tier: 3, nome: 'Artesanal', bonus: 0.11 },
+  4: { tier: 4, nome: 'Gourmet',   bonus: 0.18 },
+};
+const ITENS_TIER_3 = new Set(['iogurte', 'croissant', 'queijo', 'pao_mel', 'cha_mel', 'cappuccino', 'bolo_morango']);
+const ITENS_TIER_4 = new Set(['focaccia', 'vinho_art', 'vitamina', 'bolo_cafe', 'geleia_uva', 'torta_tropical', 'tabua_frios', 'pizza', 'sopa_trufa']);
+export function tierCardapio(id) {
+  if (Object.hasOwn(CULTURAS, id)) return TIER_CARDAPIO[1];
+  if (ITENS_TIER_4.has(id)) return TIER_CARDAPIO[4];
+  if (ITENS_TIER_3.has(id)) return TIER_CARDAPIO[3];
+  return TIER_CARDAPIO[2];
+}
+export function bonusCardapio(e) {
+  const itens = [...produtosNoBar(e), ...pratosNoBar(e)];
+  return itens.reduce((t, id) => t + tierCardapio(id).bonus, 0);
+}
+
+// 2) Harmonização por Andar: cada andar tem 3 pratos/bebidas favoritos que giram a cada 2 dias
+// (mesma rotação pra todos os jogadores, estimulando trocas na barraquinha).
+export const HARMONIZACAO_DIAS = 2;
+export const HARMONIZACAO_BONUS = [0, 0.25, 0.45, 0.65];
+export const HARMONIZACAO_POOLS = {
+  terreo: ['trigo', 'milho', 'cana', 'pao', 'broa_milho', 'ovo'],
+  a1:     ['morango', 'suco_morango', 'suco_laranja', 'biscoito', 'cha_mel', 'pao_mel'],
+  a2:     ['cappuccino', 'croissant', 'queijo', 'bolo_morango', 'iogurte', 'omelete'],
+  vip:    ['vinho_art', 'tabua_frios', 'focaccia', 'sopa_trufa', 'torta_tropical', 'bolo_cafe'],
+};
+export function cicloHarmonizacao(agora) {
+  return Math.floor(diaDe(agora) / HARMONIZACAO_DIAS);
+}
+export function diasRestantesHarm(agora) {
+  return HARMONIZACAO_DIAS - (((diaDe(agora) % HARMONIZACAO_DIAS) + HARMONIZACAO_DIAS) % HARMONIZACAO_DIAS);
+}
+export function favoritosAndar(andarId, agora) {
+  const pool = HARMONIZACAO_POOLS[andarId];
+  if (!pool) return [];
+  const idx = CK.ANDARES.findIndex(a => a.id === andarId);
+  const ciclo = cicloHarmonizacao(agora);
+  const rnd = sorteador((Math.imul(ciclo + 17, 0x9E3779B1) ^ Math.imul(idx + 3, 0x85EBCA6B)) >>> 0);
+  const copia = [...pool];
+  for (let i = copia.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [copia[i], copia[j]] = [copia[j], copia[i]];
+  }
+  return copia.slice(0, 3);
+}
+export function harmonizacaoAtiva(e, agora = e?.ultimo || Date.now()) {
+  const vendendo = new Set([...produtosNoBar(e), ...pratosNoBar(e)]);
+  const out = {};
+  for (const a of CK.ANDARES) {
+    const favoritos = favoritosAndar(a.id, agora);
+    const ativos = favoritos.filter(id => vendendo.has(id));
+    out[a.id] = { favoritos, ativos, bonus: HARMONIZACAO_BONUS[ativos.length] || 0 };
+  }
+  return out;
+}
+
+// 3) Nível do Império: marcos combinados (Fazenda + Cassino). Só sinergia, sem trava dura.
+export const NIVEIS_IMPERIO = [
+  { nivel: 0, nome: 'Começo de Tudo',     marco: 1, andares: 0, vip: false, fps: 0,    bar: 0,    vagasCardapio: 0, estrela: false },
+  { nivel: 1, nome: 'Boteco da Roça',     marco: 2, andares: 0, vip: false, fps: 0.08, bar: 0.08, vagasCardapio: 0, estrela: false },
+  { nivel: 2, nome: 'Complexo do Bairro', marco: 3, andares: 1, vip: false, fps: 0.18, bar: 0.12, vagasCardapio: 1, estrela: false },
+  { nivel: 3, nome: 'Resort da Estância', marco: 4, andares: 2, vip: false, fps: 0.30, bar: 0.18, vagasCardapio: 2, estrela: false },
+  { nivel: 4, nome: 'Império Fartus',     marco: 5, andares: 2, vip: true,  fps: 0.50, bar: 0.25, vagasCardapio: 3, estrela: true  },
+];
+export function nivelImperio(e) {
+  if (!e?.clicker) return NIVEIS_IMPERIO[0];
+  const m = marcoFazenda(e);
+  const and = e.clicker.andares || 0;
+  const vip = Boolean(e.clicker.vip);
+  let atual = NIVEIS_IMPERIO[0];
+  for (let i = 1; i < NIVEIS_IMPERIO.length; i++) {
+    const n = NIVEIS_IMPERIO[i];
+    if (m >= n.marco && and >= n.andares && (!n.vip || vip)) atual = n;
+    else break;
+  }
+  return atual;
+}
+export function bonusFazendaCambio(e) {
+  const m = Math.max(0, marcoFazenda(e) - 1);
+  const maestrias = Object.keys(FABRICAS).reduce((t, f) => t + nivelMaestria(e, f), 0);
+  return m * CK.CAMBIO.marcoFazenda + maestrias * CK.CAMBIO.maestriaPorEstrela;
+}
+
+// 4) Patrocínios em F$: buffs pagos com F$ do cassino que turbinam a Fazenda (2h de duração, 4h de recarga).
+// Custo em minutos de F$/s atual (3 a 12 min) — sempre alcançável numa sessão; o controle de spam é a recarga de 4h.
+export const PATROCINIOS = {
+  colheita: { id: 'colheita', nome: 'Festival da Colheita',     desc: '-25% no tempo das culturas por 2h',                piso: 1500, minutos: 3,  dura: 2 * HORA, cooldown: 4 * HORA },
+  fabricas: { id: 'fabricas', nome: 'Turno Extra nas Fábricas', desc: '-25% no tempo de produção nas fábricas por 2h',    piso: 6e3,  minutos: 5,  dura: 2 * HORA, cooldown: 4 * HORA },
+  feira:    { id: 'feira',    nome: 'Feira VIP',                desc: '+30% de coins no Balcão e nas Cargas por 2h',      piso: 12e3, minutos: 8,  dura: 2 * HORA, cooldown: 4 * HORA },
+  ministro: { id: 'ministro', nome: 'Bônus de Expediente',      desc: '+4h de Fazendeiro/Tratador (e Ministro se ativo)', piso: 20e3, minutos: 12, dura: 4 * HORA, cooldown: 4 * HORA },
+};
+// Micro-sinergia Dia 1+: interações ativas na Fazenda aquecem a alavanca do Cassino (×2 por até 3 min).
+export const ALAVANCA_QUENTE_MAX = 3 * MIN;
+export function ativarAlavancaQuente(e, segs, agora) {
+  if (!e?.clicker || !(segs > 0) || agora == null) return 0;
+  const base = Math.max(agora, e.alavancaQuenteAte || 0);
+  e.alavancaQuenteAte = Math.min(agora + ALAVANCA_QUENTE_MAX, base + segs * 1000);
+  return e.alavancaQuenteAte;
+}
+export function alavancaQuenteRestante(e, agora) {
+  return e?.alavancaQuenteAte && agora < e.alavancaQuenteAte ? e.alavancaQuenteAte - agora : 0;
+}
+
+// Roteiro de Inauguração (5 passos rápidos nos primeiros ~10 min, alternando Fazenda <-> Cassino).
+export const ROTEIRO_INICIO = [
+  { id: 'colheita', mundo: 'roca',    titulo: 'Primeira colheita pro Boteco', desc: 'Colha 3 canteiros na Fazenda (abastece o Bar e ativa Alavanca ×2)', premioF: 50,   premioCoins: 0,   vales: 0,
+    ok: e => (e.stats?.colheitas || 0) >= 3 },
+  { id: 'truco',    mundo: 'cassino', titulo: 'Movimente o salão',            desc: 'Puxe a alavanca 10× e compre sua 1ª mesa de Truco',                 premioF: 0,    premioCoins: 150, vales: 0,
+    ok: e => (e.clicker?.stats?.cliques || 0) >= 10 && (e.clicker?.maq?.truco || 0) >= 1 },
+  { id: 'roca',     mundo: 'roca',    titulo: 'Comece a produção rural',      desc: 'Construa o Moinho e compre 1 Galinha na Fazenda',                   premioF: 300,  premioCoins: 0,   vales: 0,
+    ok: e => Boolean(e.fabricas?.moinho) && (e.bichos?.galinha?.length || 0) >= 1 },
+  { id: 'harm',     mundo: 'cassino', titulo: 'Harmonize o Térreo',           desc: 'Mantenha 1 item favorito do Térreo vendendo no Cardápio do Bar',    premioF: 500,  premioCoins: 200, vales: 0,
+    ok: (e, t) => (harmonizacaoAtiva(e, t)?.terreo?.ativos?.length || 0) >= 1 },
+  { id: 'eco',      mundo: 'cassino', titulo: 'Feche o ciclo do Império',     desc: 'Faça seu 1º Câmbio ou ative 1 Patrocínio em F$ na aba Economia',    premioF: 1000, premioCoins: 300, vales: 2,
+    ok: e => (e.clicker?.stats?.cambios || 0) >= 1 || Object.keys(e.patrocinios || {}).length >= 1 },
+];
+export function estadoRoteiro(e, agora = e?.ultimo || Date.now()) {
+  if (!e?.clicker) return null;
+  const idx = e.roteiro?.passo || 0;
+  if (idx >= ROTEIRO_INICIO.length) return null;
+  const p = ROTEIRO_INICIO[idx];
+  return { ...p, indice: idx, total: ROTEIRO_INICIO.length, pronto: Boolean(p.ok(e, agora)) };
+}
+export const patrocinioAtivo = (e, id, agora) => Boolean(agora != null && e?.patrocinios?.[id]?.ate && agora < e.patrocinios[id].ate);
+export function custoPatrocinio(e, id, agora = e?.ultimo || Date.now()) {
+  const p = PATROCINIOS[id];
+  if (!p || !e?.clicker) return 0;
+  const fps = CK.fpsBase(e.clicker, ctxClicker(e, agora));
+  return Math.max(p.piso, Math.floor(fps * 60 * p.minutos));
+}
+export function avancarFazendaMinutos(e, minutos, agora) {
+  const ms = minutos * MIN;
+  if (!(ms > 0)) return 0;
+  let afetados = 0;
+  for (const c of e.canteiros || []) if (c) { c.plantado -= ms; afetados++; }
+  for (const f of Object.values(e.fabricas || {})) {
+    for (const p of f.fila || []) if (p.fim > agora) { p.fim = Math.max(agora, p.fim - ms); afetados++; }
+  }
+  return afetados;
+}
+export const FISCAL_SUBORNOS = ['cappuccino', 'vinho_art', 'tabua_frios'];
+export function melhorPratoBaleia(e) {
+  return Object.keys(COZINHA)
+    .filter(k => tierCardapio(k).tier >= 3 && (e.despensa?.[k] || 0) >= 1)
+    .sort((a, b) => (ITENS[b]?.valor || 0) - (ITENS[a]?.valor || 0))[0] || null;
+}
+export function melhorSubornoFiscal(e) {
+  return FISCAL_SUBORNOS.find(k => (e.despensa?.[k] || 0) >= 1) || null;
+}
+
 // Temporada 2 (clicker): as máquinas faturam F$ (cassino-clicker.js) e não dão mais coins
-// direto; coins vêm do câmbio e do bar. Fama, equipe e cardápio mexem no F$ (ctxClicker).
+// direto; coins vêm do câmbio e do bar. Fama, equipe, cardápio, harmonização e império mexem no F$ (ctxClicker).
 export const famaTotal = e => Object.keys(FAMA).reduce((t, id) => t + nivelFama(e, id), 0);
-export function ctxClicker(e) {
-  return { fama: Object.fromEntries(Object.keys(FAMA).map(id => [id, nivelFama(e, id)])), gg: Boolean(e.funcionarios?.gg), ll: Boolean(e.funcionarios?.ll), cast: Boolean(e.funcionarios?.cast),
-    cardapio: produtosNoBar(e).length + pratosNoBar(e).length, famaTotal: famaTotal(e), lugar: bonusLugar(e) };
+export function ctxClicker(e, agora = e?.ultimo || Date.now()) {
+  const h = harmonizacaoAtiva(e, agora);
+  const harm = Object.fromEntries(CK.ANDARES.map(a => [a.id, h[a.id].bonus]));
+  const imp = nivelImperio(e);
+  return {
+    fama: Object.fromEntries(Object.keys(FAMA).map(id => [id, nivelFama(e, id)])),
+    gg: Boolean(e.funcionarios?.gg), ll: Boolean(e.funcionarios?.ll), cast: Boolean(e.funcionarios?.cast),
+    cardapio: produtosNoBar(e).length + pratosNoBar(e).length,
+    cardapioBonus: bonusCardapio(e),
+    harm,
+    imperioFps: imp.fps,
+    bonusFazenda: bonusFazendaCambio(e),
+    alavancaQuente: Boolean(e.alavancaQuenteAte && agora < e.alavancaQuenteAte),
+    famaTotal: famaTotal(e),
+    lugar: bonusLugar(e),
+  };
 }
 // ---- Andares do prédio ----
 // O térreo é o salão de sempre (e.maquinas = as mesas que estão nele). Os andares de cima
@@ -993,8 +1216,8 @@ export function porMesas(e) {
 // folga: n células livres em volta · perto: até n células de uma dessas peças · turma: cada
 // vizinha dessas a até n células conta · fila: coladas lado a lado · parede/porta: até n células.
 export const REGRAS_LUGAR = {
-  domino:    { tipo: 'turma', de: ['domino', 'truco'], n: 4, cada: 0.15, max: 0.3, dica: 'Perto de outras mesas de dominó ou truco' },
-  truco:     { tipo: 'perto', de: ['bar'], n: 6, max: 0.3, dica: 'Perto do balcão' },
+  domino:    { tipo: 'turma', de: ['domino', 'truco'], n: 6, cada: 0.15, max: 0.3, dica: 'Perto de outras mesas de dominó ou truco' },
+  truco:     { tipo: 'perto', de: ['bar'], n: 8, max: 0.3, dica: 'Perto do balcão' },
   sinuca:    { tipo: 'folga', n: 2, max: 0.3, dica: 'Espaço em volta pro taco' },
   caca:      { tipo: 'fila', cada: 0.1, max: 0.3, dica: 'Em fileira, um colado no outro' },
   vinte:     { tipo: 'parede', n: 2, max: 0.3, dica: 'Encostada na parede do fundo' },
@@ -1093,7 +1316,7 @@ export function consumoBar(e) { return 4 + e.canteiros.length + movimentoCassino
 // Fichas por hora que o bar fatura vendendo o que tem no celeiro.
 export function rendaBar(e) {
   const pedido = consumoBar(e);
-  return produtosNoBar(e).reduce((t, c) => t + pedido * precoBar(e, c), 0) * multiplicadorGeral(e);
+  return produtosNoBar(e).reduce((t, c) => t + pedido * precoBar(e, c), 0) * multiplicadorGeral(e) * (1 + nivelImperio(e).bar);
 }
 // Fichas por hora: as máquinas mais as vendas do bar. Com "agora",
 // conta também a inauguração (×2 nas primeiras 48 h).
@@ -1178,7 +1401,7 @@ export function avancar(e, agora) {
   liberarGuardadas(e);
   if (e.clicker) {
     CK.garantirClicker(e, agora);
-    CK.avancarClicker(e.clicker, agora, ctxClicker(e), e.visto ?? e.ultimo);
+    CK.avancarClicker(e.clicker, agora, ctxClicker(e, agora), e.visto ?? e.ultimo);
     garantirAndares(e);
   }
   if (agora <= e.ultimo) return e;
@@ -1223,7 +1446,7 @@ function avancarMinutos(e, agora) {
       if (e.niveis.tratador) tratar(e, t);
       if (e.niveis.coletor || Object.keys(e.especialistas || {}).length) coletarFabricasAuto(e, t);
       if (Object.keys(e.especialistas || {}).length) operarEspecialistas(e, t);
-      e.canteiros.forEach(cant => {
+      if (nivel(e, 'fazendeiro') > 0 || ministroAtivo(e, t)) e.canteiros.forEach(cant => {
         if (!cant) return;
         const dur = tempoCultura(e, cant.cultura, t);
         while (cant.plantado + dur <= t) {
@@ -1296,6 +1519,7 @@ export const acoes = {
     e.canteiros[i] = replantar({ ...cant, plantado: agora });
     const drop = tentarDropMaterial(e, agora, 0.10, false, 'colheita');
     contarStat(e, 'colheitas', 1);
+    ativarAlavancaQuente(e, 30, agora);
     return { ok: true, porcoes: CULTURAS[cant.cultura].porcoes - sobra, venda, drop };
   },
   // Escolhe o que entra no lugar quando este canteiro for colhido (null volta pra mesma).
@@ -1461,6 +1685,38 @@ export const acoes = {
     e.fazendaLayout = limpo;
     return { ok: true };
   },
+  // Salva o layout completo de um andar do salão de uma vez (modo rascunho): só valida ao confirmar.
+  salvarLayoutSalao(e, novoLayout, andar = null) {
+    if (ehAndar(andar)) return noAndar(e, andar, v => acoes.salvarLayoutSalao(v, novoLayout));
+    garantirLayout(e);
+    if (!novoLayout || typeof novoLayout !== 'object' || Array.isArray(novoLayout)) {
+      return { ok: false, erro: 'Layout inválido.' };
+    }
+    const q = quantasPecas(e);
+    const limpo = {};
+    for (const tipo of Object.keys(novoLayout)) {
+      if (!Object.hasOwn(PECAS, tipo)) return { ok: false, erro: 'Peça desconhecida no layout.' };
+    }
+    for (const tipo of Object.keys(PECAS)) {
+      const alvo = q[tipo] || 0;
+      const lista = Array.isArray(novoLayout[tipo]) ? novoLayout[tipo] : [];
+      if (lista.length !== alvo) return { ok: false, erro: 'O layout não bate com as peças atuais deste andar.' };
+      if (!alvo) continue;
+      limpo[tipo] = [];
+      for (const pos of lista) {
+        if (!Array.isArray(pos) || pos.length < 2 || !Number.isInteger(pos[0]) || !Number.isInteger(pos[1])) {
+          return { ok: false, erro: 'Posição inválida no layout.' };
+        }
+        const g = giroValido(PECAS[tipo], pos[2] ?? 0);
+        limpo[tipo].push(g ? [pos[0], pos[1], g] : [pos[0], pos[1]]);
+      }
+    }
+    if (conflitosLayoutSalao(e, limpo).size > 0) {
+      return { ok: false, erro: 'Ainda há peças sobrepostas, na porta ou fora do salão.' };
+    }
+    e.layout = limpo;
+    return { ok: true };
+  },
   // Arrastar uma peça no modo de editar o salão ou a fazenda.
   mover(e, tipo, i, x, y, mapa = 'cassino', andar = null) {
     if (mapa !== 'fazenda' && ehAndar(andar)) return noAndar(e, andar, v => acoes.mover(v, tipo, i, x, y));
@@ -1565,19 +1821,93 @@ export const acoes = {
   clicker(e, op, args, agora) {
     if (!e.clicker || !Object.hasOwn(CK.acoesClicker, op)) return { ok: false, erro: '?' };
     const c = CK.garantirClicker(e, agora);
-    const ctx = ctxClicker(e);
+    const ctx = ctxClicker(e, agora);
     CK.avancarClicker(c, agora, ctx, agora);
     let r;
     if (op === 'comprar') {
       r = CK.acoesClicker.comprar(c, args[0], args[1]);
       if (r.ok) porMesas(e);
-    } else if (op === 'cliques' || op === 'evento') r = CK.acoesClicker[op](c, args[0], ctx, agora);
-    else if (op === 'cambio') {
+    } else if (op === 'cliques') {
+      const emAzarao = Boolean(c.buff?.tipo === 'azarao' && agora < c.buff.ate);
+      r = CK.acoesClicker.cliques(c, args[0], ctx, agora);
+      if (r.ok && r.setes > 0) {
+        const min = emAzarao ? Math.min(10, r.setes * 2) : Math.min(3, r.setes / 3); // 20s por 7-7-7 normal; 2 min no Azarão
+        avancarFazendaMinutos(e, min, agora);
+        r.fazendaSeg = Math.round(min * 60);
+        if (emAzarao) r.fazendaMin = min;
+      }
+    } else if (op === 'evento') {
+      const idEv = args[0], pratoArg = args[1] || null;
+      const ehTeste = Boolean(c.eventoTeste && c.eventoTeste.id === idEv);
+      const evPrev = Number.isSafeInteger(idEv) ? (ehTeste ? c.eventoTeste : CK.sorteioEvento(c, idEv)) : null;
+      let opts = null, pratoServido = null, coinsPrato = 0;
+      if (evPrev?.tipo === 'baleia' && pratoArg) {
+        const k = pratoArg === 'auto' ? melhorPratoBaleia(e) : pratoArg;
+        if (k && Object.hasOwn(COZINHA, k) && tierCardapio(k).tier >= 3 && (e.despensa?.[k] || 0) >= 1) {
+          pratoServido = k;
+          opts = { baleiaMult: 10 };
+        }
+      } else if (evPrev?.tipo === 'fiscal' && pratoArg) {
+        const k = pratoArg === 'auto' ? melhorSubornoFiscal(e) : pratoArg;
+        if (k && FISCAL_SUBORNOS.includes(k) && (e.despensa?.[k] || 0) >= 1) {
+          pratoServido = k;
+          opts = { jeitinhoChance: 0.85 };
+        }
+      }
+      r = CK.acoesClicker.evento(c, idEv, ctx, agora, opts);
+      if (r.ok) {
+        if (pratoServido) {
+          tirar(e, pratoServido, 1);
+          r.pratoServido = pratoServido;
+          if (r.tipo === 'baleia') {
+            coinsPrato = Math.round((ITENS[pratoServido]?.valor || 0) * 3);
+            ganhar(e, coinsPrato);
+            r.coinsPrato = coinsPrato;
+          }
+        }
+        if (r.tipo === 'fiado' || r.tipo === 'trapaceiro') {
+          avancarFazendaMinutos(e, 5, agora);
+          r.fazendaMin = 5;
+        }
+      }
+    } else if (op === 'cambio') {
       r = CK.acoesClicker.cambio(c, diaDe(agora), ctx);
       if (r.ok) ganhar(e, r.coins);
     } else if (op === 'andar') r = CK.acoesClicker.andar(c);
     else r = CK.acoesClicker[op](c, args[0]);
     return r;
+  },
+  patrocinio(e, id, agora) {
+    const p = PATROCINIOS[id];
+    if (!p || !e.clicker) return { ok: false, erro: 'Patrocínio inválido.' };
+    const c = CK.garantirClicker(e, agora);
+    const ctx = ctxClicker(e, agora);
+    CK.avancarClicker(c, agora, ctx, agora);
+    e.patrocinios ??= {};
+    const atual = e.patrocinios[id];
+    if (atual?.prox && agora < atual.prox) return { ok: false, erro: 'Patrocínio em recarga. Aguarde um pouco.' };
+    const custo = custoPatrocinio(e, id, agora);
+    if (c.fat < custo) return { ok: false, erro: 'F$ insuficiente.' };
+    c.fat -= custo;
+    e.patrocinios[id] = { ate: agora + p.dura, prox: agora + p.cooldown };
+    if (id === 'ministro') {
+      if (nivel(e, 'fazendeiro') > 0) e.fazendeiroBonusAte = Math.max(fazendeiroAte(e), agora) + 4 * HORA;
+      if (ministroAtivo(e, agora)) e.ministro.ate += 4 * HORA;
+    }
+    return { ok: true, id, custo, ate: e.patrocinios[id].ate, prox: e.patrocinios[id].prox };
+  },
+  resgatarRoteiro(e, agora) {
+    const rot = estadoRoteiro(e, agora);
+    if (!rot) return { ok: false, erro: 'Roteiro de inauguração já concluído.' };
+    if (!rot.pronto) return { ok: false, erro: 'Complete o objetivo antes de resgatar.' };
+    if (rot.premioF > 0 && e.clicker) {
+      CK.receber(e.clicker, rot.premioF);
+      CK.conferirConquistas(e.clicker);
+    }
+    if (rot.premioCoins > 0) ganhar(e, rot.premioCoins);
+    if (rot.vales > 0) e.vales = (e.vales || 0) + rot.vales;
+    e.roteiro = { passo: rot.indice + 1 };
+    return { ok: true, passo: rot.indice + 1, premioF: rot.premioF, premioCoins: rot.premioCoins, vales: rot.vales, fim: rot.indice + 1 >= ROTEIRO_INICIO.length };
   },
   // Visita surpresa: um amigo atravessa a tela; pegar vale 20 min de produção.
   visita(e, agora) {
@@ -1645,6 +1975,7 @@ export function estrelasGanhas(e) {
     + (marcoFazenda(e) >= 5 ? 1 : 0)
     + (conqs >= 15 ? 1 : 0)
     + ((e.vilaNivel || 0) >= 5 && (e.vilaPontos || 0) >= VILA_MIN_ESTRELA ? 1 : 0)
+    + (nivelImperio(e).estrela ? 1 : 0)
     + CK.estrelasFaturamento(e.clicker));
 }
 export function liberarGuardadas(e) {
@@ -1704,6 +2035,9 @@ export function recuarTempo(e, ms) {
   if (e.dropAte != null) e.dropAte -= ms;
   if (e.dropAteCat) for (const k of Object.keys(e.dropAteCat)) e.dropAteCat[k] -= ms;
   if (e.barracaDestaque?.em != null) e.barracaDestaque.em -= ms;
+  if (e.fazendeiroBonusAte != null) e.fazendeiroBonusAte -= ms;
+  if (e.alavancaQuenteAte != null) e.alavancaQuenteAte -= ms;
+  if (e.patrocinios) for (const p of Object.values(e.patrocinios)) { if (p.ate) p.ate -= ms; if (p.prox) p.prox -= ms; }
   if (e.clicker) { e.clicker.ultimo -= ms; e.clicker.ultLote -= ms; if (e.clicker.buff) e.clicker.buff.ate -= ms; }
 }
 
@@ -2005,6 +2339,7 @@ export const tempoReceita = (e, receita, agora = null) => {
   if (nivelMaestria(e, r.fabrica) >= 2) t = Math.round(t * 0.85);
   if ((e?.vilaNivel || 0) >= 4) t = Math.round(t * 0.92);
   if (agora != null && bonusDoDia(agora, e)?.id === 'artesao') t = Math.round(t * 0.85);
+  if (agora != null && patrocinioAtivo(e, 'fabricas', agora)) t = Math.round(t * 0.75);
   return t;
 };
 export function statusEspecialista(e, fabricaId, agora) {
@@ -2197,11 +2532,26 @@ export const MINISTRO_DIRETRIZES = {
   lucro:      { nome: 'Lucro máximo',        desc: 'Prioriza culturas e receitas de maior ganho por hora.' },
   entregas:   { nome: 'Foco em entregas',    desc: 'Direciona canteiros e fábricas pro que falta no Comboio e Banquete.' },
   equilibrio: { nome: 'Estoque equilibrado', desc: 'Mantém celeiro e despensa variados pro Balcão e Pedidos.' },
+  cassino:    { nome: 'Abastecer Cassino',   desc: 'Prioriza os pratos favoritos da Harmonização dos andares abertos e o cardápio do Bar.' },
 };
 export const ministroAtivo = (e, agora) => Boolean(e?.ministro?.ate && e.ministro.ate > agora);
 
-// Itens protegidos de venda pelo Ministro (faltam no Comboio/Banquete ou são insumos deles)
-function itensProtegidosMinistro(e, incluirBalcao = false) {
+// Favoritos da Harmonização dos andares abertos do cassino + itens do cardápio ativo do Bar.
+function itensCassinoMinistro(e, t) {
+  const favs = new Set(), card = new Set();
+  if (!e?.niveis?.bar) return { favs, card };
+  for (const id of noCardapio(e)) card.add(id);
+  if (e.clicker) {
+    const harm = harmonizacaoAtiva(e, t);
+    for (const a of CK.andaresAbertos(e.clicker)) {
+      for (const id of harm[a.id]?.favoritos || []) favs.add(id);
+    }
+  }
+  return { favs, card };
+}
+
+// Itens protegidos de venda pelo Ministro (faltam no Comboio/Banquete, favoritos do Cassino ou insumos deles)
+function itensProtegidosMinistro(e, incluirBalcao = false, t = e?.ultimo || Date.now()) {
   const prot = new Set();
   const adicionar = (item, prof = 0) => {
     if (!item || prof > 2) return;
@@ -2222,6 +2572,9 @@ function itensProtegidosMinistro(e, incluirBalcao = false) {
       if (ped && quanto(e, ped.item) < ped.qtd) adicionar(ped.item);
     }
   }
+  const { favs, card } = itensCassinoMinistro(e, t);
+  for (const id of favs) if (quanto(e, id) < (CULTURAS[id] ? 30 : 10)) adicionar(id);
+  for (const id of card) if (quanto(e, id) < (CULTURAS[id] ? 20 : 6)) adicionar(id);
   return prot;
 }
 
@@ -2240,7 +2593,8 @@ function operarMinistro(e, t, forcar = false) {
   e.ministro.ultimoCiclo = t;
   const log = (e.ministro.log ??= { canteiros: 0, fabricas: 0, vendas: 0, coins: 0 });
   const dir = MINISTRO_DIRETRIZES[e.ministro.diretriz] ? e.ministro.diretriz : 'lucro';
-  const prot = itensProtegidosMinistro(e, dir === 'entregas');
+  const prot = itensProtegidosMinistro(e, dir === 'entregas', t);
+  const { favs: favsCassino, card: cardCassino } = itensCassinoMinistro(e, t);
   const diaBonus = bonusDoDia(t, e)?.id || '';
   const temInsumos = recId => Object.entries(RECEITAS[recId]?.pede || {}).every(([k, q]) => quanto(e, k) >= q);
 
@@ -2258,6 +2612,16 @@ function operarMinistro(e, t, forcar = false) {
   };
   // Demanda direta do Comboio/Banquete (especialmente forte em 'entregas')
   for (const k of prot) somarDemanda(k, dir === 'entregas' ? 4 : 1.2);
+  // Demanda dos pratos/bebidas favoritos da Harmonização dos andares abertos e do cardápio do Bar
+  for (const k of favsCassino) {
+    const meta = CULTURAS[k] ? 30 : 8;
+    if (quanto(e, k) < meta) somarDemanda(k, dir === 'cassino' ? 6 : 2.2);
+  }
+  for (const k of cardCassino) {
+    if (favsCassino.has(k)) continue;
+    const meta = CULTURAS[k] ? 20 : 6;
+    if (quanto(e, k) < meta) somarDemanda(k, dir === 'cassino' ? 3.5 : 1.0);
+  }
   // Demanda de ração se houver animais
   const qtdBichos = Object.values(e.bichos || {}).reduce((s, l) => s + l.length, 0);
   if (qtdBichos > 0 && quanto(e, 'racao') < Math.max(12, qtdBichos * 2)) somarDemanda('racao', 5);
@@ -2305,6 +2669,9 @@ function operarMinistro(e, t, forcar = false) {
       if (fabId === 'moinho' || fabId === 'laticinio') {
         // Fábricas de insumos priorizam demanda da cadeia e estoques baixos
         base = dem * 100 - est * 3 + lucroHoraReceita(e, recId, t) * 0.1;
+      } else if (dir === 'cassino') {
+        const bFav = favsCassino.has(recId) ? 600 : cardCassino.has(recId) ? 250 : 0;
+        base = bFav + dem * 50 - est * 6 + lucroHoraReceita(e, recId, t) * 0.4;
       } else if (dir === 'entregas') {
         base = (prot.has(recId) ? 500 : 0) + dem * 40 + lucroHoraReceita(e, recId, t);
       } else if (dir === 'equilibrio') {
@@ -3000,6 +3367,7 @@ Object.assign(acoes, {
     if (!n) return { ok: false, erro: cheia ? 'Despensa cheia.' : 'Nada pronto ainda.' };
     const drop = tentarDropMaterial(e, agora, 0.14, false, 'fabrica');
     contarStat(e, 'fabricas', receitasRec);
+    ativarAlavancaQuente(e, 45, agora);
     return { ok: true, recolhidos: n, receitas: receitasRec, extras, cheia, drop };
   },
   venderItem(e, item, n) {
@@ -3020,11 +3388,13 @@ Object.assign(acoes, {
     for (const [k, q] of Object.entries(p.itens)) tirar(e, k, q);
     const multDia = bonusDoDia(agora, e)?.id === 'balcao' ? 1.25 : 1;
     const multVila = (e?.vilaNivel || 0) >= 2 ? 1.10 : 1;
-    const mult = multDia * multVila;
+    const multPat = patrocinioAtivo(e, 'feira', agora) ? 1.30 : 1;
+    const mult = multDia * multVila * multPat;
     const paga = Math.round(p.paga * mult);
     ganhar(e, paga);
     e.balcao[i] = { volta: agora + BALCAO.espera };
     const drop = tentarDropMaterial(e, agora, 0.12, false, 'balcao', 5 * MIN);
+    ativarAlavancaQuente(e, 60, agora);
     return { ok: true, valor: paga, drop };
   },
   dispensar(e, i, agora) {
@@ -3042,8 +3412,10 @@ Object.assign(acoes, {
     tirar(e, c.item, c.qtd);
     c.cheia = true;
     c.ajuda = false;
-    ganhar(e, c.paga);
-    return { ok: true, valor: c.paga, completa: cargaCompleta(e.carga) };
+    const paga = Math.round(c.paga * (patrocinioAtivo(e, 'feira', agora) ? 1.30 : 1));
+    ganhar(e, paga);
+    ativarAlavancaQuente(e, 60, agora);
+    return { ok: true, valor: paga, completa: cargaCompleta(e.carga) };
   },
   pedirAjudaCaixa(e, i, agora) {
     garantirCarga(e, agora);
@@ -3080,7 +3452,8 @@ Object.assign(acoes, {
     const multSeq = 1 + Math.min(0.40, seqAtual * 0.10);
     const multDia = bonusDoDia(agora, e)?.id === 'cargas' ? 1.25 : 1;
     const multExp = expresso ? 1.25 : 1;
-    const bonus = Math.round(e.carga.bonus * multDia * multExp * multSeq * dest.multCoins);
+    const multPat = patrocinioAtivo(e, 'feira', agora) ? 1.30 : 1;
+    const bonus = Math.round(e.carga.bonus * multDia * multExp * multSeq * dest.multCoins * multPat);
     ganhar(e, bonus);
     const mats = [];
     const qtdMat = (e.carga.caixas.length >= 5 ? 2 : 1) + (dest.matExtra || 0);
@@ -3096,6 +3469,7 @@ Object.assign(acoes, {
     e.cargaSeq = seqAtual + 1;
     e.carga = { volta: agora + CARGA.espera, proxima: e.carga.proxima };
     contarStat(e, 'cargas', 1);
+    ativarAlavancaQuente(e, 60, agora);
     return { ok: true, bonus, materiais: mats, destino: dest.nome, expresso, seq: e.cargaSeq, valesExtra, turboMin };
   },
   trocarCarga(e, agora) {

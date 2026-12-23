@@ -2653,3 +2653,14 @@ Mantém autor (nome do Discord, sem foto nem conta), data, respostas, reações 
 mensagens de sistema ficam de fora e cada anexo vira uma mensagem. O vídeo dos links do Medal baixado pelo
 exportador entra como anexo, no lugar do link. `--so <membros>` deixa o canal privado; `--testar` só conta.
 As mensagens levam `importadoDe: 'discord'` e `discordId`.
+
+### Integração Cassino 6.0 ↔ Fazenda 6.0
+
+- **Cardápio por Tier** (`TIER_CARDAPIO` em `public/cassino-regras.js`): itens vendendo no bar multiplicam o F$/s do cassino conforme a complexidade — Colheita `+3%`, Básico `+6%`, Artesanal `+11%`, Gourmet `+18%`.
+- **Harmonização por Andar** (`HARMONIZACAO_POOLS`, `favoritosAndar`, `harmonizacaoAtiva`): cada andar (Térreo, 1º, 2º e Sala VIP) tem 3 pratos/bebidas favoritos que giram a cada **2 dias** de forma determinística para todos os jogadores (`+25% / +45% / +65%` F$/s nas máquinas daquele andar).
+- **Demanda do Bar por Andares** (`TETO_COZINHA`): o consumo de pratos da cozinha escala com moderação pelos andares abertos (`3 → 4 → 5 → 6,5` pratos/h) para escoar fábricas avançadas sem inflacionar coins.
+- **Nível do Império** (`NIVEIS_IMPERIO`): 4 estágios combinados de Marco da Fazenda + Andares do Cassino (`Boteco da Roça`, `Complexo do Bairro`, `Resort da Estância`, `Império Fartus`), dando `+F$/s`, `+Bar`, `+vagas no cardápio` e `+1 ★` na temporada no nível 4.
+- **Câmbio turbinado pela Fazenda** (`CAMBIO` em `public/cassino-clicker.js`): base `80 coins`, crescimento `1,85×/dia`, com bônus de `+5%` por Marco acima do 1 e `+1,5%` por estrela de Maestria em fábricas.
+- **Patrocínios em F$** (`PATROCINIOS`, ação `patrocinio` em `server/jogos/cassino.js`): 4 buffs pagos em F$ (2h de duração, 4h de recarga) — *Festival da Colheita* (`-25%` tempo culturas), *Turno Extra nas Fábricas* (`-25%` tempo fábricas), *Feira VIP* (`+30%` Balcão e Cargas) e *Bônus de Expediente* (`+4h` Fazendeiro/Tratador e Ministro).
+- **Eventos Cruzados**: clicar em **Baleia** com prato Artesanal/Gourmet na Despensa serve o prato (`×10 F$/s` + `3×` valor em coins); **Fiscal** com Cappuccino/Vinho/Tábua sobe o jeitinho de `40%` para `85%`; **Fiado/Trapaceiro** adianta `+5 min` em plantações e fábricas (sem dropar materiais, preservando trocas na barraquinha); **7-7-7 no Azarão** adianta `+2 min` na Fazenda.
+- **Rework de UI (Cassino, Fazenda e Amigos):** HUD superior unificado (seletor de mundo, coins/h, botão-Cofre com coleta em 1 clique e controle de música em popover), tokens artesanais adaptáveis aos 3 temas (feltro/latão no Cassino, madeira/pergaminho na Fazenda, botões físicos 3D), Fazenda em tela cheia com HUD de 4 cantos (estilo Hay Day), Bandeja de Melhorias em 1 clique no Cassino (estilo Cookie Clicker) + Harmonização clicável na placa do andar + aba `Economia` unificada (Câmbio + Império + Patrocínios), e Friend Dock retrátil ordenado por prioridade (`!`) com Tour de Visitas (`◀ / ▶`).

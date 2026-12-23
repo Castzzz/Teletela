@@ -3,6 +3,11 @@
 // Usa as mesmas regras puras de xadrez-regras.js pra destacar lances legais na hora;
 // o servidor (server/jogos/xadrez.js) valida tudo, controla relógio e mexe na carteira.
 import * as X from './xadrez-regras.js';
+import { criarSonsXadrez } from './xadrez-sons.js';
+import {
+  capturarPosicoes, animarMovimento, criarPlanejamento,
+  carregarAberturas, reconstruirJogoAte, identificarAbertura, gerarPGN,
+} from './xadrez-extra.js';
 
 const APOSTAS = [0, 50, 100, 250, 500, 1000, 2500, 5000];
 const TEMPOS = [
@@ -43,13 +48,17 @@ export function configurarXadrez({ socket, appState, showToast }) {
   const palco = document.querySelector('#mesa-21');
   const titulo = document.querySelector('#titulo-21');
   const carteiraEl = document.querySelector('#carteira-21');
+  const tabWrapEl = $('.xadrez-tab-wrap');
   const tabEl = $('.xadrez-tabuleiro');
+  const setasSvgEl = $('.xd-setas');
   const promoEl = $('.xadrez-promo');
   const topoJogEl = $('.xadrez-jog-topo');
   const baseJogEl = $('.xadrez-jog-base');
   const statusEl = $('.xadrez-status');
   const painelControles = $('.xadrez-controles');
   const lancesEl = $('.xadrez-lances');
+  const aberturaEl = $('.xadrez-abertura');
+  const passadoAvisoEl = $('.xd-passado-aviso');
   const tabBtnAmigos = $('[data-xd-modo="amigos"]');
   const tabBtnBot = $('[data-xd-modo="bot"]');
 
@@ -59,40 +68,33 @@ export function configurarXadrez({ socket, appState, showToast }) {
   let recebidoEm = performance.now();
   let invertidoManual = false;
   let selecionada = null; // índice 0..63
+  let prelance = null; // { de, para } enfileirado durante a vez do adversário
+  let plyVer = null; // null = ao vivo; 0..N = vendo posição histórica
+  let ultimoVirado = false;
   let promoPendente = null; // { de, para }
   let valorPalpite = 100;
   let ignorarClique = false;
   let arraste = null; // { de, x, y, fantasma }: peça sendo arrastada
 
   let estiloPecas = localStorage.getItem('teletela-xadrez-pecas') || 'chessnut'; // 'chessnut' | 'pecas'
-  let temaTab = localStorage.getItem('teletela-xadrez-tema') || 'madeira'; // 'madeira' | 'torneio' | 'noite'
+  let temaTab = localStorage.getItem('teletela-xadrez-tema') || 'madeira'; // 'madeira' | 'torneio' | 'roxo' | 'noite'
   tabEl.dataset.tema = temaTab;
 
-  // ---- Áudio WebAudio discreto (madeira/captura/xeque) ----
-  let audioCtx = null;
-  function som(tipo) {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-      const t0 = audioCtx.currentTime;
-      const tocarNota = (f, d, onda = 'triangle', g = 0.06, at = 0, fim = null) => {
-        const o = audioCtx.createOscillator(), gn = audioCtx.createGain();
-        o.type = onda; o.frequency.setValueAtTime(f, t0 + at);
-        if (fim) o.frequency.exponentialRampToValueAtTime(fim, t0 + at + d);
-        gn.gain.setValueAtTime(0.0001, t0 + at);
-        gn.gain.exponentialRampToValueAtTime(g, t0 + at + 0.01);
-        gn.gain.exponentialRampToValueAtTime(0.0001, t0 + at + d);
-        o.connect(gn).connect(audioCtx.destination);
-        o.start(t0 + at); o.stop(t0 + at + d + 0.02);
-      };
-      if (tipo === 'lance') tocarNota(240, 0.065, 'triangle', 0.06, 0, 150);
-      else if (tipo === 'captura') { tocarNota(190, 0.09, 'sawtooth', 0.05, 0, 90); tocarNota(340, 0.06, 'triangle', 0.05, 0.02, 180); }
-      else if (tipo === 'xeque') { tocarNota(587, 0.12, 'triangle', 0.07, 0); tocarNota(784, 0.16, 'triangle', 0.07, 0.09); }
-      else if (tipo === 'fim') [523, 659, 784].forEach((f, i) => tocarNota(f, 0.22, 'triangle', 0.06, i * 0.08));
-    } catch {}
+  // ---- Sons (tema Moderno do Lance Claro) ----
+  const sons = criarSonsXadrez();
+  const som = tipo => sons.tocar(tipo);
+
+  function sincronizarControlesSom() {
+    const p = sons.preferencias();
+    const btnMudo = $('[data-xd-som-mudo]');
+    const rangeVol = $('[data-xd-som-vol]');
+    if (btnMudo) {
+      btnMudo.textContent = p.mudo ? '🔇' : '🔊';
+      btnMudo.setAttribute('aria-pressed', String(!p.mudo));
+    }
+    if (rangeVol) rangeVol.value = String(Math.round(p.volume * 100));
   }
+  sincronizarControlesSom();
 
   const pecaUrl = p => `xadrez/${estiloPecas}/${p}.svg`;
   const estadoAtivo = () => {
@@ -107,6 +109,11 @@ export function configurarXadrez({ socket, appState, showToast }) {
     const cor = minhaCor();
     const pad = cor === 'b';
     return invertidoManual ? !pad : pad;
+  };
+  const planejamento = criarPlanejamento({ tabEl, svgEl: setasSvgEl, viradoFn: virado });
+  const estaVendoPassado = () => {
+    const len = estadoAtivo()?.historico?.length || 0;
+    return plyVer !== null && plyVer < len;
   };
 
   function jogoLocal(st) {
@@ -126,9 +133,18 @@ export function configurarXadrez({ socket, appState, showToast }) {
 
   function podeJogarAgora() {
     const st = estadoAtivo();
-    if (!st || st.fase !== 'jogando') return false;
+    if (!st || st.fase !== 'jogando' || estaVendoPassado()) return false;
     if (modo === 'bot') return !st.pensando && st.vez === st.corJogador;
     return Boolean(st.eu) && st.vez === st.eu;
+  }
+
+  function podePrelance() {
+    const st = estadoAtivo();
+    if (!st || st.fase !== 'jogando' || estaVendoPassado()) return false;
+    const cor = minhaCor();
+    if (!cor) return false;
+    if (modo === 'bot') return st.pensando || st.vez !== st.corJogador;
+    return Boolean(st.eu) && st.vez !== st.eu;
   }
 
   function atualizarCarteira(c) {
@@ -235,20 +251,27 @@ export function configurarXadrez({ socket, appState, showToast }) {
     return ' Plateia: ' + r.pessoas.filter(p => p.pago > 0).map(p => `${p.nome} +${fmt(p.pago - p.valor)}`).join(', ') + '.';
   }
 
-  function desenharTabuleiro() {
+  function desenharTabuleiro({ animar = false } = {}) {
     const st = estadoAtivo();
-    const j = jogoLocal(st);
+    const hist = st?.historico || [];
+    const vendoPassado = estaVendoPassado();
+    const j = vendoPassado ? reconstruirJogoAte(hist, plyVer) : jogoLocal(st);
     const rev = virado();
-    const ult = st?.historico?.length ? st.historico.at(-1) : null;
-    const reiXeque = st?.xeque ? X.acharRei(j.tab, j.vez) : -1;
+    const antes = animar ? capturarPosicoes(tabEl, ultimoVirado) : null;
+    const ult = vendoPassado ? (plyVer > 0 ? hist[plyVer - 1] : null) : (hist.length ? hist.at(-1) : null);
+    const emXequeVis = vendoPassado ? X.emXeque(j, j.vez) : Boolean(st?.xeque);
+    const reiXeque = emXequeVis ? X.acharRei(j.tab, j.vez) : -1;
     const legaisSel = selecionada != null && podeJogarAgora()
       ? new Map(X.lancesLegais(j, selecionada).map(l => [l.para, l]))
       : new Map();
 
     const corTopo = rev ? 'w' : 'b';
     const corBase = rev ? 'b' : 'w';
-    topoJogEl.innerHTML = htmlJogador(corTopo, st);
-    baseJogEl.innerHTML = htmlJogador(corBase, st);
+    const stJog = vendoPassado && st
+      ? { ...st, capturas: j.capturas, vantagem: X.vantagemMaterial(j.tab) }
+      : st;
+    topoJogEl.innerHTML = htmlJogador(corTopo, stJog);
+    baseJogEl.innerHTML = htmlJogador(corBase, stJog);
     atualizarRelogiosDOM();
 
     const COLS = 'abcdefgh';
@@ -261,7 +284,8 @@ export function configurarXadrez({ socket, appState, showToast }) {
         const clara = (l + c) % 2 === 0;
         const p = j.tab[idx];
         const ehUlt = ult && (ult.de === idx || ult.para === idx);
-        const ehSel = selecionada === idx && podeJogarAgora();
+        const ehSel = selecionada === idx && (podeJogarAgora() || podePrelance());
+        const ehPre = !vendoPassado && prelance && (prelance.de === idx || prelance.para === idx);
         const alvo = legaisSel.get(idx);
         const ehXeque = idx === reiXeque;
         const coordLin = visCol === 0 ? `<span class="xd-c-lin">${8 - l}</span>` : '';
@@ -270,16 +294,41 @@ export function configurarXadrez({ socket, appState, showToast }) {
           ? `<img class="xd-peca" src="${pecaUrl(p)}" alt="${p}" draggable="false">`
           : '';
         const marca = alvo ? `<span class="xd-alvo${alvo.captura ? ' cap' : ''}"></span>` : '';
-        h += `<button type="button" class="xd-casa ${clara ? 'clara' : 'escura'}${ehUlt ? ' ult' : ''}${ehSel ? ' sel' : ''}${ehXeque ? ' xeque' : ''}" data-casa="${idx}" aria-label="${X.casaNome(idx)}">${coordLin}${coordCol}${marca}${pecaHtml}</button>`;
+        h += `<button type="button" class="xd-casa ${clara ? 'clara' : 'escura'}${ehUlt ? ' ult' : ''}${ehSel ? ' sel' : ''}${ehPre ? ' pre' : ''}${ehXeque ? ' xeque' : ''}" data-casa="${idx}" aria-label="${X.casaNome(idx)}">${coordLin}${coordCol}${marca}${pecaHtml}</button>`;
       }
     }
     tabEl.innerHTML = h;
     tabEl.dataset.tema = temaTab;
+    ultimoVirado = rev;
+    if (animar) animarMovimento(tabEl, tabWrapEl, antes, ult, rev);
+    planejamento.repintar();
+  }
+
+  function desenharAbertura() {
+    if (!aberturaEl) return;
+    const st = estadoAtivo();
+    const hist = st?.historico || [];
+    const ate = estaVendoPassado() ? plyVer : hist.length;
+    const ab = identificarAbertura(hist, ate);
+    if (!ab) { aberturaEl.hidden = true; return; }
+    aberturaEl.hidden = false;
+    aberturaEl.innerHTML = `${ab.eco ? `<b>${esc(ab.eco)}</b>` : ''}${esc(ab.nome)}`;
+    aberturaEl.title = `${ab.eco ? `${ab.eco} · ` : ''}${ab.nome}`;
   }
 
   function desenharLances() {
     const st = estadoAtivo();
     const hist = st?.historico || [];
+    const plyAtual = estaVendoPassado() ? plyVer : hist.length;
+    const btnPgn = $('[data-xd-pgn]');
+    if (btnPgn) btnPgn.disabled = !hist.length;
+    for (const btn of painel.querySelectorAll('[data-xd-nav]')) {
+      const a = btn.dataset.xdNav;
+      if (a === 'inicio' || a === 'ant') btn.disabled = !hist.length || plyAtual <= 0;
+      else btn.disabled = !hist.length || plyAtual >= hist.length;
+    }
+    if (passadoAvisoEl) passadoAvisoEl.hidden = !estaVendoPassado();
+    desenharAbertura();
     if (!hist.length) {
       lancesEl.innerHTML = '<p class="xd-vazio">Nenhum lance ainda.</p>';
       return;
@@ -287,11 +336,27 @@ export function configurarXadrez({ socket, appState, showToast }) {
     let h = '<ol class="xd-lances-lista">';
     for (let i = 0; i < hist.length; i += 2) {
       const w = hist[i], b = hist[i + 1];
-      h += `<li><span class="xd-num">${Math.floor(i / 2) + 1}.</span><b>${esc(w.san)}</b><b>${b ? esc(b.san) : ''}</b></li>`;
+      const pw = i + 1, pb = i + 2;
+      h += `<li><span class="xd-num">${Math.floor(i / 2) + 1}.</span>`
+        + `<button type="button" class="xd-lance-btn${plyAtual === pw ? ' atual' : ''}" data-xd-ply="${pw}">${esc(w.san)}</button>`
+        + `${b ? `<button type="button" class="xd-lance-btn${plyAtual === pb ? ' atual' : ''}" data-xd-ply="${pb}">${esc(b.san)}</button>` : '<span></span>'}</li>`;
     }
     h += '</ol>';
     lancesEl.innerHTML = h;
-    lancesEl.scrollTop = lancesEl.scrollHeight;
+    const ativoBtn = lancesEl.querySelector('.xd-lance-btn.atual');
+    if (ativoBtn) ativoBtn.scrollIntoView({ block: 'nearest' });
+    else lancesEl.scrollTop = lancesEl.scrollHeight;
+  }
+
+  function irParaPly(novoPly) {
+    const hist = estadoAtivo()?.historico || [];
+    if (!hist.length) return;
+    const alvo = Math.max(0, Math.min(hist.length, novoPly));
+    plyVer = alvo >= hist.length ? null : alvo;
+    selecionada = null;
+    planejamento.limpar();
+    desenharTabuleiro({ animar: true });
+    desenharLances();
   }
 
   function desenharPainel() {
@@ -392,9 +457,9 @@ export function configurarXadrez({ socket, appState, showToast }) {
     }
   }
 
-  function desenhar() {
+  function desenhar({ animar = false } = {}) {
     desenharPainel();
-    desenharTabuleiro();
+    desenharTabuleiro({ animar });
     desenharLances();
   }
 
@@ -435,40 +500,103 @@ export function configurarXadrez({ socket, appState, showToast }) {
     const ult = hist.at(-1);
     if (depois.fase === 'fim') som('fim');
     else if (ult.xeque) som('xeque');
+    else if (ult.promo) som('promocao');
+    else if (ult.roque) som('roque');
     else if (ult.captura) som('captura');
     else som('lance');
   }
 
   function aplicarEstado(d) {
     recebidoEm = performance.now();
-    if (promoPendente && (modo === 'bot' ? d.bot : d.mesa)?.fase === 'fim') { promoPendente = null; promoEl.hidden = true; }
+    const alvoAtual = modo === 'bot' ? d.bot : d.mesa;
+    if (promoPendente && alvoAtual?.fase === 'fim') { promoPendente = null; promoEl.hidden = true; }
+    let moveuAtivo = false;
     if (d.mesa) {
       const ant = mesa?.historico?.length || 0;
+      const novaPartida = mesa && d.mesa.partida !== mesa.partida;
       mesa = d.mesa;
-      if (modo === 'amigos') tocarSomDoUltimo(ant, mesa);
+      if (modo === 'amigos') {
+        if (novaPartida || mesa.fase !== 'jogando') prelance = null;
+        if (novaPartida) plyVer = null;
+        if (mesa.historico.length !== ant) {
+          moveuAtivo = true;
+          planejamento.limpar();
+          if (mesa.fase === 'jogando' && mesa.eu && mesa.vez === mesa.eu) plyVer = null;
+          tocarSomDoUltimo(ant, mesa);
+        }
+      }
     }
     if (d.bot) {
       const ant = bot?.historico?.length || 0;
+      const reset = !bot?.ativo && d.bot.ativo;
       bot = d.bot;
-      if (modo === 'bot') tocarSomDoUltimo(ant, bot);
+      if (modo === 'bot') {
+        if (reset || bot.fase !== 'jogando') prelance = null;
+        if (reset) plyVer = null;
+        if ((bot.historico?.length || 0) !== ant) {
+          moveuAtivo = true;
+          planejamento.limpar();
+          if (bot.fase === 'jogando' && !bot.pensando && bot.vez === bot.corJogador) plyVer = null;
+          tocarSomDoUltimo(ant, bot);
+        }
+      }
     }
-    desenhar();
+    desenhar({ animar: moveuAtivo });
+    // Executa pré-lance enfileirado assim que virar a sua vez (se continuar legal).
+    if (prelance && podeJogarAgora()) {
+      const { de, para } = prelance;
+      prelance = null;
+      const j = jogoLocal(estadoAtivo());
+      const cands = X.lancesLegais(j, de).filter(l => l.para === para);
+      if (cands.length) {
+        enviarLance(de, para, cands[0].promo ? 'Q' : null);
+      } else {
+        desenharTabuleiro();
+      }
+    }
   }
 
-  // ---- Cliques e arrastar no tabuleiro ----
+  // ---- Cliques e arrastar no tabuleiro (jogar ou agendar pré-lance) ----
   tabEl.addEventListener('click', ev => {
     const b = ev.target.closest('[data-casa]');
-    if (!b || ignorarClique || !podeJogarAgora()) return;
+    if (!b || ignorarClique) return;
     const idx = Number(b.dataset.casa);
-    const st = estadoAtivo(), j = jogoLocal(st);
-    if (selecionada != null) {
-      if (selecionada === idx) { selecionada = null; return desenharTabuleiro(); }
-      const cands = X.lancesLegais(j, selecionada).filter(l => l.para === idx);
-      if (cands.length) return tentarMover(selecionada, idx);
+    const st = estadoAtivo();
+    if (!st) return;
+    if (podeJogarAgora()) {
+      const j = jogoLocal(st);
+      if (selecionada != null) {
+        if (selecionada === idx) { selecionada = null; return desenharTabuleiro(); }
+        const cands = X.lancesLegais(j, selecionada).filter(l => l.para === idx);
+        if (cands.length) return tentarMover(selecionada, idx);
+      }
+      const p = j.tab[idx];
+      if (p && p[0] === j.vez) { selecionada = idx; desenharTabuleiro(); }
+      else if (selecionada != null) { selecionada = null; desenharTabuleiro(); }
+      return;
     }
-    const p = j.tab[idx];
-    if (p && p[0] === j.vez) { selecionada = idx; desenharTabuleiro(); }
-    else if (selecionada != null) { selecionada = null; desenharTabuleiro(); }
+    if (podePrelance()) {
+      const cor = minhaCor();
+      const p = st.tab[idx];
+      if (selecionada != null) {
+        if (selecionada === idx) { selecionada = null; prelance = null; return desenharTabuleiro(); }
+        if (!p || p[0] !== cor) {
+          prelance = { de: selecionada, para: idx };
+          selecionada = null;
+          return desenharTabuleiro();
+        }
+      }
+      if (p && p[0] === cor) { selecionada = idx; desenharTabuleiro(); }
+      else if (selecionada != null || prelance) { selecionada = null; prelance = null; desenharTabuleiro(); }
+    }
+  });
+
+  // Botão direito também cancela pré-lance / seleção.
+  tabEl.addEventListener('pointerdown', ev => {
+    if (ev.button === 2 && (prelance || selecionada != null)) {
+      prelance = null; selecionada = null;
+      desenharTabuleiro();
+    }
   });
 
   // Arrastar com o ponteiro (mouse e toque): o arrastar nativo do HTML não funciona dentro de
@@ -483,10 +611,13 @@ export function configurarXadrez({ socket, appState, showToast }) {
     arraste = null;
   }
   tabEl.addEventListener('pointerdown', ev => {
-    if (ev.button !== 0 || !ev.isPrimary || !podeJogarAgora()) return;
+    if (ev.button !== 0 || !ev.isPrimary) return;
+    const jog = podeJogarAgora(), pre = !jog && podePrelance();
+    if (!jog && !pre) return;
     const idx = casaEm(ev.clientX, ev.clientY), st = estadoAtivo();
-    if (idx == null || st.tab[idx]?.[0] !== st.vez) return;
-    arraste = { de: idx, x: ev.clientX, y: ev.clientY, fantasma: null };
+    const corDono = jog ? st.vez : minhaCor();
+    if (idx == null || st.tab[idx]?.[0] !== corDono) return;
+    arraste = { de: idx, x: ev.clientX, y: ev.clientY, fantasma: null, pre };
   });
   window.addEventListener('pointermove', ev => {
     if (!arraste) return;
@@ -507,14 +638,22 @@ export function configurarXadrez({ socket, appState, showToast }) {
   });
   window.addEventListener('pointerup', ev => {
     if (!arraste) return;
-    const { de, fantasma } = arraste;
+    const { de, fantasma, pre } = arraste;
     soltarArraste();
     if (!fantasma) return; // foi só um clique
     // O clique que vem logo depois de soltar não pode mexer na seleção.
     ignorarClique = true;
     setTimeout(() => { ignorarClique = false; });
     const para = casaEm(ev.clientX, ev.clientY);
-    if (para != null && para !== de) tentarMover(de, para);
+    if (para != null && para !== de) {
+      if (pre && podePrelance()) {
+        prelance = { de, para };
+        selecionada = null;
+        desenharTabuleiro();
+      } else {
+        tentarMover(de, para);
+      }
+    }
   });
   window.addEventListener('pointercancel', soltarArraste);
 
@@ -532,14 +671,50 @@ export function configurarXadrez({ socket, appState, showToast }) {
     if (d.xdModo) {
       if (d.xdModo === 'amigos' && !appState.currentChannelId) return showToast('Entre numa call pra jogar na mesa dos amigos.', 'info');
       modo = d.xdModo;
-      selecionada = promoPendente = null;
+      selecionada = prelance = promoPendente = plyVer = null;
       promoEl.hidden = true;
       invertidoManual = false;
+      planejamento.limpar();
       consultar();
       desenhar();
       return;
     }
     if (d.xdInverter != null) { invertidoManual = !invertidoManual; desenharTabuleiro(); return; }
+    if (d.xdPly != null) { irParaPly(Number(d.xdPly)); return; }
+    if (d.xdNav) {
+      const hist = estadoAtivo()?.historico || [];
+      const atual = estaVendoPassado() ? plyVer : hist.length;
+      if (d.xdNav === 'inicio') irParaPly(0);
+      else if (d.xdNav === 'ant') irParaPly(atual - 1);
+      else if (d.xdNav === 'prox') irParaPly(atual + 1);
+      else if (d.xdNav === 'fim') irParaPly(hist.length);
+      return;
+    }
+    if (d.xdPgn != null) {
+      const st = estadoAtivo();
+      const hist = st?.historico || [];
+      if (!hist.length) return;
+      const brancas = modo === 'bot'
+        ? (st.corJogador === 'w' ? (st.nomeJogador || appState.myUser?.name || 'Você') : `Chefão (${st.info?.motor || 'Bot'})`)
+        : (st.assentos?.w?.nome || 'Brancas');
+      const pretas = modo === 'bot'
+        ? (st.corJogador === 'b' ? (st.nomeJogador || appState.myUser?.name || 'Você') : `Chefão (${st.info?.motor || 'Bot'})`)
+        : (st.assentos?.b?.nome || 'Pretas');
+      const pgn = gerarPGN({ historico: hist, brancas, pretas, resultado: st.resultado, abertura: identificarAbertura(hist) });
+      try {
+        await navigator.clipboard.writeText(pgn);
+        showToast('PGN copiado! Pode colar direto no Lance Claro.', 'success');
+      } catch {
+        showToast('Não foi possível copiar o PGN.', 'error');
+      }
+      return;
+    }
+    if (d.xdSomMudo != null) {
+      const p = sons.configurar({ mudo: !sons.preferencias().mudo });
+      sincronizarControlesSom();
+      if (!p.mudo) som('lance');
+      return;
+    }
     if (d.xdSentar) {
       const r = await pedir({ acao: 'sentar', cor: d.xdSentar, aposta: mesa?.aposta });
       if (r.erro) showToast(r.erro, 'error');
@@ -599,6 +774,33 @@ export function configurarXadrez({ socket, appState, showToast }) {
       desenharTabuleiro();
     }
   });
+  painel.addEventListener('input', ev => {
+    const inp = ev.target.closest('[data-xd-som-vol]');
+    if (!inp) return;
+    sons.configurar({ volume: Number(inp.value) / 100, mudo: Number(inp.value) === 0 });
+    sincronizarControlesSom();
+  });
+
+  // Atalhos de teclado (quando o Xadrez está aberto e fora de campos de texto)
+  window.addEventListener('keydown', ev => {
+    if (painel.hidden || palco.hidden) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const hist = estadoAtivo()?.historico || [];
+    const atual = estaVendoPassado() ? plyVer : hist.length;
+    if (ev.key === 'ArrowLeft') { ev.preventDefault(); irParaPly(atual - 1); }
+    else if (ev.key === 'ArrowRight') { ev.preventDefault(); irParaPly(atual + 1); }
+    else if (ev.key === 'Home') { ev.preventDefault(); irParaPly(0); }
+    else if (ev.key === 'End') { ev.preventDefault(); irParaPly(hist.length); }
+    else if (ev.key === 'Escape') {
+      if (planejamento.temMarcacoes()) planejamento.limpar();
+      else if (prelance || selecionada != null) { prelance = selecionada = null; desenharTabuleiro(); }
+      else if (estaVendoPassado()) irParaPly(hist.length);
+    } else if ((ev.key === 'f' || ev.key === 'F') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      invertidoManual = !invertidoManual;
+      desenharTabuleiro();
+    }
+  });
 
   // Inicializa selects de aparência
   const selPecas = $('[data-xd-estilo="pecas"]');
@@ -643,6 +845,7 @@ export function configurarXadrez({ socket, appState, showToast }) {
     if (ev.detail?.jogo === 'xadrez') {
       titulo.textContent = 'Xadrez';
       if (!appState.currentChannelId) modo = 'bot';
+      carregarAberturas().then(() => desenharAbertura());
       consultar();
     }
   });

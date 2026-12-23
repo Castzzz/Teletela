@@ -669,6 +669,13 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (r.ok) salvarJa();
           break;
         }
+        case 'salvarLayoutSalao': {
+          if (!p.layout || typeof p.layout !== 'object' || Array.isArray(p.layout)) return cb({ erro: 'Layout inválido.' });
+          const andar = R.ehAndar(p.andar) ? p.andar : null;
+          r = R.acoes.salvarLayoutSalao(j.estado, p.layout, andar);
+          if (r.ok) { if (j.estado.clicker) R.porMesas(j.estado); salvarJa(); }
+          break;
+        }
         case 'girar':
           if (!de(R.PECAS, p.tipo) || !inteiro(p.i)) return cb({ erro: 'Escolha a peça.' });
           r = R.acoes.girar(j.estado, p.tipo, p.i, R.ehAndar(p.andar) ? p.andar : null);
@@ -707,12 +714,21 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
             args = [p.n];
           } else if (op === 'evento') {
             if (!Number.isSafeInteger(p.id)) return cb({ erro: 'Sumiu!' });
-            args = [p.id];
+            const prato = typeof p.prato === 'string' && (p.prato === 'auto' || de(R.COZINHA, p.prato)) ? p.prato : null;
+            r = rodar(e => R.acoes.clicker(e, 'evento', prato ? [p.id, prato] : [p.id], t), { gravarJa: false });
+            break;
           } else return cb({ erro: 'Ação inválida.' });
           r = R.acoes.clicker(j.estado, op, args, t);
           if (r.ok) salvar();
           break;
         }
+        case 'patrocinio':
+          if (!de(R.PATROCINIOS, p.id)) return cb({ erro: 'Patrocínio inválido.' });
+          r = rodar(e => R.acoes.patrocinio(e, p.id, t), { renda: false });
+          break;
+        case 'resgatarRoteiro':
+          r = rodar(e => R.acoes.resgatarRoteiro(e, t), { renda: false });
+          break;
         // Cardápio do bar: a lista inteira, na ordem.
         case 'cardapio':
           if (!Array.isArray(p.lista) || p.lista.length > 20) return cb({ erro: 'Cardápio inválido.' });

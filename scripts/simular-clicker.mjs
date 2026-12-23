@@ -20,13 +20,39 @@ if (process.env.CC) K.CAMBIO.cresce = Number(process.env.CC); // pra calibrar o 
 const DIA = 24 * K.HORA;
 
 const PERFIS = {
-  // joga 3× por dia, 30 min cada, clicando 6/s e pegando todo evento que aparece
-  ativo:   { sessoes: [9, 14, 21], minutos: 30, cps: 6 },
+  // joga 3× por dia, 30 min cada, clicando 6/s e pegando todo evento que aparece (só cassino)
+  ativo:   { sessoes: [9, 14, 21], minutos: 30, cps: 6, hibrido: false },
+  // mesmo ritmo do ativo, mas jogando Fazenda junto (cardápio por tier, harmonização, império, marcos)
+  hibrido: { sessoes: [9, 14, 21], minutos: 30, cps: 6, hibrido: true },
   // abre 4× por dia, 3 min, clica pouco
-  casual:  { sessoes: [8, 12, 18, 22], minutos: 3, cps: 1 },
+  casual:  { sessoes: [8, 12, 18, 22], minutos: 3, cps: 1, hibrido: false },
   // abre 1× por dia, 2 min
-  sumido:  { sessoes: [20], minutos: 2, cps: 0.5 },
+  sumido:  { sessoes: [20], minutos: 2, cps: 0.5, hibrido: false },
 };
+
+// Simula a evolução da Fazenda do jogador híbrido ao longo dos 30 dias.
+function ctxHibrido(d, c) {
+  const dia = d + 1;
+  const marco = dia >= 18 ? 5 : dia >= 11 ? 4 : dia >= 5 ? 3 : dia >= 2 ? 2 : 1;
+  const maestrias = Math.min(18, Math.floor(Math.max(0, dia - 3) * 0.7));
+  // Cardápio cresce em vagas e qualidade dos pratos conforme os Marcos abrem
+  const cardapioBonus = dia >= 18 ? 1.25 : dia >= 11 ? 0.80 : dia >= 5 ? 0.45 : dia >= 2 ? 0.20 : 0.06;
+  // Harmonização: ~2 favoritos ativos nos andares já abertos (3 no fim da temporada)
+  const h = dia >= 16 ? 0.65 : dia >= 7 ? 0.45 : dia >= 2 ? 0.25 : 0;
+  const harm = { terreo: h, a1: dia >= 3 ? h : 0, a2: dia >= 8 ? h : 0, vip: dia >= 15 ? h : 0 };
+  // Nível do Império (combina Marco + Andares)
+  let imperioFps = 0;
+  if (marco >= 5 && c.vip) imperioFps = 0.50;
+  else if (marco >= 4 && c.andares >= 2) imperioFps = 0.30;
+  else if (marco >= 3 && c.andares >= 1) imperioFps = 0.18;
+  else if (marco >= 2) imperioFps = 0.08;
+  const bonusFazenda = (marco - 1) * K.CAMBIO.marcoFazenda + maestrias * K.CAMBIO.maestriaPorEstrela;
+  return {
+    cardapioBonus, harm, imperioFps, bonusFazenda,
+    famaTotal: Math.min(10, Math.floor(dia / 3)),
+    lugar: Object.fromEntries(K.IDS.map(id => [id, 0.20])),
+  };
+}
 
 function ganhoDe(c, ctx, f) {
   const antes = K.fpsBase(c, ctx);
@@ -75,11 +101,12 @@ function simular(nome, p) {
   const t0 = Date.UTC(2027, 0, 3, 6);
   const c = K.novoClicker(t0);
   // metade do bônus de lugar: quem não caprichou na arrumação
-  const ctx = { cardapio: 3, famaTotal: 0, lugar: Object.fromEntries(K.IDS.map(id => [id, 0.15])) };
+  const ctxBase = { cardapioBonus: 0.12, famaTotal: 0, lugar: Object.fromEntries(K.IDS.map(id => [id, 0.15])) };
   let visto = t0, coins = 0, eventos = 0, coinsDia = 0;
   const linhas = [];
   let clickAcum = 0;
   for (let d = 0; d < DIAS; d++) {
+    const ctx = p.hibrido ? ctxHibrido(d, c) : ctxBase;
     for (const h of p.sessoes) {
       const ini = t0 + d * DIA + (h - 9) * K.HORA;
       // tempo fora: só rende quem tem gerente depois de 2 h

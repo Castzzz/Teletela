@@ -50,7 +50,14 @@
   --clara: #f0d9b5; --escura: #b58863; --coord-c: #8c6240; --coord-e: #f0d9b5;
 }
 .xadrez-tabuleiro[data-tema="torneio"] { --clara: #eeeed2; --escura: #769656; --coord-c: #5b7840; --coord-e: #eeeed2; }
+.xadrez-tabuleiro[data-tema="roxo"] { --clara: #e8e1f5; --escura: #7c62a8; --coord-c: #5e4787; --coord-e: #f1ecfb; }
 .xadrez-tabuleiro[data-tema="noite"] { --clara: #9ea9bd; --escura: #4c5a74; --coord-c: #323c4f; --coord-e: #d5deed; }
+
+/* Camada SVG de setas e círculos de planejamento (estilo Chess.com / Lance Claro) */
+.xd-setas {
+  position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px);
+  z-index: 8; pointer-events: none; border-radius: 9px;
+}
 
 .xd-casa {
   position: relative; display: grid; place-items: center; padding: 0; border: 0; margin: 0;
@@ -60,6 +67,7 @@
 .xd-casa.escura { background: var(--escura); }
 .xd-casa.ult::before { content: ''; position: absolute; inset: 0; background: rgb(255 218 68 / 42%); pointer-events: none; }
 .xd-casa.sel::before { content: ''; position: absolute; inset: 0; background: rgb(44 232 245 / 42%); pointer-events: none; }
+.xd-casa.pre::before { content: ''; position: absolute; inset: 0; background: rgb(235 77 61 / 46%); pointer-events: none; }
 .xd-casa.xeque { background: radial-gradient(circle, #ff4d5a 0%, #c81928 75%) !important; }
 .xd-casa:focus-visible { outline: 3px solid #2ce8f5; outline-offset: -3px; z-index: 4; }
 
@@ -171,15 +179,44 @@ button.xd-palpite:hover { border-color: #feae34; }
 
 .xadrez-card h4 { margin: 0; font-size: .84rem; color: var(--text-header); display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .xadrez-card h4 .xd-btn { flex: 0 0 auto; padding: .24rem .62rem; font-size: .82rem; }
+.xd-lances-acoes { display: flex; gap: .3rem; }
+.xadrez-abertura {
+  margin: 0; padding: .28rem .55rem; border-radius: 8px; font-size: .78rem; font-weight: 600;
+  color: var(--text-header); background: var(--bg-tertiary); border: 1px solid var(--border-subtle);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.xadrez-abertura[hidden] { display: none; }
+.xadrez-abertura b { color: #feae34; margin-right: .35rem; font-variant-numeric: tabular-nums; }
+.xd-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; }
+.xd-nav .xd-btn { padding: .3rem .2rem; font-size: .78rem; font-variant-numeric: tabular-nums; }
+.xd-passado-aviso {
+  margin: 0; display: flex; align-items: center; justify-content: space-between; gap: .45rem;
+  padding: .32rem .5rem; border-radius: 8px; font-size: .78rem; font-weight: 700;
+  background: color-mix(in srgb, #feae34 14%, var(--bg-tertiary)); border: 1px solid #feae34; color: var(--text-header);
+}
+.xd-passado-aviso[hidden] { display: none; }
+.xd-passado-aviso .xd-btn { flex: none; padding: .22rem .55rem; font-size: .76rem; }
 .xadrez-lances { max-height: 14rem; overflow-y: auto; font-size: .8rem; color: var(--text-muted); }
 .xd-vazio { margin: 0; }
-.xd-lances-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; }
+.xd-lances-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: .18rem; }
 .xd-lances-lista li {
-  display: grid; grid-template-columns: 2rem 1fr 1fr; gap: .3rem; padding: .2rem .4rem; border-radius: 6px;
+  display: grid; grid-template-columns: 2rem 1fr 1fr; gap: .25rem; align-items: center; padding: .14rem .3rem; border-radius: 6px;
 }
 .xd-lances-lista li:nth-child(odd) { background: var(--bg-tertiary); }
 .xd-lances-lista .xd-num { color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.xd-lances-lista b { color: var(--text-header); font-weight: 700; }
+.xd-lance-btn {
+  text-align: left; padding: .16rem .38rem; border: 0; border-radius: 5px; background: none;
+  color: var(--text-header); font: 700 .8rem/1.2 inherit; cursor: pointer;
+}
+.xd-lance-btn:hover { background: rgb(255 255 255 / 10%); }
+.xd-lance-btn.atual { background: color-mix(in srgb, #feae34 28%, transparent); color: #fee761; box-shadow: inset 0 0 0 1px rgb(254 174 52 / 60%); }
+
+/* Controles de som (tema Moderno do Lance Claro) */
+.xd-som-ctrl { display: flex; align-items: center; justify-content: space-between; gap: .6rem; font-size: .82rem; color: var(--text-muted); }
+.xd-som-vol { display: flex; align-items: center; gap: .42rem; flex: 1; }
+.xd-som-vol .xd-btn { flex: none; padding: .34rem .48rem; line-height: 1; }
+.xd-som-vol input[type="range"] { width: 100%; accent-color: #feae34; cursor: pointer; }
+.xd-dica-setas { margin: 0; font-size: .73rem; line-height: 1.35; color: var(--text-muted); }
 
 /* Arte do cartão no Salão de Jogos */
 .salao-arte-xadrez {
