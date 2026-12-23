@@ -64,7 +64,8 @@ test('árvore: caminho, copa só com 10 estrelas no galho, uma por galho e sem s
   assert.match(R.acoes.legado(e, 'copa_mao').erro, new RegExp(`10 ★ gastas no galho Cassino \\(tem ${tem}\\)`));
   for (const id of ['cofre', 'boteco', 'turno', 'fiado', 'calo']) R.acoes.legado(e, id);
   assert.ok(R.acoes.legado(e, 'copa_mao').ok);
-  assert.match(R.acoes.legado(e, 'copa_casa').erro, /uma copa por galho/);
+  assert.match(R.acoes.legado(e, 'copa_casa').erro, /Trancado: você escolheu Rei da alavanca/);
+  for (const id of Object.keys(R.LEGADO)) if (R.LEGADO[id].copa) assert.equal(R.rivalCopa(R.rivalCopa(id)), id);
   assert.equal(R.acoes.legado(e, 'copa_mao').erro, 'Você já aprendeu.');
   assert.equal(e.estrelas, 50 - R.estrelasNaArvore(e));
   // a ponte leva de um galho pro outro sem passar pelo tronco do vizinho

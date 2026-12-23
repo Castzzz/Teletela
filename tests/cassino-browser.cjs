@@ -281,7 +281,10 @@ app.whenReady().then(async () => {
     await click(c, `[data-legado="${id}"]`);
     await until(c, `${estrelas} === ${tem -= custo}`);
   }
+  await click(c, '[data-no-arvore="copa_bar"]');
+  if (!/tranca Magnata/.test(await js(c, 'document.querySelector(".arv-escolha").textContent'))) throw Error('A copa não avisa o que ela tranca');
   await click(c, '[data-no-arvore="copa_casa"]');
+  await until(c, 'Boolean(document.querySelector("[data-no-arvore=copa_casa] .arv-preco svg"))');
   if (!/uma copa por galho/.test(await js(c, 'document.querySelector(".arv-trava").textContent'))) throw Error('A 2ª copa do galho não travou');
   await click(c, '[data-arv-zoom="0"]');
   const fora = await js(c, '(() => { const s = document.querySelector(".arv-janela").getBoundingClientRect(); return [...document.querySelectorAll(".arv-no")].filter(n => { const r = n.getBoundingClientRect(); return r.left < s.left || r.right > s.right || r.top < s.top || r.bottom > s.bottom; }).map(n => n.dataset.noArvore); })()');

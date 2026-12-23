@@ -1266,6 +1266,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const M = R.MAPA_ARVORE, ids = Object.keys(R.LEGADO);
     if (!noArvore) noArvore = ids.find(id => estadoNo(id) === 'pode') || ids[0];
     const tem = id => R.legado(e, id) > 0;
+    const trancada = id => Boolean(R.rivalCopa(id) && tem(R.rivalCopa(id)));
+    const CADEADO = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><rect x="4" y="11" width="16" height="10"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
     const linha = (a, b, ramo, um, dois) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${um && dois ? 'cheia' : um || dois ? 'aberta' : 'fechada'} arv-${ramo}"/>`;
     const linhas = ids.flatMap(id => {
       const l = R.LEGADO[id];
@@ -1273,8 +1275,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     }).sort((a, b) => a.includes('"cheia') - b.includes('"cheia')).join('');
     const nos = ids.map(id => {
       const l = R.LEGADO[id], est = estadoNo(id);
-      return `<button type="button" class="arv-no arv-${l.ramo} c-${l.camada} ${est}" style="left:${l.x}px;top:${l.y}px" data-no-arvore="${id}" aria-pressed="${id === noArvore}" title="${l.nome}: ${l.efeito}" aria-label="${l.nome}, ${tem(id) ? 'aprendido' : `custa ${l.custo} estrela${l.custo > 1 ? 's' : ''}`}">`
-        + `<img src="cassino/arvore/${id}.png" alt="" width="24" height="24" draggable="false">${tem(id) ? '' : `<span class="arv-preco">${l.custo}</span>`}</button>`;
+      return `<button type="button" class="arv-no arv-${l.ramo} c-${l.camada} ${est}" style="left:${l.x}px;top:${l.y}px" data-no-arvore="${id}" aria-pressed="${id === noArvore}" title="${l.nome}: ${l.efeito}" aria-label="${l.nome}, ${tem(id) ? 'aprendido' : trancada(id) ? 'trancado' : `custa ${l.custo} estrela${l.custo > 1 ? 's' : ''}`}">`
+        + `<img src="cassino/arvore/${id}.png" alt="" width="24" height="24" draggable="false">${tem(id) ? '' : `<span class="arv-preco">${trancada(id) ? CADEADO : l.custo}</span>`}</button>`;
     }).join('');
     const ramos = [['cassino', 270, 190], ['imperio', 800, 60], ['fazenda', 1330, 190]].map(([id, x, y]) => `<span class="arv-ramo arv-${id}" style="left:${x}px;top:${y}px">${R.RAMOS[id]} <b>★ ${R.estrelasNaArvore(e, id)}</b></span>`).join('');
     const l = R.LEGADO[noArvore], meu = tem(noArvore), trava = R.travaLegado(e, noArvore), gasto = R.estrelasNaArvore(e);
@@ -1285,7 +1287,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       + `<div class="arv-zoom"><button type="button" data-arv-zoom="1.25" aria-label="Aproximar">+</button><button type="button" data-arv-zoom="0.8" aria-label="Afastar">−</button><button type="button" data-arv-zoom="0" aria-label="Ver a árvore toda" title="Ver tudo">⤢</button></div>`
       + `<span class="arv-progresso">★ ${gasto} de ${R.ARVORE_TOTAL} na árvore</span></div>`
       + `<div class="arv-detalhe" aria-live="polite"><span class="arv-quadro arv-${l.ramo}"><img src="cassino/arvore/${noArvore}.png" alt="" width="24" height="24" draggable="false"></span>`
-      + `<div class="arv-texto"><strong>${l.nome}</strong> <small>${R.RAMOS[l.ramo]}${l.copa ? ' · copa (uma por galho)' : ''}</small><p>${l.efeito}.</p>${trava ? `<p class="arv-trava">${trava}</p>` : ''}</div>${botao}</div></li>`;
+      + `<div class="arv-texto"><strong>${l.nome}</strong> <small>${R.RAMOS[l.ramo]}${l.copa ? ' · copa (uma por galho)' : ''}</small><p>${l.efeito}.</p>${trava ? `<p class="arv-trava">${trava}</p>` : ''}${l.copa && !meu && !trancada(noArvore) ? `<p class="arv-escolha">Escolha: aprender este tranca ${R.LEGADO[R.rivalCopa(noArvore)].nome} (só replantando pra trocar).</p>` : ''}</div>${botao}</div></li>`;
   }
   // O mapa é redesenhado a cada compra: o lugar onde a pessoa parou fica guardado em mapaArv.
   function posicionarArvore() {

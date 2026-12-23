@@ -275,10 +275,10 @@ export const LEGADO = {
   feirante:   no('imperio', 1, 950, 510, ['conversa'], 'Feirante', '+1 vaga na barraquinha', { barraca: 1 }),
   cartaz:     no('imperio', 1, 800, 430, ['missao'], 'Cartaz na estrada', '+2% de coins em tudo que o cassino e a fazenda vendem', { coins: 0.02 }),
   praca:      no('imperio', 2, 600, 390, ['vizinho'], 'Nome na praça', '+4% de coins em tudo que o cassino e a fazenda vendem', { coins: 0.04 }),
-  cozinha:    no('imperio', 2, 700, 380, ['praca', 'cartaz'], 'Tempero da casa', 'Os pratos do bar saem 10% mais caros', { prato: 0.10 }),
-  padrinho:   no('imperio', 2, 900, 380, ['cartaz', 'pechincha'], 'Padrinho', 'Os patrocínios de 2 h duram +30 min', { padrinho: 30 }),
+  cozinha:    no('imperio', 2, 700, 380, ['praca', 'cartaz'], 'Tempero do chef', 'Os pratos do bar saem 10% mais caros', { prato: 0.10 }),
+  padrinho:   no('imperio', 2, 900, 380, ['cartaz', 'pechincha'], 'Tadeu', 'Os patrocínios de 2 h duram +30 min', { padrinho: 30 }),
   pechincha:  no('imperio', 2, 1000, 390, ['feirante'], 'Pechincha', 'Os patrocínios custam 20% menos F$', { pechincha: 0.20 }),
-  cardapio:   no('imperio', 3, 720, 270, ['cozinha'], 'Receita de vó', '+1 vaga no cardápio do bar', { cardapio: 1 }),
+  cardapio:   no('imperio', 3, 720, 270, ['cozinha'], 'Receita da Selma', '+1 vaga no cardápio do bar', { cardapio: 1 }),
   contrato:   no('imperio', 3, 880, 270, ['padrinho', 'cardapio'], 'Contrato assinado', 'Balcão e cargas pagam +8%', { vendas: 0.08 }),
   copa_banco: no('imperio', 'copa', 690, 150, ['cardapio'], 'Magnata', 'O câmbio paga +12% de coins, mas o bar vende 10% mais barato', { cambio: 0.12, bar: -0.10 }),
   copa_bar:   no('imperio', 'copa', 910, 150, ['contrato'], 'Taberneiro', 'O bar vende 25% mais caro, mas o câmbio paga 6% menos', { bar: 0.25, cambio: -0.06 }),
@@ -314,13 +314,15 @@ export const estrelasNaArvore = (e, ramo = null) => Object.entries(LEGADO)
   .reduce((t, [id, l]) => t + (legado(e, id) && (!ramo || l.ramo === ramo) ? l.custo : 0), 0);
 // Quanto custa a árvore toda (só uma copa por galho).
 export const ARVORE_TOTAL = Object.values(LEGADO).reduce((t, l) => t + (l.copa ? 0 : l.custo), 0) + Object.keys(RAMOS).length * CUSTO_CAMADA.copa;
+// A outra copa do mesmo galho: aprender uma tranca a outra.
+export const rivalCopa = id => LEGADO[id].copa ? Object.keys(LEGADO).find(k => k !== id && LEGADO[k].copa && LEGADO[k].ramo === LEGADO[id].ramo) : null;
 // Por que ainda não dá pra aprender (sem contar as estrelas no bolso); null = caminho aberto.
 export function travaLegado(e, id) {
   const l = LEGADO[id];
   if (legado(e, id)) return null;
   if (l.copa) {
-    const outra = Object.keys(LEGADO).find(k => k !== id && LEGADO[k].copa && LEGADO[k].ramo === l.ramo && legado(e, k));
-    if (outra) return `Só dá pra ter uma copa por galho, e a sua é ${LEGADO[outra].nome}.`;
+    const rival = rivalCopa(id);
+    if (legado(e, rival)) return `Trancado: você escolheu ${LEGADO[rival].nome}. Só dá pra ter uma copa por galho.`;
   }
   // copa não serve de caminho pra ninguém
   const perto = vizinhosLegado[id].filter(k => !LEGADO[k].copa);
@@ -2003,7 +2005,7 @@ export const acoes = {
     const custo = custoPatrocinio(e, id, agora);
     if (c.fat < custo) return { ok: false, erro: 'F$ insuficiente.' };
     c.fat -= custo;
-    // o Padrinho estica só os de 2 h (o Bônus de Expediente já dá as horas de uma vez)
+    // o Tadeu estica só os de 2 h (o Bônus de Expediente já dá as horas de uma vez)
     const dura = p.dura < p.cooldown && arvore(e, 'padrinho') ? p.dura + arvore(e, 'padrinho') * MIN : p.dura;
     e.patrocinios[id] = { ate: agora + dura, prox: agora + p.cooldown };
     if (id === 'ministro') {

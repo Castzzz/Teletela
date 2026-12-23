@@ -4625,6 +4625,8 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-bal
 .arv-texto strong { color: var(--text-header); }
 .arv-texto small { color: var(--text-muted); }
 .arv-texto p { margin: .1rem 0 0; font-size: .9rem; }
+.arv-preco .icon-svg { display: block; width: 14px; height: 20px; margin: auto; }
+.arv-texto .arv-escolha { color: var(--text-muted); }
 .arv-texto .arv-trava { color: var(--danger, #f0616d); font-weight: 650; }
 .arv-ganho { flex: none; display: flex; align-items: center; gap: .7rem; list-style: none; font-size: .78rem; line-height: 1.4; color: var(--text-muted); }
 .arv-ganho button { flex: none; }
