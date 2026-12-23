@@ -17,7 +17,7 @@ const DESFECHOS = Object.entries(VENCE).flatMap(([vencedor, p]) => [true, false]
 
 export function criarMesasBacara({ puxar = puxarCartas, ...opcoes }) {
   return criarMesaDeCasas({ ...opcoes, regras: {
-    nome: 'bacara', fama: 'bacara', tempoApostas: TEMPO_APOSTAS, pausaResultado: PAUSA_RESULTADO,
+    nome: 'bacara', fama: 'bacara', tempoApostas: TEMPO_APOSTAS, pausaResultado: PAUSA_RESULTADO, historico: 48,
     preparar(mesa) { mesa.mao = null; },
     alvoValido: casaValida,
     fechar(mesa, { agendar, pagar }) {

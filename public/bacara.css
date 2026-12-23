@@ -1,0 +1,147 @@
+/* Mesa de bacará (bacara.js): meia-lua com o crupiê do lado reto e as casas em arco. As cores do
+   feltro e da madeira vêm da mesa de 21 (sem `font:` abreviado: o Terminal não tem --fonte-titulo e a regra
+   inteira cairia); sapato e bandeja do scripts/arte-bacara.py. */
+#jogo-bacara .trilho-21 { --curva: 1.8rem 1.8rem 50% 50% / 1.8rem 1.8rem 60% 60%; border-radius: var(--curva); }
+#jogo-bacara .feltro-21 { border-radius: var(--curva); display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1.12fr); gap: 0; padding: clamp(.6rem, 1.3cqw, 1.3rem); }
+#jogo-bacara .feltro-21::before { display: none; }
+
+/* ---------- Lado do crupiê ---------- */
+.crupie-bacara {
+  --largura: clamp(48px, min(8.4cqw, 15.5vh), 190px); --giro: 0deg;
+  position: relative; min-width: 0; display: grid; justify-content: center; align-content: space-evenly; justify-items: center;
+  grid-template: "placa bandeja sapato" auto "placa maos sapato" auto / minmax(0, 1fr) auto minmax(0, 1fr); gap: .5rem 1cqw;
+}
+.crupie-bacara > img { display: block; image-rendering: pixelated; user-select: none; }
+.bandeja-bacara { grid-area: bandeja; width: 172px; height: 68px; object-fit: cover; object-position: bottom; }
+.sapato-bacara { grid-area: sapato; justify-self: end; align-self: start; width: 120px; height: 88px; filter: drop-shadow(0 5px 4px rgb(0 0 0 / 45%)); }
+
+/* As duas mãos ficam na mesma área, lado a lado */
+.mao-bacara { grid-row: 2; grid-column: 2; justify-self: start; display: grid; justify-items: center; gap: .35rem; transition: opacity .3s; }
+.crupie-bacara { --mao: calc(var(--largura) * 3.34 + 1.6rem); }
+.crupie-bacara::before { content: ''; grid-area: maos; width: calc(var(--mao) * 2 + 1.2cqw); }
+.mao-bacara { width: var(--mao); }
+.mao-bacara[data-lado="banca"] { justify-self: end; }
+.mao-bacara h4 { margin: 0; display: flex; align-items: center; gap: .5rem; min-height: 1.5em; font-family: var(--fonte-titulo, inherit); font-weight: 800; font-size: clamp(1rem, 1.7cqw, 1.6rem); line-height: 1.2; color: var(--marfim); }
+.mao-bacara .leque-21 {
+  box-sizing: border-box; width: 100%; height: calc(var(--largura) * 4 / 3 + 1rem); flex-wrap: nowrap; gap: .3rem; padding: 0;
+  border: 2px solid color-mix(in srgb, var(--filete) 60%, transparent); border-radius: .6rem;
+}
+.mao-bacara .carta-21 + .carta-21 { margin-left: 0; }
+/* A terceira carta entra deitada, como na mesa de verdade */
+.mao-bacara .carta-21:nth-child(3) { rotate: 90deg; transform-origin: center; margin-inline: calc(var(--largura) / 6); }
+.pontos-bacara { min-width: 1.5em; padding: .05em .2em; box-sizing: border-box; border-radius: .35rem; text-align: center; background: rgb(6 26 20 / 75%); font-variant-numeric: tabular-nums; }
+.pontos-bacara:empty { display: none; }
+.mao-bacara.venceu .leque-21 { border-color: var(--ouro); box-shadow: 0 0 0 2px var(--ouro); }
+.mao-bacara.venceu .pontos-bacara { background: var(--ouro); color: #2a1520; }
+.mao-bacara.perdeu { opacity: .55; }
+#jogo-bacara .placar-casas { top: 0; background: #0a2019; }
+
+/* Placa das últimas mãos */
+.placa-bacara {
+  --bola: clamp(13px, 1.75cqw, 26px);
+  grid-area: placa; justify-self: start; align-self: start; padding: .4rem; border-radius: .5rem; background: #14101c;
+  box-shadow: 0 0 0 2px #3a271c, 0 0 0 4px #93704f, 0 6px 10px -2px rgb(0 0 0 / 50%);
+}
+.historico-bacara {
+  display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, var(--bola)); grid-template-columns: repeat(8, var(--bola)); margin: 0; padding: 0; list-style: none;
+  background: linear-gradient(#ffffff14 1px, transparent 1px) 0 0 / var(--bola) var(--bola), linear-gradient(90deg, #ffffff14 1px, transparent 1px) 0 0 / var(--bola) var(--bola);
+}
+.historico-bacara li { margin: 1.5px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-family: var(--fonte-titulo, inherit); font-weight: 800; font-size: calc(var(--bola) * .52); line-height: 1; }
+.historico-bacara li:last-child { outline: 2px solid var(--ouro); }
+.historico-bacara .baixo { background: #2f6fc0; }
+.historico-bacara .alto { background: #c43b32; }
+.historico-bacara .empate { background: #2f8f55; }
+.conta-bacara { display: flex; justify-content: space-between; margin: .3rem .1rem 0; font-family: var(--fonte-titulo, inherit); font-weight: 750; font-size: clamp(.68rem, .95cqw, .9rem); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.conta-bacara .baixo { color: #82b5f2; }
+.conta-bacara .alto { color: #f0887f; }
+.conta-bacara .empate { color: #7fd6a0; }
+
+/* ---------- Casas em arco ---------- */
+.arcos-bacara { --borda: clamp(24px, 3.2cqw, 46px); position: relative; margin: .6rem var(--borda) var(--borda); }
+.risco-bacara { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.risco-bacara path { transition: fill .12s; }
+.risco-bacara [class^="faixa-"], .corte-bacara { stroke: var(--filete); stroke-width: 2.5; stroke-linejoin: round; }
+.faixa-jogador { fill: #1f5390; }
+.faixa-banca { fill: #8e2b2c; }
+.faixa-dentro { fill: rgb(6 26 20 / 25%); }
+.risco-bacara text { font-family: var(--fonte-titulo, inherit); font-weight: 800; letter-spacing: .04em; fill: var(--marfim); }
+.risco-bacara tspan { fill: var(--ouro); font-size: .72em; }
+.arcos-bacara:has(.casa-jogador:hover:not([aria-disabled="true"])) .faixa-jogador { fill: #2c69b2; }
+.arcos-bacara:has(.casa-banca:hover:not([aria-disabled="true"])) .faixa-banca { fill: #ae3936; }
+.arcos-bacara:has(.casa-jogador:focus-visible) .faixa-jogador, .arcos-bacara:has(.casa-banca:focus-visible) .faixa-banca { stroke: #fff; stroke-width: 4; }
+.arcos-bacara:has(.casa-jogador.ganhou) .faixa-jogador, .arcos-bacara:has(.casa-banca.ganhou) .faixa-banca { stroke: var(--ouro); stroke-width: 6; animation: arco-ganhou 1s steps(2, end) 3; }
+@keyframes arco-ganhou { 50% { stroke: var(--filete); stroke-width: 2.5; } }
+
+/* Cada botão é a meia-elipse inteira e a de dentro fica por cima, então o clique cai na faixa certa. */
+.casa-arco { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; background: none; border-radius: 0 0 50% 50% / 0 0 100% 100%; color: var(--marfim); cursor: pointer; }
+.casa-arco[aria-disabled="true"] { cursor: default; }
+.casa-arco:focus-visible { outline: none; }
+.casa-banca { inset: 0 7% 28%; }
+.dentro-bacara { position: absolute; inset: 0 15% 57%; display: grid; grid-template-columns: repeat(3, 1fr); overflow: hidden; border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+.dentro-bacara .casa-arco {
+  position: static; min-width: 0; border-radius: 0; display: grid; align-content: start; justify-items: center; padding: .35rem .3rem 0;
+  font-family: var(--fonte-titulo, inherit); font-weight: 800; font-size: clamp(.8rem, 1.5cqw, 1.45rem); line-height: 1.15; transition: background-color .12s;
+}
+.dentro-bacara .casa-parj { padding-left: 16%; }
+.dentro-bacara .casa-parb { padding-right: 16%; }
+.dentro-bacara strong { font-weight: 800; }
+.dentro-bacara em { font-style: normal; color: var(--ouro); }
+.dentro-bacara .casa-arco:hover:not([aria-disabled="true"]) { background: rgb(6 26 20 / 40%); }
+.dentro-bacara .casa-arco:focus-visible { box-shadow: inset 0 0 0 3px #fff; }
+.dentro-bacara .casa-arco.ganhou { background: color-mix(in srgb, var(--ouro) 34%, transparent); }
+
+/* ---------- Lugares e fichas ---------- */
+.lugares-bacara { position: absolute; inset: 0; pointer-events: none; }
+.lugares-bacara > * { position: absolute; translate: -50% -50%; }
+.lugar-bacara {
+  box-sizing: border-box; min-width: 1.75em; max-width: 7.5em; padding: .22em .4em; border-radius: 1em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
+  background: var(--sombra-feltro); border: 1.5px solid color-mix(in srgb, var(--filete) 70%, transparent); color: var(--filete);
+  font-family: var(--fonte-titulo, inherit); font-weight: 750; font-size: clamp(.72rem, 1cqw, .95rem); line-height: 1.2; font-variant-numeric: tabular-nums;
+}
+.lugar-bacara.ocupado { color: var(--marfim); }
+.lugar-bacara.eu { background: var(--ouro); border-color: var(--ouro); color: #2a1520; }
+.ficha-lugar {
+  position: relative; display: block; width: 32px; height: calc(30px + (var(--n) - 1) * 2px); background: center / 100% 100% no-repeat; image-rendering: pixelated;
+  filter: drop-shadow(0 2px 1px rgb(0 0 0 / 45%));
+}
+.ficha-lugar b { position: absolute; inset: 0 0 auto; height: 27px; display: grid; place-items: center; color: #fff; font-family: var(--fonte-titulo, inherit); font-weight: 800; font-size: .66rem; line-height: 1; text-shadow: 0 1px 1px #000; }
+.ficha-lugar[data-cor="branca"] b { color: #2a1520; text-shadow: none; }
+.ficha-lugar.minha { filter: drop-shadow(0 0 0 var(--ouro)) drop-shadow(0 0 1.5px var(--ouro)) drop-shadow(0 0 1.5px var(--ouro)); }
+/* A banca recolhe: a pilha some na hora em que a cópia voa pra bandeja */
+.arcos-bacara.recolhido .perdeu { opacity: 0; }
+.fichas-dentro { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-top: .15rem; }
+
+@container casas (min-width: 1750px) {
+  .sapato-bacara { width: 180px; height: 132px; }
+  .bandeja-bacara { width: 258px; height: 102px; }
+  .ficha-lugar { zoom: 1.5; }
+  .lugar-bacara { font-size: 1.15rem; }
+}
+@container casas (max-width: 1000px) {
+  .sapato-bacara { width: 90px; height: 66px; }
+  .bandeja-bacara { height: 40px; }
+  .crupie-bacara { gap: .3rem .6cqw; }
+  .dentro-bacara .casa-arco { padding-top: .2rem; }
+}
+/* Mesa baixa: nome e pagamento na mesma linha, pra sobrar lugar pras fichas */
+@container casas (min-width: 641px) and (max-width: 1000px) {
+  .dentro-bacara .casa-arco { display: flex; flex-wrap: wrap; justify-content: center; align-content: start; column-gap: .35em; }
+  .fichas-dentro { width: 100%; }
+  .fichas-dentro .ficha-lugar { zoom: .85; }
+}
+/* Celular: a placa e o sapato sobem pra uma linha só deles e as mãos usam a largura toda. */
+@container casas (max-width: 640px) {
+  #jogo-bacara .trilho-21 { --curva: 1.4rem 1.4rem 50% 50% / 1.4rem 1.4rem 42% 42%; }
+  #jogo-bacara .feltro-21 { grid-template-rows: auto minmax(13rem, 1fr); padding: .6rem; }
+  .crupie-bacara { --largura: clamp(36px, 11.5cqw, 64px); --mao: calc(50cqw - 1.4rem); grid-template: "placa sapato" auto "maos maos" auto / 1fr auto; justify-content: stretch; }
+  .crupie-bacara::before { display: none; }
+  .bandeja-bacara { grid-area: placa; justify-self: end; width: 86px; height: 34px; }
+  .mao-bacara { grid-area: maos; }
+  .mao-bacara .leque-21 { gap: .15rem; }
+  .historico-bacara { grid-template-rows: repeat(4, var(--bola)); grid-template-columns: repeat(12, var(--bola)); }
+  .arcos-bacara { --borda: 20px; }
+  .dentro-bacara .casa-arco { font-size: .78rem; line-height: 1.1; }
+  .lugar-bacara { max-width: 5.4em; font-size: .66rem; }
+  .ficha-lugar { zoom: .75; }
+}
+@media (prefers-reduced-motion: reduce) { .risco-bacara [class^="faixa-"] { animation: none !important; } }

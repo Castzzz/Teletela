@@ -10,11 +10,11 @@ export const escapar = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', 
 // Cotação em décimos: 23 → ×2,3; 350 → ×35.
 export const vezes = decimos => '×' + (decimos / 10).toLocaleString('pt-BR');
 // Total escrito na ficha, que é pequena: 1.500 → 1k, 2.500.000 → 2mi.
-const curto = v => v >= 1e9 ? Math.floor(v / 1e9) + 'bi' : v >= 1e6 ? Math.floor(v / 1e6) + 'mi' : v >= 1000 ? Math.floor(v / 1000) + 'k' : String(v);
+export const curto = v => v >= 1e9 ? Math.floor(v / 1e9) + 'bi' : v >= 1e6 ? Math.floor(v / 1e6) + 'mi' : v >= 1000 ? Math.floor(v / 1000) + 'k' : String(v);
 
 // jogo: { nome, titulo, miolo (HTML do feltro), pronto (o que acontece quando todos estão),
 //   nomeAlvo(alvo), ganhou(mesa, alvo), aviso(mesa, eu, segundos), resultado(mesa) → título do placar,
-//   desenhar(mesa, eu) }
+//   desenhar(mesa, eu), fichasProprias (não põe a ficha com o total em cada casa) }
 export function criarMesaDeCasas({ socket, appState, showToast, jogo }) {
   const palco = document.querySelector('#mesa-21');
   const titulo = document.querySelector('#titulo-21');
@@ -114,9 +114,10 @@ export function criarMesaDeCasas({ socket, appState, showToast, jogo }) {
     for (const casa of raiz.querySelectorAll('[data-alvo]')) {
       const alvo = casa.dataset.alvo, total = porAlvo.get(alvo) || 0;
       let marca = casa.querySelector('.marca-roleta');
-      if (total && !marca) { marca = document.createElement('span'); marca.className = 'marca-roleta'; casa.append(marca); }
+      if (jogo.fichasProprias) marca = null; // o jogo desenha as fichas dele em desenhar()
+      else if (total && !marca) { marca = document.createElement('span'); marca.className = 'marca-roleta'; casa.append(marca); }
       if (!total) marca?.remove();
-      else {
+      else if (marca) {
         // A ficha mostrada é a maior que cabe no total, com o total escrito nela.
         marca.dataset.cor = (FICHAS.find(([v]) => v <= total) || FICHAS.at(-1))[1];
         marca.textContent = curto(total);

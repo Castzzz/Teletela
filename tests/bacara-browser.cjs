@@ -58,6 +58,24 @@ app.whenReady().then(async () => {
     if (fora.length) throw Error(jogo + ' não cabe: ' + fora.join(', '));
   };
 
+  // As casas são meias-elipses uma em cima da outra: o clique no nome, nas pontas e em cada lugar
+  // tem que cair na faixa que a pessoa está vendo.
+  const cliqueCerto = async win => {
+    const errados = await js(win, `(() => {
+      const r = document.querySelector('.arcos-bacara').getBoundingClientRect(), errados = [];
+      const em = (rx, ry, graus) => { const a = graus * Math.PI / 180; return document.elementFromPoint(r.left + r.width / 2 * (1 + rx * Math.sin(a)), r.top + r.height * ry * Math.cos(a))?.closest('[data-alvo]')?.dataset.alvo; };
+      for (const g of [-80, -60, -30, 0, 30, 60, 80]) {
+        if (em(.93, .86, g) !== 'jogador') errados.push('jogador ' + g + ' → ' + em(.93, .86, g));
+        if (em(.78, .575, g) !== 'banca') errados.push('banca ' + g + ' → ' + em(.78, .575, g));
+      }
+      for (const [alvo, x] of [['parj', -.4], ['empate', 0], ['parb', .4]]) {
+        const e = document.elementFromPoint(r.left + r.width / 2 * (1 + x), r.top + r.height * .15)?.closest('[data-alvo]')?.dataset.alvo;
+        if (e !== alvo) errados.push(alvo + ' → ' + e);
+      }
+      return errados;
+    })()`);
+    if (errados.length) throw Error('Clique na casa errada: ' + errados.join(', '));
+  };
   const [a, b] = [await open('Cast'), await open('Bia', 1366, 768)];
   const missao = R.missaoDoDia(R.diaDe(Date.now()));
   await until(a, `!document.querySelector('#salao-missao').hidden && document.querySelector('#salao-missao strong').textContent === ${JSON.stringify(missao.texto)}`);
@@ -70,6 +88,7 @@ app.whenReady().then(async () => {
     if (await js(w, 'document.querySelectorAll("#jogo-bacara [data-valor]").length') !== 10) throw Error('Falta ficha');
   }
   await print(a, '1-espera');
+  for (const w of [a, b]) await cliqueCerto(w);
   const antesA = await saldo(a), antesB = await saldo(b);
   await click(a, '#jogo-bacara [data-valor="100"]');
   await click(a, '#jogo-bacara [data-alvo="jogador"]');
@@ -77,7 +96,7 @@ app.whenReady().then(async () => {
   await click(a, '#jogo-bacara [data-alvo="parb"]');
   await click(b, '#jogo-bacara [data-valor="50"]');
   await click(b, '#jogo-bacara [data-alvo="banca"]');
-  await until(a, 'document.querySelector("#jogo-bacara [data-alvo=banca] .marca-roleta")?.textContent === "50"');
+  await until(a, 'document.querySelector("#jogo-bacara .vaga-ficha[data-casa=banca]")?.textContent === "50"');
   await until(a, 'document.querySelector(".salao-cartao[data-jogo=bacara] .salao-status").textContent === "Apostas abertas · 2 pessoas"');
   await print(a, '2-apostando'); await print(b, '2-apostando-1366');
   for (const w of [a, b]) await click(w, '#jogo-bacara [data-acao="pronto"]');
@@ -125,9 +144,21 @@ app.whenReady().then(async () => {
   await click(c, '#jogo-bacara [data-acao="pronto"]'); await fase(c, 'bacara', 'resultado', 400);
   await cabe(c, 'bacara');
   await print(c, 'celular-bacara');
+  await cliqueCerto(c);
   if (PRINTS) {
     const d = await open('Duda', 2560, 1440);
     await click(d, '.salao-cartao[data-jogo="bacara"]'); await print(d, '7-2k', 600);
+    // Quatro pessoas com várias fichas: cada pilha no lugar do dono.
+    await fase(d, 'bacara', 'espera', 400);
+    for (const w of [a, b]) { await click(w, '#voltar-salao'); await click(w, '.salao-cartao[data-jogo="bacara"]'); }
+    await until(d, 'document.querySelector("#jogo-bacara [data-alvo=banca]").getAttribute("aria-disabled") === "false"');
+    for (const [w, casas] of [[a, ['jogador', 'jogador', 'jogador', 'empate']], [b, ['banca', 'parj']], [c, ['jogador', 'banca']], [d, ['banca', 'banca', 'banca', 'banca', 'parb', 'empate']]])
+      for (const alvo of casas) { await click(w, `#jogo-bacara [data-alvo="${alvo}"]`); await wait(90); }
+    await until(d, 'document.querySelectorAll(".lugar-bacara.ocupado").length === 4');
+    await print(d, '8-cheia-2k'); await print(a, '8-cheia'); await print(b, '8-cheia-1366'); await print(c, '8-cheia-celular');
+    for (const w of [a, b, c, d]) await click(w, '#jogo-bacara [data-acao="pronto"]');
+    await fase(a, 'bacara', 'resultado', 400);
+    await print(a, '9-pagando', 1000); await print(a, '9-pago', 1200);
     for (const visual of ['classico', 'vidro', 'terminal']) {
       await js(b, `window.aplicarVisual('${visual}')`);
       await click(b, '#voltar-salao'); await print(b, `visual-${visual}-salao`, 500);

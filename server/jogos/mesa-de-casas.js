@@ -16,6 +16,7 @@ const soma = lista => lista.reduce((a, [, v]) => a + v, 0);
 //   fechar(mesa, { agendar, pagar, atualizar })  apostas fechadas: sorteia, muda a fase e chama pagar no fim
 //   paga(mesa, alvo)          quanto volta por coin, em décimos (23 = ×2,3), já com a aposta; 0 = perdeu
 //   desfechos(mesa)           [[chance, { o que a mesa sorteia }], …], pra saber quanto da aposta corre risco
+//   historico                 quantas rodadas ficam guardadas (12 se não disser)
 //   fama                      que jogo do Seu cassino ganha fama com esta mesa
 //   visivel(mesa)             o que a tela pode saber além das apostas
 //   resumo(mesa)              o que entra no histórico
@@ -84,7 +85,7 @@ export function criarMesaDeCasas({ io, channels, fichas, lucroBanca, relogio = r
       aoAcertar(a.chave, nome, apostado, a.ganho);
     }
     lucroBanca.registrar(nome, lucro);
-    mesa.historico = [regras.resumo(mesa), ...mesa.historico].slice(0, 12);
+    mesa.historico = [regras.resumo(mesa), ...mesa.historico].slice(0, regras.historico || 12);
     agendar(mesa, regras.pausaResultado, () => { if (mesa.fase === 'resultado') voltarPraEspera(mesa); });
     atualizar(mesa.canal);
   }

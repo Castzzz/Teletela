@@ -27,8 +27,6 @@
 @container cartao (max-width: 239px) { .salao-dados { width: 120px; height: 80px; } .salao-arte-dados .salao-pilha { margin-bottom: 14px; } }
 @container salao (max-width: 600px) { .salao-dados { width: 60px; height: 40px; } .salao-cavalo { width: 64px; height: 48px; margin-bottom: 6px; } .salao-arte-dados .salao-pilha { margin-bottom: 10px; } }
 
-.salao-arte.salao-arte-bacara { background: radial-gradient(ellipse at 50% 35%, #8a2a3e, #4a1423 80%); }
-
 /* ---------- Mesa ---------- */
 .mesa-casas { display: flex; flex-direction: column; flex: 1 0 auto; container: casas / inline-size; }
 .mesa-casas[hidden] { display: none; }
@@ -113,39 +111,6 @@
 .casa-mesa:is(.baixo, .alto, .sete):hover:not([aria-disabled="true"]) { filter: brightness(1.15); }
 .somas-dados { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; }
 
-/* ---------- Bacará ---------- */
-#jogo-bacara .feltro-21 { flex-direction: column; background: radial-gradient(ellipse at 50% 30%, #7a2436, #4a1423 75%); }
-/* As mãos e as casas dividem a altura da mesa; a faixa do meio guarda o histórico e o placar */
-.arena-bacara { position: relative; flex: 3 1 auto; display: grid; grid-template: minmax(0, 1fr) clamp(3.4rem, 8cqw, 5.2rem) / 1fr 1fr; gap: .8rem; }
-.mao-bacara {
-  --largura: clamp(66px, min(13cqw, 19vh), 210px); --giro: 0deg;
-  position: relative; min-width: 0; display: grid; grid-template-rows: auto 1fr; justify-items: center; align-items: center; gap: .3rem; padding: .7rem .5rem 1rem;
-  border-radius: 1rem; background: rgb(30 6 14 / 34%); box-shadow: inset 0 3px 12px rgb(0 0 0 / 35%); transition: opacity .3s, box-shadow .3s;
-}
-.mao-bacara h4 { margin: 0; font: 800 clamp(1.05rem, 2cqw, 1.6rem)/1.2 var(--fonte-titulo, inherit); color: var(--marfim); }
-.mao-bacara .leque-21 { min-height: calc(var(--largura) * 4 / 3); flex-wrap: nowrap; gap: .4rem; padding: 0; }
-.mao-bacara .carta-21 + .carta-21 { margin-left: 0; }
-.pontos-bacara {
-  position: absolute; top: .55rem; right: .7rem; min-width: 1.5em; padding: .05em .25em; box-sizing: border-box; border-radius: .4rem; text-align: center;
-  background: rgb(20 4 10 / 70%); color: var(--marfim); font: 800 clamp(1.3rem, 2.6cqw, 2.2rem)/1.2 var(--fonte-titulo, inherit); font-variant-numeric: tabular-nums;
-}
-.pontos-bacara:empty { display: none; }
-.mao-bacara[data-lado="jogador"] .pontos-bacara { right: auto; left: .7rem; }
-.mao-bacara.venceu { box-shadow: inset 0 0 0 3px var(--ouro); }
-.mao-bacara.venceu .pontos-bacara { background: var(--ouro); color: #2a1520; }
-.mao-bacara.perdeu { opacity: .6; }
-.arena-bacara .historico-casas { grid-area: 2 / 1 / auto / -1; justify-content: center; align-items: center; flex-wrap: nowrap; overflow: hidden; padding: 4px; }
-.historico-casas .empate { background: #2f8f55; }
-.arena-bacara .placar-casas { position: relative; left: auto; top: auto; translate: none; grid-area: 2 / 1 / auto / -1; place-self: center; }
-.pano-bacara { flex: 2 1 auto; display: grid; grid-template-columns: 1fr 1.7fr 1.2fr 1.7fr 1fr; gap: .5rem; }
-.pano-bacara .casa-mesa { min-height: clamp(5rem, 9cqw, 8rem); }
-.pano-bacara :is(.casa-jogador, .casa-banca) strong { font-size: clamp(1.3rem, 3cqw, 2.6rem); }
-.pano-bacara .casa-mesa em { font-size: clamp(1rem, 1.9cqw, 1.6rem); }
-.casa-mesa.empate { background: rgb(47 143 85 / 55%); }
-/* Ficha embaixo: em cima ela tapava o nome das casas estreitas */
-.pano-bacara .casa-mesa .marca-roleta { top: auto; bottom: 4px; }
-.casa-mesa.par strong { font-size: clamp(.95rem, 1.5cqw, 1.3rem); }
-
 /* ---------- Cavalos ---------- */
 #jogo-cavalos .feltro-21 { flex-direction: column; }
 .pista-cavalos { position: relative; border-radius: .7rem; overflow: hidden; box-shadow: 0 0 0 3px #1a1423, 0 0 0 5px color-mix(in srgb, var(--filete) 60%, transparent); background: #c08a58; }
@@ -176,7 +141,7 @@
 @container casas (max-width: 1000px) { .cartao-cavalo .marca-roleta { width: 20px; height: 19px; top: -13px; right: -5px; font-size: .5rem; } .narracao-cavalos { top: 1.4rem; font-size: .9rem; padding-block: .15rem; } }
 @media (min-height: 1000px) { @container casas (min-width: 1000px) { .cartoes-cavalos { gap: .8rem; } .cartao-cavalo { padding-block: .75rem; } .cartao-cavalo .casa-mesa { min-height: 2.6rem; font-size: .95rem; } } }
 
-[data-visual="terminal"] :is(.casa-mesa, .arena-dados, .mao-bacara, .pontos-bacara, .pista-cavalos, .cartao-cavalo, .placar-casas, .narracao-cavalos, .historico-casas li) { border-radius: 2px; }
+[data-visual="terminal"] :is(.casa-mesa, .arena-dados, .pista-cavalos, .cartao-cavalo, .placar-casas, .narracao-cavalos, .historico-casas li) { border-radius: 2px; }
 
 /* ---------- Telas menores ---------- */
 @container casas (min-width: 1000px) { .arena-dados { --lado: 128px; } }
@@ -186,14 +151,6 @@
   .arena-dados { min-height: 14.5rem; }
   .pano-dados { grid-template-rows: none; grid-auto-rows: minmax(3.6rem, auto); }
   .cartoes-cavalos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #jogo-bacara .feltro-21 { padding: .7rem .6rem; }
-  .mao-bacara { --largura: clamp(42px, 13cqw, 84px); padding: .5rem .3rem .7rem; }
-  .mao-bacara .leque-21 { gap: .2rem; }
-  .arena-bacara { gap: .5rem; }
-  /* Jogador e Banca em cima, grandes; as apostas de azarão embaixo */
-  .pano-bacara { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .pano-bacara .casa-mesa { grid-column: span 2; min-height: 4.4rem; }
-  .pano-bacara :is(.casa-jogador, .casa-banca) { grid-column: span 3; order: -1; }
   #jogo-cavalos .feltro-21 { padding: .7rem .6rem; }
 }
 @container casas (max-width: 560px) {
