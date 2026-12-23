@@ -11,6 +11,7 @@ mais pra consulta do que pra contribuição.
 
 - 🔊 Canais de voz e de texto, com cargos e canais privados
 - 🖥️ Transmissão de tela com o som do PC separado do microfone (dá pra mandar só o som de um app)
+- 🎮 Passar o controle: um amigo joga pelo seu PC, com controle ou teclado e mouse (só no app; quem empresta precisa do Windows)
 - 📌 Transmissão ou câmera numa janela à parte que pode ficar fixada por cima das outras (Windows)
 - 🧠 Cancelamento de ruído (RNNoise) e volume de cada amigo só pra você
 - 🎵 K7, o bot de música da call (YouTube e Spotify, com fila compartilhada)

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, clipboard, crashReporter, desktopCapturer, dialog, globalShortcut, ipcMain, net, nativeImage, powerMonitor, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, clipboard, crashReporter, desktopCapturer, dialog, globalShortcut, ipcMain, net, nativeImage, powerMonitor, screen, session, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -115,6 +115,7 @@ const SOLO_KEYS = {
   LeftAlt: 'Alt', RightAlt: 'AltRight', LeftSuper: 'Meta', RightSuper: 'MetaRight'
 };
 let uiohook = null;
+let controleRemoto = null; // passar o controle (electron/controle-remoto.cjs)
 let uiohookFailed = false;
 let soloHotkeys = new Map(); // keycode -> ação
 let soloSender = null;
@@ -179,6 +180,7 @@ function setGlobalHotkeys(sender, hotkeys) {
       registered[action] = false;
     }
   }
+  controleRemoto?.atalho();
   return { ...registered, ...setSoloHotkeys(sender, solo) };
 }
 
@@ -581,6 +583,8 @@ function setupPermissionsAndCapture() {
       'audioCapture',
       'videoCapture',
       'fullscreen',
+      'pointerLock', // jogar no PC do amigo: mouse e teclas presos no jogo
+      'keyboardLock',
       'clipboard-sanitized-write'
     ];
     callback(allowed.includes(permission));
@@ -644,6 +648,8 @@ function setupPermissionsAndCapture() {
 
   const localSettings = event => event.senderFrame && event.senderFrame === event.sender.mainFrame
     && (event.senderFrame.url.startsWith('telinha://app/') || event.senderFrame.url === pathToFileURL(CONNECT_PAGE).href);
+  controleRemoto = require('./controle-remoto.cjs').createControleRemoto({ ipcMain, screen, desktopCapturer, globalShortcut, shell, confiavel: localSettings });
+  controleRemoto.setup();
   ipcMain.handle('system-idle-seconds', event => {
     if (!localSettings(event) || (process.platform === 'linux' && process.env.WAYLAND_DISPLAY)) return null;
     try { return powerMonitor.getSystemIdleTime(); } catch { return null; }
@@ -784,7 +790,11 @@ async function createWindow() {
 
   await mainWindow.loadFile(CONNECT_PAGE);
 
+  // Recarregou, trocou de sala ou caiu: ninguém continua mexendo no PC.
+  mainWindow.webContents.on('did-start-navigation', (_e, _url, mesmaPagina, principal) => { if (principal && !mesmaPagina) controleRemoto?.parar(); });
+  mainWindow.webContents.on('render-process-gone', () => controleRemoto?.parar());
   mainWindow.on('closed', () => {
+    controleRemoto?.parar();
     mainWindow = null;
   });
 }

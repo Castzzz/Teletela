@@ -1,0 +1,37 @@
+/* Passar o controle: pedido, faixa de quem empresta e tela de quem joga */
+.controle-dialogo form { display: grid; gap: 12px; }
+.controle-dialogo p { color: var(--text-normal); font-size: 14px; line-height: 1.45; }
+.controle-dialogo :is(.btn-primary, .btn-secondary) { width: 100%; min-height: 40px; }
+.controle-dialogo .btn-secondary { border: 1px solid var(--border-medium); }
+.controle-dialogo [hidden] { display: none; }
+.controle-dialogo .acesso-ajuda { color: var(--text-muted); font-size: 13px; }
+.controle-dialogo .controle-alerta { padding: 10px 12px; border: 1px solid var(--accent-yellow); border-radius: 8px; color: var(--text-header); }
+#controle-sem-driver:not([hidden]) { display: grid; gap: 8px; }
+.tile-controle-btn[hidden] { display: none; }
+.tile-controle-btn .icon-svg { width: 18px; height: 18px; }
+
+.controle-emprestando { position: fixed; z-index: 1200; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px);
+  padding: 8px 8px 8px 14px; border-radius: 10px; border: 1px solid var(--accent-yellow); background: var(--bg-floating); color: var(--text-header); font-size: 14px; box-shadow: 0 6px 24px rgb(0 0 0 / .4); }
+.controle-emprestando[hidden] { display: none; }
+.controle-emprestando .icon-svg { width: 20px; height: 20px; flex: none; }
+.controle-emprestando button { flex: none; min-height: 32px; padding: 0 12px; border-radius: 8px; background: var(--accent-red); color: #fff; font-weight: 600; }
+
+.controle-jogo { position: fixed; inset: 0; z-index: 1100; display: grid; grid-template-rows: auto minmax(0, 1fr); background: #000; outline: none; }
+.controle-jogo[hidden] { display: none; }
+.controle-jogo header { display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 4px 150px 4px 14px; background: var(--bg-floating); color: var(--text-normal); font-size: 13px; -webkit-app-region: no-drag; }
+.controle-jogo header strong { color: var(--text-header); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.controle-modo { color: var(--text-muted); white-space: nowrap; }
+.controle-medida { margin-right: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.controle-jogo header label { display: flex; align-items: center; gap: 8px; }
+.controle-jogo header input { width: 90px; accent-color: var(--accent-brand); }
+.controle-jogo header button { min-height: 32px; padding: 0 12px; border-radius: 8px; background: var(--bg-hover); color: var(--text-header); white-space: nowrap; }
+.controle-jogo header button:hover { background: var(--bg-active); }
+.controle-jogo header :focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 2px; }
+.controle-tela { position: relative; min-height: 0; }
+.controle-tela video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.com-mouse .controle-tela { cursor: none; } /* o cursor de verdade já vem na imagem */
+.controle-aviso { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); max-width: 80%; padding: 8px 14px; border-radius: 8px; background: rgb(0 0 0 / .75); color: #fff; font-size: 14px; text-align: center; pointer-events: none; }
+.controle-aviso:empty { display: none; }
+.controle-jogo:fullscreen { grid-template-rows: minmax(0, 1fr); }
+.controle-jogo:fullscreen header { display: none; }
+@media (max-width: 900px) { .controle-modo, .controle-jogo header label { display: none; } }

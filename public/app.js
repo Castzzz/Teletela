@@ -3,6 +3,7 @@ import { attachmentDraft, attachmentPayload } from './chat-attachments.js';
 import { confirmar } from './confirmar.js';
 import { festaDoDia } from './decoracoes.js';
 import { setupStreamAccess } from './stream-access.js';
+import { setupControleRemoto } from './controle-remoto.js';
 import { setupScreenPreviews } from './screen-previews.js';
 import { setupSoundTrim } from './sound-trim.js';
 import { messageLinks } from './chat-links.js';
@@ -468,6 +469,17 @@ const streamAccess = setupStreamAccess({ socket, appState, streamKind, streamOwn
     if (kind === 'screen') onStopScreenShare();
     else if (kind === 'camera') stopCameraShare({ silent: true });
     else stopExtraScreen(extraScreenNumber(kind), { silent: true });
+  }
+});
+const controleRemoto = setupControleRemoto({ socket, streamKind, streamOwner, localStreamFor, unwatchScreen, openStream, showToast,
+  rtcConfig: RTC_CONFIG, servidorUrl: SERVER_URL, preferirCodecVideo, setInitialVideoDescription, applySenderBitrates,
+  bitrateAtual: () => (QUALITY_PRESETS[appState.myUser.streamQuality] || QUALITY_PRESETS['1080p60']).maxBitrate,
+  // Quem está no jogo não vê o app: toca um som e manda aviso do sistema.
+  tocarAviso(titulo, body, { so } = {}) {
+    playMentionPing();
+    if (so === 'som' || document.hasFocus() || window.Notification?.permission !== 'granted') return;
+    const n = new Notification(titulo, { body, icon: 'icon.png', silent: true });
+    n.onclick = () => { window.focus(); n.close(); };
   }
 });
 
@@ -6529,7 +6541,8 @@ function registerScreenStream(userId, userName, stream, isLocal) {
 
     const hud = document.createElement('div');
     hud.className = 'tile-top-hud';
-    hud.append(badge, zoomResetBtn, fsBtn, close);
+    const jogarBtn = isLocal ? null : controleRemoto.botao(userId, findUser(streamOwner(userId))?.name || userName);
+    hud.append(badge, zoomResetBtn, ...(jogarBtn ? [jogarBtn] : []), fsBtn, close);
     tile.appendChild(hud);
     tile.appendChild(video);
     const popupNotice = document.createElement('div');
@@ -8300,6 +8313,7 @@ async function onStartScreenShare() {
       stream.getTracks().forEach(track => track.stop());
       return;
     }
+    stream.fonteId = selectedElectronSourceId; // passar o controle precisa saber qual tela ou janela é
     appState.localScreenStream = stream;
     appState.myUser.isSharing = true;
 
@@ -8512,11 +8526,12 @@ async function startExtraScreen() {
   const sessionId = socket.id;
   if (!channelId || !streamAccess.podeTransmitir(`screen${n}`)) return;
   const preset = QUALITY_PRESETS[appState.myUser.streamQuality] || QUALITY_PRESETS['1080p60'];
-  let stream;
+  let stream, fonteId = null;
   try {
     if (window.electronAPI && !window.electronAPI.isWayland && typeof window.electronAPI.getDesktopSources === 'function') {
       const sourceId = await promptElectronDesktopSource(`screen${n}`);
       if (sourceId === false) return;
+      fonteId = sourceId;
     }
     stream = await navigator.mediaDevices.getDisplayMedia({
       video: { width: { ideal: preset.width }, height: { ideal: preset.height }, frameRate: { ideal: preset.frameRate } },
@@ -8540,6 +8555,7 @@ async function startExtraScreen() {
     videoTrack.contentHint = preset.frameRate >= 60 ? 'motion' : 'detail';
     videoTrack.onended = () => stopExtraScreen(n);
   }
+  stream.fonteId = fonteId;
   const kind = `screen${n}`;
   const entry = { stream, publisher: null };
   appState.extraScreens.set(n, entry);

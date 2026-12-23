@@ -38,7 +38,7 @@
     "dist:flatpak": "bash scripts/build-flatpak.sh",
     "dist:win": "npm run build:win-audio && electron-builder --win nsis portable",
     "dist": "npm run build:win-audio && electron-builder --linux --win",
-    "build:win-audio": "sh native/win-audio/build.sh",
+    "build:win-audio": "sh native/win-audio/build.sh && sh native/controle/build.sh",
     "build:android": "bash scripts/build-android.sh",
     "release": "npm run build:win-audio && GH_TOKEN=$(gh auth token) electron-builder --linux --win --publish always",
     "deploy:oracle": "bash deploy/oracle/deploy.sh",
