@@ -1,12 +1,13 @@
 // Passar o controle entre dois apps: pedido, autorização, vídeo direto, comandos chegando no ajudante
-// (de mentira aqui) e devolução. Nenhuma tecla é repetida neste PC.
+// (de mentira aqui) e devolução; depois com o caminho direto bloqueado, pelo repasse do SFU de verdade.
+// Nenhuma tecla é repetida neste PC.
 const { app, BrowserWindow, ipcMain } = require('electron');
 app.commandLine.appendSwitch('mute-audio');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns'); // sem mDNS neste teste sem rede
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
 const { registerAppScheme, handleAppProtocol, roomUrl } = require('../electron/app-protocol.cjs');
 const { createControleRemoto } = require('../electron/controle-remoto.cjs');
 registerAppScheme();
@@ -28,13 +29,17 @@ const AJUDANTE = `const fs=require('fs');const args=process.argv.slice(1);const 
   let b=Buffer.alloc(0);process.stdin.on('data',d=>{b=Buffer.concat([b,d]);while(b.length>1&&b.length>=2+b.readUInt16LE(0)){const n=b.readUInt16LE(0),p=b.subarray(2,2+n);b=b.subarray(2+n);if(p[0]!==8)fs.appendFileSync(${JSON.stringify(registro)},[...p].join(',')+'\\n');}});
   process.stdin.on('end',()=>{fs.appendFileSync(${JSON.stringify(registro)},'fim\\n');process.exit(0);});`;
 const recebido = () => fs.existsSync(registro) ? fs.readFileSync(registro, 'utf8').split('\n') : [];
-let servidor;
-const fechar = codigo => { servidor?.kill(); fs.rmSync(dir, { recursive: true, force: true }); app.exit(codigo); };
+let servidor, sfu;
+const fechar = codigo => { servidor?.kill(); sfu?.kill(); fs.rmSync(dir, { recursive: true, force: true }); app.exit(codigo); };
 setTimeout(() => { console.error('Tempo esgotado'); fechar(1); }, 80000);
 
 app.whenReady().then(async () => {
   const node = process.env.npm_node_execpath || 'node';
-  servidor = spawn(node, [path.join(__dirname, '../server/server.js')], { stdio: 'ignore', env: { ...process.env, ELECTRON_RUN_AS_NODE: '', PORT: String(PORT), TELINHA_DATA_DIR: path.join(dir, 'dados') } });
+  const go = process.env.GO || (fs.existsSync(path.join(os.homedir(), '.local/go/bin/go')) ? path.join(os.homedir(), '.local/go/bin/go') : 'go');
+  execFileSync(go, ['build', '-o', path.join(dir, 'sfu'), './sfu'], { cwd: path.join(__dirname, '..') });
+  const segredo = 'segredo-so-deste-teste', portaSfu = PORT + 1500, portaMidia = PORT + 3500; // longe da 5061, que o Chromium bloqueia
+  sfu = spawn(path.join(dir, 'sfu'), [], { stdio: 'ignore', env: { ...process.env, PORT: String(portaSfu), MEDIA_PORT: String(portaMidia), SFU_HOST: '127.0.0.1', SFU_SECRET: segredo, ICE_SERVERS: '[]', PUBLIC_IP: '' } });
+  servidor = spawn(node, [path.join(__dirname, '../server/server.js')], { stdio: 'ignore', env: { ...process.env, ELECTRON_RUN_AS_NODE: '', PORT: String(PORT), SFU_SECRET: segredo, SFU_MEDIA_PORT: String(portaMidia), SFU_INTERNAL_URL: `http://127.0.0.1:${portaSfu}`, SFU_PATH: `ws://127.0.0.1:${portaSfu}/ws`, TELINHA_DATA_DIR: path.join(dir, 'dados') } });
   for (let i = 0; i < 100; i++) { if (await fetch(`http://127.0.0.1:${PORT}/api/health`).then(r => r.ok, () => false)) break; await pause(100); }
   const prefs = new Map(), atalhos = new Map();
   ipcMain.handle('prefs-get', e => prefs.get(e.sender.id) || {});
@@ -107,6 +112,7 @@ app.whenReady().then(async () => {
   await ate(() => recebido().includes('5,0,1') && recebido().includes('5,0,0'), 'clique');
   const meio = recebido().filter(l => l.startsWith('3,')).at(-1).split(',').map(Number);
   assert.ok(Math.abs((meio[1] | meio[2] << 8) - 32768) < 200 && Math.abs((meio[3] | meio[4] << 8) - 32768) < 200, 'clique no meio cai no meio: ' + meio);
+  await until(joga, "/· direto$/.test(document.querySelector('.controle-medida').textContent)");
   await pause(1500);
   console.log('Medida:', await js(joga, "document.querySelector('.controle-medida').textContent"));
   await print(joga, '4-jogando'); await print(dono, '5-emprestando');
@@ -119,7 +125,11 @@ app.whenReady().then(async () => {
   assert.equal(await js(dono, 'appState.localScreenStream.getVideoTracks()[0].readyState'), 'live', 'a transmissão normal continua');
   await until(joga, `appState.activeStreams.has('${donoId}')`);
 
-  // Só controle: teclado nem chega no ajudante, mesmo que o app do amigo tente
+  // Só controle: teclado nem chega no ajudante, mesmo que o app do amigo tente.
+  // E a internet dos dois não deixa ligar direto: tem que cair sozinho no repasse do servidor.
+  for (const w of [dono, joga]) await js(w, `{const original=RTCPeerConnection.prototype.addIceCandidate;RTCPeerConnection.prototype.addIceCandidate=function(c){
+    const turn=this.getConfiguration().iceServers.some(s=>[].concat(s.urls).some(u=>u.startsWith('turn:')));
+    return turn&&c?.candidate&&!/ typ relay /.test(c.candidate)?Promise.resolve():original.call(this,c);};}void 0`);
   fs.rmSync(registro, { force: true });
   await pedir(0);
   assert.equal(await js(dono, `document.querySelector('[data-deixar="1"]').hidden`), true);
@@ -129,6 +139,8 @@ app.whenReady().then(async () => {
   await js(joga, '__pad.buttons[1]={pressed:true,value:1};void 0');
   await ate(() => recebido().some(l => l.startsWith('1,0,32')), 'botão B');
   assert.ok(!recebido().some(l => /^[2-6],/.test(l)) && recebido()[0].endsWith('--controle'));
+  await until(joga, "/ms · [3-9]\\d qps · 720p · pelo servidor$/.test(document.querySelector('.controle-medida').textContent)");
+  console.log('Medida:', await js(joga, "document.querySelector('.controle-medida').textContent"));
   // Parou de transmitir: acaba sozinho
   await js(dono, `document.querySelector('#btn-share-screen').click();void 0`);
   await until(dono, "Boolean(document.querySelector('.share-menu:not(.hidden) .danger'))");

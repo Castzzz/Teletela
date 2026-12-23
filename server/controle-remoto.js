@@ -1,9 +1,12 @@
 // Passar o controle: quem transmite deixa UMA pessoa jogar pelo PC dela. O servidor só apresenta
-// os dois (pedido, resposta e sinal WebRTC); vídeo e comandos vão direto de um PC pro outro.
+// os dois (pedido, resposta e sinal WebRTC); vídeo e comandos vão direto de um PC pro
+// outro, ou pelo repasse do SFU quando a internet deles não deixa.
+import { createHmac, randomBytes } from 'node:crypto';
+
 const PEDIDO_MS = 30000;
 const MOTIVOS = ['nao', 'sistema', 'ocupado', 'erro'];
 
-export function createControleRemoto({ io, permits, live, limit }) {
+export function createControleRemoto({ io, permits, live, limit, segredo = '', porta = 50000, agora = Date.now }) {
   const sessoes = new Map(); // id de quem transmite -> { host, jogador, kind, teclado, ativa, timer }
   const pessoa = id => io.sockets.sockets.get(id)?.data?.user;
   const daPessoa = id => sessoes.get(id) || [...sessoes.values()].find(s => s.jogador === id);
@@ -14,6 +17,13 @@ export function createControleRemoto({ io, permits, live, limit }) {
     clearTimeout(s.timer);
     sessoes.delete(s.host);
     for (const id of [s.host, s.jogador]) if (id !== quem) avisar(id, { acao: 'fim', motivo });
+  }
+  // Plano B quando os PCs não se ligam direto: senha do repasse (sfu/repasse.go), só desta partida.
+  // O endereço quem completa é o app, que já sabe onde fica o servidor.
+  function repasse() {
+    if (!segredo) return null;
+    const usuario = `${Math.floor(agora() / 1000) + 300}:${randomBytes(16).toString('hex')}`;
+    return { porta, usuario, senha: createHmac('sha256', segredo).update('repasse|' + usuario).digest('base64') };
   }
   const pode = s => {
     const host = pessoa(s.host), jogador = pessoa(s.jogador);
@@ -52,8 +62,9 @@ export function createControleRemoto({ io, permits, live, limit }) {
         clearTimeout(s.timer);
         s.ativa = true;
         s.teclado = s.teclado && p.teclado === true; // nunca mais do que foi pedido
-        avisar(s.jogador, { acao: 'aceito', teclado: s.teclado, controle: p.controle === true });
-        return responder({ success: true, teclado: s.teclado });
+        const caminho = repasse(); // o mesmo pros dois: um só enxerga quem tem a mesma partida
+        avisar(s.jogador, { acao: 'aceito', teclado: s.teclado, controle: p.controle === true, ...(caminho && { repasse: caminho }) });
+        return responder({ success: true, teclado: s.teclado, ...(caminho && { repasse: caminho }) });
       }
       if (p.acao === 'sinal') {
         if (!s.ativa || !p.dados || typeof p.dados !== 'object' || JSON.stringify(p.dados).length > 60000) return falha('Pedido inválido.');

@@ -619,11 +619,12 @@ func setupWebRTC() {
 	} else {
 		log.Printf("buffer UDP de recepção solicitado: %d bytes (valor efetivo depende do limite do sistema)", mediaUDPReadBuffer)
 	}
-	// "universal" = também descobre o IP público via STUN quando o servidor está atrás de NAT
-	se.SetICEUDPMux(ice.NewUniversalUDPMuxDefault(ice.UniversalUDPMuxParams{UDPConn: udp}))
 	tcp, err := net.ListenTCP("tcp", &net.TCPAddr{Port: port})
 	must(err)
-	se.SetICETCPMux(webrtc.NewICETCPMux(nil, tcp, 64))
+	iceUDP, iceTCP, _ := ligarRepasse(udp, tcp) // a mesma porta serve o plano B do passar o controle
+	// "universal" = também descobre o IP público via STUN quando o servidor está atrás de NAT
+	se.SetICEUDPMux(ice.NewUniversalUDPMuxDefault(ice.UniversalUDPMuxParams{UDPConn: iceUDP}))
+	se.SetICETCPMux(webrtc.NewICETCPMux(nil, iceTCP, 64))
 	se.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4, webrtc.NetworkTypeUDP6, webrtc.NetworkTypeTCP4, webrtc.NetworkTypeTCP6})
 	if publicIP != "" {
 		se.SetNAT1To1IPs([]string{publicIP}, webrtc.ICECandidateTypeHost)

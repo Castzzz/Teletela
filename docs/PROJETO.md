@@ -2582,12 +2582,13 @@ Estilo Parsec, só no app de PC. Quem empresta precisa estar no **Windows** e tr
 O botão aparece em cima da transmissão (`controleRemoto.botao`) quando o servidor manda `controleRemoto: true` no `room-info`.
 
 - **Servidor** (`server/controle-remoto.js`, evento `controle-remoto`): só apresenta os dois (`pedir`, `responder`, `sinal`, `parar`). Uma pessoa por vez; pedido vale 30 s; teclado só se foi pedido **e** liberado; acaba sozinho se alguém sai, para de transmitir ou perde o acesso (`conferir`).
-- **Mídia** (`public/controle-remoto.js`): conexão WebRTC própria, direta entre os PCs, fora do SFU. Reserva de imagem zerada (`jitterBufferTarget = 0`), som e vídeo em streams separados (juntos, o navegador atrasa a imagem pra casar com o som) e `maintain-resolution` (com o padrão, começava em 180p e levava uns 13 s pra subir). Só STUN: rede muito fechada dos dois lados não liga, e a tela avisa.
+- **Mídia** (`public/controle-remoto.js`): conexão WebRTC própria, direta entre os PCs. Reserva de imagem zerada (`jitterBufferTarget = 0`), som e vídeo em streams separados (juntos, o navegador atrasa a imagem pra casar com o som) e `maintain-resolution` (com o padrão, começava em 180p e levava uns 13 s pra subir). O topo da tela diz se está `direto` ou `pelo servidor`.
+- **Plano B** (`sfu/repasse.go`): se os PCs não se ligam direto, o ICE cai sozinho num TURN dentro do SFU, na **mesma porta 50000** UDP/TCP (não precisa abrir outra). `ehTurn` separa os pacotes; voz e transmissões continuam lidas direto. Não é TURN aberto: o lado de fora só existe na memória e uma partida só alcança a si mesma. A senha (`HMAC(SFU_SECRET, "repasse|validade:partida")`) sai do `server.js` depois do "deixar" e vale 5 min pra abrir. Sem `SFU_SECRET` não existe plano B.
 - **Comandos** (`public/controle-protocolo.js`): dois canais, `controle` (sem ordem nem reenvio, com número de sequência) e `comandos` (na ordem). O app de quem empresta confere tipo, tamanho e permissão antes de repassar.
 - **Windows** (`electron/controle-remoto.cjs` → `teletela-controle.exe`): controle de Xbox virtual pelo ViGEmBus, que a pessoa instala uma vez, e `SendInput` pra teclado e mouse. Transmitindo uma **janela**, tudo fica preso ao programa dela; com a **tela inteira**, a pessoa mexe no PC todo (o aviso diz isso). Tecla Windows nunca passa. Um segundo sem sinal solta tudo.
 - **Tomar de volta:** botão ou `Ctrl+Alt+F12`, que funciona com o jogo na frente. `setGlobalHotkeys` limpa os atalhos, por isso chama `controleRemoto.atalho()`.
 - **Limites:** jogo aberto como administrador ignora o teclado e mouse simulados; antitrapaça pode recusar; o ViGEmBus foi arquivado pelo autor (funciona, sem versões novas).
-- **Testes:** `tests/controle-remoto.test.js` e `tests/controle-remoto-browser.cjs` (ajudante de mentira: nada é apertado no PC).
+- **Testes:** `go test ./sfu` (repasse), `tests/controle-remoto.test.js` e `tests/controle-remoto-browser.cjs` (ajudante de mentira: nada é apertado no PC; a segunda partida bloqueia o caminho direto).
 
 ### Conversas privadas entre amigos
 

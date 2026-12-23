@@ -1,6 +1,6 @@
 // Passar o controle (estilo Parsec): o amigo joga pelo PC de quem transmite. Só no app de PC;
-// quem empresta precisa estar no Windows. Vídeo, som e comandos vão direto entre os dois PCs,
-// fora do SFU, pra ter o menor atraso possível.
+// quem empresta precisa estar no Windows. Vídeo, som e comandos vão direto entre os dois PCs, pra ter
+// o menor atraso possível. Se a internet deles não deixar, o ICE cai sozinho no repasse do servidor.
 import {
   pacoteTecla, pacoteMouse, pacoteMouseRel, pacoteBotao, pacoteRoda, pacoteSoltar, pacoteVivo, pacotePad,
   pacoteValido, seqDe, maisNovo, pontoNaImagem, SCANCODES, TIPO
@@ -10,12 +10,12 @@ const ICONE = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="cur
 const FIM = {
   parou: 'A partida acabou.', tempo: 'Ninguém respondeu o pedido.', nao: 'Agora não: o pedido foi recusado.',
   sistema: 'Essa pessoa precisa estar no app do Windows pra passar o controle.', ocupado: 'Essa pessoa já está passando o controle.',
-  erro: 'O controle não ligou no PC dela.', conexao: 'Não consegui ligar direto no PC dela. A internet de um dos dois bloqueia esse tipo de conexão.'
+  erro: 'O controle não ligou no PC dela.', conexao: 'Não consegui ligar no PC dela, nem direto nem pelo servidor.'
 };
 const LIGAR_MS = 15000;
 const MAX_BITRATE = 20_000_000;
 
-export function setupControleRemoto({ socket, streamKind, streamOwner, localStreamFor, unwatchScreen, openStream, showToast, tocarAviso, rtcConfig, preferirCodecVideo, setInitialVideoDescription, applySenderBitrates, bitrateAtual }) {
+export function setupControleRemoto({ socket, streamKind, streamOwner, localStreamFor, unwatchScreen, openStream, showToast, tocarAviso, rtcConfig, servidorUrl, preferirCodecVideo, setInitialVideoDescription, applySenderBitrates, bitrateAtual }) {
   const api = window.electronAPI;
   const noApp = typeof api?.controleDados === 'function';
   const $ = id => document.getElementById(id);
@@ -25,6 +25,13 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
   let pedido = null, recebido = null;
 
   const enviar = dados => socket.timeout(7000).emitWithAck('controle-remoto', dados).catch(() => ({ success: false, error: 'O servidor não respondeu.' }));
+  // O navegador tenta tudo ao mesmo tempo e dá preferência ao caminho direto.
+  function config(repasse) {
+    const base = { ...rtcConfig, iceCandidatePoolSize: 0 };
+    if (!repasse) return base;
+    const host = new URL(servidorUrl).hostname;
+    return { ...base, iceServers: [...rtcConfig.iceServers, { urls: ['udp', 'tcp'].map(t => `turn:${host}:${repasse.porta}?transport=${t}`), username: repasse.usuario, credential: repasse.senha }] };
+  }
   const sinal = dados => enviar({ acao: 'sinal', dados });
 
   document.body.insertAdjacentHTML('beforeend', `
@@ -79,10 +86,10 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
 
   function dizer(texto) { aviso.textContent = texto || ''; }
   function comandos(pacote) { if (pacote && jogo?.comandos?.readyState === 'open') jogo.comandos.send(pacote); }
-  function comecarJogo({ teclado, controle }) {
+  function comecarJogo({ teclado, controle, repasse }) {
     const { key, nome } = pedido;
     pedido = null;
-    const pc = new RTCPeerConnection(rtcConfig);
+    const pc = new RTCPeerConnection(config(repasse));
     jogo = { key, nome, teclado, controle, pc, seq: 0, ultimoPad: '', ultimoEnvio: 0, preso: false, foco: true, apertadas: new Set(), gelo: [], timers: [] };
     const meu = jogo;
     unwatchScreen(key); // não baixa a mesma tela duas vezes
@@ -91,7 +98,7 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     tela.classList.toggle('com-mouse', teclado);
     tela.hidden = false;
     tela.focus();
-    dizer('Ligando direto no PC…');
+    dizer('Ligando no PC…');
     pc.onicecandidate = e => { if (e.candidate) sinal({ candidate: e.candidate.toJSON() }); };
     pc.ontrack = e => {
       // 0 = mostra o quadro assim que chega, sem guardar reserva
@@ -141,9 +148,9 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     if (!meu?.ligou) return;
     const st = await meu.pc.getStats().catch(() => null);
     if (!st || jogo !== meu) return;
-    let ida = 0, v = null;
+    let ida = 0, v = null, par = null;
     st.forEach(s => {
-      if (s.type === 'candidate-pair' && s.state === 'succeeded' && s.nominated) ida = (s.currentRoundTripTime || 0) * 500;
+      if (s.type === 'candidate-pair' && s.state === 'succeeded' && s.nominated) { ida = (s.currentRoundTripTime || 0) * 500; par = s; }
       if (s.type === 'inbound-rtp' && s.kind === 'video') v = s;
     });
     if (!v) return;
@@ -151,8 +158,9 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     meu.antes = v;
     const espera = d('jitterBufferEmittedCount') > 0 ? d('jitterBufferDelay') / d('jitterBufferEmittedCount') * 1000 : 0;
     const abrir = d('framesDecoded') > 0 ? d('totalDecodeTime') / d('framesDecoded') * 1000 : 0;
+    meu.peloServidor = st.get(par?.localCandidateId)?.candidateType === 'relay';
     meu.atraso = Math.round(ida + espera + abrir + (meu.codificar || 0));
-    tela.querySelector('.controle-medida').textContent = `~${meu.atraso} ms · ${Math.round(v.framesPerSecond || 0)} qps · ${v.frameHeight || 0}p`;
+    tela.querySelector('.controle-medida').textContent = `~${meu.atraso} ms · ${Math.round(v.framesPerSecond || 0)} qps · ${v.frameHeight || 0}p · ${meu.peloServidor ? 'pelo servidor' : 'direto'}`;
   }
   function soltarTudo() { if (jogo) { jogo.apertadas.clear(); comandos(pacoteSoltar()); } }
   function prender() { if (jogo?.teclado && document.hasFocus()) Promise.resolve(tela.requestPointerLock({ unadjustedMovement: true })).catch(() => dizer('Clique na imagem pra prender o mouse no jogo.')); }
@@ -273,11 +281,11 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     if (!r.success) return devolver(r.error);
     faixa.querySelector('span').textContent = `${meu.nome} está jogando no seu PC${ligado.atalho ? ' · Ctrl+Alt+F12 toma de volta' : ''}`;
     faixa.hidden = false;
-    await transmitirDireto(emprestando, fonte);
+    await transmitirDireto(emprestando, fonte, r.repasse);
   }
-  async function transmitirDireto(meu, fonte) {
+  async function transmitirDireto(meu, fonte, repasse) {
     try {
-      const pc = meu.pc = new RTCPeerConnection(rtcConfig);
+      const pc = meu.pc = new RTCPeerConnection(config(repasse));
       // Canal próprio pro controle: sem ordem nem reenvio, estado velho não atrasa o novo.
       const pad = pc.createDataChannel('controle', { ordered: false, maxRetransmits: 0 });
       const cmd = meu.comandos = pc.createDataChannel('comandos', { ordered: true });
@@ -292,7 +300,7 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
         if (pc.connectionState === 'connected') meu.ligou = true;
         if (pc.connectionState === 'failed') devolver('A conexão caiu. O controle voltou pra você.');
       };
-      meu.timers.push(setTimeout(() => { if (emprestando === meu && !meu.ligou) devolver(`Não consegui ligar direto com ${meu.nome}.`); }, LIGAR_MS));
+      meu.timers.push(setTimeout(() => { if (emprestando === meu && !meu.ligou) devolver(`Não consegui ligar com ${meu.nome}, nem direto nem pelo servidor.`); }, LIGAR_MS));
       meu.timers.push(setInterval(() => medirCodificador(meu), 1000));
       await preferirCodecVideo(pc);
       const bitrate = Math.min(MAX_BITRATE, Math.round(bitrateAtual() * 1.8));

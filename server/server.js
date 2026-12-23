@@ -94,7 +94,8 @@ const io = new Server(server, {
 const privateCalls = createPrivateCalls({ io, accounts, secret: SFU_SECRET, path: SFU_PATH, revoke: revokeSfuMedia, limit: accountLimit,
   leave: leaveCurrentChannel, moderated: user => serverMutedMembers.has(user.accessId) || serverDeafenedMembers.has(user.accessId) });
 const streamAccess = createStreamAccess({ io, revoke: revokeSfuMedia, limit: accountLimit, changed: broadcastChannels, cortou: () => controleRemoto.conferir() });
-const controleRemoto = createControleRemoto({ io, permits: streamAccess.permits, live: streamAccess.live, limit: accountLimit });
+const controleRemoto = createControleRemoto({ io, permits: streamAccess.permits, live: streamAccess.live, limit: accountLimit,
+  segredo: SFU_SECRET, porta: Number(process.env.SFU_MEDIA_PORT) || 50000 });
 app.get('/api/identity', (_req, res) => {
   const challenge = `${Date.now() + 60000}.${randomBytes(16).toString('hex')}`;
   res.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }).json({ challenge: `${challenge}.${permissions.signature('profile-challenge|' + challenge)}` });

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { EventEmitter } from 'node:events';
 import * as P from '../public/controle-protocolo.js';
@@ -39,11 +40,11 @@ test('protocolo: sem teclado liberado, só o controle passa; pacote torto nunca 
   assert.equal(P.pontoNaImagem(500, 10, { left: 0, top: 0, width: 1000, height: 1000 }, 1920, 1080).dentro, false);
 });
 
-function sala() {
+function sala(extra) {
   const pessoas = new Map(), recados = [];
   const io = { sockets: { sockets: pessoas }, to: id => ({ emit: (_e, m) => recados.push([id, m]) }) };
   const bloqueados = new Set();
-  const servidor = criarServidor({ io, permits: (_h, _k, v) => !bloqueados.has(v.id), live: h => h.isSharing, limit: () => false });
+  const servidor = criarServidor({ io, permits: (_h, _k, v) => !bloqueados.has(v.id), live: h => h.isSharing, limit: () => false, ...extra });
   const entrar = (id, extra = {}) => {
     const s = new EventEmitter();
     s.data = { user: { id, name: id.toUpperCase(), accessId: id, channelId: 'geral', ...extra } };
@@ -90,6 +91,17 @@ test('servidor: nunca libera teclado que não foi pedido e encerra quando algo m
   assert.deepEqual(s.ultimos(), [['joga', { acao: 'fim', motivo: 'parou' }]]);
   assert.equal(joga({ acao: 'pedir', ownerId: 'dono', kind: 'camera' }).success, false);
   assert.equal(joga({ acao: 'pedir', ownerId: 'joga', kind: 'screen' }).success, false);
+});
+
+test('servidor: senha do plano B é da partida, vence e só sai depois do sim', () => {
+  const s = sala({ segredo: 'abc', porta: 50000, agora: () => 1_000_000 }), dono = s.entrar('dono', { isSharing: true }), joga = s.entrar('joga');
+  const partida = () => { joga({ acao: 'pedir', ownerId: 'dono', kind: 'screen' }); assert.ok(!JSON.stringify(s.ultimos()).includes('senha')); return dono({ acao: 'responder', aceitar: true }).repasse; };
+  const um = partida();
+  assert.match(um.usuario, /^1300:[a-f0-9]{32}$/);
+  assert.equal(um.senha, createHmac('sha256', 'abc').update('repasse|' + um.usuario).digest('base64'), 'mesma conta do sfu/repasse.go');
+  assert.deepEqual(s.ultimos()[0][1].repasse, um, 'os dois recebem a mesma');
+  joga({ acao: 'parar' });
+  assert.notEqual(partida().usuario, um.usuario);
 });
 
 const AJUDANTE = `
