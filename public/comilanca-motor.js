@@ -26,7 +26,7 @@ export const COMPRAS = {
   caca:   { nome: 'Caça ao bônus',   preco: 3,   texto: '1 giro com mais de 4× a chance de bônus' },
   pipoca: { nome: 'Festa da pipoca', preco: 10,  texto: '1 giro com pipoca desde o começo' },
   grade:  { nome: 'Grade máxima',    preco: 25,  texto: '1 giro na grade 8×8 já abrindo 1 baú' },
-  urubu:  { nome: 'Fuga do Urubu',   preco: 50,  texto: '1 giro liberando o Urubu direto na grade pra caçar os 4 amigos' },
+  urubu:  { nome: 'Fuga do Urubu',   preco: 25,  texto: '1 giro liberando o Urubu direto na grade — quanto mais ele coleta, maior a recompensa ao vencê-lo' },
   bonus:  { nome: 'Bônus',           preco: 100, texto: '5 giros grátis que guardam níveis e grade. No começo caem mais medalhas' },
   super:  { nome: 'Super bônus',     preco: 500, texto: '5 giros grátis na 8×8. Chovem medalhas até o nível 5, e cada uma sobe as 4 cores' },
 };
@@ -74,8 +74,14 @@ export const SORTEIO_BAU = [
 export const MOEDAS = [[2, 44000], [5, 28500], [10, 16000], [25, 7200], [50, 3100], [100, 980], [250, 195], [500, 24], ['max', 1]];
 // Trem Locomotivo (Pirots 3): ferrovia sempre presente na tela; o pássaro só embarca se puder comer do outro lado.
 export const CHANCE_TREM = { girar: 1, caca: 1, pipoca: 1, grade: 1, urubu: 1, bonus: 1, super: 1 };
-// Urubu (Bandit): chance de vencer cada duelo sucessivo (1º ao 4º amigo) e moedas do Jogo das Moedas.
+// Urubu (Bandit): chance de vencer cada duelo sucessivo (1º ao 4º amigo),
+// recompensa acumulada por joias/especiais/pássaros (paga quando vencido em duelo) e Jogo das Moedas.
 export const DUELO_URUBU = [0.50, 0.40, 0.30, 0.22];
+export const MULT_RECOMPENSA_URUBU = [1, 1.75, 3.0, 5.0]; // multiplicador por amigos derrotados (0..3)
+const BONUS_SAQUE_GEMA = 0.32;   // fração da aposta somada ao saque por gema/curinga (+ 25% do valor da pedra)
+const PESO_VALOR_SAQUE = 0.25;   // fração do valor da pedra somada ao saque
+const BONUS_SAQUE_ESP = 0.60;    // fração da aposta somada ao saque por especial coletado
+const BONUS_SAQUE_AMIGO = 2.0;   // fração da aposta somada ao saque por amigo derrotado em duelo
 // Moedas do Jogo das Moedas (clímax raro: ~1,3% das fugas do Urubu -> ganho garantido >= 50× a aposta!).
 const MOEDAS_JOGO = [[5, 280], [10, 300], [25, 220], [50, 120], [100, 60], [250, 20]];
 const JOGO_MOEDAS_MIN_MULT = 50;
@@ -788,25 +794,33 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
         if ((x === 0 || y === 0 || x === lado - 1 || y === lado - 1) && !ocupada(x, y)) bordas.push([x, y]);
       }
       const [sx, sy] = bordas.length ? bordas[sorte(bordas.length)] : [0, 0];
-      let ux = sx, uy = sy, derrotados = 0;
+      let ux = sx, uy = sy, derrotados = 0, saqueBase = 0;
       const nocauteados = [];
-      eventos.push({ t: 'urubu_solta', x: ux, y: uy });
+      const calcRecompensa = () => Math.round(saqueBase * MULT_RECOMPENSA_URUBU[Math.min(derrotados, MULT_RECOMPENSA_URUBU.length - 1)] * 100) / 100;
+      eventos.push({ t: 'urubu_solta', x: ux, y: uy, recompensa: 0, multRecompensa: 1 });
 
       const comerCasaUrubu = (x, y, de) => {
         const s = grade[y][x];
         grade[y][x] = null;
         if (!s || s.t === 'ponte') {
-          eventos.push({ t: 'urubu_anda', de, para: [x, y], simbolo: null, valor: 0, total: ganho, medidor, baus });
+          eventos.push({ t: 'urubu_anda', de, para: [x, y], simbolo: null, valor: 0, total: ganho, medidor, baus, recompensa: calcRecompensa() });
           return;
         }
         let v = 0, encheu = false, bonusTrevo = null;
-        if (s.t === 'gema') { v = pagar(valor(s.cor, niveis[s.cor])); encheu = contar(); }
-        else if (s.t === 'curinga') {
+        if (s.t === 'gema') {
+          v = pagar(valor(s.cor, niveis[s.cor])); encheu = contar();
+          saqueBase += v * PESO_VALOR_SAQUE + aposta * BONUS_SAQUE_GEMA;
+        } else if (s.t === 'curinga') {
           const maxN = Math.max(...CORES.map(c => niveis[c]));
           v = pagar(valor(CORES[0], maxN)); encheu = contar();
-        } else if (s.t === 'moeda') v = pagar(s.multiplicador === 'max' ? limite : aposta * s.multiplicador);
-        else if (s.t === 'trevo') { bonusTrevo = coletarTrevo(); if (bonusTrevo === 'bau') encheu = true; }
-        else if (s.t === 'nivel' || s.t === 'prisma') {
+          saqueBase += v * PESO_VALOR_SAQUE + aposta * BONUS_SAQUE_GEMA;
+        } else if (s.t === 'moeda') {
+          v = pagar(s.multiplicador === 'max' ? limite : aposta * s.multiplicador);
+          saqueBase += aposta * BONUS_SAQUE_ESP;
+        } else if (s.t === 'trevo') {
+          bonusTrevo = coletarTrevo(); if (bonusTrevo === 'bau') encheu = true;
+          saqueBase += aposta * BONUS_SAQUE_ESP;
+        } else if (s.t === 'nivel' || s.t === 'prisma') {
           const alvos = s.t === 'prisma' || superBonus ? CORES : [CORES[sorte(CORES.length)]];
           const todasN = alvos.every(c => niveis[c] >= MAX_NIVEL);
           if (todasN) { v = pagar(valor(CORES[0], MAX_NIVEL)); encheu = contar(); }
@@ -814,10 +828,15 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
             subir(alvos, s.passos || 1);
             eventos.push({ t: 'prisma', passos: s.passos || 1, niveis: { ...niveis } });
           }
+          saqueBase += aposta * BONUS_SAQUE_ESP;
+        } else if (s.t === 'espantalho') {
+          espantar++;
+          saqueBase += aposta * BONUS_SAQUE_ESP;
+        } else if (s.t === 'bomba') {
+          bombas.push([x, y]);
+          saqueBase += aposta * BONUS_SAQUE_ESP;
         }
-        else if (s.t === 'espantalho') espantar++;
-        else if (s.t === 'bomba') bombas.push([x, y]);
-        eventos.push({ t: 'urubu_anda', de, para: [x, y], simbolo: s, valor: v, total: ganho, medidor, baus });
+        eventos.push({ t: 'urubu_anda', de, para: [x, y], simbolo: s, valor: v, total: ganho, medidor, baus, recompensa: calcRecompensa() });
         if (encheu) eventos.push(bonusTrevo === 'bau' ? { t: 'bau', baus, motivo: 'trevo' } : { t: 'bau', baus });
         if (bonusTrevo === 'prisma') eventos.push({ t: 'prisma', passos: 1, niveis: { ...niveis }, motivo: 'trevo' });
       };
@@ -867,15 +886,27 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
           const urubuVenceu = aleatorio() < chance;
           const alvoPos = [amigos[j].x, amigos[j].y];
           if (!urubuVenceu) {
-            eventos.push({ t: 'urubu_duelo', amigo: j, vencedor: 'amigo', derrotados, de: [ux, uy], para: alvoPos });
+            const premioRecompensa = pagar(calcRecompensa());
+            eventos.push({
+              t: 'urubu_duelo', amigo: j, vencedor: 'amigo', derrotados,
+              de: [ux, uy], para: alvoPos,
+              recompensa: premioRecompensa, total: ganho,
+              multRecompensa: MULT_RECOMPENSA_URUBU[Math.min(derrotados, MULT_RECOMPENSA_URUBU.length - 1)],
+            });
             break;
           }
           derrotados++;
+          saqueBase += aposta * BONUS_SAQUE_AMIGO;
           amigos[j].fora = true;
           nocauteados.push(j);
           const de = [ux, uy];
           ux = alvoPos[0]; uy = alvoPos[1];
-          eventos.push({ t: 'urubu_duelo', amigo: j, vencedor: 'urubu', derrotados, de, para: [ux, uy] });
+          const multAtual = MULT_RECOMPENSA_URUBU[Math.min(derrotados, MULT_RECOMPENSA_URUBU.length - 1)];
+          eventos.push({
+            t: 'urubu_duelo', amigo: j, vencedor: 'urubu', derrotados,
+            de, para: [ux, uy],
+            recompensa: calcRecompensa(), multRecompensa: multAtual,
+          });
           if (amigos.every(a => a.fora)) { venceuTodos = true; break; }
           continue;
         }

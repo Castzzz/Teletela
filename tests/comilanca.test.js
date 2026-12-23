@@ -178,7 +178,7 @@ test('bônus e super comprados pagam tudo dentro das jogadas com vantagem da ban
       for (const rodada of [jogada.base, ...jogada.bonus]) {
         const fim = rodada.eventos.at(-1);
         assert.equal(fim.premioTrevos, undefined);
-        const coletas = rodada.eventos.filter(e => e.t === 'comer' || e.t === 'briga' || e.t === 'trem' || e.t === 'urubu_anda' || e.t === 'jogo_moedas');
+        const coletas = rodada.eventos.filter(e => e.t === 'comer' || e.t === 'briga' || e.t === 'trem' || e.t === 'urubu_anda' || (e.t === 'urubu_duelo' && e.vencedor === 'amigo') || e.t === 'jogo_moedas');
         const ganho = coletas.at(-1)?.total || 0;
         assert.equal(Math.round(ganho * 100), Math.round(rodada.ganho * 100));
         total = Math.round((total + rodada.ganho) * 100) / 100;
@@ -676,17 +676,20 @@ test('Pirots 3: Trem Locomotivo transporta amigo entre bordas opostas só quando
   assert.ok(viagens >= 3, `esperava pelo menos 3 viagens de trem (teve ${viagens})`);
 });
 
-test('Pirots 3: Chave libera o Urubu multi-cor, duela com amigos e pode disparar Jogo das Moedas', () => {
+test('Pirots 3: Chave libera o Urubu multi-cor, acumula recompensa, duela com amigos e pode disparar Jogo das Moedas', () => {
   const motor = criarMotor({ aleatorio: semente(888), sorteio: [['chave', 0.08], ['gema', 0.92]] });
-  let soltas = 0, duelos = 0, jogosMoedas = 0;
+  let soltas = 0, duelos = 0, recompensasPagas = 0, jogosMoedas = 0;
   for (let i = 0; i < 1600; i++) {
     const r = motor.rodada(10);
     if (r.eventos.some(e => e.t === 'urubu_solta')) soltas++;
     if (r.eventos.some(e => e.t === 'urubu_duelo')) duelos++;
+    const derrota = r.eventos.find(e => e.t === 'urubu_duelo' && e.vencedor === 'amigo');
+    if (derrota && derrota.recompensa > 0) recompensasPagas++;
     if (r.eventos.some(e => e.t === 'jogo_moedas')) jogosMoedas++;
     assert.ok(r.ganho <= 10 * 10000 + 1e-6, 'respeita o teto de 10.000×');
   }
   assert.ok(soltas >= 50, `esperava >= 50 fugas do Urubu (teve ${soltas})`);
   assert.ok(duelos >= 30, `esperava >= 30 duelos do Urubu (teve ${duelos})`);
+  assert.ok(recompensasPagas >= 20, `esperava >= 20 recompensas pagas em duelos (teve ${recompensasPagas})`);
   assert.ok(jogosMoedas >= 1, `esperava pelo menos 1 Jogo das Moedas em 1600 giros com chave alta (teve ${jogosMoedas})`);
 });

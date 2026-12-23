@@ -117,7 +117,7 @@
 .comilanca-veludo { position: relative; }
 
 /* Medidor e placar em cima da grade, em duas fileiras de altura fixa (a conta do lado depende dela) */
-.comilanca-topo-hud { display: grid; grid-template-rows: 1fr 1fr; gap: var(--px); height: var(--hud); padding: calc(1 * var(--px)) calc(2 * var(--px)) calc(2 * var(--px)); }
+.comilanca-topo-hud { position: relative; z-index: 6; display: grid; grid-template-rows: 1fr 1fr; gap: var(--px); height: var(--hud); padding: calc(1 * var(--px)) calc(2 * var(--px)) calc(2 * var(--px)); overflow: visible; }
 .comilanca-medidor { display: flex; align-items: center; gap: calc(3 * var(--px)); min-height: 0; }
 .comilanca-barra {
   position: relative; flex: 1; height: calc(7 * var(--px)); background: #0d0805; overflow: hidden;
@@ -891,7 +891,7 @@
    PIROTS 3 FEATURES: Ferrovia perimetral + Trem Locomotivo + Urubu + Duelos
    ============================================================================ */
 .comilanca-placa-esq { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: .35rem; min-width: 0; }
-.comilanca-placar { grid-row: 1; }
+.comilanca-placar { grid-column: 2; grid-row: 1; justify-self: center; align-self: center; }
 .comilanca-giros { grid-row: 1; }
 .cml-gaiola-hud {
   position: relative; flex: none; width: 28px; height: 28px;
@@ -971,6 +971,34 @@
 .cml-urubu-el .rosto { width: 100%; height: 100%; display: grid; place-items: center; filter: drop-shadow(0 0 9px var(--cor-foco, #c87aff)); }
 .cml-urubu-el.pulando .rosto { animation: cml-urubu-pulo .22s ease-out; }
 @keyframes cml-urubu-pulo { 0% { transform: translateY(0) scale(1); } 45% { transform: translateY(-22%) scale(1.08, .94); } 100% { transform: translateY(0) scale(1); } }
+
+.cml-urubu-bounty {
+  position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+  padding: 1px 6px; border-radius: 999px; z-index: 4;
+  background: linear-gradient(180deg, #3b1e0a, #1d0e04);
+  border: 1.5px solid #fee761;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 75%), 0 0 8px rgb(254 231 97 / 45%);
+  font-size: 12px; font-weight: 800; line-height: 1.2; color: #fee761;
+  text-shadow: 0 1px 2px #000;
+}
+.cml-urubu-bounty .cml-bounty-mult {
+  padding: 0 4px; border-radius: 999px;
+  background: #e43b44; color: #fff; font-size: 10px; font-weight: 900;
+  box-shadow: 0 0 6px rgb(228 59 68 / 70%);
+}
+.cml-urubu-bounty.subiu { animation: cml-bounty-pop .2s ease-out; }
+.cml-urubu-bounty.turbinou { animation: cml-bounty-boost .42s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes cml-bounty-pop {
+  0% { transform: translateX(-50%) scale(1); }
+  50% { transform: translateX(-50%) scale(1.22); }
+  100% { transform: translateX(-50%) scale(1); }
+}
+@keyframes cml-bounty-boost {
+  0% { transform: translateX(-50%) scale(1); filter: brightness(1); }
+  45% { transform: translateX(-50%) scale(1.45); filter: brightness(1.5); }
+  100% { transform: translateX(-50%) scale(1); filter: brightness(1); }
+}
 
 .comilanca-grade.clima-urubu {
   box-shadow: inset 0 0 36px rgb(146 38 220 / 55%), 0 0 0 2px rgb(196 92 255 / 65%) !important;

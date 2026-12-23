@@ -364,7 +364,6 @@ export function criarComilanca({
       carteiras[item.chave] = fichas.resumo(item.chave, item.nome);
     }
     gravar();
-    aoMudarFichas();
 
     sala.jogadaSeq++;
     sala.emGiro = true;
@@ -400,6 +399,7 @@ export function criarComilanca({
         carteira: carteiras[item.chave],
       });
     }
+    aoMudarFichas();
     emitirSala(sala);
   }
 
