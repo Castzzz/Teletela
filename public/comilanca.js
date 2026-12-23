@@ -43,7 +43,7 @@ const NOMES_FX = [
 
 function simboloJoia(cor, nivel) {
   return `<symbol id="cml-${cor}${nivel || ''}" data-nivel="${nivel}" viewBox="0 0 64 64">`
-    + `<image href="${BASE_ARTE}/gemas/${cor}-${nivel}.png" width="64" height="64" style="image-rendering:pixelated"/>`
+    + `<image href="${BASE_ARTE}/joias/${cor}-${nivel}.png" width="64" height="64" style="image-rendering:pixelated"/>`
     + `</symbol>`;
 }
 function simboloEspecial(nome) {
@@ -1403,7 +1403,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         giros.textContent = `Saideira! · Giro ${i + 1} de ${totalGirosVisivel}`;
         const frase = FRASES_SAIDEIRA[Math.floor(Math.random() * FRASES_SAIDEIRA.length)];
         tocar.tom([[220, 0], [330, .06], [440, .12], [659, .18], [880, .25], [1047, .32]], { onda: 'triangle', dura: .32, volume: .09 });
-        await mostrarAviso(frase, 'Saideira · +1 giro grátis com baú pronto!', 1500, 'aviso-saideira');
+        await mostrarAviso(frase, 'Saideira · +1 giro grátis com 3 baús prontos!', 1500, 'aviso-saideira');
       } else {
         giros.textContent = `Giro grátis ${i + 1} de ${totalGirosVisivel}`;
         await espera(RITMO.entreGiros);

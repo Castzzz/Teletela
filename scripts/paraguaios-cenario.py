@@ -2,9 +2,9 @@
 """Desenha o cenário dos Paraguaios em pixel art (public/colheita/*.png), tudo feito aqui.
 Rodar: python3 scripts/paraguaios-cenario.py
 O fundo sai ampliado 4x; o resto sai em tamanho de arte e o CSS amplia com image-rendering: pixelated,
-usando --px (tamanho de um pixel da arte). Os rostos, as gemas e o campo.png antigo não saem daqui."""
+usando --px (tamanho de um pixel da arte). Os rostos e as gemas não saem daqui."""
 import math, os, random
-from PIL import Image
+from PIL import Image, ImageDraw
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'colheita')
 h = lambda s: tuple(int(s[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
 MADEIRA = [h(x) for x in ('1f130b', '3b2516', '5a3a23', '74502f', '96693c', 'c08a50')]
@@ -218,25 +218,75 @@ def moinho():
         folha.paste(im, (q * 64, 0))
     salvar(folha, 'moinho.png')
 
-# ---- Celeiro 96x84, ao pé do quadro ----
+# ---- Celeiro 112x92 em três quartos, ao pé do quadro: frente clara, lateral na sombra, silo atrás e feno na porta ----
 def celeiro():
-    im, p = nova(96, 84); V = [h(x) for x in ('4a120d', '7c241b', '9c3527', 'b94a36')]; B = [h('f3e6c8'), h('c9b48c')]; T = [h(x) for x in ('2a1b12', '4d3a2a', '6b543c', '8a7050')]
-    topo = lambda d: 6 + d * .62 if d < 24 else 21 + (d - 24) * 1.5
-    for x in range(96):
-        d = abs(x - 47.5); t = topo(d)
-        for y in range(84):
-            if d > 45 or y < t: continue
-            if y < t + 7: p[x, y] = T[0] if y < t + 1 or y > t + 6 else T[3 if x < 48 else 2] if (int(y - t) + x // 3) % 3 else T[1]
-            elif d < 40: p[x, y] = V[0] if d > 39 else V[1] if x % 6 == 0 else V[3 if x < 34 else 2]
-    def caixa(x0, y0, l, a, dentro, xis=False):
-        for y in range(a):
-            for x in range(l):
-                borda = min(x, y, l - 1 - x, a - 1 - y) < 2
-                diag = xis and (abs(x * (a - 1) / (l - 1) - y) < 1.4 or abs((l - 1 - x) * (a - 1) / (l - 1) - y) < 1.4)
-                p[x0 + x, y0 + y] = B[0] if borda or diag else dentro
-    caixa(32, 52, 16, 32, V[1], True); caixa(48, 52, 16, 32, V[1], True); caixa(40, 28, 16, 15, LATAO[4])
-    for y in range(28, 43): p[47, y] = p[48, y] = B[0]
-    caixa(14, 56, 12, 12, LATAO[3]); caixa(70, 56, 12, 12, LATAO[3])
+    im, p = nova(112, 92); d = ImageDraw.Draw(im); r = random.Random(7)
+    ESC, SOMBRA = h('1c0f0a'), [h(x) for x in ('4a120d', '5f1a13', '74231a')]; V = [h(x) for x in ('8a2b1f', 'a83a2b', 'c04a37')]
+    B = [h('f6ead0'), h('cdb68e')]; T = [h(x) for x in ('2c2230', '43364a', '5a4a5c', '756370', '9a8488')]; S = [h(x) for x in ('3f4252', '5d6273', '838a98', 'adb3ba', 'd6d8d6')]
+    FENO = [h(x) for x in ('7a4a12', 'b8781f', 'dba23a', 'f4cd6a')]
+    CHAO, DX, DY = 86, 42, -7                       # a lateral corre 42 px pra direita, subindo 7
+    beira, joelho, pico = (6, 50), (13, 31), (32, 17)
+    direita = lambda q: (64 - q[0], q[1])
+    # Silo atrás do telhado
+    for x in range(86, 107):
+        k = (x - 86) / 20; c = 3 if k < .18 else 4 if k < .38 else 3 if k < .55 else 2 if k < .8 else 1
+        t = round(17 - 11 * math.sqrt(max(0, 1 - ((x - 96) / 10.5) ** 2)))
+        for y in range(t, CHAO - 5): p[x, y] = S[max(0, c - 1)] if y < 18 and (x + y) % 5 == 0 else S[0] if y == 18 else S[c - 1] if y > 18 and y % 8 == 2 else S[c]
+    d.line((96, 3, 96, 6), fill=S[4])
+    # Lateral na sombra, com tábuas em pé e duas janelas acesas
+    jd = direita(beira)
+    for x in range(jd[0] - 4, jd[0] + DX - 3):
+        sobe = round((x - jd[0]) * DY / DX)
+        for y in range(beira[1] + sobe - 2, CHAO + sobe): p[x, y] = SOMBRA[0] if x % 5 == 0 else SOMBRA[2 if y > beira[1] + sobe + 6 else 1]
+        for y in range(CHAO + sobe - 3, CHAO + sobe): p[x, y] = S[1 if (x // 4 + y) % 2 else 0]
+    for x0 in (66, 82):
+        for x in range(x0, x0 + 9):
+            sobe = round((x - jd[0]) * DY / DX)
+            for y in range(12): p[x, 60 + sobe + y] = B[1] if x in (x0, x0 + 8) or y in (0, 11) else SOMBRA[0] if x == x0 + 4 or y == 5 else LATAO[4] if y < 5 else LATAO[3]
+    # Água da direita do telhado, em duas quedas, com telhas em fiadas
+    def queda(q0, q1, tons):
+        n = max(abs(q1[1] - q0[1]), abs(q1[0] - q0[0])) * 3
+        for i in range(n + 1):
+            v = i / n; x0 = q0[0] + (q1[0] - q0[0]) * v; y0 = q0[1] + (q1[1] - q0[1]) * v; fiada = int((y0 - q0[1]) // 3)
+            for u in range(DX + 5):
+                x, y = round(x0 + u), round(y0 + u * DY / DX); linha = (y0 - q0[1]) % 3 < 1
+                junta = (u + fiada * 4) % 8 == 0
+                if 0 <= x < 112: p[x, y] = tons[0] if linha or junta else tons[2 if (u // 8 + fiada * 3) % 5 == 0 else 1]
+    jo, be = direita(joelho), (direita(beira)[0] + 3, beira[1] + 3)
+    queda(pico, jo, (T[2], T[3], T[4])); queda(jo, be, (T[0], T[1], T[2]))
+    d.line((*pico, pico[0] + DX + 4, pico[1] + DY), fill=T[4]); d.line((be[0], be[1] + 1, be[0] + DX + 4, be[1] + 1 + DY), fill=ESC)
+    # Frente: tábuas claras, sapata de pedra
+    frente = Image.new('1', im.size); ImageDraw.Draw(frente).polygon([(9, CHAO - 1), (9, 47), joelho, pico, jo, (55, 47), (55, CHAO - 1)], fill=1); f = frente.load()
+    for y in range(92):
+        for x in range(112):
+            if f[x, y]: p[x, y] = S[2 if (x // 5 + y // 2) % 2 else 1] if y > CHAO - 4 else V[0] if (x - 9) % 5 == 0 or y < 24 else V[2] if x < 22 else V[1]
+    # Friso branco do beiral
+    for q0, q1 in ((pico, joelho), (joelho, (beira[0] - 2, beira[1] + 3)), (pico, jo), (jo, be)):
+        ingreme = abs(q1[1] - q0[1]) > abs(q1[0] - q0[0]); fora = (1 if q1[0] > q0[0] else -1, 0) if ingreme else (0, -1)
+        for k, cor in ((2, T[4]), (-2, V[0]), (-1, B[1]), (0, B[0]), (1, B[0])): d.line((q0[0] + fora[0] * k, q0[1] + fora[1] * k, q1[0] + fora[0] * k, q1[1] + fora[1] * k), fill=cor)
+    def folha(x0, y0, l, a):
+        d.rectangle((x0, y0, x0 + l - 1, y0 + a - 1), fill=V[0], outline=B[0])
+        d.line((x0 + 1, y0 + 1, x0 + l - 2, y0 + a - 2), fill=B[1]); d.line((x0 + l - 2, y0 + 1, x0 + 1, y0 + a - 2), fill=B[0]); d.line((x0, y0 + a // 2, x0 + l - 1, y0 + a // 2), fill=B[0])
+    folha(19, 57, 13, CHAO - 57); folha(32, 57, 13, CHAO - 57); d.line((17, 55, 46, 55), fill=ESC); d.line((17, 54, 46, 54), fill=S[2])
+    # Porta do palheiro aberta, com feno saindo e a viga da roldana
+    d.rectangle((25, 32, 39, 46), fill=ESC, outline=B[0]); d.rectangle((32, 23, 33, 28), fill=MADEIRA[1]); p[32, 29] = p[33, 29] = LATAO[4]
+    for x in range(26, 39):
+        for y in range(39 + abs(x - 32) // 3 + r.randrange(2), 46): p[x, y] = FENO[r.choice((1, 2, 2, 3))]
+    for x in (28, 31, 35): d.line((x, 46, x, 48 + x % 3), fill=FENO[2])
+    # Contorno escuro na silhueta, como o do moinho
+    a = im.getchannel('A').load()
+    for x, y in [(x, y) for y in range(92) for x in range(112) if not a[x, y] and any(0 <= x + i < 112 and 0 <= y + j < 92 and a[x + i, y + j] for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))]: p[x, y] = ESC
+    # Fardos na frente e o trigo subindo na base, pra ele não ficar colado por cima do campo
+    def fardo(x0, y0, l, a):
+        d.rectangle((x0, y0, x0 + l - 1, y0 + a - 1), fill=FENO[2], outline=ESC); d.line((x0 + 1, y0 + 1, x0 + l - 2, y0 + 1), fill=FENO[3])
+        for _ in range(l * a // 5): p[x0 + 1 + r.randrange(l - 2), y0 + 2 + r.randrange(a - 3)] = FENO[r.choice((1, 3))]
+        for k in (l // 4, l - 1 - l // 4): d.line((x0 + k, y0 + 1, x0 + k, y0 + a - 2), fill=FENO[0])
+    fardo(48, 78, 16, 10); fardo(62, 79, 16, 10); fardo(55, 69, 16, 10)
+    for x in range(2, 110):
+        base = CHAO + 1 + (round((x - 58) * DY / DX) if 78 < x < 100 else -3 if x >= 100 else 0)
+        if 18 < x < 46: base += 3                   # caminho livre na porta
+        for y in range(base - r.randrange(1, 6), 92):
+            if (x + y * 2) % 3 or y > base: p[x, y] = FENO[r.choice((0, 1, 1, 2, 2, 3))]
     salvar(im, 'celeiro.png')
 
 fundo('fundo.png', DIA, False); fundo('fundo-bonus.png', NOITE, True); moldura(); canteiro(); quadro(); moinho(); celeiro()

@@ -62,7 +62,7 @@
   grid-column: 1; width: calc(64 * var(--px)); height: calc(92 * var(--px));
   background: url(colheita/moinho.png) 0 0 / 800% 100%; animation: cml-moinho 1.6s steps(8) infinite;
 }
-.comilanca::after { grid-column: 3; width: calc(96 * var(--px)); height: calc(84 * var(--px)); background: url(colheita/celeiro.png) 0 0 / 100% 100%; }
+.comilanca::after { grid-column: 3; width: calc(112 * var(--px)); height: calc(92 * var(--px)); background: url(colheita/celeiro.png) 0 0 / 100% 100%; }
 @keyframes cml-moinho { to { background-position-x: calc(800% / 7); } }
 @container (max-height: 860px) { .comilanca::before, .comilanca::after { content: none; } }
 /* As regras tomam a coluna inteira: sem o pé do celeiro sobrando embaixo */

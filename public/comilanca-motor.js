@@ -17,16 +17,17 @@ export const GIROS_BONUS = 5, GIROS_EXTRA = 1, TREVOS_BONUS = 3;
 export const MEDIDOR = 23;          // era 26: enche baú ~13% mais rápido
 export const MAX_BAUS = 3, ESPECIAIS_POR_BAU = 3;
 export const CHANCE_VIRAR_ESPECIAL = 0.14; // cada pedra do cogumelo pode virar especial
-export const NIVEL_INICIAL_COMPRA = { bonus: 1, super: 4 }; // Bônus começa no nível 2 (0,22×); Super começa no nível 5 (1,65×)
-export const SAIDEIRA = { piso: 0.55, max: 1 };             // no MÁXIMO 1 giro extra se acabar abaixo de 55% do custo, entrando com 1 baú pronto
+// No máximo 1 giro extra, só pra quem recebeu de volta menos de 35% do preço. Entra com 3 baús prontos:
+// é a chance de virar que segura as compras ruins sem subir o retorno de todo mundo.
+export const SAIDEIRA = { piso: 0.35, max: 1, baus: 3 };
 
 // Compras (X-iter). Preço em apostas; só no jogo normal.
 export const COMPRAS = {
   caca:   { nome: 'Caça ao bônus',   preco: 3,   texto: '1 giro com mais de 4× a chance de bônus' },
   pipoca: { nome: 'Festa da pipoca', preco: 10,  texto: '1 giro com pipoca desde o começo' },
   grade:  { nome: 'Grade máxima',    preco: 25,  texto: '1 giro na grade 8×8 já abrindo 1 baú' },
-  bonus:  { nome: 'Bônus',           preco: 100, texto: '5 giros grátis começando no nível 2, com níveis e grade acumulados' },
-  super:  { nome: 'Super bônus',     preco: 500, texto: 'Giros grátis na 8×8 começando no nível 5, e toda medalha sobe as 4 cores' },
+  bonus:  { nome: 'Bônus',           preco: 100, texto: '5 giros grátis que guardam níveis e grade. No começo caem mais medalhas' },
+  super:  { nome: 'Super bônus',     preco: 500, texto: '5 giros grátis na 8×8. Chovem medalhas até o nível 5, e cada uma sobe as 4 cores' },
 };
 export const precoCompra = (modo, aposta) => COMPRAS[modo].preco * aposta;
 
@@ -35,21 +36,22 @@ function montarSorteio(esp) {
   return [['gema', Math.max(0.01, Math.round((1 - somaEsp) * 100000) / 100000)], ...Object.entries(esp)];
 }
 
-// Perfis calibrados com pathfinding/cogumelo V2 + Saideira/nível inicial no Bônus/Super + pity de 5 secos no giro normal:
-// - Todos os modos abaixo de 100% (vantagem da banca preservada)
-// - Bônus (~95–96%) e Super (~97–99%) com média de retorno nas perdas em ~57%–60% (não garantido)
-// - Super bônus com RTP médio, mediana (~74% vs ~66%) e chance de lucro (~34% vs ~24%) superiores ao Bônus normal
+// Perfis calibrados com scripts/simular-paraguaios.mjs, todos abaixo de 100% (a banca fica com a diferença).
+// Bônus e Super comprados começam no nível 1 e "esquentam": enquanto a média da turma não chega em `ate`
+// (0 = nível 1), caem muito mais medalhas e prismas, sempre de +1. Depois só o baú dá nível: a turma
+// para perto do mesmo lugar toda vez, e o prêmio fica mais perto do preço.
 const ESP_BASE   = { curinga: 0.0013, nivel: 0.00028, prisma: 0.00008, bomba: 0.0009, trevo: 0.0056, moeda: 0.0002, cogumelo: 0.0011, pipoca: 0.00075, espantalho: 0.00075 };
 const ESP_BONUS  = { curinga: 0.0027, nivel: 0.00095, prisma: 0.00014, bomba: 0.0015, trevo: 0.00055, moeda: 0.00055, cogumelo: 0.0010, pipoca: 0.0012, espantalho: 0.0014 };
-const ESP_COMPRA = { curinga: 0.00035, nivel: 0.00007, prisma: 0.00002, bomba: 0.0002, trevo: 0.00006, moeda: 0.00008, cogumelo: 0.00015, pipoca: 0.0002, espantalho: 0.0002 };
+const ESP_COMPRA = { trevo: 0.00006, moeda: 0.00008 };
 const ESP_CACA   = { curinga: 0.0027, nivel: 0.0005, prisma: 0.0001, bomba: 0.0012, trevo: 0.0080, moeda: 0.0004, cogumelo: 0.0018, pipoca: 0.0009, espantalho: 0.0010 };
 const ESP_PIPOCA = { curinga: 0.0064, nivel: 0.0013, prisma: 0.0002, bomba: 0.0022, trevo: 0.0021, moeda: 0.0019, cogumelo: 0.0034, pipoca: 0.0019, espantalho: 0.0022 };
 // Grade: moeda/curinga um pouco mais e Caça com menos giro seco (0,42) pra devolver ~85% (pedido do dono).
 const ESP_GRADE  = { curinga: 0.0116, nivel: 0.0041, prisma: 0.00065, bomba: 0.0026, trevo: 0.0040, moeda: 0.0068, cogumelo: 0.0054, pipoca: 0.0031, espantalho: 0.0033 };
-const ESP_SUPER  = { curinga: 0.00215, nivel: 0.00036, prisma: 0.00006, bomba: 0.00095, trevo: 0.00033, moeda: 0.00108, cogumelo: 0.00112, pipoca: 0.00095, espantalho: 0.00095 };
+const ESP_SUPER  = { curinga: 0.00215, bomba: 0.00095, trevo: 0.00033, moeda: 0.00108, cogumelo: 0.00112, pipoca: 0.00095, espantalho: 0.00095 };
 
 export const SORTEIO = montarSorteio(ESP_BASE);
 const SORTEIO_BONUS = montarSorteio(ESP_BONUS);
+const SORTEIO_COMPRA = montarSorteio(ESP_COMPRA);
 const SORTEIO_SUPER = montarSorteio(ESP_SUPER);
 
 export const PERFIS = {
@@ -57,8 +59,8 @@ export const PERFIS = {
   caca:   { chanceMorto: 0.42,  sorteio: montarSorteio(ESP_CACA), sorteioBonus: SORTEIO_BONUS },
   pipoca: { chanceMorto: 0,    sorteio: montarSorteio(ESP_PIPOCA), sorteioBonus: SORTEIO_BONUS },
   grade:  { chanceMorto: 0,    sorteio: montarSorteio(ESP_GRADE), sorteioBonus: SORTEIO_BONUS },
-  bonus:  { chanceMorto: 0,    sorteio: SORTEIO, sorteioBonus: montarSorteio(ESP_COMPRA) },
-  super:  { chanceMorto: 0,    sorteio: SORTEIO_SUPER, sorteioBonus: SORTEIO_SUPER },
+  bonus:  { chanceMorto: 0,    sorteio: SORTEIO_COMPRA, sorteioBonus: SORTEIO_COMPRA, esquenta: { ate: 0.75, sorteio: montarSorteio({ ...ESP_COMPRA, nivel: 0.011, prisma: 0.0015 }) } },
+  super:  { chanceMorto: 0,    sorteio: SORTEIO_SUPER, sorteioBonus: SORTEIO_SUPER, esquenta: { ate: 4, sorteio: montarSorteio({ ...ESP_SUPER, nivel: 0.0182, prisma: 0.003 }) } },
 };
 
 // Especiais que saem do baú (pesos) — foco em power-ups que criam cadeias na grade.
@@ -114,15 +116,18 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
     const modoRodada = bonus ? 'girar' : modo; // a compra vale só pro giro que ela compra
     const superBonus = Boolean(estado?.super) || (!bonus && modoRodada === 'super');
     let lado = superBonus || modoRodada === 'grade' ? MAX_LADO : (bonus ? estado.lado : MIN_LADO);
-    const nivelIni = !bonus ? (NIVEL_INICIAL_COMPRA[modoRodada] ?? 0) : 0;
-    const niveis = bonus ? { ...estado.niveis } : Object.fromEntries(CORES.map(c => [c, nivelIni]));
+    const niveis = bonus ? { ...estado.niveis } : Object.fromEntries(CORES.map(c => [c, 0]));
     let medidor = bonus ? estado.medidor : 0, baus = bonus ? estado.baus : (modoRodada === 'grade' ? 1 : 0);
     const limite = TETO * aposta - (estado?.acumulado || 0);
     const pipocaAtiva = !bonus && modoRodada === 'pipoca';
     const tabela = sorteio ?? (bonus ? perfil.sorteioBonus : perfil.sorteio);
+    // Bônus e Super comprados: enquanto a turma está fria, caem mais medalhas e prismas.
+    const esquenta = !sorteio && (bonus || modoRodada === 'bonus' || modoRodada === 'super') ? perfil.esquenta : null;
+    const fria = () => CORES.reduce((n, c) => n + niveis[c], 0) < esquenta.ate * CORES.length;
     const sortearCasa = () => {
       let r = aleatorio();
-      for (const [t, p] of tabela) if ((r -= p) < 0) return especial(t);
+      const quente = !esquenta || !fria();
+      for (const [t, p] of quente ? tabela : esquenta.sorteio) if ((r -= p) < 0) return quente ? especial(t) : { ...especial(t), ...(t === 'nivel' || t === 'prisma' ? { passos: 1 } : {}) };
       return especial('gema');
     };
     const valor = (cor, n) => Math.round(PAGA[cor][n] * esc * aposta * 100) / 100;
@@ -725,7 +730,7 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
         lado: anterior.super ? MAX_LADO : anterior.lado,
         niveis: anterior.niveis,
         medidor: anterior.medidor,
-        baus: ehSaideira ? Math.max(1, anterior.baus) : anterior.baus,
+        baus: ehSaideira ? Math.max(SAIDEIRA.baus, anterior.baus) : anterior.baus,
         acumulado,
       };
       const r = rodada(aposta, estado, modo, esc);

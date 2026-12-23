@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { criarComilanca, INTERVALO, BUGADO, PITY_SECOS } from '../server/jogos/comilanca.js';
-import { criarMotor, melhorVizinho, CORES, TETO, COMPRAS, MEDIDOR, MAX_LADO, MAX_BAUS, MAX_NIVEL, PAGA, GIROS_BONUS, NIVEL_INICIAL_COMPRA, SAIDEIRA, TREVOS_BONUS } from '../public/comilanca-motor.js';
+import { criarMotor, melhorVizinho, CORES, TETO, COMPRAS, MEDIDOR, MAX_LADO, MAX_BAUS, MAX_NIVEL, PAGA, GIROS_BONUS, PERFIS, SAIDEIRA, TREVOS_BONUS } from '../public/comilanca-motor.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -172,7 +172,7 @@ test('bônus e super comprados pagam tudo dentro das jogadas com vantagem da ban
     for (let i = 0; i < n; i++) {
       const jogada = motor.jogar(aposta, modo);
       assert.ok(jogada.saideiras <= SAIDEIRA.max, 'saideira não pode passar do limite');
-      assert.equal(jogada.base.eventos[0].niveis.vermelho, NIVEL_INICIAL_COMPRA[modo], 'nível inicial da compra');
+      assert.deepEqual(Object.values(jogada.base.eventos[0].niveis), [0, 0, 0, 0], 'a compra começa no nível 1');
       let total = 0;
       for (const rodada of [jogada.base, ...jogada.bonus]) {
         const fim = rodada.eventos.at(-1);
@@ -192,6 +192,27 @@ test('bônus e super comprados pagam tudo dentro das jogadas com vantagem da ban
   assert.ok(rtpBonus > 0.85 && rtpBonus < 1.02, 'retorno do bônus ' + rtpBonus.toFixed(3));
   assert.ok(rtpSuper > 0.88 && rtpSuper < 1.03, 'retorno do super ' + rtpSuper.toFixed(3));
   assert.ok(rtpSuper > rtpBonus, `Super (${rtpSuper.toFixed(3)}) deve render mais que Bônus (${rtpBonus.toFixed(3)})`);
+});
+
+test('bônus e super esquentam: medalhas de +1 no começo, e quase toda compra devolve algo perto do preço', () => {
+  const motor = criarMotor({ aleatorio: semente(612) });
+  for (const [modo, n, nivelNoFim] of [['bonus', 700, 2.3], ['super', 500, 5.5]]) {
+    const peso = (tabela, t) => tabela.find(([x]) => x === t)?.[1] ?? 0;
+    assert.ok(peso(PERFIS[modo].esquenta.sorteio, 'nivel') > 0.008 && !peso(PERFIS[modo].sorteioBonus, 'nivel'), 'medalha solta só no começo');
+    const custo = COMPRAS[modo].preco * 10, volta = [];
+    let niveis = 0;
+    for (let i = 0; i < n; i++) {
+      const j = motor.jogar(10, modo);
+      for (const linha of j.base.eventos[0].grade) for (const s of linha) if (s?.t === 'nivel' || s?.t === 'prisma') assert.equal(s.passos, 1);
+      volta.push(j.total / custo);
+      niveis += Object.values(j.bonus.at(-1).niveis).reduce((a, b) => a + b, 0) / 4 + 1;
+    }
+    volta.sort((a, b) => a - b);
+    assert.ok(volta[0] > 0, modo + ' nunca devolve zero');
+    assert.ok(volta[Math.floor(n * .1)] > 0.28, `${modo}: as 10% piores devolvem ${volta[Math.floor(n * .1)].toFixed(2)}`);
+    assert.ok(volta[Math.floor(n * .5)] > 0.55, `${modo}: mediana ${volta[Math.floor(n * .5)].toFixed(2)}`);
+    assert.ok(niveis / n > nivelNoFim, `${modo}: a turma termina no nível ${(niveis / n).toFixed(1)}`);
+  }
 });
 
 test('fama dos caça-níqueis: cada giro avisa o custo', () => {

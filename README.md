@@ -138,4 +138,4 @@ vídeo em Go), `public/` (interface), `electron/` (app desktop), `native/win-aud
 (captura do som de um app só no Windows), `android/` (APK).
 </details>
 
-Nos **Paraguaios**, cada amigo segue as pedras da sua cor e volta pelas pegadas para explorar bifurcações. O corte das gemas muda a cada nível. Qualquer amigo pode recolher moedas de 2×, 5×, 10×, 25×, 50×, 100× ou 500× o valor da aposta. Recolha três trevos no mesmo giro para ganhar 5 giros grátis, ou compre um giro especial: Caça ao bônus (3× a aposta), Festa da pipoca (10×), Grade máxima (25×), Bônus (100×) ou Super bônus (500×).
+Nos **Paraguaios**, cada amigo segue as pedras da sua cor e volta pelas pegadas para explorar bifurcações. As pedras mudam a cada nível, dos cacos (nível 1) à caveira (nível 7). Qualquer amigo pode recolher moedas de 2×, 5×, 10×, 25×, 50×, 100× ou 500× o valor da aposta. Recolha três trevos no mesmo giro para ganhar 5 giros grátis, ou compre um giro especial: Caça ao bônus (3× a aposta), Festa da pipoca (10×), Grade máxima (25×), Bônus (100×) ou Super bônus (500×).
