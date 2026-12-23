@@ -1,0 +1,328 @@
+// Joga a temporada inteira (30 dias) com contas de jeitos diferentes, usando as mesmas funções do
+// servidor pra fazenda, cassino e apostas, e mostra em que dia cada coisa libera e de onde vêm as coins.
+// Uso: node scripts/simular-temporada.mjs [perfis separados por vírgula] [contas por perfil]
+//   SETE=min,espera,porDia   regra do 7-7-7 na fazenda: minutos por 7-7-7, segundos entre um e outro,
+//                            teto de minutos por dia (0 = sem). SETE=atual usa a regra do jogo.
+//   VIP=…, PRATO=…          outros preços da Sala VIP e outra velocidade da cozinha do bar (ver abaixo)
+//   DETALHE=1                mostra o que ficou faltando em cada conta
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import * as R from '../public/cassino-regras.js';
+
+const K = R.CK, DIAS = 30, SETE = process.env.SETE || 'atual';
+// Pra testar outros valores sem mexer nas regras: VIP=sala,bacará,roleta,poker (em trilhões) e PRATO=teto de pratos por hora.
+if (process.env.VIP) {
+  const v = process.env.VIP.split(',').map(x => x * 1e12), ids = ['bacara', 'roletavip', 'pokervip'];
+  K.ANDAR.vip.custo = v[0]; ids.forEach((id, i) => { K.MAQ[id].custo = v[i + 1]; });
+  for (const m of Object.values(K.MELHORIAS)) if (ids.includes(m.maq)) m.custo = K.MAQ[m.maq].custo * K.TIERS.find(x => x.tem === m.tem).custo;
+}
+if (process.env.PRATO) process.env.PRATO.split(',').forEach((x, i) => { R.TETO_COZINHA[i] = Number(x); });
+// sessoes: [hora, minutos]; clique: parte do tempo na alavanca; aposta: quantas vezes o que ganhou no dia
+// passa pelos jogos (na temporada 1 foi de 2× a 15×), antes: aposta primeiro e compra com o que sobrar; ficha: parte da carteira em cada rodada.
+const PERFIS = {
+  dedicado:   { sessoes: [[9, 30], [13, 30], [18, 30], [22, 30]], cps: 6, clique: 0.4, fazenda: true, social: true },
+  normal:     { sessoes: [[12, 20], [19, 20], [22, 20]], cps: 5, clique: 0.35, fazenda: true, social: true },
+  casual:     { sessoes: [[12, 6], [19, 6], [22, 6]], cps: 3, clique: 0.2, fazenda: true, social: false },
+  cassino:    { sessoes: [[13, 40], [19, 40], [22, 40]], cps: 7, clique: 0.8, fazenda: false, social: false },
+  fazendeiro: { sessoes: [[9, 30], [14, 30], [21, 30]], cps: 3, clique: 0.03, fazenda: true, social: true },
+  apostador:  { sessoes: [[12, 20], [19, 20], [22, 20]], cps: 5, clique: 0.25, fazenda: true, social: true, aposta: 3, ficha: 0.03 },
+  // planta o que demora mais e fica na alavanca pra adiantar: o pior caso do 7-7-7
+  esperto:    { sessoes: [[9, 30], [13, 30], [18, 30], [22, 30]], cps: 9, clique: 0.75, fazenda: true, social: true, abusa: true },
+  viciado:    { sessoes: [[13, 30], [22, 40]], cps: 5, clique: 0.2, fazenda: true, social: false, aposta: 12, ficha: 0.08, antes: true },
+};
+
+async function jogar({ perfil, semente, sete, seteAtual }) {
+  const p = PERFIS[perfil];
+  const t0 = Date.UTC(2027, 0, 10, 6) + semente * 7919e3;
+  const e = R.novoEstado(t0);
+  const A = R.acoes;
+  let t = t0;
+  const ganhos = {}, dias = {}, porDia = [];
+  let apostado = 0, voltou = 0, ganhoSessao = 0, minSete = 0, seteHoje = 0, ultSete = 0, diaSete = null;
+  const marcar = (nome, ok) => { if (ok && dias[nome] == null) dias[nome] = (t - t0) / R.DIA; };
+  // Faz a ação e anota quantas coins ela trouxe.
+  const faz = (cat, f) => {
+    const antes = e.fichas, r = f();
+    const d = e.fichas - antes;
+    if (r?.ok && d > 0) { ganhos[cat] = (ganhos[cat] || 0) + d; ganhoSessao += d; }
+    return r;
+  };
+  const motores = p.aposta ? [(await import('../public/comilanca-motor.js')).criarMotor(), (await import('../public/portais-motor.js')).criarMotor()] : [];
+
+  // ---------- Fazenda ----------
+  const qtd = k => R.quanto(e, k);
+  const bichos = () => Object.values(e.bichos).reduce((s, l) => s + l.length, 0);
+  function pedidos() { // o que balcão, carga, banquete e os favoritos do cassino estão querendo
+    const q = {};
+    for (const b of e.balcao || []) for (const [k, n] of Object.entries(b?.itens || {})) q[k] = (q[k] || 0) + n;
+    for (const c of e.carga?.caixas || []) if (!c.cheia) q[c.item] = (q[c.item] || 0) + c.qtd;
+    for (const c of e.banquete?.pratos || []) if (!c.entregue) q[c.item] = (q[c.item] || 0) + c.qtd;
+    return q;
+  }
+  function favoritos() {
+    const s = new Set();
+    for (const a of K.andaresAbertos(e.clicker)) for (const id of R.favoritosAndar(a.id, t)) s.add(id);
+    return s;
+  }
+  function escolherSemente(janela, quer) {
+    const cel = R.capacidadeCeleiro(e), livres = Object.keys(R.CULTURAS).filter(c => e.culturas[c]);
+    const plantado = {};
+    for (const c of e.canteiros) if (c) { const k = c.proxima || c.cultura; plantado[k] = (plantado[k] || 0) + R.CULTURAS[k].porcoes; }
+    const nota = c => {
+      const x = R.CULTURAS[c], alvo = Math.max(quer[c] || 0, Math.min(90, cel / livres.length));
+      const falta = Math.max(0, 1 - ((e.estoque[c] || 0) + (plantado[c] || 0)) / alvo);
+      return x.preco * x.porcoes / Math.max(R.tempoCultura(e, c, t), janela) * (0.4 + 6 * falta) + (quer[c] > (e.estoque[c] || 0) + (plantado[c] || 0) ? 1e-3 : 0);
+    };
+    return livres.sort((a, b) => nota(b) - nota(a))[0];
+  }
+  let ritmo = 1; // quantos minutos a roça anda por minuto de jogo, contando o 7-7-7
+  function roca(janela) {
+    if (p.abusa && janela < R.HORA) janela *= ritmo;
+    const quer = pedidos(), favs = favoritos();
+    e.canteiros.forEach((c, i) => {
+      if (!c) return A.plantar(e, i, escolherSemente(janela, quer), t);
+      if (c.plantado + R.tempoCultura(e, c.cultura, t) > t) { if (janela > R.HORA) A.proxima(e, i, escolherSemente(janela, quer)); return; }
+      A.proxima(e, i, escolherSemente(janela, quer));
+      faz('feira', () => A.colher(e, i, t));
+    });
+    for (const tipo of Object.keys(R.BICHOS)) if (e.bichos[tipo].length) { A.recolher(e, tipo, null, t); A.alimentar(e, tipo, null, t); }
+    (e.arvores || []).forEach((a, i) => { if (R.arvorePronta(a, t)) A.colherArvore(e, i, t); });
+    for (let i = (e.arvores || []).length - 1; i >= 0; i--) if (e.arvores[i].murcha) A.cortarArvore(e, i, t);
+    for (const id of Object.keys(e.fabricas)) {
+      A.recolherFabrica(e, id, t);
+      if (e.especialistas?.[id] && janela > R.HORA) {
+        const recs = Object.keys(R.RECEITAS).filter(r => R.RECEITAS[r].fabrica === id && !R.erroMarco(e, 'receita', r))
+          .sort((a, b) => (favs.has(b) - favs.has(a)) || (qtd(a) - qtd(b)));
+        A.configurarEspecialista(e, id, { receitas: recs.slice(0, 4), meta: 10 }, t);
+      }
+      for (let v = 0; v < 20 && e.fabricas[id].fila.length < R.filaDe(e, id); v++) {
+        const base = { racao: Math.max(8, bichos() * 4), farinha: 12, acucar: 8 };
+        const nota = r => id === 'moinho' ? (qtd(r) < base[r] ? 100 * (1 - qtd(r) / base[r]) : -1)
+          : (quer[r] > qtd(r) ? 1000 : 0) + (favs.has(r) && qtd(r) < 6 ? 500 : 0) + (qtd(r) < 3 ? 200 : 0) + R.ITENS[r].valor / (R.RECEITAS[r].tempo / R.HORA) / 20 - qtd(r) * 25;
+        const r = Object.keys(R.RECEITAS).filter(k => R.RECEITAS[k].fabrica === id && !R.erroMarco(e, 'receita', k)
+          && Object.entries(R.RECEITAS[k].pede).every(([i, n]) => qtd(i) >= n) && nota(k) > (id === 'moinho' ? 0 : -300)).sort((a, b) => nota(b) - nota(a))[0];
+        if (!r || !A.produzir(e, r, t).ok) break;
+      }
+    }
+    (e.balcao || []).forEach((_, i) => { if (R.podeAtender(e, e.balcao[i])) faz('balcão', () => A.atender(e, i, t)); });
+    (e.carga?.caixas || []).forEach((c, i) => { if (!c.cheia && qtd(c.item) >= c.qtd) faz('cargas', () => A.encherCaixa(e, i, t)); });
+    if (R.cargaCompleta(e.carga)) faz('cargas', () => A.despacharCarga(e, t));
+    (e.banquete?.pratos || []).forEach((_, i) => faz('banquetes', () => A.entregarPratoBanquete(e, i, t)));
+    for (const g of R.gorjetasEm(e, t)) faz('gorjetas', () => A.gorjeta(e, g.id ?? g.s, t));
+    // cardápio: favoritos do andar, depois os pratos que mais ajudam o cassino
+    if (e.niveis.bar) {
+      const ops = Object.keys({ ...R.CULTURAS, ...R.COZINHA }).filter(k => R.ehCultura(k) ? e.culturas[k] && qtd(k) > 8 : qtd(k) >= 2);
+      const v = k => R.tierCardapio(k).bonus + (favs.has(k) ? 1 : 0);
+      A.cardapio(e, ops.sort((a, b) => v(b) - v(a)).slice(0, R.vagasCardapio(e)));
+    }
+    // despensa quase cheia: anuncia na barraquinha e vende o resto na feira
+    const cheia = R.totalDespensa(e) / R.capacidadeDespensa(e);
+    if (cheia > 0.6) (e.barraca || []).forEach((x, i) => {
+      if (x) return;
+      const k = Object.keys(e.despensa).filter(k => R.ITENS[k] && k !== 'racao' && e.despensa[k] >= 6).sort((a, b) => e.despensa[b] - e.despensa[a])[0];
+      if (k) A.porNaBarraca(e, i, k, Math.min(20, Math.floor(e.despensa[k] / 2)), R.tetoNpcBarraca(k, Math.min(20, Math.floor(e.despensa[k] / 2))), t);
+    });
+    if (cheia > 0.85) for (const k of Object.keys(e.despensa).sort((a, b) => e.despensa[b] - e.despensa[a]).slice(0, 3)) if (R.ITENS[k] && e.despensa[k] > 6) faz('feira', () => A.venderItem(e, k, Math.floor(e.despensa[k] / 2)));
+  }
+
+  // ---------- Compras com coins ----------
+  const doCassino = new Set(['salao', 'cofre', 'bar', 'cardapio']);
+  function opcoes() {
+    const l = [], marco = R.marcoFazenda(e), n = e.niveis;
+    const por = (nome, custo, f, extra = {}) => { if (custo != null) l.push({ nome, custo, f, ...extra }); };
+    for (const [id, f] of Object.entries(R.FUNCIONARIOS)) if (!e.funcionarios[id]) por('equipe ' + f.cargo, f.custo, () => A.contratar(e, id));
+    for (const id of Object.keys(R.MELHORIAS)) if (p.fazenda || doCassino.has(id)) {
+      const pede = (id === 'canteiros' && ((marco === 2 && e.canteiros.length < 8) || (marco === 4 && e.canteiros.length < 14))) || (id === 'terreno' && marco === 3 && !n.terreno);
+      por(id + ' ' + ((n[id] || 0) + 1), R.custoMelhoria(e, id), () => A.melhorar(e, id), { pede, mat: R.materiaisMelhoria(e, id), blq: R.erroMarco(e, 'melhoria', id) || (id === 'moinho' && !e.fabricas.moinho) || (id === 'tratador' && !n.fazendeiro) || (id === 'coletor' && !n.tratador) });
+    }
+    if (!p.fazenda) return l;
+    for (const [id, c] of Object.entries(R.CULTURAS)) if (!e.culturas[id]) por('semente ' + c.nome, c.desbloqueio, () => A.liberar(e, id), { blq: R.erroMarco(e, 'cultura', id) });
+    for (const tipo of Object.keys(R.BICHOS)) {
+      por('bicho ' + tipo, R.custoBicho(e, tipo), () => A.comprarBicho(e, tipo), { pede: (marco === 1 && tipo === 'galinha' && !e.bichos.galinha.length) || (marco === 4 && tipo === 'vaca' && e.bichos.vaca.length < 3), blq: R.erroMarco(e, 'bicho', tipo) || (tipo !== 'galinha' && !e.fabricas.moinho) });
+      if (e.bichos[tipo].length) por('cercado ' + tipo, R.custoCercado(e, tipo), () => A.melhorarCercado(e, tipo), { extra: true, mat: R.matCercado(e, tipo), blq: marco < (R.marcoCercado(e, tipo) || 1) });
+    }
+    const daVez = { 1: 'moinho', 2: 'padaria', 3: 'cafeteria', 4: 'laticinio' }[marco];
+    for (const [id, f] of Object.entries(R.FABRICAS)) {
+      if (!e.fabricas[id]) por('fábrica ' + f.nome, f.custo, () => A.construir(e, id), { pede: id === daVez, blq: R.erroMarco(e, 'fabrica', id) });
+      else {
+        por('fila ' + id, R.custoFila(e, id), () => A.expandirFila(e, id), { extra: true, mat: R.materiaisFila(e, id) });
+        if (!e.especialistas[id]) por('mestre ' + id, R.ESPECIALISTAS[id].custo, () => A.contratarEspecialista(e, id, t), { extra: true, blq: R.nivelMaestria(e, id) < 1 || (e.vales || 0) < R.ESPECIALISTAS[id].vales });
+      }
+    }
+    if (marco >= 3) {
+      if ((e.arvores || []).length < 6) por('árvore', R.ARVORES.laranjeira.custo, () => A.plantarArvore(e, 'laranjeira', t), { extra: true, blq: !e.culturas.laranja });
+      for (const [id, d] of Object.entries(R.DECOR_FAZENDA).slice(0, 4)) if (!e.fazendaDecor[id]) por('enfeite ' + id, d.custo, () => A.decoracaoFazenda(e, id), { extra: true });
+      for (const [id, d] of Object.entries(R.TEMAS_FAZENDA)) if (!e.fazendaTemas[id]) por('estação ' + id, d.custo, () => A.temaFazenda(e, id), { extra: true });
+    }
+    return l;
+  }
+  let gastoTotal = 0;
+  function comprasCoins() {
+    const pula = new Set();
+    for (let v = 0; v < 60; v++) {
+      const l = opcoes().filter(o => !o.blq && !pula.has(o.nome) && R.temMateriais(e, o.mat))
+        .sort((a, b) => a.custo * (a.pede ? 0.3 : a.extra ? 1.5 : 1) - b.custo * (b.pede ? 0.3 : b.extra ? 1.5 : 1));
+      if (!l.length || l[0].custo > e.fichas) return;
+      const antes = e.fichas;
+      if (!l[0].f().ok) pula.add(l[0].nome); // sem espaço: fica pra quando ampliar o terreno
+      gastoTotal += Math.max(0, antes - e.fichas);
+    }
+  }
+  // ---------- Compras com F$: sempre o que se paga mais rápido ----------
+  function comprasCassino() {
+    const c = e.clicker;
+    for (let v = 0; v < 300; v++) {
+      const ctx = R.ctxClicker(e, t), antes = K.fpsBase(c, ctx), ops = [];
+      const com = (troca, volta) => { troca(); const d = K.fpsBase(c, ctx) - antes; volta(); return d; };
+      for (const id of K.IDS) if (K.maqLiberada(c, id)) {
+        const custo = K.custoMaq(c, id), d = com(() => c.maq[id]++, () => c.maq[id]--);
+        ops.push([custo / d, custo, 'comprar', [id, 1]]);
+        if (c.maq[id] && !c.ger[id] && K.custoGerente(id) <= c.fat && K.custoGerente(id) < K.fpsMaquina(c, id, ctx) * 8 * 3600) ops.push([0, K.custoGerente(id), 'gerente', [id]]);
+      }
+      for (const [id, m] of Object.entries(K.MELHORIAS)) if (!c.mel[id] && K.melhoriaLiberada(c, id)) {
+        if (m.tipo === 'maq') ops.push([m.custo / com(() => { c.mel[id] = true; }, () => { delete c.mel[id]; }), m.custo, 'melhoria', [id]]);
+        else if (m.custo <= c.fat * 0.2) ops.push([0, m.custo, 'melhoria', [id]]);
+      }
+      const prox = K.proximoAndar(c);
+      if (prox) {
+        const jogo = K.jogosDo(prox.id)[0];
+        const d = com(() => { if (prox.vip) c.vip = true; else c.andares++; c.maq[jogo]++; }, () => { if (prox.vip) c.vip = false; else c.andares--; c.maq[jogo]--; });
+        ops.push([(prox.custo + K.MAQ[jogo].custo) / d, prox.custo + K.MAQ[jogo].custo, 'andar', []]);
+      }
+      // com tudo aberto falta só a coleção: junta pra 1ª unidade de cada jogo
+      const [, custo, op, args] = ops.sort((a, b) => a[0] - b[0])[0];
+      if (custo > c.fat || !A.clicker(e, op, args, t).ok) return;
+    }
+  }
+  function puxar(n) {
+    if (sete === 'atual') { const r = A.clicker(e, 'cliques', [n], t); if (r.fazendaSeg) minSete += r.fazendaSeg / 60; return; }
+    const c = e.clicker, ctx = R.ctxClicker(e, t);
+    K.avancarClicker(c, t, ctx, t);
+    const r = K.acoesClicker.cliques(c, n, ctx, t);
+    if (!r.ok || !r.setes) return;
+    const [min, espera, teto] = sete.split(',').map(Number), hoje = R.diaDe(t);
+    if (hoje !== diaSete) { diaSete = hoje; seteHoje = 0; }
+    if (!min || t - ultSete < espera * 1e3 || (teto && seteHoje + min > teto)) return;
+    ultSete = t; seteHoje += min; minSete += min;
+    R.avancarFazendaMinutos(e, min, t);
+  }
+
+  // ---------- Apostas ----------
+  const FICHAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
+  function rodada(tipo, ficha) {
+    if (ficha > e.fichas) return false;
+    e.fichas -= ficha; apostado += ficha;
+    let volta = 0;
+    if (tipo === 'caca') volta = Math.round(motores[Math.random() < 0.5 ? 0 : 1].jogar(ficha, 'girar').total);
+    else volta = Math.random() < (tipo === 'roleta' ? 18 / 37 : 0.4975) ? ficha * 2 : 0; // cor na roleta; 21 jogado direito
+    e.fichas += volta; voltou += volta;
+    R.registrarFama(e, tipo, ficha, t); R.registrarMissao(e, tipo, t);
+    return true;
+  }
+  function apostar(orcamento) {
+    for (let i = 0; orcamento > 0 && i < 4000; i++) {
+      const alvo = e.fichas * p.ficha, ficha = FICHAS.findLast(f => f <= Math.max(5, alvo));
+      if (!rodada(['caca', 'roleta', 'vinte'][i % 3], ficha)) return;
+      orcamento -= ficha;
+    }
+  }
+
+  // ---------- O dia ----------
+  const vendas = { pratos: 0, colheita: 0 };
+  let gastosDoDia = -1, sobraDeOntem = 0;
+  function novoDia() {
+    faz('check-in', () => A.resgatarCheckin(e, t));
+    const m = R.missaoDoDia(R.diaDe(t));
+    if (p.social || p.aposta) for (let i = 0; i < m.meta; i++) R.registrarMissao(e, m.tipo, t);
+    if (!p.social) return;
+    for (const a of ['amigo1', 'amigo2', 'amigo3']) faz('amigos', () => A.ajudar(e, a, t));
+    if (p.fazenda) {
+      for (const a of ['amigo1', 'amigo2']) faz('amigos', () => A.abrirBau(e, a, t));
+      const tem = Object.keys({ ...R.CULTURAS }).find(k => qtd(k) >= 10);
+      if (tem) faz('amigos', () => A.ajudarCaixa(e, { item: tem, qtd: 8, ajuda: true }, t));
+      const mats = Object.keys(R.MATERIAIS).sort((a, b) => qtd(b) - qtd(a));
+      if (qtd(mats[0]) >= qtd(mats[2]) + 2) A.aceitarTroca(e, { da: { item: mats[2], qtd: 1 }, quer: { item: mats[0], qtd: 1 } });
+      for (const k of Object.keys(R.CULTURAS)) if (qtd(k) > 25) R.doarParaVila(e, k, t);
+      e.vilaNivel = Math.max(e.vilaNivel || 0, R.estagioVila(e.vilaPontos || 0, 1, e.vilaNivel || 0).nivel); // cada amigo doando igual a você
+    }
+  }
+  for (let d = 0; d < DIAS; d++) for (const [k, [hora, minutos]] of p.sessoes.entries()) {
+    t = t0 + d * R.DIA + (hora - 3) * R.HORA;
+    const prox = t0 + (k + 1 < p.sessoes.length ? d : d + 1) * R.DIA + (p.sessoes[(k + 1) % p.sessoes.length][0] - 3) * R.HORA;
+    // tempo fora em passos de meia hora, pra separar o que o bar vendeu de pratos e de colheita
+    while (e.ultimo < t) {
+      const passo = Math.min(t, e.ultimo + 30 * R.MIN), h = (passo - e.ultimo) / R.HORA * (R.emInauguracao(e, e.ultimo) ? 2 : 1);
+      vendas.pratos += R.rendaCozinha(e) * h; vendas.colheita += R.rendaBar(e) * h;
+      R.avancar(e, passo);
+    }
+    e.visto = t; ganhoSessao = 0;
+    if (gastosDoDia !== d) { gastosDoDia = d; novoDia(); }
+    faz('bar', () => A.coletar(e));
+    if (d > 0 && (e.stats?.colheitas || 0) && p.fazenda && R.marcoFazenda(e) >= 5) A.contratarMinistro(e, 'lucro', t);
+    let resto = 0;
+    if (p.antes) apostar((ganhoSessao + sobraDeOntem) * p.aposta);
+    for (let m = 0; m < minutos; m += 2) {
+      const ini = t;
+      R.avancar(e, t); e.visto = t;
+      if (p.fazenda || d === 0) roca(m + 2 >= minutos ? prox - t : 15 * R.MIN);
+      comprasCassino(); comprasCoins();
+      for (const id of R.CONQUISTAS) faz('conquistas', () => A.resgatarConquista(e, id.id));
+      faz('roteiro', () => A.resgatarRoteiro(e, t));
+      if (p.fazenda && e.fabricas.padaria) for (const id of Object.keys(R.PATROCINIOS)) if (R.custoPatrocinio(e, id, t) <= e.clicker.fat * 0.05) A.patrocinio(e, id, t);
+      const puxando = Math.round(120 * p.clique), setesAntes = minSete;
+      for (let s = 3; s <= 120; s += 3) {
+        t = ini + s * 1e3;
+        if (s <= puxando) { resto += p.cps * 3; const n = Math.floor(resto); resto -= n; if (n) puxar(n); }
+        if (s % 12 === 0) for (const ev of K.eventosEm(e.clicker, t)) A.clicker(e, 'evento', [ev.id, 'auto'], t);
+      }
+      ritmo = 1 + (minSete - setesAntes) / 2;
+      const c = e.clicker, f = R.faltamPorLado(e);
+      for (const a of ['a1', 'a2', 'vip']) marcar(a, K.andarAberto(c, a));
+      marcar('pokervip', c.maq.pokervip > 0);
+      for (let x = 2; x <= 5; x++) marcar('marco' + x, R.marcoFazenda(e) >= x);
+      marcar('cassino', f.cassino === 0); marcar('fazenda', f.fazenda === 0);
+      const n = Object.keys(e.conquistas).length; marcar('conq15', n >= 15); marcar('conq20', n >= R.CONQUISTAS.length);
+      marcar('tudo', f.cassino + f.fazenda === 0 && !opcoes().some(o => o.nome !== 'árvore'));
+    }
+    faz('bar', () => A.coletar(e));
+    while (K.precoCambio(K.comprasHoje(e.clicker, R.diaDe(t))) <= e.clicker.fat * 0.1) if (!faz('câmbio', () => A.clicker(e, 'cambio', [], t)).ok) break;
+    if (p.aposta && !p.antes) apostar(ganhoSessao * p.aposta);
+    sobraDeOntem = ganhoSessao;
+    comprasCoins();
+    e.visto = t;
+    if (k === p.sessoes.length - 1) porDia.push(Object.values(ganhos).reduce((a, b) => a + b, 0));
+  }
+  const f = R.faltamPorLado(e);
+  return { perfil, dias, ganhos, vendas, porDia, apostado, voltou, saldo: e.fichas, gastoTotal, estrelas: R.estrelasGanhas(e), faltam: f, total: e.clicker.total, minSete,
+    marco: R.marcoFazenda(e), conq: Object.keys(e.conquistas).length, vila: e.vilaNivel || 0,
+    resto: opcoes().map(o => o.nome + (o.blq ? ' (travado)' : !R.temMateriais(e, o.mat) ? ' (material)' : '')), semConq: R.CONQUISTAS.filter(c => !e.conquistas[c.id]).map(c => `${c.nome} ${c.prog(e)}/${c.meta}`) };
+}
+
+if (!isMainThread) parentPort.on('message', async m => parentPort.postMessage(await jogar(m)));
+else {
+  const perfis = (process.argv[2] || Object.keys(PERFIS).join(',')).split(','), contas = Number(process.argv[3]) || 6;
+  const fila = perfis.flatMap(perfil => Array.from({ length: contas }, (_, semente) => ({ perfil, semente, sete: SETE }))), res = [];
+  await Promise.all(Array.from({ length: Math.min(8, fila.length) }, () => new Promise((ok, erro) => {
+    const w = new Worker(new URL(import.meta.url));
+    const vai = () => { const m = fila.shift(); if (m) w.postMessage(m); else { w.terminate(); ok(); } };
+    w.on('message', r => { res.push(r); vai(); }).on('error', erro); vai();
+  })));
+  const meio = l => l.sort((a, b) => a - b)[Math.floor(l.length / 2)];
+  // dia do meio entre as contas; "—" quando menos da metade chegou lá em 30 dias
+  const dia = (l, k) => { const v = meio(l.map(r => r.dias[k] ?? 99)); return v > DIAS + 1 ? '—' : (v + 1).toFixed(0); };
+  const mil = v => Math.round(v / 1e3) + 'k';
+  console.log(`7-7-7 na fazenda: ${SETE} · ${contas} contas por perfil · dia em que liberou`);
+  const t1 = {}, t2 = {};
+  for (const p of perfis) {
+    const l = res.filter(r => r.perfil === p), g = {};
+    for (const r of l) for (const [k, v] of Object.entries(r.ganhos)) g[k] = (g[k] || 0) + v / l.length;
+    t1[p] = Object.fromEntries([['1º', 'a1'], ['2º', 'a2'], ['VIP', 'vip'], ['PokerVIP', 'pokervip'], ['M2', 'marco2'], ['M3', 'marco3'], ['M4', 'marco4'], ['M5', 'marco5'], ['cassino', 'cassino'], ['fazenda', 'fazenda'], ['15conq', 'conq15'], ['20conq', 'conq20'], ['TUDO', 'tudo']].map(([n, k]) => [n, dia(l, k)]));
+    t1[p]['★'] = meio(l.map(r => r.estrelas)); t1[p].vila = meio(l.map(r => r.vila));
+    const v = k => mil(meio(l.map(r => r.vendas[k])));
+    t2[p] = { ganho: mil(meio(l.map(r => r.porDia.at(-1)))), 'dia 7': mil(meio(l.map(r => r.porDia[6]))), 'dia 15': mil(meio(l.map(r => r.porDia[14]))), gasto: mil(meio(l.map(r => r.gastoTotal))), sobrou: mil(meio(l.map(r => r.saldo))),
+      apostado: mil(meio(l.map(r => r.apostado))), perdeu: mil(meio(l.map(r => r.apostado - r.voltou))), 'F$': meio(l.map(r => r.total)).toExponential(1), 'h do 777': Math.round(meio(l.map(r => r.minSete)) / 60),
+      'pratos/colheita': v('pratos') + '/' + v('colheita'),
+      vem: Object.entries(g).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${mil(v)}`).join(', ') };
+    if (process.env.DETALHE) console.log(p, 'faltou:', l[0].resto.join(', ') || 'nada', '| conquistas:', l[0].semConq.join(', ') || 'todas', '| lados', JSON.stringify(l[0].faltam));
+  }
+  console.table(t1); console.table(t2);
+}
