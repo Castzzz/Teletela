@@ -1081,12 +1081,13 @@ export function bonusFazendaCambio(e) {
 }
 
 // 4) Patrocínios em F$: buffs pagos com F$ do cassino que turbinam a Fazenda (2h de duração, 4h de recarga).
-// Custo em minutos de F$/s atual (3 a 12 min) — sempre alcançável numa sessão; o controle de spam é a recarga de 4h.
+// Crescimento sublinear em relação ao F$/s base (fps^0,84): sobe bem mais devagar que seu faturamento,
+// então evoluir o cassino torna os patrocínios cada vez mais fáceis de manter (o controle é a recarga de 4h).
 export const PATROCINIOS = {
-  colheita: { id: 'colheita', nome: 'Festival da Colheita',     desc: '-25% no tempo das culturas por 2h',                piso: 1500, minutos: 3,  dura: 2 * HORA, cooldown: 4 * HORA },
-  fabricas: { id: 'fabricas', nome: 'Turno Extra nas Fábricas', desc: '-25% no tempo de produção nas fábricas por 2h',    piso: 6e3,  minutos: 5,  dura: 2 * HORA, cooldown: 4 * HORA },
-  feira:    { id: 'feira',    nome: 'Feira VIP',                desc: '+30% de coins no Balcão e nas Cargas por 2h',      piso: 12e3, minutos: 8,  dura: 2 * HORA, cooldown: 4 * HORA },
-  ministro: { id: 'ministro', nome: 'Bônus de Expediente',      desc: '+4h de Fazendeiro/Tratador (e Ministro se ativo)', piso: 20e3, minutos: 12, dura: 4 * HORA, cooldown: 4 * HORA },
+  colheita: { id: 'colheita', nome: 'Festival da Colheita',     desc: '-25% no tempo das culturas por 2h',                piso: 1500,  ref: 15, exp: 0.84, dura: 2 * HORA, cooldown: 4 * HORA },
+  fabricas: { id: 'fabricas', nome: 'Turno Extra nas Fábricas', desc: '-25% no tempo de produção nas fábricas por 2h',    piso: 4000,  ref: 15, exp: 0.84, dura: 2 * HORA, cooldown: 4 * HORA },
+  feira:    { id: 'feira',    nome: 'Feira VIP',                desc: '+30% de coins no Balcão e nas Cargas por 2h',      piso: 9000,  ref: 15, exp: 0.84, dura: 2 * HORA, cooldown: 4 * HORA },
+  ministro: { id: 'ministro', nome: 'Bônus de Expediente',      desc: '+4h de Fazendeiro/Tratador (e Ministro se ativo)', piso: 16000, ref: 15, exp: 0.84, dura: 4 * HORA, cooldown: 4 * HORA },
 };
 // Micro-sinergia Dia 1+: interações ativas na Fazenda aquecem a alavanca do Cassino (×2 por até 3 min).
 export const ALAVANCA_QUENTE_MAX = 3 * MIN;
@@ -1125,7 +1126,10 @@ export function custoPatrocinio(e, id, agora = e?.ultimo || Date.now()) {
   const p = PATROCINIOS[id];
   if (!p || !e?.clicker) return 0;
   const fps = CK.fpsBase(e.clicker, ctxClicker(e, agora));
-  return Math.max(p.piso, Math.floor(fps * 60 * p.minutos));
+  const bruto = p.piso * Math.max(1, fps / p.ref) ** p.exp;
+  if (bruto < 1000) return Math.round(bruto / 50) * 50;
+  const passo = 10 ** (Math.floor(Math.log10(bruto)) - 1);
+  return Math.round(bruto / passo) * passo;
 }
 export function avancarFazendaMinutos(e, minutos, agora) {
   const ms = minutos * MIN;
