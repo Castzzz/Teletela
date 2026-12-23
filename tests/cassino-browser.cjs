@@ -148,6 +148,15 @@ app.whenReady().then(async () => {
     await click(a, '.cassino-sementes [data-semente="trigo"]');
     await until(a, `!document.querySelector('.faz-canteiro[data-canteiro="${idx}"]').classList.contains("vazio")`);
   }
+  // Com a semente na mão aparece a barra: a tecla troca a semente e o botão direito solta
+  await until(a, 'document.querySelector(".semente-hotbar-slot.ativo")?.dataset.escolherSementeMao === "trigo"');
+  if (!(await js(a, 'getComputedStyle(document.querySelector(".cassino-semente-mao")).borderImageSource')).includes('painel-fazenda')) throw Error('A barra de sementes está sem moldura');
+  await js(a, 'document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true }));void 0');
+  await until(a, 'document.querySelector(".semente-hotbar-slot.ativo").dataset.escolherSementeMao === "milho"');
+  await click(a, '[data-escolher-semente-mao="trigo"]');
+  await until(a, 'document.querySelector(".semente-hotbar-slot.ativo").dataset.escolherSementeMao === "trigo"');
+  await js(a, 'document.querySelector(".cassino-fazenda").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));void 0');
+  await until(a, 'document.querySelector(".cassino-semente-mao").hidden');
   await click(a, '[data-pular="3600000"]');
   await until(a, 'document.querySelector(".faz-canteiro[data-canteiro=\\"0\\"]").classList.contains("pronto")');
   // Colhe os 3 trigos prontos (na 6.0 colher replanta automaticamente e guarda no celeiro)
