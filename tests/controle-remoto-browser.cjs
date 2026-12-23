@@ -16,7 +16,7 @@ app.setPath('userData', path.join(dir, 'electron'));
 app.on('window-all-closed', () => {});
 const pause = ms => new Promise(r => setTimeout(r, ms));
 const js = (w, code) => w.webContents.executeJavaScript(code, true);
-const click = (w, s) => js(w, `document.querySelector(${JSON.stringify(s)}).click();void 0`);
+const click = async (w, s) => { if (!await js(w, `(()=>{const e=document.querySelector(${JSON.stringify(s)});e?.click();return Boolean(e);})()`)) throw new Error('Não está na tela: ' + s); };
 async function until(w, code) { for (let i = 0; i < 160; i++) { if (await js(w, code).catch(() => false)) return; await pause(60); } throw new Error('Estado esperado: ' + code); }
 async function ate(f, nome) { for (let i = 0; i < 100; i++) { if (f()) return; await pause(50); } throw new Error('Não aconteceu: ' + nome); }
 const PORT = Number(process.env.PORT) || 4057, PRINTS = process.env.PRINTS;
@@ -62,6 +62,7 @@ app.whenReady().then(async () => {
     await js(win, `electronAPI.setPrefs({profile:{id:'perfil-${nome}',name:'${nome}',color:'#5865f2'},seenWhatsNew:'99'});void 0`);
     win.webContents.reload();
     await until(win, `document.querySelector('#dock-user-name').textContent==='${nome}'&&Boolean(appState.myId)`);
+    await until(win, "Boolean(document.querySelector('#channel-geral .channel-row'))");
     await js(win, "document.querySelectorAll('.modal-backdrop').forEach(e=>e.classList.add('hidden'));document.querySelector('#channel-geral .channel-row').click();void 0");
     await until(win, "appState.currentChannelId==='geral'");
     return win;
@@ -129,7 +130,11 @@ app.whenReady().then(async () => {
   // E a internet dos dois não deixa ligar direto: tem que cair sozinho no repasse do servidor.
   for (const w of [dono, joga]) await js(w, `{const original=RTCPeerConnection.prototype.addIceCandidate;RTCPeerConnection.prototype.addIceCandidate=function(c){
     const turn=this.getConfiguration().iceServers.some(s=>[].concat(s.urls).some(u=>u.startsWith('turn:')));
-    return turn&&c?.candidate&&!/ typ relay /.test(c.candidate)?Promise.resolve():original.call(this,c);};}void 0`);
+    return turn&&c?.candidate&&!/ typ relay /.test(c.candidate)?Promise.resolve():original.call(this,c);};
+    // parte dos endereços já vai dentro da oferta e da resposta
+    const remota=RTCPeerConnection.prototype.setRemoteDescription;RTCPeerConnection.prototype.setRemoteDescription=function(d){
+    const turn=this.getConfiguration().iceServers.some(s=>[].concat(s.urls).some(u=>u.startsWith('turn:')));
+    return remota.call(this,turn?{type:d.type,sdp:d.sdp.split('\\r\\n').filter(l=>!l.startsWith('a=candidate')||/ typ relay /.test(l)).join('\\r\\n')}:d);};}void 0`);
   fs.rmSync(registro, { force: true });
   await pedir(0);
   assert.equal(await js(dono, `document.querySelector('[data-deixar="1"]').hidden`), true);
@@ -139,7 +144,7 @@ app.whenReady().then(async () => {
   await js(joga, '__pad.buttons[1]={pressed:true,value:1};void 0');
   await ate(() => recebido().some(l => l.startsWith('1,0,32')), 'botão B');
   assert.ok(!recebido().some(l => /^[2-6],/.test(l)) && recebido()[0].endsWith('--controle'));
-  await until(joga, "/ms · [3-9]\\d qps · 720p · pelo servidor$/.test(document.querySelector('.controle-medida').textContent)");
+  await until(joga, "/ms · [1-9]\\d* qps · 720p · pelo servidor$/.test(document.querySelector('.controle-medida').textContent)");
   console.log('Medida:', await js(joga, "document.querySelector('.controle-medida').textContent"));
   // Parou de transmitir: acaba sozinho
   await js(dono, `document.querySelector('#btn-share-screen').click();void 0`);

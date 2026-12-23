@@ -64,7 +64,7 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
   const padAtual = () => pads().find(p => p.mapping === 'standard') || null;
 
   function pedirPara(key, nome) {
-    if (jogo || pedido || emprestando) return showToast('Você já está em outra partida.', 'error');
+    if (jogo || pedido?.enviado || emprestando) return showToast('Você já está em outra partida.', 'error');
     pedido = { key, nome, enviado: false };
     $('controle-pedir-titulo').textContent = `Jogar no PC de ${nome}`;
     $('controle-pedir-pad').textContent = padAtual() ? 'Controle encontrado.' : 'Nenhum controle encontrado ainda. Ligue o seu e aperte um botão.';
