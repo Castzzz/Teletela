@@ -2540,3 +2540,10 @@ test('vaga extra da barraquinha some quando a Vila perde o bônus (e a oferta ne
   assert.equal(e.barraca.length, base, 'vazia, a vaga some');
   assert.ok(!R.acoes.porNaBarraca(e, base, 'trigo', 2, 2, t0).ok, 'não dá pra anunciar fora das vagas');
 });
+
+test('toda imagem citada em public/cassino existe no disco', () => {
+  const pub = new URL('../public/', import.meta.url);
+  const faltam = ['cassino.js', 'cassino-clicker-ui.js', 'cassino.css', 'cassino-clicker.css'].flatMap(f =>
+    [...fs.readFileSync(new URL(f, pub), 'utf8').matchAll(/\bcassino\/[\w/-]+\.png/g)].map(m => m[0]).filter(img => !fs.existsSync(new URL(img, pub))));
+  assert.deepEqual([...new Set(faltam)], []);
+});

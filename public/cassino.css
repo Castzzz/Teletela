@@ -92,7 +92,7 @@
 
 .cassino { display: grid; grid-template-columns: minmax(0, 1fr) clamp(17.5rem, 20vw, 25rem); grid-template-rows: minmax(0, 1fr); gap: clamp(.65rem, 1vw, 1.25rem); flex: 1; min-height: 0; }
 .cassino[hidden] { display: none; }
-@container cassino (max-width: 820px) {
+@container cassino (max-width: 680px) {
   .cassino { grid-template-columns: 1fr; grid-template-rows: none; flex: none; }
   .cassino-palco:has(> .cassino-cena[data-cena="amigos"]:not([hidden])) { min-height: 22rem; }
   .cassino-lado { overflow: visible; }
@@ -3681,7 +3681,7 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-bal
    FASE E — Polimento Responsivo & Mobile (HUD, Fazenda 4-cantos e Friend Dock)
    ========================================================================== */
 .fd-trilha { touch-action: pan-x; -webkit-overflow-scrolling: touch; }
-@container cassino (max-width: 820px) {
+@container cassino (max-width: 680px) {
   #jogo-cassino .cassino-hud { gap: .35rem .45rem; padding: .4rem .45rem; }
   .hud-recursos { order: 3; width: 100%; justify-content: space-between; }
   .hud-cofre { flex: 1 1 7rem; min-width: 6.2rem; }
@@ -3994,7 +3994,8 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-bal
   background-repeat: no-repeat; background-size: 400% 400%; background-position: 0% 0%;
   image-rendering: pixelated;
 }
-.anf-sprite.anf-faz { background-size: 300% 400%; background-position: 0% 0%; }
+/* folha 3×4 de 32 px: o de frente, com o rosto preenchendo o quadro */
+.anf-sprite.anf-faz { background-size: 450% 600%; background-position: 50% 8%; }
 
 /* Botão fechar lacre vermelho 9-slice em todos os modais */
 .cassino-loja-fechar,
@@ -4679,14 +4680,16 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-bal
   .hud-roteiro { padding: .15rem .4rem; }
   .hud-rot-caixa { flex-wrap: nowrap; padding: 0 .35rem; }
   .hud-rot-info { min-width: 0; }
+  /* só cabe um texto: fica o que diz o que fazer, não o título */
+  .hud-rot-caixa:not(.pronto) .hud-rot-info strong, .hud-rot-caixa.pronto .hud-rot-info small, :is(.edicao-salao-dica, .edicao-faz-dica) { display: none; }
   .hud-rot-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hud-rot-info small, :is(.edicao-salao-dica, .edicao-faz-dica) { display: none; }
+  .hud-rot-info small { color: var(--text-header); line-height: 1.2; }
   .hud-rot-acoes { flex: none; }
   .cassino-vila-widget { flex-wrap: nowrap; padding-block: .2rem; }
   .vila-widget-bloco { min-width: 0; }
   .vila-widget-bloco strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vila-widget-stat, .vila-widget-alerta { flex: none; }
-  .hud-temp .cassino-dia { white-space: nowrap; }
+  .hud-temp, .hud-temp .cassino-dia { white-space: nowrap; flex: none; }
   .cassino-abas-acoes { margin-left: 0; }
   /* o elevador já mostra o andar e a coluna do lado mostra o bônus dele */
   #jogo-cassino .ck-placa-andar { display: none; }
@@ -4699,7 +4702,11 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-bal
   .fd-card-main { grid-template-columns: auto minmax(0, 6rem); }
   .fd-card .fd-tags { display: none; }
 }
-@container cassino (max-width: 720px) { .hud-temp .cassino-dia { display: none; } }
+@container cassino (max-width: 760px) {
+  .hud-temp .cassino-dia, .faz-hud-estoque-meta { display: none; }
+  /* em cima tapava o primeiro canteiro */
+  .cassino-cena[data-cena="roca"] > .faz-hud-tl { top: auto; bottom: 3rem; }
+}
 @container cassino (max-width: 560px) {
   /* duas linhas: mundos em cima; coins, cofre e ações embaixo (as estrelas ficam na loja) */
   .hud-mundos { flex: 1 0 100%; }
@@ -4707,9 +4714,9 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-bal
   .cassino-abas-acoes { width: auto; padding-top: 0; border-top: 0; gap: .2rem; }
   #jogo-cassino .hud-recursos { flex: 1 1 0; min-width: 0; gap: .25rem; }
   .hud-temp { display: none; }
+  .hud-rot-premio { display: none; }
   .hud-recurso { padding-inline: .3rem; }
   .hud-cofre { flex: 1 1 4rem; min-width: 4rem; }
-  .cassino-cena[data-cena="roca"] > .faz-hud-tl { top: auto; bottom: 3rem; }
   .vila-widget-stat + .vila-widget-stat { display: none; }
   .faz-hud-btn > :is(.px-ic, .faz-hud-ic) + span, .cassino-abrir-jornal > span { display: none; }
   .edicao-salao-status.ok, .edicao-faz-status.ok { display: none; }

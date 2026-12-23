@@ -74,7 +74,7 @@ app.whenReady().then(async () => {
 
   // Dispara evento de teste na tela, garante que está visível e coleta
   await click(a, '[data-ck-teste-ev]');
-  await until(a, '(() => { const el = document.querySelector(".ck-chamado"); const r = el?.getBoundingClientRect(); return Boolean(r && r.width > 20 && r.height > 20); })()');
+  await until(a, '(() => { const el = document.querySelector(".ck-chamado[data-ck-evento^=\\"-\\"]"); const r = el?.getBoundingClientRect(); return Boolean(r && r.width > 20 && r.height > 20); })()');
   await print(a, '1-evento-na-tela');
   // (pelo id do teste, negativo: um cliente sorteado de verdade pode entrar no meio)
   await click(a, '.ck-chamado[data-ck-evento^="-"]');
@@ -136,6 +136,12 @@ app.whenReady().then(async () => {
   await click(a, '[data-ck-andar-ir="terreo"]');
   await until(a, 'document.querySelector(".cassino-sala").dataset.andar === "terreo"');
   await print(a, '1-cassino');
+
+  // Amigos aberto direto do salão, antes de passar pela fazenda: a lista tem que chegar sozinha
+  await click(a, '.hud-amigos-btn');
+  await until(a, 'Boolean(document.querySelector(".friend-dock [data-visitar=demo-gg]"))');
+  await click(a, '.hud-amigos-btn');
+  await until(a, 'document.querySelector(".friend-dock").hidden');
 
   // Fazenda 6.0: começa no Marco 1 com 5 canteiros livres; planta, pula 1 h, colhe e testa barraquinha/balcão/celeiro.
   await click(a, '[data-cena-aba="roca"]');

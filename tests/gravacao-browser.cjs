@@ -43,6 +43,7 @@ async function pessoa(url, nome, frequencia) {
   await win.loadURL(url);
   await js(`localStorage.setItem('telinha_prefs', JSON.stringify({ noiseSuppression: 'off' })); localStorage.setItem('telinha_username', ${JSON.stringify(nome)});void 0`);
   await win.loadURL(url);
+  await win.webContents.executeJavaScript('performance.setResourceTimingBufferSize(3000)'); // o padrão guarda 250 e a página já passa disso
   await js(`(async () => {
     while (!window.appState?.myId) await new Promise(r => setTimeout(r, 50));
     navigator.mediaDevices.getUserMedia = async () => {

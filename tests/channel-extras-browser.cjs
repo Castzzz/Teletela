@@ -74,7 +74,7 @@ app.whenReady().then(async()=>{
  await click(owner,'#btn-toggle-mic');assert.equal(await js(owner,'appState.myUser.isMicOn'),false);
  await fs.promises.writeFile('/tmp/teletela-ausentes-mutado.png',(await owner.webContents.capturePage()).toPNG());
  await click(owner,'#channel-geral .channel-row');await until(owner,"appState.currentChannelId==='geral' && !appState.myUser.serverMuted");
- await until(owner,'appState.myUser.isMicOn && appState.localMicStream.getAudioTracks().every(track=>track.enabled)');
+ await until(owner,'appState.myUser.isMicOn && Boolean(appState.localMicStream) && appState.localMicStream.getAudioTracks().every(track=>track.enabled)');
  await until(owner,`appState.channels.get('geral').users.get(appState.myId)?.isMicOn === true`);
  await click(owner,'#btn-toggle-mic');
  await click(owner,`#channel-${afk} .channel-row`);await until(owner,'appState.myUser.afkMuted');
@@ -84,7 +84,7 @@ app.whenReady().then(async()=>{
  await click(guest,'#channel-geral .channel-row');await until(guest,"appState.currentChannelId==='geral'");
  await click(guest,'#btn-toggle-mic');await until(guest,'appState.myUser.isMicOn');
  user.lastActiveAt=Date.now()-16*60000;user.isSpeaking=false;backend.sweepAfk();await until(guest,'appState.myUser.afkMuted && !appState.myUser.isMicOn');
- await click(guest,'#channel-geral .channel-row');await until(guest,"appState.currentChannelId==='geral' && appState.myUser.isMicOn && appState.localMicStream.getAudioTracks().every(track=>track.enabled)");
+ await click(guest,'#channel-geral .channel-row');await until(guest,"appState.currentChannelId==='geral' && appState.myUser.isMicOn && Boolean(appState.localMicStream) && appState.localMicStream.getAudioTracks().every(track=>track.enabled)");
  await click(owner,'#btn-organize-channels');
  for(const theme of ['escuro','preto','claro']){await js(owner,`document.documentElement.dataset.theme='${theme}';void 0`);await pause(120);await fs.promises.writeFile('/tmp/teletela-organizacao-'+theme+'.png',(await owner.webContents.capturePage()).toPNG());}
  owner.setSize(390,844);await pause(200);assert(await js(owner,'document.querySelector("#modal-channel-organization .modal-card").getBoundingClientRect().width<=innerWidth'));

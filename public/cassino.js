@@ -612,7 +612,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       return;
     }
     const irBtn = rot.mundo !== cena && !rot.pronto
-      ? `<button type="button" class="cassino-botao pequeno" data-cena-aba="${rot.mundo}">Ir pra ${rot.mundo === 'roca' ? 'Fazenda' : 'Cassino'}</button>` : '';
+      ? `<button type="button" class="cassino-botao pequeno" data-cena-aba="${rot.mundo}">Ir pra ${rot.mundo === 'roca' ? 'Fazenda' : 'Cassino'}</button>`
+      : rot.id === 'eco' && !rot.pronto ? '<button type="button" class="cassino-botao pequeno" data-ck-loja="cambio">Abrir Economia</button>' : '';
     const resgBtn = rot.pronto
       ? `<button type="button" class="cassino-botao pequeno ouro" data-resgatar-roteiro>Resgatar (${premios})</button>`
       : `<span class="hud-rot-premio">${premios}</span>`;
@@ -1404,7 +1405,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const anf = modal.querySelector('.loja-anfitriao');
     if (anf) {
       anf.innerHTML = fazenda
-        ? '<span class="anf-sprite anf-faz" style="background-image:url(cassino/fazendeiro.png)"></span>'
+        ? '<span class="anf-sprite anf-faz" style="background-image:url(cassino-local/fazenda/fazendeiro-andar.png)"></span>'
         : `<span class="anf-sprite" style="background-image:url(${corpo(2)})"></span>`;
     }
     por($('.cassino-loja-saldo'),
@@ -1559,7 +1560,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           const reqMarco = R.marcoNecessario('bicho', id);
           const semMoinho = !errMarco && id !== 'galinha' && !e.fabricas.moinho;
           const nome = n === 0 ? nomeCercado : b.nome;
-          const extraTxt = n === 0 ? `Vem com o 1º · ` : '';
+          const extraTxt = n === 0 ? `Vem com ${id === 'porco' ? 'o 1º porco' : `a 1ª ${b.nome.toLowerCase()}`} · ` : '';
           addCard(cartaoLoja({
             arte: ARTE_BICHO[id], temaVitrine: 'vitrine-fazenda',
             selo: errMarco ? `Marco ${reqMarco} · ${R.MARCOS_FAZENDA[reqMarco - 1].nome}` : `${n}/${b.max}`,
@@ -5045,6 +5046,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       const r = await pedir('amigos');
       listaAmigos = r.amigos || [];
       desenhar();
+      if (friendDockAberto) desenharFriendDock(); // aberta no salão, ficava em "Carregando vizinhos…"
     } finally {
       carregandoAmigos = false;
     }
