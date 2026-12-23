@@ -443,7 +443,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const faz = $('.cassino-fazenda');
     if (!faz) return [window.innerWidth / 2, window.innerHeight / 2];
     const r = faz.getBoundingClientRect();
-    return [r.left + (fx / R.FAZENDA.largura) * r.width, r.top + (fy / R.FAZENDA.altura) * r.height];
+    const { w, h } = R.terrenoFazenda(vendo()); // fx/fy em px da arte; o terreno cresce
+    return [r.left + fx / (w * R.CELULA) * r.width, r.top + fy / (h * R.CELULA) * r.height];
   }
   function voar(texto, x, y, tipo = '') {
     if (!texto) return;
