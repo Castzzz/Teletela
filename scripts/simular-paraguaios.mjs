@@ -23,7 +23,7 @@ if (!isMainThread) {
   }
   parentPort.postMessage({ modo, v, niveis, saideiras });
 } else {
-  const [lista = 'girar,caca,pipoca,grade,bonus,super', segundos = '45', processos = '10', motor = 'public/comilanca-motor.js'] = process.argv.slice(2);
+  const [lista = 'girar,caca,pipoca,grade,urubu,bonus,super', segundos = '45', processos = '10', motor = 'public/comilanca-motor.js'] = process.argv.slice(2);
   const modos = lista.split(','), fim = Date.now() + Number(segundos) * 1000, arquivo = pathToFileURL(resolve(motor)).href;
   const partes = await Promise.all(Array.from({ length: Math.max(modos.length, Number(processos)) }, (_, i) => new Promise((ok, erro) => {
     new Worker(new URL(import.meta.url), { workerData: { modo: modos[i % modos.length], fim, arquivo } }).once('message', ok).once('error', erro);

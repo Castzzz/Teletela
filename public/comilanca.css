@@ -117,7 +117,7 @@
 .comilanca-veludo { position: relative; }
 
 /* Medidor e placar em cima da grade, em duas fileiras de altura fixa (a conta do lado depende dela) */
-.comilanca-topo-hud { display: grid; grid-template-rows: 1fr 1fr; gap: var(--px); height: var(--hud); padding: calc(1 * var(--px)) calc(2 * var(--px)) calc(2 * var(--px)); }
+.comilanca-topo-hud { position: relative; z-index: 6; display: grid; grid-template-rows: 1fr 1fr; gap: var(--px); height: var(--hud); padding: calc(1 * var(--px)) calc(2 * var(--px)) calc(2 * var(--px)); overflow: visible; }
 .comilanca-medidor { display: flex; align-items: center; gap: calc(3 * var(--px)); min-height: 0; }
 .comilanca-barra {
   position: relative; flex: 1; height: calc(7 * var(--px)); background: #0d0805; overflow: hidden;
@@ -633,6 +633,13 @@
 }
 
 /* Palco médio (1366 com os painéis abertos): compras ao lado da grade, quadro embaixo */
+/* Coluna estreita em janela baixa: com seis compras, as tábuas ficam mais baixas pra todas caberem sem rolar */
+@container (max-width: 1149px) and (min-width: 621px) and (max-height: 860px) {
+  .comilanca-compras-menu { gap: calc(2 * var(--px)); }
+  .comilanca-compras-menu button { padding-block: var(--px); }
+  .comilanca-compras-menu b { font-size: .98em; line-height: .95; }
+  .comilanca-compras-menu .cml-preco { font-size: 1.02em; }
+}
 @container (max-width: 960px) {
   .comilanca { --cml-lado: min(calc(100cqh - 10rem - var(--social, 0rem) - 26 * var(--px) - var(--hud)), calc(100cqw - var(--col-e) - 3.5rem - 26 * var(--px))); grid-template-columns: var(--col-e) auto; }
   .comilanca-quadro { grid-column: 1 / -1; grid-row: 2; width: min(100%, 32rem); justify-self: center; }
@@ -886,3 +893,150 @@
 }
 /* ícones na mesma linha do texto */
 .cml-chip-meta .icon-svg, .cml-espectadores-pill .icon-svg, .cml-assistindo-bar small .icon-svg, .cml-vaq-topo .icon-svg, .cml-racha-caixa h4 .icon-svg { display: inline-block; vertical-align: -.2em; }
+
+/* ============================================================================
+   PIROTS 3 FEATURES: Ferrovia perimetral + Trem Locomotivo + Urubu + Duelos
+   ============================================================================ */
+.comilanca-placa-esq { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: .35rem; min-width: 0; }
+.comilanca-placar { grid-column: 2; grid-row: 1; justify-self: center; align-self: center; }
+.comilanca-giros { grid-row: 1; }
+.cml-gaiola-hud {
+  position: relative; flex: none; width: 28px; height: 28px;
+  display: grid; place-items: center;
+  border-radius: 6px; background: rgb(18 10 26 / 75%);
+  border: 1.5px solid #74839e; box-shadow: inset 0 1px 3px rgb(0 0 0 / 60%);
+  transform-origin: 50% 0%;
+  animation: cml-gaiola-balanco 4s ease-in-out infinite;
+}
+.cml-gaiola-hud img { width: 24px; height: 24px; image-rendering: pixelated; }
+.cml-gaiola-hud.armada {
+  border-color: #fee761; box-shadow: 0 0 12px rgb(254 231 97 / 85%);
+  animation: cml-gaiola-treme .18s linear infinite;
+}
+.cml-gaiola-hud.aberta { border-color: #c87aff; opacity: .82; animation: none; }
+.cml-gaiola-hud.aberta img { filter: grayscale(.6) brightness(.65); }
+.cml-gaiola-tag {
+  position: absolute; left: 50%; bottom: -8px; translate: -50% 0;
+  padding: 0 4px; border-radius: 4px; font-size: .54rem; font-weight: 900;
+  background: #fee761; color: #241204; border: 1px solid #120e16; white-space: nowrap;
+}
+.cml-gaiola-hud.aberta .cml-gaiola-tag { background: #c87aff; color: #160824; }
+@keyframes cml-gaiola-balanco { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+@keyframes cml-gaiola-treme { 0% { transform: translate(-1px, 0) rotate(-4deg); } 50% { transform: translate(1px, -1px) rotate(4deg); } 100% { transform: translate(-1px, 0) rotate(-4deg); } }
+
+.cml-trilho {
+  position: absolute; pointer-events: none; z-index: 2;
+  width: calc(100% / var(--n, 6)); height: calc(100% / var(--n, 6));
+  left: calc(var(--x) * 100% / var(--n, 6));
+  top: calc(var(--y) * 100% / var(--n, 6));
+  box-sizing: border-box;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: inset 0 0 0 2px rgb(245 197 66 / 48%) !important;
+  border-radius: 6px;
+}
+.cml-trilho::after {
+  content: ""; position: absolute; top: 50%; translate: 0 -50%;
+  width: 10px; height: 58%; border-radius: 3px;
+  background: linear-gradient(180deg, #fee761, #c47d1c 50%, #fee761);
+  border: 1.5px solid #2b1608;
+  box-shadow: 0 0 8px rgb(254 231 97 / 65%);
+}
+.cml-trilho.esq::after { left: -6px; }
+.cml-trilho.dir::after { right: -6px; }
+
+.comilanca-grade {
+  outline: 4px dashed rgb(168 112 52 / 58%);
+  outline-offset: 2px;
+  overflow: clip; overflow-clip-margin: 8px; /* cabe a estação do trilho; as pedras que caem não passam por cima do placar */
+}
+
+.cml-trem-camada { position: absolute; z-index: 24; pointer-events: none; }
+.cml-trem-el {
+  position: absolute; pointer-events: none; z-index: 24;
+  width: 54px; height: 54px; translate: -50% -50%;
+  display: grid; place-items: center; transition: none !important;
+}
+.cml-trem-img { width: 100%; height: 100%; image-rendering: pixelated; filter: drop-shadow(0 5px 6px rgb(0 0 0 / 65%)); }
+.cml-trem-el.para-esquerda .cml-trem-img { transform: scaleX(-1); }
+.cml-trem-passageiro {
+  position: absolute; top: 8px; left: 10px; width: 20px; height: 20px;
+  border-radius: 50%; overflow: hidden; border: 1.5px solid #fee761; background: #1a1026;
+}
+.cml-trem-el.para-esquerda .cml-trem-passageiro { left: auto; right: 10px; }
+.cml-trem-passageiro img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+
+.cml-urubu-el {
+  position: absolute; pointer-events: none; z-index: 18;
+  width: calc(100% / var(--n, 6)); height: calc(100% / var(--n, 6));
+  left: calc(var(--x) * 100% / var(--n, 6));
+  top: calc(var(--y) * 100% / var(--n, 6));
+  display: grid; place-items: center;
+  transition: left .22s ease-out, top .22s ease-out;
+}
+.cml-urubu-el img { width: 96%; height: 96%; image-rendering: pixelated; filter: drop-shadow(0 4px 4px rgb(0 0 0 / 55%)); }
+.cml-urubu-el.para-esquerda img { transform: scaleX(-1); }
+.cml-urubu-el .rosto { width: 100%; height: 100%; display: grid; place-items: center; filter: drop-shadow(0 0 9px var(--cor-foco, #c87aff)); }
+.cml-urubu-el.pulando .rosto { animation: cml-urubu-pulo .22s ease-out; }
+@keyframes cml-urubu-pulo { 0% { transform: translateY(0) scale(1); } 45% { transform: translateY(-22%) scale(1.08, .94); } 100% { transform: translateY(0) scale(1); } }
+
+.cml-urubu-bounty {
+  position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+  padding: 1px 6px; border-radius: 999px; z-index: 4;
+  background: linear-gradient(180deg, #3b1e0a, #1d0e04);
+  border: 1.5px solid #fee761;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 75%), 0 0 8px rgb(254 231 97 / 45%);
+  font-size: 12px; font-weight: 800; line-height: 1.2; color: #fee761;
+  text-shadow: 0 1px 2px #000;
+}
+.cml-bounty-val { display: inline-flex; align-items: center; gap: 3px; }
+.cml-bounty-val .cml-svg { width: 1.25em; height: 1.25em; }
+.cml-urubu-bounty .cml-bounty-mult {
+  padding: 0 4px; border-radius: 999px;
+  background: #e43b44; color: #fff; font-size: 10px; font-weight: 900;
+  box-shadow: 0 0 6px rgb(228 59 68 / 70%);
+}
+.cml-urubu-bounty.subiu { animation: cml-bounty-pop .2s ease-out; }
+.cml-urubu-bounty.turbinou { animation: cml-bounty-boost .42s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes cml-bounty-pop {
+  0% { transform: translateX(-50%) scale(1); }
+  50% { transform: translateX(-50%) scale(1.22); }
+  100% { transform: translateX(-50%) scale(1); }
+}
+@keyframes cml-bounty-boost {
+  0% { transform: translateX(-50%) scale(1); filter: brightness(1); }
+  45% { transform: translateX(-50%) scale(1.45); filter: brightness(1.5); }
+  100% { transform: translateX(-50%) scale(1); filter: brightness(1); }
+}
+
+.comilanca-grade.clima-urubu {
+  box-shadow: inset 0 0 36px rgb(146 38 220 / 55%), 0 0 0 2px rgb(196 92 255 / 65%) !important;
+}
+.comilanca-amigo.nocauteado { opacity: 0 !important; pointer-events: none; transition: opacity .22s; }
+
+.comilanca-grade.em-duelo::after {
+  content: ""; position: absolute; inset: -4px; z-index: 15; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgb(10 6 18 / 32%), rgb(8 4 14 / 78%));
+  border-radius: 8px;
+}
+.cml-urubu-el.em-foco, .comilanca-amigo.em-foco {
+  z-index: 22 !important;
+  filter: drop-shadow(0 0 14px #fee761) brightness(1.16);
+}
+.cml-urubu-el.duelo-tenso .rosto, .comilanca-amigo.duelo-tenso .rosto {
+  animation: cml-duelo-treme .12s linear infinite;
+}
+@keyframes cml-duelo-treme { 0% { transform: translate(-2px, 0) scale(1.12); } 50% { transform: translate(2px, -1px) scale(1.12); } 100% { transform: translate(-2px, 0) scale(1.12); } }
+
+.comilanca-grade.clima-moedas {
+  box-shadow: inset 0 0 42px rgb(254 202 56 / 58%), 0 0 0 3px #fee761 !important;
+}
+.comilanca-peca.moeda-jogo {
+  filter: drop-shadow(0 0 10px rgb(254 231 97 / 90%));
+  animation: cml-moeda-pulso .7s ease-in-out infinite alternate;
+}
+@keyframes cml-moeda-pulso { from { scale: 1; } to { scale: 1.1; } }
+@media (prefers-reduced-motion: reduce) {
+  .cml-gaiola-hud, .cml-urubu-el .rosto, .cml-urubu-bounty, .comilanca-amigo .rosto, .comilanca-peca.moeda-jogo { animation: none !important; }
+}

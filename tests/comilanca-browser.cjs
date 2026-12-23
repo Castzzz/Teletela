@@ -158,9 +158,9 @@ app.whenReady().then(async () => {
   await js(a, 'document.querySelector(".comilanca-vitoria").hidden = true; void 0');
   // As 5 tábuas mostram o preço na aposta (10 coins). O primeiro toque só arma (não gasta) e
   // clicar fora desarma; o segundo compra. O bônus começa com três trevos na grade.
-  await until(a, 'document.querySelectorAll(".comilanca-compras-menu [data-modo]").length === 5 && !document.querySelector("[data-modo=bonus]").disabled');
+  await until(a, 'document.querySelectorAll(".comilanca-compras-menu [data-modo]").length === 6 && !document.querySelector("[data-modo=bonus]").disabled');
   const precos = await js(a, '[...document.querySelectorAll(".comilanca-compras-menu [data-modo] .cml-preco")].map(s => s.textContent).join("|")');
-  if (precos !== '30|100|250|1.000|5.000') throw Error('Preços das compras: ' + precos);
+  if (precos !== '30|100|250|250|1.000|5.000') throw Error('Preços das compras: ' + precos);
   await print(a, '2e-compras');
   await click(a, '[data-modo="bonus"]');
   await until(a, 'document.querySelector("[data-modo=bonus] b").textContent === "Confirmar"');

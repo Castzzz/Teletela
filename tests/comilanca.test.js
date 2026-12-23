@@ -101,7 +101,8 @@ test('medidor enche um baú a cada ' + MEDIDOR + ' pedras e o baú vira 3 pedras
     const r = m.rodada(10);
     let pedras = 0, cheios = 0;
     for (const ev of r.eventos) {
-      if (ev.t === 'comer' && (ev.simbolo.t === 'gema' || ev.simbolo.t === 'curinga')) pedras++;
+      if ((ev.t === 'comer' || ev.t === 'urubu_anda') && ev.simbolo && (ev.simbolo.t === 'gema' || ev.simbolo.t === 'curinga')) pedras++;
+      if (ev.t === 'trem' && ev.chegada?.simbolo && (ev.chegada.simbolo.t === 'gema' || ev.chegada.simbolo.t === 'curinga')) pedras++;
       // Um 4º+ trevo na rodada base emite 'bau' com motivo: 'trevo' (sem depender do medidor).
       if (ev.t === 'bau' && ev.motivo !== 'trevo') { cheios++; assert.ok(pedras >= cheios * MEDIDOR); }
       if (ev.t === 'abrir') { viu++; assert.ok(ev.casas.length <= ev.baus * 3 && ev.casas.length > 0); assert.ok(ev.casas.every(([, , s]) => s.t !== 'gema')); }
@@ -177,7 +178,7 @@ test('bônus e super comprados pagam tudo dentro das jogadas com vantagem da ban
       for (const rodada of [jogada.base, ...jogada.bonus]) {
         const fim = rodada.eventos.at(-1);
         assert.equal(fim.premioTrevos, undefined);
-        const coletas = rodada.eventos.filter(e => e.t === 'comer' || e.t === 'briga');
+        const coletas = rodada.eventos.filter(e => e.t === 'comer' || e.t === 'briga' || e.t === 'trem' || e.t === 'urubu_anda' || (e.t === 'urubu_duelo' && e.vencedor === 'amigo') || e.t === 'jogo_moedas');
         const ganho = coletas.at(-1)?.total || 0;
         assert.equal(Math.round(ganho * 100), Math.round(rodada.ganho * 100));
         total = Math.round((total + rodada.ganho) * 100) / 100;
@@ -274,9 +275,10 @@ test('briga só ocorre entre amigos grudados, percorre caminho contínuo e não 
     for (const r of [j.base, ...j.bonus]) {
       const pos = r.eventos[0].amigos.map(a => [a.x, a.y]);
       for (const ev of r.eventos) {
-        if (ev.t === 'comer' || ev.t === 'voltar' || ev.t === 'atravessar') pos[ev.amigo] = ev.para;
+        if (ev.t === 'comer' || ev.t === 'voltar' || ev.t === 'atravessar' || ev.t === 'trem') pos[ev.amigo] = ev.para;
         else if (ev.t === 'trocar') { pos[ev.amigos[0]] = ev.posicoes[0]; pos[ev.amigos[1]] = ev.posicoes[1]; }
         else if (ev.t === 'espantar' || ev.t === 'explodir') ev.amigos.forEach((p, idx) => { pos[idx] = p; });
+        else if (ev.t === 'urubu_fim' && ev.retorno) { for (const [idx, rx, ry] of ev.retorno) pos[idx] = [rx, ry]; }
         else if (ev.t === 'briga') {
           assert.ok(ev.participantes.length >= 2, 'briga precisa de ao menos 2 amigos');
           if (ev.participantes.length === 2) viuDupla++; else viuTrio++;
@@ -359,6 +361,8 @@ test('cada espantalho pego espanta a turma uma vez (dois na rodada = duas vezes)
     if (ganho >= TETO - 1e-9) continue; // no teto a rodada para antes de usar tudo
     const pegos = eventos.reduce((n, ev) => n
       + (ev.t === 'comer' && ev.simbolo.t === 'espantalho' ? 1 : 0)
+      + (ev.t === 'trem' && ev.chegada?.simbolo?.t === 'espantalho' ? 1 : 0)
+      + (ev.t === 'urubu_anda' && ev.simbolo?.t === 'espantalho' ? 1 : 0)
       + (ev.t === 'briga' ? ev.coletados.filter(c => c.simbolo.t === 'espantalho').length : 0), 0);
     const espantou = eventos.filter(ev => ev.t === 'espantar').length;
     assert.equal(espantou, pegos);
@@ -378,8 +382,9 @@ test('5.2.4: cogumelo sem pedra de outra cor em volta vira um especial aleatóri
       if (s.t === 'gema') continue;
       buffs++;
       // fica encostado no amigo que comeu o cogumelo
-      const comeu = eventos.slice(0, eventos.indexOf(ev)).findLast(e => e.t === 'comer' && e.amigo === ev.amigo);
-      assert.equal(comeu.simbolo.t, 'cogumelo');
+      const comeu = eventos.slice(0, eventos.indexOf(ev)).findLast(e => (e.t === 'comer' || (e.t === 'trem' && e.chegada)) && e.amigo === ev.amigo);
+      const simb = comeu.t === 'trem' ? comeu.chegada.simbolo : comeu.simbolo;
+      assert.equal(simb.t, 'cogumelo');
       assert.equal(Math.abs(comeu.para[0] - x) + Math.abs(comeu.para[1] - y), 1);
     }
   }
@@ -649,4 +654,42 @@ test('4.7: avalanche nunca deixa pipoca caindo com gravidade e medalha no nível
   const primeiroNivel = r.eventos.find(ev => ev.t === 'comer' && ev.simbolo.t === 'nivel');
   assert.ok(primeiroNivel, 'precisa comer medalha no nível máximo');
   assert.ok(primeiroNivel.medidor > 0 || primeiroNivel.baus > 0, 'medalha no nível máximo deve contar no medidor');
+});
+
+
+test('Pirots 3: Trem Locomotivo transporta amigo entre bordas opostas só quando pode comer do outro lado e joga especiais', () => {
+  const motor = criarMotor({ aleatorio: semente(314) });
+  let viagens = 0;
+  for (let i = 0; i < 600 && viagens < 5; i++) {
+    const r = motor.rodada(10, null, 'grade');
+    const evTrem = r.eventos.find(ev => ev.t === 'trem');
+    if (!evTrem) continue;
+    viagens++;
+    // Sai de uma borda (0 ou lado-1) e vai pra borda oposta
+    assert.notEqual(evTrem.de[0], evTrem.para[0], 'trem deve cruzar de uma borda para a oposta');
+    assert.ok(evTrem.especiais.length >= 0 && evTrem.especiais.length <= 2, 'trem pode soltar até 2 especiais');
+    // Deve haver chegada comestível OU evento 'comer' daquele amigo logo após desembarcar
+    const idx = r.eventos.indexOf(evTrem);
+    const comeuDepois = Boolean(evTrem.chegada) || r.eventos.slice(idx + 1, idx + 6).some(e => e.t === 'comer' && e.amigo === evTrem.amigo);
+    assert.ok(comeuDepois, 'amigo só deve embarcar no trem se puder comer do outro lado');
+  }
+  assert.ok(viagens >= 3, `esperava pelo menos 3 viagens de trem (teve ${viagens})`);
+});
+
+test('Pirots 3: Chave libera o Urubu multi-cor, acumula recompensa, duela com amigos e pode disparar Jogo das Moedas', () => {
+  const motor = criarMotor({ aleatorio: semente(888), sorteio: [['chave', 0.08], ['gema', 0.92]] });
+  let soltas = 0, duelos = 0, recompensasPagas = 0, jogosMoedas = 0;
+  for (let i = 0; i < 1600; i++) {
+    const r = motor.rodada(10);
+    if (r.eventos.some(e => e.t === 'urubu_solta')) soltas++;
+    if (r.eventos.some(e => e.t === 'urubu_duelo')) duelos++;
+    const derrota = r.eventos.find(e => e.t === 'urubu_duelo' && e.vencedor === 'amigo');
+    if (derrota && derrota.recompensa > 0) recompensasPagas++;
+    if (r.eventos.some(e => e.t === 'jogo_moedas')) jogosMoedas++;
+    assert.ok(r.ganho <= 10 * 10000 + 1e-6, 'respeita o teto de 10.000×');
+  }
+  assert.ok(soltas >= 50, `esperava >= 50 fugas do Urubu (teve ${soltas})`);
+  assert.ok(duelos >= 30, `esperava >= 30 duelos do Urubu (teve ${duelos})`);
+  assert.ok(recompensasPagas >= 20, `esperava >= 20 recompensas pagas em duelos (teve ${recompensasPagas})`);
+  assert.ok(jogosMoedas >= 1, `esperava pelo menos 1 Jogo das Moedas em 1600 giros com chave alta (teve ${jogosMoedas})`);
 });
