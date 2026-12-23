@@ -1,6 +1,8 @@
 // Paraguaios: compra a Fuga do Urubu com o duelo forçado. Vencendo os 4 abre o Jogo das Moedas; perdendo,
 // a turma leva a Recompensa. Confere o placar com o prêmio, a grade limpa no fim e o saldo sem spoiler.
+// O trem é sorteio: a rodada dele sai de uma semente escolhida, uma vez de cada lado.
 // Rodar: npm run teste:tela -- tests/comilanca-urubu-browser.cjs   (com PRINTS=/alguma/pasta, salva prints)
+// CENA=trem ou CENA=urubu roda só uma metade: dá pra rodar as duas ao mesmo tempo.
 const { app, BrowserWindow } = require('electron');
 app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const path = require('node:path');
@@ -12,6 +14,12 @@ app.on('window-all-closed', () => {});
 const profile = require('node:fs').mkdtempSync(path.join(os.tmpdir(), 'teletela-urubu-ui-'));
 app.setPath('userData', profile);
 process.env.TELINHA_DATA_DIR = path.join(profile, 'servidor');
+// O servidor sorteia pelo node:crypto; com semente, o teste escolhe a rodada que o servidor vai entregar.
+const crypto = require('node:crypto'), sorteReal = crypto.randomInt;
+let semente = null;
+const passo = s => { s.v = (s.v + 0x6D2B79F5) | 0; let t = Math.imul(s.v ^ (s.v >>> 15), 1 | s.v); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
+crypto.randomInt = (...a) => semente && a.length === 1 ? Math.floor(passo(semente) * a[0]) : sorteReal(...a);
+require('node:module').syncBuiltinESMExports();
 const errors = [];
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const js = (win, source) => win.webContents.executeJavaScript(source);
@@ -20,7 +28,7 @@ const until = async (win, expression, vezes = 200) => {
   throw new Error('O estado não chegou: ' + expression);
 };
 const click = (win, selector) => js(win, `document.querySelector(${JSON.stringify(selector)}).click();void 0`);
-const PRINTS = process.env.PRINTS;
+const PRINTS = process.env.PRINTS, CENA = process.env.CENA;
 async function print(win, nome) {
   if (!PRINTS) return;
   await fs.writeFile(path.join(PRINTS, nome + '.png'), (await win.webContents.capturePage()).toPNG());
@@ -46,16 +54,35 @@ app.whenReady().then(async () => {
     await until(win, '!document.querySelector("#salao-jogos").hidden');
     return win;
   }
-  const { DUELO_URUBU } = await import('../public/comilanca-motor.js');
+  const { DUELO_URUBU, criarMotor } = await import('../public/comilanca-motor.js');
   const a = await open('Cast', 1920, 1080);
   await click(a, '.salao-cartao[data-jogo="comilanca"]');
   await until(a, 'document.querySelectorAll(".comilanca-amigo").length === 4 && !document.querySelector(".comilanca-girar").disabled', 300);
   await print(a, 'u0-entrada');
+  // O trem, saindo de cada lado: aparece na estação, atravessa, e o amigo desce onde o motor mandou
+  const motor = criarMotor({ aleatorio: () => crypto.randomInt(2 ** 47) / 2 ** 47 });
+  let n = 0;
+  for (const lado of CENA === 'urubu' ? [] : ['esq', 'dir']) {
+    let trem;
+    for (; !trem; n++) {
+      semente = { v: n };
+      const evs = motor.jogar(10, 'girar', { semMorto: false }).base.eventos, i = evs.findIndex(e => e.t === 'trem');
+      if (i > 0 && i < 40 && evs[i].especiais.length && (evs[i].de[0] === 0) === (lado === 'esq')) trem = evs[i];
+      if (n > 60000) throw Error('Nenhuma semente deu trem pela ' + lado);
+    }
+    semente = { v: n - 1 };
+    await click(a, '.comilanca-girar');
+    await until(a, `Boolean(document.querySelector(".cml-trem.na-estacao.${lado}"))`, 600);
+    semente = null;
+    for (let q = 0; q < 14 && await js(a, 'Boolean(document.querySelector(".cml-trem, .cml-tunel.aceso"))'); q++) { await print(a, `t-${lado}-${String(q).padStart(2, '0')}`); await wait(PRINTS ? 40 : 200); }
+    await until(a, '!document.querySelector(".cml-trem, .cml-tunel.aceso, .cml-jogado")');
+    await until(a, '!document.querySelector(".comilanca-girar").disabled', 1200);
+  }
   await click(a, '.comilanca-turbo');
   const vistos = new Set();
   // Tira um print no primeiro quadro de cada cena
-  const cenas = { trem: '.cml-trem-el', urubu: '.cml-urubu-bounty:not([hidden])', duelo: '.comilanca-grade.em-duelo', moedas: '.comilanca-peca.moeda-jogo:nth-last-of-type(1)' };
-  for (const [vence, cena] of [[1, 'moedas'], [0, 'duelo']]) {
+  const cenas = { estacao: '.cml-trem.na-estacao', trem: '.cml-trem.na-viga', urubu: '.cml-recompensa:not([hidden])', duelo: '.comilanca-grade.em-duelo', moedas: '.comilanca-peca.moeda-jogo:nth-last-of-type(1)' };
+  for (const [vence, cena] of CENA === 'trem' ? [] : [[1, 'moedas'], [0, 'duelo']]) {
     DUELO_URUBU.fill(vence);
     vistos.delete(cena);
     for (let vez = 0; vez < 4 && !vistos.has(cena); vez++) {
@@ -67,7 +94,7 @@ app.whenReady().then(async () => {
       for (let k = 0; k < 2400 && await js(a, 'document.querySelector(".comilanca-girar").disabled'); k++) {
         for (const [nome, sel] of Object.entries(cenas)) {
           if (vistos.has(nome) || !await js(a, `Boolean(document.querySelector(${JSON.stringify(sel)}))`)) continue;
-          vistos.add(nome); await wait({ moedas: 500, trem: 420 }[nome] ?? 120); await print(a, `u2-${nome}-${vence}`);
+          vistos.add(nome); await wait({ moedas: 500, trem: 380, estacao: 230, duelo: 750 }[nome] ?? 120); await print(a, `u2-${nome}-${vence}`);
           const s = await saldo(a);
           if (s !== antes && s !== antes - 250) throw Error(`O saldo entregou o prêmio no meio (${nome}): ${antes} -> ${s}`);
         }
@@ -75,13 +102,13 @@ app.whenReady().then(async () => {
       }
       const premio = Number(await js(a, 'document.querySelector(".comilanca-historico span").textContent.replace(/\\D/g, "")'));
       await until(a, `Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, "")) === ${antes - 250 + premio}`);
-      const sobrou = await js(a, '[".cml-urubu-el", ".cml-trem-el", ".em-duelo", ".clima-urubu", ".clima-moedas", ".comilanca-amigo.nocauteado"].filter(s => document.querySelector("#jogo-comilanca " + s)).join()');
+      const sobrou = await js(a, '[".cml-urubu-el", ".cml-trem", ".cml-duelo", ".em-duelo", ".modo-urubu", ".modo-moedas", ".comilanca-amigo.nocauteado"].filter(s => document.querySelector("#jogo-comilanca " + s)).join()');
       if (sobrou) { await wait(500); const ainda = await js(a, `Boolean(document.querySelector('#jogo-comilanca ' + ${JSON.stringify(sobrou.split(',')[0])}))`); if (ainda) throw Error('Sobrou na tela: ' + sobrou); }
       console.log('fuga', vence ? 'com o Urubu vencendo' : 'com a turma vencendo', 'prêmio', premio);
     }
     if (!vistos.has(cena)) throw Error('Não apareceu: ' + cena);
   }
-  for (const nome of ['urubu', 'duelo', 'moedas']) if (!vistos.has(nome)) throw Error('Não apareceu: ' + nome);
+  for (const nome of CENA === 'trem' ? [] : ['urubu', 'duelo', 'moedas']) if (!vistos.has(nome)) throw Error('Não apareceu: ' + nome);
   for (const [w, h] of [[1366, 768], [1440, 960]]) { a.setSize(w, h); await wait(500); await print(a, `u3-${w}`);
     // As seis compras cabem na janela sem rolar
     if (!await js(a, '(() => { const m = document.querySelector("#mesa-21").getBoundingClientRect(), b = document.querySelector("[data-modo=super]").getBoundingClientRect(); return b.height > 0 && b.bottom <= m.bottom; })()')) throw Error('O Super bônus saiu da tela em ' + w);

@@ -1,5 +1,5 @@
 /* Paraguaios: a fazenda ocupa o palco inteiro, em pixel art, como o Portais. O cenário e as peças de madeira
-   saem de scripts/paraguaios-cenario.py; as gemas, os rostos e os efeitos 32×32 são de antes. A máquina tem
+   saem de scripts/paraguaios-cenario.py e o Urubu, o trem e os túneis de scripts/paraguaios-urubu.py; as gemas, os rostos e os efeitos 32×32 são de antes. A máquina tem
    as próprias cores em todos os temas. */
 #jogo-comilanca, .salao-arte-comilanca {
   --cml-ouro: #f5c34b;
@@ -669,374 +669,228 @@
   100% { transform: translate(0, 0); clip-path: inset(0); }
 }
 
-
 /* ============================================================================
-   PARAGUAIOS SOCIAL: Ao vivo, Espectador sincronizado, Carona e Vaquinha
+   Ao vivo, carona, torcida e vaquinha: mesmas tábuas, papel e letra da máquina
    ============================================================================ */
-.cml-social-bar {
-  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem .75rem;
-  max-width: 1120px; margin: 0 auto .6rem; padding: .42rem .72rem;
-  border-radius: 12px; background: color-mix(in srgb, var(--bg-secondary) 88%, #1a1026);
-  border: 1px solid var(--border-subtle); box-shadow: 0 4px 14px -8px rgb(0 0 0 / 55%);
+.cml-social-bar, .cml-assistindo-bar, .cml-vaquinha-card, .cml-torcida-bar, .cml-carona-bar, .cml-vaquinha-form, .cml-racha-caixa, .cml-contagem-overlay > div {
+  box-sizing: border-box; border: 1px solid transparent; border-radius: 0; background: none; box-shadow: none; image-rendering: pixelated;
+  border-image: url(colheita/tabua-funda.png) 8 fill / calc(8 * var(--pp, 2px)) stretch; font: 400 1.15rem/1.15 var(--cml-titulo); color: var(--cml-creme);
 }
-.cml-social-esq { display: flex; align-items: center; gap: .5rem; flex: 1 1 16rem; min-width: 0; }
-.cml-social-titulo {
-  font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;
-  color: var(--text-muted); white-space: nowrap;
-}
-.cml-salas-lista { display: flex; align-items: center; gap: .38rem; overflow-x: auto; padding: .1rem 0; scrollbar-width: thin; }
-.cml-salas-vazio { font-size: .78rem; color: var(--text-muted); opacity: .82; white-space: nowrap; }
-.cml-sala-chip {
-  display: inline-flex; align-items: center; gap: .36rem; flex: none;
-  padding: .24rem .58rem; border-radius: 999px; cursor: pointer;
-  border: 1.5px solid color-mix(in srgb, var(--cor, #f5c542) 55%, var(--border-subtle));
-  background: color-mix(in srgb, var(--cor, #f5c542) 12%, var(--bg-tertiary));
-  color: var(--text-header); font-size: .78rem; font-weight: 700; white-space: nowrap;
-  transition: transform .12s, background .15s, border-color .15s;
-}
-.cml-sala-chip:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--cor, #f5c542) 22%, var(--bg-tertiary)); }
-.cml-sala-chip.ativa { border-color: #2ce8f5; box-shadow: 0 0 0 2px rgb(44 232 245 / 28%); }
-.cml-sala-chip.tem-vaquinha { border-color: #f5c542; box-shadow: 0 0 10px -2px rgb(245 197 66 / 55%); }
-.cml-chip-dot { width: 7px; height: 7px; border-radius: 50%; background: #38e57d; flex: none; }
-.cml-sala-chip.em-giro .cml-chip-dot { background: #ff4f5e; animation: cml-pulso-vivo 1.2s ease-in-out infinite; }
-.cml-chip-meta { font-size: .7rem; color: var(--text-muted); font-weight: 600; }
-.cml-chip-tag {
-  padding: .05rem .34rem; border-radius: 999px; font-size: .66rem; font-weight: 800;
-  background: #f5c542; color: #2b1804;
-}
-.cml-social-dir { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
-.cml-espectadores-pill {
-  display: inline-flex; align-items: center; gap: .3rem; padding: .24rem .55rem; border-radius: 999px;
-  background: rgb(44 232 245 / 14%); border: 1px solid rgb(44 232 245 / 45%);
-  color: #8af7ff; font-size: .76rem; font-weight: 800;
-}
-.cml-vaquinha-btn { background: linear-gradient(180deg, #f5c542, #d49014) !important; color: #241304 !important; border-color: #6b4306 !important; font-weight: 800 !important; }
-.cml-privacidade-btn[aria-pressed="true"] { background: color-mix(in srgb, #e5322d 22%, var(--bg-tertiary)) !important; border-color: #e5322d !important; color: #ffb3b0 !important; }
-
-/* Barra "Assistindo" */
-.cml-assistindo-bar {
-  display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;
-  padding: .42rem .72rem; margin-bottom: .45rem; border-radius: 10px;
-  background: linear-gradient(90deg, rgb(229 50 45 / 22%), color-mix(in srgb, var(--bg-secondary) 92%, #1b1026));
-  border: 1.5px solid rgb(229 50 45 / 55%); font-size: .82rem; font-weight: 700; color: var(--text-header);
-}
-.cml-assistindo-bar[hidden] { display: none; }
-.cml-ao-vivo-dot { width: 9px; height: 9px; border-radius: 50%; background: #ff4252; box-shadow: 0 0 8px #ff4252; animation: cml-pulso-vivo 1.1s ease-in-out infinite; flex: none; }
-.cml-assistindo-txt { flex: 1 1 12rem; }
-.cml-assistindo-txt small { display: block; font-size: .72rem; color: var(--text-muted); font-weight: 600; }
-.cml-ganho-host { font-size: .72rem; font-weight: 700; color: #8af7ff; white-space: nowrap; }
-.cml-ganho-host[hidden] { display: none; }
-
-@keyframes cml-pulso-vivo { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.82); } }
-
-/* Reações flutuantes na grade + barra de torcida */
-.cml-reacoes-camada { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 25; }
-.cml-reacao-voa {
-  position: absolute; bottom: 10%; pointer-events: none;
-  display: inline-flex; align-items: center; gap: .25rem; padding: .15rem .45rem; border-radius: 999px;
-  background: rgb(18 12 28 / 82%); border: 1px solid rgb(255 255 255 / 18%);
-  font-size: 1.25rem; line-height: 1.1; color: #fff;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 45%);
-  animation: cml-reacao-subir 1.9s cubic-bezier(.16, 1, .3, 1) forwards;
-}
-.cml-reacao-voa small { font-size: .68rem; font-weight: 800; color: #fee761; max-width: 5.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@keyframes cml-reacao-subir {
-  0%   { opacity: 0; transform: translate(0, 14px) scale(.5); }
-  14%  { opacity: 1; transform: translate(calc(var(--dx, 0px) * .3), -16px) scale(1.15); }
-  75%  { opacity: 1; }
-  100% { opacity: 0; transform: translate(var(--dx, 0px), -170px) scale(.92); }
-}
-.cml-torcida-bar {
-  display: flex; align-items: center; justify-content: center; gap: .32rem; flex-wrap: wrap;
-  margin-top: .45rem; padding: .3rem .55rem; border-radius: 10px;
-  background: color-mix(in srgb, var(--bg-secondary) 82%, transparent); border: 1px solid var(--border-subtle);
-}
-.cml-torcida-bar[hidden] { display: none; }
-.cml-torcida-label { font-size: .72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; margin-right: .15rem; }
-.cml-reacao-btn {
-  width: 2rem; height: 2rem; border-radius: 8px; border: 1px solid var(--border-subtle);
-  background: var(--bg-tertiary); font-size: 1.05rem; cursor: pointer; display: grid; place-items: center;
-  transition: transform .1s, background .12s;
-}
-.cml-reacao-btn:hover { transform: scale(1.14); background: color-mix(in srgb, #f5c542 20%, var(--bg-tertiary)); }
-.cml-reacao-btn:active { transform: scale(.92); }
-
-/* Painel de Carona (Bet Behind) */
-.cml-carona-bar {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem .75rem;
-  margin-top: .5rem; padding: .6rem .75rem; border-radius: 12px;
-  background: color-mix(in srgb, var(--bg-secondary) 92%, #141d2e);
-  border: 1.5px solid color-mix(in srgb, #2ce8f5 42%, var(--border-subtle));
-}
-.cml-carona-bar[hidden] { display: none; }
-.cml-carona-bar.ativo { border-color: #38e57d; box-shadow: 0 0 18px -6px rgb(56 229 125 / 55%); }
-.cml-carona-toggle {
-  padding: .46rem .95rem; border-radius: 10px; border: 2px solid #183a22; cursor: pointer;
-  background: linear-gradient(180deg, #48d675, #259e4c); color: #fff; font-weight: 800; font-size: .86rem;
-  text-shadow: 0 1px 0 rgb(0 0 0 / 35%);
-}
-.cml-carona-toggle.ativo { background: linear-gradient(180deg, #e84b55, #b5242e); border-color: #4d0d13; }
-.cml-carona-check { display: inline-flex; align-items: center; gap: .32rem; font-size: .78rem; font-weight: 700; color: var(--text-normal); cursor: pointer; }
-.cml-carona-giros { display: inline-flex; align-items: center; gap: .22rem; }
-.cml-carona-giros button {
-  padding: .22rem .45rem; border-radius: 6px; border: 1px solid var(--border-subtle);
-  background: var(--bg-tertiary); color: var(--text-muted); font-size: .74rem; font-weight: 800; cursor: pointer;
-}
-.cml-carona-giros button[aria-pressed="true"] { border-color: #2ce8f5; color: #8af7ff; background: rgb(44 232 245 / 16%); }
-.cml-carona-status { width: 100%; text-align: center; font-size: .76rem; color: var(--text-muted); margin: 0; }
-.cml-carona-status b { color: #8af7ff; }
-
-/* Vaquinha / Bolão (criador + card ativo + contagem 3-2-1 + Placar do Racha) */
-.cml-vaquinha-form, .cml-vaquinha-card {
-  margin-bottom: .5rem; padding: .68rem .82rem; border-radius: 12px;
-  background: linear-gradient(180deg, color-mix(in srgb, #f5c542 14%, var(--bg-secondary)), var(--bg-secondary));
-  border: 1.5px solid color-mix(in srgb, #f5c542 60%, var(--border-subtle));
-  box-shadow: 0 6px 18px -8px rgb(0 0 0 / 55%);
-  display: grid; gap: .5rem;
-}
-.cml-vaquinha-form[hidden], .cml-vaquinha-card[hidden] { display: none; }
-.cml-vaq-topo { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
-.cml-vaq-topo strong { font-size: .92rem; color: #fee761; }
-.cml-vaq-topo small { font-size: .76rem; color: var(--text-muted); }
-.cml-vaq-campos { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
-.cml-vaq-campos select, .cml-vaq-campos input {
-  padding: .34rem .5rem; border-radius: 8px; border: 1px solid var(--border-subtle);
-  background: var(--bg-tertiary); color: var(--text-header); font-size: .8rem; font-weight: 700;
-}
-.cml-vaq-barra { position: relative; height: 14px; border-radius: 999px; background: rgb(0 0 0 / 45%); overflow: hidden; border: 1px solid rgb(255 255 255 / 14%); }
-.cml-vaq-barra i { display: block; height: 100%; background: linear-gradient(90deg, #f5c542, #63c74d); transition: width .28s ease; }
-.cml-vaq-barra span { position: absolute; inset: 0; display: grid; place-items: center; font-size: .68rem; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000; }
-.cml-vaq-cotas { display: flex; flex-wrap: wrap; gap: .32rem; }
-.cml-vaq-cota {
-  display: inline-flex; align-items: center; gap: .28rem; padding: .16rem .48rem; border-radius: 999px;
-  background: var(--bg-tertiary); border: 1px solid color-mix(in srgb, var(--cor, #f5c542) 55%, var(--border-subtle));
-  font-size: .74rem; font-weight: 700; color: var(--text-header);
-}
-.cml-vaq-cota b { color: #fee761; }
-.cml-vaq-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
-.cml-vaq-acoes button.primario { background: linear-gradient(180deg, #48d675, #259e4c); color: #fff; border-color: #164424; }
-.cml-vaq-acoes button.perigo { background: color-mix(in srgb, #e5322d 22%, var(--bg-tertiary)); color: #ffb3b0; border-color: #e5322d; }
-
-.cml-contagem-overlay, .cml-racha-overlay {
-  position: absolute; inset: 0; z-index: 42; display: grid; place-items: center;
-  background: rgb(14 9 24 / 82%); backdrop-filter: blur(4px); text-align: center; padding: 1rem;
-}
-.cml-contagem-overlay[hidden], .cml-racha-overlay[hidden] { display: none; }
-.cml-contagem-overlay > div { display: grid; gap: .25rem; }
-.cml-contagem-overlay small { font-size: .92rem; font-weight: 800; color: #63c74d; text-transform: uppercase; letter-spacing: .08em; }
-.cml-contagem-num {
-  font-size: 4.5rem; line-height: 1; font-weight: 900; color: #fee761;
-  text-shadow: 0 4px 0 #7a2c0c, 0 0 28px rgb(254 231 97 / 85%);
-  animation: cml-contagem-pop .85s cubic-bezier(.22, 1.4, .36, 1) infinite;
-}
-@keyframes cml-contagem-pop { 0% { transform: scale(.45); opacity: 0; } 25% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
-
-.cml-racha-caixa {
-  width: min(92%, 24rem); padding: 1rem 1.15rem; border-radius: 14px;
-  background: linear-gradient(180deg, #271b3d, #151020); border: 2px solid #f5c542;
-  box-shadow: 0 14px 36px rgb(0 0 0 / 75%); display: grid; gap: .6rem; color: #f5efe2;
-}
-.cml-racha-caixa h4 { margin: 0; font-size: 1.05rem; color: #fee761; }
-.cml-racha-total { font-size: 1.6rem; font-weight: 900; color: #8ef58c; margin: 0; }
-.cml-racha-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: .32rem; text-align: left; }
-.cml-racha-lista li {
-  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
-  padding: .34rem .55rem; border-radius: 8px; background: rgb(255 255 255 / 6%); font-size: .82rem;
-}
-.cml-racha-lista li.eu { background: rgb(99 199 77 / 18%); border: 1px solid rgb(99 199 77 / 55%); }
-.cml-racha-lista li b { color: #fee761; }
-
-/* Quando assistindo, esconde compras e controles solo */
-#jogo-comilanca.assistindo .comilanca-compras-menu,
-#jogo-comilanca.assistindo .comilanca-presente,
-#jogo-comilanca.assistindo .comilanca-controles { display: none !important; }
-
-
-/* Assistir, carona, torcida e vaquinha ficam na coluna da esquerda: a máquina não encolhe nem pula. */
-.cml-assistindo-bar, .cml-vaquinha-card, .cml-torcida-bar, .cml-carona-bar {
-  position: relative; box-sizing: border-box; width: 100%; margin: 0; padding: .6rem .7rem; border-radius: 0; font-size: 1rem;
-  background: rgb(31 19 11 / 94%); border: var(--px) solid #5a3a23; box-shadow: none; color: var(--cml-creme);
-}
-.cml-assistindo-bar { border-color: #a5362c; }
-.cml-carona-bar.ativo { border-color: #6fae3f; box-shadow: none; }
-.cml-assistindo-txt small, .cml-carona-check, .cml-carona-status, .cml-vaq-topo small { font-size: .95rem; color: #d9bd8e; }
-.cml-assistindo-bar .comilanca-btn, .cml-carona-toggle { width: 100%; }
-.cml-carona-toggle { border-radius: 0; font-size: 1.1rem; }
-.cml-carona-giros button { min-width: 2.2rem; padding: .3rem .45rem; border-radius: 0; font-size: 1rem; background: #2e1d12; color: #d9bd8e; border-color: #5a3a23; }
-.cml-vaq-topo strong { font-size: 1.1rem; }
-.cml-vaq-cota { border-radius: 0; background: #2e1d12; color: var(--cml-creme); font-size: .95rem; }
-.cml-vaq-barra { height: 1.3rem; border-radius: 0; }
-.cml-vaq-barra span { font-size: .9rem; font-weight: 600; }
-.cml-vaq-acoes button { flex: 1 1 40%; }
-.cml-vaq-campos > * { flex: 1 1 8rem; min-width: 0; min-height: 2.4rem; font-size: 1rem !important; }
-.cml-torcida-bar { gap: .2rem; padding: .5rem .3rem; }
-.cml-torcida-bar .cml-reacao-btn { width: 1.9rem; border-radius: 0; background: #2e1d12; border-color: #5a3a23; }
-.cml-torcida-label { width: 100%; text-align: center; font-size: .95rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: #d9bd8e; }
-.cml-vaquinha-form {
-  position: absolute; top: .6rem; left: 50%; transform: translateX(-50%); width: min(94%, 29rem); z-index: 45; margin: 0; box-sizing: border-box;
-  border-radius: 0; background: #1f130b; box-shadow: 0 14px 36px rgb(0 0 0 / 78%);
-}
-/* A vaquinha já é uma compra: enquanto está aberta, ocupa o lugar das outras. */
-#jogo-comilanca.com-vaquinha :is(.comilanca-compras-menu, .comilanca-presente) { display: none !important; }
+#jogo-comilanca :is(.cml-social-bar, .cml-vaquinha-form, .cml-racha-caixa) button { font-family: inherit; }
 
 /* Barra "Ao vivo": uma linha só. Com palco largo cabe no vão do cabeçalho; sem ele, a grade desconta a altura. */
-.cml-social-bar { flex-wrap: nowrap; width: 100%; box-sizing: border-box; height: 2.7rem; padding: 0 .6rem; border-radius: 0; background: rgb(31 19 11 / 86%); border-color: rgb(150 105 60 / 65%); box-shadow: none; }
+.cml-social-bar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; max-width: 1120px; width: 100%; height: 2.7rem; margin: 0 auto .6rem; padding: 0 .55rem 0 .9rem; }
 .cml-social-bar [hidden] { display: none; }
-.cml-social-esq { flex: 1 1 0; }
-.cml-social-dir { flex-wrap: nowrap; flex: none; }
-.cml-social-bar .comilanca-btn { min-height: 2.1rem; padding: 0 .6rem .1rem; font-size: 1rem; }
-.cml-social-bar .cml-vaquinha-btn { background: none !important; color: #ffd45c !important; font-weight: 600 !important; }
+.cml-social-esq { display: flex; align-items: center; gap: .6rem; flex: 1 1 0; min-width: 0; }
+.cml-social-dir { display: flex; align-items: center; gap: .4rem; flex: none; }
+.cml-social-titulo { color: #ffd45c; font-weight: 600; white-space: nowrap; }
+.cml-salas-lista { display: flex; align-items: center; gap: .4rem; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.cml-salas-vazio { color: #d9bd8e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cml-social-bar .comilanca-btn, .cml-sala-chip {
+  flex: none; display: inline-flex; align-items: center; gap: .4rem; min-height: 1.9rem; padding: 0 .65rem .1rem; border: 2px solid #150d08; border-image: none; border-radius: 0;
+  background: #5a3a23; box-shadow: inset 0 2px 0 #96693c, inset 0 -2px 0 #3b2516; color: var(--cml-creme); font-size: 1.1rem; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer;
+}
+.cml-social-bar .comilanca-btn:hover, .cml-sala-chip:hover { background: #74502f; }
+.cml-social-bar .cml-vaquinha-btn { background: #e0a83a; box-shadow: inset 0 2px 0 #fff0a8, inset 0 -2px 0 #b8781f; color: #2e1702; font-weight: 600; text-shadow: none; }
+.cml-social-bar .cml-vaquinha-btn:hover { background: #ffd45c; }
+.cml-privacidade-btn[aria-pressed="true"] { background: #8a2b1f !important; box-shadow: inset 0 2px 0 #c04a37, inset 0 -2px 0 #5f1a13 !important; }
+.cml-sala-chip { background: #3b2516; box-shadow: inset 0 2px 0 #5a3a23, inset 0 -2px 0 #1f130b; }
+.cml-sala-chip.ativa { box-shadow: inset 0 0 0 2px #ffd45c; }
+.cml-chip-dot, .cml-ao-vivo-dot { flex: none; width: 8px; height: 8px; background: #8fd15a; }
+.cml-sala-chip.em-giro .cml-chip-dot, .cml-ao-vivo-dot { background: #e5533d; animation: cml-pulso-vivo 1.2s steps(2) infinite; }
+@keyframes cml-pulso-vivo { 50% { opacity: .35; } }
+.cml-chip-meta { font-size: 1rem; color: #d9bd8e; }
+
+.cml-chip-tag { padding: .05rem .4rem .12rem; background: #ffd45c; color: #2e1702; font-weight: 600; }
+.cml-espectadores-pill { display: inline-flex; align-items: center; gap: .3rem; color: #ffe27a; font-weight: 600; white-space: nowrap; }
 .cml-social-bar ~ .comilanca { --social: 3.3rem; }
 @container (min-width: 1340px) {
   .cml-social-bar { position: absolute; top: 1.65rem; left: 25rem; right: 43rem; width: auto; margin: 0; max-width: none; }
   .cml-social-bar ~ .comilanca { --social: 0rem; }
 }
+
+/* Assistir, carona, torcida e vaquinha ficam na coluna da esquerda: a máquina não encolhe nem pula. */
+.cml-assistindo-bar, .cml-vaquinha-card, .cml-torcida-bar, .cml-carona-bar { position: relative; width: 100%; margin: 0; padding: .7rem .8rem .8rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; }
+:is(.cml-assistindo-bar, .cml-vaquinha-card, .cml-torcida-bar, .cml-carona-bar, .cml-vaquinha-form)[hidden] { display: none; }
+.cml-assistindo-bar { border-image-source: url(colheita/tabua-vermelha.png); }
+.cml-assistindo-bar .cml-ao-vivo-dot { background: #ffd45c; }
+.cml-assistindo-txt { flex: 1 1 7rem; font-weight: 600; }
+.cml-assistindo-txt small, .cml-carona-check, .cml-carona-status, .cml-vaq-topo small { display: block; font-size: 1rem; font-weight: 400; color: #ecd2a4; }
+.cml-assistindo-bar .comilanca-btn, .cml-carona-toggle { width: 100%; }
+.cml-carona-toggle {
+  min-height: 2.4rem; border: 1px solid transparent; border-image: url(colheita/tabua-latao.png) 8 fill / 16px stretch; background: none; color: #2e1702; font-size: 1.25rem; font-weight: 700;
+}
+.cml-carona-toggle.ativo { border-image-source: url(colheita/tabua-vermelha.png); color: #fff0a8; }
+.cml-carona-check { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; }
+.cml-carona-check input { accent-color: #e0a83a; }
+.cml-carona-giros { display: inline-flex; gap: .25rem; }
+.cml-carona-giros button { min-width: 2.2rem; padding: .25rem .4rem .35rem; border: 2px solid #150d08; background: #3b2516; color: #ecd2a4; }
+.cml-carona-giros button[aria-pressed="true"] { background: #ffd45c; color: #2e1702; font-weight: 600; }
+.cml-carona-status { width: 100%; margin: 0; text-align: center; }
+.cml-carona-status b, .cml-vaq-topo strong, .cml-vaq-cota b { color: #ffd45c; font-weight: 600; }
+
+/* Torcida: reações em pixel. Na tela elas sobem com o nome de quem mandou. */
+.cml-reacao { display: block; width: 32px; height: 32px; background: url(colheita/reacoes.png) calc(var(--i) * -32px) 0 / 192px 32px no-repeat; image-rendering: pixelated; }
+.cml-torcida-bar { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-evenly; gap: .3rem; }
+@container (max-width: 620px) { .cml-torcida-bar { grid-template-columns: repeat(6, auto); } }
+.cml-torcida-label { grid-column: 1 / -1; text-align: center; color: #ecd2a4; }
+.cml-reacao-btn { padding: 2px; border: 0; background: none; transition: translate .1s; }
+.cml-reacao-btn:hover { translate: 0 -3px; }
+.cml-reacao-btn:active { translate: 0 1px; }
+.cml-reacoes-camada { position: absolute; inset: 0; z-index: 25; overflow: hidden; pointer-events: none; }
+.cml-reacao-voa { position: absolute; bottom: 10%; display: grid; justify-items: center; animation: cml-reacao-subir 1.9s var(--cml-saida) forwards; }
+.cml-reacao-voa small { max-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ffe27a; font: 600 1.1rem/1 var(--cml-titulo); text-shadow: 0 2px 0 #150d08, 2px 0 #150d08, -2px 0 #150d08; }
+@keyframes cml-reacao-subir {
+  0% { opacity: 0; transform: translate(0, 14px) scale(.6); }
+  14% { opacity: 1; transform: translate(calc(var(--dx, 0px) * .3), -16px) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx, 0px), -170px) scale(1); }
+}
+.cml-ganho-host { font-size: 1rem; color: #ffe27a; white-space: nowrap; }
+.cml-ganho-host[hidden] { display: none; }
+
+/* Vaquinha: quem abre preenche num quadro; aberta, ela ocupa o lugar das compras (já é uma compra). */
+.cml-vaquinha-form { --pp: 3px; position: absolute; top: .6rem; left: 50%; translate: -50% 0; z-index: 45; width: min(94%, 29rem); display: grid; gap: .8rem; padding: 1.2rem 1.4rem 1.4rem; border-image-source: url(colheita/tabua.png); filter: drop-shadow(0 6px 0 rgb(21 13 8 / 55%)); }
+.cml-vaquinha-card { display: grid; justify-content: stretch; }
+.cml-vaq-topo { display: grid; gap: .2rem; }
+.cml-vaq-topo strong { font-size: 1.35rem; line-height: 1; }
+.cml-vaq-campos { display: flex; flex-wrap: wrap; gap: .45rem; }
+.cml-vaq-campos > * { flex: 1 1 8rem; min-width: 0; min-height: 2.5rem; padding: 0 .6rem; border: 2px solid #150d08; border-radius: 0; background: #f6eac8; color: #3a2414; font: 500 1.15rem/1 var(--cml-titulo); }
+.cml-vaq-campos [data-vaq-modo] { flex-basis: 100%; }
+.cml-vaq-barra { position: relative; height: 1.5rem; background: #0d0805; box-shadow: 0 0 0 2px #5a3a23; overflow: hidden; }
+.cml-vaq-barra i { display: block; height: 100%; background: linear-gradient(180deg, #fff0a8 0 28%, #ffd45c 28% 57%, #e0a83a 57% 85%, #b8781f 85%); transition: width .28s ease; }
+.cml-vaq-barra span { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 600; text-shadow: 0 2px 0 #150d08, 2px 0 #150d08, -2px 0 #150d08, 0 -2px #150d08; }
+.cml-vaq-cotas { display: flex; flex-wrap: wrap; gap: .3rem; }
+.cml-vaq-cota { padding: .1rem .5rem .2rem; border-left: 4px solid var(--cor, #f5c542); background: #3b2516; }
+.cml-vaq-acoes { display: flex; flex-wrap: wrap; gap: .35rem; }
+.cml-vaq-acoes button { flex: 1 1 40%; }
+.cml-vaq-acoes button.primario { border-image-source: url(colheita/tabua-latao.png); color: #2e1702; font-weight: 700; text-shadow: none; }
+.cml-vaq-acoes button.perigo { border-image-source: url(colheita/tabua-vermelha.png); }
+#jogo-comilanca.com-vaquinha :is(.comilanca-compras-menu, .comilanca-presente) { display: none !important; }
+
+.cml-contagem-overlay, .cml-racha-overlay { position: absolute; inset: 0; z-index: 42; display: grid; place-items: center; padding: 1rem; background: rgb(21 13 8 / 72%); text-align: center; }
+.cml-contagem-overlay[hidden], .cml-racha-overlay[hidden] { display: none; }
+.cml-contagem-overlay > div { --pp: var(--px); display: grid; gap: .3rem; min-width: 15rem; padding: calc(8 * var(--px)) calc(12 * var(--px)); border-image-source: url(colheita/tabua-vermelha.png); }
+.cml-contagem-overlay small { font-size: 1.3rem; }
+.cml-contagem-num { font-size: 5rem; line-height: .9; font-weight: 700; color: #ffd45c; text-shadow: 0 var(--px) 0 #150d08; animation: cml-contagem-pop 1s var(--cml-saida) infinite; }
+@keyframes cml-contagem-pop { 0% { transform: scale(1.5); } 30%, 100% { transform: scale(1); } }
+/* Placar do racha: a mesma folha pregada do quadro de valores */
+.cml-racha-caixa { width: min(96%, 27rem); display: grid; gap: .6rem; padding: 0; border: calc(14 * var(--px)) solid transparent; border-image: url(colheita/quadro.png) 14 fill / calc(14 * var(--px)) stretch; color: #3a2414; }
+.cml-racha-caixa h4 { margin: .3rem 0 0; font: 600 1.7rem/1 var(--cml-titulo); color: #8e2a1f; }
+.cml-racha-total { margin: 0; font-size: 2.2rem; font-weight: 700; line-height: 1; color: #4f7a1f; }
+.cml-racha-lista { margin: 0; padding: 0; display: grid; list-style: none; text-align: left; }
+.cml-racha-lista li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .4rem .5rem; border-top: 2px solid #d8c08c; }
+.cml-racha-lista li.eu { background: #ecd69a; }
+.cml-racha-lista li b { font-weight: 700; }
+.cml-racha-caixa .comilanca-btn { justify-self: center; min-width: 9rem; margin-bottom: .4rem; }
+
+/* Assistindo: as compras e os controles são de quem está jogando */
+#jogo-comilanca.assistindo :is(.comilanca-compras-menu, .comilanca-presente, .comilanca-controles) { display: none !important; }
 /* ícones na mesma linha do texto */
-.cml-chip-meta .icon-svg, .cml-espectadores-pill .icon-svg, .cml-assistindo-bar small .icon-svg, .cml-vaq-topo .icon-svg, .cml-racha-caixa h4 .icon-svg { display: inline-block; vertical-align: -.2em; }
+:is(.cml-chip-meta, .cml-chip-tag, .cml-espectadores-pill, .cml-assistindo-bar small, .cml-vaq-topo, .cml-racha-caixa h4) .icon-svg { display: inline-block; vertical-align: -.2em; }
 
 /* ============================================================================
-   PIROTS 3 FEATURES: Ferrovia perimetral + Trem Locomotivo + Urubu + Duelos
+   Ferrovia, gaiola, Urubu, duelo e Jogo das Moedas (arte de scripts/paraguaios-urubu.py)
    ============================================================================ */
-.comilanca-placa-esq { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: .35rem; min-width: 0; }
+.comilanca-placa-esq { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: .35rem; min-width: 0; padding-left: calc(18 * var(--px)); }
 .comilanca-placar { grid-column: 2; grid-row: 1; justify-self: center; align-self: center; }
 .comilanca-giros { grid-row: 1; }
-.cml-gaiola-hud {
-  position: relative; flex: none; width: 28px; height: 28px;
-  display: grid; place-items: center;
-  border-radius: 6px; background: rgb(18 10 26 / 75%);
-  border: 1.5px solid #74839e; box-shadow: inset 0 1px 3px rgb(0 0 0 / 60%);
-  transform-origin: 50% 0%;
-  animation: cml-gaiola-balanco 4s ease-in-out infinite;
-}
-.cml-gaiola-hud img { width: 24px; height: 24px; image-rendering: pixelated; }
-.cml-gaiola-hud.armada {
-  border-color: #fee761; box-shadow: 0 0 12px rgb(254 231 97 / 85%);
-  animation: cml-gaiola-treme .18s linear infinite;
-}
-.cml-gaiola-hud.aberta { border-color: #c87aff; opacity: .82; animation: none; }
-.cml-gaiola-hud.aberta img { filter: grayscale(.6) brightness(.65); }
-.cml-gaiola-tag {
-  position: absolute; left: 50%; bottom: -8px; translate: -50% 0;
-  padding: 0 4px; border-radius: 4px; font-size: .54rem; font-weight: 900;
-  background: #fee761; color: #241204; border: 1px solid #120e16; white-space: nowrap;
-}
-.cml-gaiola-hud.aberta .cml-gaiola-tag { background: #c87aff; color: #160824; }
-@keyframes cml-gaiola-balanco { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
-@keyframes cml-gaiola-treme { 0% { transform: translate(-1px, 0) rotate(-4deg); } 50% { transform: translate(1px, -1px) rotate(4deg); } 100% { transform: translate(-1px, 0) rotate(-4deg); } }
 
+/* Gaiola pendurada no canto do letreiro: 3 quadros (preso, com a chave, aberta) */
+.cml-gaiola {
+  position: absolute; z-index: 2; left: calc(2 * var(--px)); top: calc(4 * var(--px)); width: calc(16 * var(--px)); height: calc(16 * var(--px));
+  background: url(colheita/gaiola.png) 0 0 / 300% 100%; image-rendering: pixelated; transform-origin: 50% 0;
+}
+.cml-gaiola[data-estado="armada"] { background-position-x: 50%; animation: cml-gaiola-treme .28s steps(2) infinite; }
+.cml-gaiola[data-estado="aberta"] { background-position-x: 100%; }
+@keyframes cml-gaiola-treme { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+.comilanca-medidor { margin-left: calc(18 * var(--px)); }
+
+/* A camada cobre a grade certinho: os túneis passam pra cima da viga, a pista corta o trem na largura da grade. */
+.cml-ferrovia { --n: 6; position: absolute; left: 0; right: 0; bottom: 0; aspect-ratio: 1; z-index: 5; pointer-events: none; image-rendering: pixelated; }
+.cml-pista { position: absolute; inset: 0; clip-path: inset(-1px 0 calc(-13 * var(--px)) 0); }
 .cml-trilho {
-  position: absolute; pointer-events: none; z-index: 2;
-  width: calc(100% / var(--n, 6)); height: calc(100% / var(--n, 6));
-  left: calc(var(--x) * 100% / var(--n, 6));
-  top: calc(var(--y) * 100% / var(--n, 6));
-  box-sizing: border-box;
-  border: 0 !important;
-  background: none !important;
-  box-shadow: inset 0 0 0 2px rgb(245 197 66 / 48%) !important;
-  border-radius: 6px;
+  position: absolute; left: 0; top: calc((var(--y) + 1) * 100% / var(--n)); width: calc(100% / var(--n)); height: calc(12 * var(--px)); translate: 0 calc(-100% - 1 * var(--px));
+  background: url(colheita/trilho.png) 0 0 / 100% 100%; image-rendering: pixelated; pointer-events: none; opacity: .7;
 }
-.cml-trilho::after {
-  content: ""; position: absolute; top: 50%; translate: 0 -50%;
-  width: 10px; height: 58%; border-radius: 3px;
-  background: linear-gradient(180deg, #fee761, #c47d1c 50%, #fee761);
-  border: 1.5px solid #2b1608;
-  box-shadow: 0 0 8px rgb(254 231 97 / 65%);
+.cml-trilho.dir { left: auto; right: 0; scale: -1 1; }
+.cml-tunel {
+  position: absolute; left: calc(-13 * var(--px)); top: calc((var(--y) + 1) * 100% / var(--n)); width: calc(13 * var(--px)); height: calc(28 * var(--px)); translate: 0 -100%;
+  background: url(colheita/tunel.png) 0 0 / 200% 100%;
 }
-.cml-trilho.esq::after { left: -6px; }
-.cml-trilho.dir::after { right: -6px; }
+.cml-tunel.dir { left: auto; right: calc(-13 * var(--px)); scale: -1 1; }
+.cml-tunel.aceso { background-position-x: 100%; }
 
-.comilanca-grade {
-  outline: 4px dashed rgb(168 112 52 / 58%);
-  outline-offset: 2px;
-  overflow: clip; overflow-clip-margin: 8px; /* cabe a estação do trilho; as pedras que caem não passam por cima do placar */
-}
+.cml-trem { position: absolute; display: flex; align-items: flex-end; }
+.cml-trem.na-estacao { top: calc((var(--y) + 1) * 100% / var(--n)); translate: 0 calc(-100% - 2 * var(--px)); }
+.cml-trem.na-estacao.esq { left: 0; }
+.cml-trem.na-estacao.dir { right: 0; scale: -1 1; }
+.cml-trem.na-viga { bottom: calc(-10 * var(--px)); }
+.cml-trem.volta { scale: -1 1; }
+.cml-loco { position: relative; flex: none; width: calc(40 * var(--px)); height: calc(24 * var(--px)); background: url(colheita/trem.png) 0 0 / 400% 100%; animation: cml-rodas .32s steps(4) infinite; }
+.cml-vagao { position: relative; flex: none; width: calc(30 * var(--px)); height: calc(24 * var(--px)); margin-right: calc(-1 * var(--px)); }
+.cml-vagao::after { content: ""; position: absolute; inset: 0; background: url(colheita/vagao.png) 0 0 / 400% 100%; animation: cml-rodas .32s steps(4) infinite; }
+@keyframes cml-rodas { to { background-position-x: calc(400% / 3); } }
+.cml-carona-trem { position: absolute; left: 50%; bottom: calc(7 * var(--px)); width: calc(30 * var(--px)); translate: -50% 0; animation: cml-sacode .32s steps(2) infinite; }
+.cml-carona-trem img { display: block; width: 100%; image-rendering: pixelated; }
+@keyframes cml-sacode { 50% { transform: translateY(calc(-1 * var(--px))); } }
+/* Fumaça em blocos, saindo da chaminé */
+.cml-fumaca { position: absolute; left: calc(27 * var(--px)); top: calc(-3 * var(--px)); width: calc(4 * var(--px)); height: calc(4 * var(--px)); background: #f0e4d0; box-shadow: var(--px) calc(-1 * var(--px)) 0 #d8c8b4; opacity: 0; animation: cml-fumaca .6s steps(5) infinite; }
+.cml-fumaca:nth-child(2) { animation-delay: -.2s; }
+.cml-fumaca:nth-child(3) { animation-delay: -.4s; }
+@keyframes cml-fumaca { from { opacity: .95; transform: none; } to { opacity: 0; transform: translate(calc(-16 * var(--px)), calc(-9 * var(--px))) scale(1.8); } }
+.cml-jogado { position: absolute; width: calc(62% / 7); aspect-ratio: 1; }
+.cml-jogado .cml-svg { display: block; width: 100%; height: 100%; }
 
-.cml-trem-camada { position: absolute; z-index: 24; pointer-events: none; }
-.cml-trem-el {
-  position: absolute; pointer-events: none; z-index: 24;
-  width: 54px; height: 54px; translate: -50% -50%;
-  display: grid; place-items: center; transition: none !important;
-}
-.cml-trem-img { width: 100%; height: 100%; image-rendering: pixelated; filter: drop-shadow(0 5px 6px rgb(0 0 0 / 65%)); }
-.cml-trem-el.para-esquerda .cml-trem-img { transform: scaleX(-1); }
-.cml-trem-passageiro {
-  position: absolute; top: 8px; left: 10px; width: 20px; height: 20px;
-  border-radius: 50%; overflow: hidden; border: 1.5px solid #fee761; background: #1a1026;
-}
-.cml-trem-el.para-esquerda .cml-trem-passageiro { left: auto; right: 10px; }
-.cml-trem-passageiro img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
-
+/* O Urubu anda pela grade como os quatro amigos */
 .cml-urubu-el {
-  position: absolute; pointer-events: none; z-index: 18;
-  width: calc(100% / var(--n, 6)); height: calc(100% / var(--n, 6));
-  left: calc(var(--x) * 100% / var(--n, 6));
-  top: calc(var(--y) * 100% / var(--n, 6));
-  display: grid; place-items: center;
-  transition: left .22s ease-out, top .22s ease-out;
+  position: absolute; left: 0; top: 0; z-index: 5; width: calc(100% / var(--n)); height: calc(100% / var(--n));
+  transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100%)); display: grid; place-items: center; pointer-events: none; transition: transform .2s var(--cml-saida);
 }
-.cml-urubu-el img { width: 96%; height: 96%; image-rendering: pixelated; filter: drop-shadow(0 4px 4px rgb(0 0 0 / 55%)); }
-.cml-urubu-el.para-esquerda img { transform: scaleX(-1); }
-.cml-urubu-el .rosto { width: 100%; height: 100%; display: grid; place-items: center; filter: drop-shadow(0 0 9px var(--cor-foco, #c87aff)); }
-.cml-urubu-el.pulando .rosto { animation: cml-urubu-pulo .22s ease-out; }
-@keyframes cml-urubu-pulo { 0% { transform: translateY(0) scale(1); } 45% { transform: translateY(-22%) scale(1.08, .94); } 100% { transform: translateY(0) scale(1); } }
+.cml-urubu-el .rosto { width: 104%; height: 104%; margin: -2%; transform-origin: 50% 85%; }
+.cml-urubu-el img { display: block; width: 100%; image-rendering: pixelated; }
+.cml-urubu-el.para-esquerda img { scale: -1 1; }
+.cml-urubu-el.pulando .rosto { animation: cml-pulo .22s var(--cml-saida); }
+/* Recompensa: papelzinho de procurado, com a cor que ele está caçando embaixo */
+.cml-recompensa {
+  position: absolute; z-index: 4; left: 50%; bottom: -7%; translate: -50% 0; display: inline-flex; align-items: center; gap: .3em; padding: 0 .4em .08em;
+  border: var(--px) solid #3b2516; border-bottom-color: var(--cor-foco, #3b2516); background: #f6eac8; color: #3a2414; font: 700 clamp(1rem, calc(6 * var(--px)), 1.5rem)/1 var(--cml-titulo); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.cml-recompensa b { color: #b0301f; }
+.cml-recompensa.subiu { animation: cml-recompensa-pop .2s ease-out; }
+.cml-recompensa.turbinou { animation: cml-recompensa-pop .42s var(--cml-assento); --pop: 1.5; }
+@keyframes cml-recompensa-pop { 45% { transform: scale(var(--pop, 1.15)); } }
+.comilanca-amigo.nocauteado { opacity: 0 !important; pointer-events: none; }
+.comilanca-caixa.modo-urubu { box-shadow: 0 0 0 var(--px) #c8402f, 0 calc(3 * var(--px)) 0 rgb(21 13 8 / 55%); }
+/* Os quatro estão caídos e o Urubu saiu: na chuva só tem moeda */
+.modo-moedas :is(.comilanca-amigo, .cml-urubu-el) { opacity: 0; }
+.comilanca-caixa.modo-moedas { box-shadow: 0 0 0 calc(2 * var(--px)) #ffd45c; }
 
-.cml-urubu-bounty {
-  position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%);
-  display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
-  padding: 1px 6px; border-radius: 999px; z-index: 4;
-  background: linear-gradient(180deg, #3b1e0a, #1d0e04);
-  border: 1.5px solid #fee761;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 75%), 0 0 8px rgb(254 231 97 / 45%);
-  font-size: 12px; font-weight: 800; line-height: 1.2; color: #fee761;
-  text-shadow: 0 1px 2px #000;
+/* Duelo: a grade escurece, os dois ficam na frente e a placa conta quem ganhou */
+.comilanca-grade.em-duelo::after { opacity: 1; z-index: 6; background: rgb(21 13 8 / 68%); }
+.comilanca-grade.em-duelo.clarao::after { background: #fff4c8; opacity: .5; }
+:is(.cml-urubu-el, .comilanca-amigo).em-foco { z-index: 7; }
+:is(.cml-urubu-el, .comilanca-amigo).duelo-tenso .rosto { animation: cml-duelo-treme .14s steps(2) infinite; }
+@keyframes cml-duelo-treme { from { transform: translateX(-3%) scale(1.12); } to { transform: translateX(3%) scale(1.12); } }
+.cml-duelo {
+  --pp: var(--px); position: absolute; z-index: 8; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: min(92%, calc(168 * var(--px))); padding: calc(4 * var(--px)) calc(6 * var(--px)) calc(5 * var(--px));
+  display: grid; grid-template-columns: calc(30 * var(--px)) minmax(0, 1fr) calc(30 * var(--px)); align-items: center; pointer-events: none;
+  border: 1px solid transparent; border-image: url(colheita/tabua-vermelha.png) 8 fill / calc(8 * var(--px)) stretch; image-rendering: pixelated;
 }
-.cml-bounty-val { display: inline-flex; align-items: center; gap: 3px; }
-.cml-bounty-val .cml-svg { width: 1.25em; height: 1.25em; }
-.cml-urubu-bounty .cml-bounty-mult {
-  padding: 0 4px; border-radius: 999px;
-  background: #e43b44; color: #fff; font-size: 10px; font-weight: 900;
-  box-shadow: 0 0 6px rgb(228 59 68 / 70%);
-}
-.cml-urubu-bounty.subiu { animation: cml-bounty-pop .2s ease-out; }
-.cml-urubu-bounty.turbinou { animation: cml-bounty-boost .42s cubic-bezier(0.22, 1, 0.36, 1); }
-@keyframes cml-bounty-pop {
-  0% { transform: translateX(-50%) scale(1); }
-  50% { transform: translateX(-50%) scale(1.22); }
-  100% { transform: translateX(-50%) scale(1); }
-}
-@keyframes cml-bounty-boost {
-  0% { transform: translateX(-50%) scale(1); filter: brightness(1); }
-  45% { transform: translateX(-50%) scale(1.45); filter: brightness(1.5); }
-  100% { transform: translateX(-50%) scale(1); filter: brightness(1); }
-}
+.cml-duelo.em-cima { top: 6%; }
+.cml-duelo.embaixo { bottom: 6%; }
+.cml-duelo p { text-align: center; }
+.cml-duelo strong { display: block; font: 700 clamp(1.5rem, calc(12 * var(--px)), 3rem)/.95 var(--cml-titulo); color: #ffd45c; text-shadow: 0 var(--px) 0 var(--cml-tinta); }
+.cml-duelo p span { font-size: 1.1em; color: #ffe9c4; }
+.cml-duelista { transition: filter .15s, translate .2s var(--cml-saida); }
+.cml-duelista img { display: block; width: 100%; image-rendering: pixelated; }
+.cml-duelista.urubu img { scale: -1 1; }
+.cml-duelista.perdeu { filter: grayscale(1) brightness(.5); translate: 0 calc(3 * var(--px)); }
+.cml-duelo.venceu { border-image-source: url(colheita/tabua-latao.png); }
+.cml-duelo.venceu :is(strong, p span) { color: #2e1702; text-shadow: none; }
 
-.comilanca-grade.clima-urubu {
-  box-shadow: inset 0 0 36px rgb(146 38 220 / 55%), 0 0 0 2px rgb(196 92 255 / 65%) !important;
-}
-.comilanca-amigo.nocauteado { opacity: 0 !important; pointer-events: none; transition: opacity .22s; }
-
-.comilanca-grade.em-duelo::after {
-  content: ""; position: absolute; inset: -4px; z-index: 15; pointer-events: none;
-  background: radial-gradient(circle at 50% 50%, rgb(10 6 18 / 32%), rgb(8 4 14 / 78%));
-  border-radius: 8px;
-}
-.cml-urubu-el.em-foco, .comilanca-amigo.em-foco {
-  z-index: 22 !important;
-  filter: drop-shadow(0 0 14px #fee761) brightness(1.16);
-}
-.cml-urubu-el.duelo-tenso .rosto, .comilanca-amigo.duelo-tenso .rosto {
-  animation: cml-duelo-treme .12s linear infinite;
-}
-@keyframes cml-duelo-treme { 0% { transform: translate(-2px, 0) scale(1.12); } 50% { transform: translate(2px, -1px) scale(1.12); } 100% { transform: translate(-2px, 0) scale(1.12); } }
-
-.comilanca-grade.clima-moedas {
-  box-shadow: inset 0 0 42px rgb(254 202 56 / 58%), 0 0 0 3px #fee761 !important;
-}
-.comilanca-peca.moeda-jogo {
-  filter: drop-shadow(0 0 10px rgb(254 231 97 / 90%));
-  animation: cml-moeda-pulso .7s ease-in-out infinite alternate;
-}
-@keyframes cml-moeda-pulso { from { scale: 1; } to { scale: 1.1; } }
+.comilanca-peca.moeda-jogo { animation: cml-moeda-pulso .6s steps(3) infinite alternate; }
+@keyframes cml-moeda-pulso { to { scale: 1.1; } }
 @media (prefers-reduced-motion: reduce) {
-  .cml-gaiola-hud, .cml-urubu-el .rosto, .cml-urubu-bounty, .comilanca-amigo .rosto, .comilanca-peca.moeda-jogo { animation: none !important; }
+  .cml-gaiola, .cml-urubu-el .rosto, .cml-recompensa, .cml-loco, .cml-vagao::after, .cml-carona-trem, .cml-fumaca, .comilanca-peca.moeda-jogo, .cml-contagem-num, .cml-ao-vivo-dot, .cml-chip-dot { animation: none !important; }
 }

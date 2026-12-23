@@ -72,7 +72,8 @@ function instalarDesenhos() {
   svg.innerHTML = '<defs>'
     + CORES.flatMap(cor => Array.from({ length: NIVEIS }, (_, nivel) => simboloJoia(cor, nivel))).join('')
     + NOMES_ESPECIAIS.map(simboloEspecial).join('')
-    + ['chave', 'urubu', 'gaiola', 'trem'].map(n => `<symbol id="cml-${n}" viewBox="0 0 64 64"><image href="colheita/${n}.png" width="64" height="64" style="image-rendering:pixelated"/></symbol>`).join('')
+    // Arte nova em tamanho natural: [arquivo, largura da folha, largura e altura do quadro]
+    + [['chave', 24, 24, 24, 'chave'], ['urubu', 24, 24, 24, 'urubu-icone'], ['trem', 160, 40, 24, 'trem']].map(([n, folha, l, a, arq]) => `<symbol id="cml-${n}" viewBox="0 0 ${l} ${a}"><image href="colheita/${arq}.png" width="${folha}" height="${a}" style="image-rendering:pixelated"/></symbol>`).join('')
     + MOEDAS.map(simboloMoeda).join('')
     + '</defs>';
   document.body.prepend(svg);
@@ -190,8 +191,8 @@ export function configurarComilanca({ socket, appState, showToast }) {
     [usar('briga'), '<b>Briga</b>: quando amigos ficam grudados sem o que comer (sempre com 3+, às vezes em dupla), saem brigando pelo mapa, limpam as pedras do caminho e recolhem trevos, moedas, espantalhos e bombas.'],
     [usar('troca'), '<b>Troca</b>: se ninguém mais tem o que comer, dois amigos encostados trocam de lugar quando isso deixa um deles continuar.'],
     [usar('trevo'), '<b>Trevo</b>: 3 no mesmo giro dão 5 giros grátis, que guardam a grade, os níveis e o medidor. Dentro do bônus, cada trevo dá +1 giro grátis.'],
-    [usar('trem'), '<b>Trem Locomotivo</b>: estações de trilho aparecem nas bordas esquerda e direita. Se um amigo pisar no trilho e puder comer do outro lado, embarca na locomotiva, joga especiais na grade e desembarca no lado oposto!'],
-    [usar('chave') + usar('urubu'), '<b>Chave &amp; Urubu</b>: coletar a chave solta o Urubu da gaiola! Ele varre pedras por cor e duela com os amigos. Cada joia e amigo vencido engorda a <b>Recompensa</b> dele — vença-o em um duelo para faturar tudo! Se ele derrubar os 4, abre o <b>Jogo das Moedas</b>!'],
+    [usar('trem'), '<b>Trem da colheita</b>: quem para na frente do túnel pega carona até o outro lado, se tiver o que comer lá. No caminho o trem joga especiais na grade.'],
+    [usar('chave') + usar('urubu'), '<b>Chave</b>: solta o Urubu. Ele come as pedras, junta uma <b>Recompensa</b> e duela com quem encontra. Quem vencer o duelo leva tudo. Se ele derrubar os 4, vem o <b>Jogo das Moedas</b>.'],
   ].map(([s, t]) => `<li><span class="icones">${s}</span><span>${t}</span></li>`).join('');
 
   const ICONE_COMPRA = { caca: 'trevo', pipoca: 'pipoca', grade: 'bau', urubu: 'urubu', bonus: 'nivel', super: 'prisma' };
@@ -229,7 +230,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
   const tempo = ms => (turbo ? ms * TURBO : ms);
   const espera = ms => new Promise(r => setTimeout(r, tempo(ms)));
   const posicionar = (el, x, y) => { el.style.setProperty('--x', x); el.style.setProperty('--y', y); };
-  const mudarLado = n => { lado = n; grade.style.setProperty('--n', n); };
+  const mudarLado = n => { lado = n; for (const el of [grade, $('.cml-ferrovia')]) el.style.setProperty('--n', n); };
   const centro = (x, y) => [((x + .5) / lado * 100) + '%', ((y + .5) / lado * 100) + '%'];
 
   // Spritesheet 192×64 (6×2 = 12 quadros de 32×32). Usa setInterval pra não congelar em segundo plano.
@@ -765,28 +766,105 @@ export function configurarComilanca({ socket, appState, showToast }) {
 
   // Estado da jogada em andamento: base pra Big/Super/COLHEITA! é sempre a aposta (nunca o preço do bônus).
   let jogada = null; // { aposta, custo, compra }
+  const FALA_GAIOLA = { preso: 'Urubu preso na gaiola', armada: 'Chave na gaiola: o Urubu vai sair', aberta: 'Gaiola aberta: o Urubu está solto' };
   function setEstadoGaiola(estado = 'preso') {
-    const g = $('.cml-gaiola-hud');
+    const g = $('.cml-gaiola');
     if (!g) return;
-    g.classList.toggle('armada', estado === 'armada');
-    g.classList.toggle('aberta', estado === 'aberta');
-    const tag = g.querySelector('.cml-gaiola-tag');
-    if (tag) {
-      tag.hidden = estado === 'preso';
-      tag.textContent = estado === 'armada' ? 'CHAVE!' : 'SOLTO!';
-    }
+    g.dataset.estado = estado;
+    g.setAttribute('aria-label', FALA_GAIOLA[estado]);
   }
+
+  // ---------- Ferrovia: túneis na moldura, trilho na casa e o trem ----------
+  const ferrovia = $('.cml-ferrovia');
   function desenharTrilhos(trilhos = []) {
     grade.querySelectorAll('.cml-trilho').forEach(el => el.remove());
+    ferrovia.querySelectorAll('.cml-tunel').forEach(el => el.remove());
     for (const tr of trilhos) {
       for (const [ladoTr, [tx, ty]] of [['esq', tr.esq], ['dir', tr.dir]]) {
-        const el = document.createElement('span');
-        el.className = `cml-trilho ${ladoTr}`;
-        el.style.setProperty('--x', tx);
-        el.style.setProperty('--y', ty);
-        grade.prepend(el);
+        const trilho = document.createElement('span'), tunel = document.createElement('span');
+        trilho.className = `cml-trilho ${ladoTr}`; tunel.className = `cml-tunel ${ladoTr}`;
+        for (const el of [trilho, tunel]) { el.style.setProperty('--x', tx); el.style.setProperty('--y', ty); }
+        grade.prepend(trilho); ferrovia.append(tunel);
       }
     }
+  }
+  const acenderTuneis = aceso => ferrovia.querySelectorAll('.cml-tunel').forEach(el => el.classList.toggle('aceso', aceso));
+  // O corte da pista é a largura da grade: o trem some atrás das vigas, como se elas fossem o túnel.
+  function criarTrem(html, classe) {
+    let pista = ferrovia.querySelector('.cml-pista');
+    if (!pista) { pista = document.createElement('div'); pista.className = 'cml-pista'; ferrovia.append(pista); }
+    const el = document.createElement('div');
+    el.className = `cml-trem ${classe}`; el.innerHTML = html;
+    pista.append(el);
+    return el;
+  }
+  const LOCO = '<span class="cml-loco"><i class="cml-fumaca"></i><i class="cml-fumaca"></i><i class="cml-fumaca"></i></span>';
+  const correr = (el, quadros, ms, easing) => animar(el, quadros, { duration: tempo(ms), easing, fill: 'forwards' });
+  // Bota só o nariz da locomotiva pra fora do túnel, na casa da estação, virada pra dentro da grade.
+  function tremNaEstacao([x, y]) {
+    const el = criarTrem(LOCO, `na-estacao ${x === 0 ? 'esq' : 'dir'}`);
+    el.style.setProperty('--y', y);
+    const fora = 'translateX(-4%)', dentro = 'translateX(-104%)', loco = el.firstElementChild;
+    loco.style.transform = fora;
+    correr(loco, [{ transform: dentro }, { transform: fora }], 300, 'cubic-bezier(0.16, 1, 0.3, 1)');
+    return { async voltar() { correr(loco, [{ transform: fora }, { transform: dentro }], 260, 'cubic-bezier(0.55, 0, 0.8, 0.4)'); await espera(260); el.remove(); } };
+  }
+  // Travessia pela viga de baixo, com o amigo no vagão de feno; os especiais saem voando pra casa deles.
+  async function atravessar(cor, paraDireita, especiais) {
+    const ms = 1150, el = criarTrem(`<span class="cml-vagao"><span class="cml-carona-trem">${rosto(cor)}</span></span>${LOCO}`, `na-viga ${paraDireita ? '' : 'volta'}`);
+    const L = ferrovia.clientWidth, w = el.offsetWidth, [de, ate] = paraDireita ? [-w, L] : [L, -w];
+    el.style.left = `${ate}px`;
+    correr(el, [{ left: `${de}px` }, { left: `${ate}px` }], ms, 'linear');
+    const casa = L / lado;
+    const jogados = especiais.map(([x, y, simb], i) => (async () => {
+      const passa = Math.min(.82, Math.max(.1, ((x + .5) * casa - w / 2 - de) / (ate - de)));
+      await espera(ms * passa);
+      tocar.tom([[784 + i * 140, 0]], { onda: 'triangle', dura: .1, volume: .065 });
+      const voo = document.createElement('span');
+      voo.className = 'cml-jogado'; voo.innerHTML = usar(simb.t === 'moeda' ? `moeda-${simb.multiplicador}` : simb.t);
+      const x0 = de + (ate - de) * passa + w / 2, y0 = L, dx = (x + .5) * casa, dy = (y + .5) * casa;
+      ferrovia.append(voo);
+      animar(voo, [
+        { left: `${x0}px`, top: `${y0}px`, transform: 'translate(-50%, -50%) scale(.5) rotate(0deg)', easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' },
+        { left: `${(x0 + dx) / 2}px`, top: `${Math.max(casa * .3, dy - casa * .7)}px`, transform: 'translate(-50%, -50%) scale(1.15) rotate(200deg)', offset: .6, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
+        { left: `${dx}px`, top: `${dy}px`, transform: 'translate(-50%, -50%) scale(1) rotate(360deg)' },
+      ], { duration: tempo(360) });
+      await espera(360);
+      voo.remove();
+      trocarPeca(x, y, simb, true);
+      faiscas(x, y, '#ffd45c', 6);
+    })());
+    await Promise.all([espera(ms), ...jogados]);
+    el.remove();
+  }
+
+  // ---------- Urubu: plaquinha da Recompensa e a placa do duelo ----------
+  function mostrarRecompensa(uEl, valor, mult = 1, classe = 'subiu') {
+    const el = uEl?.querySelector('.cml-recompensa');
+    if (!el) return;
+    el.hidden = !valor;
+    el.innerHTML = fmt(valor * escalaVisual) + (mult > 1 ? `<b>${String(mult).replace('.', ',')}×</b>` : '');
+    el.classList.remove('subiu', 'turbinou'); void el.offsetWidth; el.classList.add(classe);
+  }
+  // A placa fica na metade da grade em que ninguém está brigando, pra não tampar os dois.
+  function placaDuelo(cor, linha) {
+    const el = document.createElement('div');
+    el.className = `cml-duelo ${linha < lado / 2 ? 'embaixo' : 'em-cima'}`;
+    el.setAttribute('role', 'status');
+    el.innerHTML = `<span class="cml-duelista">${rosto(cor)}</span><p><strong>Duelo</strong><span>${TURMA[cor]} × Urubu</span></p><span class="cml-duelista urubu"><img src="colheita/urubu.png" alt="" draggable="false"></span>`;
+    grade.append(el);
+    animar(el, [{ transform: 'translateX(-50%) scale(1.15, .2)', opacity: 0 }, { transform: 'translateX(-50%) scale(1)', opacity: 1 }], { duration: tempo(220), easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    return {
+      resultado(titulo, texto, perdeu) {
+        el.querySelector('strong').textContent = titulo; el.querySelector('p span').textContent = texto;
+        el.querySelectorAll('.cml-duelista')[perdeu].classList.add('perdeu');
+        el.classList.add(perdeu ? 'venceu' : 'caiu');
+      },
+      sair() {
+        const a = animar(el, [{ opacity: 1 }, { opacity: 0 }], { duration: tempo(140), fill: 'forwards' });
+        if (a) a.onfinish = () => el.remove(); else el.remove();
+      },
+    };
   }
 
   // ---------- Animar uma rodada do motor ----------
@@ -831,6 +909,8 @@ export function configurarComilanca({ socket, appState, showToast }) {
         amigoColetando = null; ganhoPegada = 0;
         await esvaziarGrade();
         setEstadoGaiola('preso');
+        grade.querySelector('.cml-duelo')?.remove(); ferrovia.querySelectorAll('.cml-pista, .cml-jogado').forEach(el => el.remove());
+        caixa.classList.remove('modo-urubu', 'modo-moedas');
         mudarLado(ev.lado); niveis = { ...ev.niveis }; desenharTurma(); mostrarMedidor(ev.medidor, ev.baus);
         desenharTrilhos(ev.trilhos || []);
         desenharGrade(ev.grade);
@@ -910,7 +990,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
           }
           if (ev.simbolo.t === 'prisma') await impactoEpico();
           if (ev.simbolo.t === 'espantalho') { espantalhosArmados++; mostrarArmados({ trevos, bombas: bombasArmadas, espantalhos: espantalhosArmados }); etiqueta('Espantalho armado!', cor); fxEsp = 'vento'; }
-          if (ev.simbolo.t === 'chave') { setEstadoGaiola('armada'); etiqueta('Chave da gaiola!', '#fee761'); fxEsp = 'brilho'; }
+          if (ev.simbolo.t === 'chave') { setEstadoGaiola('armada'); etiqueta('Chave da gaiola!', '#ffd45c'); fxEsp = 'brilho'; }
           if (ev.simbolo.t === 'bomba') { bombasArmadas++; mostrarArmados({ trevos, bombas: bombasArmadas, espantalhos: espantalhosArmados }); etiqueta('Bomba armada!', '#ff8040'); fxEsp = 'explosao'; }
           if (ev.simbolo.t === 'cogumelo') { etiqueta('Cogumelo!', cor); fxEsp = 'cogumelo'; }
           if (ev.simbolo.t === 'pipoca') { etiqueta('Pipoca!', cor); fxEsp = 'brilho'; }
@@ -1227,88 +1307,45 @@ export function configurarComilanca({ socket, appState, showToast }) {
         somQueda(ev.novas.length);
         await espera(trevos === 2 && !emBonus ? RITMO.avalanche * 1.28 : RITMO.avalanche);
       } else if (ev.t === 'trem') {
-        // Trem Locomotivo (Pirots 3): chega pelo trilho perimetral, embarca o pássaro, dá a volta
-        // pela ferrovia jogando especiais em arco e desembarca o pássaro na estação oposta!
+        // Sai do túnel, o amigo sobe, dá a volta por dentro da moldura e desce no túnel do outro lado.
         const elA = amigosEl[ev.amigo], corNomeA = CORES[ev.amigo];
         const daEsq = ev.de[0] === 0;
-        const xIni = daEsq ? -5.5 : 105.5, xFim = daEsq ? 105.5 : -5.5;
-        const yIni = ((ev.de[1] + 0.5) / lado) * 100;
-        const yFim = ((ev.para[1] + 0.5) / lado) * 100;
-        etiqueta('Trem Locomotivo!', '#fee761');
+        etiqueta('Trem da colheita!', '#ffd45c');
         tocar.tom([[587, 0], [740, .06], [587, .16], [740, .22]], { onda: 'triangle', dura: .28, volume: .085 });
-        tremerCaixa(3.5, 220);
-
-        const tremEl = document.createElement('div');
-        tremEl.className = 'cml-trem-el';
-        tremEl.innerHTML = `<img class="cml-trem-img" src="colheita/trem.png" alt="" draggable="false"><span class="cml-trem-passageiro" hidden>${rosto(corNomeA)}</span>`;
-        tremEl.style.left = `${xIni}%`;
-        tremEl.style.top = `${Math.min(108, yIni + 26)}%`;
-        // O trem corre por fora da grade, que corta o que passa dela: vai numa camada do mesmo tamanho, em cima.
-        const camadaTrem = document.createElement('div');
-        camadaTrem.className = 'cml-trem-camada';
-        Object.assign(camadaTrem.style, { left: `${grade.offsetLeft}px`, top: `${grade.offsetTop}px`, width: `${grade.offsetWidth}px`, height: `${grade.offsetHeight}px` });
-        camadaTrem.append(tremEl);
-        grade.offsetParent.append(camadaTrem);
-
-        const moverTrem = (lx, ly, durMs, virarEsq = false) => new Promise(res => {
-          tremEl.classList.toggle('para-esquerda', virarEsq);
-          const a = animar(tremEl, [
-            { left: tremEl.style.left, top: tremEl.style.top },
-            { left: `${lx}%`, top: `${ly}%` },
-          ], { duration: tempo(durMs), easing: 'cubic-bezier(0.35, 0, 0.25, 1)', fill: 'forwards' });
-          tremEl.style.left = `${lx}%`;
-          tremEl.style.top = `${ly}%`;
-          if (a) a.onfinish = () => res(); else res();
-        });
-
-        // 1) Chega pelo trilho lateral até a estação de embarque
-        await moverTrem(xIni, yIni, 340, !daEsq);
-        // 2) Embarque do pássaro na cabine
+        acenderTuneis(true);
+        esconderGanhoAmigo(ev.amigo);
+        const partida = tremNaEstacao(ev.de);
+        await espera(330);
         if (elA) {
+          const lx = daEsq ? -1 : 1;
           animar(elA.querySelector('.rosto'), [
-            { transform: 'scale(1)', opacity: 1 },
-            { transform: `translateX(${daEsq ? '-65%' : '65%'}) translateY(-30%) scale(.55)`, opacity: 0 },
-          ], { duration: tempo(210), easing: 'ease-in' });
-          await espera(210);
+            { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+            { transform: `translate(${lx * 24}%, -46%) scale(.95)`, opacity: 1, offset: .55 },
+            { transform: `translate(${lx * 62}%, -20%) scale(.6)`, opacity: 0 },
+          ], { duration: tempo(280), easing: 'cubic-bezier(0.3, 0, 0.5, 1)' });
+          await espera(270);
           elA.style.opacity = '0';
         }
-        const passEl = tremEl.querySelector('.cml-trem-passageiro');
-        if (passEl) passEl.hidden = false;
         tocar.tom([[660, 0], [880, .06]], { onda: 'triangle', dura: .12, volume: .06 });
-        await espera(140);
-
-        // 3) Percorre a ferrovia perimetral (sobe borda -> cruza topo soltando especiais -> desce borda oposta)
-        await moverTrem(xIni, -5, 360, !daEsq);
-        const soltaEspeciais = (ev.especiais || []).map(([sx, sy, simb], idxEsp) => setTimeout(() => {
-          trocarPeca(sx, sy, simb, true);
-          faiscas(sx, sy, '#fee761', 7);
-          tocarFx('magia', sx, sy, { escala: 1.75, quadroMs: 34 });
-          tocar.tom([[784 + idxEsp * 140, 0]], { onda: 'triangle', dura: .1, volume: .065 });
-        }, tempo(180 + idxEsp * 210)));
-        await moverTrem(xFim, -5, 620, !daEsq);
-        await moverTrem(xFim, yFim, 380, daEsq);
-        for (const tid of soltaEspeciais) clearTimeout(tid);
-        // Garante que todos especiais já estejam na grade
-        for (const [sx, sy, simb] of ev.especiais || []) {
-          if (pecas.get(`${sx},${sy}`)?.dataset?.tipo !== simb.t) trocarPeca(sx, sy, simb, false);
-        }
-
-        // 4) Desembarque do pássaro na estação oposta + locomotiva sai pelo trilho
-        if (passEl) passEl.hidden = true;
+        await partida.voltar();
+        await atravessar(corNomeA, daEsq, ev.especiais || []);
+        const chegada = tremNaEstacao(ev.para);
+        await espera(280);
         if (elA) {
           elA.classList.add('sem-transicao');
+          elA.classList.toggle('para-esquerda', daEsq);
           posicionar(elA, ev.para[0], ev.para[1]);
           void elA.offsetWidth;
           elA.classList.remove('sem-transicao');
           elA.style.opacity = '1';
           tocarFx('poeira', ev.para[0], ev.para[1], { escala: 1.25, quadroMs: 28 });
           animar(elA.querySelector('.rosto'), [
-            { transform: `translateX(${daEsq ? '55%' : '-55%'}) translateY(-42%) scale(.75, 1.22)` },
-            { transform: 'translateY(4%) scale(1.16, .85)', offset: .66 },
-            { transform: 'translateY(0) scale(1)' },
+            { transform: `translate(${daEsq ? 55 : -55}%, -42%) scale(.75, 1.15)` },
+            { transform: 'translate(0, 4%) scale(1.12, .88)', offset: .66 },
+            { transform: 'translate(0, 0) scale(1)' },
           ], { duration: tempo(300), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
         }
-        moverTrem(xFim, 112, 340, daEsq).then(() => camadaTrem.remove());
+        chegada.voltar().then(() => acenderTuneis(false));
         if (ev.chegada) {
           const ck = ev.para.join(','), pc = pecas.get(ck);
           if (pc) { pecas.delete(ck); pc.remove(); }
@@ -1327,37 +1364,28 @@ export function configurarComilanca({ socket, appState, showToast }) {
         await encerrarPegada();
         limparTrilha();
         setEstadoGaiola('aberta');
-        grade.classList.add('clima-urubu');
+        caixa.classList.add('modo-urubu');
         tremerCaixa(6, 340);
         tocar.tom([[185, 0], [233, .08], [277, .16], [185, .28]], { onda: 'sawtooth', dura: .34, volume: .06 });
-        await mostrarAviso('O URUBU ESCAPOU!', 'Cada joia e duelo engorda a Recompensa · Vença-o para faturar!', 1350);
+        await mostrarAviso('O Urubu fugiu!', 'Vença o duelo e leve a Recompensa dele', 1350);
         grade.querySelector('.cml-urubu-el')?.remove();
         const uEl = document.createElement('div');
         uEl.className = 'cml-urubu-el';
-        uEl.dataset.mult = '1';
-        uEl.innerHTML = `<span class="cml-sombra" aria-hidden="true"></span><div class="rosto"><img src="colheita/urubu.png" alt="" draggable="false"></div><div class="cml-urubu-bounty" hidden><span class="cml-bounty-val"></span><span class="cml-bounty-mult" hidden></span></div>`;
+        uEl.innerHTML = '<div class="rosto"><img src="colheita/urubu.png" alt="" draggable="false"></div><span class="cml-recompensa" hidden></span>';
         posicionar(uEl, ev.x, ev.y);
         grade.append(uEl);
         tocarFx('poeira', ev.x, ev.y, { escala: 1.5, quadroMs: 32 });
         await espera(300);
       } else if (ev.t === 'urubu_cor') {
         const uEl = grade.querySelector('.cml-urubu-el');
-        if (uEl) uEl.style.setProperty('--cor-foco', COR_HEX[ev.cor] || '#c87aff');
+        if (uEl) uEl.style.setProperty('--cor-foco', COR_HEX[ev.cor] || '#e8dcc4');
       } else if (ev.t === 'urubu_anda') {
         const uEl = grade.querySelector('.cml-urubu-el');
         if (uEl) {
           if (ev.de && ev.para[0] !== ev.de[0]) uEl.classList.toggle('para-esquerda', ev.para[0] < ev.de[0]);
           uEl.classList.remove('pulando'); void uEl.offsetWidth; uEl.classList.add('pulando');
           posicionar(uEl, ev.para[0], ev.para[1]);
-          if (ev.recompensa > 0) {
-            const bEl = uEl.querySelector('.cml-urubu-bounty');
-            const valFmt = fmt(ev.recompensa * escalaVisual);
-            if (bEl) {
-              bEl.hidden = false;
-              bEl.querySelector('.cml-bounty-val').innerHTML = usar('moeda-10') + valFmt;
-              bEl.classList.remove('subiu'); void bEl.offsetWidth; bEl.classList.add('subiu');
-            }
-          }
+          if (ev.recompensa > 0) mostrarRecompensa(uEl, ev.recompensa);
         }
         const chave = ev.para.join(','), p = pecas.get(chave);
         if (p) { pecas.delete(chave); p.remove(); }
@@ -1366,25 +1394,25 @@ export function configurarComilanca({ socket, appState, showToast }) {
         if (ev.valor) {
           total = ev.total;
           const multAposta = jogada ? ev.valor / jogada.aposta : 0;
-          const corPop = ev.simbolo?.cor ? COR_CLARA[ev.simbolo.cor] : '#e6b8ff';
+          const corPop = ev.simbolo?.cor ? COR_CLARA[ev.simbolo.cor] : '#fff0a8';
           voar('+' + fmt(ev.valor * escalaVisual), ev.para[0], ev.para[1], corPop, multAposta);
           pulsarGanho((acumulado + ev.total) * escalaVisual);
-          faiscas(ev.para[0], ev.para[1], COR_HEX[ev.simbolo?.cor] || '#c87aff', 4);
+          faiscas(ev.para[0], ev.para[1], COR_HEX[ev.simbolo?.cor] || '#ffd45c', 4);
           tocar.tom([[490 + Math.min(620, (ev.medidor || 0) * 22), 0]], { onda: 'triangle', dura: .1, volume: .06 });
         }
         await espera(255);
       } else if (ev.t === 'urubu_duelo') {
-        // Coreografia cinematográfica em 3 atos (Encarada -> Choque -> Veredito)
+        // Três tempos: os dois se encaram, se batem, e a placa diz quem ganhou.
         const uEl = grade.querySelector('.cml-urubu-el'), elA = amigosEl[ev.amigo];
         const nomeAmigo = TURMA[CORES[ev.amigo]];
-        // ATO 1: Encarada sob holofote faroeste
         grade.classList.add('em-duelo');
         uEl?.classList.add('em-foco', 'duelo-tenso');
         elA?.classList.add('em-foco', 'duelo-tenso');
-        etiqueta(`DUELO! ${nomeAmigo} vs Urubu`, '#fee761');
+        const olhar = ev.para[0] - ev.de[0];
+        if (olhar) { uEl?.classList.toggle('para-esquerda', olhar < 0); elA?.classList.toggle('para-esquerda', olhar > 0); }
+        const placa = placaDuelo(CORES[ev.amigo], (ev.de[1] + ev.para[1]) / 2);
         tocar.tom([[392, 0], [370, .14], [349, .28], [294, .44]], { onda: 'triangle', dura: .52, volume: .07 });
         await espera(740);
-        // ATO 2: Choque / Briga no meio
         uEl?.classList.remove('duelo-tenso');
         elA?.classList.remove('duelo-tenso');
         const mx = (ev.de[0] + ev.para[0]) / 2, my = (ev.de[1] + ev.para[1]) / 2;
@@ -1392,10 +1420,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
         grade.classList.add('clarao'); setTimeout(() => grade.classList.remove('clarao'), 180);
         tocarFx('explosao', mx, my, { escala: 2.3, quadroMs: 36 });
         tocarFx('fogo', ev.para[0], ev.para[1], { escala: 1.7, quadroMs: 36 });
-        faiscas(mx, my, '#fee761', 12);
+        faiscas(mx, my, '#ffd45c', 12);
         tocar.tom([[220, 0], [520, .05], [165, .13], [440, .20]], { onda: 'sawtooth', dura: .32, volume: .08 });
         await espera(460);
-        // ATO 3: Veredito com voo de nocaute + Recompensa
         if (ev.vencedor === 'urubu') {
           if (elA) {
             animar(elA.querySelector('.rosto'), [
@@ -1406,26 +1433,13 @@ export function configurarComilanca({ socket, appState, showToast }) {
           }
           if (uEl) {
             posicionar(uEl, ev.para[0], ev.para[1]);
-            const bEl = uEl.querySelector('.cml-urubu-bounty');
-            if (bEl && ev.recompensa > 0) {
-              const valFmt = fmt(ev.recompensa * escalaVisual);
-              bEl.hidden = false;
-              bEl.querySelector('.cml-bounty-val').innerHTML = usar('moeda-10') + valFmt;
-              const mEl = bEl.querySelector('.cml-bounty-mult');
-              if (mEl && ev.multRecompensa > 1) {
-                mEl.hidden = false;
-                mEl.textContent = `${String(ev.multRecompensa).replace('.', ',')}×`;
-              }
-              bEl.classList.remove('turbinou'); void bEl.offsetWidth; bEl.classList.add('turbinou');
-            }
+            if (ev.recompensa > 0) mostrarRecompensa(uEl, ev.recompensa, ev.multRecompensa, 'turbinou');
           }
-          const multTxt = ev.multRecompensa > 1 ? ` · Recompensa ${fmt((ev.recompensa || 0) * escalaVisual)} (${String(ev.multRecompensa).replace('.', ',')}×)` : '';
-          etiqueta(`Urubu venceu! (${ev.derrotados}/4)${multTxt}`, '#ff6b8b');
+          placa.resultado('Urubu venceu', ev.derrotados >= 4 ? 'Derrubou a turma toda!' : `Derrubou ${ev.derrotados} de 4`, 0);
           tocar.tom([[440, 0], [554, .08], [659, .16]], { onda: 'square', dura: .24, volume: .065 });
         } else {
           if (uEl) {
-            const bEl = uEl.querySelector('.cml-urubu-bounty');
-            if (bEl) bEl.hidden = true;
+            uEl.querySelector('.cml-recompensa').hidden = true;
             animar(uEl.querySelector('.rosto'), [
               { transform: 'scale(1) rotate(0deg)', opacity: 1 },
               { transform: 'translateY(-150%) scale(.7) rotate(-540deg)', opacity: 0 },
@@ -1439,13 +1453,13 @@ export function configurarComilanca({ socket, appState, showToast }) {
           if (ev.recompensa > 0) {
             total = ev.total;
             const multAposta = jogada ? ev.recompensa / jogada.aposta : 0;
-            faiscas(ev.de[0], ev.de[1], '#fee761', 16);
-            voar('+' + fmt(ev.recompensa * escalaVisual), ev.de[0], ev.de[1], '#fee761', Math.max(multAposta, 3));
+            faiscas(ev.de[0], ev.de[1], '#ffd45c', 16);
+            voar('+' + fmt(ev.recompensa * escalaVisual), ev.de[0], ev.de[1], '#ffd45c', Math.max(multAposta, 3));
             pulsarGanho((acumulado + ev.total) * escalaVisual);
-            etiqueta(`${nomeAmigo} venceu! Recompensa +${fmt(ev.recompensa * escalaVisual)}!`, '#fee761');
+            placa.resultado(`${nomeAmigo} venceu`, `Recompensa de ${fmt(ev.recompensa * escalaVisual)}`, 1);
             tocar.tom([[523, 0], [659, .07], [784, .14], [1047, .22], [1319, .30]], { onda: 'triangle', dura: .38, volume: .09 });
           } else {
-            etiqueta(`${nomeAmigo} derrotou o Urubu!`, '#63c74d');
+            placa.resultado(`${nomeAmigo} venceu`, 'O Urubu voltou pra gaiola', 1);
             tocar.tom([[523, 0], [659, .08], [784, .16], [1047, .24]], { onda: 'triangle', dura: .32, volume: .075 });
           }
         }
@@ -1453,9 +1467,10 @@ export function configurarComilanca({ socket, appState, showToast }) {
         uEl?.classList.remove('em-foco');
         elA?.classList.remove('em-foco');
         grade.classList.remove('em-duelo');
+        placa.sair();
       } else if (ev.t === 'urubu_fim') {
         grade.querySelector('.cml-urubu-el')?.remove();
-        grade.classList.remove('clima-urubu');
+        caixa.classList.remove('modo-urubu');
         setEstadoGaiola('preso');
         for (const [idx, rx, ry] of ev.retorno || []) {
           const elA = amigosEl[idx];
@@ -1471,11 +1486,11 @@ export function configurarComilanca({ socket, appState, showToast }) {
         grade.querySelectorAll('.comilanca-peca').forEach(el => el.remove());
         pecas.clear();
         for (const elA of amigosEl) elA?.classList.remove('nocauteado');
-        grade.classList.add('clima-moedas', 'clarao');
+        caixa.classList.add('modo-moedas'); grade.classList.add('clarao');
         setTimeout(() => grade.classList.remove('clarao'), 280);
         tremerCaixa(9, 420);
         tocar.tom([[523, 0], [659, .07], [784, .14], [1047, .22], [1319, .30], [1568, .38]], { onda: 'triangle', dura: .44, volume: .095 });
-        await mostrarAviso('JOGO DAS MOEDAS!', 'Os 4 amigos caíram — chuva de ouro garantida!', 1550);
+        await mostrarAviso('Jogo das Moedas!', 'O Urubu derrubou os 4: chove ouro', 1550);
         // 1) Primeiro cai TODA a chuva de moedas no tabuleiro (antecipação visual!)
         const elsMoedas = [];
         for (const [idxM, m] of (ev.moedas || []).entries()) {
@@ -1498,18 +1513,18 @@ export function configurarComilanca({ socket, appState, showToast }) {
           }
           tremerCaixa(epica ? 8 : forte ? 5 : 3, epica ? 260 : 160);
           tocarFx(epica ? 'fogo' : 'brilho', m.x, m.y, { escala: epica ? 2.2 : 1.6, quadroMs: 34 });
-          faiscas(m.x, m.y, epica ? '#fff4a3' : '#fee761', epica ? 14 : 8);
+          faiscas(m.x, m.y, epica ? '#fff4a3' : '#ffd45c', epica ? 14 : 8);
           elM.remove();
           pecas.delete(`${m.x},${m.y}`);
           somaJogo += m.valor;
-          voar('+' + fmt(m.valor * escalaVisual), m.x, m.y, epica ? '#fff8b0' : '#fee761', m.multiplicador);
+          voar('+' + fmt(m.valor * escalaVisual), m.x, m.y, epica ? '#fff8b0' : '#ffd45c', m.multiplicador);
           total = m.total;
           pulsarGanho((acumulado + m.total) * escalaVisual);
           const f = PENTATONICA[Math.min(idxM, PENTATONICA.length - 1)];
           tocar.tom([[f, 0], [f * 1.5, .045]], { onda: epica ? 'square' : 'triangle', dura: .15, volume: .08 });
           await espera(epica ? 360 : forte ? 270 : 200);
         }
-        grade.classList.remove('clima-moedas');
+        caixa.classList.remove('modo-moedas');
         await espera(240);
         // 3) Comemoração de Big Win / Super Win / COLHEITA! no fechamento do Jogo das Moedas
         if (jogada && somaJogo / jogada.aposta >= FAIXAS[0][0]) {
@@ -2016,6 +2031,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
   const PESSOAS = ico('<circle cx="9" cy="8" r="3"/><path d="M3.5 19c0-3.2 2.4-5.2 5.5-5.2s5.5 2 5.5 5.2"/><path d="M15.5 5.3a3 3 0 0 1 0 5.4M17 14.2c2.2.6 3.5 2.4 3.5 4.8"/>');
   const NOMES_MODO_VAQ = { caca: 'Caça ao bônus', pipoca: 'Pipoca', grade: 'Grade 8×8', urubu: 'Fuga do Urubu', bonus: 'Bônus', super: 'Super Bônus' };
 
+  const REACOES = ['🔥', '🙏', '🤑', '💀', '🤡', '👏']; // mesma ordem do colheita/reacoes.png; na rede continua o emoji
   function mostrarReacaoNaTela(emoji, nome) {
     const cam = $('.cml-reacoes-camada');
     if (!cam || reduzido()) return;
@@ -2024,7 +2040,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
     el.className = 'cml-reacao-voa';
     el.style.left = `${10 + Math.random() * 78}%`;
     el.style.setProperty('--dx', `${Math.round((Math.random() - .5) * 60)}px`);
-    el.innerHTML = `${escHtml(emoji)}<small>${escHtml(nome)}</small>`;
+    const i = REACOES.indexOf(emoji);
+    if (i < 0) return;
+    el.innerHTML = `<i class="cml-reacao" style="--i:${i}"></i><small>${escHtml(nome)}</small>`;
     cam.append(el);
     setTimeout(() => el.remove(), 1950);
   }
@@ -2075,7 +2093,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
       } else {
         listaEl.innerHTML = outras.map(s => {
           const ativa = assistindo === s.hostChave;
-          const tagVaq = s.temVaquinha ? `<span class="cml-chip-tag">Vaquinha ${Math.round((s.vaquinha.arrecadado / s.vaquinha.custoTotal) * 100)}%</span>` : '';
+          const tagVaq = s.temVaquinha ? `<span class="cml-chip-tag" title="Vaquinha aberta">${PESSOAS} ${Math.round((s.vaquinha.arrecadado / s.vaquinha.custoTotal) * 100)}%</span>` : '';
           return `<button type="button" class="cml-sala-chip${ativa ? ' ativa' : ''}${s.emGiro ? ' em-giro' : ''}${s.temVaquinha ? ' tem-vaquinha' : ''}" data-entrar-sala="${escHtml(s.hostChave)}" style="--cor:${escHtml(s.cor || '#f5c542')}"><span class="cml-chip-dot"></span><span>${escHtml(s.nome)}</span><span class="cml-chip-meta">ap.${inteiro(s.aposta)}${s.qtdEspectadores ? ` · ${OLHO} ${s.qtdEspectadores}` : ''}</span>${tagVaq}</button>`;
         }).join('');
       }
@@ -2097,7 +2115,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
       btnPriv.hidden = Boolean(assistindo);
       const priv = Boolean(salaAtual?.privada);
       btnPriv.setAttribute('aria-pressed', String(priv));
-      btnPriv.textContent = priv ? 'Privado' : 'Sala Aberta';
+      btnPriv.textContent = priv ? 'Privado' : 'Sala aberta';
     }
     if (btnVaq) {
       btnVaq.hidden = Boolean(assistindo) || Boolean(salaAtual?.vaquinha) || Boolean(salaAtual?.privada);
@@ -2108,9 +2126,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
       barAss.hidden = !assistindo;
       if (assistindo && salaAtual) {
         const sub = salaAtual.emGiro && !rodando
-          ? 'Giro em andamento — você entra sincronizado no próximo giro!'
-          : `Aposta do host: ${inteiro(salaAtual.aposta)} coins · ${OLHO} ${salaAtual.qtdEspectadores} assistindo · Pulo sincronizado com o host`;
-        $('.cml-assistindo-txt').innerHTML = `AO VIVO · Assistindo <b>${escHtml(salaAtual.nome)}</b><small>${sub}</small>`;
+          ? 'Já está girando. Você entra no próximo giro.'
+          : `Aposta de ${inteiro(salaAtual.aposta)} · ${OLHO} ${salaAtual.qtdEspectadores} · quem pula é quem joga`;
+        $('.cml-assistindo-txt').innerHTML = `Assistindo <b>${escHtml(salaAtual.nome)}</b><small>${sub}</small>`;
       }
     }
     // 4) Barra de Torcida (quando assistindo OU quando tem amigos assistindo você)
@@ -2148,7 +2166,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
           const m = formVaq.querySelector('[data-vaq-modo]').value;
           const a = Number(formVaq.querySelector('[data-vaq-aposta]').value);
           const tot = precoCompra(m, a);
-          formVaq.querySelector('.cml-vaq-preview').textContent = `Meta: ${inteiro(tot)} coins (dispara em 3-2-1 ao bater 100%)`;
+          formVaq.querySelector('.cml-vaq-preview').textContent = `Meta de ${inteiro(tot)} coins. Gira sozinha quando fechar.`;
           const inp = formVaq.querySelector('[data-vaq-inicial]');
           inp.max = String(tot);
           if (!Number(inp.value)) inp.value = String(Math.min(tot, Math.max(5, Math.floor(tot * 0.25 / 5) * 5)));
