@@ -844,6 +844,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
     if (!el) return;
     el.hidden = !valor;
     el.innerHTML = fmt(valor * escalaVisual) + (mult > 1 ? `<b>${String(mult).replace('.', ',')}×</b>` : '');
+    // Valor comprido na beirada: puxa pra dentro, senão a grade corta
+    const x = Number(uEl.style.getPropertyValue('--x')), sobra = Math.max(0, (el.offsetWidth - uEl.clientWidth) / 2);
+    el.style.marginLeft = `${x === 0 ? sobra : x === lado - 1 ? -sobra : 0}px`;
     el.classList.remove('subiu', 'turbinou'); void el.offsetWidth; el.classList.add(classe);
   }
   // A placa fica na metade da grade em que ninguém está brigando, pra não tampar os dois.
