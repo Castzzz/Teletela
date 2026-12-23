@@ -539,15 +539,6 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const t = agora(), taxa = R.taxaHora(e, t), horas = R.cofreHoras(e), limite = taxa * horas;
     const pct = limite ? Math.min(100, e.cofre / limite * 100) : 0;
     $('.cassino-taxa').textContent = fmt(prev(e, t).total);
-    // Selo da inauguração do lado da taxa (criado aqui pra não mexer no HTML da tela)
-    let selo = $('.cassino-inaug');
-    if (!selo) { selo = document.createElement('span'); selo.className = 'cassino-inaug'; $('.cassino-taxa').parentElement.append(selo); }
-    selo.hidden = !R.emInauguracao(e, t);
-    if (!selo.hidden) {
-      const falta = Math.ceil((e.inauguracao.ate - t) / HORA);
-      selo.textContent = `×${R.INAUGURACAO_FATOR}`;
-      selo.title = `Inauguração: o cassino rende em dobro por mais ${falta} h`;
-    }
     $('.cassino-dia').textContent = temporada ? `T${temporada.numero} · ${quantoFalta(temporada.fim - t)}`
       : `Dia ${Math.min(R.DIAS_TEMPORADA, R.diaTemporada(e, t))}/${R.DIAS_TEMPORADA}`;
     $('.cassino-estrelas').textContent = `★ ${e.estrelas}`;

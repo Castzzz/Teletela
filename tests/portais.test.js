@@ -260,3 +260,29 @@ test('portais: a comemoração compara o prêmio com o que foi pago, não com a 
   assert.equal(faixaDoPremio(90, 10), null);
   assert.equal(faixaDoPremio(150, 10), 'Grande vitória!');
 });
+
+test('presente: um bônus grátis por conta nos Portais, uma vez só, mesmo reiniciando', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const diretorio = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-portais-presente-'));
+  const fichas = new FichasStore(), fama = [];
+  const abrir = () => {
+    const p = criarPortais({ fichas, diretorio, aleatorio: semente(3), agora: () => 1e12, aoApostar: (...a) => fama.push(a) });
+    return nome => { const s = socketFalso(); p.conectar(s, { name: nome, accessId: nome, accountId: nome }); return d => s.pedir('portais', d); };
+  };
+  const ana = abrir()('Ana');
+  assert.equal((await ana({ acao: 'ver' })).presente, true);
+  const antes = fichas.pegar('Ana').saldo;
+  // a aposta e o modo mandados pelo app não valem: o presente é sempre o bônus na aposta de 5
+  const r = await ana({ acao: 'presente', modo: 'girar', aposta: 10000 });
+  assert.equal(r.erro, undefined);
+  assert.equal(r.jogada.modo, 'bonus');
+  assert.ok(r.jogada.bonus.length >= 10);
+  assert.equal(fichas.pegar('Ana').saldo, antes + r.premio, 'não cobra nada');
+  assert.deepEqual(fama, [], 'não sobe a fama');
+  assert.equal(r.presente, false);
+  const conectar = abrir();
+  assert.equal((await conectar('Ana')({ acao: 'presente' })).erro, 'Você já abriu o seu presente.');
+  assert.equal(fichas.pegar('Ana').saldo, antes + r.premio);
+  assert.equal((await conectar('Bia')({ acao: 'ver' })).presente, true);
+  fs.rmSync(diretorio, { recursive: true });
+});

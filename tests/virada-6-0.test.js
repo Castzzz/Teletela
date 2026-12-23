@@ -13,7 +13,7 @@ const FIM = Date.UTC(2027, 0, 3, 6), INICIO = FIM - 30 * R.DIA;
 function estado55(temporada, inicio, extra = {}) {
   return {
     versao: 1, salao2: true, salao3: true, fazenda2: true, fazenda3: true, temporada, estrelas: 0, legado: {}, inicio, ultimo: inicio, visto: inicio,
-    inauguracao: R.novaInauguracao(inicio), cofre: 0, ganhoTemporada: 0, maquinas: { caca: 0, roleta: 0, vinte: 0, poker: 0 },
+    inauguracao: { de: inicio, ate: inicio + 48 * R.HORA }, cofre: 0, ganhoTemporada: 0, maquinas: { caca: 0, roleta: 0, vinte: 0, poker: 0 },
     niveis: { salao: 0, cofre: 0, canteiros: 0, fazendeiro: 0, adubo: 0, celeiro: 0, bar: 0, moinho: 0, tratador: 0, despensa: 0 },
     culturas: { milho: true }, canteiros: [null, null, null], estoque: {}, funcionarios: {}, bichos: { galinha: [], vaca: [] }, fabricas: {}, despensa: {},
     balcao: [], balcaoN: 0, barraca: [null, null, null, null], gorjetasHoje: 0, gorjetasPegas: [], dia: 0, cliquesHoje: 0, visitasHoje: 0, ajudasHoje: {}, cliquesRecentes: [], fama: {}, famaHoje: {}, ...extra,

@@ -15,9 +15,9 @@ export const PITY_SECOS = 5;  // após 5 giros normais secos seguidos, o próxim
 export const VAQUINHA_EXPIRA_MS = 3 * 60e3;
 export const VAQUINHA_CONTAGEM_MS = 3000;
 export const REACOES_PERMITIDAS = new Set(['🔥', '🙏', '🤑', '💀', '🤡', '👏']);
-// Presente: um Super bônus de graça por conta (aposta 5, vale 2.500), uma vez só. Pra dar
+// Presente da 6.0: um Bônus de graça por conta (aposta 5, vale 500), uma vez só. Pra dar
 // outro no futuro, troque o nome: quem usou o antigo ganha o novo.
-export const PRESENTE = { nome: '5.2.1', modo: 'super', aposta: 5 };
+export const PRESENTE = { nome: '6.0', modo: 'bonus', aposta: 5 };
 
 const aleatorioSeguro = () => randomInt(2 ** 47) / 2 ** 47;
 

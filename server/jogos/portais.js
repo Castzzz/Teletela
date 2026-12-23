@@ -2,6 +2,8 @@
 // usando a mesma carteira das mesas. O servidor sorteia a jogada inteira com o motor puro
 // de public/portais-motor.js, acerta a carteira de uma vez e devolve os eventos pro app animar.
 import { randomInt } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { FichasStore } from './fichas-store.js';
 import { criarMotor, precoCompra, COMPRAS } from '../../public/portais-motor.js';
 
@@ -9,10 +11,15 @@ export const APOSTAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 export const INTERVALO = 250; // ms entre giros da mesma conta
 export const PITY_SECOS = 5;  // após 5 giros normais secos seguidos na mesma aposta, evita giro morto
 
+// Presente da 6.0: um bônus de graça por conta (aposta 5, vale 500), uma vez só. Trocar o
+// nome dá outro pra todo mundo, como nos Paraguaios.
+export const PRESENTE = { nome: '6.0', modo: 'bonus', aposta: 5 };
+
 const aleatorioSeguro = () => randomInt(2 ** 47) / 2 ** 47;
 
 export function criarPortais({
   fichas = new FichasStore(),
+  diretorio = '',
   aoMudarFichas = () => {},
   aleatorio = aleatorioSeguro,
   agora = Date.now,
@@ -24,24 +31,39 @@ export function criarPortais({
   // chave -> { aposta, n }: trocar a aposta zera pra impedir abuso no giro garantido
   const secosSeguidos = new Map();
 
+  const arquivo = diretorio ? path.join(diretorio, 'portais.json') : null;
+  let usaram = new Set(); // contas que já abriram o presente
+  if (arquivo && fs.existsSync(arquivo)) {
+    const d = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
+    if (d?.presente === PRESENTE.nome && Array.isArray(d.usaram)) usaram = new Set(d.usaram);
+  }
+  function gravar() {
+    if (!arquivo) return;
+    fs.writeFileSync(arquivo + '.tmp', JSON.stringify({ version: 1, presente: PRESENTE.nome, usaram: [...usaram] }), { mode: 0o600 });
+    fs.renameSync(arquivo + '.tmp', arquivo);
+  }
+
   function conectar(socket, user) {
     const chave = user.accountId ? user.accessId : null;
     socket.on('portais', (pedido, cb) => {
       if (typeof cb !== 'function') return;
       if (!chave) return cb({ erro: 'Entre na sua conta pra jogar.' });
       const carteira = () => fichas.resumo(chave, user.name);
-      if (pedido?.acao === 'ver') return cb({ carteira: carteira() });
+      if (pedido?.acao === 'ver') return cb({ carteira: carteira(), presente: !usaram.has(chave) });
 
-      const modo = pedido?.acao === 'girar' ? 'girar'
+      const brinde = pedido?.acao === 'presente';
+      if (brinde && usaram.has(chave)) return cb({ erro: 'Você já abriu o seu presente.', presente: false });
+      const modo = brinde ? PRESENTE.modo
+        : pedido?.acao === 'girar' ? 'girar'
         : pedido?.acao === 'comprar' ? pedido.modo
         : null;
       if (modo !== 'girar' && !Object.hasOwn(COMPRAS, modo ?? '')) {
         return cb({ erro: 'Ação desconhecida.' });
       }
-      const aposta = pedido.aposta;
+      const aposta = brinde ? PRESENTE.aposta : pedido.aposta;
       if (!APOSTAS.includes(aposta)) return cb({ erro: 'Escolha a aposta.' });
 
-      const custo = modo === 'girar' ? aposta : precoCompra(modo, aposta);
+      const custo = brinde ? 0 : modo === 'girar' ? aposta : precoCompra(modo, aposta);
       const t = agora();
       if (t - (ultimoGiro.get(chave) || 0) < INTERVALO) {
         return cb({ erro: 'Calma, os portais ainda estão estabilizando.' });
@@ -51,6 +73,7 @@ export function criarPortais({
       }
 
       ultimoGiro.set(chave, t);
+      if (brinde) { usaram.add(chave); gravar(); }
       const secos = secosSeguidos.get(chave)?.aposta === aposta ? secosSeguidos.get(chave).n : 0;
       const semMorto = modo === 'girar' && secos >= PITY_SECOS;
       const jogada = motor.jogar(aposta, modo, { semMorto });
@@ -60,13 +83,14 @@ export function criarPortais({
       }
 
       fichas.mover(chave, premio - custo);
-      aoApostar(chave, 'caca', custo); // sobe a fama dos caça-níqueis no Seu cassino
+      if (!brinde) aoApostar(chave, 'caca', custo); // sobe a fama dos caça-níqueis no Seu cassino
       aoAcertar(chave, 'portais', custo, premio);
       aoMudarFichas();
 
       cb({
         carteira: carteira(),
         premio,
+        presente: !usaram.has(chave),
         jogada: {
           base: { eventos: jogada.base.eventos },
           bonus: jogada.bonus.map(r => ({ eventos: r.eventos })),

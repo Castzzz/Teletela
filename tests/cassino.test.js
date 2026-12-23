@@ -47,39 +47,26 @@ test('comprar desconta da carteira e o cofre só vira ficha ao coletar, até o l
   passar(2 * R.HORA);
   assert.equal(a.saldo, inicial - 200, 'produção fica no cofre');
   const c = a.pedir('coletar');
-  assert.equal(c.resultado.valor, 4 * R.MAQUINAS.caca.taxa, 'inauguração: 2 h em dobro');
-  assert.equal(a.saldo, inicial - 200 + 4 * R.MAQUINAS.caca.taxa);
-  // Uma semana fora: o cofre para nas 6 h (de produção em dobro, enquanto durou a inauguração).
+  assert.equal(c.resultado.valor, 2 * R.MAQUINAS.caca.taxa, '2 h de produção, sem dobro');
+  assert.equal(a.saldo, inicial - 200 + 2 * R.MAQUINAS.caca.taxa);
+  // Uma semana fora: o cofre para nas 6 h.
   passar(7 * R.DIA);
-  assert.equal(a.pedir('coletar').resultado.valor, 12 * R.MAQUINAS.caca.taxa);
+  assert.equal(a.pedir('coletar').resultado.valor, 6 * R.MAQUINAS.caca.taxa);
   assert.equal(a.pedir('coletar').erro, 'O cofre está vazio.');
-  // Passada a inauguração, volta pro normal.
-  passar(2 * R.HORA);
-  assert.equal(a.pedir('coletar').resultado.valor, 2 * R.MAQUINAS.caca.taxa);
 });
 
-test('inauguração: ×2 só nas 48 h, e save antigo ganha as 48 h a partir de quando o servidor sobe', () => {
+test('6.0: começo de temporada não rende em dobro, nem em save que ainda guarda a inauguração antiga', () => {
   const e = R.novoEstado(0);
-  e.maquinas.caca = 1;
-  const c = R.MAQUINAS.caca.taxa;
-  assert.equal(R.taxaHora(e, 0), 2 * c);
-  assert.equal(R.taxaHora(e, R.INAUGURACAO - 1), 2 * c);
-  assert.equal(R.taxaHora(e, R.INAUGURACAO), c);
-  assert.equal(R.taxaHora(e), c, 'sem horário não conta');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cassino-inaug-'));
-  const antigo = R.novoEstado(0); delete antigo.inauguracao;
-  fs.writeFileSync(path.join(dir, 'cassino.json'), JSON.stringify({ version: 1, temporada: { numero: 1, inicio: 0, fim: Date.UTC(2027, 0, 1) }, jogadores: { Ana: { nome: 'Ana', estado: antigo } } }));
-  const { conectar } = montar({ diretorio: dir });
-  const ini = conectar('Ana').pedir('ver').estado.inauguracao;
-  assert.equal(ini.de, Date.UTC(2026, 10, 25, 15));
-  assert.equal(ini.ate - ini.de, R.INAUGURACAO);
-  fs.rmSync(dir, { recursive: true });
+  e.maquinas.caca = 1; e.inauguracao = { de: 0, ate: 48 * R.HORA };
+  assert.equal(R.taxaHora(e, 0), R.MAQUINAS.caca.taxa);
+  R.avancar(e, R.HORA);
+  assert.equal(Math.round(e.cofre), R.MAQUINAS.caca.taxa);
 });
 
 test('fazendeiro com o celeiro cheio vende a sobra na feira pro cofre', () => {
   const e = R.novoEstado(0);
   e.niveis.fazendeiro = 1;
-  e.maquinas.caca = 1; delete e.inauguracao;
+  e.maquinas.caca = 1;
   e.estoque.milho = R.capacidadeCeleiro(e); // celeiro cheio
   e.canteiros[0] = { cultura: 'milho', plantado: 0 };
   R.avancar(e, R.HORA);
@@ -205,7 +192,7 @@ test('servidor de teste: amigos de mentira, pular o tempo e encerrar a temporada
   assert.equal(a.pedir('amigos').amigos.length, 3);
   a.pedir('maquina', { id: 'caca' });
   a.pedir('pular', { ms: R.HORA });
-  assert.equal(Math.round(a.pedir('ver').estado.cofre), 2 * R.MAQUINAS.caca.taxa, 'na inauguração a hora pulada rende em dobro');
+  assert.equal(Math.round(a.pedir('ver').estado.cofre), R.MAQUINAS.caca.taxa, 'a hora pulada rende o normal');
   const fim = a.pedir('encerrarTemporada');
   assert.equal(fim.estado.temporada, 2);
   assert.deepEqual(fim.estado.culturas, { milho: true, trigo: true });
@@ -1015,7 +1002,7 @@ test('cozinha do bar: vende de 1 a 3 de cada prato do cardápio por hora, até z
   const H = 3600e3;
   const e = R.novoEstado(0);
   e.maquinas.caca = 1; e.niveis.bar = 1; e.niveis.cofre = 3; e.estoque = {};
-  R.avancar(e, R.INAUGURACAO); // passa da inauguração (que dobraria a conta)
+  R.avancar(e, 48 * H);
   e.cofre = 0; e.despensa = { queijo: 10, pao: 4, ovo: 8, leite: 5 };
   e.niveis.cardapio = 1; e.cardapio = ['queijo', 'ovo', 'leite'];
   const antes = { ...e.despensa }, cofre = e.cofre;
@@ -1025,11 +1012,11 @@ test('cozinha do bar: vende de 1 a 3 de cada prato do cardápio por hora, até z
   assert.ok(ph >= 1 && ph <= 3);
   const esperado = ['queijo', 'ovo', 'leite'].reduce((t, k) => t + ph * R.precoPrato(e, k), 0);
   assert.ok(Math.abs(R.rendaCozinha(e) - esperado) < 1e-9);
-  R.avancar(e, R.INAUGURACAO + H / 6); // 10 min de cozinha
+  R.avancar(e, 48 * H + H / 6); // 10 min de cozinha
   assert.ok(Math.abs(e.despensa.queijo - (antes.queijo - ph / 6)) < 0.01);
   assert.equal(e.despensa.pao, 4);
   assert.ok(e.cofre > cofre);
-  for (let h = 1; h <= 48; h++) { R.avancar(e, R.INAUGURACAO + h * H); R.acoes.coletar(e); } // coletando, o bar não fecha
+  for (let h = 1; h <= 48; h++) { R.avancar(e, 48 * H + h * H); R.acoes.coletar(e); } // coletando, o bar não fecha
   for (const k of ['queijo', 'ovo', 'leite']) assert.equal(e.despensa[k], 0, k);
   assert.equal(e.despensa.pao, 4);
 });
@@ -1037,7 +1024,7 @@ test('cozinha do bar: vende de 1 a 3 de cada prato do cardápio por hora, até z
 test('bar é só uma loja: não mexe nas máquinas, vende cada produto pelo preço do bar, Barman deixa o bar mais caro', () => {
   const e = R.novoEstado(0);
   e.maquinas.caca = 4; e.niveis.bar = 1; e.niveis.cofre = 3;
-  const t = R.INAUGURACAO;
+  const t = 48 * R.HORA;
   const soMaquinas = R.taxaHora(e, t);
   e.estoque = { milho: 50, laranja: 50 }; e.despensa = { queijo: 10 };
   e.culturas.laranja = true; e.cardapio = ['milho', 'laranja', 'queijo'];
@@ -1318,16 +1305,15 @@ test('save antigo [x, y] sem giro continua valendo igual ao avançar e garantirL
   assert.equal(R.retangulos(e).every(r => r.giro === 0), true);
 });
 
-test('servidor de teste: pular o tempo na inauguração rende com o ×2 (o cofre bate com a taxa da tela)', () => {
+test('servidor de teste: pular o tempo rende normal (o cofre bate com a taxa da tela)', () => {
   const e = R.novoEstado(0);
-  e.maquinas.caca = 1; e.maquinas.roleta = 1; // em dobro na inauguração
-  const h = 2 * (R.MAQUINAS.caca.taxa + R.MAQUINAS.roleta.taxa);
+  e.maquinas.caca = 1; e.maquinas.roleta = 1;
+  const h = R.MAQUINAS.caca.taxa + R.MAQUINAS.roleta.taxa;
   assert.equal(R.taxaHora(e, 0), h);
   R.recuarTempo(e, R.HORA); R.avancar(e, 0);
   assert.equal(Math.round(e.cofre), h, '+1 hora');
   R.recuarTempo(e, R.DIA); R.avancar(e, 0);
-  assert.equal(Math.round(e.cofre), 6 * h, '+1 dia enche o cofre de 6 h com o ×2');
-  assert.ok(R.emInauguracao(e, 0), 'ainda faltam ~23 h da inauguração');
+  assert.equal(Math.round(e.cofre), 6 * h, '+1 dia enche o cofre de 6 h');
 });
 
 test('5.2.0: relançamento zera cassinos e carteiras, sem estrela, e só roda uma vez', () => {

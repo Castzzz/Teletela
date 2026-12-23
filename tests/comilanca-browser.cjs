@@ -20,7 +20,7 @@ if (BUGADO) {
   require('node:fs').mkdirSync(process.env.TELINHA_DATA_DIR, { recursive: true });
   const agora = Date.now(), dia = Math.floor((agora - 3 * 3600e3) / 864e5);
   require('node:fs').writeFileSync(path.join(process.env.TELINHA_DATA_DIR, 'comilanca.json'),
-    JSON.stringify({ version: 1, presente: '5.2.1', usaram: [], feitos: [], bugado: { dia, inicio: agora - 60e3, fim: agora + 15 * 60e3 } }));
+    JSON.stringify({ version: 1, presente: '6.0', usaram: [], feitos: [], bugado: { dia, inicio: agora - 60e3, fim: agora + 15 * 60e3 } }));
 }
 const errors = [];
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));

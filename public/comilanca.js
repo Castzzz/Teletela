@@ -103,7 +103,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
   let carteira = null, iAposta = 1, turbo = false, rodando = false, auto = 0, pular = null;
   let fator = 1; // a escala das pedras depende do modo de compra
   let armado = null; // { modo, timer }: primeiro toque numa compra (confirmação)
-  let presente = false; // ainda tem o Super bônus grátis (o servidor diz no 'ver')
+  let presente = false; // ainda tem o Bônus grátis (o servidor diz no 'ver')
   let niveis = Object.fromEntries(CORES.map(c => [c, 0]));
   // Estado social: salas ao vivo, espectador sincronizado, carona e vaquinha
   let euChave = null, salasAbertas = [], salaAtual = null, assistindo = null;
@@ -1989,12 +1989,12 @@ export function configurarComilanca({ socket, appState, showToast }) {
     e.preventDefault();
     const b = abas[(abas.indexOf(e.target) + 1) % abas.length]; abrirPagina(b); b.focus();
   });
-  // Presente: gira o Super bônus na aposta de 5 (a turma mostra os valores dessa aposta).
+  // Presente: gira o Bônus na aposta de 5 (a turma mostra os valores dessa aposta).
   $('.comilanca-presente').addEventListener('click', () => {
     if (rodando || auto > 0 || !presente) return;
     iAposta = APOSTAS.indexOf(5);
     desenharTurma();
-    girar('super', true);
+    girar('bonus', true);
   });
   $('.comilanca-girar').addEventListener('click', () => {
     if (auto > 0) { auto = 0; desenharControles(); return; }

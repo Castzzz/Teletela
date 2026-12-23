@@ -41,6 +41,7 @@ export function configurarPortais({ socket, appState, showToast }) {
   const girarBtn = $('.portais-girar');
   const anteBtn = $('.portais-ante');
   const comprarBtn = $('.portais-comprar');
+  const presenteBtn = $('.portais-presente');
   const comprasMenu = $('.portais-compras-menu');
   const apostaMenos = $('[data-aposta-delta="-1"]');
   const apostaMais = $('[data-aposta-delta="1"]');
@@ -57,6 +58,7 @@ export function configurarPortais({ socket, appState, showToast }) {
   let iAposta = 0;
   const aposta = () => APOSTAS[iAposta];
   let ante = false;
+  let presente = false; // ainda tem o bônus grátis (o servidor diz)
   let rodando = false;
   let turbo = false;
   let autoRestantes = 0;
@@ -383,6 +385,10 @@ export function configurarPortais({ socket, appState, showToast }) {
       comprarBtn.disabled = !logado || rodando;
       comprarBtn.querySelector('.portais-laje-preco').textContent = fmt(precoCompra('bonus', ap));
     }
+    if (presenteBtn) {
+      presenteBtn.hidden = !presente || !logado;
+      presenteBtn.disabled = rodando || autoRestantes > 0;
+    }
     if (apostaValBtn) {
       apostaValBtn.textContent = fmt(ap);
       apostaValBtn.disabled = rodando || autoRestantes > 0;
@@ -411,12 +417,13 @@ export function configurarPortais({ socket, appState, showToast }) {
     return espera(ms).then(() => { avisoEl.hidden = true; });
   }
 
-  function mostrarVitoria(total, custo, modo) {
+  function mostrarVitoria(total, custo, modo, brinde) {
     return new Promise(resolve => {
       const faixa = faixaDoPremio(total, custo, { modo, aposta: aposta() });
       vitoriaEl.hidden = false;
       vitoriaEl.querySelector('.portais-faixa').textContent = faixa || 'Fim do bônus';
-      vitoriaEl.querySelector('.portais-contador').textContent = modo === 'bonus' && total < custo
+      vitoriaEl.querySelector('.portais-contador').textContent = brinde ? `+${fmt(total)} coins de presente`
+        : modo === 'bonus' && total < custo
         ? `Voltaram ${fmt(total)} dos ${fmt(custo)} coins da compra`
         : `+${fmt(total)} coins (${(total / custo).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}× o que você pagou)`;
       if (faixa) som.vitoria();
@@ -434,7 +441,7 @@ export function configurarPortais({ socket, appState, showToast }) {
   vitoriaEl.addEventListener('click', () => pularVitoria?.());
 
   function registrarHistorico(modo, custo, premio, fator) {
-    const rotulo = modo === 'girar' ? `${fmt(custo)}` : modo === 'ante' ? `Ante ${fmt(custo)}` : `Bônus ${fmt(custo)}`;
+    const rotulo = custo === 0 ? 'Presente' : modo === 'girar' ? `${fmt(custo)}` : modo === 'ante' ? `Ante ${fmt(custo)}` : `Bônus ${fmt(custo)}`;
     historico.unshift({ rotulo, premio, custo });
     if (historico.length > 10) historico.pop();
     if (histEl) {
@@ -545,7 +552,7 @@ export function configurarPortais({ socket, appState, showToast }) {
     if (apostaMenu) { apostaMenu.hidden = true; apostaValBtn?.setAttribute('aria-expanded', 'false'); }
   }
 
-  async function jogar(modoPedido = null) {
+  async function jogar(modoPedido = null, brinde = false) {
     if (rodando) return;
     if (!comConta()) return showToast('Entre na sua conta pra jogar Portais.', 'error');
     const modo = modoPedido || (ante ? 'ante' : 'girar');
@@ -562,11 +569,12 @@ export function configurarPortais({ socket, appState, showToast }) {
     som.girar();
 
     const trava = prenderCarteira();
-    const pedido = modo === 'girar' ? { acao: 'girar', aposta: ap } : { acao: 'comprar', modo, aposta: ap };
+    const pedido = brinde ? { acao: 'presente' } : modo === 'girar' ? { acao: 'girar', aposta: ap } : { acao: 'comprar', modo, aposta: ap };
     const r = await new Promise(resolve => {
       socket.timeout(10000).emit('portais', pedido, (err, resp) => resolve(err ? { erro: 'Servidor não respondeu.' } : resp));
     });
 
+    if (typeof r?.presente === 'boolean') presente = r.presente;
     if (!r || r.erro) {
       rodando = false;
       autoRestantes = 0;
@@ -597,8 +605,8 @@ export function configurarPortais({ socket, appState, showToast }) {
         girosEl.hidden = true;
       }
       animarGanhoAte(r.premio, 200);
-      registrarHistorico(modo, custo, r.premio, r.jogada.fator);
-      if (r.jogada.bonus?.length || faixaDoPremio(r.premio, custo, { modo, aposta: ap })) await mostrarVitoria(r.premio, custo, modo);
+      registrarHistorico(modo, brinde ? 0 : custo, r.premio, r.jogada.fator);
+      if (r.jogada.bonus?.length || faixaDoPremio(r.premio, custo, { modo, aposta: ap })) await mostrarVitoria(r.premio, custo, modo, brinde);
     } finally {
       rodando = false;
       trava.soltar(); // só depois da contagem do prêmio grande
@@ -648,6 +656,12 @@ export function configurarPortais({ socket, appState, showToast }) {
     iAposta = Number(b.dataset.apostaIdx);
     fecharMenus();
     atualizarBotoes();
+  });
+  // Presente: abre o bônus na aposta de 5, sem cobrar.
+  presenteBtn?.addEventListener('click', () => {
+    if (rodando || autoRestantes > 0 || !presente) return;
+    iAposta = APOSTAS.indexOf(5);
+    jogar('bonus', true);
   });
   comprarBtn?.addEventListener('click', () => {
     const abrir = comprasMenu.hidden;
@@ -731,7 +745,10 @@ export function configurarPortais({ socket, appState, showToast }) {
     atualizarBotoes();
     if (comConta()) {
       socket.timeout(6000).emit('portais', { acao: 'ver' }, (err, r) => {
-        if (!err && r?.carteira) atualizarCarteira(r.carteira);
+        if (err || !r) return;
+        if (r.carteira) atualizarCarteira(r.carteira);
+        presente = Boolean(r.presente);
+        atualizarBotoes();
       });
     }
   }

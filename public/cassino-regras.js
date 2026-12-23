@@ -357,12 +357,6 @@ function aplicarLegado(e) {
   return e;
 }
 
-// Inauguração: o cassino rende em dobro nas primeiras 48 h (72 h até a 5.2) (de cada um, então quem
-// chega no meio da temporada também ganha). e.inauguracao = { de, ate } em ms.
-export const INAUGURACAO = 48 * HORA, INAUGURACAO_FATOR = 2;
-export const novaInauguracao = agora => ({ de: agora, ate: agora + INAUGURACAO });
-export const emInauguracao = (e, t) => t != null && e.inauguracao != null && t >= e.inauguracao.de && t < e.inauguracao.ate;
-
 export const FICHAS_TEMPORADA = 5000;
 export const DIAS_TEMPORADA = 30; // 60 até a 5.2: quem joga sério completa tudo em ~2 semanas
 export const CLIQUES_DIA = 300;
@@ -378,7 +372,7 @@ export function diaDe(ms) { return Math.floor((ms + BRASILIA) / DIA); }
 const comHeranca = (c, legado) => { c.fat += somaArvore(legado, 'heranca'); return c; };
 export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, culturas = { milho: true, trigo: true }, decoracao = null) {
   return garantirFazenda(garantirAndares(garantirLayout(aplicarLegado({
-    versao: 1, arvore2: true, salao2: true, salao3: true, fazenda2: true, fazenda4: true, fazenda5: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, visto: agora, inauguracao: novaInauguracao(agora),
+    versao: 1, arvore2: true, salao2: true, salao3: true, fazenda2: true, fazenda4: true, fazenda5: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, visto: agora,
     fichas: FICHAS_TEMPORADA, cofre: 0, ganhoTemporada: 0,
     maquinas: { caca: 0, roleta: 0, vinte: 0, poker: 0 },
     niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: clickerLigado ? 1 : 0, cardapio: 0, fazendeiro: 0, despensa: 0, moinho: 0, tratador: 0, coletor: 0, terreno: 0, barraca: 0, horta: 0 },
@@ -1035,7 +1029,7 @@ export function linhasCardapio(e, agora = e?.ultimo || Date.now()) {
   });
 }
 const fatorBarman = e => (e.funcionarios.neves ? BARMAN : 1) * (1 + arvore(e, 'bar'));
-// Preço de uma porção no bar (já com o Barman, sem a fama/gerente e a inauguração).
+// Preço de uma porção no bar (já com o Barman, sem a fama/gerente).
 export const precoBar = (e, c) => (CULTURAS[c].preco + BAR_EXTRA) * fatorBarman(e);
 // ---- Cozinha do bar (5.2) ----
 // O bar também serve pratos feitos com o que está na despensa. Cada prato vendido paga
@@ -1433,17 +1427,16 @@ export function rendaBar(e) {
   return produtosNoBar(e).reduce((t, c) => t + pedido * precoBar(e, c), 0) * multiplicadorGeral(e) * (1 + nivelImperio(e).bar);
 }
 // Fichas por hora: as máquinas mais as vendas do bar. Com "agora",
-// conta também a inauguração (×2 nas primeiras 48 h).
+// conta também o bônus do dia.
 export function taxaHora(e, agora) {
   const bId = agora != null ? bonusDoDia(agora, e)?.id : null;
   const bar = (rendaBar(e) + rendaCozinha(e)) * (bId === 'bar' ? 1.2 : 1);
-  const t = taxaBase(e) * multiplicadorGeral(e) + bar;
-  return emInauguracao(e, agora) ? t * INAUGURACAO_FATOR : t;
+  return taxaBase(e) * multiplicadorGeral(e) + bar;
 }
 // 5.2.8: o coin/h que aparece na tela é a média das próximas PREVISAO_HORAS se você não voltar,
-// com as regras de verdade (prato vendendo menos, celeiro esvaziando, fazendeiro, inauguração).
+// com as regras de verdade (prato vendendo menos, celeiro esvaziando, fazendeiro).
 // A taxaHora é a deste minuto e continua valendo pro cofre, as gorjetas e as ajudas.
-// bar = só o bar (colheita + cozinha), sem a inauguração, como a etiqueta do bar no salão.
+// bar = só o bar (colheita + cozinha), como a etiqueta do bar no salão.
 export const PREVISAO_HORAS = 3;
 export function previsao(e, agora) {
   const x = structuredClone(e);
@@ -1536,7 +1529,7 @@ function avancarMinutos(e, agora) {
     const limite = taxa * cofreHoras(e);
     const cheio = e.cofre >= limite;
     // Fast-forward: se o cofre já encheu e o fazendeiro/ministro já terminou o expediente, pula direto (evita 20k iterações ociosas).
-    if (cheio && t > autoAte && (!e.inauguracao || t >= e.inauguracao.ate)) {
+    if (cheio && t > autoAte) {
       if (!e.niveis.bar || e.cofre >= limite * 1.25) break;
       t = Math.min(fim, t + HORA);
       continue;
@@ -2141,8 +2134,6 @@ export function receberAjuda(e, valor) {
 // Só no servidor de teste: faz o tempo "ter passado" recuando todas as marcas.
 export function recuarTempo(e, ms) {
   e.inicio -= ms; e.ultimo -= ms; if (e.visto != null) e.visto -= ms;
-  // a inauguração anda junto, senão o tempo pulado cai antes dela e rende sem o ×2
-  if (e.inauguracao) { e.inauguracao.de -= ms; e.inauguracao.ate -= ms; }
   for (const c of e.canteiros) if (c) c.plantado -= ms;
   for (const lista of Object.values(e.bichos || {})) for (const b of lista) if (b.comeu != null) b.comeu -= ms;
   for (const f of Object.values(e.fabricas || {})) for (const p of f.fila) p.fim -= ms;

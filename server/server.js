@@ -1835,7 +1835,7 @@ const perfilUsuarioComilanca = (memberId) => {
 };
 const comilanca = criarComilanca({ io, fichas, diretorio: DATA_DIR, perfilDe: perfilUsuarioComilanca, aoApostar, aoAcertar, aoMudarFichas: atualizarMesas });
 const PORTAIS_LIGADO = process.env.TELINHA_PORTAIS !== '0';
-const portais = criarPortais({ fichas, aoApostar, aoAcertar, aoMudarFichas: atualizarMesas });
+const portais = criarPortais({ fichas, diretorio: DATA_DIR, aoApostar, aoAcertar, aoMudarFichas: atualizarMesas });
 // Apostas estilo Twitch nos canais de voz (apostas.json)
 const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.isOwner(u), diretorio: DATA_DIR, aoAcertar,
   // Saldo mudou na aposta: as mesas de 21 abertas mostram o valor novo nos assentos.

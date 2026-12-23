@@ -329,7 +329,7 @@ test('todas as cores pagam igual', () => {
   for (const cor of CORES) assert.deepEqual(PAGA[cor], PAGA.vermelho);
 });
 
-test('presente: um Super bônus grátis por conta, uma vez só, mesmo reiniciando', async () => {
+test('presente: um Bônus grátis por conta, uma vez só, mesmo reiniciando', async () => {
   const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
   const diretorio = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-presente-'));
   const fichas = new FichasStore();
@@ -342,8 +342,8 @@ test('presente: um Super bônus grátis por conta, uma vez só, mesmo reiniciand
   const antes = fichas.pegar('Ana').saldo;
   const r = ana({ acao: 'presente' });
   assert.equal(r.erro, undefined);
-  assert.equal(r.jogada.modo, 'super');
-  assert.ok(r.jogada.bonus.length > 0, 'é um Super bônus de verdade');
+  assert.equal(r.jogada.modo, 'bonus');
+  assert.ok(r.jogada.bonus.length > 0, 'é um Bônus de verdade');
   assert.equal(fichas.pegar('Ana').saldo, antes + r.premio, 'não cobra nada');
   assert.equal(ana({ acao: 'ver' }).presente, false);
   assert.equal(ana({ acao: 'presente' }).erro, 'Você já abriu o seu presente.');
@@ -351,6 +351,9 @@ test('presente: um Super bônus grátis por conta, uma vez só, mesmo reiniciand
   const conectar = abrir();
   assert.equal(conectar('Ana')({ acao: 'presente' }).erro, 'Você já abriu o seu presente.');
   assert.equal(conectar('Bia')({ acao: 'ver' }).presente, true);
+  // quem já tinha usado o presente antigo (5.2.1) ganha o da 6.0
+  fs.writeFileSync(path.join(diretorio, 'comilanca.json'), JSON.stringify({ version: 1, presente: '5.2.1', usaram: ['Ana'], feitos: [] }));
+  assert.equal(abrir()('Ana')({ acao: 'ver' }).presente, true);
 });
 
 test('cada espantalho pego espanta a turma uma vez (dois na rodada = duas vezes)', () => {

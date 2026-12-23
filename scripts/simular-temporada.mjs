@@ -250,7 +250,7 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
     const prox = t0 + (k + 1 < p.sessoes.length ? d : d + 1) * R.DIA + (p.sessoes[(k + 1) % p.sessoes.length][0] - 3) * R.HORA;
     // tempo fora em passos de meia hora, pra separar o que o bar vendeu de pratos e de colheita
     while (e.ultimo < t) {
-      const passo = Math.min(t, e.ultimo + 30 * R.MIN), h = (passo - e.ultimo) / R.HORA * (R.emInauguracao(e, e.ultimo) ? 2 : 1);
+      const passo = Math.min(t, e.ultimo + 30 * R.MIN), h = (passo - e.ultimo) / R.HORA;
       vendas.pratos += R.rendaCozinha(e) * h; vendas.colheita += R.rendaBar(e) * h;
       R.avancar(e, passo);
     }

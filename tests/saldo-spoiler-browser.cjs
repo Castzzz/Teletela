@@ -1,6 +1,7 @@
-// O contador de coins não pode entregar o resultado: compra o bônus nos Paraguaios e nos Portais e
+// O contador de coins não pode entregar o resultado: compra o bônus e abre o presente nos Paraguaios e nos Portais e
 // confere cada valor que ele mostra do clique até o fim da animação.
-// Rodar: npm run teste:tela -- tests/saldo-spoiler-browser.cjs   (JOGO=portais ou JOGO=comilanca roda um só)
+// Rodar: npm run teste:tela -- tests/saldo-spoiler-browser.cjs   (JOGO=portais ou JOGO=comilanca roda um só;
+// COMO=compra ou COMO=presente idem)
 const { app, BrowserWindow } = require('electron');
 app.commandLine.appendSwitch('mute-audio'); // o som do teste não sai na caixa
 const path = require('node:path');
@@ -53,23 +54,25 @@ app.whenReady().then(async () => {
     portais: { custo: 500, turbo: '.portais-turbo', pronto: '!document.querySelector(".portais-girar").disabled',
       comprar: async w => { await click(w, '.portais-comprar'); await wait(120); await click(w, '[data-comprar="bonus"]'); } },
   };
-  for (const [nome, jogo] of Object.entries(jogos).filter(([n]) => !process.env.JOGO || n === process.env.JOGO)) {
-    const w = await open('Cast', 1920, 1080);
+  for (const [nome, jogo] of Object.entries(jogos).filter(([n]) => !process.env.JOGO || n === process.env.JOGO)) for (const como of ['compra', 'presente'].filter(c => !process.env.COMO || c === process.env.COMO)) {
+    const w = await open(como === 'compra' ? 'Cast' : 'Bia', 1920, 1080), brinde = `.${nome}-presente`;
     await click(w, `.salao-cartao[data-jogo="${nome}"]`);
     await until(w, `!document.querySelector("#jogo-${nome}").hidden && ${jogo.pronto}`, 300);
     await click(w, jogo.turbo); await wait(300);
     const antes = await saldo(w);
     await js(w, `{ const el = document.querySelector('#carteira-21').lastElementChild; window.__vistos = [];
       new MutationObserver(() => window.__vistos.push([Number(el.textContent.replace(/\\D/g, '')), Math.round(performance.now())])).observe(el, { childList: true, characterData: true, subtree: true }); } void 0`);
-    await jogo.comprar(w);
+    await until(w, `!document.querySelector('${brinde}').hidden`);
+    if (como === 'presente') { await print(w, 'presente-' + nome); await click(w, brinde); } else await jogo.comprar(w);
     await until(w, `!(${jogo.pronto})`);
     await until(w, `(document.querySelector('.comilanca-vitoria:not([hidden])')?.click(), ${jogo.pronto})`, 2200);
     await wait(700);
-    const fim = await saldo(w), vistos = await js(w, 'window.__vistos'), { custo } = jogo;
+    const fim = await saldo(w), vistos = await js(w, 'window.__vistos'), custo = como === 'presente' ? 0 : jogo.custo;
     const ultimo = vistos.at(-1)?.[1], cedo = vistos.filter(([v, t]) => v !== antes && v !== antes - custo && ultimo - t > 300);
-    console.log(nome, 'antes', antes, 'fim', fim, 'mostrou', JSON.stringify(vistos.map(([v, t]) => [v, t - vistos[0][1]])));
-    if (fim === antes) throw Error('O bônus não foi comprado em ' + nome);
-    if (cedo.length || !vistos.some(([v]) => v === antes - custo)) throw Error(`O contador entregou o resultado em ${nome}`);
+    console.log(nome, como, 'antes', antes, 'fim', fim, 'mostrou', JSON.stringify(vistos.map(([v, t]) => [v, t - vistos[0][1]])));
+    if (custo && fim === antes) throw Error(`O bônus (${como}) não rodou em ${nome}`);
+    if (cedo.length || custo && !vistos.some(([v]) => v === antes - custo)) throw Error(`O contador entregou o resultado em ${nome}`);
+    if (como === 'presente' && !await js(w, `document.querySelector('${brinde}').hidden`)) throw Error('O presente continuou na tela em ' + nome);
     w.destroy();
   }
   if (errors.length) throw Error(errors.join('\n'));

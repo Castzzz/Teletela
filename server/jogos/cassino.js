@@ -58,9 +58,6 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     relancar = Boolean(relancamento) && relancado !== relancamento;
     if (dados.version !== 1 || !dados.jogadores) throw new Error('cassino.json inválido. Restaure o backup.');
     for (const [chave, j] of Object.entries(dados.jogadores)) if (j?.estado?.versao === 1) jogadores.set(chave, j);
-    // Cassino de antes da inauguração existir (5.1.2) ganha a inauguração a partir de agora.
-    const desde = agora();
-    for (const j of jogadores.values()) if (!j.estado.inauguracao) j.estado.inauguracao = R.novaInauguracao(desde);
     for (const j of jogadores.values()) R.migrarSalao(j.estado);
     // 5.1.6: celeiro de 10 níveis; a irrigação saiu e quem comprou recebe de volta.
     for (const [chave, j] of jogadores) { const devolve = R.migrarFazenda(j.estado); if (devolve) { fichas.pegar(chave, j.nome); fichas.mover(chave, devolve); } }
@@ -70,7 +67,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       if (j.estado.fazenda5) continue;
       migrou = true;
       if (j.estado.temporada === 1) { j.estado.estrelasGarantidas = R.estrelasAte55(j.estado); continue; }
-      const devolve = R.entrarNa60(j.estado, desde);
+      const devolve = R.entrarNa60(j.estado, agora());
       if (devolve) { fichas.pegar(chave, j.nome); fichas.mover(chave, devolve); }
     }
     // A loja das estrelas virou árvore: quem tinha gasto na lista antiga escolhe de novo.
@@ -157,7 +154,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   }
   // Relançamento (5.2.0): a temporada de antes foi a beta. Cassinos e fazendas zeram,
   // ninguém ganha estrela, toda carteira de conta volta pra 5.000 e a temporada 1
-  // começa agora. Cada um ganha a inauguração (×2 por 48 h) ao abrir o cassino novo.
+  // começa agora.
   if (relancar) {
     for (const chave of [...jogadores.keys()]) if (!Object.hasOwn(DEMOS, chave)) jogadores.delete(chave);
     temporada = { numero: 1, inicio: agora(), fim: fimDaTemporada(agora()) };

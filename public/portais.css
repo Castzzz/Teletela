@@ -59,6 +59,9 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) #jogo-portais :not(.por
 .portais-laje-arte { width: min(58%, 7.5rem); }
 .portais-comprar { border-image-source: url(portais/placa-acesa.png); }
 .portais-comprar small { color: #ffe1bd; }
+.portais-presente { border-image-source: url(portais/placa-acesa.png); }
+.portais-presente strong { color: #ffd45c; }
+.portais-presente small { color: #ffe1bd; }
 .portais-ante-estado { padding: .2em .7em .25em; background: var(--tinta); color: #9fbcc4; font-size: .9em; font-weight: 600; }
 .portais-ante[aria-pressed="true"] { border-image-source: url(portais/placa-acesa.png); }
 .portais-ante[aria-pressed="true"] small { color: #ffe1bd; }
@@ -318,5 +321,5 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) #jogo-portais :not(.por
   .portais > .portais-centro { grid-area: 1 / 1; }
   .portais > .portais-compras { grid-area: 2 / 1; grid-template-columns: 1fr 1fr; width: 100%; }
   .portais > .portais-grimorio { grid-area: 3 / 1; }
-  .portais-ultimos { grid-column: 1 / -1; }
+  .portais :is(.portais-ultimos, .portais-presente) { grid-column: 1 / -1; }
 }
