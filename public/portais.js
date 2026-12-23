@@ -3,6 +3,7 @@
 // aqui animamos queda por coluna, clusters 5+ com popup no centro, explosão, nascimento/salto
 // físico/fusão de Fire Portal Wilds com raios convergentes, gravidade real (tumble) e Giros Grátis.
 import { COLS, LINS, SIMBOLOS, IDS_PAGANTES, SCATTER, WILD, COMPRAS, precoCompra, pagaCluster, faixaDoPremio, MAX_WILD_MULT, PAGA_BONUS } from './portais-motor.js';
+import { prenderCarteira } from './carteira-segura.js';
 
 const APOSTAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 // Fora do turbo tudo roda mais devagar, pra dar tempo de ver os Portais somando e se juntando.
@@ -28,7 +29,6 @@ export function configurarPortais({ socket, appState, showToast }) {
   const $ = s => painel.querySelector(s);
   const palco = document.querySelector('#mesa-21');
   const titulo = document.querySelector('#titulo-21');
-  const carteiraEl = document.querySelector('#carteira-21');
   const statusCartao = document.querySelector('.salao-cartao[data-jogo="portais"] .salao-status');
   const gradeEl = $('.portais-grade');
   const fxEl = $('.portais-fx');
@@ -348,10 +348,8 @@ export function configurarPortais({ socket, appState, showToast }) {
   function atualizarCarteira(c) {
     if (!c) return;
     saldo = c.saldo;
-    if (carteiraEl) {
-      const val = carteiraEl.lastElementChild;
-      if (val) val.textContent = fmt(c.saldo);
-    }
+    // Quem escreve no contador é a mesa (vinte-e-um.js), que respeita a trava do prêmio.
+    window.dispatchEvent(new CustomEvent('teletela-carteira', { detail: { carteira: c, de: 'portais' } }));
     atualizarComprasMenu();
   }
 
@@ -563,6 +561,7 @@ export function configurarPortais({ socket, appState, showToast }) {
     atualizarBotoes();
     som.girar();
 
+    const trava = prenderCarteira();
     const pedido = modo === 'girar' ? { acao: 'girar', aposta: ap } : { acao: 'comprar', modo, aposta: ap };
     const r = await new Promise(resolve => {
       socket.timeout(10000).emit('portais', pedido, (err, resp) => resolve(err ? { erro: 'Servidor não respondeu.' } : resp));
@@ -571,12 +570,15 @@ export function configurarPortais({ socket, appState, showToast }) {
     if (!r || r.erro) {
       rodando = false;
       autoRestantes = 0;
+      trava.soltar();
       if (r?.carteira) atualizarCarteira(r.carteira);
       atualizarBotoes();
       showToast(r?.erro || 'Não foi possível girar.', 'error');
       return;
     }
 
+    trava.chegou(r.premio);
+    atualizarCarteira(r.carteira); // por enquanto só a aposta saindo
     const acum = { v: 0 };
     try {
       await animarGiro(r.jogada.base.eventos, acum);
@@ -595,11 +597,11 @@ export function configurarPortais({ socket, appState, showToast }) {
         girosEl.hidden = true;
       }
       animarGanhoAte(r.premio, 200);
-      atualizarCarteira(r.carteira);
       registrarHistorico(modo, custo, r.premio, r.jogada.fator);
       if (r.jogada.bonus?.length || faixaDoPremio(r.premio, custo, { modo, aposta: ap })) await mostrarVitoria(r.premio, custo, modo);
     } finally {
       rodando = false;
+      trava.soltar(); // só depois da contagem do prêmio grande
       painel.classList.remove('em-bonus', 'bonus-dourado');
       atualizarBotoes();
     }

@@ -72,15 +72,25 @@ app.whenReady().then(async () => {
   await until(a, 'Boolean(document.querySelector(".cml-reacao-voa"))');
   await print(b, 's2-assistindo'); await cabe(b, 'assistindo 1080p');
 
+  // O contador de quem vai junto também não pode entregar o resultado antes da animação
+  const vigiar = w => js(w, `{ const el = document.querySelector('#carteira-21').lastElementChild; window.__vistos = []; window.__olho?.disconnect();
+    (window.__olho = new MutationObserver(() => window.__vistos.push([Number(el.textContent.replace(/\\D/g, '')), Math.round(performance.now())]))).observe(el, { childList: true, characterData: true, subtree: true }); } void 0`);
+  const semSpoiler = async (w, onde, antes, custo) => {
+    const v = await js(w, 'window.__vistos'), fim = v.at(-1)?.[1];
+    console.log(onde, 'antes', antes, 'mostrou', JSON.stringify(v.map(([x, t]) => [x, t - v[0][1]])));
+    if (v.some(([x, t]) => x !== antes && x !== antes - custo && fim - t > 300)) throw Error('O contador entregou o resultado: ' + onde);
+  };
   // Carona: os dois veem o mesmo giro e a carteira do carona fecha a conta
   await click(b, '[data-carona-toggle]');
   await until(b, 'document.querySelector(".cml-carona-bar").classList.contains("ativo")');
   await click(a, '.comilanca-turbo');
   const antes = await saldo(b), apostaB = Number((await texto(b, '.cml-carona-bar output')).replace(/\D/g, ''));
+  await vigiar(b);
   await click(a, '.comilanca-girar');
   await until(b, 'document.querySelectorAll(".comilanca-historico span").length === 1', 1200);
   const premio = Number((await texto(b, '.comilanca-historico span')).replace(/\D/g, ''));
   await until(b, `Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, "")) === ${antes - apostaB + premio}`);
+  await semSpoiler(b, 'carona', antes, apostaB);
   await click(b, '[data-carona-toggle]');
   await until(b, '!document.querySelector(".cml-carona-bar").classList.contains("ativo")');
   await until(a, '!document.querySelector(".comilanca-girar").disabled', 1200);
@@ -95,6 +105,7 @@ app.whenReady().then(async () => {
   await click(a, '[data-vaq-criar]');
   await until(b, '!document.querySelector(".cml-vaquinha-card").hidden && document.querySelectorAll("[data-vaq-colocar]").length > 1');
   await print(b, 's4-vaquinha'); await cabe(b, 'vaquinha 1080p');
+  await vigiar(a); await vigiar(b);
   await js(b, '[...document.querySelectorAll("[data-vaq-colocar]")].at(-1).click();void 0');
   await until(a, '!document.querySelector(".cml-contagem-overlay").hidden');
   await until(a, '!document.querySelector(".cml-racha-overlay").hidden', 1500);
@@ -102,6 +113,7 @@ app.whenReady().then(async () => {
   const total = Number((await texto(a, '.cml-racha-total')).replace(/\D/g, ''));
   await until(a, '!document.querySelector(".comilanca-girar").disabled', 400); await wait(600);
   if (await saldo(a) + await saldo(b) !== sa + sb - 30 + total) throw Error('A vaquinha não fechou a conta: ' + [sa, sb, total, await saldo(a), await saldo(b)]);
+  await semSpoiler(a, 'vaquinha (dono)', sa - 10, 0); await semSpoiler(b, 'vaquinha (amigo)', sb, 20);
   await print(b, 's5-racha');
   await click(a, '.cml-fechar-racha'); await click(b, '.cml-fechar-racha');
 

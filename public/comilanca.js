@@ -4,6 +4,7 @@
 // medidor, espantalho, bomba, briga e as compras.
 import { criarSons } from './sons-mesa.js';
 import { PAGA, NIVEIS, CORES, ESCALA, MOEDAS, MEDIDOR, MAX_BAUS, COMPRAS, precoCompra } from './comilanca-motor.js';
+import { prenderCarteira } from './carteira-segura.js';
 
 const COR_HEX = { vermelho: '#e5322d', azul: '#2f7fe8', verde: '#22b45a', roxo: '#9a48e0' };
 const COR_CLARA = { vermelho: '#ff9b8f', azul: '#8cc9ff', verde: '#86f0a6', roxo: '#d6a6ff' };
@@ -1393,6 +1394,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
       vaquinha = false,
       racha = null,
       hostPremio = null,
+      trava = null, // segura o prêmio no contador de coins até a animação acabar
       meuGiro = !remoto || vaquinha, // apostei neste giro: entra nos meus últimos giros
       jogadaSeq = 0,
     } = opts;
@@ -1480,7 +1482,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
       pulsarGanho();
       mostrarPlacarRacha(premioExibido, racha);
     }
-    window.teletelaPremioSegurado = 0;
+    trava?.soltar();
     if (r.carteira) novaCarteira(r.carteira);
     else if (carteiraPosGiro && carteiraPosGiro.jogadaSeq === jogadaSeqAtiva) {
       novaCarteira(carteiraPosGiro.carteira);
@@ -1518,20 +1520,23 @@ export function configurarComilanca({ socket, appState, showToast }) {
     tocar.precarregar();
     const compra = Boolean(modo);
     const pedido = brinde ? { acao: 'presente' } : compra ? { acao: 'comprar', modo, aposta: aposta(), turbo } : { acao: 'girar', aposta: aposta(), turbo };
+    const trava = prenderCarteira();
     const r = await new Promise(resolve => socket.timeout(8000).emit('comilanca', pedido,
       (erro, x) => resolve(erro ? { erro: 'O servidor não respondeu.' } : x || {})));
     if (brinde && r.presente === false) presente = false;
     if (r.erro) {
       showToast(r.erro, 'error'); tocar('bater', 0, .25);
+      trava.soltar();
       if (r.carteira) novaCarteira(r.carteira);
       rodando = false; desenharControles();
       return false;
     }
     const ap = aposta();
     const custoJogada = compra ? precoCompra(modo, ap) : ap;
-    window.teletelaPremioSegurado = r.premio;
+    trava.chegou(r.premio);
     novaCarteira(r.carteira);
-    return reproduzirJogada(r, {
+    try { return await reproduzirJogada(r, {
+      trava,
       apostaBase: ap,
       custoBase: custoJogada,
       compra,
@@ -1539,7 +1544,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
       escala: 1,
       premioExibido: r.premio,
       jogadaSeq: r.jogadaSeq || 0,
-    });
+    }); } finally { trava.soltar(); }
   }
 
   // Giros automáticos: gira N vezes seguidas, gastando da carteira; para sem coins,
@@ -1865,11 +1870,15 @@ export function configurarComilanca({ socket, appState, showToast }) {
     desenharSocial();
   }
 
+  function largarFila() { for (const d of filaJogadas.splice(0)) d.trava?.soltar(); }
+
   async function processarJogadaRecebida(dados) {
     if (!ativo()) return;
     if (dados.hostChave !== (assistindo || minhaChave())) return;
-    if (rodando) { filaJogadas.push(dados); return; }
     const eu = minhaChave();
+    // O prêmio fica preso já na chegada, mesmo que este giro ainda espere a vez na fila.
+    dados.trava ??= prenderCarteira((dados.vaquinha ? dados.racha?.find(x => x.chave === eu)?.premio : dados.caronas?.[eu]?.premio) || 0);
+    if (rodando) { filaJogadas.push(dados); return; }
     const minhaCarona = dados.caronas?.[eu];
     if (minhaCarona?.saiuSemSaldo) {
       caronaCfg.ativo = false;
@@ -1883,12 +1892,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     const escala = dados.vaquinha ? 1 : (minhaCarona && !minhaCarona.saiuSemSaldo ? minhaCarona.aposta / dados.apostaHost : 1);
     const premioExibido = dados.vaquinha ? dados.premioHost : (minhaCarona && !minhaCarona.saiuSemSaldo ? minhaCarona.premio : dados.premioHost);
     const custoBase = dados.vaquinha ? (minhaCotaVaq?.cota || dados.custoHost) : (minhaCarona && !minhaCarona.saiuSemSaldo ? minhaCarona.custo : dados.custoHost);
-    if (minhaCarona && !minhaCarona.saiuSemSaldo) {
-      window.teletelaPremioSegurado = minhaCarona.premio;
-    } else if (minhaCotaVaq) {
-      window.teletelaPremioSegurado = minhaCotaVaq.premio;
-    }
-    await reproduzirJogada(
+    try { await reproduzirJogada(
       { jogada: dados.jogada, premio: premioExibido, jogadaSeq: dados.jogadaSeq },
       {
         apostaBase: dados.apostaHost,
@@ -1903,8 +1907,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
         hostPremio: dados.premioHost,
         meuGiro: Boolean(minhaCotaVaq || (minhaCarona && !minhaCarona.saiuSemSaldo)),
         jogadaSeq: dados.jogadaSeq,
+        trava: dados.trava,
       },
-    );
+    ); } finally { dados.trava.soltar(); }
   }
 
   // Cliques na UI Social
@@ -1927,7 +1932,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     if (b.classList.contains('cml-sair-sala')) {
       const r = await pedirSocial({ acao: 'sair-sala' });
       if (r?.minhaChave) euChave = r.minhaChave;
-      assistindo = null; escalaVisual = 1; filaJogadas = [];
+      assistindo = null; escalaVisual = 1; largarFila();
       if (r?.sala) salaAtual = r.sala;
       if (Array.isArray(r?.salas)) salasAbertas = r.salas;
       $('.cml-racha-overlay').hidden = true;
@@ -2037,7 +2042,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
   // A internet caiu: o servidor já fechou a sala e devolveu as cotas. Volta pro próprio jogo.
   socket.on('connect', () => {
     const assistia = assistindo;
-    auto = 0; assistindo = null; filaJogadas = []; carteiraPosGiro = null; vaquinhaFormAberta = false; caronaCfg.ativo = false; salaAtual = null;
+    auto = 0; assistindo = null; largarFila(); carteiraPosGiro = null; vaquinhaFormAberta = false; caronaCfg.ativo = false; salaAtual = null;
     clearInterval(contagemTimer); $('.cml-contagem-overlay').hidden = true;
     if (assistia) showToast('A conexão caiu e você voltou pro seu jogo.', 'info', 3200);
     desenharSocial(); desenharControles();
@@ -2061,7 +2066,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
   });
   socket.on('comilanca:sala-fechada', d => {
     if (assistindo && d?.hostChave === assistindo) {
-      assistindo = null; escalaVisual = 1; filaJogadas = [];
+      assistindo = null; escalaVisual = 1; largarFila();
       showToast(d.motivo || 'A sala foi encerrada.', 'info', 3200);
       pedirSocial({ acao: 'ver' }).then(r => {
         if (r?.sala) salaAtual = r.sala;

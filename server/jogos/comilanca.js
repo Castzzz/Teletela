@@ -364,7 +364,6 @@ export function criarComilanca({
       carteiras[item.chave] = fichas.resumo(item.chave, item.nome);
     }
     gravar();
-    aoMudarFichas();
 
     sala.jogadaSeq++;
     sala.emGiro = true;
@@ -392,6 +391,7 @@ export function criarComilanca({
       },
     };
     if (io) io.to(salaRoom(sala.hostChave)).emit('comilanca:jogada', payloadBase);
+    aoMudarFichas(); // depois da jogada: o app já prendeu o prêmio e o saldo novo não entrega o final
     for (const item of racha) {
       emitirParaConta(item.chave, 'comilanca:carteira-pos-giro', {
         jogadaSeq: sala.jogadaSeq,
@@ -793,8 +793,6 @@ export function criarComilanca({
         };
       }
 
-      aoMudarFichas();
-
       const jogadaObj = {
         base: { eventos: jogada.base.eventos },
         bonus: jogada.bonus.map(r => ({ eventos: r.eventos, ...(r.saideira ? { saideira: true } : {}) })),
@@ -836,6 +834,7 @@ export function criarComilanca({
         }
         emitirSala(sala);
       }
+      aoMudarFichas(); // depois da jogada (ver dispararVaquinha)
 
       cb({
         carteira: carteira(),
