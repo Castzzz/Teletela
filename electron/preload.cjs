@@ -14,6 +14,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Som de um app só (Windows): PCM 16-bit 48 kHz estéreo vindo do telinha-audio.exe
   startWinAudio: (sourceId) => ipcRenderer.invoke('start-win-audio', sourceId),
   stopWinAudio: () => ipcRenderer.invoke('stop-win-audio'),
+  // Passar o controle: o amigo joga por este PC (só Windows; quem joga pode estar em qualquer app de PC)
+  controleChecar: () => ipcRenderer.invoke('controle-checar'),
+  controleIniciar: (opcoes) => ipcRenderer.invoke('controle-iniciar', opcoes),
+  controleParar: () => ipcRenderer.invoke('controle-parar'),
+  controleDriver: () => ipcRenderer.invoke('controle-driver'),
+  controleDados: (pacote) => ipcRenderer.send('controle-dados', pacote),
+  onControleAviso: (callback) => {
+    ipcRenderer.removeAllListeners('controle-aviso');
+    ipcRenderer.on('controle-aviso', (_event, aviso) => callback(aviso));
+  },
   // Preferências (perfil, volumes por pessoa, atalhos) guardadas no app, não no link da sala
   getPrefs: () => ipcRenderer.invoke('prefs-get'),
   getIdleSeconds: () => ipcRenderer.invoke('system-idle-seconds'),

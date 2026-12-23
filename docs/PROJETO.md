@@ -372,6 +372,7 @@ electron/
   bin/                     telinha-audio.exe compilado (FORA DO GIT, gerado no build)
 
 native/win-audio/          Auxiliar do Windows que captura o som de UM programa só (C++)
+native/controle/           Auxiliar do Windows que repete controle, teclado e mouse do amigo (C++; vigem/ é o ViGEmClient, MIT)
 android/                  APK Android (WebView local, permissões e serviço da call)
 scripts/build-android.sh  Gera somente o APK de teste, sem publicar nem alterar a VM
 build/                     Ícone do app pro electron-builder (icon.svg é a fonte; png/ico gerados)
@@ -2574,6 +2575,19 @@ depois de 13 h. Teste de ponta a ponta com SFU real:
 Carga: `tests/gravacao-longa-browser.cjs` (`GRAVACAO_PESSOAS`, `GRAVACAO_MINUTOS`, `GRAVACAO_CENARIO=
 normal|matar-sfu|reiniciar-node`). Em 19/12/2026, 7 pessoas com tom contínuo por 20 min: ~32 MB
 por pessoa por hora (12 h com 7 ≈ 2,7 GB), SFU ~69 MB e ~9% de um núcleo, zip pronto em 0,2 s.
+
+### Passar o controle (jogar no PC do amigo)
+
+Estilo Parsec, só no app de PC. Quem empresta precisa estar no **Windows** e transmitindo; quem joga usa Windows ou Linux.
+O botão aparece em cima da transmissão (`controleRemoto.botao`) quando o servidor manda `controleRemoto: true` no `room-info`.
+
+- **Servidor** (`server/controle-remoto.js`, evento `controle-remoto`): só apresenta os dois (`pedir`, `responder`, `sinal`, `parar`). Uma pessoa por vez; pedido vale 30 s; teclado só se foi pedido **e** liberado; acaba sozinho se alguém sai, para de transmitir ou perde o acesso (`conferir`).
+- **Mídia** (`public/controle-remoto.js`): conexão WebRTC própria, direta entre os PCs, fora do SFU. Reserva de imagem zerada (`jitterBufferTarget = 0`), som e vídeo em streams separados (juntos, o navegador atrasa a imagem pra casar com o som) e `maintain-resolution` (com o padrão, começava em 180p e levava uns 13 s pra subir). Só STUN: rede muito fechada dos dois lados não liga, e a tela avisa.
+- **Comandos** (`public/controle-protocolo.js`): dois canais, `controle` (sem ordem nem reenvio, com número de sequência) e `comandos` (na ordem). O app de quem empresta confere tipo, tamanho e permissão antes de repassar.
+- **Windows** (`electron/controle-remoto.cjs` → `teletela-controle.exe`): controle de Xbox virtual pelo ViGEmBus, que a pessoa instala uma vez, e `SendInput` pra teclado e mouse. Transmitindo uma **janela**, tudo fica preso ao programa dela; com a **tela inteira**, a pessoa mexe no PC todo (o aviso diz isso). Tecla Windows nunca passa. Um segundo sem sinal solta tudo.
+- **Tomar de volta:** botão ou `Ctrl+Alt+F12`, que funciona com o jogo na frente. `setGlobalHotkeys` limpa os atalhos, por isso chama `controleRemoto.atalho()`.
+- **Limites:** jogo aberto como administrador ignora o teclado e mouse simulados; antitrapaça pode recusar; o ViGEmBus foi arquivado pelo autor (funciona, sem versões novas).
+- **Testes:** `tests/controle-remoto.test.js` e `tests/controle-remoto-browser.cjs` (ajudante de mentira: nada é apertado no PC).
 
 ### Conversas privadas entre amigos
 
