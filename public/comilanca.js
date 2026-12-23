@@ -71,6 +71,7 @@ function instalarDesenhos() {
   svg.innerHTML = '<defs>'
     + CORES.flatMap(cor => Array.from({ length: NIVEIS }, (_, nivel) => simboloJoia(cor, nivel))).join('')
     + NOMES_ESPECIAIS.map(simboloEspecial).join('')
+    + ['chave', 'urubu', 'gaiola', 'trem'].map(n => `<symbol id="cml-${n}" viewBox="0 0 64 64"><image href="colheita/${n}.png" width="64" height="64" style="image-rendering:pixelated"/></symbol>`).join('')
     + MOEDAS.map(simboloMoeda).join('')
     + '</defs>';
   document.body.prepend(svg);
@@ -188,9 +189,11 @@ export function configurarComilanca({ socket, appState, showToast }) {
     [usar('briga'), '<b>Briga</b>: quando amigos ficam grudados sem o que comer (sempre com 3+, às vezes em dupla), saem brigando pelo mapa, limpam as pedras do caminho e recolhem trevos, moedas, espantalhos e bombas.'],
     [usar('troca'), '<b>Troca</b>: se ninguém mais tem o que comer, dois amigos encostados trocam de lugar quando isso deixa um deles continuar.'],
     [usar('trevo'), '<b>Trevo</b>: 3 no mesmo giro dão 5 giros grátis, que guardam a grade, os níveis e o medidor. Dentro do bônus, cada trevo dá +1 giro grátis.'],
+    [usar('trem'), '<b>Trem Locomotivo</b>: estações de trilho aparecem nas bordas esquerda e direita. Se um amigo pisar no trilho e puder comer do outro lado, embarca na locomotiva, joga especiais na grade e desembarca no lado oposto!'],
+    [usar('chave') + usar('urubu'), '<b>Chave &amp; Urubu</b>: coletar a chave solta o Urubu da gaiola! Ele come pedras de qualquer cor e duela com os amigos. Se derrotar os 4, abre o <b>Jogo das Moedas</b>!'],
   ].map(([s, t]) => `<li><span class="icones">${s}</span><span>${t}</span></li>`).join('');
 
-  const ICONE_COMPRA = { caca: 'trevo', pipoca: 'pipoca', grade: 'bau', bonus: 'nivel', super: 'prisma' };
+  const ICONE_COMPRA = { caca: 'trevo', pipoca: 'pipoca', grade: 'bau', urubu: 'urubu', bonus: 'nivel', super: 'prisma' };
   function desenharControles() {
     const saldo = carteira?.saldo;
     const semCoins = comConta() && saldo != null && saldo < aposta();
@@ -761,6 +764,29 @@ export function configurarComilanca({ socket, appState, showToast }) {
 
   // Estado da jogada em andamento: base pra Big/Super/COLHEITA! é sempre a aposta (nunca o preço do bônus).
   let jogada = null; // { aposta, custo, compra }
+  function setEstadoGaiola(estado = 'preso') {
+    const g = $('.cml-gaiola-hud');
+    if (!g) return;
+    g.classList.toggle('armada', estado === 'armada');
+    g.classList.toggle('aberta', estado === 'aberta');
+    const tag = g.querySelector('.cml-gaiola-tag');
+    if (tag) {
+      tag.hidden = estado === 'preso';
+      tag.textContent = estado === 'armada' ? 'CHAVE!' : 'SOLTO!';
+    }
+  }
+  function desenharTrilhos(trilhos = []) {
+    grade.querySelectorAll('.cml-trilho').forEach(el => el.remove());
+    for (const tr of trilhos) {
+      for (const [ladoTr, [tx, ty]] of [['esq', tr.esq], ['dir', tr.dir]]) {
+        const el = document.createElement('span');
+        el.className = `cml-trilho ${ladoTr}`;
+        el.style.setProperty('--x', tx);
+        el.style.setProperty('--y', ty);
+        grade.prepend(el);
+      }
+    }
+  }
 
   // ---------- Animar uma rodada do motor ----------
   async function tocarRodada(r, acumulado, { emBonus = false, aoGanharGiro = null } = {}) {
@@ -792,7 +818,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
         apagarCaminho();
         amigoColetando = null; ganhoPegada = 0;
         await esvaziarGrade();
+        setEstadoGaiola('preso');
         mudarLado(ev.lado); niveis = { ...ev.niveis }; desenharTurma(); mostrarMedidor(ev.medidor, ev.baus);
+        desenharTrilhos(ev.trilhos || []);
         desenharGrade(ev.grade);
         somQueda(ev.lado);
         await espera(RITMO.entrada);
@@ -870,6 +898,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
           }
           if (ev.simbolo.t === 'prisma') await impactoEpico();
           if (ev.simbolo.t === 'espantalho') { espantalhosArmados++; mostrarArmados({ trevos, bombas: bombasArmadas, espantalhos: espantalhosArmados }); etiqueta('Espantalho armado!', cor); fxEsp = 'vento'; }
+          if (ev.simbolo.t === 'chave') { setEstadoGaiola('armada'); etiqueta('🔑 Chave da gaiola!', '#fee761'); fxEsp = 'brilho'; }
           if (ev.simbolo.t === 'bomba') { bombasArmadas++; mostrarArmados({ trevos, bombas: bombasArmadas, espantalhos: espantalhosArmados }); etiqueta('Bomba armada!', '#ff8040'); fxEsp = 'explosao'; }
           if (ev.simbolo.t === 'cogumelo') { etiqueta('Cogumelo!', cor); fxEsp = 'cogumelo'; }
           if (ev.simbolo.t === 'pipoca') { etiqueta('Pipoca!', cor); fxEsp = 'brilho'; }
@@ -1063,6 +1092,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         }
         if (ev.lado !== lado) {
           mudarLado(ev.lado);
+          if (ev.trilhos) desenharTrilhos(ev.trilhos);
           animar(grade, [{ scale: .94 }, { scale: 1.03, offset: .6 }, { scale: 1 }], { duration: tempo(340), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
           etiqueta(`Bomba! Grade ${ev.lado}×${ev.lado}`, '#ff9442');
         } else etiqueta('Bomba!', '#ff9442');
@@ -1184,6 +1214,250 @@ export function configurarComilanca({ socket, appState, showToast }) {
         desenharGrade(ev.grade, ev.novas);
         somQueda(ev.novas.length);
         await espera(trevos === 2 && !emBonus ? RITMO.avalanche * 1.28 : RITMO.avalanche);
+      } else if (ev.t === 'trem') {
+        // Trem Locomotivo (Pirots 3): chega pelo trilho perimetral, embarca o pássaro, dá a volta
+        // pela ferrovia jogando especiais em arco e desembarca o pássaro na estação oposta!
+        const elA = amigosEl[ev.amigo], corNomeA = CORES[ev.amigo];
+        const daEsq = ev.de[0] === 0;
+        const xIni = daEsq ? -5.5 : 105.5, xFim = daEsq ? 105.5 : -5.5;
+        const yIni = ((ev.de[1] + 0.5) / lado) * 100;
+        const yFim = ((ev.para[1] + 0.5) / lado) * 100;
+        etiqueta('🚂 Trem Locomotivo!', '#fee761');
+        tocar.tom([[587, 0], [740, .06], [587, .16], [740, .22]], { onda: 'triangle', dura: .28, volume: .085 });
+        tremerCaixa(3.5, 220);
+
+        const tremEl = document.createElement('div');
+        tremEl.className = 'cml-trem-el';
+        tremEl.innerHTML = `<img class="cml-trem-img" src="colheita/trem.png" alt="" draggable="false"><span class="cml-trem-passageiro" hidden>${rosto(corNomeA)}</span>`;
+        tremEl.style.left = `${xIni}%`;
+        tremEl.style.top = `${Math.min(108, yIni + 26)}%`;
+        grade.append(tremEl);
+
+        const moverTrem = (lx, ly, durMs, virarEsq = false) => new Promise(res => {
+          tremEl.classList.toggle('para-esquerda', virarEsq);
+          const a = animar(tremEl, [
+            { left: tremEl.style.left, top: tremEl.style.top },
+            { left: `${lx}%`, top: `${ly}%` },
+          ], { duration: tempo(durMs), easing: 'cubic-bezier(0.35, 0, 0.25, 1)', fill: 'forwards' });
+          tremEl.style.left = `${lx}%`;
+          tremEl.style.top = `${ly}%`;
+          if (a) a.onfinish = () => res(); else res();
+        });
+
+        // 1) Chega pelo trilho lateral até a estação de embarque
+        await moverTrem(xIni, yIni, 340, !daEsq);
+        // 2) Embarque do pássaro na cabine
+        if (elA) {
+          animar(elA.querySelector('.rosto'), [
+            { transform: 'scale(1)', opacity: 1 },
+            { transform: `translateX(${daEsq ? '-65%' : '65%'}) translateY(-30%) scale(.55)`, opacity: 0 },
+          ], { duration: tempo(210), easing: 'ease-in' });
+          await espera(210);
+          elA.style.opacity = '0';
+        }
+        const passEl = tremEl.querySelector('.cml-trem-passageiro');
+        if (passEl) passEl.hidden = false;
+        tocar.tom([[660, 0], [880, .06]], { onda: 'triangle', dura: .12, volume: .06 });
+        await espera(140);
+
+        // 3) Percorre a ferrovia perimetral (sobe borda -> cruza topo soltando especiais -> desce borda oposta)
+        await moverTrem(xIni, -5, 360, !daEsq);
+        const soltaEspeciais = (ev.especiais || []).map(([sx, sy, simb], idxEsp) => setTimeout(() => {
+          trocarPeca(sx, sy, simb, true);
+          faiscas(sx, sy, '#fee761', 7);
+          tocarFx('magia', sx, sy, { escala: 1.75, quadroMs: 34 });
+          tocar.tom([[784 + idxEsp * 140, 0]], { onda: 'triangle', dura: .1, volume: .065 });
+        }, tempo(180 + idxEsp * 210)));
+        await moverTrem(xFim, -5, 620, !daEsq);
+        await moverTrem(xFim, yFim, 380, daEsq);
+        for (const tid of soltaEspeciais) clearTimeout(tid);
+        // Garante que todos especiais já estejam na grade
+        for (const [sx, sy, simb] of ev.especiais || []) {
+          if (pecas.get(`${sx},${sy}`)?.dataset?.tipo !== simb.t) trocarPeca(sx, sy, simb, false);
+        }
+
+        // 4) Desembarque do pássaro na estação oposta + locomotiva sai pelo trilho
+        if (passEl) passEl.hidden = true;
+        if (elA) {
+          elA.classList.add('sem-transicao');
+          posicionar(elA, ev.para[0], ev.para[1]);
+          void elA.offsetWidth;
+          elA.classList.remove('sem-transicao');
+          elA.style.opacity = '1';
+          tocarFx('poeira', ev.para[0], ev.para[1], { escala: 1.25, quadroMs: 28 });
+          animar(elA.querySelector('.rosto'), [
+            { transform: `translateX(${daEsq ? '55%' : '-55%'}) translateY(-42%) scale(.75, 1.22)` },
+            { transform: 'translateY(4%) scale(1.16, .85)', offset: .66 },
+            { transform: 'translateY(0) scale(1)' },
+          ], { duration: tempo(300), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+        }
+        moverTrem(xFim, 112, 340, daEsq).then(() => tremEl.remove());
+        if (ev.chegada) {
+          const ck = ev.para.join(','), pc = pecas.get(ck);
+          if (pc) { pecas.delete(ck); pc.remove(); }
+          mostrarMedidor(ev.chegada.medidor, ev.chegada.baus);
+          if (ev.chegada.valor) {
+            total = ev.chegada.total;
+            const multAposta = jogada ? ev.chegada.valor / jogada.aposta : 0;
+            voar('+' + fmt(ev.chegada.valor * escalaVisual), ev.para[0], ev.para[1], COR_CLARA[corNomeA], multAposta);
+            pulsarGanho((acumulado + ev.chegada.total) * escalaVisual);
+          }
+        }
+        await espera(260);
+      } else if (ev.t === 'urubu_solta') {
+        await encerrarPegada();
+        limparTrilha();
+        setEstadoGaiola('aberta');
+        grade.classList.add('clima-urubu');
+        tremerCaixa(6, 340);
+        tocar.tom([[185, 0], [233, .08], [277, .16], [185, .28]], { onda: 'sawtooth', dura: .34, volume: .06 });
+        await mostrarAviso('O URUBU ESCAPOU!', 'Varre por cor · Derrote os 4 pro Jogo das Moedas!', 1350);
+        grade.querySelector('.cml-urubu-el')?.remove();
+        const uEl = document.createElement('div');
+        uEl.className = 'cml-urubu-el';
+        uEl.innerHTML = `<span class="cml-sombra" aria-hidden="true"></span><div class="rosto"><img src="colheita/urubu.png" alt="" draggable="false"></div>`;
+        posicionar(uEl, ev.x, ev.y);
+        grade.append(uEl);
+        tocarFx('poeira', ev.x, ev.y, { escala: 1.5, quadroMs: 32 });
+        await espera(300);
+      } else if (ev.t === 'urubu_cor') {
+        const uEl = grade.querySelector('.cml-urubu-el');
+        if (uEl) uEl.style.setProperty('--cor-foco', COR_HEX[ev.cor] || '#c87aff');
+      } else if (ev.t === 'urubu_anda') {
+        const uEl = grade.querySelector('.cml-urubu-el');
+        if (uEl) {
+          if (ev.de && ev.para[0] !== ev.de[0]) uEl.classList.toggle('para-esquerda', ev.para[0] < ev.de[0]);
+          uEl.classList.remove('pulando'); void uEl.offsetWidth; uEl.classList.add('pulando');
+          posicionar(uEl, ev.para[0], ev.para[1]);
+        }
+        const chave = ev.para.join(','), p = pecas.get(chave);
+        if (p) { pecas.delete(chave); p.remove(); }
+        mostrarMedidor(ev.medidor, ev.baus);
+        if (ev.valor) {
+          total = ev.total;
+          const multAposta = jogada ? ev.valor / jogada.aposta : 0;
+          const corPop = ev.simbolo?.cor ? COR_CLARA[ev.simbolo.cor] : '#e6b8ff';
+          voar('+' + fmt(ev.valor * escalaVisual), ev.para[0], ev.para[1], corPop, multAposta);
+          pulsarGanho((acumulado + ev.total) * escalaVisual);
+          faiscas(ev.para[0], ev.para[1], COR_HEX[ev.simbolo?.cor] || '#c87aff', 4);
+          tocar.tom([[490 + Math.min(620, (ev.medidor || 0) * 22), 0]], { onda: 'triangle', dura: .1, volume: .06 });
+        }
+        await espera(255);
+      } else if (ev.t === 'urubu_duelo') {
+        // Coreografia cinematográfica em 3 atos (Encarada -> Choque -> Veredito)
+        const uEl = grade.querySelector('.cml-urubu-el'), elA = amigosEl[ev.amigo];
+        const nomeAmigo = TURMA[CORES[ev.amigo]];
+        // ATO 1: Encarada sob holofote faroeste
+        grade.classList.add('em-duelo');
+        uEl?.classList.add('em-foco', 'duelo-tenso');
+        elA?.classList.add('em-foco', 'duelo-tenso');
+        etiqueta(`⚔️ DUELO! ${nomeAmigo} vs Urubu`, '#fee761');
+        tocar.tom([[392, 0], [370, .14], [349, .28], [294, .44]], { onda: 'triangle', dura: .52, volume: .07 });
+        await espera(740);
+        // ATO 2: Choque / Briga no meio
+        uEl?.classList.remove('duelo-tenso');
+        elA?.classList.remove('duelo-tenso');
+        const mx = (ev.de[0] + ev.para[0]) / 2, my = (ev.de[1] + ev.para[1]) / 2;
+        tremerCaixa(9, 420);
+        grade.classList.add('clarao'); setTimeout(() => grade.classList.remove('clarao'), 180);
+        tocarFx('explosao', mx, my, { escala: 2.3, quadroMs: 36 });
+        tocarFx('fogo', ev.para[0], ev.para[1], { escala: 1.7, quadroMs: 36 });
+        faiscas(mx, my, '#fee761', 12);
+        tocar.tom([[220, 0], [520, .05], [165, .13], [440, .20]], { onda: 'sawtooth', dura: .32, volume: .08 });
+        await espera(460);
+        // ATO 3: Veredito com voo de nocaute
+        if (ev.vencedor === 'urubu') {
+          if (elA) {
+            animar(elA.querySelector('.rosto'), [
+              { transform: 'scale(1) rotate(0deg)', opacity: 1 },
+              { transform: 'translateY(-130%) scale(1.25) rotate(540deg)', opacity: 0 },
+            ], { duration: tempo(520), easing: 'cubic-bezier(0.4, 0, 1, 1)' });
+            setTimeout(() => elA.classList.add('nocauteado'), tempo(460));
+          }
+          if (uEl) posicionar(uEl, ev.para[0], ev.para[1]);
+          etiqueta(`🦅 Urubu venceu! (${ev.derrotados}/4)`, '#ff6b8b');
+          tocar.tom([[440, 0], [554, .08], [659, .16]], { onda: 'square', dura: .24, volume: .065 });
+        } else {
+          if (uEl) {
+            animar(uEl.querySelector('.rosto'), [
+              { transform: 'scale(1) rotate(0deg)', opacity: 1 },
+              { transform: 'translateY(-150%) scale(.7) rotate(-540deg)', opacity: 0 },
+            ], { duration: tempo(540), easing: 'cubic-bezier(0.4, 0, 1, 1)' });
+          }
+          if (elA) {
+            animar(elA.querySelector('.rosto'), [
+              { transform: 'scale(1)' }, { transform: 'translateY(-28%) scale(1.2)', offset: .45 }, { transform: 'scale(1)' },
+            ], { duration: tempo(420), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+          }
+          etiqueta(`⚔️ ${nomeAmigo} derrotou o Urubu!`, '#63c74d');
+          tocar.tom([[523, 0], [659, .08], [784, .16], [1047, .24]], { onda: 'triangle', dura: .32, volume: .075 });
+        }
+        await espera(700);
+        uEl?.classList.remove('em-foco');
+        elA?.classList.remove('em-foco');
+        grade.classList.remove('em-duelo');
+      } else if (ev.t === 'urubu_fim') {
+        grade.querySelector('.cml-urubu-el')?.remove();
+        grade.classList.remove('clima-urubu');
+        setEstadoGaiola('preso');
+        for (const [idx, rx, ry] of ev.retorno || []) {
+          const elA = amigosEl[idx];
+          if (elA) {
+            elA.classList.remove('nocauteado');
+            posicionar(elA, rx, ry);
+            tocarFx('poeira', rx, ry, { escala: 1.1, quadroMs: 28 });
+          }
+        }
+        await espera(260);
+      } else if (ev.t === 'jogo_moedas') {
+        // Clímax garantido (>= 50×): chuva de moedas na tela toda -> coleta crescente com tremor e pitch -> Big Win!
+        grade.querySelectorAll('.comilanca-peca').forEach(el => el.remove());
+        pecas.clear();
+        for (const elA of amigosEl) elA?.classList.remove('nocauteado');
+        grade.classList.add('clima-moedas', 'clarao');
+        setTimeout(() => grade.classList.remove('clarao'), 280);
+        tremerCaixa(9, 420);
+        tocar.tom([[523, 0], [659, .07], [784, .14], [1047, .22], [1319, .30], [1568, .38]], { onda: 'triangle', dura: .44, volume: .095 });
+        await mostrarAviso('💰 JOGO DAS MOEDAS! 💰', 'Os 4 amigos caíram — chuva de ouro garantida!', 1550);
+        // 1) Primeiro cai TODA a chuva de moedas no tabuleiro (antecipação visual!)
+        const elsMoedas = [];
+        for (const [idxM, m] of (ev.moedas || []).entries()) {
+          const elM = criarPeca({ t: 'moeda', multiplicador: m.multiplicador }, m.x, m.y, -1.6);
+          elM.classList.add('moeda-jogo');
+          pecas.set(`${m.x},${m.y}`, elM);
+          elsMoedas.push({ el: elM, m });
+          tocar.tom([[520 + idxM * 38, 0]], { onda: 'sine', dura: .06, volume: .04 });
+          await espera(95);
+        }
+        await espera(420);
+        // 2) Agora coleta da menor pra maior com impacto crescente, tremor e escala musical!
+        let somaJogo = 0;
+        for (const [idxM, { el: elM, m }] of elsMoedas.entries()) {
+          const forte = m.multiplicador >= 25;
+          const epica = m.multiplicador >= 50;
+          if (epica) {
+            grade.classList.add('clarao');
+            setTimeout(() => grade.classList.remove('clarao'), 140);
+          }
+          tremerCaixa(epica ? 8 : forte ? 5 : 3, epica ? 260 : 160);
+          tocarFx(epica ? 'fogo' : 'brilho', m.x, m.y, { escala: epica ? 2.2 : 1.6, quadroMs: 34 });
+          faiscas(m.x, m.y, epica ? '#fff4a3' : '#fee761', epica ? 14 : 8);
+          elM.remove();
+          pecas.delete(`${m.x},${m.y}`);
+          somaJogo += m.valor;
+          voar('+' + fmt(m.valor * escalaVisual), m.x, m.y, epica ? '#fff8b0' : '#fee761', m.multiplicador);
+          total = m.total;
+          pulsarGanho((acumulado + m.total) * escalaVisual);
+          const f = PENTATONICA[Math.min(idxM, PENTATONICA.length - 1)];
+          tocar.tom([[f, 0], [f * 1.5, .045]], { onda: epica ? 'square' : 'triangle', dura: .15, volume: .08 });
+          await espera(epica ? 360 : forte ? 270 : 200);
+        }
+        grade.classList.remove('clima-moedas');
+        await espera(240);
+        // 3) Comemoração de Big Win / Super Win / COLHEITA! no fechamento do Jogo das Moedas
+        if (jogada && somaJogo / jogada.aposta >= FAIXAS[0][0]) {
+          await celebrar(somaJogo, jogada.aposta, { meio: true, cor: CORES[Math.floor(Math.random() * CORES.length)] });
+        }
       } else if (ev.t === 'fim') {
         await encerrarPegada();
         if (!emBonus && ev.trevos >= 3) {
@@ -1366,6 +1640,8 @@ export function configurarComilanca({ socket, appState, showToast }) {
 
   function montarMesaInicial() {
     mostrarMedidor(0, 0);
+    setEstadoGaiola('preso');
+    desenharTrilhos([{ esq: [0, 2], dir: [5, 3] }]);
     // Composição fixa: entrar na atividade não sorteia nem reproduz eventos.
     const mesa = ['001230', '2A03B1', '3102M2', '13P103', '2C32D0', '031201'];
     const especiais = { P: { t: 'prisma' }, M: { t: 'moeda', multiplicador: 5 } };
@@ -1670,7 +1946,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
   // SOCIAL: Ao vivo, Espectador sincronizado, Reações, Carona e Vaquinha
   // ============================================================================
   const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NOMES_MODO_VAQ = { caca: 'Caça ao bônus', pipoca: 'Pipoca', grade: 'Grade 8×8', bonus: 'Bônus', super: 'Super Bônus' };
+  const NOMES_MODO_VAQ = { caca: 'Caça ao bônus', pipoca: 'Pipoca', grade: 'Grade 8×8', urubu: 'Fuga do Urubu', bonus: 'Bônus', super: 'Super Bônus' };
 
   function mostrarReacaoNaTela(emoji, nome) {
     const cam = $('.cml-reacoes-camada');

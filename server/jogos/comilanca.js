@@ -29,7 +29,7 @@ export const BUGADO = {
   minMin: 10,
   maxMin: 15,
   maxCreditos: 12,
-  pesoModo: { girar: 1, caca: 1, pipoca: 1, grade: 2, bonus: 3, super: 6 },
+  pesoModo: { girar: 1, caca: 1, pipoca: 1, grade: 2, urubu: 2, bonus: 3, super: 6 },
 };
 const MIN = 60e3, DIA = 24 * 60 * MIN, BRASILIA = -3 * 60 * MIN;
 const diaDe = t => Math.floor((t + BRASILIA) / DIA);
