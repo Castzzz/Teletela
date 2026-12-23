@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarMotor, MAX_WILD_MULT, COLS, LINS, TETO, CONSOLO_MAX, precoCompra, pagaCluster, girosPorScatter, WILD } from '../public/portais-motor.js';
+import { criarMotor, faixaDoPremio, MAX_WILD_MULT, COLS, LINS, TETO, CONSOLO_MAX, precoCompra, pagaCluster, girosPorScatter, WILD } from '../public/portais-motor.js';
 import { criarPortais, APOSTAS, INTERVALO, PITY_SECOS } from '../server/jogos/portais.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
 
@@ -85,10 +85,10 @@ test('portais-motor: cluster cria Portal Wild ×1, participa sobe +1× e 2+ Port
   assert.ok(viuPersistente, 'Portais devem persistir entre os giros grátis');
 });
 
-test('portais-motor: fusão 4× e 5× vira 20× exatos; Portal em 2 ou 3 naipes soma +2 ou +3', () => {
+test('portais-motor: 4× e 5× somam +1 cada e se multiplicam (5 · 6 = 30×); Portal em 2 ou 3 naipes soma +2 ou +3', () => {
   const m = criarMotor({ aleatorio: semente(101) });
 
-  // 1) Fusão exata: Portal 4× + Portal 5× no mesmo cluster de frascos → 20×!
+  // 1) Fusão exata: Portal 4× + Portal 5× no mesmo cluster de frascos → 5 · 6 = 30×!
   const gradeFusao = Array.from({ length: COLS }, (_, c) =>
     Array.from({ length: LINS }, (_, l) => ['ampulheta', 'livro', 'anel', 'borboleta'][(c + l) % 4])
   );
@@ -102,8 +102,8 @@ test('portais-motor: fusão 4× e 5× vira 20× exatos; Portal em 2 ou 3 naipes 
   const rFus = m.rodarGiro(10, { gradeInicial: gradeFusao, wilds: wildsFusao });
   const evFus = rFus.eventos.find(e => e.tipo === 'cluster');
   assert.equal(evFus.fundidos.length, 1);
-  assert.equal(evFus.fundidos[0].destino.mult, 20, '4× e 5× devem se multiplicar virando 20×');
-  assert.equal(evFus.clusters[0].mult, 20, 'cluster deve pagar com 20×');
+  assert.equal(evFus.fundidos[0].destino.mult, 30, 'cada um soma antes de multiplicar: 5 · 6');
+  assert.equal(evFus.clusters[0].mult, 20, 'o prêmio usa os valores que estavam na tela: 4 · 5');
 
   // 2) Portal conectando em 2 naipes diferentes ao mesmo tempo soma +2 (3× → 5×)
   const grade2 = Array.from({ length: COLS }, (_, c) =>
@@ -241,10 +241,22 @@ test('portais-motor: o bônus começa sem Portal nenhum e nenhum Portal passa do
   assert.ok(vistos >= 200);
 });
 
-test('portais-motor: a compra de 100× devolve perto do que custa e a típica não é migalha', () => {
+test('portais-motor: a compra de 100× devolve quase o que custa na média e paga o custo 1 em cada 3 vezes', () => {
   const m = criarMotor({ aleatorio: semente(2027) });
   const v = Array.from({ length: 6000 }, () => m.jogar(100, 'bonus').total / 100).sort((a, b) => a - b);
   const media = v.reduce((a, b) => a + b, 0) / v.length;
   assert.ok(media > 85 && media < 100, `média de ${media.toFixed(1)}× numa compra de 100×`);
-  assert.ok(v[3000] > 30, `metade das compras paga menos de ${v[3000]}×`);
+  assert.ok(v[3000] > 50, `metade das compras paga menos de ${v[3000]}×`);
+  const pagam = v.filter(x => x >= 100).length / v.length;
+  assert.ok(pagam > 0.29, `só ${(pagam * 100).toFixed(0)}% das compras devolvem o custo`);
+});
+
+test('portais: a comemoração compara o prêmio com o que foi pago, não com a aposta', () => {
+  const compra = { modo: 'bonus', aposta: 10_000 };
+  assert.equal(faixaDoPremio(500_000, 1_000_000, compra), null, 'metade do dinheiro de volta não é vitória');
+  assert.equal(faixaDoPremio(1_000_000, 1_000_000, compra), 'Vitória!');
+  assert.equal(faixaDoPremio(3_000_000, 1_000_000, compra), 'Grande vitória!');
+  assert.equal(faixaDoPremio(50_000_000, 1_000_000, compra), 'Prêmio máximo!');
+  assert.equal(faixaDoPremio(90, 10), null);
+  assert.equal(faixaDoPremio(150, 10), 'Grande vitória!');
 });

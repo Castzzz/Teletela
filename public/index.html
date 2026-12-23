@@ -791,16 +791,44 @@
             </div>
           </div>
         </div>
-        <!-- Colheita (comilanca.js): slot de coleta solo; o servidor sorteia, aqui só anima -->
+        <!-- Colheita (comilanca.js): slot de coleta com modo Espectador ao vivo, Carona e Vaquinha -->
         <div id="jogo-comilanca" class="jogo-mesa" aria-labelledby="titulo-21" hidden>
+          <div class="cml-social-bar" aria-label="Salas ao vivo e aposta em conjunto">
+            <div class="cml-social-esq">
+              <span class="cml-social-titulo">Ao vivo</span>
+              <div class="cml-salas-lista" role="list"></div>
+            </div>
+            <div class="cml-social-dir">
+              <span class="cml-espectadores-pill" hidden title="Amigos assistindo sua sala"></span>
+              <button type="button" class="comilanca-btn cml-vaquinha-btn" title="Abrir uma Vaquinha (Bolão) pra rachar um Bônus ou compra com amigos">Vaquinha</button>
+              <button type="button" class="comilanca-btn cml-privacidade-btn" aria-pressed="false" title="Alternar entre Sala Aberta (amigos podem assistir) e Privado">Sala Aberta</button>
+            </div>
+          </div>
           <div class="comilanca">
             <!-- Compras pregadas no poste e últimos giros, à esquerda da máquina -->
             <div class="comilanca-esquerda">
+              <div class="cml-assistindo-bar" hidden>
+                <span class="cml-ao-vivo-dot" aria-hidden="true"></span>
+                <span class="cml-assistindo-txt"></span>
+                <button type="button" class="comilanca-btn cml-sair-sala">Voltar pro meu jogo</button>
+              </div>
+              <div class="cml-vaquinha-card" hidden></div>
+              <div class="cml-carona-bar" hidden></div>
+              <div class="cml-torcida-bar" hidden role="group" aria-label="Reações da torcida">
+                <span class="cml-torcida-label">Torcida:</span>
+                <button type="button" class="cml-reacao-btn" data-reacao="🔥" title="Pegando fogo!">🔥</button>
+                <button type="button" class="cml-reacao-btn" data-reacao="🙏" title="Reza braba">🙏</button>
+                <button type="button" class="cml-reacao-btn" data-reacao="🤑" title="Paga nois!">🤑</button>
+                <button type="button" class="cml-reacao-btn" data-reacao="💀" title="F no chat">💀</button>
+                <button type="button" class="cml-reacao-btn" data-reacao="🤡" title="Palhaçada">🤡</button>
+                <button type="button" class="cml-reacao-btn" data-reacao="👏" title="Aplausos">👏</button>
+              </div>
               <button type="button" class="comilanca-tabua comilanca-presente" hidden>Super bônus grátis<small>presente da 5.2.1</small></button>
               <div class="comilanca-compras-menu" role="group" aria-label="Compras"></div>
               <section class="comilanca-ultimos"><h3>Últimos giros</h3><p class="comilanca-historico">Nenhum ainda.</p></section>
             </div>
             <section class="comilanca-centro" aria-label="Grade">
+              <div class="cml-vaquinha-form" hidden></div>
               <div class="comilanca-caixa"><div class="comilanca-veludo">
                   <div class="comilanca-topo-hud">
                     <div class="comilanca-medidor" role="img" aria-label="Medidor vazio">
@@ -810,11 +838,15 @@
                     <div class="comilanca-placa">
                       <div class="comilanca-armados" aria-live="polite"></div>
                       <p class="comilanca-placar"><span>Ganho</span> <strong class="comilanca-ganho">0</strong></p>
+                      <span class="cml-ganho-host" hidden></span>
                       <span class="comilanca-giros" hidden></span>
                     </div>
                   </div>
                   <div class="comilanca-grade"></div>
+                  <div class="cml-reacoes-camada" aria-hidden="true"></div>
                   <div class="comilanca-aviso" hidden><div><strong></strong><span></span></div></div>
+                  <div class="cml-contagem-overlay" hidden role="status" aria-live="assertive"><div><small>Vaquinha 100%!</small><strong class="cml-contagem-num">3</strong><span>Preparando o giro da turma…</span></div></div>
+                  <div class="cml-racha-overlay" hidden role="dialog" aria-label="Placar do Racha"></div>
                   <div class="comilanca-vitoria" hidden><div class="comilanca-raios" aria-hidden="true"></div><div class="comilanca-vitoria-miolo" role="status"><div class="comilanca-vitoria-meme" hidden><img alt="" draggable="false"></div><div class="cml-vitoria-turma" aria-hidden="true"></div><strong class="comilanca-faixa"></strong><span class="comilanca-contador"></span><small>Toque pra pular</small></div></div>
                 </div></div>
               <div class="comilanca-controles">
@@ -948,6 +980,7 @@
                 <div class="xadrez-jog xadrez-jog-topo"></div>
                 <div class="xadrez-tab-wrap">
                   <div class="xadrez-tabuleiro" role="grid" aria-label="Tabuleiro 8 por 8"></div>
+                  <svg class="xd-setas" viewBox="0 0 800 800" aria-hidden="true"></svg>
                   <div class="xadrez-promo" hidden role="dialog" aria-label="Escolher peça de promoção"></div>
                 </div>
                 <div class="xadrez-jog xadrez-jog-base"></div>
@@ -965,17 +998,29 @@
               <div class="xadrez-card">
                 <h4>
                   <span>Lances</span>
-                  <button type="button" class="xd-btn" data-xd-inverter>Inverter</button>
+                  <span class="xd-lances-acoes">
+                    <button type="button" class="xd-btn" data-xd-pgn title="Copiar PGN (pode colar no Lance Claro)">PGN</button>
+                    <button type="button" class="xd-btn" data-xd-inverter title="Inverter tabuleiro (F)">Inverter</button>
+                  </span>
                 </h4>
+                <p class="xadrez-abertura" hidden></p>
+                <div class="xd-nav" role="group" aria-label="Navegar pelos lances">
+                  <button type="button" class="xd-btn" data-xd-nav="inicio" title="Início (Home)">|&lt;</button>
+                  <button type="button" class="xd-btn" data-xd-nav="ant" title="Lance anterior (←)">&lt;</button>
+                  <button type="button" class="xd-btn" data-xd-nav="prox" title="Próximo lance (→)">&gt;</button>
+                  <button type="button" class="xd-btn" data-xd-nav="fim" title="Posição atual (End)">&gt;|</button>
+                </div>
+                <p class="xd-passado-aviso" hidden><span>Vendo lance anterior</span><button type="button" class="xd-btn ouro" data-xd-nav="fim">Voltar ao vivo</button></p>
                 <div class="xadrez-lances">Nenhum lance ainda.</div>
               </div>
               <div class="xadrez-card">
-                <h4>Aparência</h4>
+                <h4>Aparência &amp; Som</h4>
                 <div class="xd-aparencia">
                   <label><span>Tabuleiro</span>
                     <select data-xd-estilo="tema">
                       <option value="madeira">Madeira</option>
-                      <option value="torneio">Torneio</option>
+                      <option value="torneio">Torneio (Verde)</option>
+                      <option value="roxo">Roxo (Lance Claro)</option>
                       <option value="noite">Noite</option>
                     </select>
                   </label>
@@ -986,6 +1031,14 @@
                     </select>
                   </label>
                 </div>
+                <div class="xd-som-ctrl">
+                  <span>Som</span>
+                  <div class="xd-som-vol">
+                    <button type="button" class="xd-btn" data-xd-som-mudo aria-pressed="true" title="Ligar ou silenciar sons">🔊</button>
+                    <input type="range" data-xd-som-vol min="0" max="100" step="5" value="70" aria-label="Volume dos sons do xadrez">
+                  </div>
+                </div>
+                <p class="xd-dica-setas">Botão direito: setas/círculos (Shift verde · Ctrl vermelho · Alt azul) · ←/→ navega lances</p>
               </div>
             </aside>
           </div>
@@ -995,31 +1048,37 @@
           <div class="cassino-sem-conta" hidden><p></p></div>
           <div class="cassino cassino-jogo" hidden>
             <section class="cassino-palco" aria-label="Seu cassino e sua fazenda">
-              <div class="cassino-abas" role="tablist">
-                <button type="button" role="tab" data-cena-aba="cassino" aria-selected="true">Cassino</button>
-                <button type="button" role="tab" data-cena-aba="roca" aria-selected="false">Fazenda</button>
-                <button type="button" role="tab" data-cena-aba="amigos" aria-selected="false">Amigos</button>
+              <div class="cassino-abas cassino-hud" role="tablist">
+                <div class="hud-mundos">
+                  <button type="button" role="tab" data-cena-aba="cassino" aria-selected="true"><img class="px-ic" src="cassino/ui/ic-cassino.png" alt="" draggable="false"><span>Cassino</span><b class="hud-dot hud-dot-cas" hidden></b></button>
+                  <button type="button" role="tab" data-cena-aba="roca" aria-selected="false"><img class="px-ic" src="cassino/ui/ic-fazenda.png" alt="" draggable="false"><span>Fazenda</span><b class="hud-dot hud-dot-faz" hidden></b></button>
+                  <button type="button" class="hud-amigos-btn" data-friend-dock-toggle aria-expanded="false" title="Abrir barra de amigos e pedidos de ajuda (!)"><img class="px-ic" src="cassino/ui/ic-amigos.png" alt="" draggable="false"><span>Amigos</span><b class="fd-badge" hidden>0</b></button>
+                </div>
+                <div class="hud-recursos" aria-label="Moedas e cofre">
+                  <span class="hud-recurso hud-coins" title="Renda estimada em coins por hora (bar e fazenda)"><img class="hud-coin-ic" src="fichas/roxa-1.png" alt="" draggable="false"><span class="hud-taxa-wrap"><b class="cassino-taxa">0</b><small>/h</small></span></span>
+                  <button type="button" class="hud-cofre cassino-coletar" title="Cofre — clique para coletar" disabled>
+                    <span class="hud-cofre-topo"><span class="hud-cofre-lbl">Cofre</span><b class="cassino-cofre-valor">0</b><span class="cassino-cofre-horas"></span></span>
+                    <span class="cassino-barra"><div></div></span>
+                  </button>
+                  <span class="hud-recurso hud-temp"><span class="cassino-estrelas"></span><span class="cassino-dia"></span></span>
+                </div>
                 <div class="cassino-abas-acoes">
-                  <span class="cassino-musica-ctrl" title="Música de fundo do cassino e da fazenda"><button type="button" class="cassino-botao pequeno so-icone" data-musica-toggle aria-label="Ligar ou silenciar a música de fundo" aria-pressed="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button><input type="range" class="cassino-musica-vol" min="0" max="100" step="1" value="22" aria-label="Volume da música de fundo"></span><span class="cassino-acoes-fazenda" hidden><button type="button" class="cassino-botao pequeno ouro cassino-checkin-btn" data-abrir-checkin hidden title="Calendário de bônus diário (7 dias)">🎁 Dia 1</button><button type="button" class="cassino-botao pequeno cassino-ministro-btn" data-abrir-ministro hidden title="Renovar contrato diário do Ministro da Colheita"></button><button type="button" class="cassino-botao pequeno" data-roca="selecionar" title="Selecionar vários canteiros (ou segure Shift e arraste)">Selecionar</button><button type="button" class="cassino-botao pequeno cassino-abrir-jornal" data-abrir-jornal aria-haspopup="dialog"><img class="jornal-btn-ic" src="cassino/jornal.png" alt="" draggable="false"><span>Jornal</span><b class="cassino-jornal-badge" hidden>0</b></button><button type="button" class="cassino-botao pequeno cassino-editar-faz">Editar fazenda</button></span>
-                  <button type="button" class="cassino-botao pequeno cassino-editar">Editar salão</button>
-                  <button type="button" class="cassino-botao pequeno ouro cassino-abrir-loja" data-abrir-loja aria-haspopup="dialog"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/></svg><span>Loja</span></button>
+                  <span class="cassino-acoes-fazenda" hidden><button type="button" class="cassino-botao pequeno ouro cassino-checkin-btn" data-abrir-checkin hidden title="Calendário de bônus diário (7 dias)">Dia 1</button><button type="button" class="cassino-botao pequeno cassino-ministro-btn" data-abrir-ministro hidden title="Renovar contrato diário do Ministro da Colheita"></button></span>
+                  <button type="button" class="cassino-botao pequeno cassino-editar"><img class="px-ic" src="cassino/ui/ic-editar.png" alt="" draggable="false"><span>Editar</span></button>
+                  <button type="button" class="cassino-botao pequeno ouro cassino-abrir-loja" data-abrir-loja aria-haspopup="dialog"><img class="px-ic" src="cassino/ui/ic-loja.png" alt="" draggable="false"><span>Loja</span></button>
+                  <span class="cassino-musica-ctrl" title="Música de fundo"><button type="button" class="cassino-botao pequeno so-icone" data-musica-toggle aria-label="Ligar ou silenciar a música de fundo" aria-pressed="true"><img class="px-ic" src="cassino/ui/ic-som.png" alt="" draggable="false"></button><span class="cassino-musica-pop"><input type="range" class="cassino-musica-vol" min="0" max="100" step="1" value="22" aria-label="Volume da música de fundo"></span></span>
                 </div>
               </div>
               <div class="cassino-vila-widget" hidden data-abrir-vila role="button" tabindex="0" title="Abrir Cooperativa da Vila, Pedidos e Mural"></div>
-              <div class="cassino-visitando" hidden><span></span><button type="button" class="cassino-botao verde cassino-regar" title="Dar uma mão na fazenda do amigo (+15m Turbo 2× pra ele e +1 Vale pra você)">💧 Dar uma mão</button><button type="button" class="cassino-botao ouro cassino-ajudar">Ajudar</button><button type="button" class="cassino-botao cassino-voltar">Voltar pro meu</button></div>
-              <div class="cassino-cena" data-cena="cassino"><p class="cassino-dica-edicao" hidden>Arraste as peças (ou foque e use as setas). Aperte R ou clique no botão pra girar. Verde cabe, vermelho não. A porta fica livre.</p><div class="cassino-sala"><div class="cassino-pecas"></div><div class="cassino-gorjetas"></div></div></div>
-              <div class="cassino-cena" data-cena="roca" hidden><div class="cassino-edicao-faz-bar cassino-dica-edicao-faz" hidden><span class="edicao-faz-status"></span><span class="edicao-faz-dica">Arraste livremente (mesmo por cima) e salve quando estiver tudo separado.</span><span class="edicao-faz-acoes"><button type="button" class="cassino-botao pequeno" data-faz-auto-org title="Reorganiza todas as peças automaticamente sem sobreposições">Auto-organizar</button><button type="button" class="cassino-botao pequeno" data-faz-resetar title="Volta o rascunho para o layout salvo">Desfazer</button><button type="button" class="cassino-botao pequeno" data-faz-cancelar>Cancelar</button><button type="button" class="cassino-botao pequeno verde" data-faz-salvar>Salvar layout</button></span></div><div class="cassino-selecao-canteiros" hidden></div><div class="cassino-semente-mao" hidden></div><div class="cassino-zoom-faz" aria-label="Zoom da fazenda"><button type="button" class="zoom-btn" data-zoom-faz="-0.2" title="Afastar câmera (ou role o scroll)" aria-label="Afastar câmera">−</button><span class="zoom-val">100%</span><button type="button" class="zoom-btn" data-zoom-faz="0.2" title="Aproximar câmera (ou role o scroll)" aria-label="Aproximar câmera">+</button><button type="button" class="zoom-btn zoom-reset" data-zoom-faz="reset" title="Voltar à câmera padrão" aria-label="Voltar à câmera padrão" hidden>⟲</button></div><div class="cassino-fazenda"><div class="cassino-fazenda-fundo"></div><div class="cassino-fazenda-canteiros"></div><div class="cassino-fazenda-pecas"></div><div class="cassino-fazenda-bichos" aria-hidden="true"></div><div class="cassino-fazenda-cercados"></div><div class="cassino-fazenda-fx" aria-hidden="true"></div></div></div>
+              <div class="hud-roteiro" hidden aria-label="Roteiro de inauguração"></div>
+              <div class="cassino-visitando" hidden><button type="button" class="cassino-botao pequeno so-icone" data-visita-nav="-1" title="Amigo anterior" aria-label="Amigo anterior"><img class="px-ic" src="cassino/ui/ic-seta-esq.png" alt="" draggable="false"></button><span class="visita-titulo"></span><button type="button" class="cassino-botao pequeno" data-visita-trocar title="Alternar entre Fazenda e Cassino deste amigo">Ver Cassino</button><button type="button" class="cassino-botao pequeno verde cassino-regar" title="Dar uma mão na fazenda do amigo (+15m Turbo 2× pra ele e +1 Vale pra você)">Dar uma mão</button><button type="button" class="cassino-botao pequeno ouro cassino-ajudar">Ajudar</button><button type="button" class="cassino-botao pequeno so-icone" data-visita-nav="1" title="Próximo amigo" aria-label="Próximo amigo"><img class="px-ic" src="cassino/ui/ic-seta-dir.png" alt="" draggable="false"></button><button type="button" class="cassino-botao pequeno cassino-voltar">Voltar</button></div>
+              <div class="cassino-cena" data-cena="cassino"><div class="cassino-edicao-salao-bar cassino-dica-edicao" hidden><span class="edicao-salao-status"></span><span class="edicao-salao-dica">Arraste livremente (mesmo por cima) · Aperte R pra girar · Salve quando tudo estiver separado.</span><span class="edicao-salao-acoes"><button type="button" class="cassino-botao pequeno" data-salao-auto-org title="Reorganiza todas as peças deste andar sem sobreposições">Auto-organizar</button><button type="button" class="cassino-botao pequeno" data-salao-resetar title="Volta o rascunho para o layout salvo">Desfazer</button><button type="button" class="cassino-botao pequeno" data-salao-cancelar>Cancelar</button><button type="button" class="cassino-botao pequeno verde" data-salao-salvar>Salvar layout</button></span></div><div class="cassino-sala"><div class="cassino-pecas"></div><div class="cassino-gorjetas"></div></div></div>
+              <div class="cassino-cena" data-cena="roca" hidden><div class="cassino-edicao-faz-bar cassino-dica-edicao-faz" hidden><span class="edicao-faz-status"></span><span class="edicao-faz-dica">Arraste livremente (mesmo por cima) e salve quando estiver tudo separado.</span><span class="edicao-faz-acoes"><button type="button" class="cassino-botao pequeno" data-faz-auto-org title="Reorganiza todas as peças automaticamente sem sobreposições">Auto-organizar</button><button type="button" class="cassino-botao pequeno" data-faz-resetar title="Volta o rascunho para o layout salvo">Desfazer</button><button type="button" class="cassino-botao pequeno" data-faz-cancelar>Cancelar</button><button type="button" class="cassino-botao pequeno verde" data-faz-salvar>Salvar layout</button></span></div><div class="faz-hud-tl" aria-label="Marco e patrocínios da fazenda"></div><div class="faz-hud-bl" aria-label="Ações da fazenda"><button type="button" class="cassino-botao ouro faz-hud-btn" data-abrir-loja aria-haspopup="dialog"><img class="px-ic" src="cassino/ui/ic-loja.png" alt="" draggable="false"><span>Construir</span></button><button type="button" class="cassino-botao madeira faz-hud-btn" data-faz-estoque title="Abrir Celeiro, Despensa e Materiais"><img class="faz-hud-ic" src="cassino/celeiro.png" alt="" draggable="false"><span>Estoque <small class="faz-hud-estoque-meta"></small></span></button></div><div class="faz-hud-br" aria-label="Ferramentas e jornal da fazenda"><button type="button" class="cassino-botao madeira faz-hud-btn cassino-abrir-jornal" data-abrir-jornal aria-haspopup="dialog"><img class="jornal-btn-ic" src="cassino/jornal.png" alt="" draggable="false"><span>Jornal</span><b class="cassino-jornal-badge" hidden>0</b></button><button type="button" class="cassino-botao madeira faz-hud-btn" data-roca="selecionar" title="Selecionar vários canteiros (ou segure Shift e arraste)">Selecionar</button><button type="button" class="cassino-botao madeira faz-hud-btn cassino-editar-faz"><img class="px-ic" src="cassino/ui/ic-editar.png" alt="" draggable="false"><span>Editar</span></button><button type="button" class="cassino-botao azul faz-hud-btn faz-hud-amigos" data-friend-dock-toggle aria-expanded="false" title="Abrir barra de amigos"><img class="px-ic" src="cassino/ui/ic-amigos.png" alt="" draggable="false"><span>Amigos</span><b class="fd-badge" hidden>0</b></button></div><div class="cassino-selecao-canteiros" hidden></div><div class="cassino-semente-mao" hidden></div><div class="cassino-zoom-faz" aria-label="Zoom da fazenda"><button type="button" class="zoom-btn" data-zoom-faz="-0.2" title="Afastar câmera (ou role o scroll)" aria-label="Afastar câmera">−</button><span class="zoom-val">100%</span><button type="button" class="zoom-btn" data-zoom-faz="0.2" title="Aproximar câmera (ou role o scroll)" aria-label="Aproximar câmera">+</button><button type="button" class="zoom-btn zoom-reset" data-zoom-faz="reset" title="Voltar à câmera padrão" aria-label="Voltar à câmera padrão" hidden>⟲</button></div><div class="cassino-fazenda"><div class="cassino-fazenda-fundo"></div><div class="cassino-fazenda-canteiros"></div><div class="cassino-fazenda-pecas"></div><div class="cassino-fazenda-bichos" aria-hidden="true"></div><div class="cassino-fazenda-cercados"></div><div class="cassino-fazenda-fx" aria-hidden="true"></div></div></div>
               <div class="cassino-cena" data-cena="amigos" hidden></div>
+              <section class="friend-dock" hidden aria-label="Barra de amigos"></section>
             </section>
             <aside class="cassino-lado">
               <section class="ck-painel" hidden aria-label="Fichas do cassino e alavanca"></section>
-              <div class="cassino-numeros"><span><b class="cassino-taxa">0</b> coins/h</span><span class="cassino-dia"></span><span class="cassino-estrelas"></span></div>
-              <div class="cassino-cartao">
-                <div class="cassino-cartao-topo"><h3>Cofre</h3><span class="cassino-cofre-horas"></span></div>
-                <div class="cassino-barra"><div></div></div>
-                <div class="cassino-cofre-linha"><b class="cassino-cofre-valor">0</b><button type="button" class="cassino-botao ouro cassino-coletar">Coletar</button></div>
-                <p class="cassino-cofre-dica"></p>
-              </div>
               <!-- Fazenda 5.2 / 6.0: celeiro, despensa e materiais/vales -->
               <div class="cassino-cartao cassino-celeiro" hidden></div>
               <div class="cassino-cartao cassino-despensa" hidden></div>
@@ -1027,7 +1086,7 @@
               <div class="cassino-cartao cassino-teste" hidden>
                 <h3>Servidor de teste</h3>
                 <div class="cassino-fileira"><button type="button" class="cassino-botao" data-pular="3600000">+1 hora</button><button type="button" class="cassino-botao" data-pular="86400000">+1 dia</button><button type="button" class="cassino-botao cassino-encerrar">Encerrar temporada</button></div>
-                <div class="cassino-fileira" style="margin-top:.4rem"><button type="button" class="cassino-botao ouro" data-injetar-teste="coins">+50k coins</button><button type="button" class="cassino-botao verde" data-injetar-teste="recursos">+20 Materiais &amp; 30 Vales</button></div>
+                <div class="cassino-fileira" style="margin-top:.4rem"><button type="button" class="cassino-botao ouro" data-injetar-teste="coins">+50k coins</button><button type="button" class="cassino-botao verde" data-injetar-teste="recursos">+20 Materiais &amp; 30 Vales</button><button type="button" class="cassino-botao" data-injetar-teste="estrelas">+10 ★</button></div>
                 <div class="cassino-fileira" style="margin-top:.4rem"><button type="button" class="cassino-botao" data-subir-marco-teste="1">+1 Marco</button><button type="button" class="cassino-botao ouro cassino-maximizar">Evolução completa (Máximo)</button></div>
               </div>
             </aside>
@@ -1035,12 +1094,15 @@
               <div class="cassino-loja-caixa">
                 <header class="cassino-loja-cabeca">
                   <div class="cassino-loja-cabeca-esq">
-                    <h3 id="cassino-loja-titulo" class="cassino-loja-titulo">Loja do cassino</h3>
-                    <span class="cassino-loja-sub"></span>
+                    <span class="loja-anfitriao" aria-hidden="true"></span>
+                    <div class="loja-cabeca-txt">
+                      <h3 id="cassino-loja-titulo" class="cassino-loja-titulo">Loja do cassino</h3>
+                      <span class="cassino-loja-sub"></span>
+                    </div>
                   </div>
                   <div class="cassino-loja-cabeca-dir">
                     <span class="cassino-loja-saldo" aria-label="Seu saldo"></span>
-                    <button type="button" class="cassino-loja-fechar" data-fechar-loja aria-label="Fechar loja"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                    <button type="button" class="cassino-loja-fechar" data-fechar-loja aria-label="Fechar loja">×</button>
                   </div>
                 </header>
                 <div class="cassino-loja-abas" role="tablist" aria-label="Categorias da loja"></div>
@@ -1058,7 +1120,7 @@
                     <span class="jornal-data"></span>
                     <div class="jornal-meta-acoes">
                       <button type="button" class="jornal-btn-acao" data-atualizar-jornal title="Atualizar edição">↻ Atualizar</button>
-                      <button type="button" class="jornal-btn-fechar" data-fechar-jornal aria-label="Fechar jornal"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                      <button type="button" class="jornal-btn-fechar" data-fechar-jornal aria-label="Fechar jornal">×</button>
                     </div>
                   </div>
                   <div class="jornal-masthead">
@@ -1078,11 +1140,14 @@
               <div class="cassino-loja-caixa cassino-ajuda-caixa">
                 <header class="cassino-loja-cabeca">
                   <div class="cassino-loja-cabeca-esq">
-                    <h3 id="cassino-ajuda-titulo" class="cassino-loja-titulo">Como o bar funciona</h3>
-                    <span class="cassino-loja-sub">Os números são deste cassino, agora.</span>
+                    <span class="loja-anfitriao loja-anfitriao-bar" aria-hidden="true"></span>
+                    <div class="loja-cabeca-txt">
+                      <h3 id="cassino-ajuda-titulo" class="cassino-loja-titulo">Como o bar funciona</h3>
+                      <span class="cassino-loja-sub">Os números são deste cassino, agora.</span>
+                    </div>
                   </div>
                   <div class="cassino-loja-cabeca-dir">
-                    <button type="button" class="cassino-loja-fechar" data-fechar-ajuda aria-label="Fechar"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                    <button type="button" class="cassino-loja-fechar" data-fechar-ajuda aria-label="Fechar">×</button>
                   </div>
                 </header>
                 <div class="cassino-ajuda-corpo"></div>
@@ -1110,7 +1175,7 @@
             <div class="cassino-checkin-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cassino-checkin-titulo">
               <div class="cassino-checkin-confete" aria-hidden="true"></div>
               <div class="cassino-checkin-caixa">
-                <button type="button" class="cassino-checkin-fechar" data-fechar-checkin aria-label="Fechar calendário diário"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                <button type="button" class="cassino-checkin-fechar" data-fechar-checkin aria-label="Fechar calendário diário">×</button>
                 <div class="cassino-checkin-fita">
                   <span class="cassino-checkin-fita-tag">RECOMPENSA DIÁRIA</span>
                   <h3 id="cassino-checkin-titulo">Calendário da Fazenda</h3>
@@ -1661,7 +1726,7 @@
           <li><strong>Fazenda muito maior.</strong> Trigo, cana, abelhas, porcos, pomar, cafeteria, confeitaria e cozinha. Ela cresce em 5 Marcos, cada um com metas e coisas novas pra liberar, e tudo muda de lugar no editor: canteiros, cercados e enfeites.</li>
           <li><strong>Fazenda com os amigos.</strong> O Jornal junta a Vila, os classificados, os pedidos de ajuda, as trocas 1 por 1 e o mutirão da semana. O comboio leva suas cargas, e os amigos podem encher caixas. Tábua, prego e corda são diferentes pra cada um, então vale trocar.</li>
           <li><strong>Portais.</strong> Caça-níquel novo, em pixel art: grupos de 5 ou mais símbolos explodem, os Portais crescem a cada vitória e se multiplicam quando se juntam. Aposta de 5 a 10.000.</li>
-          <li><strong>Xadrez.</strong> Contra um amigo da call, valendo coins ou não, com relógio e revanche. Quem assiste pode apostar em um dos dois. E tem o Desafio do Chefão: 50.000 coins pra quem ganhar dele. Boa sorte.</li>
+          <li><strong>Xadrez.</strong> Contra um amigo da call, valendo coins ou não, com relógio e revanche. Quem assiste pode apostar em um dos dois. E tem o Desafio do Chefão: 100 milhões de coins pra quem ganhar dele. Boa sorte.</li>
           <li><strong>Dados e Cavalos.</strong> Duas mesas novas na call. Nos Dados todo mundo aposta na soma e alguém da call joga, até sair um 7. Nos Cavalos são seis por páreo, com cotação nova a cada corrida: aposte em quem vence ou em quem chega no pódio.</li>
           <li><strong>Bacará e fichas de 500 mil.</strong> A call aposta no jogador, na banca ou no empate, e ganha quem chegar mais perto de 9. A ficha nova de 500 mil vale em todas as mesas de ficha.</li>
           <li><strong>Missão do dia e fama.</strong> Todo dia tem uma missão igual pra turma toda, que paga F$ no seu cassino. Dados, Cavalos e Bacará também dão fama, e com 3 pessoas ou mais na mesa ela sobe mais rápido.</li>
@@ -2584,6 +2649,10 @@
               <label class="hotkey-global">
                 <input type="checkbox" id="input-recording-sounds" checked />
                 Som quando a gravação da call começa e termina
+              </label>
+              <label class="hotkey-global">
+                <input type="checkbox" id="input-dm-sound" checked />
+                Som quando chega mensagem privada
               </label>
               <label for="input-call-sounds-volume" class="profile-sublabel">Volume dos avisos da call</label>
               <div class="master-volume-row">

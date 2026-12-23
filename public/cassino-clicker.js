@@ -11,7 +11,7 @@ export const ANDARES = [
   { id: 'terreo', nome: 'Térreo',   sigla: 'T',   tema: 'Boteco',            custo: 0 },
   { id: 'a1',     nome: '1º andar', sigla: '1',   tema: 'Cassino de bairro', custo: 67e3 },
   { id: 'a2',     nome: '2º andar', sigla: '2',   tema: 'Grande Salão',      custo: 300e6 },
-  { id: 'vip',    nome: 'Sala VIP', sigla: 'VIP', tema: 'Salão Imperial',    custo: 1.4e12, vip: true },
+  { id: 'vip',    nome: 'Sala VIP', sigla: 'VIP', tema: 'Salão Imperial',    custo: 4e12,   vip: true },
 ];
 export const ANDAR = Object.fromEntries(ANDARES.map(a => [a.id, a]));
 export const COMUNS = ANDARES.filter(a => !a.vip).length - 1; // andares comuns compráveis
@@ -31,9 +31,9 @@ export const MAQ = {
   mesadados:  { nome: 'Mesa de dados',      libera: 2,     custo: 300e6,  fps: 12e3,  pecas: [1, 15] },
   cavalos:    { nome: 'Corrida de cavalos', libera: 2,     custo: 5e9,    fps: 82e3,  pecas: [1] },
   poker:      { nome: 'Mesa de poker',      libera: 2,     custo: 82e9,   fps: 580e3, pecas: [1, 15] },
-  bacara:     { nome: 'Bacará',             libera: 'vip', custo: 1.4e12, fps: 4e6,   pecas: [1, 15], vip: true },
-  roletavip:  { nome: 'Roleta VIP',         libera: 'vip', custo: 22e12,  fps: 28e6,  pecas: [1], vip: true },
-  pokervip:   { nome: 'Poker VIP',          libera: 'vip', custo: 100e12, fps: 90e6 , pecas: [1], vip: true },
+  bacara:     { nome: 'Bacará',             libera: 'vip', custo: 4e12,   fps: 4e6,   pecas: [1, 15], vip: true },
+  roletavip:  { nome: 'Roleta VIP',         libera: 'vip', custo: 65e12,  fps: 28e6,  pecas: [1], vip: true },
+  pokervip:   { nome: 'Poker VIP',          libera: 'vip', custo: 300e12, fps: 180e6, pecas: [1], vip: true },
 };
 export const IDS = Object.keys(MAQ);
 export const CRESCE = 1.15;
@@ -153,11 +153,10 @@ export const EVENTOS = {
 
 // Câmbio: troca F$ por pacotes de coins. O n-ésimo pacote do dia (n = 0, 1, 2…) custa
 // base × cresce^n F$ e dá coins × (n + 1). Volta ao começo todo dia. Sem limite: só fica caro,
-// então as coins crescem com o log do faturamento. Simulador (19/12, buff pedido
-// pelo dono: era ×2,5): ~1,5–10 mil coins no 1º dia, ~30–60 mil/dia na 2ª semana e ~50–75 mil/dia no fim.
-export const CAMBIO = { base: 1e3, cresce: 1.8, coins: 100, famaPorNivel: 0.01 };
+// então as coins crescem com o log do faturamento (100 coins e ×1,8 são pedido do dono). A Fazenda turbina a cotação via ctx.bonusFazenda.
+export const CAMBIO = { base: 1e3, cresce: 1.8, coins: 100, famaPorNivel: 0.01, marcoFazenda: 0.05, maestriaPorEstrela: 0.015 };
 export const precoCambio = n => CAMBIO.base * CAMBIO.cresce ** n;
-export const coinsCambio = (n, famaTotal = 0) => Math.round(CAMBIO.coins * (n + 1) * (1 + famaTotal * CAMBIO.famaPorNivel));
+export const coinsCambio = (n, famaTotal = 0, bonusFazenda = 0) => Math.round(CAMBIO.coins * (n + 1) * (1 + famaTotal * CAMBIO.famaPorNivel + bonusFazenda));
 export const comprasHoje = (c, dia) => c.cambio?.dia === dia ? c.cambio.n : 0;
 
 // Conquistas: cada uma +1% no F$/s.
@@ -190,7 +189,7 @@ conq('fiscal1', 'Deu um jeitinho', c => (c.stats.jeitinhos || 0) >= 1, 'eventos'
 conq('gerentes', 'Toda máquina tem chefe', c => IDS.every(id => c.ger[id]), 'predio', 'Contrate supervisor pros 12 jogos');
 
 // ★ extras na virada da temporada pelo faturamento total.
-export const ESTRELAS_FATURAMENTO = [1e9, 1e12, 1e15, 1e18];
+export const ESTRELAS_FATURAMENTO = [1e12, 1e15];
 export const estrelasFaturamento = c => c ? ESTRELAS_FATURAMENTO.filter(v => c.total >= v).length : 0;
 
 // Movimento do cassino visto pelo bar (clientes por hora, em "coins equivalentes"): cresce com
@@ -242,12 +241,17 @@ export function multMaquina(c, id, ctx = {}) {
   for (const t of TIER_IDS[id]) if (c.mel[t]) m *= 2;
   m *= 1 + (ctx.fama?.[id] || 0) * FAMA_MULT;
   m *= 1 + (ctx.lugar?.[id] || 0); // onde as mesas estão no salão (cassino-regras.js, REGRAS_LUGAR)
+  m *= 1 + (ctx.harm?.[andarDe(id)] || 0); // harmonização do cardápio com os favoritos do andar
+  m *= 1 + (ctx.arvoreAndar?.[andarDe(id)] || 0);
   for (const [k, q] of Object.entries(EQUIPE)) if (ctx[k] && q.maqs.includes(id)) m *= q.mult;
   return m;
 }
 export const GERENTE_GERAL = 1.1; // o Gerente da equipe (coins) dá +10% em tudo, F$ incluído
-export const multGeral = (c, ctx = {}) => (1 + Object.keys(c.conq).length * CONQ_BONUS) * MARCO_GERAL ** marcosGerais(c)
-  * (1 + (ctx.cardapio || 0) * CARDAPIO_MULT) * (ctx.cast ? GERENTE_GERAL : 1);
+export const multGeral = (c, ctx = {}) => {
+  const bCard = ctx.cardapioBonus != null ? ctx.cardapioBonus : (ctx.cardapio || 0) * CARDAPIO_MULT;
+  return (1 + Object.keys(c.conq).length * CONQ_BONUS) * MARCO_GERAL ** marcosGerais(c)
+    * (1 + bCard) * (1 + (ctx.imperioFps || 0)) * (1 + (ctx.arvoreFps || 0)) * (ctx.cast ? GERENTE_GERAL : 1);
+};
 export const fpsMaquina = (c, id, ctx, geral = multGeral(c, ctx)) => (c.maq[id] || 0) * MAQ[id].fps * multMaquina(c, id, ctx) * geral;
 // F$/s sem eventos (o "rende X/s" da tela e o movimento do bar).
 export function fpsBase(c, ctx) {
@@ -267,7 +271,7 @@ export function valorClique(c, ctx, t) {
     if (m.dobra) base *= 2; else pct += m.pct;
   }
   const v = base + pct * fpsBase(c, ctx);
-  return v * (buffAtivo(c, 'azarao', t) ? c.buff.mult : 1);
+  return v * (buffAtivo(c, 'azarao', t) ? c.buff.mult : 1) * (ctx?.alavancaQuente ? 2 : 1) * (ctx?.arvoreClique || 1);
 }
 export const chance777 = c => GIRO.chance777 + (c.mel.sete1 ? MELHORIAS.sete1.chance : 0) + (c.mel.sete3 ? MELHORIAS.sete3.chance : 0);
 export const mult777 = c => c.mel.sete2 ? MELHORIAS.sete2.mult : GIRO.mult777;
@@ -283,7 +287,7 @@ export function giro(c, k) {
 export const eh777 = r => r.every(s => s === 'sete');
 
 // Até quando cada máquina fatura sem você: com gerente, sempre; sem, OFFLINE_BASE depois da visita.
-const ativaAte = (c, id, visto) => c.ger[id] ? Infinity : visto + OFFLINE_BASE;
+const ativaAte = (c, id, visto, ctx) => c.ger[id] ? Infinity : visto + OFFLINE_BASE + (ctx.arvoreOffline || 0);
 const sobra = (a, b, ini, fim) => Math.max(0, Math.min(b, fim) - Math.max(a, ini));
 
 // Avança o faturamento de c.ultimo até agora (fórmula fechada: nada muda entre duas ações,
@@ -297,7 +301,7 @@ export function avancarClicker(c, agora, ctx = {}, visto = c.ultimo) {
   for (const id of IDS) {
     const r = fpsMaquina(c, id, ctx, geral);
     if (!r) continue;
-    const fim = Math.min(agora, ativaAte(c, id, visto));
+    const fim = Math.min(agora, ativaAte(c, id, visto, ctx));
     let s = sobra(a, fim, a, agora);
     if (baleia) s += (baleia.mult - 1) * sobra(a, fim, a, baleia.ate);
     ganho += r * s / SEG;
@@ -422,15 +426,15 @@ export const acoesClicker = {
   cambio(c, dia, ctx) {
     const n = comprasHoje(c, dia);
     const preco = precoCambio(n);
-    if (c.fat < preco) return { ok: false, erro: 'F$ insuficiente.' };
-    const coins = coinsCambio(n, ctx?.famaTotal || 0);
-    c.fat -= preco;
+    if (c.fat + 1e-9 < preco) return { ok: false, erro: 'F$ insuficiente.' };
+    const coins = coinsCambio(n, ctx?.famaTotal || 0, ctx?.bonusFazenda || 0);
+    c.fat = Math.max(0, c.fat - preco);
     c.cambio = { dia, n: n + 1 };
     c.stats.cambios = (c.stats.cambios || 0) + 1;
     c.stats.coinsCambio = (c.stats.coinsCambio || 0) + coins;
     return { ok: true, coins, preco, proximo: precoCambio(n + 1), novas: conferirConquistas(c) };
   },
-  evento(c, id, ctx, agora) {
+  evento(c, id, ctx, agora, opts = null) {
     if (!Number.isSafeInteger(id)) return { ok: false, erro: '?' };
     const ehTeste = Boolean(c.eventoTeste && c.eventoTeste.id === id);
     const ev = ehTeste ? c.eventoTeste : sorteioEvento(c, id);
@@ -442,17 +446,19 @@ export const acoesClicker = {
     const x = EVENTOS[ev.tipo];
     let valor = 0, perdeu = 0, jeitinho = false;
     if (ev.tipo === 'baleia') {
-      c.buff = { tipo: 'baleia', mult: x.mult, ate: agora + x.dura * (c.mel.sorte2 ? 2 : 1) };
+      const mult = opts?.baleiaMult || x.mult;
+      c.buff = { tipo: 'baleia', mult, ate: agora + x.dura * (c.mel.sorte2 ? 2 : 1) * (ctx?.baleiaDura || 1) };
       c.stats.baleias = (c.stats.baleias || 0) + 1;
     } else if (ev.tipo === 'azarao') {
       c.buff = { tipo: 'azarao', mult: x.clique, ate: agora + x.dura };
     } else if (ev.tipo === 'fiado' || ev.tipo === 'trapaceiro') {
-      valor = 13 + Math.min(fps * x.minutos * 60, c.fat * x.tetoSaldo);
+      valor = 13 + Math.min(fps * x.minutos * 60, c.fat * x.tetoSaldo) * (1 + (ctx?.arvoreEventos || 0));
       receber(c, valor);
     } else if (ev.tipo === 'fiscal') {
-      if (ev.sorte < x.jeitinho) {
+      const chance = opts?.jeitinhoChance ?? x.jeitinho;
+      if (ev.sorte < chance) {
         jeitinho = true;
-        valor = fps * x.premioMin * 60;
+        valor = fps * x.premioMin * 60 * (1 + (ctx?.arvoreEventos || 0));
         receber(c, valor);
         c.stats.jeitinhos = (c.stats.jeitinhos || 0) + 1;
       } else {

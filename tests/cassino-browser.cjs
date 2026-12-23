@@ -91,9 +91,11 @@ app.whenReady().then(async () => {
   const saldoAntesCambio = await saldo();
   await click(a, '[data-abrir-loja]');
   await until(a, '!document.querySelector(".cassino-loja-modal").hidden && document.querySelector(".cassino-loja-titulo").textContent === "Loja do cassino"');
-  await click(a, '.cassino-loja-modal [data-ck-comprar="domino"][data-ck-qtd="10"]');
+  await click(a, '.cassino-loja-modal [data-ck-loja-qtd][data-ck-qtd="10"]');
+  await click(a, '.cassino-loja-modal [data-ck-comprar="domino"]');
   await until(a, 'document.querySelectorAll(".obj-domino").length === 2 && !document.querySelector(".boteco-gota")');
-  await click(a, '.cassino-loja-modal [data-ck-comprar="sinuca"][data-ck-qtd="1"]');
+  await click(a, '.cassino-loja-modal [data-ck-loja-qtd][data-ck-qtd="1"]');
+  await click(a, '.cassino-loja-modal [data-ck-comprar="sinuca"]');
   await until(a, 'document.querySelectorAll(".obj-sinuca").length === 1');
   // Aba Conquistas mostra conquistas e estrelas de faturamento
   await click(a, '[data-loja-aba="conquistasF"]');
@@ -106,13 +108,13 @@ app.whenReady().then(async () => {
   await click(a, '[data-ck-cambio]');
   await until(a, `Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, "")) > ${saldoAntesCambio}`);
 
-  // Aba Salão e bar (coins): abre o bar e a carteira desce
+  // Aba Salão e bar (coins): o bar já nasce aberto; ampliar o salão faz a carteira descer
   await click(a, '[data-loja-aba="salao"]');
-  await until(a, 'Boolean(document.querySelector("[data-tipo=melhoria][data-id=bar]"))');
-  const saldoAntesBar = await saldo();
-  await click(a, '[data-tipo="melhoria"][data-id="bar"]');
-  await until(a, `Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, "")) < ${saldoAntesBar}`);
-  await until(a, '!document.querySelector(".obj-bar").classList.contains("fechado")');
+  await until(a, 'Boolean(document.querySelector("[data-tipo=melhoria][data-id=salao]")) && !document.querySelector(".obj-bar").classList.contains("fechado")');
+  await until(a, '[...document.querySelectorAll(".loja-linha-arte .arte-nova")].length >= 4 && [...document.querySelectorAll(".loja-linha-arte .arte-nova")].every(i => i.complete && i.naturalWidth === 24)');
+  const saldoAntesSalao = await saldo();
+  await click(a, '[data-tipo="melhoria"][data-id="salao"]');
+  await until(a, `Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, "")) < ${saldoAntesSalao}`);
   await click(a, '[data-fechar-loja]');
   await until(a, 'document.querySelector(".cassino-loja-modal").hidden');
 
@@ -191,11 +193,11 @@ app.whenReady().then(async () => {
   await click(a, '.cassino-editar-faz');
   await until(a, '!document.querySelector(".cassino-fazenda").classList.contains("editando")');
 
-  // Amigos de mentira: visitar o GG e ajudar
-  await click(a, '[data-cena-aba="amigos"]');
-  await until(a, 'document.querySelectorAll(".cassino-amigo").length === 3');
+  // Amigos de mentira: visitar o GG pela barra de amigos e ajudar
+  await click(a, '[data-friend-dock-toggle]');
+  await until(a, 'Boolean(document.querySelector(".friend-dock [data-visitar=demo-gg]"))');
   await print(a, '4-amigos');
-  await click(a, '[data-visitar="demo-gg"]');
+  await click(a, '.friend-dock [data-visitar="demo-gg"]');
   await until(a, '!document.querySelector(".cassino-visitando").hidden && document.querySelectorAll(".obj-sinuca").length === 2');
   const antesAjuda = await saldo();
   await click(a, '.cassino-ajudar');
@@ -204,6 +206,7 @@ app.whenReady().then(async () => {
   await print(a, '5-visita-gg');
   await click(a, '.cassino-voltar');
   await until(a, 'document.querySelector(".cassino-visitando").hidden');
+  await click(a, '[data-friend-dock-toggle]'); // aberta, a barra de amigos tapa o salão
 
   // Editar o salão: mover + girar a sinuca com R, bônus ao arrastar e conferir gravação no disco
   await click(a, '[data-cena-aba="cassino"]');
@@ -217,16 +220,32 @@ app.whenReady().then(async () => {
   await until(a, `document.querySelector(".obj-sinuca[data-i=\\"0\\"]").style.getPropertyValue("--y") === "${yAntes + 1}"`);
   await js(a, '{ const o = document.querySelector(".obj-sinuca[data-i=\\"0\\"]"); o.focus(); o.dispatchEvent(new KeyboardEvent("keydown", { key: "r", bubbles: true })); } void 0');
   await until(a, 'document.querySelector(".obj-sinuca[data-i=\\"0\\"]").dataset.giro === "1"');
-  // arrastar o dominó pra longe mostra a queda na hora
-  const centro = await js(a, '(() => { const r = document.querySelector(".obj-domino[data-i=\\"1\\"] img").getBoundingClientRect(), s = document.querySelector(".cassino-sala").getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2), px: Math.round(s.x + s.width * .68), py: Math.round(s.y + s.height * .75) }; })()');
+  // arrastar o dominó pra longe das outras mesas mostra a queda na hora (procura um canto que perca o bônus)
+  // (a barra de edição cobre o alto do salão nesta janela: desce a mesa pelo teclado até o mouse alcançar)
+  let alcanca = false;
+  for (let k = 0; k < 40 && !alcanca; k++) {
+    alcanca = await js(a, `(() => { const o = document.querySelector('.obj-domino[data-i="1"]'), r = o.querySelector('img').getBoundingClientRect();
+      if (o.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) return true;
+      o.focus(); o.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); return false; })()`);
+    await wait(30);
+  }
+  if (!alcanca) { await print(a, '7-sem-alcance'); throw Error('O mouse não alcança o dominó no editor'); }
+  const centro = await js(a, '(() => { const r = document.querySelector(".obj-domino[data-i=\\"1\\"] img").getBoundingClientRect(), s = document.querySelector(".cassino-sala").getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2), cantos: [[.68, .75], [.9, .9], [.1, .9], [.9, .5], [.1, .5]].map(([x, y]) => [Math.round(s.x + s.width * x), Math.round(s.y + s.height * y)]) }; })()');
   const mouse = (type, x, y, aperta) => a.webContents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1, modifiers: aperta ? ['leftButtonDown'] : [] });
-  mouse('mouseMove', centro.x, centro.y); mouse('mouseDown', centro.x, centro.y, true); mouse('mouseMove', centro.px, centro.py, true);
-  await until(a, 'Boolean(document.querySelector(".ck-dif.desce")) && [...document.querySelectorAll(".obj-domino .ck-bonus")].every(b => b.dataset.ok === "nada")');
+  mouse('mouseMove', centro.x, centro.y); mouse('mouseDown', centro.x, centro.y, true);
+  let caiu = null;
+  for (const [x, y] of centro.cantos) {
+    mouse('mouseMove', x, y, true); await wait(300);
+    caiu = [x, y];
+    if (await js(a, 'Boolean(document.querySelector(".arrastando") && document.querySelector(".ck-dif.desce"))')) break;
+    caiu = null;
+  }
   await print(a, '7-arrastando');
-  mouse('mouseUp', centro.px, centro.py);
-  await until(a, '!document.querySelector(".arrastando") && !document.querySelector(".ck-dif.desce")');
+  if (!caiu) throw Error('Afastar o dominó não mostrou a queda do bônus');
+  mouse('mouseUp', ...caiu);
+  await until(a, '!document.querySelector(".arrastando")'); // a queda continua à vista: é rascunho até salvar
   await print(a, '7-editar');
-  await click(a, '.cassino-editar');
+  await click(a, '[data-salao-salvar]');
   await until(a, '!document.querySelector(".cassino-sala").classList.contains("editando")');
 
   // Fecha e reabre o Seu cassino e confere no cassino.json que o giro foi guardado
@@ -249,6 +268,40 @@ app.whenReady().then(async () => {
   const rola = await js(c, 'const m = document.querySelector("#mesa-21"); m.scrollHeight - m.clientHeight');
   if (rola > 1) throw Error('A mesa rola ' + rola + ' px em 1080p');
   await print(c, '8-1080p');
+  // Árvore das estrelas: aprende pelo caminho, a copa trava a outra, dá zoom, arrasta e marca o replantio
+  for (let i = 0; i < 2; i++) { await click(c, '[data-injetar-teste="estrelas"]'); await wait(150); }
+  await click(c, '[data-abrir-loja]');
+  await click(c, '[data-loja-aba="estrelas"]');
+  await until(c, 'document.querySelectorAll(".arv-no").length === 47 && [...document.querySelectorAll(".arv-no img")].every(i => i.complete && i.naturalWidth === 24)');
+  await print(c, '8-arvore-vazia');
+  const estrelas = 'Number(document.querySelector(".arv-raiz").textContent.replace(/\\D/g, ""))';
+  let tem = 20;
+  for (const [id, custo] of [['alavanca', 1], ['mesas', 1], ['troco', 1], ['cofre', 1], ['calo', 2], ['socio', 2], ['heranca', 3], ['copa_mao', 5], ['quente', 2], ['fama', 1], ['canteiros', 1]]) {
+    await click(c, `[data-no-arvore="${id}"]`);
+    await click(c, `[data-legado="${id}"]`);
+    await until(c, `${estrelas} === ${tem -= custo}`);
+  }
+  await click(c, '[data-no-arvore="copa_bar"]');
+  if (!/tranca Magnata/.test(await js(c, 'document.querySelector(".arv-escolha").textContent'))) throw Error('A copa não avisa o que ela tranca');
+  await click(c, '[data-no-arvore="copa_casa"]');
+  await until(c, 'Boolean(document.querySelector("[data-no-arvore=copa_casa] .arv-preco svg"))');
+  if (!/uma copa por galho/.test(await js(c, 'document.querySelector(".arv-trava").textContent'))) throw Error('A 2ª copa do galho não travou');
+  await click(c, '[data-arv-zoom="0"]');
+  const fora = await js(c, '(() => { const s = document.querySelector(".arv-janela").getBoundingClientRect(); return [...document.querySelectorAll(".arv-no")].filter(n => { const r = n.getBoundingClientRect(); return r.left < s.left || r.right > s.right || r.top < s.top || r.bottom > s.bottom; }).map(n => n.dataset.noArvore); })()');
+  if (fora.length) throw Error('Ver a árvore toda deixou poderes de fora: ' + fora);
+  await print(c, '8-arvore-toda');
+  // arrastar começando em cima de um poder anda o mapa e não troca o poder escolhido
+  await click(c, '[data-arv-zoom="1.25"]'); await click(c, '[data-arv-zoom="1.25"]'); await click(c, '[data-arv-zoom="1.25"]');
+  const antesMapa = await js(c, 'document.querySelector(".arv-mapa").style.transform');
+  const p0 = await js(c, '(() => { const r = document.querySelector("[data-no-arvore=missao]").getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()');
+  const rato = (type, x, y, aperta) => c.webContents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1, modifiers: aperta ? ['leftButtonDown'] : [] });
+  rato('mouseMove', p0.x, p0.y); rato('mouseDown', p0.x, p0.y, true); rato('mouseMove', p0.x + 40, p0.y + 30, true); rato('mouseMove', p0.x + 90, p0.y + 60, true); rato('mouseUp', p0.x + 90, p0.y + 60);
+  await until(c, `document.querySelector(".arv-mapa").style.transform !== ${JSON.stringify(antesMapa)}`);
+  await wait(150);
+  if (await js(c, 'document.querySelector(".arv-no[aria-pressed=true]").dataset.noArvore') !== 'copa_casa') throw Error('Arrastar o mapa trocou o poder escolhido');
+  await click(c, '[data-replantar="1"]');
+  await until(c, 'Boolean(document.querySelector("[data-replantar=\\"0\\"]"))');
+  await print(c, '8-arvore');
 
   // Tema claro e celular
   const b = await open('Bia', 420, 860, 'claro');
@@ -285,7 +338,7 @@ app.whenReady().then(async () => {
   await click(d, '.xd-casa[data-casa="52"]'); // e2
   await until(d, 'Boolean(document.querySelector(".xd-casa[data-casa=\\"36\\"] .xd-alvo"))'); // e4 é alvo válido
   await click(d, '.xd-casa[data-casa="36"]'); // e4
-  await until(d, 'document.querySelectorAll(".xd-lances-lista li b")[1]?.textContent.length > 0', 12000);
+  await until(d, 'document.querySelectorAll(".xd-lances-lista [data-xd-ply]").length >= 2', 12000);
   await print(d, '10-xadrez');
   await click(d, '#voltar-21');
   await until(d, 'document.querySelector("#mesa-21").hidden && document.querySelector("#atividades-open").getAttribute("aria-expanded") === "false"');

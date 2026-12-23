@@ -71,6 +71,7 @@ export function criarPortais({
           base: { eventos: jogada.base.eventos },
           bonus: jogada.bonus.map(r => ({ eventos: r.eventos })),
           fator: jogada.fator,
+          dourado: jogada.dourado,
           modo,
         },
       });

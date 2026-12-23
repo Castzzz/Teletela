@@ -2,6 +2,7 @@
 // no painel de Atividades. Quem cria marca o resultado; o pote vai pra quem acertou,
 // na proporção do que cada um pôs. As fichas são as mesmas do 21.
 import { confirmar } from './confirmar.js';
+import { premioPreso } from './carteira-segura.js';
 import { criarSons, somDeFicha } from './sons-mesa.js';
 
 const numero = n => n.toLocaleString('pt-BR');
@@ -68,7 +69,7 @@ export function configurarApostas({ socket, appState, showToast }) {
 
   function resumoMeu() {
     const meu = aposta.meu;
-    const saldo = carteira ? ' · você tem ' + numero(carteira.saldo) + ' coins' : '';
+    const saldo = carteira ? ' · você tem ' + numero(carteira.saldo - premioPreso()) + ' coins' : '';
     if (!appState.myUser.accountId && aposta.fase === 'aberta') return 'Entre na sua conta pra apostar.';
     if (!meu) return aposta.fase === 'aberta' ? 'Escolha uma opção e quantos coins.' + saldo : 'Você ficou de fora dessa.';
     const nome = aposta.opcoes.find(o => o.id === meu.opcao)?.texto;
@@ -143,7 +144,7 @@ export function configurarApostas({ socket, appState, showToast }) {
     }
     raiz.append(lista);
 
-    const saldo = carteira?.saldo || 0;
+    const saldo = Math.max(0, (carteira?.saldo || 0) - premioPreso());
     if (aberta && canal && appState.myUser.accountId) {
       const opcao = travada || escolhida;
       const form = el('form', 'aposta-valor');

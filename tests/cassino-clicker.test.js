@@ -188,18 +188,19 @@ test('câmbio: o pacote fica mais caro a cada compra no dia, dá mais coins e vo
   c.fat = K.precoCambio(0) + K.precoCambio(1) + K.precoCambio(2);
   const dia = R.diaDe(T0);
   let r = R.acoes.clicker(e, 'cambio', [], T0);
-  assert.ok(r.ok && r.coins === 100 && r.preco === K.CAMBIO.base && r.proximo === K.CAMBIO.base * K.CAMBIO.cresce);
+  assert.ok(r.ok && r.coins === K.CAMBIO.coins && r.preco === K.CAMBIO.base && r.proximo === K.CAMBIO.base * K.CAMBIO.cresce);
   r = R.acoes.clicker(e, 'cambio', [], T0);
-  assert.equal(r.coins, 200);
+  assert.equal(r.coins, K.CAMBIO.coins * 2);
   r = R.acoes.clicker(e, 'cambio', [], T0);
-  assert.equal(r.coins, 300);
-  assert.equal(e.fichas, 600, 'coins na carteira');
-  assert.equal(e.ganhoTemporada, 600, 'contam como ganho da temporada');
+  assert.equal(r.coins, K.CAMBIO.coins * 3);
+  assert.equal(e.fichas, K.CAMBIO.coins * 6, 'coins na carteira');
+  assert.equal(e.ganhoTemporada, K.CAMBIO.coins * 6, 'contam como ganho da temporada');
   assert.equal(R.acoes.clicker(e, 'cambio', [], T0).erro, 'F$ insuficiente.');
   assert.equal(K.comprasHoje(c, dia), 3);
   assert.equal(K.comprasHoje(c, dia + 1), 0, 'outro dia, preço volta');
-  // fama dos jogos dá +1% nas coins por nível
-  assert.equal(K.coinsCambio(0, 10), 110);
+  // fama dos jogos dá +1% nas coins por nível; Fazenda (Marcos + Maestrias) soma em cima
+  assert.equal(K.coinsCambio(0, 10), Math.round(K.CAMBIO.coins * 1.1));
+  assert.equal(K.coinsCambio(0, 0, 0.25), Math.round(K.CAMBIO.coins * 1.25));
 });
 
 test('andares: compra em ordem, cada um libera 3 jogos e tem decoração própria', () => {
@@ -328,11 +329,12 @@ test('movimento: o bar vende mais com o cassino maior; equipe, fama e cardápio 
   perto(K.fpsMaquina(e.clicker, 'caca', R.ctxClicker(e)), sem * 1.5);
   e.fama = { caca: 10e3 };
   perto(K.fpsMaquina(e.clicker, 'caca', R.ctxClicker(e)), sem * 1.5 * 1.25);
-  // cada item diferente vendendo no bar: +5% em tudo
-  const antes = K.fpsMaquina(e.clicker, 'caca', R.ctxClicker(e));
+  // cada item vendendo no bar dá bônus por tier (colheita +3% cada)
+  const antes = K.fpsMaquina(e.clicker, 'caca', R.ctxClicker(e, T0));
   e.niveis.bar = 1; e.estoque = { trigo: 10, milho: 10 };
-  assert.equal(R.ctxClicker(e).cardapio, 2);
-  perto(K.fpsMaquina(e.clicker, 'caca', R.ctxClicker(e)), antes * 1.1);
+  assert.equal(R.ctxClicker(e, T0).cardapio, 2);
+  perto(R.ctxClicker(e, T0).cardapioBonus, 0.06);
+  perto(K.fpsMaquina(e.clicker, 'caca', R.ctxClicker(e, T0)), antes * 1.06);
 });
 
 test('com clicker, máquina em coins é recusada e a alavanca antiga vira clique em F$', () => {
@@ -355,7 +357,7 @@ test('estrelas: lado do cassino pede o prédio inteiro e 1 de cada máquina; fat
   e.clicker.andares = K.COMUNS; e.clicker.vip = true;
   assert.equal(R.faltamPorLado(e).cassino, 0);
   const base = R.estrelasGanhas(e);
-  e.clicker.total = 2e12;
+  e.clicker.total = 2e15;
   assert.equal(R.estrelasGanhas(e), base + 2);
   const { estado } = R.fimTemporada(e, T0 + 30 * 86400e3);
   assert.equal(estado.clicker.total, 0);
@@ -389,10 +391,10 @@ test('servidor: clicker valida a entrada, só o câmbio mexe na carteira; cardá
   assert.ok(w.estado.clicker.fat >= 1e3, String(w.estado.clicker.fat));
   const cb = a.pedir('clicker', { op: 'cambio' });
   assert.ok(!cb.erro, cb.erro);
-  assert.equal(a.saldo, saldo + 100);
-  // cardápio
+  assert.equal(a.saldo, saldo + K.CAMBIO.coins);
+  // cardápio (no modo clicker o Balcão do Boteco já começa aberto no Dia 1)
   assert.ok(a.pedir('cardapio', { lista: 'trigo' }).erro);
-  assert.equal(a.pedir('cardapio', { lista: ['trigo'] }).erro, 'Abra o bar primeiro.');
+  assert.ok(!a.pedir('cardapio', { lista: ['trigo'] }).erro);
 });
 
 test('servidor de teste: pular o tempo também fatura no clicker', () => {
@@ -433,4 +435,170 @@ test('andares nascem com tema próprio (DECOR_ANDAR), conquistas têm categoria 
   const peg = a.pedir('clicker', { op: 'evento', id: v1.eventoTeste.id });
   assert.ok(!peg.erro && peg.resultado.tipo === 'baleia');
   assert.equal(a.pedir('ver').estado.clicker.eventoTeste, null);
+});
+
+test('integração 6.0: cardápio por tier, harmonização rotativa (2 dias), teto da cozinha e nível do império', () => {
+  const e = R.novoEstado(T0);
+  e.niveis.bar = 1;
+  e.cardapio = ['trigo', 'pao', 'cappuccino', 'sopa_trufa'];
+  e.niveis.cardapio = 2; // 8 vagas
+  e.estoque.trigo = 20;
+  e.despensa = { pao: 5, cappuccino: 5, sopa_trufa: 5 };
+  // Tiers: Colheita (+3%) + Básico (+6%) + Artesanal (+11%) + Gourmet (+18%) = +38%
+  perto(R.bonusCardapio(e), 0.03 + 0.06 + 0.11 + 0.18);
+
+  // Harmonização: determinística no mesmo ciclo de 2 dias e muda no ciclo seguinte
+  const tCiclo = R.diaDe(T0) % 2 === 0 ? T0 : T0 + R.DIA;
+  const favDia0 = R.favoritosAndar('terreo', tCiclo);
+  const favDia1 = R.favoritosAndar('terreo', tCiclo + R.DIA);
+  assert.deepEqual(favDia0, favDia1, 'mesmos favoritos por 2 dias');
+  assert.equal(favDia0.length, 3);
+  assert.equal(R.diasRestantesHarm(tCiclo), 2);
+  assert.equal(R.diasRestantesHarm(tCiclo + R.DIA), 1);
+  // Ativando 2 favoritos do térreo no cardápio, o térreo ganha +45% (HARMONIZACAO_BONUS[2])
+  e.cardapio = [...favDia0.slice(0, 2)];
+  for (const id of e.cardapio) { if (R.CULTURAS[id]) e.estoque[id] = 20; else e.despensa[id] = 10; }
+  const h = R.harmonizacaoAtiva(e, tCiclo);
+  perto(h.terreo.bonus, R.HARMONIZACAO_BONUS[2]);
+
+  // Teto da cozinha escala com os andares abertos (3 -> 4 -> 5 -> 6.5/h)
+  e.clicker.maq.domino = 500;
+  e.clicker.andares = 0; e.clicker.vip = false;
+  assert.ok(R.porHoraCozinha(e) <= 3);
+  e.clicker.andares = 2; e.clicker.vip = true;
+  e.clicker.maq.pokervip = 50;
+  assert.ok(R.porHoraCozinha(e) > 3 && R.porHoraCozinha(e) <= 6.5);
+
+  // Nível do Império (Marco 5 + Sala VIP -> Império Fartus, +3 vagas, +1 estrela)
+  const vagasAntes = R.vagasCardapio(e);
+  e.stats = { colheitas: 50, fabricas: 50, cargas: 20 };
+  e.fabricas = { moinho: { fila: [] }, padaria: { fila: [] }, cafeteria: { fila: [] }, laticinio: { fila: [] } };
+  e.bichos = { galinha: [{}], vaca: [{}, {}, {}] };
+  e.canteiros = Array(14).fill(null);
+  e.niveis.terreno = 1;
+  e.maestria = { moinho: 10 * R.HORA, padaria: 10 * R.HORA };
+  assert.equal(R.marcoFazenda(e), 5);
+  const imp = R.nivelImperio(e);
+  assert.equal(imp.nivel, 4);
+  assert.equal(R.vagasCardapio(e), vagasAntes + 3);
+  assert.ok(R.bonusFazendaCambio(e) > 0.2, 'Marco 5 + Maestrias turbinam o Câmbio');
+});
+
+test('integração 6.0: patrocínios em F$ (buffs na Fazenda e recarga) e eventos cruzados', () => {
+  const e = R.novoEstado(T0);
+  e.clicker.fat = 1e7;
+  const tBase = R.tempoCultura(e, 'milho', T0);
+  const rPat = R.acoes.patrocinio(e, 'colheita', T0);
+  assert.ok(rPat.ok);
+  assert.ok(R.patrocinioAtivo(e, 'colheita', T0 + R.MIN));
+  perto(R.tempoCultura(e, 'milho', T0 + R.MIN), tBase * 0.75);
+  // Recarga de 4h impede ativar novamente antes da hora
+  assert.match(R.acoes.patrocinio(e, 'colheita', T0 + R.HORA).erro, /recarga/i);
+  assert.ok(R.acoes.patrocinio(e, 'colheita', T0 + 4 * R.HORA + 1000).ok);
+
+  // Turno Extra nas Fábricas (-25%)
+  const tRecBase = R.tempoReceita(e, 'pao', T0);
+  assert.ok(R.acoes.patrocinio(e, 'fabricas', T0).ok);
+  assert.equal(R.tempoReceita(e, 'pao', T0 + R.MIN), Math.round(tRecBase * 0.75));
+
+  // Baleia servida com prato gourmet da despensa: ×10 F$/s e paga 3× o valor em coins
+  e.despensa = { sopa_trufa: 2 };
+  e.fichas = 0;
+  e.clicker.eventoTeste = { id: 9991, tipo: 'baleia', lugar: 0.5, sorte: 0.5, de: T0, ate: T0 + 20e3 };
+  const rBal = R.acoes.clicker(e, 'evento', [9991, 'auto'], T0 + 1000);
+  assert.ok(rBal.ok && rBal.pratoServido === 'sopa_trufa');
+  assert.equal(rBal.buff.mult, 10);
+  assert.equal(rBal.coinsPrato, R.ITENS.sopa_trufa.valor * 3);
+  assert.equal(e.despensa.sopa_trufa, 1);
+  assert.equal(e.fichas, R.ITENS.sopa_trufa.valor * 3);
+
+  // Fiado adianta +5 min nas plantações sem dropar materiais
+  e.canteiros[0] = { cultura: 'milho', plantado: T0 };
+  const matsAntes = { ...e.materiais };
+  e.clicker.eventoTeste = { id: 9992, tipo: 'fiado', lugar: 0.5, sorte: 0.5, de: T0, ate: T0 + 20e3 };
+  const rFia = R.acoes.clicker(e, 'evento', [9992], T0 + 1000);
+  assert.ok(rFia.ok && rFia.fazendaMin === 5);
+  assert.equal(e.canteiros[0].plantado, T0 - 5 * R.MIN);
+  assert.deepEqual(e.materiais, matsAntes, 'não dropa materiais pra preservar trocas na barraquinha');
+
+  // Fiscal com cappuccino da despensa: chance de jeitinho sobe de 40% para 85%
+  e.despensa.cappuccino = 1;
+  e.clicker.eventoTeste = { id: 9993, tipo: 'fiscal', lugar: 0.5, sorte: 0.70, de: T0, ate: T0 + 20e3 };
+  const rFis = R.acoes.clicker(e, 'evento', [9993, 'auto'], T0 + 1000);
+  assert.ok(rFis.ok && rFis.pratoServido === 'cappuccino' && rFis.jeitinho === true);
+  assert.equal(e.despensa.cappuccino, 0);
+});
+
+test('editor do salão em rascunho: conflitosLayoutSalao, autoOrganizarSalao e salvarLayoutSalao (térreo e andares)', () => {
+  const e = R.novoEstado(T0);
+  e.clicker.fat = 1e10;
+  R.acoes.clicker(e, 'comprar', ['domino', 5], T0);
+  R.acoes.clicker(e, 'comprar', ['truco', 1], T0);
+  R.acoes.clicker(e, 'andar', [], T0);
+  R.acoes.clicker(e, 'comprar', ['caca', 3], T0);
+
+  // Auto-organizar gera layout sem conflitos no térreo e no 1º andar
+  const orgT = R.autoOrganizarSalao(e);
+  assert.equal(R.conflitosLayoutSalao(e, orgT).size, 0);
+  assert.ok(R.acoes.salvarLayoutSalao(e, orgT).ok);
+
+  // Sobreposição proposital é detectada e recusada ao salvar
+  const ruim = structuredClone(orgT);
+  ruim.truco[0] = [...ruim.domino[0]];
+  const conf = R.conflitosLayoutSalao(e, ruim);
+  assert.ok(conf.has('truco:0') && conf.has('domino:0'));
+  assert.match(R.acoes.salvarLayoutSalao(e, ruim).erro, /sobrepostas/i);
+
+  // Funciona também no 1º andar ('a1')
+  const orgA1 = R.autoOrganizarSalao(e, 'a1');
+  assert.equal(R.conflitosLayoutSalao(e, orgA1, 'a1').size, 0);
+  assert.ok(R.acoes.salvarLayoutSalao(e, orgA1, 'a1').ok);
+});
+
+test('onboarding Dia 1: bar já aberto, Alavanca Quente (×2), 7-7-7 adianta plantações e Roteiro de Inauguração', () => {
+  const e = R.novoEstado(T0);
+  assert.equal(e.niveis.bar, 1, 'Balcão do Boteco já começa aberto no modo clicker');
+
+  // Alavanca Quente: colher na Fazenda ativa ×2 no clique (acumula até 3 min)
+  const cliqueAntes = K.valorClique(e.clicker, R.ctxClicker(e, T0), T0);
+  R.ativarAlavancaQuente(e, 60, T0);
+  assert.equal(R.alavancaQuenteRestante(e, T0), 60e3);
+  perto(K.valorClique(e.clicker, R.ctxClicker(e, T0), T0), cliqueAntes * 2);
+  R.ativarAlavancaQuente(e, 300, T0);
+  assert.equal(R.alavancaQuenteRestante(e, T0), R.ALAVANCA_QUENTE_MAX, 'teto de 3 min');
+
+  // 7-7-7 na alavanca adianta plantações ativas na Fazenda (+2 min, no máximo um a cada 30 s)
+  e.canteiros[0] = { cultura: 'milho', plantado: T0 };
+  e.clicker.ultLote = T0 - 3000;
+  const vezes = [];
+  let setes = 0;
+  for (let t = T0 + 3000; t <= T0 + 90e3; t += 3000) {
+    e.canteiros[0].plantado = t; // sempre crescendo
+    const r = R.acoes.clicker(e, 'cliques', [36], t);
+    setes += r.setes;
+    if (r.fazendaMin) {
+      assert.equal(r.fazendaMin, 2);
+      assert.equal(e.canteiros[0].plantado, t - 2 * R.MIN);
+      vezes.push(t);
+    } else assert.equal(e.canteiros[0].plantado, t);
+  }
+  assert.ok(setes > vezes.length && vezes.length >= 2, 'saiu mais 7-7-7 do que adiantou');
+  for (let i = 1; i < vezes.length; i++) assert.ok(vezes[i] - vezes[i - 1] >= 30e3, 'um a cada 30 s');
+  // Com tudo pronto não tem o que adiantar, e a espera não é gasta
+  e.canteiros[0].plantado = T0; e.seteFazendaAte = 0;
+  for (let t = T0 + R.HORA; t < T0 + R.HORA + 30e3; t += 3000) assert.equal(R.acoes.clicker(e, 'cliques', [36], t).fazendaMin, undefined);
+  assert.equal(e.seteFazendaAte, 0);
+
+  // Roteiro de Inauguração: passo 1 exige 3 colheitas e paga +50 F$
+  let rot = R.estadoRoteiro(e, T0);
+  assert.equal(rot.indice, 0);
+  assert.equal(rot.pronto, false);
+  assert.ok(R.acoes.resgatarRoteiro(e, T0).erro);
+  e.stats.colheitas = 3;
+  rot = R.estadoRoteiro(e, T0);
+  assert.equal(rot.pronto, true);
+  const fatAntes = e.clicker.fat;
+  const res = R.acoes.resgatarRoteiro(e, T0);
+  assert.ok(res.ok && res.passo === 1 && res.premioF === 50);
+  assert.ok(e.clicker.fat >= fatAntes + 50);
 });

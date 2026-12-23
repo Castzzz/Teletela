@@ -93,7 +93,7 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) #jogo-portais :not(.por
 .portais-placar span { font-size: .85em; color: #9fbcc4; }
 .portais-ganho { font-weight: 700; font-size: 1.25em; color: #ffd45c; font-variant-numeric: tabular-nums; }
 .portais-mult-atual { grid-column: 3; justify-self: end; border-image-source: url(portais/placa-acesa.png); font-weight: 700; color: #fff3b0; text-shadow: 0 2px 0 #4a1420; }
-.portais-mult-atual.pulsa { animation: portais-pulso .45s cubic-bezier(.16, 1, .3, 1); }
+.portais-mult-atual.pulsa { animation: portais-pulso calc(.45s * var(--ritmo, 1)) cubic-bezier(.16, 1, .3, 1); }
 
 .portais-grade-wrap { position: relative; width: 100%; container-type: inline-size; }
 .portais-grade {
@@ -119,9 +119,14 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) #jogo-portais :not(.por
 .portais-cel.eh-portal[data-nivel="alto"] .portais-portal { filter: hue-rotate(285deg) brightness(1.15); }
 .portais-cel.eh-portal[data-nivel="max"] .portais-portal { filter: brightness(1.4) saturate(1.1); }
 
+/* Fora do turbo as peças andam mais devagar (mesmo 1,7 do RITMO em portais.js) */
+#jogo-portais { --ritmo: 1.7; }
+#jogo-portais.turbo { --ritmo: 1; }
+#jogo-portais.bonus-dourado .portais-grade { box-shadow: inset 0 0 0 calc(2 * var(--px)) #ffd45c; }
+
 /* Queda inicial (stagger por coluna) e gravidade real (distância --queda em casas) */
-.portais-cel.caindo .portais-sym { animation: portais-pousa .32s cubic-bezier(.22, 1.24, .36, 1) var(--atraso, 0ms) both; }
-.portais-cel.tumble .portais-sym { animation: portais-tumble .3s cubic-bezier(.22, 1.18, .36, 1) var(--atraso, 0ms) both; }
+.portais-cel.caindo .portais-sym { animation: portais-pousa calc(.32s * var(--ritmo, 1)) cubic-bezier(.22, 1.24, .36, 1) var(--atraso, 0ms) both; }
+.portais-cel.tumble .portais-sym { animation: portais-tumble calc(.3s * var(--ritmo, 1)) cubic-bezier(.22, 1.18, .36, 1) var(--atraso, 0ms) both; }
 
 /* Destaque do cluster antes de explodir + explosão ígnea */
 .portais-cel.cluster-hit { z-index: 5; }
@@ -129,7 +134,7 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) #jogo-portais :not(.por
 .portais-cel.cluster-hit .portais-sym { animation: portais-hit .3s ease-in-out infinite alternate; }
 .portais-cel.explodindo { z-index: 6; }
 .portais-cel.explodindo::after { background: rgb(255 138 31 / 45%); box-shadow: inset 0 0 0 var(--px) #fff3b0, inset 0 0 0 calc(3 * var(--px)) #ff8a1f; }
-.portais-cel.explodindo:not(.eh-portal) .portais-sym { animation: portais-explode .25s cubic-bezier(.4, 0, 1, 1) forwards; }
+.portais-cel.explodindo:not(.eh-portal) .portais-sym { animation: portais-explode calc(.25s * var(--ritmo, 1)) cubic-bezier(.4, 0, 1, 1) forwards; }
 
 /* Portal: a laje em volta esquenta conforme o multiplicador */
 .portais-cel.eh-portal { --b1: #a31f24; --b2: #4a1420; z-index: 4; }
@@ -137,9 +142,9 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) #jogo-portais :not(.por
 .portais-cel.eh-portal[data-nivel="medio"] { --b1: #ff8a1f; --b2: #7d2a1a; }
 .portais-cel.eh-portal[data-nivel="alto"] { --b1: #ff6be6; --b2: #5a1f6e; }
 .portais-cel.eh-portal[data-nivel="max"] { --b1: #fff3b0; --b2: #b8701c; }
-.portais-cel.portal-nasce .portais-sym { animation: portais-nasce .38s cubic-bezier(.16, 1.35, .3, 1); }
-.portais-cel.portal-salto { animation: portais-salto .34s cubic-bezier(.22, 1.18, .36, 1); z-index: 8; }
-.portais-cel.portal-fusao { animation: portais-fusao .52s cubic-bezier(.16, 1.3, .3, 1); z-index: 9; }
+.portais-cel.portal-nasce .portais-sym { animation: portais-nasce calc(.38s * var(--ritmo, 1)) cubic-bezier(.16, 1.35, .3, 1); }
+.portais-cel.portal-salto { animation: portais-salto calc(.34s * var(--ritmo, 1)) cubic-bezier(.22, 1.18, .36, 1); z-index: 8; }
+.portais-cel.portal-fusao { animation: portais-fusao calc(.52s * var(--ritmo, 1)) cubic-bezier(.16, 1.3, .3, 1); z-index: 9; }
 
 /* Números por cima da arte: contorno duro de pixel em vez de sombra borrada */
 .portais-wild-mult, .portais-pop-valor, .portais-pop-fusao, .portais-feixe {
@@ -149,6 +154,8 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) #jogo-portais :not(.por
 }
 .portais-wild-mult { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none; font-size: clamp(1.3rem, 6cqi, 3.4rem); line-height: 1; color: #fff; }
 
+.portais-wild-mult.somou { color: #ffd45c; animation: portais-pulso calc(.3s * var(--ritmo, 1)) ease-out; }
+
 .portais-cel.eh-scatter::after { background: rgb(90 31 110 / 55%); box-shadow: inset 0 0 0 var(--px) #b8701c; }
 .portais-cel.chave-ativa { z-index: 7; }
 .portais-cel.chave-ativa::after { background: rgb(255 201 60 / 30%); box-shadow: inset 0 0 0 calc(2 * var(--px)) #ffd45c; }
@@ -156,13 +163,13 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) #jogo-portais :not(.por
 
 /* FX flutuantes sobre a grade */
 .portais-pop-valor, .portais-pop-fusao { position: absolute; translate: -50% -50%; white-space: nowrap; font-weight: 700; line-height: 1.1; }
-.portais-pop-valor { font-size: clamp(1.5rem, 6.4cqi, 3.8rem); color: #ffd45c; animation: portais-pop-sobe 1s cubic-bezier(.16, 1, .3, 1) forwards; }
+.portais-pop-valor { font-size: clamp(1.5rem, 6.4cqi, 3.8rem); color: #ffd45c; animation: portais-pop-sobe calc(1s * var(--ritmo, 1)) cubic-bezier(.16, 1, .3, 1) forwards; }
 .portais-pop-valor.com-mult { color: #fff; }
 .portais-pop-valor i { font-style: normal; color: #ff8a1f; margin-left: .15em; }
-.portais-pop-fusao { font-size: clamp(1.5rem, 6.6cqi, 4rem); color: #fff3b0; animation: portais-pop-sobe 1.1s cubic-bezier(.16, 1, .3, 1) forwards; }
-.portais-onda { position: absolute; translate: -50% -50%; width: 14.3%; aspect-ratio: 1; border: calc(2 * var(--px)) solid #ff8a1f; animation: portais-onda .55s steps(6) forwards; }
+.portais-pop-fusao { font-size: clamp(1.5rem, 6.6cqi, 4rem); color: #fff3b0; animation: portais-pop-sobe calc(1.1s * var(--ritmo, 1)) cubic-bezier(.16, 1, .3, 1) forwards; }
+.portais-onda { position: absolute; translate: -50% -50%; width: 14.3%; aspect-ratio: 1; border: calc(2 * var(--px)) solid #ff8a1f; animation: portais-onda calc(.55s * var(--ritmo, 1)) steps(6) forwards; }
 .portais-onda.fusao { border-color: #fff3b0; }
-.portais-feixe { position: absolute; left: var(--ox); top: var(--oy); translate: -50% -50%; color: #ffc93c; font-weight: 700; font-size: clamp(1.3rem, 5.4cqi, 3rem); line-height: 1; animation: portais-feixe .42s cubic-bezier(.4, 0, .2, 1) forwards; }
+.portais-feixe { position: absolute; left: var(--ox); top: var(--oy); translate: -50% -50%; color: #ffc93c; font-weight: 700; font-size: clamp(1.3rem, 5.4cqi, 3rem); line-height: 1; animation: portais-feixe calc(.42s * var(--ritmo, 1)) cubic-bezier(.4, 0, .2, 1) forwards; }
 
 /* Avisos por cima da grade: compra, começo do bônus e vitória */
 .portais-compras-menu, .portais-aviso, .portais-vitoria { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 1rem; text-align: center; background: rgb(5 8 15 / 74%); }

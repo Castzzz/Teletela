@@ -408,7 +408,7 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-bal
 .cassino-fazenda {
   --k: 2; --c: calc(var(--k) * 8px);
   position: relative; width: calc(var(--fw-grid, 64) * var(--c)); height: calc(var(--fh-grid, 44) * var(--c));
-  image-rendering: pixelated; overflow: hidden; touch-action: none; isolation: isolate;
+  image-rendering: pixelated; overflow: visible; touch-action: none; isolation: isolate;
   transform: translate(var(--pan-x, 0px), var(--pan-y, 0px)) scale(var(--zoom-faz, 1.35));
   transform-origin: center center;
   transition: transform .28s cubic-bezier(.22, 1, .36, 1);
@@ -417,7 +417,7 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-bal
 .cassino-cena[data-cena="roca"].arrastando-pan { cursor: grabbing; }
 .cassino-cena[data-cena="roca"].arrastando-pan .cassino-fazenda { transition: none; }
 .cassino-fazenda-fundo {
-  background: #97c25d url(cassino-local/fazenda/grama.png) 0 0 / calc(var(--k) * 48px);
+  background: transparent;
 }
 .cassino-fazenda-fundo, .cassino-fazenda-canteiros, .cassino-fazenda-pecas, .cassino-fazenda-bichos { position: absolute; inset: 0; }
 .cassino-fazenda-canteiros { z-index: 5; pointer-events: none; }
@@ -813,7 +813,6 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-bal
   image-rendering: pixelated;
   filter: drop-shadow(0 4px 0 rgb(0 0 0 / 34%));
 }
-.loja-estrela-svg { width: 58px; height: 58px; filter: drop-shadow(0 4px 8px rgb(245 197 66 / 35%)); }
 .loja-selo {
   position: absolute; top: .5rem; right: .55rem; padding: .16rem .48rem;
   border: 1px solid rgb(255 255 255 / 18%); border-radius: 999px;
@@ -3276,3 +3275,1366 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-bal
 }
 /* estes moram dentro de outro controle: seguem lisos */
 #jogo-cassino .cassino-musica-ctrl .cassino-botao { border: 0; border-image: none; color: var(--text-header); }
+
+/* ==========================================================================
+   FASE A — Fundação Visual Artesanal (Anti-"AI Slop") & HUD Unificado
+   Respeita os 3 temas do usuário no Teletela (escuro padrão, preto e claro).
+   ========================================================================== */
+#jogo-cassino {
+  /* Cassino: feltro esmeralda + latão escovado (tema escuro padrão) */
+  --cas-superficie: #141c19;
+  --cas-cabeca: #1b2722;
+  --cas-borda: #5c4928;
+  --cas-latao: #e4b145;
+  --cas-latao-sombra: #7c5412;
+  /* Fazenda: nogueira quente no tema escuro */
+  --faz-hud-bg: #261a11;
+  --faz-hud-borda: #6b4423;
+  --faz-hud-sombra: #140c06;
+  --btn-sombra: rgb(0 0 0 / 48%);
+  --btn-brilho: rgb(255 255 255 / 18%);
+}
+:root[data-theme="preto"] #jogo-cassino {
+  --cas-superficie: #0c1210;
+  --cas-cabeca: #131c18;
+  --cas-borda: #4b3b1e;
+  --faz-hud-bg: #18100a;
+  --faz-hud-borda: #543419;
+  --faz-hud-sombra: #090502;
+}
+:root[data-theme="claro"] #jogo-cassino {
+  /* Tema claro: feltro claro/creme no cassino e madeira mel + pergaminho na fazenda */
+  --cas-superficie: #f2ede2;
+  --cas-cabeca: #e6ddc9;
+  --cas-borda: #b39252;
+  --cas-latao: #c98a1c;
+  --cas-latao-sombra: #7a4f0a;
+  --faz-hud-bg: #f6ebd4;
+  --faz-hud-borda: #8f5c2c;
+  --faz-hud-sombra: #5a3717;
+  --btn-sombra: rgb(64 38 14 / 32%);
+  --btn-brilho: rgb(255 255 255 / 55%);
+}
+
+/* Moldura do palco ganha materialidade conforme o mundo ativo */
+#jogo-cassino .cassino-palco {
+  border: 2px solid var(--cas-borda);
+  background: var(--cas-superficie);
+  box-shadow: 0 6px 20px -10px rgb(0 0 0 / 55%);
+}
+#jogo-cassino[data-mundo="roca"] .cassino-palco {
+  border-color: var(--faz-hud-borda);
+  background: var(--faz-hud-bg);
+}
+
+/* ---- HUD Unificado (barra superior) ---- */
+#jogo-cassino .cassino-hud {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .65rem;
+  padding: .45rem .6rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cas-cabeca) 92%, #fff 8%), var(--cas-cabeca));
+  border-bottom: 2px solid var(--cas-borda);
+  box-shadow: inset 0 1px 0 var(--btn-brilho);
+}
+#jogo-cassino[data-mundo="roca"] .cassino-hud {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--faz-hud-bg) 88%, var(--faz-hud-borda) 12%), var(--faz-hud-bg));
+  border-bottom-color: var(--faz-hud-borda);
+}
+
+/* Bloco 1: Seletor de Mundo tátil */
+.hud-mundos {
+  display: inline-flex; align-items: center; gap: .25rem; padding: .18rem;
+  border-radius: 11px; background: rgb(0 0 0 / 22%); border: 1.5px solid color-mix(in srgb, var(--cas-borda) 65%, transparent);
+}
+:root[data-theme="claro"] .hud-mundos { background: rgb(80 50 20 / 10%); }
+.hud-mundos > button {
+  display: inline-flex; align-items: center; gap: .35rem;
+  min-height: 32px; padding: .28rem .72rem; border-radius: 8px;
+  border: 2px solid transparent; background: transparent;
+  color: var(--text-muted); font: 750 .86rem/1 var(--fonte-titulo, inherit); cursor: pointer;
+  transition: transform .1s, background .15s, color .15s, border-color .15s;
+}
+.hud-mundos > button .icon-svg { width: 15px; height: 15px; flex: none; }
+.hud-mundos > button:hover { color: var(--text-header); background: rgb(255 255 255 / 6%); }
+.hud-mundos > button[aria-selected="true"] {
+  color: #fff8e6;
+  background: linear-gradient(180deg, #2b6b4d, #1b4a34);
+  border-color: var(--cas-latao);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 22%), 0 2px 0 #0f2c1f;
+}
+.hud-mundos > button[data-cena-aba="roca"][aria-selected="true"] {
+  color: #fffaf0;
+  background: linear-gradient(180deg, #569d43, #3b762d);
+  border-color: #c7e278;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 26%), 0 2px 0 #23491a;
+}
+.hud-mundos > button[data-cena-aba="amigos"][aria-selected="true"] {
+  color: #fff;
+  background: linear-gradient(180deg, #4b6fd4, #334fa6);
+  border-color: #9bb8ff;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 24%), 0 2px 0 #1e316c;
+}
+.hud-mundos > button:active { transform: translateY(1px); }
+
+/* Bloco 2: Carteira Viva + Cofre em 1 clique */
+.hud-recursos {
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: .4rem;
+}
+.hud-recurso {
+  display: inline-flex; align-items: center; gap: .32rem;
+  min-height: 32px; padding: .2rem .55rem; border-radius: 9px;
+  background: rgb(0 0 0 / 24%); border: 1.5px solid color-mix(in srgb, var(--cas-borda) 55%, transparent);
+  color: var(--text-header); font: 700 .8rem/1 var(--fonte-titulo, inherit); font-variant-numeric: tabular-nums;
+}
+:root[data-theme="claro"] .hud-recurso { background: rgb(255 255 255 / 72%); }
+.hud-coin-ic { width: 17px; height: 17px; image-rendering: pixelated; flex: none; }
+.hud-taxa-wrap { display: inline-flex; align-items: baseline; gap: .12rem; }
+.hud-taxa-wrap b { font-size: .88rem; }
+.hud-taxa-wrap small { font-size: .68rem; color: var(--text-muted); }
+.hud-temp { gap: .45rem; font-size: .76rem; color: var(--text-muted); }
+.hud-temp .cassino-estrelas { color: var(--px-ouro); font-weight: 800; }
+
+/* Botão-Cofre integrado (1 clique coleta) */
+.hud-cofre {
+  display: grid; gap: .16rem; min-width: 7.4rem; padding: .24rem .55rem .28rem;
+  border-radius: 10px; border: 2px solid color-mix(in srgb, var(--cas-borda) 80%, transparent);
+  background: rgb(0 0 0 / 26%); color: var(--text-header); text-align: left; cursor: pointer;
+  box-shadow: inset 0 1px 0 var(--btn-brilho), 0 2px 0 var(--btn-sombra);
+  transition: transform .1s, border-color .18s, background .18s, box-shadow .18s;
+}
+:root[data-theme="claro"] .hud-cofre { background: #fff9eb; }
+.hud-cofre:disabled { opacity: .62; cursor: default; box-shadow: none; }
+.hud-cofre.tem-saldo:not(:disabled) {
+  border-color: var(--cas-latao);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cas-latao) 24%, var(--cas-cabeca)), color-mix(in srgb, var(--cas-latao) 12%, var(--cas-superficie)));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 26%), 0 3px 0 var(--cas-latao-sombra);
+}
+.hud-cofre.tem-saldo:not(:disabled):hover { filter: brightness(1.08); }
+.hud-cofre.tem-saldo:not(:disabled):active { transform: translateY(2px); box-shadow: 0 1px 0 var(--cas-latao-sombra); }
+.hud-cofre.cheio:not(:disabled) { border-color: #f05a5e; animation: hud-pulsa 1.6s ease-in-out infinite; }
+.hud-cofre-topo { display: flex; align-items: baseline; gap: .3rem; font: 750 .76rem/1 var(--fonte-titulo, inherit); font-variant-numeric: tabular-nums; }
+.hud-cofre-lbl { font-size: .65rem; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+.hud-cofre-topo b { color: var(--px-ouro); font-size: .84rem; }
+.hud-cofre-topo .cassino-cofre-horas { margin-left: auto; font-size: .64rem; color: var(--text-muted); font-weight: 600; }
+.hud-cofre .cassino-barra { height: 5px; margin: 0; border-radius: 999px; background: rgb(0 0 0 / 35%); }
+:root[data-theme="claro"] .hud-cofre .cassino-barra { background: rgb(80 50 20 / 16%); }
+@keyframes hud-pulsa { 0%, 100% { box-shadow: 0 0 0 0 rgb(240 90 94 / 45%), 0 3px 0 #7a1e22; } 50% { box-shadow: 0 0 0 5px rgb(240 90 94 / 0%), 0 3px 0 #7a1e22; } }
+
+/* Botões físicos 3D em todo o Cassino e Fazenda */
+#jogo-cassino .cassino-botao, #jogo-cassino .cassino-preco {
+  border-width: 2px;
+  box-shadow: inset 0 2px 0 var(--btn-brilho), 0 3px 0 var(--btn-sombra);
+  transition: transform .08s ease-out, filter .14s, box-shadow .08s ease-out;
+}
+#jogo-cassino .cassino-botao:active:not(:disabled), #jogo-cassino .cassino-preco.pode:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 var(--btn-brilho), 0 1px 0 var(--btn-sombra);
+}
+#jogo-cassino .cassino-botao.ouro, #jogo-cassino .cassino-preco.pode {
+  border-color: var(--cas-latao);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 34%), 0 3px 0 var(--cas-latao-sombra);
+}
+#jogo-cassino .cassino-botao.ouro:active:not(:disabled), #jogo-cassino .cassino-preco.pode:active {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 26%), 0 1px 0 var(--cas-latao-sombra);
+}
+#jogo-cassino .cassino-botao.verde {
+  border-color: #246a3b;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 26%), 0 3px 0 #1b4f2b;
+}
+#jogo-cassino .cassino-botao.verde:active:not(:disabled) { box-shadow: 0 1px 0 #1b4f2b; }
+#jogo-cassino .cassino-botao.pequeno { min-height: 30px; padding: .2rem .58rem; font-size: .78rem; font-weight: 750; border-radius: 9px; }
+
+/* Controle de música com popover (sem slider feio fixo na barra) */
+#jogo-cassino .cassino-musica-ctrl {
+  position: relative; display: inline-flex; align-items: center;
+}
+#jogo-cassino .cassino-musica-pop {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 40;
+  display: flex; align-items: center; padding: .45rem .6rem; border-radius: 10px;
+  background: var(--cas-cabeca); border: 2px solid var(--cas-borda);
+  box-shadow: 0 10px 24px -6px rgb(0 0 0 / 65%);
+  opacity: 0; pointer-events: none; transform: translateY(-4px);
+  transition: opacity .15s, transform .15s;
+}
+#jogo-cassino .cassino-musica-ctrl:hover .cassino-musica-pop,
+#jogo-cassino .cassino-musica-ctrl:focus-within .cassino-musica-pop {
+  opacity: 1; pointer-events: auto; transform: translateY(0);
+}
+#jogo-cassino .cassino-musica-vol { width: 88px; margin: 0; }
+
+/* ==========================================================================
+   FASE B — Fazenda em Tela Cheia (Hay Day Mode) & HUD de 4 Cantos
+   ========================================================================== */
+#jogo-cassino[data-mundo="roca"] .cassino {
+  grid-template-columns: 1fr;
+}
+#jogo-cassino[data-mundo="roca"] .cassino-lado {
+  display: none;
+}
+/* No servidor de teste, a barra de teste continua acessível sem roubar 25% da Fazenda */
+#jogo-cassino[data-mundo="roca"] .cassino-lado:has(> .cassino-teste:not([hidden])) {
+  display: flex; flex-direction: row; flex-wrap: wrap; align-items: center;
+  position: fixed; left: 50%; bottom: .65rem; translate: -50% 0; z-index: 45;
+  max-width: min(94vw, 48rem); padding: 0; overflow: visible;
+}
+#jogo-cassino[data-mundo="roca"] .cassino-lado:has(> .cassino-teste:not([hidden])) > :not(.cassino-teste) {
+  display: none !important;
+}
+#jogo-cassino[data-mundo="roca"] .cassino-lado > .cassino-teste {
+  padding: .4rem .6rem; border: 2px solid var(--cas-latao); border-radius: 12px;
+  box-shadow: 0 10px 26px -6px rgb(0 0 0 / 70%);
+}
+#jogo-cassino[data-mundo="roca"] .cassino-lado > .cassino-teste h3 { display: none; }
+
+/* Canteiros suportam toque/arrasto contínuo sem rolar ou arrastar a câmera */
+.faz-canteiro { touch-action: none; }
+.cassino-fazenda.faz-arrastando .faz-canteiro.vazio,
+.cassino-fazenda.faz-arrastando .faz-canteiro.pronto {
+  outline: 2px solid color-mix(in srgb, var(--faz-ouro) 75%, transparent);
+  outline-offset: -1px;
+}
+
+/* HUD de 4 Cantos flutuante na Fazenda */
+.faz-hud-tl, .faz-hud-bl, .faz-hud-br {
+  position: absolute; z-index: 16; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem;
+  pointer-events: none;
+}
+.faz-hud-tl > *, .faz-hud-bl > *, .faz-hud-br > * { pointer-events: auto; }
+.faz-hud-tl[hidden], .faz-hud-bl[hidden], .faz-hud-br[hidden] { display: none; }
+.faz-hud-tl { left: .65rem; top: .65rem; flex-direction: column; align-items: flex-start; }
+.faz-hud-bl { left: .65rem; bottom: .65rem; }
+.faz-hud-br { right: .65rem; bottom: .65rem; }
+
+/* Zoom sobe um pouco pra não colidir com o canto inferior direito */
+.cassino-cena[data-cena="roca"] .cassino-zoom-faz { bottom: 3.5rem; right: .65rem; }
+
+/* Brasão do Marco (canto superior esquerdo) */
+.faz-hud-marco {
+  display: inline-flex; align-items: center; gap: .45rem;
+  padding: .32rem .65rem .32rem .35rem; border-radius: 12px; cursor: pointer;
+  background: var(--faz-hud-bg); color: var(--text-header);
+  border: 2px solid var(--faz-hud-borda);
+  box-shadow: inset 0 2px 0 var(--btn-brilho), 0 3px 0 var(--faz-hud-sombra), 0 6px 14px -4px rgb(0 0 0 / 55%);
+  transition: transform .1s, filter .15s;
+}
+.faz-hud-marco:hover { filter: brightness(1.07); }
+.faz-hud-marco:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--faz-hud-sombra); }
+.faz-hud-marco-num {
+  display: grid; place-items: center; min-width: 1.85rem; height: 1.85rem; padding: 0 .25rem; border-radius: 9px;
+  background: linear-gradient(180deg, #f3c44b, #c98614); color: #2b1804;
+  border: 1.5px solid #fff2b2; font: 850 .82rem/1 var(--fonte-titulo, inherit);
+}
+.faz-hud-marco-info { display: grid; gap: .2rem; text-align: left; }
+.faz-hud-marco-info b { font: 750 .82rem/1 var(--fonte-titulo, inherit); }
+.faz-hud-marco-bar { width: 5.5rem; height: 5px; border-radius: 999px; background: rgb(0 0 0 / 28%); overflow: hidden; }
+.faz-hud-marco-bar i { display: block; height: 100%; background: linear-gradient(90deg, #74cc4e, #c7e278); transition: width .3s; }
+
+/* Pills de Patrocínios ativos do Cassino na Fazenda */
+.faz-hud-pat {
+  display: inline-flex; align-items: center; gap: .35rem;
+  padding: .24rem .55rem; border-radius: 9px;
+  background: color-mix(in srgb, var(--faz-hud-bg) 88%, #1d8a7a 12%);
+  border: 2px solid #44c9b8; color: var(--text-header);
+  font: 700 .74rem/1 var(--fonte-titulo, inherit);
+  box-shadow: 0 3px 0 rgb(16 68 62 / 75%);
+}
+.faz-hud-pat small { color: #7ce8ff; font-variant-numeric: tabular-nums; }
+:root[data-theme="claro"] .faz-hud-pat small { color: #0e6b62; }
+
+/* Botões do HUD inferior da Fazenda */
+.faz-hud-btn {
+  display: inline-flex; align-items: center; gap: .38rem;
+  min-height: 36px; padding: .3rem .72rem; border-radius: 11px;
+  font: 750 .82rem/1 var(--fonte-titulo, inherit);
+}
+.faz-hud-btn .icon-svg { width: 16px; height: 16px; flex: none; }
+.faz-hud-ic { width: 18px; height: 22px; image-rendering: pixelated; flex: none; }
+.faz-hud-estoque-meta { font-size: .7rem; font-weight: 650; opacity: .82; margin-left: .12rem; font-variant-numeric: tabular-nums; }
+.faz-hud-colher:not([hidden]) { animation: faz-colher-pulsa 1.8s ease-in-out infinite; }
+@keyframes faz-colher-pulsa { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.14); } }
+
+/* ==========================================================================
+   FASE D — Friend Dock Retrátil (estilo Hay Day) & Tour de Visitas
+   ========================================================================== */
+.hud-amigos-btn { position: relative; }
+.hud-amigos-btn[aria-expanded="true"] {
+  color: #fff !important;
+  background: linear-gradient(180deg, #4b6fd4, #334fa6) !important;
+  border-color: #9bb8ff !important;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 24%), 0 2px 0 #1e316c !important;
+}
+.fd-badge {
+  display: inline-grid; place-items: center; min-width: 1.15rem; height: 1.15rem; padding: 0 .25rem;
+  border-radius: 999px; background: #e43b44; color: #fff;
+  font: 850 .66rem/1 var(--fonte-titulo, inherit);
+  box-shadow: 0 0 0 2px var(--cas-cabeca);
+  animation: hud-pulsa 1.8s ease-in-out infinite;
+}
+.fd-badge[hidden] { display: none; }
+
+/* Barra de Tour de Visitas (◀ Anterior | Nome | Trocar | Regar | Ajudar | ▶ Próximo | Voltar) */
+.cassino-visitando {
+  gap: .35rem .45rem; padding: .4rem .6rem;
+  background: linear-gradient(180deg, color-mix(in srgb, #3a5cc2 26%, var(--cas-cabeca)), color-mix(in srgb, #283f8f 22%, var(--cas-superficie)));
+  border-bottom: 2px solid color-mix(in srgb, #7ea4ff 45%, var(--cas-borda));
+}
+.cassino-visitando .visita-titulo { flex: 1; min-width: 8rem; font: 750 .86rem/1.1 var(--fonte-titulo, inherit); }
+
+/* Gaveta Horizontal Retrátil de Amigos (Friend Dock — overlay na base, sem esmagar nem redimensionar o mapa) */
+#jogo-cassino[data-mundo="roca"] .cassino-palco {
+  align-self: stretch; height: 100%;
+}
+#jogo-cassino[data-mundo="roca"] .cassino-cena[data-cena="roca"] {
+  flex: 1 1 0; min-height: 0;
+}
+.friend-dock {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 38;
+  display: grid; gap: .4rem; max-height: 46%;
+  padding: .55rem .7rem .65rem;
+  background: linear-gradient(180deg, var(--cas-cabeca), var(--cas-superficie));
+  border-top: 2.5px solid var(--cas-latao);
+  box-shadow: 0 -10px 28px -4px rgb(0 0 0 / 68%);
+}
+#jogo-cassino[data-mundo="roca"] .friend-dock {
+  background: linear-gradient(180deg, var(--faz-hud-bg), color-mix(in srgb, var(--faz-hud-bg) 90%, #000));
+  border-top-color: var(--faz-hud-borda);
+}
+.friend-dock[hidden] { display: none; }
+/* Enquanto o Friend Dock está aberto, esconde os botões inferiores da Fazenda e sobe a barra de teste (zero sobreposição!) */
+.cassino-palco:has(> .friend-dock:not([hidden])) .faz-hud-bl,
+.cassino-palco:has(> .friend-dock:not([hidden])) .faz-hud-br,
+.cassino-palco:has(> .friend-dock:not([hidden])) .cassino-zoom-faz {
+  opacity: 0; pointer-events: none;
+}
+#jogo-cassino[data-mundo="roca"]:has(.friend-dock:not([hidden])) .cassino-lado:has(> .cassino-teste:not([hidden])) {
+  bottom: 10.5rem;
+}
+.fd-cab { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font: 750 .8rem/1 var(--fonte-titulo, inherit); color: var(--text-header); }
+.fd-cab-ajuda { color: #ff7c82; }
+:root[data-theme="claro"] .fd-cab-ajuda { color: #c92a32; }
+.fd-cab-acoes { display: flex; align-items: center; gap: .3rem; }
+.fd-vazio { margin: .25rem 0; font-size: .82rem; color: var(--text-muted); }
+
+.fd-trilha {
+  display: flex; align-items: stretch; gap: .5rem; overflow-x: auto; padding-bottom: .2rem;
+  scrollbar-width: thin;
+}
+.fd-card {
+  flex: 0 0 auto; width: 11.2rem; display: grid; gap: .3rem; padding: .42rem;
+  border-radius: 11px; background: rgb(0 0 0 / 22%); border: 2px solid color-mix(in srgb, var(--cas-borda) 75%, transparent);
+  box-shadow: 0 3px 0 var(--btn-sombra);
+  transition: transform .1s, border-color .15s;
+}
+:root[data-theme="claro"] .fd-card { background: #fffdf7; }
+.fd-card.precisa-ajuda { border-color: #e43b44; }
+.fd-card.atual { border-color: var(--cas-latao); background: color-mix(in srgb, var(--cas-latao) 16%, var(--cas-cabeca)); }
+.fd-card-main {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .35rem .45rem;
+  padding: 0; border: 0; background: none; color: var(--text-header); text-align: left; cursor: pointer;
+}
+.fd-av { width: 32px; height: 32px; border-radius: 50%; flex: none; object-fit: cover; display: grid; place-items: center; font: 800 .82rem/1 var(--fonte-titulo, inherit); }
+.fd-info { display: grid; min-width: 0; gap: .12rem; }
+.fd-info b { font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fd-info small { font-size: .68rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.fd-tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .22rem; }
+.fd-tag {
+  padding: .08rem .35rem; border-radius: 999px; font: 750 .64rem/1.2 var(--fonte-titulo, inherit);
+}
+.fd-tag.ajuda { background: #e43b44; color: #fff; }
+.fd-tag.feira { background: rgb(73 184 112 / 24%); color: #8be68f; }
+.fd-tag.troca { background: rgb(94 179 246 / 24%); color: #9ecbff; }
+:root[data-theme="claro"] .fd-tag.feira { color: #1d6b34; }
+:root[data-theme="claro"] .fd-tag.troca { color: #1a58a3; }
+
+.fd-card-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; }
+.fd-mini-btn {
+  min-height: 24px; padding: .15rem .35rem; border-radius: 7px; cursor: pointer;
+  border: 1.5px solid color-mix(in srgb, var(--cas-borda) 80%, transparent);
+  background: rgb(255 255 255 / 6%); color: var(--text-header); font: 750 .68rem/1 var(--fonte-titulo, inherit);
+}
+.fd-mini-btn:hover:not(:disabled) { filter: brightness(1.12); }
+.fd-mini-btn.ouro:not(:disabled) { border-color: var(--cas-latao); background: color-mix(in srgb, var(--cas-latao) 26%, transparent); color: var(--px-ouro); }
+.fd-mini-btn:disabled { opacity: .5; cursor: default; }
+
+/* ==========================================================================
+   FASE E — Polimento Responsivo & Mobile (HUD, Fazenda 4-cantos e Friend Dock)
+   ========================================================================== */
+.fd-trilha { touch-action: pan-x; -webkit-overflow-scrolling: touch; }
+@container cassino (max-width: 820px) {
+  #jogo-cassino .cassino-hud { gap: .35rem .45rem; padding: .4rem .45rem; }
+  .hud-recursos { order: 3; width: 100%; justify-content: space-between; }
+  .hud-cofre { flex: 1 1 7rem; min-width: 6.2rem; }
+  #jogo-cassino[data-mundo="roca"] .cassino-palco { min-height: 70vh; }
+  .faz-hud-btn { min-height: 32px; padding: .24rem .52rem; font-size: .75rem; }
+  .cassino-cena[data-cena="roca"] .cassino-zoom-faz { bottom: 3.1rem; }
+  .fd-card { width: 9.8rem; }
+}
+@container cassino (max-width: 560px) {
+  .hud-mundos > button { padding: .24rem .52rem; font-size: .78rem; }
+  .faz-hud-estoque-meta { display: none; }
+  .faz-hud-marco-bar { width: 4rem; }
+  .faz-hud-tl, .faz-hud-bl, .faz-hud-br { gap: .28rem; }
+  .faz-hud-tl { left: .4rem; top: .4rem; }
+  .faz-hud-bl { left: .4rem; bottom: .4rem; }
+  .faz-hud-br { right: .4rem; bottom: .4rem; }
+  .cassino-visitando { gap: .25rem; padding: .35rem .45rem; }
+  .cassino-visitando .visita-titulo { flex-basis: 100%; order: -1; }
+}
+
+/* ==========================================================================
+   MOTOR 100% PIXEL ART 9-SLICE (ZERO CARA DE SITE / AI SLOP)
+   Substitui os SVGs lisos antigos e todos os border-radius web por PNGs
+   pixel art 9-slice nítidos (image-rendering: pixelated) + fonte Jersey 20.
+   ========================================================================== */
+#jogo-cassino {
+  --px-fonte: "Jersey 20", "Bricolage Grotesque", sans-serif;
+  --px-bt: url(cassino/ui/bt-ardosia.png);
+  --px-bt-press: url(cassino/ui/bt-ardosia-press.png);
+  --px-painel-cas: url(cassino/ui/painel-cassino.png);
+  --px-painel-faz: url(cassino/ui/painel-fazenda.png);
+  --px-card-jogo: url(cassino/ui/card-jogo.png);
+  --px-card-pode: url(cassino/ui/card-jogo-pode.png);
+}
+:root[data-theme="claro"] #jogo-cassino {
+  --px-bt: url(cassino/ui/bt-ardosia-claro.png);
+  --px-bt-press: url(cassino/ui/bt-ardosia-claro-press.png);
+  --px-painel-cas: url(cassino/ui/painel-cassino-claro.png);
+  --px-painel-faz: url(cassino/ui/painel-fazenda-claro.png);
+  --px-card-jogo: url(cassino/ui/card-jogo-claro.png);
+  --px-card-pode: url(cassino/ui/card-jogo-pode-claro.png);
+}
+.px-ic { width: 16px; height: 16px; image-rendering: pixelated; flex: none; display: block; }
+
+/* ---- TODOS OS BOTÕES EM 9-SLICE PIXEL ART REAL (com estado prensado) ---- */
+#jogo-cassino .cassino-botao,
+#jogo-cassino .cassino-preco {
+  --bt: var(--px-bt);
+  --bt-fundo: var(--px-bt-press);
+  border-radius: 0 !important;
+  border: 6px solid transparent !important;
+  border-image: var(--bt) 6 fill / 6px stretch !important;
+  background: none !important;
+  box-shadow: none !important;
+  image-rendering: pixelated;
+  font-family: var(--px-fonte) !important;
+  font-weight: 400 !important;
+  font-size: 1.02rem !important;
+  letter-spacing: .02em;
+  line-height: 1 !important;
+  padding: .15rem .45rem !important;
+  min-height: 30px;
+  color: #f7f1e3;
+  text-shadow: 0 2px 0 #120e16;
+  transition: filter .1s;
+}
+:root[data-theme="claro"] #jogo-cassino .cassino-botao:not(.ouro):not(.verde):not(.madeira):not(.azul):not(.vermelho) {
+  color: #2c1e12; text-shadow: 0 1px 0 rgb(255 255 255 / 70%);
+}
+#jogo-cassino .cassino-botao.pequeno {
+  min-height: 28px; padding: .1rem .4rem !important; font-size: .95rem !important;
+}
+#jogo-cassino .cassino-botao.so-icone { padding: .08rem .22rem !important; }
+#jogo-cassino .cassino-botao:active:not(:disabled),
+#jogo-cassino .cassino-preco.pode:active {
+  border-image-source: var(--bt-fundo) !important;
+  transform: translateY(1px) !important;
+}
+#jogo-cassino .cassino-botao.ouro,
+#jogo-cassino .cassino-preco.pode {
+  --bt: url(cassino/ui/bt-ouro.png);
+  --bt-fundo: url(cassino/ui/bt-ouro-press.png);
+  color: #2b1500 !important;
+  text-shadow: 0 1px 0 rgb(255 245 190 / 75%) !important;
+}
+#jogo-cassino .cassino-botao.verde {
+  --bt: url(cassino/ui/bt-verde.png);
+  --bt-fundo: url(cassino/ui/bt-verde-press.png);
+  color: #fff !important;
+  text-shadow: 0 2px 0 #123318 !important;
+}
+#jogo-cassino .cassino-botao.madeira {
+  --bt: url(cassino/ui/bt-madeira.png);
+  --bt-fundo: url(cassino/ui/bt-madeira-press.png);
+  color: #fff6e0 !important;
+  text-shadow: 0 2px 0 #2b1406 !important;
+}
+#jogo-cassino .cassino-botao.azul {
+  --bt: url(cassino/ui/bt-azul.png);
+  --bt-fundo: url(cassino/ui/bt-azul-press.png);
+  color: #fff !important;
+  text-shadow: 0 2px 0 #13224d !important;
+}
+#jogo-cassino .cassino-botao.vermelho {
+  --bt: url(cassino/ui/bt-vermelho.png);
+  --bt-fundo: url(cassino/ui/bt-vermelho-press.png);
+  color: #fff !important;
+  text-shadow: 0 2px 0 #4d0e16 !important;
+}
+#jogo-cassino .cassino-preco:not(.pode),
+#jogo-cassino .cassino-botao:disabled {
+  --bt: url(cassino/ui/bt-apagado.png);
+  --bt-fundo: url(cassino/ui/bt-apagado.png);
+  color: #9ba8a1 !important;
+  text-shadow: 0 1px 0 #120e16 !important;
+  opacity: .82;
+}
+
+/* ---- SELETOR DE MUNDO & COFRE EM 9-SLICE PIXEL ART ---- */
+#jogo-cassino .cassino-palco {
+  border-radius: 0 !important;
+  border: 3px solid #120e16 !important;
+  box-shadow: 4px 4px 0 rgb(0 0 0 / 50%) !important;
+}
+#jogo-cassino .cassino-hud {
+  border-bottom: 3px solid #120e16 !important;
+  box-shadow: inset 0 -2px 0 var(--cas-borda), inset 0 2px 0 rgb(255 255 255 / 10%) !important;
+}
+#jogo-cassino[data-mundo="roca"] .cassino-hud {
+  box-shadow: inset 0 -2px 0 var(--faz-hud-borda), inset 0 2px 0 rgb(255 255 255 / 12%) !important;
+}
+.hud-mundos {
+  gap: .3rem; padding: 0; border-radius: 0 !important; background: none !important; border: 0 !important;
+}
+.hud-mundos > button {
+  border-radius: 0 !important;
+  border: 6px solid transparent !important;
+  border-image: var(--px-bt) 6 fill / 6px stretch !important;
+  background: none !important;
+  box-shadow: none !important;
+  image-rendering: pixelated;
+  font-family: var(--px-fonte) !important;
+  font-weight: 400 !important;
+  font-size: 1.05rem !important;
+  padding: .1rem .55rem !important;
+  min-height: 32px;
+  color: var(--text-header);
+  text-shadow: 0 2px 0 #120e16;
+}
+:root[data-theme="claro"] .hud-mundos > button:not([aria-selected="true"]):not([aria-expanded="true"]) {
+  color: #2c1e12; text-shadow: none;
+}
+.hud-mundos > button[aria-selected="true"] {
+  border-image-source: url(cassino/ui/bt-verde.png) !important;
+  color: #fff !important; text-shadow: 0 2px 0 #123318 !important;
+}
+.hud-mundos > button[data-cena-aba="cassino"][aria-selected="true"] {
+  border-image-source: url(cassino/ui/bt-ouro.png) !important;
+  color: #2b1500 !important; text-shadow: 0 1px 0 rgb(255 245 190 / 75%) !important;
+}
+.hud-mundos > button[aria-expanded="true"] {
+  border-image-source: url(cassino/ui/bt-azul.png) !important;
+  color: #fff !important; text-shadow: 0 2px 0 #13224d !important;
+}
+.hud-mundos > button:active { transform: translateY(1px); }
+
+/* Placas de recursos (Coins/h, Cofre, Estrelas) com borda pixelada reta */
+.hud-recurso {
+  border-radius: 0 !important;
+  border: 5px solid transparent !important;
+  border-image: var(--px-card-jogo) 6 fill / 5px stretch !important;
+  background: none !important;
+  image-rendering: pixelated;
+  font-family: var(--px-fonte) !important;
+  font-weight: 400 !important;
+  font-size: .98rem !important;
+  padding: .1rem .45rem !important;
+}
+.hud-taxa-wrap b { font-size: 1.08rem; font-weight: 400; }
+.hud-cofre {
+  border-radius: 0 !important;
+  border: 6px solid transparent !important;
+  border-image: var(--px-bt) 6 fill / 6px stretch !important;
+  background: none !important;
+  box-shadow: none !important;
+  image-rendering: pixelated;
+  padding: .08rem .4rem .12rem !important;
+  font-family: var(--px-fonte) !important;
+}
+.hud-cofre.tem-saldo:not(:disabled) {
+  border-image-source: url(cassino/ui/bt-ouro.png) !important;
+  color: #2b1500 !important;
+}
+.hud-cofre.tem-saldo:not(:disabled) .hud-cofre-lbl,
+.hud-cofre.tem-saldo:not(:disabled) .cassino-cofre-horas,
+.hud-cofre.tem-saldo:not(:disabled) b { color: #2b1500 !important; }
+.hud-cofre.tem-saldo:not(:disabled):active {
+  border-image-source: url(cassino/ui/bt-ouro-press.png) !important;
+}
+.hud-cofre-topo { font-family: var(--px-fonte); font-weight: 400; font-size: .92rem; }
+.hud-cofre-topo b { font-size: 1.04rem; font-weight: 400; }
+.hud-cofre .cassino-barra, .cassino-barra {
+  border-radius: 0 !important; border: 2px solid #120e16; height: 7px;
+  background: #141917 !important;
+}
+.cassino-barra > div { border-radius: 0 !important; }
+
+/* Brasão do Marco & Patrocínios na Fazenda em 9-slice madeira */
+.faz-hud-marco {
+  border-radius: 0 !important;
+  border: 7px solid transparent !important;
+  border-image: var(--px-painel-faz) 8 fill / 7px stretch !important;
+  background: none !important;
+  box-shadow: 3px 3px 0 rgb(0 0 0 / 50%) !important;
+  image-rendering: pixelated;
+  padding: .15rem .45rem .15rem .25rem !important;
+  font-family: var(--px-fonte) !important;
+}
+.faz-hud-marco-num {
+  border-radius: 0 !important; border: 2px solid #120e16; font-family: var(--px-fonte); font-weight: 400; font-size: 1rem;
+}
+.faz-hud-marco-info b { font-family: var(--px-fonte); font-weight: 400; font-size: 1.02rem; }
+.faz-hud-marco-bar { border-radius: 0 !important; border: 1.5px solid #120e16; height: 6px; }
+.faz-hud-pat {
+  border-radius: 0 !important; border: 2px solid #120e16 !important;
+  box-shadow: inset 0 2px 0 rgb(124 232 255 / 35%), 3px 3px 0 rgb(0 0 0 / 45%) !important;
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: .94rem !important;
+}
+
+/* Friend Dock & Cards de Amigos em 9-slice pixel art */
+.friend-dock {
+  border-top: 3px solid #120e16 !important;
+  box-shadow: inset 0 2px 0 var(--cas-latao), 0 -8px 20px rgb(0 0 0 / 60%) !important;
+}
+.fd-card {
+  border-radius: 0 !important;
+  border: 6px solid transparent !important;
+  border-image: var(--px-card-jogo) 6 fill / 6px stretch !important;
+  background: none !important;
+  box-shadow: 3px 3px 0 rgb(0 0 0 / 45%) !important;
+  image-rendering: pixelated;
+  padding: .25rem !important;
+}
+.fd-card.precisa-ajuda { border-image-source: url(cassino/ui/bt-vermelho.png) !important; }
+.fd-card.atual { border-image-source: var(--px-card-pode) !important; }
+.fd-mini-btn {
+  border-radius: 0 !important;
+  border: 4px solid transparent !important;
+  border-image: var(--px-bt) 6 fill / 4px stretch !important;
+  background: none !important;
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: .88rem !important;
+}
+.fd-mini-btn.ouro:not(:disabled) {
+  border-image-source: url(cassino/ui/bt-ouro.png) !important;
+  color: #2b1500 !important;
+}
+.fd-badge { border-radius: 0 !important; border: 2px solid #120e16; box-shadow: none !important; font-family: var(--px-fonte); font-weight: 400; font-size: .84rem; }
+
+/* ==========================================================================
+   REWORK DE MENUS & MODAIS — 9-SLICE PIXEL ART, ANFITRIÃO VIVO & VITRINES
+   Aplica em Loja do Cassino, Loja da Fazenda, Cardápio, Painéis da Fazenda e Check-in.
+   ========================================================================== */
+.cassino-loja-caixa,
+.cassino-ajuda-caixa {
+  border-radius: 0 !important;
+  border: 10px solid transparent !important;
+  border-image: var(--px-painel-cas) 8 fill / 10px stretch !important;
+  background: none !important;
+  box-shadow: 8px 8px 0 rgb(0 0 0 / 62%) !important;
+  image-rendering: pixelated;
+}
+.cassino-loja-modal[data-loja-modo="roca"] .cassino-loja-caixa,
+.cassino-painel-faz {
+  border-radius: 0 !important;
+  border: 9px solid transparent !important;
+  border-image: var(--px-painel-faz) 8 fill / 9px stretch !important;
+  background: none !important;
+  box-shadow: 6px 6px 0 rgb(0 0 0 / 58%) !important;
+  image-rendering: pixelated;
+}
+
+/* Cabeçalho com Anfitrião Pixel Art + fala de RPG */
+.cassino-loja-cabeca {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  padding: .55rem .75rem !important;
+  background: rgb(0 0 0 / 22%) !important;
+  border-bottom: 3px solid #120e16 !important;
+}
+:root[data-theme="claro"] .cassino-loja-cabeca { background: rgb(110 70 25 / 10%) !important; }
+.cassino-loja-cabeca-esq { display: flex !important; align-items: center; gap: .65rem; min-width: 0; }
+.loja-cabeca-txt { display: grid; gap: .12rem; min-width: 0; }
+.cassino-loja-titulo {
+  font-family: var(--px-fonte) !important; font-weight: 400 !important;
+  font-size: 1.5rem !important; line-height: 1 !important; letter-spacing: .02em;
+  text-shadow: 0 2px 0 #120e16;
+}
+:root[data-theme="claro"] .cassino-loja-titulo { text-shadow: 0 1px 0 rgb(255 255 255 / 70%); }
+.cassino-loja-sub { font-size: .8rem !important; font-style: italic; opacity: .9; }
+
+/* Retrato do Anfitrião (Crupiê / Barman / Fazendeiro) */
+.loja-anfitriao {
+  position: relative; width: 46px; height: 46px; flex: none; overflow: hidden;
+  border: 4px solid transparent;
+  border-image: var(--px-card-pode) 6 fill / 4px stretch;
+  box-shadow: 2px 2px 0 #120e16;
+  image-rendering: pixelated;
+}
+.anf-sprite {
+  display: block; width: 100%; height: 100%;
+  background-repeat: no-repeat; background-size: 400% 400%; background-position: 0% 0%;
+  image-rendering: pixelated;
+}
+.anf-sprite.anf-faz { background-size: 300% 400%; background-position: 0% 0%; }
+
+/* Botão fechar lacre vermelho 9-slice em todos os modais */
+.cassino-loja-fechar,
+.cassino-checkin-fechar,
+.jornal-btn-fechar {
+  display: inline-grid !important; place-items: center;
+  width: 34px !important; height: 34px !important; padding: 0 !important;
+  border-radius: 0 !important;
+  border: 6px solid transparent !important;
+  border-image: url(cassino/ui/bt-vermelho.png) 6 fill / 6px stretch !important;
+  background: none !important; color: #fff !important;
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: 1.35rem !important; line-height: 1 !important;
+  text-shadow: 0 2px 0 #4d0e16 !important;
+  image-rendering: pixelated; cursor: pointer;
+}
+.cassino-loja-fechar:active,
+.cassino-checkin-fechar:active,
+.jornal-btn-fechar:active {
+  border-image-source: url(cassino/ui/bt-vermelho-press.png) !important;
+  transform: translateY(1px);
+}
+
+/* Saldo no topo da Loja em placa pixelada */
+.loja-saldo-pilula {
+  border-radius: 0 !important;
+  border: 5px solid transparent !important;
+  border-image: var(--px-card-jogo) 6 fill / 5px stretch !important;
+  background: none !important;
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: 1.05rem !important;
+  padding: .08rem .42rem !important;
+}
+.loja-saldo-pilula b { font-weight: 400; }
+
+/* Abas físicas tipo etiqueta de catálogo agrupadas por moeda */
+.cassino-loja-abas {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: .35rem .5rem !important;
+  padding: .5rem .75rem .35rem !important;
+  background: rgb(0 0 0 / 16%) !important;
+  border-bottom: 3px solid #120e16 !important;
+}
+.loja-aba-grupo {
+  display: inline-flex; align-items: center; gap: .25rem;
+  padding: .16rem .28rem;
+  border: 2px solid color-mix(in srgb, var(--cas-borda) 65%, #120e16);
+  background: rgb(0 0 0 / 20%);
+}
+:root[data-theme="claro"] .loja-aba-grupo { background: rgb(110 70 25 / 8%); }
+.loja-aba-moeda { display: inline-flex; align-items: center; margin-right: .1rem; }
+.cassino-loja-abas button[role="tab"] {
+  border-radius: 0 !important;
+  border: 5px solid transparent !important;
+  border-image: var(--px-bt) 6 fill / 5px stretch !important;
+  background: none !important;
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: .98rem !important;
+  padding: .1rem .48rem !important; min-height: 28px;
+  color: var(--text-muted); text-shadow: 0 1px 0 #120e16;
+  transition: transform .1s, filter .1s;
+}
+:root[data-theme="claro"] .cassino-loja-abas button[role="tab"]:not([aria-selected="true"]) {
+  color: #4d3722; text-shadow: none;
+}
+.cassino-loja-abas button[role="tab"]:hover { filter: brightness(1.1); color: var(--text-header); }
+.cassino-loja-abas button[role="tab"][aria-selected="true"] {
+  border-image-source: url(cassino/ui/bt-ouro.png) !important;
+  color: #2b1500 !important; text-shadow: 0 1px 0 rgb(255 245 190 / 75%) !important;
+  transform: translateY(-2px);
+}
+.cassino-loja-modal[data-loja-modo="roca"] .cassino-loja-abas button[role="tab"][aria-selected="true"] {
+  border-image-source: url(cassino/ui/bt-verde.png) !important;
+  color: #fff !important; text-shadow: 0 2px 0 #123318 !important;
+}
+
+/* Faixa superior da aba (saldo + seletor de lote global) */
+.cassino-loja-faixa,
+.ck-loja-faixa {
+  border-radius: 0 !important;
+  border: 5px solid transparent !important;
+  border-image: var(--px-card-jogo) 6 fill / 5px stretch !important;
+  background: none !important;
+  padding: .35rem .55rem !important;
+  align-items: center !important;
+}
+.ck-loja-qtds { margin-left: auto; display: inline-flex; gap: .25rem; }
+
+/* Linhas da Loja & Cartões em Vitrine Pixel Art (sem quebra de linha!) */
+.loja-linha,
+.loja-cartao {
+  border-radius: 0 !important;
+  border: 6px solid transparent !important;
+  border-image: var(--px-card-jogo) 6 fill / 6px stretch !important;
+  background: none !important;
+  box-shadow: 3px 3px 0 rgb(0 0 0 / 40%) !important;
+  image-rendering: pixelated;
+  padding: .42rem .55rem !important;
+}
+.loja-linha.pode-item,
+.loja-linha.ck-cambio {
+  border-image-source: var(--px-card-pode) !important;
+}
+.loja-linha-arte {
+  width: 54px !important; height: 54px !important;
+  display: grid !important; place-items: center;
+  border-radius: 0 !important;
+  border: 5px solid transparent !important;
+  border-image: url(cassino/ui/card-placar.png) 6 fill / 5px stretch !important;
+  background: none !important;
+  flex: none;
+}
+:root[data-theme="claro"] .loja-linha-arte {
+  border-image-source: url(cassino/ui/card-jogo-claro.png) !important;
+}
+.loja-linha-info strong,
+.loja-cartao .loja-info strong {
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: 1.15rem !important; letter-spacing: .01em;
+}
+.loja-linha-selo {
+  border-radius: 0 !important; border: 1.5px solid #120e16;
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: .86rem !important;
+  padding: .05rem .35rem !important;
+}
+.loja-linha-acoes {
+  display: flex !important; flex-wrap: nowrap !important; align-items: center; gap: .38rem !important;
+}
+.loja-grupo {
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: 1.05rem !important;
+  letter-spacing: .04em; border-bottom: 2px solid color-mix(in srgb, var(--cas-latao) 45%, #120e16);
+  padding-bottom: .18rem;
+}
+
+/* Cardápio do Bar & Painéis da Fazenda: cantos pixelados e slots físicos */
+.cardapio-harm,
+.cardapio-lista > li,
+.cardapio-opcao,
+.cassino-painel-faz .slot,
+.cassino-painel-faz .receita-card {
+  border-radius: 0 !important;
+}
+.cardapio-tier, .cardapio-fav, .ck-harm-pill, .ck-harm-sigla {
+  border-radius: 0 !important; border: 1.5px solid #120e16;
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: .82rem !important;
+}
+.cassino-painel-faz-topo h4 {
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: 1.2rem !important;
+}
+
+/* Juice estilo Balatro: leve tremor horizontal ao clicar sem saldo */
+@keyframes ck-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-2px); }
+}
+.ck-shake { animation: ck-shake .22s ease-in-out; }
+
+/* ==========================================================================
+   EDITOR EM RASCUNHO DO CASSINO (mesma ergonomia da Fazenda 6.0 + 9-slice)
+   ========================================================================== */
+.cassino-edicao-salao-bar {
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 24;
+  max-width: calc(100% - 16px); width: max-content;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem .6rem;
+  padding: .35rem .65rem;
+  border: 7px solid transparent;
+  border-image: var(--px-painel-cas) 8 fill / 7px stretch;
+  box-shadow: 4px 4px 0 rgb(0 0 0 / 55%);
+  image-rendering: pixelated;
+  color: var(--text-header); font-size: .78rem;
+}
+.cassino-edicao-salao-bar[hidden] { display: none; }
+.edicao-salao-status {
+  display: inline-flex; align-items: center; gap: .25rem; padding: .14rem .45rem;
+  border: 2px solid #120e16; font-family: var(--px-fonte); font-weight: 400; font-size: .95rem; white-space: nowrap;
+}
+.edicao-salao-status.ok { background: rgb(59 165 93 / 28%); color: #8be68f; }
+.edicao-salao-status.erro { background: rgb(228 59 68 / 28%); color: #ff8e94; }
+.edicao-salao-dica { opacity: .86; font-size: .75rem; }
+.edicao-salao-acoes { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.cassino-sala.editando .cassino-obj.conflito {
+  outline: 2.5px dashed #ff555e; outline-offset: 1px;
+  filter: drop-shadow(0 0 6px rgb(255 68 78 / 65%));
+}
+
+/* ==========================================================================
+   CONQUISTAS DA FAZENDA — BANNER 9-SLICE MADEIRA & LISTA DE MEDALHAS
+   ========================================================================== */
+.faz-conq-banner {
+  position: fixed; left: 50%; top: 1.1rem; z-index: 121;
+  transform: translateX(-50%) translateY(-140%);
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .65rem;
+  min-width: min(92vw, 24rem); max-width: min(94vw, 33rem);
+  padding: .45rem .7rem; cursor: pointer; text-align: left; overflow: hidden;
+  border-radius: 0 !important;
+  border: 9px solid transparent !important;
+  border-image: var(--px-painel-faz) 8 fill / 9px stretch !important;
+  background: none !important;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 70%), 6px 6px 0 #120e16;
+  image-rendering: pixelated;
+  color: var(--text-header);
+}
+.faz-conq-banner[hidden] { display: none; }
+.faz-conq-banner.mostra {
+  animation: ck-conq-in .45s cubic-bezier(.34, 1.56, .64, 1) forwards;
+}
+.faz-cb-ic {
+  width: 50px; height: 50px; display: grid; place-items: center; flex: none;
+  border: 5px solid transparent;
+  border-image: var(--px-card-pode) 6 fill / 5px stretch;
+  box-shadow: 2px 2px 0 #120e16;
+  animation: ck-cb-pop .5s .15s cubic-bezier(.34, 1.56, .64, 1) both;
+}
+:root[data-theme="claro"] .faz-conq-banner .ck-cb-nome { color: #352010; text-shadow: 0 1px 0 rgb(255 255 255 / 70%); }
+:root[data-theme="claro"] .faz-conq-banner .ck-cb-tag { color: #8c520a; text-shadow: none; }
+:root[data-theme="claro"] .faz-conq-banner .ck-cb-desc { color: #5c4024; }
+
+/* Aba Conquistas da Fazenda (no Jornal) em 9-slice */
+.faz-conq-resumo {
+  display: grid; gap: .38rem; margin-bottom: .65rem; padding: .5rem .65rem;
+  border: 6px solid transparent;
+  border-image: var(--px-card-pode) 6 fill / 6px stretch;
+  image-rendering: pixelated;
+}
+.faz-conq-resumo-topo { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.faz-conq-resumo-topo strong { font-family: var(--px-fonte); font-weight: 400; font-size: 1.18rem; }
+.faz-conq-prontas {
+  padding: .1rem .45rem; border: 2px solid #120e16; background: #e43b44; color: #fff;
+  font-family: var(--px-fonte); font-weight: 400; font-size: .9rem;
+}
+.faz-conq-barra, .faz-conq-prog {
+  height: 8px; border: 2px solid #120e16; background: #141917; overflow: hidden;
+}
+.faz-conq-barra i, .faz-conq-prog i { display: block; height: 100%; background: linear-gradient(90deg, #56b847, #f4c444); }
+.faz-conq-prog { height: 6px; margin-top: .25rem; }
+.faz-conq-card {
+  border-radius: 0 !important;
+  border: 6px solid transparent !important;
+  border-image: var(--px-card-jogo) 6 fill / 6px stretch !important;
+  background: none !important;
+  box-shadow: 3px 3px 0 rgb(0 0 0 / 35%) !important;
+}
+.faz-conq-card.pronta { border-image-source: var(--px-card-pode) !important; }
+.faz-conq-card.concluida { opacity: .82; }
+.faz-conq-pedestal {
+  width: 44px; height: 44px; display: grid; place-items: center; flex: none;
+  border: 5px solid transparent;
+  border-image: url(cassino/ui/card-placar.png) 6 fill / 5px stretch;
+}
+.faz-conq-pedestal img { width: 26px; height: 26px; image-rendering: pixelated; opacity: .4; filter: grayscale(1); }
+.faz-conq-pedestal.ok { border-image-source: var(--px-card-pode); }
+.faz-conq-pedestal.ok img { opacity: 1; filter: none; }
+.faz-conq-card .jornal-info strong { font-family: var(--px-fonte); font-weight: 400; font-size: 1.12rem; }
+.faz-conq-premio {
+  display: inline-flex; align-items: center; gap: .25rem;
+  font-family: var(--px-fonte); font-weight: 400; font-size: .96rem; color: var(--px-ouro); white-space: nowrap;
+}
+
+/* ==========================================================================
+   REWORK COMPLETO DO JORNAL ("FOLHA DA ROÇA") — 9-SLICE PIXEL ART EDITORIAL
+   Cobre Cabeçalho, Abas, Bônus Diário, Classificados, Ajudas, Trocas, Mutirão e Vila.
+   ========================================================================== */
+.cassino-jornal-caixa {
+  border-radius: 0 !important;
+  border: 10px solid transparent !important;
+  border-image: var(--px-painel-faz) 8 fill / 10px stretch !important;
+  background: none !important;
+  box-shadow: 8px 8px 0 rgb(0 0 0 / 64%) !important;
+  image-rendering: pixelated;
+}
+.jornal-cabeca {
+  background: rgb(0 0 0 / 20%) !important;
+  border-bottom: 3px solid #120e16 !important;
+  padding: .5rem .8rem .65rem !important;
+}
+:root[data-theme="claro"] .jornal-cabeca { background: rgb(130 85 35 / 12%) !important; }
+.jornal-meta-faixa {
+  border-bottom: 2px dashed color-mix(in srgb, var(--faz-hud-borda) 65%, #120e16) !important;
+  padding-bottom: .35rem !important;
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: .92rem !important; letter-spacing: .05em;
+}
+.jornal-btn-acao {
+  border-radius: 0 !important;
+  border: 5px solid transparent !important;
+  border-image: var(--px-bt) 6 fill / 5px stretch !important;
+  background: none !important;
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: .94rem !important;
+  padding: .08rem .45rem !important;
+  color: var(--text-header) !important; text-shadow: 0 1px 0 #120e16;
+}
+:root[data-theme="claro"] .jornal-btn-acao { color: #2c1e12 !important; text-shadow: none; }
+.jornal-btn-acao:active { border-image-source: var(--px-bt-press) !important; transform: translateY(1px); }
+
+.jornal-masthead { gap: .75rem !important; padding-top: .45rem !important; }
+.jornal-logo {
+  width: 52px !important; height: 46px !important; padding: 4px;
+  border: 5px solid transparent;
+  border-image: var(--px-card-pode) 6 fill / 5px stretch;
+  box-shadow: 2px 2px 0 #120e16;
+  image-rendering: pixelated;
+}
+.jornal-titulo {
+  font-family: var(--px-fonte) !important; font-weight: 400 !important;
+  font-size: 2.05rem !important; line-height: .95 !important; letter-spacing: .05em !important;
+  text-shadow: 0 3px 0 #120e16;
+}
+:root[data-theme="claro"] .jornal-titulo { text-shadow: 0 2px 0 rgb(255 255 255 / 70%); }
+.jornal-sub { font-size: .78rem !important; opacity: .88; }
+
+/* Abas físicas do Jornal (9-slice) */
+.jornal-abas {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: .32rem !important;
+  padding: .45rem .8rem .35rem !important;
+  background: rgb(0 0 0 / 16%) !important;
+  border-bottom: 3px solid #120e16 !important;
+}
+.jornal-abas button {
+  border-radius: 0 !important;
+  border: 5px solid transparent !important;
+  border-image: var(--px-bt) 6 fill / 5px stretch !important;
+  background: none !important;
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: 1rem !important;
+  padding: .1rem .55rem !important; min-height: 30px;
+  color: var(--text-muted) !important; text-shadow: 0 1px 0 #120e16;
+  transition: transform .1s, filter .1s;
+}
+:root[data-theme="claro"] .jornal-abas button:not([aria-selected="true"]) { color: #4d3722 !important; text-shadow: none; }
+.jornal-abas button:hover { filter: brightness(1.1); color: var(--text-header) !important; }
+.jornal-abas button[aria-selected="true"] {
+  border-image-source: url(cassino/ui/bt-verde.png) !important;
+  color: #fff !important; text-shadow: 0 2px 0 #123318 !important;
+  transform: translateY(-2px);
+}
+.jornal-abas .aba-badge {
+  border-radius: 0 !important; border: 1.5px solid #120e16;
+  background: #e43b44 !important; color: #fff !important;
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: .84rem !important;
+  padding: 0 .32rem !important;
+}
+
+/* Manchete do Bônus Diário */
+.jornal-bonus-dia {
+  border-radius: 0 !important;
+  border: 6px solid transparent !important;
+  border-image: var(--px-card-pode) 6 fill / 6px stretch !important;
+  background: none !important;
+  box-shadow: 3px 3px 0 rgb(0 0 0 / 40%) !important;
+  padding: .45rem .65rem !important;
+}
+.jornal-bonus-dia strong { font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: 1.15rem !important; }
+
+/* Manchetes de seção */
+.jornal-manchete {
+  border-bottom: 2px solid color-mix(in srgb, var(--faz-hud-borda) 70%, #120e16) !important;
+  padding-bottom: .3rem !important;
+}
+.jornal-manchete h4 {
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: 1.3rem !important; letter-spacing: .02em;
+}
+
+/* Todos os cards internos (Classificados, Ajudas, Trocas, Vila, Mutirão) em 9-slice */
+.jornal-card,
+.vila-secao,
+.vila-card,
+.mutirao-card,
+.troca-form {
+  border-radius: 0 !important;
+  border: 6px solid transparent !important;
+  border-image: var(--px-card-jogo) 6 fill / 6px stretch !important;
+  background: none !important;
+  box-shadow: 3px 3px 0 rgb(0 0 0 / 38%) !important;
+  image-rendering: pixelated;
+}
+.jornal-card.destaque,
+.jornal-card.ajuda {
+  border-image-source: var(--px-card-pode) !important;
+}
+.jornal-card .mini-moldura {
+  width: 46px !important; height: 46px !important;
+  border-radius: 0 !important;
+  border: 5px solid transparent !important;
+  border-image: url(cassino/ui/card-placar.png) 6 fill / 5px stretch !important;
+  background: none !important;
+}
+:root[data-theme="claro"] .jornal-card .mini-moldura {
+  border-image-source: url(cassino/ui/card-jogo-claro.png) !important;
+}
+.jornal-info strong {
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: 1.12rem !important;
+}
+.jornal-preco {
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: 1.05rem !important;
+}
+.selo-dest, .selo-urgente, .selo-feita, .jornal-tag {
+  border-radius: 0 !important; border: 1.5px solid #120e16;
+  font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: .84rem !important;
+  padding: .04rem .32rem !important; font-style: normal !important;
+}
+.cassino-jornal-corpo select,
+.cassino-jornal-corpo input[type="number"],
+.cassino-jornal-corpo input[type="text"] {
+  border-radius: 0 !important; border: 2px solid #120e16 !important;
+  font-family: var(--px-fonte) !important; font-size: .96rem !important;
+}
+.cassino-jornal-corpo .hd-bicho-prog,
+.cassino-jornal-corpo .vila-barra {
+  border-radius: 0 !important; border: 2px solid #120e16 !important; height: 8px !important;
+}
+.cassino-jornal-corpo .hd-bicho-prog i,
+.cassino-jornal-corpo .vila-barra i { border-radius: 0 !important; }
+
+/* ==========================================================================
+   ONBOARDING DIA 1 — BADGES VIVOS NO SELETOR DE MUNDO & ROTEIRO DE INAUGURAÇÃO
+   ========================================================================== */
+.hud-dot {
+  display: inline-grid; place-items: center; min-width: 1.1rem; height: 1.1rem; padding: 0 .22rem;
+  border: 2px solid #120e16; font-family: var(--px-fonte); font-weight: 400; font-size: .8rem; line-height: 1;
+}
+.hud-dot[hidden] { display: none; }
+.hud-dot-faz { background: #47a844; color: #fff; }
+.hud-dot-cas { background: #f4b434; color: #2b1500; animation: hud-pulsa 1.8s ease-in-out infinite; }
+
+.hud-roteiro {
+  padding: .35rem .6rem;
+  background: rgb(0 0 0 / 20%);
+  border-bottom: 2px solid #120e16;
+}
+.hud-roteiro[hidden] { display: none; }
+.hud-rot-caixa {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .65rem;
+  padding: .3rem .55rem;
+  border: 6px solid transparent;
+  border-image: var(--px-card-jogo) 6 fill / 6px stretch;
+  image-rendering: pixelated;
+}
+.hud-rot-caixa.pronto { border-image-source: var(--px-card-pode); }
+.hud-rot-passo {
+  padding: .1rem .38rem; border: 2px solid #120e16; background: #f4b434; color: #2b1500;
+  font-family: var(--px-fonte); font-weight: 400; font-size: .92rem;
+}
+.hud-rot-info { flex: 1; min-width: 12rem; display: grid; gap: .06rem; }
+.hud-rot-info strong { font-family: var(--px-fonte); font-weight: 400; font-size: 1.05rem; color: var(--text-header); }
+.hud-rot-info small { font-size: .74rem; color: var(--text-muted); }
+.hud-rot-acoes { display: inline-flex; align-items: center; gap: .35rem; margin-left: auto; }
+.hud-rot-premio { font-family: var(--px-fonte); font-weight: 400; font-size: .92rem; color: var(--px-ouro); }
+.hud-rot-min {
+  width: 24px; height: 24px; border: 2px solid #120e16; background: rgb(0 0 0 / 30%);
+  color: var(--text-muted); font-family: var(--px-fonte); cursor: pointer;
+}
+.hud-rot-mini {
+  display: inline-flex; align-items: center; gap: .5rem; padding: .16rem .5rem; cursor: pointer;
+  border: 5px solid transparent; border-image: var(--px-card-jogo) 6 fill / 5px stretch;
+  background: none; color: var(--text-header); font-family: var(--px-fonte); font-size: .92rem;
+}
+.hud-rot-mini.pronto { border-image-source: var(--px-card-pode); }
+.hud-rot-mini em { font-style: normal; color: #ffe478; }
+
+/* ==========================================================================
+   NOTIFICAÇÕES GERAIS 9-SLICE PIXEL ART (CASSINO, FAZENDA & AMIGOS)
+   Centralizadas no topo, com cara de jogo 16-bit e zero toast genérico de canto.
+   ========================================================================== */
+.cassino-toasts {
+  position: fixed; left: 50%; top: 4.3rem; translate: -50% 0; z-index: 115;
+  display: flex; flex-direction: column; align-items: center; gap: .4rem;
+  pointer-events: none; max-width: min(92vw, 34rem);
+}
+.cassino-toast {
+  pointer-events: auto; cursor: pointer;
+  display: inline-flex; align-items: center; gap: .5rem;
+  padding: .28rem .68rem;
+  border-radius: 0 !important;
+  border: 7px solid transparent !important;
+  border-image: var(--px-card-pode) 6 fill / 7px stretch !important;
+  background: none !important;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 58%), 4px 4px 0 #120e16;
+  image-rendering: pixelated;
+  color: var(--text-header);
+  font-family: var(--px-fonte); font-weight: 400; font-size: 1.05rem; line-height: 1.15;
+  text-shadow: 0 2px 0 #120e16;
+  animation: cas-toast-in .28s cubic-bezier(.34, 1.56, .64, 1) forwards;
+}
+:root[data-theme="claro"] .cassino-toast.info { color: #2c1e12; text-shadow: none; }
+.cassino-toast.ok {
+  border-image-source: url(cassino/ui/bt-verde.png) !important;
+  color: #fff !important; text-shadow: 0 2px 0 #123318 !important;
+}
+.cassino-toast.erro {
+  border-image-source: url(cassino/ui/bt-vermelho.png) !important;
+  color: #fff !important; text-shadow: 0 2px 0 #4d0e16 !important;
+  animation: cas-toast-in .24s ease-out forwards, ck-shake .24s .15s ease-in-out;
+}
+.cassino-toast.saindo { opacity: 0; transform: translateY(-8px); transition: opacity .2s, transform .2s; }
+.cassino-toast .px-ic { width: 18px; height: 18px; flex: none; }
+@keyframes cas-toast-in {
+  0% { transform: translateY(-14px) scale(.9); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+/* ============================================================================
+   GAME JUICE GLOBAL (Fazenda, Cofre/Coins, Carga, Marcos, Amigos e Salão)
+   ============================================================================ */
+.cassino-voa {
+  font-family: "Jersey 20", "Bricolage Grotesque", sans-serif !important;
+  font-weight: 400 !important;
+  font-size: 1.38rem !important;
+  line-height: 1 !important;
+  letter-spacing: .02em;
+  color: #fee761 !important;
+  text-shadow: -2px 0 #120e16, 2px 0 #120e16, 0 -2px #120e16, 0 2px #120e16, 0 4px 0 #120e16 !important;
+  animation: cas-voa-pop .95s cubic-bezier(.16, 1, .3, 1) forwards !important;
+  will-change: transform, opacity;
+}
+.cassino-voa.coin { color: #e5b8ff !important; text-shadow: -2px 0 #240c36, 2px 0 #240c36, 0 -2px #240c36, 0 2px #240c36, 0 4px 0 #120e16, 0 0 12px rgb(196 120 255 / 75%) !important; }
+.cassino-voa.verde { color: #9eff8a !important; text-shadow: -2px 0 #0c2614, 2px 0 #0c2614, 0 -2px #0c2614, 0 2px #0c2614, 0 4px 0 #091a0d !important; }
+.cassino-voa.agua { color: #7ef4ff !important; text-shadow: -2px 0 #082330, 2px 0 #082330, 0 -2px #082330, 0 2px #082330, 0 4px 0 #071620, 0 0 14px rgb(44 232 245 / 75%) !important; }
+.cassino-voa.raro {
+  font-size: 1.62rem !important; color: #b8f2ff !important;
+  text-shadow: -2px 0 #10203a, 2px 0 #10203a, 0 -2px #10203a, 0 2px #10203a, 0 4px 0 #091220, 0 0 18px #38d9ff, 0 0 28px #fee761 !important;
+  animation-duration: 1.25s !important;
+}
+@keyframes cas-voa-pop {
+  0%   { opacity: 0; transform: translate(-50%, 6px) scale(.42); }
+  16%  { opacity: 1; transform: translate(calc(-50% + var(--dx, 0px) * .35), -14px) scale(1.22); }
+  32%  { opacity: 1; transform: translate(calc(-50% + var(--dx, 0px) * .6), -28px) scale(1); }
+  76%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), -64px) scale(.88); }
+}
+
+/* Partículas globais pixeladas 16-bit */
+.cas-fx-part {
+  position: fixed; pointer-events: none; translate: -50% -50%;
+  width: 7px; height: 7px; border: 1px solid #120e16;
+  background: #fee761; box-shadow: 0 0 6px rgb(254 231 97 / 75%);
+  animation: cas-part-voo var(--dur, 580ms) cubic-bezier(.18, .9, .32, 1) forwards;
+  will-change: transform, opacity;
+}
+.cas-fx-part.coin { background: #d48cff; box-shadow: 0 0 8px rgb(196 112 255 / 85%); border-radius: 2px; }
+.cas-fx-part.folha { width: 8px; height: 5px; background: #74d94b; box-shadow: none; }
+.cas-fx-part.agua { width: 6px; height: 8px; background: #4be8ff; box-shadow: 0 0 8px rgb(75 232 255 / 85%); border-radius: 50% 50% 45% 45%; }
+.cas-fx-part.raro { width: 8px; height: 8px; background: #7cf4ff; box-shadow: 0 0 10px #38d9ff, 0 0 16px #fee761; }
+.cas-fx-part.coracao {
+  width: auto; height: auto; border: 0; background: none; box-shadow: none;
+  font-family: "Jersey 20", sans-serif; font-size: 1.05rem; color: #ff6b8b;
+  text-shadow: 0 2px 0 #4d0d1d;
+}
+.cas-fx-part.confete { width: 8px; height: 5px; background: var(--cor, #fee761); box-shadow: none; }
+@keyframes cas-part-voo {
+  0%   { opacity: 1; transform: translate(0, 0) scale(1.1) rotate(0deg); }
+  58%  { opacity: 1; transform: translate(var(--sx, 24px), var(--sy, -26px)) scale(.95) rotate(var(--rot, 120deg)); }
+  100% { opacity: 0; transform: translate(calc(var(--sx, 24px) * 1.15), calc(var(--sy, -26px) + 38px)) scale(.25) rotate(calc(var(--rot, 120deg) * 1.8)); }
+}
+
+/* Moedas roxas voando em arco até o HUD de coins/cofre */
+.cas-coin-voo {
+  position: fixed; translate: -50% -50%; pointer-events: none;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #fff2ff, #c975ff 42%, #6d28a8 92%);
+  border: 2px solid #120e16;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 65%), 0 2px 0 #120e16, 0 0 10px rgb(196 112 255 / 85%);
+  animation: cas-coin-arco .46s cubic-bezier(.3, .05, .65, 1) forwards;
+  will-change: transform, opacity;
+}
+@keyframes cas-coin-arco {
+  0%   { opacity: 0; transform: translate(0, 0) scale(.5); }
+  15%  { opacity: 1; transform: translate(calc(var(--mx, 0px) * .45), calc(var(--my, -45px) * .55)) scale(1.22); }
+  55%  { opacity: 1; transform: translate(var(--mx, 0px), var(--my, -45px)) scale(1.05); }
+  92%  { opacity: 1; transform: translate(var(--tx, 0px), var(--ty, 0px)) scale(.85); }
+  100% { opacity: 0; transform: translate(var(--tx, 0px), var(--ty, 0px)) scale(.35); }
+}
+
+/* Squash-and-stretch em construções da fazenda, botões HUD e mesas novas no salão */
+.faz-obj.faz-bounce { animation: faz-squash .34s cubic-bezier(.34, 1.56, .64, 1); transform-origin: 50% 90%; }
+@keyframes faz-squash {
+  0%   { transform: scale(1, 1); }
+  25%  { transform: scale(1.14, .86); }
+  55%  { transform: scale(.93, 1.1); }
+  80%  { transform: scale(1.03, .98); }
+  100% { transform: scale(1, 1); }
+}
+
+.hud-pulso { animation: cas-hud-pulso .26s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes cas-hud-pulso {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.14); filter: brightness(1.32); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+.cassino-obj.cas-cai {
+  animation: cas-mesa-cai .46s cubic-bezier(.22, 1.45, .36, 1);
+  transform-origin: 50% 90%;
+}
+@keyframes cas-mesa-cai {
+  0%   { transform: translateY(-28px) scale(.75, 1.25); opacity: 0; filter: brightness(1.6); }
+  55%  { transform: translateY(2px) scale(1.14, .86); opacity: 1; filter: brightness(1.25); }
+  78%  { transform: translateY(-3px) scale(.96, 1.05); }
+  100% { transform: translateY(0) scale(1, 1); filter: brightness(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cas-fx-part, .cas-coin-voo, .faz-obj.faz-bounce, .hud-pulso, .cassino-obj.cas-cai { animation: none !important; }
+}
+
+/* ---------- Árvore das estrelas (aba Estrelas da loja) ---------- */
+/* a janela da loja cresce nesta aba: o mapa é grande e o corpo não rola (quem anda é o mapa) */
+.cassino-loja-caixa.com-arvore { width: min(100rem, calc(100vw - 2rem)); height: calc(100vh - 2rem); height: calc(100dvh - 2rem); }
+.com-arvore .cassino-loja-corpo { display: flex; overflow: hidden; padding: .7rem; }
+.com-arvore .cassino-loja-lista { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .5rem; }
+.arvore { flex: 1; min-height: 0; display: flex; flex-direction: column; list-style: none; --cassino: #feae34; --imperio: #c58cf0; --fazenda: #63c74d; }
+.arvore .arv-cassino { --ramo: var(--cassino); }
+.arvore .arv-imperio { --ramo: var(--imperio); }
+.arvore .arv-fazenda { --ramo: var(--fazenda); }
+.arv-janela { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #0b1020; border: 2px solid #120e16; box-shadow: inset 0 0 0 2px #3a4466; cursor: grab; touch-action: none; user-select: none; }
+.arv-janela:active { cursor: grabbing; }
+.arv-mapa { position: absolute; left: 0; top: 0; transform-origin: 0 0; isolation: isolate; }
+.arv-mapa::after { content: ''; position: absolute; inset: 0; z-index: -1; background: url(cassino/arvore/fundo.png) 0 0 / 100% 100%; image-rendering: pixelated; }
+/* janela mais larga que o mapa: o céu e a grama continuam pros lados */
+.arv-mapa::before { content: ''; position: absolute; inset: 0 -1600px; z-index: -1; background: linear-gradient(#090d1a 16.8%, #0b1020 0 33.6%, #0d1426 0 50%, #10192d 0 66.8%, #132035 0 83.6%, #16283b 0 97.2%, #1a3a2a 0); }
+.arv-linhas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.arv-linhas line { stroke: #56627f; stroke-width: 4; stroke-dasharray: 4 8; }
+.arv-linhas line.aberta { stroke: color-mix(in srgb, var(--ramo) 65%, #26304a); stroke-dasharray: 10 6; }
+.arv-linhas line.cheia { stroke: var(--ramo); stroke-width: 7; stroke-dasharray: none; }
+.arv-ramo { position: absolute; translate: -50% -50%; padding: .1rem .7rem; background: rgb(11 16 32 / 80%); color: var(--ramo); font-size: 1.35rem; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.arv-raiz { position: absolute; translate: -50% -50%; padding: .25rem 1rem .35rem; border: 3px solid #120e16; background: #feae34; color: #2a1d00; font-weight: 800; font-size: 1.5rem; white-space: nowrap; }
+/* tamanho conta a importância: pequeno, médio, grande e a copa em losango */
+.arv-no { --t: 60px; position: absolute; translate: -50% -50%; display: grid; place-items: center; width: var(--t); height: var(--t); padding: 0; border: 3px solid #120e16; border-radius: 50%; background: #1a2036; box-shadow: inset 0 0 0 3px var(--ramo); color: #fff; cursor: pointer; }
+.arv-no img { width: 36px; height: 36px; image-rendering: pixelated; pointer-events: none; }
+.arv-no.c-2 { --t: 72px; border-radius: 14px; }
+.arv-no.c-2 img, .arv-no.c-3 img { width: 48px; height: 48px; }
+.arv-no.c-3 { --t: 84px; border-radius: 14px; box-shadow: inset 0 0 0 3px var(--ramo), inset 0 0 0 6px #120e16, inset 0 0 0 8px var(--ramo); }
+.arv-no.c-copa { --t: 104px; border-radius: 0; border: 0; box-shadow: none; background: none; }
+.arv-no.c-copa::before { content: ''; position: absolute; inset: 13px; rotate: 45deg; border: 3px solid #120e16; background: #1a2036; box-shadow: inset 0 0 0 3px var(--ramo), inset 0 0 0 6px #120e16, inset 0 0 0 8px var(--ramo); }
+.arv-no.c-copa img { position: relative; width: 48px; height: 48px; }
+.arv-preco { position: absolute; right: -8px; bottom: -8px; min-width: 24px; padding: 0 4px; border: 2px solid #120e16; background: #3a4466; color: #e6ebf5; font-size: 15px; font-weight: 800; line-height: 20px; text-align: center; pointer-events: none; }
+.arv-no.c-copa .arv-preco { right: 14px; bottom: 6px; }
+.arv-no.pode .arv-preco { background: #feae34; color: #2a1d00; }
+.arv-no.trava, .arv-no.trava::before { box-shadow: inset 0 0 0 3px #3a4466; }
+.arv-no.c-copa.trava { box-shadow: none; }
+.arv-no.trava img { filter: grayscale(1) brightness(.6); }
+.arv-no.tem:not(.c-copa), .arv-no.c-copa.tem::before { background: color-mix(in srgb, var(--ramo) 45%, #1a2036); }
+.arv-no.pode:not(.c-copa), .arv-no.c-copa.pode::before { animation: arv-chama 1.4s steps(2, jump-none) infinite alternate; }
+.arv-no:hover { filter: brightness(1.2); }
+.arv-no:focus-visible { outline: none; }
+.arv-no[aria-pressed="true"]:not(.c-copa), .arv-no:focus-visible:not(.c-copa), .arv-no.c-copa[aria-pressed="true"]::before, .arv-no.c-copa:focus-visible::before { outline: 4px solid #fff; outline-offset: 1px; }
+@keyframes arv-chama { to { box-shadow: inset 0 0 0 3px #fff, 0 0 0 3px var(--ramo); } }
+.arv-zoom { position: absolute; right: .6rem; top: .6rem; display: grid; gap: .3rem; }
+.arv-zoom button { width: 2.3rem; height: 2.3rem; border: 2px solid #120e16; background: #262b44; color: #fff; font: 800 1.2rem/1 inherit; cursor: pointer; }
+.arv-zoom button:hover, .arv-zoom button:focus-visible { background: #3a4466; outline: 2px solid #fff; }
+.arv-progresso { position: absolute; left: .6rem; top: .6rem; padding: .2rem .6rem; background: rgb(11 16 32 / 85%); color: #feae34; font-size: .85rem; font-weight: 700; pointer-events: none; }
+.arv-quadro { flex: none; display: grid; place-items: center; width: 3.4rem; height: 3.4rem; background: #1a2036; border: 2px solid #120e16; box-shadow: inset 0 0 0 2px var(--ramo); }
+.arv-quadro img { width: 48px; height: 48px; image-rendering: pixelated; }
+.arv-detalhe { flex: none; display: flex; align-items: center; gap: .8rem; min-height: 5.4rem; padding: .5rem .8rem; border: 2px solid #120e16; border-top: 0; background: var(--bg-tertiary, #1e1f22); color: var(--text-normal); }
+.arv-texto { flex: 1; min-width: 0; }
+.arv-texto strong { color: var(--text-header); }
+.arv-texto small { color: var(--text-muted); }
+.arv-texto p { margin: .1rem 0 0; font-size: .9rem; }
+.arv-preco .icon-svg { display: block; width: 14px; height: 20px; margin: auto; }
+.arv-texto .arv-escolha { color: var(--text-muted); }
+.arv-texto .arv-trava { color: var(--danger, #f0616d); font-weight: 650; }
+.arv-ganho { flex: none; display: flex; align-items: center; gap: .7rem; list-style: none; font-size: .78rem; line-height: 1.4; color: var(--text-muted); }
+.arv-ganho button { flex: none; }
+.arv-ganho b { color: var(--text-normal); }
+@media (max-width: 620px) {
+  .arv-detalhe { flex-wrap: wrap; } .arv-detalhe .cassino-preco { width: 100%; }
+  .com-arvore .cassino-loja-corpo { overflow-y: auto; }
+  .arvore { min-height: 26rem; } .com-arvore .cassino-loja-lista { min-height: min-content; }
+  .arv-ganho { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { .arv-no.pode, .arv-no.pode::before { animation: none !important; } }

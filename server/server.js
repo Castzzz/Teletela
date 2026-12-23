@@ -1819,7 +1819,21 @@ const mesasXadrez = criarMesasXadrez({ io, channels, fichas, diretorio: DATA_DIR
 // Colheita: slot de coleta solo de cada conta, mesma carteira (o app tem a chave em app.js).
 // Lançada na 5.2.0: ligada por padrão; TELINHA_COMILANCA=0 desliga.
 const COMILANCA_LIGADA = process.env.TELINHA_COMILANCA !== '0';
-const comilanca = criarComilanca({ fichas, diretorio: DATA_DIR, aoApostar, aoAcertar, aoMudarFichas: atualizarMesas });
+const perfilUsuarioComilanca = (memberId) => {
+  if (!/^[a-f0-9-]{36}$/.test(memberId)) return null;
+  const active = [...io.sockets.sockets.values()].find(client => client.data.user?.accessId === memberId && !client.data.accountEnding)?.data.user;
+  const account = accounts.data.accounts.find(item => item.accessId === memberId);
+  const archived = memberAvatars.info(memberId);
+  const profile = active || account?.profile;
+  if (!profile && !archived) return null;
+  const avatarV = active?.avatar ? active.avatarV : account?.profile?.avatar ? (account.profileUpdatedAt || account.createdAt) : (archived?.version || 0);
+  return {
+    cor: profile?.color || USER_COLORS[0],
+    avatarV,
+    avatarCrop: avatarV ? normalizeImageCrop(profile?.avatarCrop || archived?.crop) : null,
+  };
+};
+const comilanca = criarComilanca({ io, fichas, diretorio: DATA_DIR, perfilDe: perfilUsuarioComilanca, aoApostar, aoAcertar, aoMudarFichas: atualizarMesas });
 const PORTAIS_LIGADO = process.env.TELINHA_PORTAIS !== '0';
 const portais = criarPortais({ fichas, aoApostar, aoAcertar, aoMudarFichas: atualizarMesas });
 // Apostas estilo Twitch nos canais de voz (apostas.json)

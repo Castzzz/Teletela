@@ -50,7 +50,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   // Relançamento feito (ex.: '5.2.0'): fica gravado pra não rodar de novo.
   let relancado = null;
   let relancar = false;
-  let migrou = false;
+  let migrou = false, mudouArvore = false;
 
   if (arquivo && fs.existsSync(arquivo)) {
     const dados = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
@@ -73,6 +73,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       const devolve = R.entrarNa60(j.estado, desde);
       if (devolve) { fichas.pegar(chave, j.nome); fichas.mover(chave, devolve); }
     }
+    // A loja das estrelas virou árvore: quem tinha gasto na lista antiga escolhe de novo.
+    for (const j of jogadores.values()) if (!j.estado.arvore2) { R.acertarArvore(j.estado); mudouArvore = true; }
     const t = dados.temporada;
     if (Number.isSafeInteger(t?.numero) && Number.isFinite(t.inicio) && Number.isFinite(t.fim)) temporada = t;
     if (dados.mutirao && Number.isFinite(dados.mutirao.semana)) mutirao = dados.mutirao;
@@ -101,7 +103,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   // A carteira grava na hora; quando a ação mexe em coins, o cassino também tem que gravar
   // na hora, senão uma queda no meio paga o pedido/gorjeta de novo ou perde a venda.
   function salvarJa() { if (timerSalvar) { clearTimeout(timerSalvar); timerSalvar = null; } gravar(); }
-  if (migrou) gravar(); // já grava: uma queda agora não devolve as máquinas duas vezes
+  if (migrou || mudouArvore) gravar(); // já grava: uma queda agora não devolve as máquinas duas vezes
 
   if (teste) {
     for (const [chave, c] of Object.entries(DEMOS)) {
@@ -651,6 +653,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         case 'legado':
           if (!de(R.LEGADO, p.id)) return cb({ erro: 'Escolha o bônus.' });
           r = rodar(e => R.acoes.legado(e, p.id)); break;
+        case 'replantar': r = rodar(e => R.acoes.replantar(e, p.ligar === true)); break;
         case 'contratar':
           if (!de(R.FUNCIONARIOS, p.id)) return cb({ erro: 'Escolha quem contratar.' });
           r = rodar(e => R.acoes.contratar(e, p.id)); break;
@@ -667,6 +670,13 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (!p.layout || typeof p.layout !== 'object' || Array.isArray(p.layout)) return cb({ erro: 'Layout inválido.' });
           r = R.acoes.salvarLayoutFazenda(j.estado, p.layout);
           if (r.ok) salvarJa();
+          break;
+        }
+        case 'salvarLayoutSalao': {
+          if (!p.layout || typeof p.layout !== 'object' || Array.isArray(p.layout)) return cb({ erro: 'Layout inválido.' });
+          const andar = R.ehAndar(p.andar) ? p.andar : null;
+          r = R.acoes.salvarLayoutSalao(j.estado, p.layout, andar);
+          if (r.ok) { if (j.estado.clicker) R.porMesas(j.estado); salvarJa(); }
           break;
         }
         case 'girar':
@@ -707,12 +717,21 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
             args = [p.n];
           } else if (op === 'evento') {
             if (!Number.isSafeInteger(p.id)) return cb({ erro: 'Sumiu!' });
-            args = [p.id];
+            const prato = typeof p.prato === 'string' && (p.prato === 'auto' || de(R.COZINHA, p.prato)) ? p.prato : null;
+            r = rodar(e => R.acoes.clicker(e, 'evento', prato ? [p.id, prato] : [p.id], t), { gravarJa: false });
+            break;
           } else return cb({ erro: 'Ação inválida.' });
           r = R.acoes.clicker(j.estado, op, args, t);
           if (r.ok) salvar();
           break;
         }
+        case 'patrocinio':
+          if (!de(R.PATROCINIOS, p.id)) return cb({ erro: 'Patrocínio inválido.' });
+          r = rodar(e => R.acoes.patrocinio(e, p.id, t), { renda: false });
+          break;
+        case 'resgatarRoteiro':
+          r = rodar(e => R.acoes.resgatarRoteiro(e, t), { renda: false });
+          break;
         // Cardápio do bar: a lista inteira, na ordem.
         case 'cardapio':
           if (!Array.isArray(p.lista) || p.lista.length > 20) return cb({ erro: 'Cardápio inválido.' });
@@ -1134,6 +1153,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (p.tipo === 'coins') {
             fichas.ajustar(chave, 50000);
             aoMudarFichas();
+          } else if (p.tipo === 'estrelas') {
+            j.estado.estrelas += 10;
           } else if (p.tipo === 'recursos') {
             j.estado.materiais ??= { tabua: 0, prego: 0, corda: 0 };
             j.estado.materiais.tabua = (j.estado.materiais.tabua || 0) + 20;

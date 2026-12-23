@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as X from '../public/xadrez-regras.js';
+import { reconstruirJogoAte, gerarPGN } from '../public/xadrez-extra.js';
 
 function jogarSeq(fen, lances) {
   let j = fen ? X.deFEN(fen) : X.novoJogo();
@@ -72,4 +73,17 @@ test('xadrez-regras: afogamento, material insuficiente e repetição tripla', ()
 
   const rep = jogarSeq(null, ['g1f3', 'g8f6', 'f3g1', 'f6g8', 'g1f3', 'g8f6', 'f3g1', 'f6g8']);
   assert.deepEqual(X.resultado(rep), { fim: true, vencedor: null, motivo: 'repeticao' });
+});
+
+test('xadrez-extra: reconstruirJogoAte e gerarPGN em notação padrão internacional', () => {
+  const j = jogarSeq(null, ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4']);
+  const j2 = reconstruirJogoAte(j.historico, 2);
+  assert.equal(j2.historico.length, 2);
+  assert.equal(j2.tab[X.nomeParaIdx('e4')], 'wP');
+  assert.equal(j2.tab[X.nomeParaIdx('e5')], 'bP');
+  assert.equal(j2.tab[X.nomeParaIdx('f3')], null);
+  const pgn = gerarPGN({ historico: j.historico, brancas: 'Neves', pretas: 'Chefão', abertura: { eco: 'C50', nome: 'Partida Italiana' } });
+  assert.ok(pgn.includes('[ECO "C50"]'));
+  assert.ok(pgn.includes('[Opening "Partida Italiana"]'));
+  assert.ok(pgn.includes('1. e4 e5 2. Nf3 Nc6 3. Bc4 *'));
 });

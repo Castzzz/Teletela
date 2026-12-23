@@ -1,6 +1,7 @@
 // Mesa de 21 no palco da call. O servidor manda a mesa inteira a cada mudança;
 // aqui a gente compara com a anterior pra saber o que animar e qual som tocar.
 import { criarSons, somLigado, ligarSom, somDeCarta, somDeFicha } from './sons-mesa.js';
+import { contadorParado, premioPreso } from './carteira-segura.js';
 import { mostrarLucroBanca, numero, decompor, totalPilha, porFicha, tirarFicha, semMovimento, cartaVisual, pilha, voarFichas as voarPecas, rosto as rostoPeca, COR_FICHA, cairFicha, virarRetro, brilhar, embaralharMonte } from './mesa-pecas.js';
 const MENOR_FICHA = 5;
 
@@ -635,11 +636,13 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     if (eu) eu.saldo = carteira.saldo;
     if (!palco.hidden) mostrarCarteira();
   });
+  window.addEventListener('teletela-carteira-solta', () => { if (!palco.hidden) mostrarCarteira(); });
   function mostrarCarteira() {
+    if (contadorParado()) return;
     const eu = mesa?.pessoas.find(p => p.id === socket.id);
-    // Paraguaios animando: o servidor já somou o prêmio, mas ele só aparece no fim.
+    // Caça-níquel animando: o servidor já somou o prêmio, mas ele só aparece no fim.
     const real = eu?.saldo ?? carteira?.saldo;
-    const saldo = real == null ? null : real - (window.teletelaPremioSegurado || 0);
+    const saldo = real == null ? null : real - premioPreso();
     carteiraEl.hidden = saldo == null;
     if (saldo == null) return;
     carteiraEl.lastElementChild.textContent = numero(saldo);
