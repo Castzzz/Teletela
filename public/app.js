@@ -599,6 +599,7 @@ const accountUI = setupAccounts({
   calls: privateCalls, openSettings,
   socket, prefs, savePrefs, serverUrl: SERVER_URL, assetKey: () => appState.assetKey || '',
   getProfile: () => ({ ...myProfile }), getMemberId: () => appState.memberId, showToast, selectSettingsTab,
+  onDirectMessage: (friend, open) => notifyDirectMessage(friend, open),
   onProfile: profile => {
     Object.assign(myProfile, profile);
     Object.assign(appState.myUser, { name: myProfile.name, color: myProfile.color });
@@ -985,6 +986,11 @@ function setupCallSoundChoices() {
   if (recSounds) {
     recSounds.checked = prefs.recordingSounds !== false;
     recSounds.addEventListener('change', () => savePrefs({ recordingSounds: recSounds.checked }));
+  }
+  const dmSound = $('#input-dm-sound');
+  if (dmSound) {
+    dmSound.checked = prefs.directMessageSound !== false;
+    dmSound.addEventListener('change', () => { savePrefs({ directMessageSound: dmSound.checked }); if (dmSound.checked) playPing([660, 880, 1175]); });
   }
 
   // Volume dos sons de entrada e saída (inclusive personalizados)
@@ -2473,7 +2479,7 @@ function mentionify(escaped) {
 // Marcaram você: som, aviso e notificação do sistema se o Teletela não estiver na frente
 function notifyMention(msg, where, open) {
   if (savedPresence(prefs) === 'dnd') return;
-  playMentionPing();
+  playPing([880, 1320]);
   const who = msg.userName || msg.senderName || 'Alguém';
   const isWhisper = Array.isArray(msg.whisperTo) && msg.whisperTo.length > 0;
   const title = isWhisper ? `${who} te mandou uma mensagem privada em ${where}` : `${who} te marcou em ${where}`;
@@ -2482,6 +2488,25 @@ function notifyMention(msg, where, open) {
     showToast(`${isWhisper ? '🔒' : '💬'} ${title}`);
     return;
   }
+  showSystemNotification(title, body, open);
+}
+
+// Mensagem privada de um amigo: som próprio (três notas subindo, pra não confundir com menção) e
+// aviso. O texto não aparece na notificação, igual ao sussurro do chat.
+let lastDirectPing = 0;
+function notifyDirectMessage(friend, open) {
+  if (savedPresence(prefs) === 'dnd') return;
+  // Várias mensagens seguidas tocam uma vez só
+  if (prefs.directMessageSound !== false && Date.now() - lastDirectPing > 2000) {
+    lastDirectPing = Date.now();
+    playPing([660, 880, 1175]);
+  }
+  const title = `${friend.name || friend.username} te mandou uma mensagem privada`;
+  if (document.hasFocus()) showToast(`💬 ${title}`);
+  else showSystemNotification(title, 'Abra o Teletela para ler.', open);
+}
+
+function showSystemNotification(title, body, open) {
   try {
     const show = () => {
       if (savedPresence(prefs) === 'dnd') return;
@@ -2497,12 +2522,13 @@ function notifyMention(msg, where, open) {
   } catch (_) {}
 }
 
-function playMentionPing() {
+function playPing(notes) {
   const ctx = appState.mixerManager?.audioContext;
   const out = appState.mixerManager?.outputGain;
   if (!ctx || !out || appState.myUser.isDeafened) return;
+  ctx.resume?.().catch(() => {}); // fora da call o áudio pode estar parado
   const now = ctx.currentTime;
-  [880, 1320].forEach((freq, i) => {
+  notes.forEach((freq, i) => {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';

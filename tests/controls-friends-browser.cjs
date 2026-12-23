@@ -15,7 +15,8 @@ const js = (win, code) => win.webContents.executeJavaScript(code, true).catch(er
   throw new Error('Falha no Electron: ' + code.slice(0, 180), { cause: error });
 });
 const click = (win, selector) => js(win, `document.querySelector(${JSON.stringify(selector)}).click();void 0`);
-async function until(win, code) { for (let i = 0; i < 160; i++) { if (await js(win, code)) return; await pause(50); } throw new Error('Estado esperado: ' + code); }
+async function until(win, code) { for (let i = 0; i < 160; i++) { if (await js(win, code).catch(() => false)) return; await pause(50); } // sair da conta recarrega a página no meio da pergunta
+  throw new Error('Estado esperado: ' + code); }
 const windows = [], prefs = new Map(); let backend, failPrefs = false;
 const timeout = setTimeout(() => { console.error('Tempo esgotado'); app.exit(1); }, 120000);
 app.whenReady().then(async () => {
@@ -146,9 +147,19 @@ app.whenReady().then(async () => {
   });
   await fs.promises.writeFile('/tmp/teletela-dm-1440p.png', (await a.webContents.capturePage()).toPNG());
   a.setSize(1180, 900);
+  // Anota as notas tocadas e as notificações em vez de deixar sair do teste (a foto de antes já avisou uma vez)
+  await pause(2100);
+  await js(b, `window.__notas=[];window.__avisos=[];{const c=appState.mixerManager.audioContext,o=c.createOscillator.bind(c);
+    c.createOscillator=()=>{const n=o(),f=n.frequency;setTimeout(()=>__notas.push(Math.round(f.value)));return n;};
+    window.Notification=class{static permission='granted';constructor(t){__avisos.push(t);}close(){}};
+    document.hasFocus=()=>false;}void 0`);
   await js(a, "document.querySelector('#dm-input').value='Só entre nós';document.querySelector('#dm-compose').requestSubmit();void 0");
   const aviso = "Array.from(document.querySelectorAll('.friends-unread-dot')).every(dot => !dot.hidden)";
   await until(b, aviso);
+  // chegou com a conversa fechada: toca o som próprio uma vez e avisa
+  await until(b, 'window.__notas?.length === 3 && window.__avisos.length === 1');
+  assert.deepEqual(await js(b, '__notas'), [660, 880, 1175]);
+  assert.match(await js(b, '__avisos[0]'), /te mandou uma mensagem privada/);
   await b.loadURL(roomUrl(url));
   await until(b, aviso);
   await click(b, '.mobile-nav [data-mobile-view="amigos"]');

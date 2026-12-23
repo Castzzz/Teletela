@@ -9,7 +9,7 @@ function actionIcon(kind) {
   return '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="' + friendIcons[kind] + '"/></svg>';
 }
 
-export function setupFriends({ socket, calls, getAccount, openSettings, showToast, serverUrl = '', assetKey = () => '' }) {
+export function setupFriends({ socket, calls, getAccount, openSettings, showToast, serverUrl = '', assetKey = () => '', onDirectMessage = () => {} }) {
   const tab = document.getElementById('friends-open');
   const section = document.getElementById('friends-page');
   let filter = 'friends';
@@ -35,7 +35,7 @@ export function setupFriends({ socket, calls, getAccount, openSettings, showToas
       else chat.setAttribute('aria-describedby', label.id);
     }
   }
-  const direct = setupDirectMessages({ socket, getAccount, serverUrl, assetKey, onUnreadChanged: updateUnread });
+  const direct = setupDirectMessages({ socket, getAccount, serverUrl, assetKey, onUnreadChanged: updateUnread, onIncoming: onDirectMessage });
   const feedback = (message = '', error = false) => {
     $('#friends-feedback').textContent = message;
     $('#friends-feedback').dataset.error = String(error);

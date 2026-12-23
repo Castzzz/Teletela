@@ -2,7 +2,7 @@ import { attachmentDraft, attachmentPayload } from './chat-attachments.js';
 import { messageLinks } from './chat-links.js';
 import { attachLinkPreview } from './link-previews.js';
 
-export function setupDirectMessages({ socket, getAccount, serverUrl, assetKey, onUnreadChanged }) {
+export function setupDirectMessages({ socket, getAccount, serverUrl, assetKey, onUnreadChanged, onIncoming = () => {} }) {
   const $ = id => document.getElementById(id);
   const dialog = $('dm-dialog'), log = $('dm-log'), input = $('dm-input');
   const unread = new Set();
@@ -231,7 +231,9 @@ export function setupDirectMessages({ socket, getAccount, serverUrl, assetKey, o
   };
   socket.on('dm-message', msg => {
     const other = msg.from === owner ? msg.to : msg.from;
-    if (!owner || !friends.some(friend => friend.id === other)) return;
+    const friend = owner && friends.find(person => person.id === other);
+    if (!friend) return;
+    const novo = msg.id > (latest.get(other)?.id || 0);
     noteActivity(other, msg);
     if (dialog.open && peer === other) {
 
@@ -241,6 +243,9 @@ export function setupDirectMessages({ socket, getAccount, serverUrl, assetKey, o
       recordVisible();
     }
     onUnreadChanged(unread);
+    // Com a conversa aberta na frente a mensagem já apareceu: não precisa avisar.
+    const lendo = dialog.open && peer === other && document.hasFocus();
+    if (novo && msg.from !== owner && !lendo) onIncoming(friend, () => open(other));
   });
   return { open, dock, undock, sync, unread };
 }
