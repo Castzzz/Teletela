@@ -546,16 +546,27 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       if (!set.size) conectados.delete(k);
     };
     socket.on('disconnect', () => { if (registrado) desvincular(registrado); });
+    // Daqui em diante este aparelho recebe os avisos da conta (fama, missão, ajuda…).
+    const vincular = chave => {
+      if (registrado === chave) return;
+      if (registrado) desvincular(registrado);
+      registrado = chave;
+      if (!conectados.has(chave)) conectados.set(chave, new Set());
+      conectados.get(chave).add(socket);
+    };
+    // O salão das Atividades mostra a missão sem abrir (nem criar) o cassino da conta.
+    socket.on('missao-do-dia', cb => {
+      const chave = user.accountId ? user.accessId : null;
+      if (typeof cb !== 'function') return;
+      if (!chave) return cb(null);
+      vincular(chave);
+      cb(R.verMissao(jogadores.get(chave)?.estado, agora()));
+    });
     socket.on('cassino', (pedido, cb) => {
       if (typeof cb !== 'function') return;
       const chave = user.accountId ? user.accessId : null;
       if (!chave) return cb({ erro: 'Entre na sua conta pra ter seu cassino.' });
-      if (registrado !== chave) {
-        if (registrado) desvincular(registrado);
-        registrado = chave;
-        if (!conectados.has(chave)) conectados.set(chave, new Set());
-        conectados.get(chave).add(socket);
-      }
+      vincular(chave);
       const p = pedido && typeof pedido === 'object' ? pedido : {};
       const nome = user.name;
       const j = pegar(chave, nome);
@@ -1302,12 +1313,20 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
 
   // Fama das mesas: os jogos avisam o que a conta apostou (ou 1 mão de poker). Quem ainda
   // não abriu o cassino ganha um na hora, pra fama não se perder.
-  function fama(chave, tipo, quanto) {
+  // pessoas: contas apostando na mesma rodada (mesa cheia). mesmaMao: dobrar e dividir no 21 dão
+  // fama, mas não contam como outra mão na missão do dia.
+  function fama(chave, tipo, quanto, { pessoas = 1, mesmaMao = false } = {}) {
     if (typeof chave !== 'string' || !chave || !Object.hasOwn(R.FAMA, tipo)) return;
     const j = pegar(chave);
-    const nivel = R.registrarFama(j.estado, tipo, quanto, agora());
+    if (!(quanto > 0)) return;
+    const cheia = pessoas >= R.MESA_CHEIA.pessoas ? R.MESA_CHEIA.mult : 1;
+    const nivel = R.registrarFama(j.estado, tipo, quanto * cheia, agora());
+    const missao = mesmaMao ? null : R.registrarMissao(j.estado, tipo, agora());
     salvar();
-    if (nivel) for (const s of conectados.get(chave) || []) s.emit('cassino-fama', { tipo, nivel });
+    for (const s of conectados.get(chave) || []) {
+      if (nivel) s.emit('cassino-fama', { tipo, nivel });
+      if (missao) s.emit('cassino-missao', missao);
+    }
   }
 
   // Contas com fama num tipo de máquina (ex.: 'caca' só sobe apostando na Colheita).

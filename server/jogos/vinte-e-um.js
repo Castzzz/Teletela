@@ -78,11 +78,12 @@ export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = 
     mesa.baralho = baralho;
     mesa.banca = mesa.modo === 'banca' ? mesa.baralho.splice(-2) : [];
     mesa.pote = 0;
+    const pessoas = new Set([...mesa.pessoas.values()].filter(p => p.chave).map(p => p.chave)).size;
     for (const p of mesa.pessoas.values()) {
       p.aposta = mesa.fichas ? totalPilha(p.pilha) : 0;
       fichas.mover(p.chave, -p.aposta);
       // fama do 21 no Seu cassino: só contra a banca (entre amigos dava pra combinar)
-      if (mesa.modo === 'banca' && p.aposta) aoApostar(p.chave, 'vinte', p.aposta);
+      if (mesa.modo === 'banca' && p.aposta) aoApostar(p.chave, 'vinte', p.aposta, { pessoas });
       mesa.pote += p.aposta;
       p.confirmou = false;
       p.cartas = mesa.baralho.splice(-2);
@@ -315,7 +316,7 @@ export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = 
         if (mesa.fichas) {
           if (saldo(pessoa) < pessoa.aposta) return cb({ erro: 'Você não tem coins para dividir.' });
           fichas.mover(pessoa.chave, -pessoa.aposta);
-          aoApostar(pessoa.chave, 'vinte', pessoa.aposta);
+          aoApostar(pessoa.chave, 'vinte', pessoa.aposta, { mesmaMao: true });
           mesa.pote += pessoa.aposta;
         }
         const ases = pessoa.cartas[0].startsWith('A');
@@ -330,7 +331,7 @@ export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = 
         if (mesa.fichas) {
           if (saldo(pessoa) < mao.aposta) return cb({ erro: 'Você não tem coins para dobrar.' });
           fichas.mover(pessoa.chave, -mao.aposta);
-          aoApostar(pessoa.chave, 'vinte', mao.aposta);
+          aoApostar(pessoa.chave, 'vinte', mao.aposta, { mesmaMao: true });
           mesa.pote += mao.aposta;
           mao.aposta *= 2;
           mao.pilha = [...mao.pilha, ...mao.pilha];

@@ -4,6 +4,9 @@ import { randomInt } from 'node:crypto';
 import { criarMesaDeCasas } from './mesa-de-casas.js';
 import { PAGA, TEMPO_APOSTAS, TEMPO_MAO, TEMPO_ROLANDO, PAUSA_RESULTADO, casaValida, casaGanha } from '../../public/dados-regras.js';
 
+const FACES = [1, 2, 3, 4, 5, 6];
+const DESFECHOS = FACES.flatMap(a => FACES.map(b => [1 / 36, { dados: [a, b] }]));
+
 export function criarMesasDados({ sortear = () => [randomInt(1, 7), randomInt(1, 7)], ...opcoes }) {
   // A próxima pessoa apostando, na ordem da call, depois de quem estava com os dados.
   function proxima(mesa, naCall) {
@@ -28,7 +31,7 @@ export function criarMesasDados({ sortear = () => [randomInt(1, 7), randomInt(1,
     mesa.passar = false;
   }
   return criarMesaDeCasas({ ...opcoes, regras: {
-    nome: 'dados', tempoApostas: TEMPO_APOSTAS, pausaResultado: PAUSA_RESULTADO,
+    nome: 'dados', fama: 'mesadados', tempoApostas: TEMPO_APOSTAS, pausaResultado: PAUSA_RESULTADO,
     preparar(mesa) {
       mesa.dados = null;
       mesa.sequencia ??= 0;
@@ -41,6 +44,7 @@ export function criarMesasDados({ sortear = () => [randomInt(1, 7), randomInt(1,
       ferramentas.agendar(TEMPO_MAO, () => rolar(mesa, ferramentas));
     },
     paga: (mesa, alvo) => casaGanha(alvo, mesa.dados) ? PAGA[alvo] : 0,
+    desfechos: () => DESFECHOS,
     resumo(mesa) {
       const sete = mesa.dados[0] + mesa.dados[1] === 7;
       mesa.sequencia = sete ? 0 : mesa.sequencia + 1;

@@ -22,6 +22,16 @@ export function chances(pesos) {
   }
   return { vence, podio };
 }
+// Os 120 pódios possíveis com a chance de cada um (quem ficou de fora vem depois, em qualquer ordem).
+export function podios(pesos) {
+  const total = pesos.reduce((a, b) => a + b, 0), lista = [], cavalos = pesos.map((_, i) => i);
+  for (const a of cavalos) for (const b of cavalos) for (const c of cavalos) {
+    if (a === b || b === c || a === c) continue;
+    const chance = pesos[a] / total * pesos[b] / (total - pesos[a]) * pesos[c] / (total - pesos[a] - pesos[b]);
+    lista.push([chance, { ordem: [a, b, c, ...cavalos.filter(i => i !== a && i !== b && i !== c)] }]);
+  }
+  return lista;
+}
 // Cotação em décimos, sempre arredondada pra baixo.
 export function cotacoes(pesos) {
   const { vence, podio } = chances(pesos);
@@ -45,7 +55,7 @@ export function sortearChegada(pesos, aleatorio = entre0e1) {
 
 export function criarMesasCavalos({ aleatorio = entre0e1, ...opcoes }) {
   return criarMesaDeCasas({ ...opcoes, regras: {
-    nome: 'cavalos', tempoApostas: TEMPO_APOSTAS, pausaResultado: PAUSA_RESULTADO,
+    nome: 'cavalos', fama: 'cavalos', tempoApostas: TEMPO_APOSTAS, pausaResultado: PAUSA_RESULTADO,
     preparar(mesa) {
       mesa.pesos = sortearPesos(aleatorio);
       mesa.cotacoes = cotacoes(mesa.pesos);
@@ -62,6 +72,7 @@ export function criarMesasCavalos({ aleatorio = entre0e1, ...opcoes }) {
       const cavalo = Number(alvo[1]) - 1, lugar = mesa.ordem.indexOf(cavalo);
       return lugar < (alvo[0] === 'v' ? 1 : 3) ? mesa.cotacoes[alvo[0]][cavalo] : 0;
     },
+    desfechos: mesa => podios(mesa.pesos),
     // O histórico guarda a chegada inteira: dele sai a "forma" de cada cavalo na tela.
     resumo: mesa => ({ ordem: mesa.ordem, cotacao: mesa.cotacoes.v[mesa.ordem[0]] }),
     visivel: mesa => ({ cotacoes: mesa.cotacoes, ordem: mesa.ordem, semente: mesa.ordem ? mesa.semente : 0 }),

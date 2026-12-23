@@ -65,7 +65,7 @@ app.whenReady().then(async () => {
   for (const w of [a, b]) {
     const m = await js(w, `(() => { const l = s => [...document.querySelectorAll(s)].map(e => Math.round(e.getBoundingClientRect().width));
       return { mesas: l('${LISTA} .salao-cartao'), outros: l('#salao-jogos .salao-grupo:not([data-grupo="mesas"]) .salao-cartao'), ordem: [...document.querySelectorAll('${LISTA} .salao-cartao')].map(c => c.dataset.jogo).join() }; })()`);
-    if (m.ordem !== '21,poker,roleta,dados,aviaozinho,cavalos,xadrez') throw Error('Ordem das mesas: ' + m.ordem);
+    if (m.ordem !== '21,poker,roleta,dados,aviaozinho,cavalos,bacara,xadrez') throw Error('Ordem das mesas: ' + m.ordem);
     if ([...m.mesas, ...m.outros].some(x => Math.abs(x - m.mesas[0]) > 1)) throw Error('Cartões de tamanhos diferentes: ' + JSON.stringify(m));
     if (!await alinhado(w)) throw Error('A fileira começa desalinhada');
   }

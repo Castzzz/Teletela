@@ -275,6 +275,7 @@
 :is(.ficha-botao-21, #bandeja-21 span).rosa { --cor: #be4b7d; }
 :is(.ficha-botao-21, #bandeja-21 span).laranja { --cor: #c85a28; }
 :is(.ficha-botao-21, #bandeja-21 span).branca { --cor: #cdd2ce; }
+:is(.ficha-botao-21, #bandeja-21 span).ciano { --cor: #1c9eaa; }
 
 /* Círculo de aposta impresso no feltro */
 .aposta-21 {

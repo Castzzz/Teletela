@@ -118,7 +118,7 @@ export function criarMesasPoker({ io, channels, fichas = new FichasStore(), novo
     mesa.passo++;
     mesa.numero++;
     // fama do poker no Seu cassino: 1 mão pra cada um, só valendo coins
-    if (mesa.fichas) for (const j of jogam) aoApostar(j.chave, 'poker', 1);
+    if (mesa.fichas) for (const j of jogam) aoApostar(j.chave, 'poker', 1, { pessoas: jogam.length });
     mesa.baralho = novoBaralho();
     const dealer = proximo(mesa, mesa.dealer ?? -1, podeJogar);
     mesa.dealer = dealer.lugar;

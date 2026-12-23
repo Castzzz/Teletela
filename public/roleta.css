@@ -143,6 +143,7 @@
 .marca-roleta[data-cor="rosa"] { background-image: url(fichas/rosa-1.png); }
 .marca-roleta[data-cor="laranja"] { background-image: url(fichas/laranja-1.png); }
 .marca-roleta[data-cor="branca"] { background-image: url(fichas/branca-1.png); }
+.marca-roleta[data-cor="ciano"] { background-image: url(fichas/ciano-1.png); }
 /* Ficha branca (100k): número escuro pra ler. */
 #fichas-roleta .ficha-botao-21.branca, .marca-roleta[data-cor="branca"] { color: #2a1520; text-shadow: none; }
 .marca-roleta.minha { outline: 2px solid var(--ouro); outline-offset: 0; border-radius: 50%; }

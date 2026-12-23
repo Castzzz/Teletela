@@ -43,6 +43,7 @@
 .ficha-botao-21.rosa { --ficha-pixel: url(fichas/rosa-1.png); }
 .ficha-botao-21.laranja { --ficha-pixel: url(fichas/laranja-1.png); }
 .ficha-botao-21.branca { --ficha-pixel: url(fichas/branca-1.png); }
+.ficha-botao-21.ciano { --ficha-pixel: url(fichas/ciano-1.png); }
 
 /* Bandeja da banca: uma coluna de 10 de cada cor. */
 #bandeja-21 { gap: 2px; padding: 4px 5px; }

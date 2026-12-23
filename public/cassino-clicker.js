@@ -308,7 +308,7 @@ export function avancarClicker(c, agora, ctx = {}, visto = c.ultimo) {
   conferirConquistas(c);
   return ganho;
 }
-function receber(c, v) {
+export function receber(c, v) {
   if (!(v > 0)) return;
   c.fat += v; c.total += v;
 }

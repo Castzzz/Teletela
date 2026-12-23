@@ -356,6 +356,16 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       + `${q === 'max' ? `<span class="ck-preco-q">Máx${qq > 1 ? ` ${qq}` : ''}</span>` : q !== 1 ? `<span class="ck-preco-q">+${qq}</span>` : ''}<span class="ck-preco-v">${FS(13)}${fmtF(custo)}</span></button>`;
   }
 
+  // Fama de um jogo: apostar nele de verdade faz a mesa daqui faturar mais.
+  function famaDe(e, id) {
+    const f = R.FAMA[id];
+    if (!f) return null;
+    const n = R.nivelFama(e, id), feito = Math.floor(e.fama?.[id] || 0), meta = f.metas[n];
+    const conta = meta ? `${feito.toLocaleString('pt-BR')} de ${meta.toLocaleString('pt-BR')}` : 'no máximo';
+    return { n, resumo: f.maos ? `${conta} mãos` : meta ? `${conta} ${f.jogo}` : conta,
+      dica: `Fama ${n} de ${f.metas.length}: ${f.maos ? 'jogue poker valendo coins' : 'aposte ' + f.jogo} e este jogo fatura +${Math.round(K.FAMA_MULT * 100)}% de F$ por nível. Com ${R.MESA_CHEIA.pessoas} pessoas ou mais na mesa sobe mais rápido. Zera na temporada.`,
+      estrelas: `<span class="cassino-fama">${'★'.repeat(n)}<i>${'★'.repeat(f.metas.length - n)}</i></span>` };
+  }
   // Compras no painel: as máquinas liberadas, a próxima trancada (de surpresa) e o próximo andar.
   function htmlCompras(e, c, fat) {
     const ctx = ctxDe(e), geral = K.multGeral(c, ctx);
@@ -363,15 +373,17 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     let h = `<div class="ck-compras-cab"><span>Jogos</span><span class="ck-qtds" role="group" aria-label="Quantas comprar">${seletor}</span></div>`;
     const liberadas = K.IDS.filter(id => K.maqLiberada(c, id));
     for (const id of liberadas) {
-      const n = c.maq[id] || 0, { prox, pct } = marcoInfo(n), g = R.semLugar(e, id), mat = K.materialDe(n), mesa = K.proximaMesa(id, n);
+      const n = c.maq[id] || 0, { prox, pct } = marcoInfo(n), g = R.semLugar(e, id), mat = K.materialDe(n), mesa = K.proximaMesa(id, n), fama = famaDe(e, id);
       const qq = qtdDe(c, id, fat, qtd), pode = K.custoMaq(c, id, qq) <= fat;
       const rende = n ? `${fmtF(K.fpsMaquina(c, id, ctx, geral))} F$/s` : `cada uma ${fmtF(K.MAQ[id].fps * K.multMaquina(c, id, ctx) * geral)} F$/s`;
       h += `<div class="ck-compra${n ? '' : ' nova'}${pode ? ' pode-comprar' : ''}">${sprite(id, 30)}`
-        + `<span class="ck-compra-nome"><b>${esc(K.MAQ[id].nome)}</b><small>${n ? `<span class="ck-qtd-tem">${n.toLocaleString('pt-BR')}</span> · ` : ''}${rende}${ctx.lugar[id] ? ` · <span class="ck-lugar-tag" title="Bônus pela arrumação do salão">${bonusPct(ctx.lugar[id])}</span>` : ''}${g ? ` · <span class="ck-guardada" title="O jogo rende igual. Abra espaço em Editar salão pra mesa aparecer">${g} mesa${g > 1 ? 's' : ''} sem lugar</span>` : ''}</small></span>`
+        + `<span class="ck-compra-nome"><b>${esc(K.MAQ[id].nome)}</b><small>${n ? `<span class="ck-qtd-tem">${n.toLocaleString('pt-BR')}</span> · ` : ''}${rende}${fama?.n ? ` · <span class="cassino-fama" title="${esc(fama.dica)}">${fama.n}★</span>` : ''}${ctx.lugar[id] ? ` · <span class="ck-lugar-tag" title="Bônus pela arrumação do salão">${bonusPct(ctx.lugar[id])}</span>` : ''}${g ? ` · <span class="ck-guardada" title="O jogo rende igual. Abra espaço em Editar salão pra mesa aparecer">${g} mesa${g > 1 ? 's' : ''} sem lugar</span>` : ''}</small></span>`
         + botaoCompra(c, id, fat)
         + (n ? `<div class="ck-marco-linha" title="${mesa ? `Com ${mesa} chega mais uma mesa. ` : ''}${prox ? `Com ${prox} rende o dobro${K.materialDe(prox) > mat ? ` e as mesas ganham acabamento em ${K.MATERIAIS[mat + 1].nome.toLowerCase()}` : ''}` : 'Todos os marcos alcançados'}"><span class="ck-marco"><i style="width:${pct}%"></i></span><small>${prox ? `${n}/${prox}` : 'MAX'}</small></div>` : '')
         + '</div>';
     }
+    const missao = R.verMissao(e, agora());
+    h += `<p class="ck-missao${missao.pronta ? ' pronta' : ''}"><b>Missão do dia</b> ${esc(missao.texto)} <span>${missao.pronta ? `feita, +${fmtF(missao.premio)} F$` : `${missao.feito}/${missao.meta}`}</span></p>`;
     const obra = K.REFORMA[K.reformas(c)];
     if (obra && andar() === 'terreo') h += `<p class="ck-obra" title="O boteco se conserta conforme cresce">Reforma do boteco ${K.reformas(c)}/${K.REFORMA.length} · com mais ${obra.em - K.unidadesBoteco(c)}: ${esc(obra.nome)}</p>`;
     const trancada = K.IDS.find(id => !K.maqLiberada(c, id));
@@ -514,13 +526,14 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
             texto: `Abre com o ${prox.nome} (${fmtF(prox.custo)} F$, na aba Prédio)` });
           continue;
         }
-        const { prox: proxMarco } = marcoInfo(n), sup = c.ger[id], custoSup = K.custoGerente(id);
+        const { prox: proxMarco } = marcoInfo(n), sup = c.ger[id], custoSup = K.custoGerente(id), fama = famaDe(e, id);
         const supBtn = !n ? '' : sup ? '<span class="ck-sup-ok" title="Tem supervisor: fatura mesmo com você fora">Supervisor ✓</span>'
           : botaoF(`data-ck-ger="${id}" aria-label="Contratar supervisor pro ${esc(m.nome)} por ${fmtF(custoSup)} F$" title="Supervisor: fatura mesmo com você fora"`, custoSup, fat, 'Supervisor');
         html += linhaLoja({
           arte: sprite(id, 44), nome: m.nome, selo: n ? n.toLocaleString('pt-BR') : 'Nova',
           texto: n ? `${fmtF(K.fpsMaquina(c, id, ctx, geral))} F$/s no total · ${fmtF(m.fps * K.multMaquina(c, id, ctx) * geral)} cada${proxMarco ? ` · com ${proxMarco} rende o dobro` : ''}`
             : `Cada uma fatura ${fmtF(m.fps * K.multMaquina(c, id, ctx) * geral)} F$/s${m.vip ? ' · só na Sala VIP' : ''}`,
+          extra: fama ? `<div class="loja-fama" title="${esc(fama.dica)}">${fama.estrelas}<span class="loja-fama-meta">${fama.n ? `+${Math.round(fama.n * K.FAMA_MULT * 100)}% · ` : ''}${esc(fama.resumo)}</span></div>` : '',
           botoes: [1, 10, 100].map(q => botaoCompra(c, id, fat, q, ' pequeno')).join('') + botaoCompra(c, id, fat, 'max', ' pequeno') + supBtn,
           classe: ' larga',
         });

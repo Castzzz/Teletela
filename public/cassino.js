@@ -4564,9 +4564,13 @@ export function configurarCassino({ socket, appState, showToast, serverUrl = '',
   }
   // Subiu a fama de um tipo de máquina apostando no jogo dele.
   socket.on('cassino-fama', d => {
-    if (!R.MAQUINAS[d.tipo]) return;
-    showToast(`Fama ${'★'.repeat(d.nivel)}: seus ${R.MAQUINAS[d.tipo].nome.toLowerCase()}s rendem +${Math.round(d.nivel * R.FAMA_BONUS * 100)}% no Seu cassino.`, 'success', 5000);
+    if (!R.CK.MAQ[d.tipo]) return;
+    showToast(`Fama ${'★'.repeat(d.nivel)}: ${R.CK.MAQ[d.tipo].nome} fatura +${Math.round(d.nivel * R.CK.FAMA_MULT * 100)}% de F$ no Seu cassino.`, 'success', 5000);
     ver();
+  });
+  socket.on('cassino-missao', m => {
+    if (m.pronta) { showToast(`Missão do dia feita: +${fmtF(m.premio)} F$ no Seu cassino.`, 'success', 6000); tocar('pote', 0, .5); }
+    if (e) ver();
   });
   socket.on('cassino-barraca', d => {
     showToast(`${d.nome} comprou ${d.qtd} ${R.nomeDe(d.item)} na sua barraquinha: +${fmt(d.preco)} coins.`, 'success', 5000);

@@ -316,5 +316,5 @@ test('fama do poker: cada mão valendo coins conta 1 pra cada um', () => {
   const ana = t.conectar('Ana'), bia = t.conectar('Bia');
   ana.jogar('sentar', { valor: 500 }); bia.jogar('sentar', { valor: 300 });
   ana.jogar('comecar');
-  assert.deepEqual(avisos.sort(), [['Ana', 'poker', 1], ['Bia', 'poker', 1]]);
+  assert.deepEqual(avisos.sort(), [['Ana', 'poker', 1, { pessoas: 2 }], ['Bia', 'poker', 1, { pessoas: 2 }]]);
 });

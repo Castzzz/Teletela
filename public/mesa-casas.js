@@ -1,11 +1,11 @@
-// Base da tela das mesas "ponha a ficha na casa" (Dados e Cavalos), par de
+// Base da tela das mesas "ponha a ficha na casa" (Dados, Cavalos e Bacará), par de
 // server/jogos/mesa-de-casas.js: monta o painel de fichas, conversa com o servidor e põe as
 // fichas em cima de todo elemento com data-alvo. O que é só do jogo (cenário, animação, textos)
-// fica em dados.js e cavalos.js.
+// fica em dados.js, cavalos.js e bacara.js.
 import { criarSons, somDeFicha } from './sons-mesa.js';
 import { mostrarLucroBanca, FICHAS, numero, brilhar } from './mesa-pecas.js';
 
-const ROTULO = { 1000: '1k', 5000: '5k', 10000: '10k', 100000: '100k' };
+const ROTULO = { 1000: '1k', 5000: '5k', 10000: '10k', 100000: '100k', 500000: '500k' };
 export const escapar = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Cotação em décimos: 23 → ×2,3; 350 → ×35.
 export const vezes = decimos => '×' + (decimos / 10).toLocaleString('pt-BR');

@@ -64,7 +64,8 @@ export function criarMesasRoleta({ io, channels, fichas = new FichasStore(), luc
     mesa.fase = 'girando';
     // fama da roleta no Seu cassino: conta o que ficou na mesa na hora do giro (desfazer não conta)
     // e só a parte que arrisca de verdade
-    for (const a of mesa.apostas.values()) aoApostar(a.chave, 'roleta', apostaArriscada(a.fichas));
+    const pessoas = new Set([...mesa.apostas.values()].map(a => a.chave)).size;
+    for (const a of mesa.apostas.values()) aoApostar(a.chave, 'roleta', apostaArriscada(a.fichas), { pessoas });
     mesa.numero = sortear();
     agendar(mesa, TEMPO_GIRO, () => pagar(mesa));
     atualizar(mesa.canal);

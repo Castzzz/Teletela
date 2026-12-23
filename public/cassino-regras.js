@@ -147,10 +147,13 @@ export function erroMarco(e, categoria, id) {
 // banca; na roleta só o que arrisca de verdade, ver apostaArriscada em server/jogos/roleta.js) ou, no poker, as mãos jogadas valendo coins (até 100 por dia). As
 // apostas da call e o 21 entre amigos não contam. Zera a cada temporada.
 export const FAMA = {
-  caca:   { jogo: 'nos Paraguaios',        metas: [10e3, 50e3, 150e3, 400e3, 1e6] },
+  caca:   { jogo: 'nos Paraguaios ou nos Portais',        metas: [10e3, 50e3, 150e3, 400e3, 1e6] },
   roleta: { jogo: 'na roleta',            metas: [10e3, 50e3, 150e3, 400e3, 1e6] },
   vinte:  { jogo: 'no 21 (banca)',       metas: [10e3, 50e3, 150e3, 400e3, 1e6] },
   poker:  { jogo: 'mãos de poker',        metas: [30, 100, 250, 500, 1000], maos: true, porDia: 100 },
+  mesadados: { jogo: 'nos Dados',         metas: [10e3, 50e3, 150e3, 400e3, 1e6] },
+  cavalos:   { jogo: 'nos Cavalos',       metas: [10e3, 50e3, 150e3, 400e3, 1e6] },
+  bacara:    { jogo: 'no Bacará',         metas: [10e3, 50e3, 150e3, 400e3, 1e6] },
 };
 export const FAMA_BONUS = 0.05;
 export const nivelFama = (e, id) => FAMA[id].metas.filter(m => (e.fama?.[id] || 0) >= m).length;
@@ -170,6 +173,40 @@ export function registrarFama(e, id, quanto, agora) {
   e.fama[id] = (e.fama[id] || 0) + quanto;
   const depois = nivelFama(e, id);
   return depois > antes ? depois : 0;
+}
+
+// Mesa cheia: com 3 contas ou mais apostando na mesma rodada, a fama de todas sobe mais rápido.
+export const MESA_CHEIA = { pessoas: 3, mult: 1.5 };
+
+// Missão do dia: a mesma pra turma toda, pra call jogar junta. Conta rodada, não valor (ficha de 5
+// serve). O prêmio é em F$: uma hora do que o cassino fatura, na hora em que a missão termina.
+// O poker fica de fora porque não dá pra jogar sozinho. Seis missões: o dia da semana vai mudando.
+export const MISSOES = [
+  { tipo: 'cavalos',   meta: 5,  texto: 'Aposte em 5 páreos nos Cavalos' },
+  { tipo: 'vinte',     meta: 6,  texto: 'Jogue 6 mãos de 21 contra a banca' },
+  { tipo: 'bacara',    meta: 6,  texto: 'Aposte em 6 mãos de Bacará' },
+  { tipo: 'caca',      meta: 20, texto: 'Gire 20 vezes nos Paraguaios ou nos Portais' },
+  { tipo: 'mesadados', meta: 6,  texto: 'Aposte em 6 rodadas de Dados' },
+  { tipo: 'roleta',    meta: 6,  texto: 'Aposte em 6 giros da Roleta' },
+];
+export const MISSAO_HORAS = 1, MISSAO_PISO = 300;
+export const missaoDoDia = dia => MISSOES[dia % MISSOES.length];
+// Como está a missão de hoje pra essa conta (e pode ser null: conta sem cassino ainda).
+export function verMissao(e, agora) {
+  const dia = diaDe(agora), m = missaoDoDia(dia), minha = e?.missao?.dia === dia ? e.missao : null;
+  return { ...m, feito: minha?.feito || 0, pronta: Boolean(minha && minha.feito >= m.meta), premio: minha?.premio || 0 };
+}
+// Uma rodada jogada. Devolve a missão se ela andou, senão null.
+export function registrarMissao(e, tipo, agora) {
+  const antes = verMissao(e, agora);
+  if (antes.tipo !== tipo || antes.pronta) return null;
+  e.missao = { dia: diaDe(agora), feito: antes.feito + 1, premio: 0 };
+  if (e.missao.feito >= antes.meta && e.clicker) {
+    e.missao.premio = Math.max(MISSAO_PISO, Math.floor(CK.fpsBase(e.clicker, ctxClicker(e)) * 3600 * MISSAO_HORAS));
+    CK.receber(e.clicker, e.missao.premio);
+    CK.conferirConquistas(e.clicker);
+  }
+  return verMissao(e, agora);
 }
 
 // 5.2.7: o bar virou só uma loja (sem % nas máquinas). Cada produto sai por valor + BAR_EXTRA;

@@ -360,6 +360,8 @@
 .ck-slot.velha .ck-slot-topo { background: linear-gradient(180deg, #cfc09b, #a08b62); color: #3b2320; transform: rotate(-1.5deg); }
 .ck-slot.velha .ck-slot-topo i { animation-duration: 3.1s; opacity: .55; }
 .ck-slot.velha .ck-rolo { filter: sepia(.35); }
+.ck-missao { margin: 0; padding: .35rem .5rem; border-radius: 8px; background: rgb(255 255 255 / 6%); font-size: .76rem; line-height: 1.4; }
+.ck-missao span { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ck-ouro-claro); }
 .ck-obra { margin: 0; padding: .35rem .5rem; border-radius: 8px; background: rgb(254 174 52 / 12%); border: 1px dashed rgb(254 174 52 / 45%); font-size: .76rem; color: var(--ck-ouro-claro); }
 
 /* ---- Clientes especiais: o chamado em cima da cabeça é o botão ---- */

@@ -30,6 +30,7 @@ import { criarMesasRoleta } from './jogos/roleta.js';
 import { criarAviaozinho } from './jogos/aviaozinho.js';
 import { criarMesasDados } from './jogos/dados.js';
 import { criarMesasCavalos } from './jogos/cavalos.js';
+import { criarMesasBacara } from './jogos/bacara.js';
 import { criarComilanca } from './jogos/comilanca.js';
 import { criarPortais } from './jogos/portais.js';
 import { criarMesasXadrez } from './jogos/xadrez.js';
@@ -1793,7 +1794,7 @@ const placar = new PlacarStore(DATA_DIR, {
 });
 // Apostar no jogo de verdade dá fama às máquinas do Seu cassino (o cassino é criado lá embaixo;
 // a primeira aposta só chega depois que tudo subiu).
-const aoApostar = (chave, tipo, quanto) => cassino.fama(chave, tipo, quanto);
+const aoApostar = (...aposta) => cassino.fama(...aposta);
 const aoAcertar = (chave, jogo, apostado, pago) => placar.registrarJogo(chave, jogo, apostado, pago);
 const mesas21 = criarMesas21({ io, channels, fichas, lucroBanca, placar, aoApostar, aoAcertar });
 // Poker (Texas Hold'em) na call, ao lado do 21; usa a mesma carteira
@@ -1803,10 +1804,12 @@ const mesasRoleta = criarMesasRoleta({ io, channels, fichas, lucroBanca, aoApost
 // Aviãozinho na call (sobe o multiplicador até voar pra longe); mesma carteira
 const aviaozinho = criarAviaozinho({ io, channels, fichas, aoAcertar });
 // Dados (alguém da call joga) e corrida de cavalos (cotação nova a cada páreo); mesma carteira
-const mesasDados = criarMesasDados({ io, channels, fichas, lucroBanca, aoAcertar });
-const mesasCavalos = criarMesasCavalos({ io, channels, fichas, lucroBanca, aoAcertar });
+const mesasDados = criarMesasDados({ io, channels, fichas, lucroBanca, aoApostar, aoAcertar });
+const mesasCavalos = criarMesasCavalos({ io, channels, fichas, lucroBanca, aoApostar, aoAcertar });
+// Bacará: a call aposta no jogador, na banca ou no empate e as cartas saem sozinhas
+const mesasBacara = criarMesasBacara({ io, channels, fichas, lucroBanca, aoApostar, aoAcertar });
 // Saldo mudou por fora da mesa: quem está jogando vê o valor novo. Jogo novo com coins entra aqui.
-const atualizarMesas = () => { for (const jogo of [mesas21, mesasPoker, mesasRoleta, aviaozinho, mesasDados, mesasCavalos, apostas]) jogo.atualizarTodas(); };
+const atualizarMesas = () => { for (const jogo of [mesas21, mesasPoker, mesasRoleta, aviaozinho, mesasDados, mesasCavalos, mesasBacara, apostas]) jogo.atualizarTodas(); };
 // Xadrez na call (valendo coins) + Desafio do Chefão (bot impossível por conta); mesma carteira
 const mesasXadrez = criarMesasXadrez({ io, channels, fichas, diretorio: DATA_DIR, aoAcertar, aoMudarFichas: atualizarMesas });
 // Colheita: slot de coleta solo de cada conta, mesma carteira (o app tem a chave em app.js).
@@ -1967,6 +1970,7 @@ io.on('connection', (socket) => {
   aviaozinho.conectar(socket, user);
   mesasDados.conectar(socket, user);
   mesasCavalos.conectar(socket, user);
+  mesasBacara.conectar(socket, user);
   mesasXadrez.conectar(socket, user);
   if (COMILANCA_LIGADA) comilanca.conectar(socket, user);
   if (PORTAIS_LIGADO) portais.conectar(socket, user);
@@ -3647,6 +3651,7 @@ function leaveCurrentChannel(socket) {
   aviaozinho.sair(user.channelId, socket.id);
   mesasDados.sair(user.channelId, socket.id);
   mesasCavalos.sair(user.channelId, socket.id);
+  mesasBacara.sair(user.channelId, socket.id);
   mesasXadrez.sairDaCall(socket.id, user.channelId);
   watchTogether.leave(socket.id);
   if (SFU_SECRET) for (const id of [user.mediaId, user.voiceHostId, user.voiceViewerId]) revokeSfuMedia(id);

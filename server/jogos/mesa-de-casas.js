@@ -1,4 +1,4 @@
-// Base das mesas "ponha a ficha na casa" da call (Dados e Cavalos), no molde da roleta: uma mesa
+// Base das mesas "ponha a ficha na casa" da call (Dados, Cavalos e Bacará), no molde da roleta: uma mesa
 // por canal, a primeira ficha abre o tempo de apostas, as fichas saem da carteira na hora em que
 // vão pra mesa e voltam se a pessoa sair antes de fechar. O que muda de um jogo pro outro
 // (casas, pagamento e o que acontece depois de fechar) vem em `regras`.
@@ -15,11 +15,13 @@ const soma = lista => lista.reduce((a, [, v]) => a + v, 0);
 //   alvoValido(alvo)
 //   fechar(mesa, { agendar, pagar, atualizar })  apostas fechadas: sorteia, muda a fase e chama pagar no fim
 //   paga(mesa, alvo)          quanto volta por coin, em décimos (23 = ×2,3), já com a aposta; 0 = perdeu
+//   desfechos(mesa)           [[chance, { o que a mesa sorteia }], …], pra saber quanto da aposta corre risco
+//   fama                      que jogo do Seu cassino ganha fama com esta mesa
 //   visivel(mesa)             o que a tela pode saber além das apostas
 //   resumo(mesa)              o que entra no histórico
 //   acoes                     { nome(mesa, id, ferramentas) } ações só deste jogo; devolve false se não vale
 //   aoSair(mesa, id, ferramentas)
-export function criarMesaDeCasas({ io, channels, fichas, lucroBanca, relogio = relogioReal, agora = Date.now, aoAcertar = () => {}, regras }) {
+export function criarMesaDeCasas({ io, channels, fichas, lucroBanca, relogio = relogioReal, agora = Date.now, aoApostar = () => {}, aoAcertar = () => {}, regras }) {
   const { nome } = regras;
   const mesas = new Map();
   const usuarios = new Map(); // socket.id -> { chave, nome }
@@ -46,6 +48,8 @@ export function criarMesaDeCasas({ io, channels, fichas, lucroBanca, relogio = r
     if (mesa.fase !== 'apostando') return;
     for (const [id, a] of mesa.apostas) if (!a.fichas.length) mesa.apostas.delete(id);
     if (!mesa.apostas.size) return voltarPraEspera(mesa);
+    const pessoas = new Set([...mesa.apostas.values()].map(a => a.chave)).size;
+    for (const a of mesa.apostas.values()) aoApostar(a.chave, regras.fama, arriscado(mesa, a.fichas), { pessoas });
     regras.fechar(mesa, ferramentas(mesa));
     atualizar(mesa.canal);
   }
@@ -56,6 +60,17 @@ export function criarMesaDeCasas({ io, channels, fichas, lucroBanca, relogio = r
     let total = 0;
     for (const [alvo, v] of porAlvo) total += Math.floor(v * regras.paga(mesa, alvo) / 10);
     return total;
+  }
+  // Quanto da aposta corre risco de verdade, pra fama (como na roleta): a perda média, na escala em
+  // que uma aposta meio a meio conta inteira. Par e ímpar juntos se cobrem e contam quase nada.
+  function arriscado(mesa, lista) {
+    const apostado = soma(lista);
+    let perda = 0;
+    for (const [chance, sorteio] of regras.desfechos(mesa)) {
+      const m = { ...mesa, ...sorteio };
+      perda += chance * Math.max(0, apostado - lista.reduce((t, [alvo, v]) => t + v * regras.paga(m, alvo) / 10, 0));
+    }
+    return Math.min(apostado, Math.round(perda * 2.25));
   }
   function pagar(mesa) {
     if (['espera', 'apostando', 'resultado'].includes(mesa.fase)) return;

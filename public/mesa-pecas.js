@@ -1,6 +1,6 @@
 // Peças das mesas (21 e poker): carta com frente e verso, fichas empilhadas, rosto
 // de quem está na call e fichas voando de um ponto a outro do feltro.
-export const FICHAS = [[100000, 'branca'], [10000, 'laranja'], [5000, 'rosa'], [1000, 'amarela'],
+export const FICHAS = [[500000, 'ciano'], [100000, 'branca'], [10000, 'laranja'], [5000, 'rosa'], [1000, 'amarela'],
   [100, 'preta'], [50, 'verde'], [25, 'roxa'], [10, 'azul'], [5, 'vermelha']];
 export const COR_FICHA = Object.fromEntries(FICHAS);
 export const soma = lista => lista.reduce((a, b) => a + b, 0);

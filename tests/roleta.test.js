@@ -136,7 +136,7 @@ test('fama da roleta: avisa o que ficou na mesa na hora do giro', () => {
   ana.jogar('desfazer');
   assert.deepEqual(avisos, [], 'só conta no giro');
   passar(TEMPO_APOSTAS);
-  assert.deepEqual(avisos, [['Ana', 'roleta', 10]]);
+  assert.deepEqual(avisos, [['Ana', 'roleta', 10, { pessoas: 1 }]]);
 });
 
 test('fama da roleta: aposta que se cobre conta só o que arrisca', () => {
@@ -153,7 +153,7 @@ test('fama da roleta: aposta que se cobre conta só o que arrisca', () => {
   ana.jogar('apostar', { alvo: 'vermelho', valor: 100 });
   ana.jogar('apostar', { alvo: 'preto', valor: 100 });
   passar(TEMPO_APOSTAS);
-  assert.deepEqual(avisos, [['Ana', 'roleta', 11]]);
+  assert.deepEqual(avisos, [['Ana', 'roleta', 11, { pessoas: 1 }]]);
 });
 
 test('lucro persiste por jogo e o dia da roleta vira à meia-noite de Brasília', t => {

@@ -257,7 +257,7 @@ test('fama do 21: só a aposta contra a banca conta', () => {
   const a = montar(['10♣','K♦','10♠','8♥'], new FichasStore(), undefined, (...x) => avisos.push(x))('Ana');
   a.jogar('criar', { modo: 'banca' });
   a.jogar('iniciar', { pilha: [100, 25] });
-  assert.deepEqual(avisos, [['Ana', 'vinte', 125]]);
+  assert.deepEqual(avisos, [['Ana', 'vinte', 125, { pessoas: 1 }]]);
   const conectar = montar(['10♣','K♦','10♠','8♥','2♣','3♦'], new FichasStore(), undefined, (...x) => avisos.push(x));
   const b = conectar('Bia'), c = conectar('Caio');
   b.jogar('criar', { modo: 'amigos' }); c.jogar('entrar');
