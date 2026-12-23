@@ -269,6 +269,10 @@ export function setupPrivateCalls({ socket, showToast, mic, output, mobileState,
     el('room-title').textContent = 'Ligação com ' + call.person.name;
     el('room-time').textContent = 'Conectando…';
     for (const figure of [el('room-me'), el('room-peer')]) { setFlags(figure, false, false); figure.dataset.speaking = 'false'; }
+    // No Vidro o cartão pega a cor da pessoa, como na call do canal.
+    for (const [figure, person] of [[el('room-me'), self], [el('room-peer'), call.person]]) {
+      if (person.color) figure.style.setProperty('--cor-pessoa', person.color); else figure.style.removeProperty('--cor-pessoa');
+    }
   }
 
   const api = {
