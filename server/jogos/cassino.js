@@ -50,7 +50,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   // Relançamento feito (ex.: '5.2.0'): fica gravado pra não rodar de novo.
   let relancado = null;
   let relancar = false;
-  let migrou = false;
+  let migrou = false, mudouArvore = false;
 
   if (arquivo && fs.existsSync(arquivo)) {
     const dados = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
@@ -73,6 +73,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       const devolve = R.entrarNa60(j.estado, desde);
       if (devolve) { fichas.pegar(chave, j.nome); fichas.mover(chave, devolve); }
     }
+    // A loja das estrelas virou árvore: quem tinha gasto na lista antiga escolhe de novo.
+    for (const j of jogadores.values()) if (!j.estado.arvore2) { R.acertarArvore(j.estado); mudouArvore = true; }
     const t = dados.temporada;
     if (Number.isSafeInteger(t?.numero) && Number.isFinite(t.inicio) && Number.isFinite(t.fim)) temporada = t;
     if (dados.mutirao && Number.isFinite(dados.mutirao.semana)) mutirao = dados.mutirao;
@@ -101,7 +103,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   // A carteira grava na hora; quando a ação mexe em coins, o cassino também tem que gravar
   // na hora, senão uma queda no meio paga o pedido/gorjeta de novo ou perde a venda.
   function salvarJa() { if (timerSalvar) { clearTimeout(timerSalvar); timerSalvar = null; } gravar(); }
-  if (migrou) gravar(); // já grava: uma queda agora não devolve as máquinas duas vezes
+  if (migrou || mudouArvore) gravar(); // já grava: uma queda agora não devolve as máquinas duas vezes
 
   if (teste) {
     for (const [chave, c] of Object.entries(DEMOS)) {

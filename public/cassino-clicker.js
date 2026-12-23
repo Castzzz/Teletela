@@ -189,7 +189,7 @@ conq('fiscal1', 'Deu um jeitinho', c => (c.stats.jeitinhos || 0) >= 1, 'eventos'
 conq('gerentes', 'Toda máquina tem chefe', c => IDS.every(id => c.ger[id]), 'predio', 'Contrate supervisor pros 12 jogos');
 
 // ★ extras na virada da temporada pelo faturamento total.
-export const ESTRELAS_FATURAMENTO = [1e9, 1e12, 1e15, 1e18];
+export const ESTRELAS_FATURAMENTO = [1e12, 1e15];
 export const estrelasFaturamento = c => c ? ESTRELAS_FATURAMENTO.filter(v => c.total >= v).length : 0;
 
 // Movimento do cassino visto pelo bar (clientes por hora, em "coins equivalentes"): cresce com
@@ -242,6 +242,7 @@ export function multMaquina(c, id, ctx = {}) {
   m *= 1 + (ctx.fama?.[id] || 0) * FAMA_MULT;
   m *= 1 + (ctx.lugar?.[id] || 0); // onde as mesas estão no salão (cassino-regras.js, REGRAS_LUGAR)
   m *= 1 + (ctx.harm?.[andarDe(id)] || 0); // harmonização do cardápio com os favoritos do andar
+  m *= 1 + (ctx.arvoreAndar?.[andarDe(id)] || 0);
   for (const [k, q] of Object.entries(EQUIPE)) if (ctx[k] && q.maqs.includes(id)) m *= q.mult;
   return m;
 }
@@ -286,7 +287,7 @@ export function giro(c, k) {
 export const eh777 = r => r.every(s => s === 'sete');
 
 // Até quando cada máquina fatura sem você: com gerente, sempre; sem, OFFLINE_BASE depois da visita.
-const ativaAte = (c, id, visto) => c.ger[id] ? Infinity : visto + OFFLINE_BASE;
+const ativaAte = (c, id, visto, ctx) => c.ger[id] ? Infinity : visto + OFFLINE_BASE + (ctx.arvoreOffline || 0);
 const sobra = (a, b, ini, fim) => Math.max(0, Math.min(b, fim) - Math.max(a, ini));
 
 // Avança o faturamento de c.ultimo até agora (fórmula fechada: nada muda entre duas ações,
@@ -300,7 +301,7 @@ export function avancarClicker(c, agora, ctx = {}, visto = c.ultimo) {
   for (const id of IDS) {
     const r = fpsMaquina(c, id, ctx, geral);
     if (!r) continue;
-    const fim = Math.min(agora, ativaAte(c, id, visto));
+    const fim = Math.min(agora, ativaAte(c, id, visto, ctx));
     let s = sobra(a, fim, a, agora);
     if (baleia) s += (baleia.mult - 1) * sobra(a, fim, a, baleia.ate);
     ganho += r * s / SEG;
@@ -451,13 +452,13 @@ export const acoesClicker = {
     } else if (ev.tipo === 'azarao') {
       c.buff = { tipo: 'azarao', mult: x.clique, ate: agora + x.dura };
     } else if (ev.tipo === 'fiado' || ev.tipo === 'trapaceiro') {
-      valor = 13 + Math.min(fps * x.minutos * 60, c.fat * x.tetoSaldo);
+      valor = 13 + Math.min(fps * x.minutos * 60, c.fat * x.tetoSaldo) * (1 + (ctx?.arvoreEventos || 0));
       receber(c, valor);
     } else if (ev.tipo === 'fiscal') {
       const chance = opts?.jeitinhoChance ?? x.jeitinho;
       if (ev.sorte < chance) {
         jeitinho = true;
-        valor = fps * x.premioMin * 60;
+        valor = fps * x.premioMin * 60 * (1 + (ctx?.arvoreEventos || 0));
         receber(c, valor);
         c.stats.jeitinhos = (c.stats.jeitinhos || 0) + 1;
       } else {

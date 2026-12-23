@@ -1253,43 +1253,97 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     });
   }
   // ---------- Árvore das estrelas (R.LEGADO) ----------
-  // Tocar num poder mostra o que ele faz embaixo; é lá que se aprende, então ninguém gasta estrela sem querer.
+  // Mapa de arrastar e dar zoom. Tocar num poder mostra o que ele faz embaixo; é lá que se aprende,
+  // então ninguém gasta estrela sem querer.
   let noArvore = null;
+  const mapaArv = { x: 0, y: 0, z: 0, min: 0 }; // z 0 = ainda não enquadrou
   function estadoNo(id) {
-    const n = R.legado(e, id), preco = R.custoLegado(e, id);
-    if (preco == null) return 'max';
+    if (R.legado(e, id)) return 'tem';
     if (R.travaLegado(e, id)) return 'trava';
-    return `${n ? 'tem ' : ''}${e.estrelas >= preco ? 'pode' : 'aberto'}`;
+    return e.estrelas >= R.LEGADO[id].custo ? 'pode' : 'aberto';
   }
   function htmlArvore() {
-    const ids = Object.keys(R.LEGADO);
-    if (!noArvore) noArvore = ids.find(id => estadoNo(id).endsWith('pode')) || ids[0];
-    const ligado = id => R.legado(e, id) > 0;
-    const linha = (x1, y1, para, cls) => `<line x1="${x1}" y1="${y1}" x2="${R.LEGADO[para].x}" y2="${R.LEGADO[para].y}" class="${cls} arv-${R.LEGADO[para].ramo}"/>`;
+    const M = R.MAPA_ARVORE, ids = Object.keys(R.LEGADO);
+    if (!noArvore) noArvore = ids.find(id => estadoNo(id) === 'pode') || ids[0];
+    const tem = id => R.legado(e, id) > 0;
+    const linha = (a, b, ramo, um, dois) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${um && dois ? 'cheia' : um || dois ? 'aberta' : 'fechada'} arv-${ramo}"/>`;
     const linhas = ids.flatMap(id => {
       const l = R.LEGADO[id];
-      const de = l.pede.length ? l.pede.map(k => [R.LEGADO[k].x, R.LEGADO[k].y, ligado(k)]) : [[50, 97, true]];
-      return de.map(([x, y, veio]) => linha(x, y, id, veio && ligado(id) ? 'cheia' : veio && !R.travaLegado(e, id) ? 'aberta' : 'fechada'));
-    }).sort((a, b) => a.includes('cheia') - b.includes('cheia')).join('');
+      return [...(l.raiz ? [linha(M.raiz, l, l.ramo, true, tem(id))] : []), ...l.liga.map(k => linha(R.LEGADO[k], l, l.ramo, tem(k), tem(id)))];
+    }).sort((a, b) => a.includes('"cheia') - b.includes('"cheia')).join('');
     const nos = ids.map(id => {
-      const l = R.LEGADO[id], n = R.legado(e, id), est = estadoNo(id), max = l.custo.length;
-      return `<button type="button" class="arv-no arv-${l.ramo} ${est}${l.copa ? ' copa' : ''}" style="left:${l.x}%;top:${l.y}%" data-no-arvore="${id}" aria-pressed="${id === noArvore}" aria-label="${l.nome}, nível ${n} de ${max}">`
-        + `<span class="arv-quadro"><img src="cassino/arvore/${id}.png" alt="" width="24" height="24" draggable="false"></span>`
-        + `<span class="arv-nome">${l.nome}</span><span class="arv-pips" aria-hidden="true">${l.custo.map((_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span></button>`;
+      const l = R.LEGADO[id], est = estadoNo(id);
+      return `<button type="button" class="arv-no arv-${l.ramo} c-${l.camada} ${est}" style="left:${l.x}px;top:${l.y}px" data-no-arvore="${id}" aria-pressed="${id === noArvore}" title="${l.nome}: ${l.efeito}" aria-label="${l.nome}, ${tem(id) ? 'aprendido' : `custa ${l.custo} estrela${l.custo > 1 ? 's' : ''}`}">`
+        + `<img src="cassino/arvore/${id}.png" alt="" width="24" height="24" draggable="false">${tem(id) ? '' : `<span class="arv-preco">${l.custo}</span>`}</button>`;
     }).join('');
-    const ramos = Object.entries(R.RAMOS).map(([id, nome], i) => `<span class="arv-ramo arv-${id}" style="left:${[18, 50, 82][i]}%">${nome} <b>★ ${R.estrelasNaArvore(e, id)}</b></span>`).join('');
-    const l = R.LEGADO[noArvore], n = R.legado(e, noArvore), preco = R.custoLegado(e, noArvore), trava = R.travaLegado(e, noArvore);
-    const pode = preco != null && !trava && e.estrelas >= preco;
-    const botao = preco == null ? '<button type="button" class="cassino-preco feito" disabled>Aprendido</button>'
-      : `<button type="button" class="cassino-preco estrela${pode ? ' pode' : ''}" data-legado="${noArvore}" ${pode ? '' : 'aria-disabled="true"'}>${n ? 'Melhorar' : 'Aprender'} ★ ${preco}</button>`;
-    const gasto = R.estrelasNaArvore(e);
-    return `<li class="arvore"><div class="arv-rola"><div class="arv-cena"><svg class="arv-linhas" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${linhas}</svg>${ramos}<span class="arv-raiz" title="Estrelas no bolso">★ ${e.estrelas}</span>${nos}</div></div>`
+    const ramos = [['cassino', 270, 190], ['imperio', 800, 60], ['fazenda', 1330, 190]].map(([id, x, y]) => `<span class="arv-ramo arv-${id}" style="left:${x}px;top:${y}px">${R.RAMOS[id]} <b>★ ${R.estrelasNaArvore(e, id)}</b></span>`).join('');
+    const l = R.LEGADO[noArvore], meu = tem(noArvore), trava = R.travaLegado(e, noArvore), gasto = R.estrelasNaArvore(e);
+    const pode = !meu && !trava && e.estrelas >= l.custo;
+    const botao = meu ? '<button type="button" class="cassino-preco feito" disabled>Aprendido</button>'
+      : `<button type="button" class="cassino-preco estrela${pode ? ' pode' : ''}" data-legado="${noArvore}" ${pode ? '' : 'aria-disabled="true"'}>Aprender ★ ${l.custo}</button>`;
+    return `<li class="arvore"><div class="arv-janela" tabindex="-1"><div class="arv-mapa" style="width:${M.w}px;height:${M.h}px"><svg class="arv-linhas" viewBox="0 0 ${M.w} ${M.h}" aria-hidden="true">${linhas}</svg>${ramos}<span class="arv-raiz" style="left:${M.raiz.x}px;top:${M.raiz.y}px" title="Estrelas no bolso">★ ${e.estrelas}</span>${nos}</div>`
+      + `<div class="arv-zoom"><button type="button" data-arv-zoom="1.25" aria-label="Aproximar">+</button><button type="button" data-arv-zoom="0.8" aria-label="Afastar">−</button><button type="button" data-arv-zoom="0" aria-label="Ver a árvore toda" title="Ver tudo">⤢</button></div>`
+      + `<span class="arv-progresso">★ ${gasto} de ${R.ARVORE_TOTAL} na árvore</span></div>`
       + `<div class="arv-detalhe" aria-live="polite"><span class="arv-quadro arv-${l.ramo}"><img src="cassino/arvore/${noArvore}.png" alt="" width="24" height="24" draggable="false"></span>`
-      + `<div class="arv-texto"><strong>${l.nome}</strong> <small>${R.RAMOS[l.ramo]}${l.copa ? ' · copa (uma por galho)' : ''} · nível ${n}/${l.custo.length}</small>`
-      + `<p>${n ? `<span class="arv-agora">Agora: ${l.efeito(n)}.</span> ` : ''}${preco != null ? `${n ? 'Próximo: ' : ''}${l.efeito(n + 1)}.` : ''}</p>${trava ? `<p class="arv-trava">${trava}</p>` : ''}</div>${botao}</div>`
-      + `<div class="arv-replantar"><button type="button" class="cassino-botao pequeno" data-replantar="${e.replantar ? 0 : 1}" aria-pressed="${Boolean(e.replantar)}">${e.replantar ? 'Vai replantar na virada (cancelar)' : 'Replantar na virada'}</button>`
-      + `<span>${e.replantar ? `Na próxima temporada a árvore volta vazia, com as <b>★ ${gasto}</b> gastas de volta no bolso.` : 'Quer mudar de estilo? No começo da próxima temporada você recebe de volta tudo que gastou e monta outra árvore.'}</span></div></li>`;
+      + `<div class="arv-texto"><strong>${l.nome}</strong> <small>${R.RAMOS[l.ramo]}${l.copa ? ' · copa (uma por galho)' : ''}</small><p>${l.efeito}.</p>${trava ? `<p class="arv-trava">${trava}</p>` : ''}</div>${botao}</div></li>`;
   }
+  // O mapa é redesenhado a cada compra: o lugar onde a pessoa parou fica guardado em mapaArv.
+  function posicionarArvore() {
+    const jan = $('.arv-janela'), mapa = $('.arv-mapa');
+    if (!jan || !jan.clientWidth) return;
+    const W = jan.clientWidth, H = jan.clientHeight, M = R.MAPA_ARVORE;
+    mapaArv.min = Math.min(W / M.w, H / M.h, 1);
+    if (!mapaArv.z) {
+      // em tela pequena já abre perto do tronco, senão os poderes ficam minúsculos
+      mapaArv.z = Math.max(mapaArv.min, 0.62);
+      mapaArv.x = W / 2 - M.raiz.x * mapaArv.z; mapaArv.y = H - (M.raiz.y + 60) * mapaArv.z;
+    }
+    mapaArv.z = Math.min(1.6, Math.max(mapaArv.min, mapaArv.z));
+    const prende = (v, tam, cabe) => tam <= cabe ? (cabe - tam) / 2 : Math.min(0, Math.max(cabe - tam, v));
+    mapaArv.x = prende(mapaArv.x, M.w * mapaArv.z, W); mapaArv.y = prende(mapaArv.y, M.h * mapaArv.z, H);
+    mapa.style.transform = `translate(${mapaArv.x}px, ${mapaArv.y}px) scale(${mapaArv.z})`;
+  }
+  function zoomArvore(fator, cx = null, cy = null) {
+    const jan = $('.arv-janela');
+    if (!jan) return;
+    const x = cx ?? jan.clientWidth / 2, y = cy ?? jan.clientHeight / 2;
+    const z = fator ? Math.min(1.6, Math.max(mapaArv.min, mapaArv.z * fator)) : mapaArv.min;
+    mapaArv.x = x - (x - mapaArv.x) * z / mapaArv.z; mapaArv.y = y - (y - mapaArv.y) * z / mapaArv.z; mapaArv.z = z;
+    posicionarArvore();
+  }
+  let puxando = null, puxou = false;
+  raiz.addEventListener('pointerdown', ev => {
+    puxou = false;
+    if (ev.button === 0 && ev.target.closest('.arv-janela') && !ev.target.closest('.arv-zoom')) puxando = { x: ev.clientX, y: ev.clientY, mx: mapaArv.x, my: mapaArv.y };
+  });
+  window.addEventListener('pointermove', ev => {
+    if (!puxando) return;
+    const dx = ev.clientX - puxando.x, dy = ev.clientY - puxando.y;
+    if (!puxou && Math.hypot(dx, dy) < 6) return; // tremida do dedo ainda é toque
+    puxou = true;
+    mapaArv.x = puxando.mx + dx; mapaArv.y = puxando.my + dy;
+    posicionarArvore();
+  });
+  for (const fim of ['pointerup', 'pointercancel']) window.addEventListener(fim, () => { puxando = null; });
+  // quem arrastou começando em cima de um poder não quis tocar nele
+  raiz.addEventListener('click', ev => { if (puxou && ev.target.closest('.arv-janela')) { ev.stopPropagation(); ev.preventDefault(); } puxou = false; }, true);
+  raiz.addEventListener('wheel', ev => {
+    const jan = ev.target.closest('.arv-janela');
+    if (!jan) return;
+    ev.preventDefault();
+    const c = jan.getBoundingClientRect();
+    zoomArvore(ev.deltaY < 0 ? 1.12 : 1 / 1.12, ev.clientX - c.left, ev.clientY - c.top);
+  }, { passive: false });
+  // andando com Tab, o mapa acompanha o poder em foco
+  raiz.addEventListener('focusin', ev => {
+    const no = ev.target.closest('.arv-no');
+    if (!no || !no.matches(':focus-visible')) return;
+    const jan = $('.arv-janela'), l = R.LEGADO[no.dataset.noArvore];
+    jan.scrollLeft = jan.scrollTop = 0;
+    mapaArv.x = jan.clientWidth / 2 - l.x * mapaArv.z; mapaArv.y = jan.clientHeight / 2 - l.y * mapaArv.z;
+    posicionarArvore();
+  });
+  window.addEventListener('resize', posicionarArvore);
   function itemEstilo(categoria, id, arte, nome, custo, tem, ativoEstilo) {
     const pode = saldo != null && saldo >= custo;
     const btnHtml = ativoEstilo
@@ -1452,8 +1506,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       } else if (abaAtiva === 'estrelas') {
         const f = R.faltamPorLado(e);
         const lado = (nome, n) => n ? `${nome}: faltam ${n}` : `${nome}: no máximo!`;
-        // depois da árvore: em tela baixa (1366×768) os primeiros poderes precisam caber de cara
-        const ganho = `<li class="arv-ganho">O que você aprende aqui fica pra sempre. No fim da temporada: ★ ${R.ESTRELAS_BASE} base, <b>+★ 1</b> no Marco 5, <b>+★ 1</b> com 15+ conquistas, <b>+★ 1</b> por lado completo, <b>+★ 1</b> com a Vila no Nv. 5 (e ${R.VILA_MIN_ESTRELA}+ pontos seus), <b>+★ 1</b> no Império Fartus e até <b>+★ ${CK.ESTRELAS_FATURAMENTO.length}</b> pelo faturamento em F$. ${lado('Cassino', f.cassino)} · ${lado('Fazenda', f.fazenda)}. Agora: <b>★ ${R.estrelasGanhas(e)}</b>.</li>`;
+        const ganho = `<li class="arv-ganho"><button type="button" class="cassino-botao pequeno" data-replantar="${e.replantar ? 0 : 1}" aria-pressed="${Boolean(e.replantar)}" title="Na virada da temporada a árvore volta vazia e você recebe de volta tudo que gastou">${e.replantar ? 'Vai replantar na virada (cancelar)' : 'Replantar na virada'}</button>`
+          + `<span>Fica pra sempre. Até ★ ${R.ESTRELAS_TETO} por temporada: 1 de todo mundo, 1 no Marco 5, 1 com 15 conquistas, 1 por lado completo (${lado('Cassino', f.cassino)}; ${lado('Fazenda', f.fazenda)}), 1 com a Vila no Nv. 5 (e ${R.VILA_MIN_ESTRELA}+ pontos seus) e ${CK.ESTRELAS_FATURAMENTO.length} pelo faturamento em F$. Você ganharia agora: <b>★ ${R.estrelasGanhas(e)}</b>.</span></li>`;
         h += htmlArvore() + ganho;
       }
     } else {
@@ -1649,7 +1703,9 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     }
     faixaEl.hidden = !faixa;
     if (faixa) por(faixaEl, faixa);
+    $('.cassino-loja-caixa').classList.toggle('com-arvore', abaAtiva === 'estrelas' && !fazenda);
     por($('.cassino-loja-lista'), h);
+    posicionarArvore();
   }
 
   // ---------- Cena do cassino ----------
@@ -5796,6 +5852,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     }
     if (b.classList.contains('cassino-editar-faz')) return editandoFaz ? salvarLayoutFazendaUI() : alternarEdicaoFaz(true);
     if (d.cenaAba) return trocarCena(d.cenaAba);
+    if (d.arvZoom != null) return zoomArvore(Number(d.arvZoom));
     if (d.noArvore) {
       noArvore = d.noArvore;
       desenharLoja();
@@ -5805,7 +5862,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (d.legado) {
       if (b.getAttribute('aria-disabled') === 'true') return showToast(R.travaLegado(e, d.legado) || 'Estrelas insuficientes.', 'error');
       if (await acao('legado', { id: d.legado })) {
-        const no = raiz.querySelector(`[data-no-arvore="${d.legado}"] .arv-quadro`)?.getBoundingClientRect();
+        const no = raiz.querySelector(`[data-no-arvore="${d.legado}"]`)?.getBoundingClientRect();
         if (no) estourarTela(no.left + no.width / 2, no.top + no.height / 2, 'ouro', 12);
         showToast(`${R.LEGADO[d.legado].nome}: fica pra sempre!`, 'success', 2200);
       }

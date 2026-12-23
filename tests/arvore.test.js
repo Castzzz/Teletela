@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import * as R from '../public/cassino-regras.js';
 import * as K from '../public/cassino-clicker.js';
 
@@ -7,69 +8,142 @@ const T0 = Date.UTC(2027, 0, 12, 15);
 const com = (legado, estrelas = 50) => { const e = R.novoEstado(T0, estrelas, 2, legado); return e; };
 const perto = (a, b) => assert.ok(Math.abs(a - b) <= Math.abs(b) * 1e-9 + 1e-9, `${a} ≠ ${b}`);
 
-test('árvore: todo nó existe, tem caminho até o tronco e cabe na tela sem encostar em outro', () => {
-  const ids = Object.keys(R.LEGADO);
-  const alcancados = new Set();
-  for (let mudou = true; mudou;) {
-    mudou = false;
-    for (const id of ids) if (!alcancados.has(id) && (!R.LEGADO[id].pede.length || R.LEGADO[id].pede.some(k => alcancados.has(k)))) { alcancados.add(id); mudou = true; }
+// Aprende o caminho mais curto até `id` (respeitando as regras de verdade).
+function aprenderAte(e, id) {
+  const veio = {}, fila = Object.keys(R.LEGADO).filter(k => R.LEGADO[k].raiz || R.legado(e, k));
+  const visto = new Set(fila);
+  while (fila.length && !visto.has(id)) {
+    const k = fila.shift();
+    for (const v of R.vizinhosLegado[k]) if (!visto.has(v) && !R.LEGADO[k].copa) { visto.add(v); veio[v] = k; fila.push(v); }
   }
+  const caminho = [];
+  for (let k = id; k; k = veio[k]) caminho.unshift(k);
+  for (const k of caminho) if (!R.legado(e, k)) assert.ok(R.acoes.legado(e, k).ok, k);
+}
+
+test('árvore: todo poder tem caminho, ícone, efeito e lugar próprio no mapa', () => {
+  const ids = Object.keys(R.LEGADO), M = R.MAPA_ARVORE;
+  const alcancados = new Set(ids.filter(id => R.LEGADO[id].raiz));
+  for (const id of alcancados) for (const v of R.vizinhosLegado[id]) if (!R.LEGADO[id].copa) alcancados.add(v);
   assert.equal(alcancados.size, ids.length);
   for (const a of ids) {
     const l = R.LEGADO[a];
-    assert.ok(R.RAMOS[l.ramo] && l.pede.every(k => R.LEGADO[k].ramo === l.ramo), a);
-    for (const b of ids) if (a !== b) assert.ok(Math.abs(l.x - R.LEGADO[b].x) >= 8 || Math.abs(l.y - R.LEGADO[b].y) >= 15, `${a} encosta em ${b}`);
-    for (let n = 1; n <= l.custo.length; n++) assert.ok(l.efeito(n).length > 5);
+    assert.ok(R.RAMOS[l.ramo] && l.liga.every(k => R.LEGADO[k]), a);
+    assert.ok(fs.existsSync(new URL(`../public/cassino/arvore/${a}.png`, import.meta.url)), `falta o ícone de ${a}`);
+    assert.ok(l.x > 60 && l.x < M.w - 60 && l.y > 60 && l.y < M.h - 60, a);
+    assert.ok(Object.values(l.da).some(v => v > 0), a);
+    assert.equal(l.custo, { 1: 1, 2: 2, 3: 3, copa: 5 }[l.camada]);
+    if (l.copa) assert.ok(Object.values(l.da).some(v => v < 0), `${a}: copa sem contrapartida`);
+    for (const b of ids) if (a < b) assert.ok(Math.hypot(l.x - R.LEGADO[b].x, l.y - R.LEGADO[b].y) >= 88, `${a} encosta em ${b}`);
   }
 });
 
-test('árvore: caminho, copa só com 5 estrelas no galho e uma por galho', () => {
-  const e = com({});
-  assert.match(R.acoes.legado(e, 'mesas').erro, /Aprenda antes/);
-  for (const id of ['alavanca', 'mesas', 'socio']) assert.ok(R.acoes.legado(e, id).ok, id);
-  assert.match(R.acoes.legado(e, 'copa_mao').erro, /5 ★ no galho Cassino \(tem 3\)/);
-  R.acoes.legado(e, 'mesas');
-  assert.equal(R.estrelasNaArvore(e, 'cassino'), 5);
-  assert.ok(R.acoes.legado(e, 'copa_mao').ok);
-  assert.match(R.acoes.legado(e, 'copa_casa').erro, /uma copa por galho/);
-  assert.equal(e.estrelas, 50 - 8);
-  assert.equal(R.estrelasNaArvore(e), 8);
+test('árvore: fazendo tudo, todo mês, leva no mínimo 6 temporadas pra completar', () => {
+  assert.ok(R.ARVORE_TOTAL / R.ESTRELAS_TETO >= 6, `${R.ARVORE_TOTAL} estrelas dá ${(R.ARVORE_TOTAL / R.ESTRELAS_TETO).toFixed(1)} temporadas`);
+  // o teto é de verdade: tudo no máximo e a árvore cheia não passam dele
+  const e = com(Object.fromEntries(Object.keys(R.LEGADO).map(id => [id, 1])));
+  for (const [id, m] of Object.entries(R.MELHORIAS)) e.niveis[id] = m.valores.length - 1;
+  for (const id of Object.keys(R.FUNCIONARIOS)) e.funcionarios[id] = true;
+  for (const c of Object.keys(R.CULTURAS)) e.culturas[c] = true;
+  for (const [id, b] of Object.entries(R.BICHOS)) e.bichos[id] = Array.from({ length: b.max }, () => ({ comeu: null }));
+  for (const id of Object.keys(R.FABRICAS)) e.fabricas[id] = { fila: [] };
+  for (const id of K.IDS) e.clicker.maq[id] = 1;
+  Object.assign(e.clicker, { andares: K.COMUNS, vip: true, total: 1e30 });
+  for (let i = 0; i < 40; i++) e.conquistas[`c${i}`] = true;
+  e.vilaNivel = 5; e.vilaPontos = 1e6;
+  e.stats = Object.fromEntries(Object.keys(e.stats).map(k => [k, 1e9]));
+  assert.deepEqual(R.faltamPorLado(e), { cassino: 0, fazenda: 0 });
+  assert.ok(R.estrelasGanhas(e) <= R.ESTRELAS_TETO && R.estrelasGanhas(e) >= R.ESTRELAS_TETO - 1, String(R.estrelasGanhas(e)));
 });
 
-test('árvore: cada galho mexe no que promete', () => {
+test('árvore: caminho, copa só com 10 estrelas no galho, uma por galho e sem servir de passagem', () => {
+  const e = com({});
+  assert.match(R.acoes.legado(e, 'mesas').erro, /Aprenda antes/);
+  aprenderAte(e, 'heranca');
+  const tem = R.estrelasNaArvore(e, 'cassino');
+  assert.match(R.acoes.legado(e, 'copa_mao').erro, new RegExp(`10 ★ gastas no galho Cassino \\(tem ${tem}\\)`));
+  for (const id of ['cofre', 'boteco', 'turno', 'fiado', 'calo']) R.acoes.legado(e, id);
+  assert.ok(R.acoes.legado(e, 'copa_mao').ok);
+  assert.match(R.acoes.legado(e, 'copa_casa').erro, /uma copa por galho/);
+  assert.equal(R.acoes.legado(e, 'copa_mao').erro, 'Você já aprendeu.');
+  assert.equal(e.estrelas, 50 - R.estrelasNaArvore(e));
+  // a ponte leva de um galho pro outro sem passar pelo tronco do vizinho
+  assert.ok(R.acoes.legado(e, 'quente').ok && R.acoes.legado(e, 'vizinho').ok);
+});
+
+test('árvore: cada poder mexe no que promete', () => {
   const zero = com({}), ctx0 = R.ctxClicker(zero, T0);
-  const cas = com({ alavanca: 2, mesas: 2, copa_mao: 1, socio: 2 }), ctx = R.ctxClicker(cas, T0);
-  perto(K.fpsBase(cas.clicker, ctx), K.fpsBase(zero.clicker, ctx0) * 1.2);
-  perto(K.valorClique(cas.clicker, ctx, T0), K.valorClique(zero.clicker, ctx0, T0) * 1.5 * 2);
-  perto(ctx.bonusFazenda - ctx0.bonusFazenda, 0.2);
-  assert.equal(com({ heranca: 2 }).clicker.fat, 100e3);
-  assert.equal(com({ heranca: 2 }).clicker.total, 0, 'herança não conta como faturamento');
-  perto(R.precoBar(com({ bar: 1, copa_bar: 1 }), 'trigo'), R.precoBar(zero, 'trigo') * 1.55);
-  assert.equal(R.vagasCardapio(com({ cardapio: 2 })), R.vagasCardapio(zero) + 2);
-  assert.equal(R.estrelasGanhas(com({ guia: 1 })), R.estrelasGanhas(zero) + 1);
-  perto(R.tempoCultura(com({ adubo: 3, copa_safra: 1 }), 'milho', T0), R.tempoCultura(zero, 'milho', T0) * 0.85 * 0.8);
-  assert.ok(Math.abs(R.tempoReceita(com({ engrenagem: 2, copa_linha: 1 }), 'pao', T0) - R.tempoReceita(zero, 'pao', T0) * 0.72) <= 2);
-  const p = com({ padrinho: 1 }); p.clicker.fat = 1e9;
-  assert.equal(R.acoes.patrocinio(p, 'feira', T0).ate, T0 + 3 * R.HORA);
+  const cas = com({ alavanca: 1, calo: 1, mesas: 1, copa_mao: 1, socio: 1, boteco: 1 }), ctx = R.ctxClicker(cas, T0);
+  perto(K.fpsBase(cas.clicker, ctx), K.fpsBase(zero.clicker, ctx0) * (1 + 0.03 - 0.10) * 1.10);
+  perto(K.valorClique(cas.clicker, { ...ctx, arvoreFps: 0, arvoreAndar: null }, T0), K.valorClique(zero.clicker, ctx0, T0) * 1.85);
+  perto(ctx.bonusFazenda - ctx0.bonusFazenda, 0.04);
+  assert.equal(com({ heranca: 1 }).clicker.fat, 10e3);
+  assert.equal(com({ heranca: 1 }).clicker.total, 0, 'herança não conta como faturamento');
+  perto(R.precoBar(com({ bar: 1, copa_bar: 1 }), 'trigo'), R.precoBar(zero, 'trigo') * 1.30);
+  perto(R.precoPrato(com({ cozinha: 1 }), 'pao'), R.precoPrato(zero, 'pao') * 1.10);
+  perto(R.multiplicadorGeral(com({ fama: 1, cartaz: 1, praca: 1 })), 1.09);
+  assert.equal(R.vagasCardapio(com({ cardapio: 1 })), R.vagasCardapio(zero) + 1);
+  assert.equal(R.vagasBarraca(com({ feirante: 1 })), R.vagasBarraca(zero) + 1);
+  assert.equal(R.filaDe(com({ oficina: 1 }), 'padaria'), R.filaDe(zero, 'padaria') + 1);
+  assert.equal(R.cofreHoras(com({ cofre: 1 })), R.cofreHoras(zero) + 2);
+  assert.equal(com({ canteiros: 1, sitio: 1 }).canteiros.length, zero.canteiros.length + 3);
+  perto(R.tempoCultura(com({ adubo: 1, copa_safra: 1 }), 'milho', T0), R.tempoCultura(zero, 'milho', T0) * 0.82);
+  assert.ok(R.tempoReceita(com({ copa_safra: 1 }), 'pao', T0) > R.tempoReceita(zero, 'pao', T0), 'a copa da safra atrasa as fábricas');
+  assert.ok(Math.abs(R.tempoReceita(com({ engrenagem: 1, turbina: 1, copa_linha: 1 }), 'pao', T0) - R.tempoReceita(zero, 'pao', T0) * 0.76) <= 2);
+  assert.ok(Math.abs(R.tempoBicho(com({ racao: 1, pasto: 1 }), 'galinha', T0) - R.tempoBicho(zero, 'galinha', T0) * 0.87) <= 2);
+  const p = com({ padrinho: 1, pechincha: 1 }); p.clicker.fat = 1e9;
+  assert.ok(R.custoPatrocinio(p, 'feira', T0) < R.custoPatrocinio(zero, 'feira', T0));
+  assert.equal(R.acoes.patrocinio(p, 'feira', T0).ate, T0 + 2.5 * R.HORA);
   assert.equal(R.acoes.patrocinio(p, 'ministro', T0).ate, T0 + 4 * R.HORA);
+  assert.equal(R.receberAjuda(com({ vizinho: 1 }), 100), 125);
+  assert.equal(R.ativarAlavancaQuente(com({ quente: 1 }), 9999, T0) - T0, 4 * R.MIN);
+  // Turno da noite: 3 h fora sem gerente rendem 3 h, não 2
+  const noite = com({ turno: 1 }), dorme = com({});
+  for (const e of [noite, dorme]) K.avancarClicker(e.clicker, T0 + 4 * R.HORA, R.ctxClicker(e, T0), T0);
+  perto(noite.clicker.total, dorme.clicker.total * 1.5);
 });
 
 test('árvore: replantar devolve tudo só na virada, sem dobrar nada', () => {
-  const e = com({ canteiros: 2, adubo: 1, sementes: 1, fama: 4 }, 3);
+  const e = com({}, 30);
+  for (const id of ['fama', 'sementes', 'sitio', 'ferramentas']) aprenderAte(e, id);
   e.culturas.uva = true;
-  const gastas = R.estrelasNaArvore(e);
-  assert.equal(gastas, 2 + 1 + 1 + 5);
+  const gastas = R.estrelasNaArvore(e), bolso = e.estrelas;
   R.acoes.replantar(e, true);
-  assert.equal(e.estrelas, 3, 'nada volta antes da virada');
+  assert.equal(e.estrelas, bolso, 'nada volta antes da virada');
   const { novas, estado } = R.fimTemporada(e, T0 + R.DIA);
-  assert.equal(estado.estrelas, 3 + novas + gastas);
+  assert.equal(estado.estrelas, bolso + novas + gastas);
   assert.deepEqual(estado.legado, {});
   assert.equal(estado.canteiros.length, 5);
   assert.ok(!estado.replantar && !estado.culturas.uva);
-  // aprendeu o Banco de sementes de novo: as sementes de antes voltam pra fila dos Marcos
-  for (const id of ['canteiros', 'adubo', 'sementes']) assert.ok(R.acoes.legado(estado, id).ok, id);
-  assert.ok(estado.sementesGuardadas.uva);
-  // sem replantar, a árvore atravessa a virada
+  // quem demora uma temporada pra reaprender o Banco ainda acha as sementes lá
+  const depois = R.fimTemporada(estado, T0 + 2 * R.DIA).estado;
+  aprenderAte(depois, 'sementes');
+  assert.ok(depois.sementesGuardadas.uva);
+  // sem replantar, a árvore atravessa a virada e já entrega o começo da temporada
   R.acoes.replantar(e, false);
-  assert.equal(R.fimTemporada(e, T0 + R.DIA).estado.legado.fama, 4);
+  const segue = R.fimTemporada(e, T0 + R.DIA).estado;
+  assert.equal(segue.legado.sitio, 1);
+  assert.equal(segue.canteiros.length, 8);
+  assert.ok(Object.values(segue.materiais).every(q => q === 3));
+});
+
+test('árvore: quem gastou na lista antiga recebe as estrelas de volta uma vez só', () => {
+  const e = com({ fama: 4, celeiro: 2, sementes: 1 }, 2);
+  delete e.arvore2; e.culturas.uva = true;
+  assert.equal(R.acertarArvore(e), 5 + 2 + 1);
+  assert.equal(e.estrelas, 10);
+  assert.deepEqual(e.legado, {});
+  assert.ok(e.sementesReplante.uva, 'as sementes esperam o Banco ser reaprendido');
+  assert.equal(R.acertarArvore(e), 0);
+  assert.equal(e.estrelas, 10);
+});
+
+// Um nome errado só quebrava quando o sorteio passava por ali (material caindo na colheita).
+test('cassino: a tela e o servidor só usam nomes que existem nas regras', () => {
+  for (const arq of ['public/cassino.js', 'public/cassino-clicker-ui.js', 'server/jogos/cassino.js']) {
+    const fonte = fs.readFileSync(new URL(`../${arq}`, import.meta.url), 'utf8');
+    const faltam = (regex, modulo) => [...new Set([...fonte.matchAll(regex)].map(m => m[1]))].filter(n => !(n in modulo));
+    assert.deepEqual(faltam(/\bR\.([\w$]+)/g, R), [], arq);
+    assert.deepEqual(faltam(/\b(?:CK|K)\.([\w$]+)/g, K), [], arq);
+  }
 });

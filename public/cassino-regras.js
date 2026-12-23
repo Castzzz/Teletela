@@ -202,7 +202,7 @@ export function registrarMissao(e, tipo, agora) {
   if (antes.tipo !== tipo || antes.pronta) return null;
   e.missao = { dia: diaDe(agora), feito: antes.feito + 1, premio: 0 };
   if (e.missao.feito >= antes.meta && e.clicker) {
-    e.missao.premio = Math.max(MISSAO_PISO, Math.floor(CK.fpsBase(e.clicker, ctxClicker(e, agora)) * 3600 * MISSAO_HORAS));
+    e.missao.premio = Math.max(MISSAO_PISO, Math.floor(CK.fpsBase(e.clicker, ctxClicker(e, agora)) * 3600 * MISSAO_HORAS * (1 + arvore(e, 'missao'))));
     CK.receber(e.clicker, e.missao.premio);
     CK.conferirConquistas(e.clicker);
   }
@@ -235,47 +235,85 @@ export const FUNCIONARIOS = {
   cast:    { cargo: 'Gerente',   custo: 50000, corpo: 1, efeito: '+10% em tudo' },
 };
 
-// Árvore das estrelas: o que se aprende aqui fica pra sempre, passando por todo reset. As estrelas são
-// a moeda (gastou, saiu); custo[n] leva do nível n pro n+1. Três galhos saem do tronco (cassino, império
-// e fazenda). `pede`: basta UM desses aprendido pra abrir o caminho (vazio = sai do tronco). As copas
-// (`copa`) são o fim de cada galho: pedem COPA_ESTRELAS gastas nele e só dá pra ter uma por galho, então
-// cada um monta o seu jogo. x/y (em %) é o lugar na tela. As chaves antigas ficam: estão nos saves.
+// Árvore das estrelas: o que se aprende aqui fica pra sempre, passando por todo reset. Cada poder se
+// aprende uma vez e o preço vem da camada dele: 1, 2 ou 3 estrelas, e 5 nas copas. `liga` são os
+// vizinhos no mapa (vale pros dois lados): o caminho abre com UM vizinho aprendido, e os poderes com
+// `raiz` saem direto do tronco. As copas são o fim de cada galho: pedem COPA_ESTRELAS gastas nele, só
+// dá pra ter uma por galho e cada uma tira alguma coisa em troca do que dá.
+// `da` é o que o poder muda: arvore(e, chave) soma tudo que a pessoa aprendeu. Pra crescer a árvore basta
+// pôr mais linhas aqui (x/y no mapa de MAPA_ARVORE) e o ícone em scripts/arte-arvore.py.
+// Os ids não podem mudar depois de lançados: estão nos saves.
 export const RAMOS = { cassino: 'Cassino', imperio: 'Império', fazenda: 'Fazenda' };
-export const COPA_ESTRELAS = 5;
+export const MAPA_ARVORE = { w: 1600, h: 1000, raiz: { x: 800, y: 830 } };
+export const CUSTO_CAMADA = { 1: 1, 2: 2, 3: 3, copa: 5 };
+export const COPA_ESTRELAS = 10;
+const no = (ramo, camada, x, y, liga, nome, efeito, da, resto = {}) => ({ ramo, camada, x, y, liga, nome, efeito, da, copa: camada === 'copa', custo: CUSTO_CAMADA[camada], ...resto });
 export const LEGADO = {
-  alavanca:   { ramo: 'cassino', x: 18, y: 80, pede: [],                    nome: 'Mão pesada',        custo: [1, 1, 1], efeito: n => `+${n * 25}% de F$ em cada puxada da alavanca` },
-  mesas:      { ramo: 'cassino', x: 10, y: 62, pede: ['alavanca'],          nome: 'Casa cheia',        custo: [1, 2], efeito: n => `As máquinas faturam +${n * 10}% de F$` },
-  baleia:     { ramo: 'cassino', x: 26, y: 62, pede: ['alavanca'],          nome: 'Tapete vermelho',   custo: [1],    efeito: () => 'A Baleia fica 50% mais tempo no salão' },
-  socio:      { ramo: 'cassino', x: 6,  y: 42, pede: ['mesas'],             nome: 'Sócio do banco',    custo: [1, 1], efeito: n => `O câmbio paga +${n * 10}% de coins` },
-  heranca:    { ramo: 'cassino', x: 18, y: 42, pede: ['mesas', 'baleia'],   nome: 'Herança',           custo: [1, 1], efeito: n => `Começa cada temporada com ${n > 1 ? '100 mil' : '10 mil'} F$` },
-  cofre:      { ramo: 'cassino', x: 30, y: 42, pede: ['baleia'],            nome: 'Cofre reforçado',   custo: [1, 1], efeito: n => `Cofre guarda +${n * 2} h` },
-  copa_mao:   { ramo: 'cassino', x: 10, y: 18, pede: ['socio', 'heranca', 'cofre'], copa: true, nome: 'Rei da alavanca',  custo: [3], efeito: () => 'Cada puxada da alavanca vale o dobro' },
-  copa_casa:  { ramo: 'cassino', x: 26, y: 18, pede: ['socio', 'heranca', 'cofre'], copa: true, nome: 'A casa sempre ganha', custo: [3], efeito: () => 'As máquinas faturam +35% de F$' },
+  // Cassino (galho da esquerda)
+  alavanca:   no('cassino', 1, 590, 750, [], 'Mão pesada', '+10% de F$ em cada puxada da alavanca', { clique: 0.10 }, { raiz: true }),
+  mesas:      no('cassino', 1, 480, 700, ['alavanca'], 'Casa cheia', 'As máquinas faturam +3% de F$', { fps: 0.03 }),
+  boteco:     no('cassino', 1, 385, 780, ['mesas'], 'Freguês fiel', 'Os jogos do Boteco faturam +10%', { fps_terreo: 0.10 }),
+  troco:      no('cassino', 1, 375, 625, ['mesas'], 'Troco certo', 'O câmbio paga +2% de coins', { cambio: 0.02 }),
+  cofre:      no('cassino', 1, 490, 580, ['mesas'], 'Cofre reforçado', 'O cofre guarda +2 h', { cofre: 2 }),
+  turno:      no('cassino', 1, 270, 740, ['boteco'], 'Turno da noite', 'Máquina sem gerente trabalha +1 h depois que você sai', { offline: 1 }),
+  fiado:      no('cassino', 1, 250, 610, ['troco', 'turno'], 'Caderneta do fiado', 'Os clientes especiais pagam +15%', { eventos: 0.15 }),
+  calo:       no('cassino', 2, 590, 640, ['alavanca', 'cofre'], 'Calo na mão', '+15% de F$ em cada puxada da alavanca', { clique: 0.15 }),
+  socio:      no('cassino', 2, 400, 490, ['troco', 'cofre'], 'Sócio do banco', 'O câmbio paga +4% de coins', { cambio: 0.04 }),
+  bairro:     no('cassino', 2, 145, 680, ['turno', 'fiado'], 'Salão da moda', 'Os jogos do 1º andar faturam +15%', { fps_a1: 0.15 }),
+  baleia:     no('cassino', 2, 165, 500, ['fiado', 'bairro'], 'Tapete vermelho', 'A Baleia fica 25% mais tempo', { baleia: 0.25 }),
+  heranca:    no('cassino', 3, 290, 420, ['socio', 'baleia'], 'Herança', 'Começa cada temporada com 10 mil F$', { heranca: 10e3 }),
+  lustre:     no('cassino', 3, 110, 380, ['baleia'], 'Lustre de cristal', 'Os jogos do 2º andar faturam +15%', { fps_a2: 0.15 }),
+  copa_mao:   no('cassino', 'copa', 400, 320, ['heranca'], 'Rei da alavanca', 'Cada puxada vale +60%, mas as máquinas faturam 10% menos', { clique: 0.60, fps: -0.10 }),
+  copa_casa:  no('cassino', 'copa', 200, 260, ['heranca', 'lustre'], 'A casa sempre ganha', 'As máquinas faturam +20%, mas cada puxada vale 40% menos', { fps: 0.20, clique: -0.40 }),
 
-  fama:       { ramo: 'imperio', x: 50, y: 80, pede: [],                    nome: 'Fama',              custo: [1, 1, 1, 2, 2], efeito: n => `+${n * 10}% de coins em tudo que o cassino e a fazenda vendem` },
-  bar:        { ramo: 'imperio', x: 42, y: 62, pede: ['fama'],              nome: 'Bar da casa',       custo: [1],    efeito: () => 'O bar vende tudo 15% mais caro' },
-  conversa:   { ramo: 'imperio', x: 58, y: 62, pede: ['fama'],              nome: 'Boa conversa',      custo: [1, 1], efeito: n => `Balcão e cargas pagam +${n * 10}%` },
-  cardapio:   { ramo: 'imperio', x: 41, y: 42, pede: ['bar'],               nome: 'Receita de vó',     custo: [1, 1], efeito: n => `+${n} vaga${n > 1 ? 's' : ''} no cardápio do bar` },
-  guia:       { ramo: 'imperio', x: 50, y: 42, pede: ['bar', 'conversa'],   nome: 'Estrela guia',      custo: [3],    efeito: () => '+1 ★ no fim de cada temporada' },
-  padrinho:   { ramo: 'imperio', x: 59, y: 42, pede: ['conversa'],          nome: 'Padrinho',          custo: [1],    efeito: () => 'Patrocínios de 2 h duram 3 h' },
-  copa_banco: { ramo: 'imperio', x: 42, y: 18, pede: ['cardapio', 'guia', 'padrinho'], copa: true, nome: 'Magnata',    custo: [3], efeito: () => 'O câmbio paga +25% de coins' },
-  copa_bar:   { ramo: 'imperio', x: 58, y: 18, pede: ['cardapio', 'guia', 'padrinho'], copa: true, nome: 'Taberneiro', custo: [3], efeito: () => 'O bar vende tudo 40% mais caro' },
+  // Império (o meio: o bar, as vendas e o que liga os dois lados)
+  fama:       no('imperio', 1, 800, 690, [], 'Fama', '+3% de coins em tudo que o cassino e a fazenda vendem', { coins: 0.03 }, { raiz: true }),
+  bar:        no('imperio', 1, 710, 610, ['fama'], 'Bar da casa', 'O bar vende tudo 5% mais caro', { bar: 0.05 }),
+  conversa:   no('imperio', 1, 890, 610, ['fama'], 'Boa conversa', 'Balcão e cargas pagam +5%', { vendas: 0.05 }),
+  missao:     no('imperio', 1, 800, 540, ['bar', 'conversa'], 'Serviço extra', 'A missão do dia paga +50%', { missao: 0.50 }),
+  vizinho:    no('imperio', 1, 650, 510, ['bar'], 'Bom vizinho', 'Você recebe +25% quando um amigo te ajuda', { ajuda: 0.25 }),
+  feirante:   no('imperio', 1, 950, 510, ['conversa'], 'Feirante', '+1 vaga na barraquinha', { barraca: 1 }),
+  cartaz:     no('imperio', 1, 800, 430, ['missao'], 'Cartaz na estrada', '+2% de coins em tudo que o cassino e a fazenda vendem', { coins: 0.02 }),
+  praca:      no('imperio', 2, 600, 390, ['vizinho'], 'Nome na praça', '+4% de coins em tudo que o cassino e a fazenda vendem', { coins: 0.04 }),
+  cozinha:    no('imperio', 2, 700, 380, ['praca', 'cartaz'], 'Tempero da casa', 'Os pratos do bar saem 10% mais caros', { prato: 0.10 }),
+  padrinho:   no('imperio', 2, 900, 380, ['cartaz', 'pechincha'], 'Padrinho', 'Os patrocínios de 2 h duram +30 min', { padrinho: 30 }),
+  pechincha:  no('imperio', 2, 1000, 390, ['feirante'], 'Pechincha', 'Os patrocínios custam 20% menos F$', { pechincha: 0.20 }),
+  cardapio:   no('imperio', 3, 720, 270, ['cozinha'], 'Receita de vó', '+1 vaga no cardápio do bar', { cardapio: 1 }),
+  contrato:   no('imperio', 3, 880, 270, ['padrinho', 'cardapio'], 'Contrato assinado', 'Balcão e cargas pagam +8%', { vendas: 0.08 }),
+  copa_banco: no('imperio', 'copa', 690, 150, ['cardapio'], 'Magnata', 'O câmbio paga +12% de coins, mas o bar vende 10% mais barato', { cambio: 0.12, bar: -0.10 }),
+  copa_bar:   no('imperio', 'copa', 910, 150, ['contrato'], 'Taberneiro', 'O bar vende 25% mais caro, mas o câmbio paga 6% menos', { bar: 0.25, cambio: -0.06 }),
 
-  canteiros:  { ramo: 'fazenda', x: 82, y: 80, pede: [],                    nome: 'Terra boa',         custo: [1, 1], efeito: n => `Começa com +${n * 2} canteiros` },
-  adubo:      { ramo: 'fazenda', x: 74, y: 62, pede: ['canteiros'],         nome: 'Terra preta',       custo: [1, 1, 1], efeito: n => `As plantas crescem ${n * 5}% mais rápido` },
-  celeiro:    { ramo: 'fazenda', x: 90, y: 62, pede: ['canteiros'],         nome: 'Celeiro de família', custo: [1, 1], efeito: n => `Começa com o celeiro no nível ${n * 2 + 1}` },
-  sementes:   { ramo: 'fazenda', x: 69, y: 42, pede: ['adubo'],             nome: 'Banco de sementes', custo: [1],    efeito: () => 'As sementes liberadas voltam de graça, cada uma no seu Marco' },
-  engrenagem: { ramo: 'fazenda', x: 77, y: 42, pede: ['adubo', 'celeiro'],  nome: 'Engrenagem',        custo: [1, 1], efeito: n => `As fábricas produzem ${n * 5}% mais rápido` },
-  oficina:    { ramo: 'fazenda', x: 85, y: 42, pede: ['celeiro'],           nome: 'Oficina',           custo: [1, 2], efeito: n => `+${n} vaga nas fábricas e na barraquinha` },
-  mao_boa:    { ramo: 'fazenda', x: 93, y: 42, pede: ['celeiro'],           nome: 'Mão boa',           custo: [1],    efeito: () => '+25% de chance de achar materiais de construção' },
-  copa_safra: { ramo: 'fazenda', x: 74, y: 18, pede: ['sementes', 'engrenagem', 'oficina', 'mao_boa'], copa: true, nome: 'Safra dourada',    custo: [3], efeito: () => 'As plantas crescem 20% mais rápido' },
-  copa_linha: { ramo: 'fazenda', x: 90, y: 18, pede: ['sementes', 'engrenagem', 'oficina', 'mao_boa'], copa: true, nome: 'Linha de montagem', custo: [3], efeito: () => 'As fábricas produzem 20% mais rápido' },
+  // Fazenda (galho da direita)
+  canteiros:  no('fazenda', 1, 1010, 750, [], 'Terra boa', 'Começa com +1 canteiro', { canteiros: 1 }, { raiz: true }),
+  adubo:      no('fazenda', 1, 1120, 700, ['canteiros'], 'Adubo da casa', 'As plantas crescem 3% mais rápido', { cultura: 0.03 }),
+  racao:      no('fazenda', 1, 1215, 780, ['adubo'], 'Ração boa', 'Os bichos produzem 5% mais rápido', { bicho: 0.05 }),
+  engrenagem: no('fazenda', 1, 1225, 625, ['adubo'], 'Engrenagem', 'As fábricas produzem 3% mais rápido', { fabrica: 0.03 }),
+  mao_boa:    no('fazenda', 1, 1110, 580, ['adubo'], 'Mão boa', '+10% de chance de achar materiais de construção', { drop: 0.10 }),
+  celeiro:    no('fazenda', 1, 1330, 740, ['racao'], 'Celeiro de família', 'Começa com o celeiro no nível 2', { celeiro: 1 }),
+  ferramentas: no('fazenda', 1, 1350, 610, ['engrenagem', 'celeiro'], 'Caixa de ferramentas', 'Começa cada temporada com 3 de cada material', { materiais: 3 }),
+  terra_preta: no('fazenda', 2, 1010, 640, ['canteiros', 'mao_boa'], 'Terra preta', 'As plantas crescem 5% mais rápido', { cultura: 0.05 }),
+  oficina:    no('fazenda', 2, 1200, 490, ['engrenagem', 'mao_boa'], 'Oficina', '+1 vaga na fila de cada fábrica', { fila: 1 }),
+  pasto:      no('fazenda', 2, 1455, 680, ['celeiro', 'ferramentas'], 'Pasto verde', 'Os bichos produzem 8% mais rápido', { bicho: 0.08 }),
+  sementes:   no('fazenda', 2, 1435, 500, ['ferramentas', 'pasto'], 'Banco de sementes', 'As sementes liberadas voltam de graça, cada uma no seu Marco', { sementes: 1 }),
+  sitio:      no('fazenda', 3, 1310, 420, ['oficina', 'sementes'], 'Sítio do avô', 'Começa com +2 canteiros', { canteiros: 2 }),
+  turbina:    no('fazenda', 3, 1490, 380, ['sementes'], 'Roda-d’água', 'As fábricas produzem 6% mais rápido', { fabrica: 0.06 }),
+  copa_safra: no('fazenda', 'copa', 1200, 320, ['sitio'], 'Safra dourada', 'As plantas crescem 15% mais rápido, mas as fábricas ficam 8% mais lentas', { cultura: 0.15, fabrica: -0.08 }),
+  copa_linha: no('fazenda', 'copa', 1400, 260, ['sitio', 'turbina'], 'Linha de montagem', 'As fábricas produzem 15% mais rápido, mas as plantas crescem 8% mais devagar', { fabrica: 0.15, cultura: -0.08 }),
+
+  // Pontes: atalho de um galho pro outro
+  quente:     no('imperio', 2, 520, 440, ['socio', 'vizinho'], 'Mão quente', 'A Alavanca Quente (da fazenda) pode durar +1 min', { quente: 1 }),
+  entrega:    no('imperio', 2, 1090, 450, ['feirante', 'oficina'], 'Entrega rápida', 'Balcão e cargas pagam +4%', { vendas: 0.04 }),
 };
-export const legado = (e, id) => e.legado?.[id] || 0;
-export const custoLegado = (e, id) => LEGADO[id].custo[legado(e, id)] ?? null;
+const somaArvore = (tem, chave) => Object.entries(tem || {}).reduce((t, [id, n]) => t + (n ? LEGADO[id]?.da[chave] || 0 : 0), 0);
+export const arvore = (e, chave) => somaArvore(e?.legado, chave);
+export const legado = (e, id) => e.legado?.[id] ? 1 : 0;
+export const custoLegado = (e, id) => legado(e, id) ? null : LEGADO[id].custo;
+export const vizinhosLegado = Object.fromEntries(Object.keys(LEGADO).map(id => [id, [...new Set([...LEGADO[id].liga, ...Object.keys(LEGADO).filter(k => LEGADO[k].liga.includes(id))])]]));
 // Estrelas já gastas na árvore toda ou só num galho.
 export const estrelasNaArvore = (e, ramo = null) => Object.entries(LEGADO)
-  .reduce((t, [id, l]) => t + (ramo && l.ramo !== ramo ? 0 : l.custo.slice(0, legado(e, id)).reduce((a, b) => a + b, 0)), 0);
+  .reduce((t, [id, l]) => t + (legado(e, id) && (!ramo || l.ramo === ramo) ? l.custo : 0), 0);
+// Quanto custa a árvore toda (só uma copa por galho).
+export const ARVORE_TOTAL = Object.values(LEGADO).reduce((t, l) => t + (l.copa ? 0 : l.custo), 0) + Object.keys(RAMOS).length * CUSTO_CAMADA.copa;
 // Por que ainda não dá pra aprender (sem contar as estrelas no bolso); null = caminho aberto.
 export function travaLegado(e, id) {
   const l = LEGADO[id];
@@ -284,18 +322,29 @@ export function travaLegado(e, id) {
     const outra = Object.keys(LEGADO).find(k => k !== id && LEGADO[k].copa && LEGADO[k].ramo === l.ramo && legado(e, k));
     if (outra) return `Só dá pra ter uma copa por galho, e a sua é ${LEGADO[outra].nome}.`;
   }
-  if (l.pede.length && !l.pede.some(k => legado(e, k))) return `Aprenda antes: ${l.pede.map(k => LEGADO[k].nome).join(' ou ')}.`;
+  // copa não serve de caminho pra ninguém
+  const perto = vizinhosLegado[id].filter(k => !LEGADO[k].copa);
+  if (!l.raiz && !perto.some(k => legado(e, k))) return `Aprenda antes: ${perto.map(k => LEGADO[k].nome).join(' ou ')}.`;
   const gastas = l.copa ? estrelasNaArvore(e, l.ramo) : COPA_ESTRELAS;
-  return gastas < COPA_ESTRELAS ? `Precisa de ${COPA_ESTRELAS} ★ no galho ${RAMOS[l.ramo]} (tem ${gastas}).` : null;
+  return gastas < COPA_ESTRELAS ? `Precisa de ${COPA_ESTRELAS} ★ gastas no galho ${RAMOS[l.ramo]} (tem ${gastas}).` : null;
 }
-const bonusVendas = (e, agora) => (patrocinioAtivo(e, 'feira', agora) ? 1.30 : 1) * (1 + legado(e, 'conversa') * 0.10);
-const cambioDaArvore = e => legado(e, 'socio') * 0.10 + legado(e, 'copa_banco') * 0.25;
-export const HERANCA = [0, 10e3, 100e3];
-// Aplica o que vale desde o 1º dia (canteiros, celeiro, barraca). Roda no estado novo e ao comprar.
+// Até a 5.5 a loja das estrelas era uma lista com níveis e outros preços: devolve o que foi gasto nela
+// pra pessoa escolher de novo na árvore. O que já valeu nesta temporada (canteiros, celeiro) continua.
+const CUSTO_ATE_55 = { fama: [1, 1, 1, 2, 2], oficina: [1, 2] }; // o resto era 1 por nível
+export function acertarArvore(e) {
+  if (e.arvore2) return 0;
+  e.arvore2 = true;
+  let volta = 0;
+  for (const [id, n] of Object.entries(e.legado || {})) for (let i = 0; i < n; i++) volta += CUSTO_ATE_55[id]?.[i] ?? 1;
+  if (legado(e, 'sementes') && e.culturas) e.sementesReplante = { ...e.sementesGuardadas, ...e.culturas };
+  e.estrelas += volta; e.legado = {};
+  return volta;
+}
+const bonusVendas = (e, agora) => (patrocinioAtivo(e, 'feira', agora) ? 1.30 : 1) * (1 + arvore(e, 'vendas'));
+// Aplica o que vale desde o 1º dia (canteiros, celeiro, barraca). Roda no estado novo e ao aprender.
 function aplicarLegado(e) {
-  if (legado(e, 'bar')) e.niveis.bar = Math.max(e.niveis.bar, 1);
-  e.niveis.celeiro = Math.max(e.niveis.celeiro, legado(e, 'celeiro') * 2);
-  while (e.niveis.canteiros < legado(e, 'canteiros') * 2) { e.niveis.canteiros++; e.canteiros.push(null); }
+  e.niveis.celeiro = Math.max(e.niveis.celeiro, arvore(e, 'celeiro'));
+  while (e.niveis.canteiros < arvore(e, 'canteiros')) { e.niveis.canteiros++; e.canteiros.push(null); }
   if (Array.isArray(e.barraca)) garantirBarracaVagas(e);
   // Quem replantou a árvore e aprendeu o Banco de sementes de novo não perde as sementes de antes.
   if (legado(e, 'sementes') && e.sementesReplante) {
@@ -324,10 +373,10 @@ export function diaDe(ms) { return Math.floor((ms + BRASILIA) / DIA); }
 // legado: o que foi comprado na árvore das estrelas; culturas só passam com o Banco de sementes.
 // decoracao: cosmético do salão; por padrão zera na temporada (passar e.decoracao em fimTemporada se virar legado).
 // Herança: F$ pra gastar no 1º dia. Não entra no total faturado, senão contaria pras conquistas.
-const comHeranca = (c, legado) => { c.fat += HERANCA[legado?.heranca || 0] || 0; return c; };
+const comHeranca = (c, legado) => { c.fat += somaArvore(legado, 'heranca'); return c; };
 export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, culturas = { milho: true, trigo: true }, decoracao = null) {
   return garantirFazenda(garantirAndares(garantirLayout(aplicarLegado({
-    versao: 1, salao2: true, salao3: true, fazenda2: true, fazenda4: true, fazenda5: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, visto: agora, inauguracao: novaInauguracao(agora),
+    versao: 1, arvore2: true, salao2: true, salao3: true, fazenda2: true, fazenda4: true, fazenda5: true, temporada, estrelas, legado: { ...legado }, inicio: agora, ultimo: agora, visto: agora, inauguracao: novaInauguracao(agora),
     fichas: FICHAS_TEMPORADA, cofre: 0, ganhoTemporada: 0,
     maquinas: { caca: 0, roleta: 0, vinte: 0, poker: 0 },
     niveis: { salao: 0, cofre: 0, canteiros: 0, adubo: 0, celeiro: 0, bar: clickerLigado ? 1 : 0, cardapio: 0, fazendeiro: 0, despensa: 0, moinho: 0, tratador: 0, coletor: 0, terreno: 0, barraca: 0, horta: 0 },
@@ -896,7 +945,7 @@ export const custoMaquina = (e, id) => redondo(MAQUINAS[id].custo * CRESCE ** e.
 // Quanto volta ao vender a última máquina desse tipo (null se não tem nenhuma).
 export const valorVendaMaquina = (e, id) => e.maquinas[id] ? redondo(MAQUINAS[id].custo * CRESCE ** (e.maquinas[id] - 1) * DEVOLVE) : null;
 export const custoMelhoria = (e, id) => MELHORIAS[id].custo[e.niveis[id]] ?? null;
-export const cofreHoras = e => nivel(e, 'cofre') + legado(e, 'cofre') * 2;
+export const cofreHoras = e => nivel(e, 'cofre') + arvore(e, 'cofre');
 export const capacidadeCeleiro = e => nivel(e, 'celeiro');
 // Até quando o fazendeiro trabalha sozinho: as horas dele (melhoria própria, separada do
 // cofre) depois da última vez que você abriu o cassino.
@@ -930,14 +979,14 @@ export function bonusDoDia(agora, e = null) {
 export const tempoCultura = (e, c, agora = null) => {
   let base = CULTURAS[c].tempo * (1 - nivel(e, 'adubo') / 100);
   if ((e?.vilaNivel || 0) >= 1) base *= 0.95;
-  base *= (1 - legado(e, 'adubo') * 0.05) * (legado(e, 'copa_safra') ? 0.80 : 1);
+  base *= 1 - arvore(e, 'cultura');
   if (agora != null && bonusDoDia(agora, e)?.id === 'colheita') base *= 0.85;
   if (agora != null && patrocinioAtivo(e, 'colheita', agora)) base *= 0.75;
   return agora != null && e.turboAte && agora < e.turboAte ? base * 0.5 : base;
 };
 
 export function multiplicadorGeral(e) {
-  let m = 1 + legado(e, 'fama') * 0.10;
+  let m = 1 + arvore(e, 'coins');
   if (e.funcionarios.cast) m *= 1.10;
   return m;
 }
@@ -953,11 +1002,11 @@ export function upgradesBarAtivos(e) {
 // O bar só vende o que você pôs no cardápio, sem regra escondida (antes guardava reserva no
 // celeiro e trocava a fruta pelo prato sozinho). Colheita sai consumoBar por hora; prato sai
 // porHoraCozinha por hora. Vende até zerar.
-export const vagasCardapio = e => e.niveis.bar ? nivel(e, 'cardapio') + legado(e, 'cardapio') + nivelImperio(e).vagasCardapio : 0;
+export const vagasCardapio = e => e.niveis.bar ? nivel(e, 'cardapio') + arvore(e, 'cardapio') + nivelImperio(e).vagasCardapio : 0;
 export const ehDoCardapio = id => Object.hasOwn(CULTURAS, id) || Object.hasOwn(COZINHA, id);
 export function garantirCardapio(e) {
   if (!Array.isArray(e.cardapio)) e.cardapio = ['trigo', 'milho'];
-  const max = Math.max(nivel(e, 'cardapio') + legado(e, 'cardapio') + nivelImperio(e).vagasCardapio, MELHORIAS.cardapio.valores[0]);
+  const max = Math.max(nivel(e, 'cardapio') + arvore(e, 'cardapio') + nivelImperio(e).vagasCardapio, MELHORIAS.cardapio.valores[0]);
   e.cardapio = [...new Set(e.cardapio.filter(id => typeof id === 'string' && ehDoCardapio(id)))].slice(0, max);
   return e;
 }
@@ -983,7 +1032,7 @@ export function linhasCardapio(e, agora = e?.ultimo || Date.now()) {
       tier: tier.tier, tierNome: tier.nome, bonusFps: tier.bonus, andaresFav };
   });
 }
-const fatorBarman = e => (e.funcionarios.neves ? BARMAN : 1) * (1 + legado(e, 'bar') * 0.15 + legado(e, 'copa_bar') * 0.40);
+const fatorBarman = e => (e.funcionarios.neves ? BARMAN : 1) * (1 + arvore(e, 'bar'));
 // Preço de uma porção no bar (já com o Barman, sem a fama/gerente e a inauguração).
 export const precoBar = (e, c) => (CULTURAS[c].preco + BAR_EXTRA) * fatorBarman(e);
 // ---- Cozinha do bar (5.2) ----
@@ -1034,7 +1083,7 @@ export const porHoraCozinha = e => {
   const base = e?.clicker ? (consumoBar(e) / 10 + and * 0.6) : (consumoBar(e) / 15);
   return Math.min(teto, Math.max(1, base));
 };
-export const precoPrato = (e, k) => ITENS[k].valor * precoCozinha(e) * fatorBarman(e);
+export const precoPrato = (e, k) => ITENS[k].valor * precoCozinha(e) * fatorBarman(e) * (1 + arvore(e, 'prato'));
 export function pratosNoBar(e) {
   if (!e.niveis.bar) return [];
   return noCardapio(e).filter(k => Object.hasOwn(COZINHA, k) && (e.despensa?.[k] || 0) > 0.01);
@@ -1106,11 +1155,11 @@ export function harmonizacaoAtiva(e, agora = e?.ultimo || Date.now()) {
 
 // 3) Nível do Império: marcos combinados (Fazenda + Cassino). Só sinergia, sem trava dura.
 export const NIVEIS_IMPERIO = [
-  { nivel: 0, nome: 'Começo de Tudo',     marco: 1, andares: 0, vip: false, fps: 0,    bar: 0,    vagasCardapio: 0, estrela: false },
-  { nivel: 1, nome: 'Boteco da Roça',     marco: 2, andares: 0, vip: false, fps: 0.08, bar: 0.08, vagasCardapio: 0, estrela: false },
-  { nivel: 2, nome: 'Complexo do Bairro', marco: 3, andares: 1, vip: false, fps: 0.18, bar: 0.12, vagasCardapio: 1, estrela: false },
-  { nivel: 3, nome: 'Resort da Estância', marco: 4, andares: 2, vip: false, fps: 0.30, bar: 0.18, vagasCardapio: 2, estrela: false },
-  { nivel: 4, nome: 'Império Fartus',     marco: 5, andares: 2, vip: true,  fps: 0.50, bar: 0.25, vagasCardapio: 3, estrela: true  },
+  { nivel: 0, nome: 'Começo de Tudo',     marco: 1, andares: 0, vip: false, fps: 0,    bar: 0,    vagasCardapio: 0 },
+  { nivel: 1, nome: 'Boteco da Roça',     marco: 2, andares: 0, vip: false, fps: 0.08, bar: 0.08, vagasCardapio: 0 },
+  { nivel: 2, nome: 'Complexo do Bairro', marco: 3, andares: 1, vip: false, fps: 0.18, bar: 0.12, vagasCardapio: 1 },
+  { nivel: 3, nome: 'Resort da Estância', marco: 4, andares: 2, vip: false, fps: 0.30, bar: 0.18, vagasCardapio: 2 },
+  { nivel: 4, nome: 'Império Fartus',     marco: 5, andares: 2, vip: true,  fps: 0.50, bar: 0.25, vagasCardapio: 3 },
 ];
 export function nivelImperio(e) {
   if (!e?.clicker) return NIVEIS_IMPERIO[0];
@@ -1144,7 +1193,7 @@ export const ALAVANCA_QUENTE_MAX = 3 * MIN;
 export function ativarAlavancaQuente(e, segs, agora) {
   if (!e?.clicker || !(segs > 0) || agora == null) return 0;
   const base = Math.max(agora, e.alavancaQuenteAte || 0);
-  e.alavancaQuenteAte = Math.min(agora + ALAVANCA_QUENTE_MAX, base + segs * 1000);
+  e.alavancaQuenteAte = Math.min(agora + ALAVANCA_QUENTE_MAX + arvore(e, 'quente') * MIN, base + segs * 1000);
   return e.alavancaQuenteAte;
 }
 export function alavancaQuenteRestante(e, agora) {
@@ -1176,7 +1225,7 @@ export function custoPatrocinio(e, id, agora = e?.ultimo || Date.now()) {
   const p = PATROCINIOS[id];
   if (!p || !e?.clicker) return 0;
   const fps = CK.fpsBase(e.clicker, ctxClicker(e, agora));
-  return Math.max(p.piso, Math.floor(fps * 60 * p.minutos));
+  return Math.floor(Math.max(p.piso, fps * 60 * p.minutos) * (1 - arvore(e, 'pechincha')));
 }
 export function avancarFazendaMinutos(e, minutos, agora) {
   const ms = minutos * MIN;
@@ -1212,10 +1261,13 @@ export function ctxClicker(e, agora = e?.ultimo || Date.now()) {
     cardapioBonus: bonusCardapio(e),
     harm,
     imperioFps: imp.fps,
-    bonusFazenda: bonusFazendaCambio(e) + cambioDaArvore(e),
-    arvoreFps: legado(e, 'mesas') * 0.10 + legado(e, 'copa_casa') * 0.35,
-    arvoreClique: (1 + legado(e, 'alavanca') * 0.25) * (legado(e, 'copa_mao') ? 2 : 1),
-    baleiaDura: legado(e, 'baleia') ? 1.5 : 1,
+    bonusFazenda: bonusFazendaCambio(e) + arvore(e, 'cambio'),
+    arvoreFps: arvore(e, 'fps'),
+    arvoreAndar: { terreo: arvore(e, 'fps_terreo'), a1: arvore(e, 'fps_a1'), a2: arvore(e, 'fps_a2') },
+    arvoreClique: 1 + arvore(e, 'clique'),
+    arvoreEventos: arvore(e, 'eventos'),
+    arvoreOffline: arvore(e, 'offline') * HORA,
+    baleiaDura: 1 + arvore(e, 'baleia'),
     alavancaQuente: Boolean(e.alavancaQuenteAte && agora < e.alavancaQuenteAte),
     famaTotal: famaTotal(e),
     lugar: bonusLugar(e),
@@ -1696,11 +1748,11 @@ export const acoes = {
   // Árvore das estrelas: paga em estrelas, não em coins.
   legado(e, id) {
     const c = custoLegado(e, id);
-    if (c == null) return { ok: false, erro: 'Já está no máximo.' };
+    if (c == null) return { ok: false, erro: 'Você já aprendeu.' };
     const trava = travaLegado(e, id);
     if (trava) return { ok: false, erro: trava };
     if (e.estrelas < c) return { ok: false, erro: 'Estrelas insuficientes.' };
-    e.estrelas -= c; e.legado = { ...e.legado, [id]: legado(e, id) + 1 };
+    e.estrelas -= c; e.legado = { ...e.legado, [id]: 1 };
     aplicarLegado(e); garantirLayout(e);
     return { ok: true };
   },
@@ -1952,7 +2004,7 @@ export const acoes = {
     if (c.fat < custo) return { ok: false, erro: 'F$ insuficiente.' };
     c.fat -= custo;
     // o Padrinho estica só os de 2 h (o Bônus de Expediente já dá as horas de uma vez)
-    const dura = p.dura < p.cooldown && legado(e, 'padrinho') ? p.dura * 1.5 : p.dura;
+    const dura = p.dura < p.cooldown && arvore(e, 'padrinho') ? p.dura + arvore(e, 'padrinho') * MIN : p.dura;
     e.patrocinios[id] = { ate: agora + dura, prox: agora + p.cooldown };
     if (id === 'ministro') {
       if (nivel(e, 'fazendeiro') > 0) e.fazendeiroBonusAte = Math.max(fazendeiroAte(e), agora) + 4 * HORA;
@@ -2006,6 +2058,9 @@ for (const nome of ['mover', 'girar', 'removerDecoracao', 'melhorar']) {
 // Estrelas da temporada: 1 pra todo mundo, 2 com um dos lados no máximo (cassino ou
 // fazenda) e 3 com os dois. Os lados custam parecido (~230 mil e ~255 mil), então
 // especializar vale tanto num quanto no outro.
+// Teto de 8 por temporada (1 base, 2 dos lados, Marco 5, 15 conquistas, Vila e 2 do faturamento): fazendo
+// tudo, todo mês, a árvore leva umas 10 temporadas; o combinado com o dono é nunca menos de 6.
+export const ESTRELAS_TETO = 8;
 export const ESTRELAS_MAXIMO = 3, ESTRELAS_LADO = 2, ESTRELAS_BASE = 1;
 // Melhorias que ficam no salão; melhorias opcionais de conforto/expansão não travam a estrela.
 const MELHORIAS_CASSINO = new Set(['salao', 'cofre', 'bar', 'cardapio']);
@@ -2039,8 +2094,6 @@ export function estrelasGanhas(e) {
     + (marcoFazenda(e) >= 5 ? 1 : 0)
     + (conqs >= 15 ? 1 : 0)
     + ((e.vilaNivel || 0) >= 5 && (e.vilaPontos || 0) >= VILA_MIN_ESTRELA ? 1 : 0)
-    + (nivelImperio(e).estrela ? 1 : 0)
-    + legado(e, 'guia')
     + CK.estrelasFaturamento(e.clicker));
 }
 export function liberarGuardadas(e) {
@@ -2061,7 +2114,9 @@ export function fimTemporada(e, agora) {
   if (legado(e, 'sementes')) {
     estado[e.replantar ? 'sementesReplante' : 'sementesGuardadas'] = { ...e.sementesGuardadas, ...e.culturas };
     liberarGuardadas(estado);
-  }
+  } else if (e.sementesReplante) estado.sementesReplante = e.sementesReplante; // ainda não reaprendeu o Banco
+  const mat = arvore(estado, 'materiais');
+  if (mat) estado.materiais = Object.fromEntries(Object.keys(MATERIAIS).map(k => [k, mat]));
   // Preserva o perfil assimétrico como padrão (o servidor também rebalanceia entre jogadores).
   if (Array.isArray(e.perfilDrop) && e.perfilDrop.length === 3) estado.perfilDrop = [...e.perfilDrop];
   return { novas, estado };
@@ -2072,7 +2127,7 @@ export function diaTemporada(e, agora) { return Math.floor((agora - e.inicio) / 
 // Quem recebe ganha o mesmo que quem ajudou: metade da renda por hora de quem ajuda (5.2.3).
 // Antes era metade da renda de quem recebe, e ajudar um amigo pequeno quase não fazia diferença.
 export function receberAjuda(e, valor) {
-  const v = Math.max(15, Math.floor(Number(valor) || 0));
+  const v = Math.floor(Math.max(15, Math.floor(Number(valor) || 0)) * (1 + arvore(e, 'ajuda')));
   ganhar(e, v);
   return v;
 }
@@ -2166,7 +2221,7 @@ export function tentarDropMaterial(e, agora, chance = 0.25, ignorarCooldown = fa
   e.dropAteCat ??= {};
   if (!ignorarCooldown && e.dropAteCat[cat] && agora < e.dropAteCat[cat]) return null;
   const fatorDia = bonusDoDia(agora, e)?.id === 'madeireira' ? 1.35 : 1;
-  const efetiva = Math.min(0.95, chance * (legado(e, 'mao_boa') ? 1.25 : 1) * fatorDia);
+  const efetiva = Math.min(0.95, chance * (1 + arvore(e, 'drop')) * fatorDia);
   const n = (e.dropN || 0) + 1;
   const rnd = sorteador(Math.floor((e.inicio || 1) / 1000) ^ Math.imul(n, 1597334677) ^ Math.floor(agora / 1000));
   if (rnd() >= efetiva) return null;
@@ -2267,6 +2322,7 @@ export const tempoBicho = (e, tipo, agora) => Math.round(
   BICHOS[tipo].tempo
   * CERCADO_EFEITOS[nivelCercado(e, tipo)].vel
   * (bonusDoDia(agora, e)?.id === 'bichos' ? 0.8 : 1)
+  * (1 - arvore(e, 'bicho'))
 );
 export const qtdBicho = (tipo, e = null) => (BICHOS[tipo].qtd ?? 1) + CERCADO_EFEITOS[nivelCercado(e, tipo)].extra;
 export const NOMES_BICHOS = {
@@ -2382,7 +2438,7 @@ export const MAT_FILA_EXTRA = [
   { tabua: 2, prego: 2, corda: 1 },
   { tabua: 3, prego: 2, corda: 2 },
 ];
-export const filaDe = (e, id) => (id === 'moinho' ? nivel(e, 'moinho') : FILA + (e.filas?.[id] || 0)) + legado(e, 'oficina');
+export const filaDe = (e, id) => (id === 'moinho' ? nivel(e, 'moinho') : FILA + (e.filas?.[id] || 0)) + arvore(e, 'fila');
 export const custoFila = (e, id) => id === 'moinho' ? null : (CUSTO_FILA_EXTRA[e.filas?.[id] || 0] ?? null);
 export const materiaisFila = (e, id) => id === 'moinho' ? null : (MAT_FILA_EXTRA[e.filas?.[id] || 0] ?? null);
 // Cada melhoria do moinho acelera tudo (-10%/-20%/-30%), aumenta ração (3/4/5/6)
@@ -2404,7 +2460,7 @@ export const tempoReceita = (e, receita, agora = null) => {
   }
   if (nivelMaestria(e, r.fabrica) >= 2) t = Math.round(t * 0.85);
   if ((e?.vilaNivel || 0) >= 4) t = Math.round(t * 0.92);
-  t = Math.round(t * (1 - legado(e, 'engrenagem') * 0.05) * (legado(e, 'copa_linha') ? 0.80 : 1));
+  t = Math.round(t * (1 - arvore(e, 'fabrica')));
   if (agora != null && bonusDoDia(agora, e)?.id === 'artesao') t = Math.round(t * 0.85);
   if (agora != null && patrocinioAtivo(e, 'fabricas', agora)) t = Math.round(t * 0.75);
   return t;
@@ -2467,7 +2523,7 @@ function guardar(e, k, q) {
 }
 const temTudo = (e, pede, vezes = 1) => Object.entries(pede).every(([k, q]) => quanto(e, k) >= q * vezes - 1e-9);
 
-export const vagasBarraca = e => Math.min(8, nivel(e, 'barraca') + legado(e, 'oficina') + ((e?.vilaNivel || 0) >= 3 ? 1 : 0));
+export const vagasBarraca = e => Math.min(8, nivel(e, 'barraca') + arvore(e, 'barraca') + ((e?.vilaNivel || 0) >= 3 ? 1 : 0));
 export function garantirBarracaVagas(e) {
   const v = vagasBarraca(e);
   e.barraca ??= [];

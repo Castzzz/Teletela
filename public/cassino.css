@@ -4573,50 +4573,66 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-bal
 }
 
 /* ---------- Árvore das estrelas (aba Estrelas da loja) ---------- */
-.cassino-loja-lista:has(> .arvore) { display: block; }
-.arvore { display: grid; gap: .6rem; list-style: none; --cassino: #feae34; --imperio: #c58cf0; --fazenda: #63c74d; }
+/* a janela da loja cresce nesta aba: o mapa é grande e o corpo não rola (quem anda é o mapa) */
+.cassino-loja-caixa.com-arvore { width: min(100rem, calc(100vw - 2rem)); height: calc(100vh - 2rem); height: calc(100dvh - 2rem); }
+.com-arvore .cassino-loja-corpo { display: flex; overflow: hidden; padding: .7rem; }
+.com-arvore .cassino-loja-lista { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .5rem; }
+.arvore { flex: 1; min-height: 0; display: flex; flex-direction: column; list-style: none; --cassino: #feae34; --imperio: #c58cf0; --fazenda: #63c74d; }
 .arvore .arv-cassino { --ramo: var(--cassino); }
 .arvore .arv-imperio { --ramo: var(--imperio); }
 .arvore .arv-fazenda { --ramo: var(--fazenda); }
-/* Janela estreita: a árvore rola de lado em vez de espremer os nomes */
-.arv-rola { overflow-x: auto; border: 2px solid #120e16; box-shadow: inset 0 0 0 2px #3a4466; }
-.arv-cena { position: relative; min-width: 840px; height: clamp(24rem, 48vh, 34rem); background: #0b1020 url(cassino/arvore/fundo.png) center bottom / 100% 100%; image-rendering: pixelated; }
+.arv-janela { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #0b1020; border: 2px solid #120e16; box-shadow: inset 0 0 0 2px #3a4466; cursor: grab; touch-action: none; user-select: none; }
+.arv-janela:active { cursor: grabbing; }
+.arv-mapa { position: absolute; left: 0; top: 0; transform-origin: 0 0; isolation: isolate; }
+.arv-mapa::after { content: ''; position: absolute; inset: 0; z-index: -1; background: url(cassino/arvore/fundo.png) 0 0 / 100% 100%; image-rendering: pixelated; }
+/* janela mais larga que o mapa: o céu e a grama continuam pros lados */
+.arv-mapa::before { content: ''; position: absolute; inset: 0 -1600px; z-index: -1; background: linear-gradient(#090d1a 16.8%, #0b1020 0 33.6%, #0d1426 0 50%, #10192d 0 66.8%, #132035 0 83.6%, #16283b 0 97.2%, #1a3a2a 0); }
 .arv-linhas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.arv-linhas line { stroke: #4b5672; stroke-width: 3; stroke-dasharray: 3 6; vector-effect: non-scaling-stroke; }
-.arv-linhas line.aberta { stroke: color-mix(in srgb, var(--ramo) 60%, #26304a); stroke-dasharray: 8 5; }
-.arv-linhas line.cheia { stroke: var(--ramo); stroke-width: 5; stroke-dasharray: none; }
-.arv-ramo { position: absolute; top: 1.5%; translate: -50% 0; padding: .1rem .5rem; background: rgb(11 16 32 / 80%); color: var(--ramo); font-size: .85rem; font-weight: 700; white-space: nowrap; }
-.arv-raiz { position: absolute; left: 50%; bottom: 0; translate: -50% 0; padding: .1rem .7rem .2rem; border: 2px solid #120e16; background: #feae34; color: #2a1d00; font-weight: 800; font-size: 1rem; }
-.arv-no { position: absolute; translate: -50% -1.6rem; display: grid; justify-items: center; gap: 2px; width: 6rem; padding: 0; border: 0; background: none; color: #e6ebf5; font: inherit; cursor: pointer; }
-.arv-quadro { display: grid; place-items: center; width: 3.2rem; height: 3.2rem; background: #1a2036; border: 2px solid #120e16; box-shadow: inset 0 0 0 2px var(--ramo); }
-.arv-quadro img { width: 36px; height: 36px; image-rendering: pixelated; }
-.arv-no.copa .arv-quadro { width: 3.9rem; height: 3.9rem; box-shadow: inset 0 0 0 2px var(--ramo), inset 0 0 0 4px #120e16, inset 0 0 0 5px var(--ramo); }
-.arv-no.copa .arv-quadro img { width: 48px; height: 48px; }
-.arv-nome { padding: 0 .3rem; background: rgb(11 16 32 / 85%); font-size: .74rem; font-weight: 700; line-height: 1.2; }
-.arv-pips { display: flex; gap: 2px; }
-.arv-pips i { width: 7px; height: 7px; background: #0b1020; border: 1px solid #8b9bb4; }
-.arv-pips i.on { background: var(--ramo); border-color: #120e16; }
-.arv-no.trava .arv-quadro { box-shadow: inset 0 0 0 2px #3a4466; }
+.arv-linhas line { stroke: #56627f; stroke-width: 4; stroke-dasharray: 4 8; }
+.arv-linhas line.aberta { stroke: color-mix(in srgb, var(--ramo) 65%, #26304a); stroke-dasharray: 10 6; }
+.arv-linhas line.cheia { stroke: var(--ramo); stroke-width: 7; stroke-dasharray: none; }
+.arv-ramo { position: absolute; translate: -50% -50%; padding: .1rem .7rem; background: rgb(11 16 32 / 80%); color: var(--ramo); font-size: 1.35rem; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.arv-raiz { position: absolute; translate: -50% -50%; padding: .25rem 1rem .35rem; border: 3px solid #120e16; background: #feae34; color: #2a1d00; font-weight: 800; font-size: 1.5rem; white-space: nowrap; }
+/* tamanho conta a importância: pequeno, médio, grande e a copa em losango */
+.arv-no { --t: 60px; position: absolute; translate: -50% -50%; display: grid; place-items: center; width: var(--t); height: var(--t); padding: 0; border: 3px solid #120e16; border-radius: 50%; background: #1a2036; box-shadow: inset 0 0 0 3px var(--ramo); color: #fff; cursor: pointer; }
+.arv-no img { width: 36px; height: 36px; image-rendering: pixelated; pointer-events: none; }
+.arv-no.c-2 { --t: 72px; border-radius: 14px; }
+.arv-no.c-2 img, .arv-no.c-3 img { width: 48px; height: 48px; }
+.arv-no.c-3 { --t: 84px; border-radius: 14px; box-shadow: inset 0 0 0 3px var(--ramo), inset 0 0 0 6px #120e16, inset 0 0 0 8px var(--ramo); }
+.arv-no.c-copa { --t: 104px; border-radius: 0; border: 0; box-shadow: none; background: none; }
+.arv-no.c-copa::before { content: ''; position: absolute; inset: 13px; rotate: 45deg; border: 3px solid #120e16; background: #1a2036; box-shadow: inset 0 0 0 3px var(--ramo), inset 0 0 0 6px #120e16, inset 0 0 0 8px var(--ramo); }
+.arv-no.c-copa img { position: relative; width: 48px; height: 48px; }
+.arv-preco { position: absolute; right: -8px; bottom: -8px; min-width: 24px; padding: 0 4px; border: 2px solid #120e16; background: #3a4466; color: #e6ebf5; font-size: 15px; font-weight: 800; line-height: 20px; text-align: center; pointer-events: none; }
+.arv-no.c-copa .arv-preco { right: 14px; bottom: 6px; }
+.arv-no.pode .arv-preco { background: #feae34; color: #2a1d00; }
+.arv-no.trava, .arv-no.trava::before { box-shadow: inset 0 0 0 3px #3a4466; }
+.arv-no.c-copa.trava { box-shadow: none; }
 .arv-no.trava img { filter: grayscale(1) brightness(.6); }
-.arv-no.trava .arv-nome { color: #a3adc2; }
-.arv-no.max .arv-quadro, .arv-no.tem .arv-quadro { background: color-mix(in srgb, var(--ramo) 38%, #1a2036); }
-.arv-no.pode .arv-quadro { animation: arv-chama 1.4s steps(2, jump-none) infinite alternate; }
-.arv-no:hover .arv-quadro { filter: brightness(1.2); }
+.arv-no.tem:not(.c-copa), .arv-no.c-copa.tem::before { background: color-mix(in srgb, var(--ramo) 45%, #1a2036); }
+.arv-no.pode:not(.c-copa), .arv-no.c-copa.pode::before { animation: arv-chama 1.4s steps(2, jump-none) infinite alternate; }
+.arv-no:hover { filter: brightness(1.2); }
 .arv-no:focus-visible { outline: none; }
-.arv-no:focus-visible .arv-quadro, .arv-no[aria-pressed="true"] .arv-quadro { outline: 3px solid #fff; outline-offset: 1px; }
-@keyframes arv-chama { to { box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px var(--ramo); } }
-/* gruda no pé da janela: dá pra ler e aprender com a árvore rolada em qualquer ponto */
-.arv-detalhe { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: .8rem; min-height: 5.6rem; padding: .7rem .8rem; border: 2px solid #120e16; background: var(--bg-tertiary, #1e1f22); color: var(--text-normal); }
-.arv-detalhe .arv-quadro { flex: none; }
+.arv-no[aria-pressed="true"]:not(.c-copa), .arv-no:focus-visible:not(.c-copa), .arv-no.c-copa[aria-pressed="true"]::before, .arv-no.c-copa:focus-visible::before { outline: 4px solid #fff; outline-offset: 1px; }
+@keyframes arv-chama { to { box-shadow: inset 0 0 0 3px #fff, 0 0 0 3px var(--ramo); } }
+.arv-zoom { position: absolute; right: .6rem; top: .6rem; display: grid; gap: .3rem; }
+.arv-zoom button { width: 2.3rem; height: 2.3rem; border: 2px solid #120e16; background: #262b44; color: #fff; font: 800 1.2rem/1 inherit; cursor: pointer; }
+.arv-zoom button:hover, .arv-zoom button:focus-visible { background: #3a4466; outline: 2px solid #fff; }
+.arv-progresso { position: absolute; left: .6rem; top: .6rem; padding: .2rem .6rem; background: rgb(11 16 32 / 85%); color: #feae34; font-size: .85rem; font-weight: 700; pointer-events: none; }
+.arv-quadro { flex: none; display: grid; place-items: center; width: 3.4rem; height: 3.4rem; background: #1a2036; border: 2px solid #120e16; box-shadow: inset 0 0 0 2px var(--ramo); }
+.arv-quadro img { width: 48px; height: 48px; image-rendering: pixelated; }
+.arv-detalhe { flex: none; display: flex; align-items: center; gap: .8rem; min-height: 5.4rem; padding: .5rem .8rem; border: 2px solid #120e16; border-top: 0; background: var(--bg-tertiary, #1e1f22); color: var(--text-normal); }
 .arv-texto { flex: 1; min-width: 0; }
 .arv-texto strong { color: var(--text-header); }
 .arv-texto small { color: var(--text-muted); }
-.arv-texto p { margin: .15rem 0 0; font-size: .88rem; }
-.arv-agora { color: var(--text-muted); }
-.arv-trava { color: var(--danger, #f0616d); font-weight: 650; }
-.arv-replantar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; font-size: .8rem; color: var(--text-muted); }
-.arv-ganho { margin-top: .6rem; list-style: none; font-size: .8rem; line-height: 1.5; color: var(--text-muted); }
+.arv-texto p { margin: .1rem 0 0; font-size: .9rem; }
+.arv-texto .arv-trava { color: var(--danger, #f0616d); font-weight: 650; }
+.arv-ganho { flex: none; display: flex; align-items: center; gap: .7rem; list-style: none; font-size: .78rem; line-height: 1.4; color: var(--text-muted); }
+.arv-ganho button { flex: none; }
 .arv-ganho b { color: var(--text-normal); }
-.arv-replantar span { flex: 1; min-width: 14rem; }
-@media (max-width: 620px) { .arv-detalhe { flex-wrap: wrap; } .arv-detalhe .cassino-preco { width: 100%; } }
-@media (prefers-reduced-motion: reduce) { .arv-no.pode .arv-quadro { animation: none; } }
+@media (max-width: 620px) {
+  .arv-detalhe { flex-wrap: wrap; } .arv-detalhe .cassino-preco { width: 100%; }
+  .com-arvore .cassino-loja-corpo { overflow-y: auto; }
+  .arvore { min-height: 26rem; } .com-arvore .cassino-loja-lista { min-height: min-content; }
+  .arv-ganho { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { .arv-no.pode, .arv-no.pode::before { animation: none !important; } }

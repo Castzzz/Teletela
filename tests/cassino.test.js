@@ -216,24 +216,23 @@ test('lojinha das estrelas: paga em estrelas e o que comprou passa pelo reset', 
   const agora = Date.UTC(2026, 10, 25, 15);
   const e = R.novoEstado(agora, 4);
   e.culturas.uva = true;
-  assert.match(R.acoes.legado(e, 'celeiro').erro, /Aprenda antes: Terra boa/);
+  assert.match(R.acoes.legado(e, 'celeiro').erro, /Aprenda antes: Ração boa/);
   assert.equal(e.estrelas, 4, 'caminho fechado não cobra');
-  assert.equal(R.acoes.legado(e, 'canteiros').ok, true);
-  assert.equal(R.acoes.legado(e, 'celeiro').ok, true);
-  assert.equal(R.acoes.legado(e, 'celeiro').ok, true);
-  assert.equal(e.niveis.celeiro, 4, 'vale na hora');
+  e.estrelas = 6;
+  for (const id of ['canteiros', 'adubo', 'racao', 'celeiro']) assert.equal(R.acoes.legado(e, id).ok, true, id);
+  assert.equal(e.niveis.celeiro, 1, 'vale na hora');
   assert.equal(R.acoes.legado(e, 'fama').ok, true);
-  assert.equal(e.canteiros.length, 7);
-  assert.equal(e.estrelas, 4 - 1 - 1 - 1 - 1);
-  assert.equal(R.acoes.legado(e, 'fama').erro, 'Estrelas insuficientes.');
-  assert.equal(R.acoes.legado(e, 'celeiro').erro, 'Já está no máximo.');
-  assert.ok(Math.abs(R.multiplicadorGeral(e) - 1.1) < 1e-9);
+  assert.equal(e.canteiros.length, 6);
+  assert.equal(e.estrelas, 6 - 5);
+  assert.equal(R.acoes.legado(e, 'terra_preta').erro, 'Estrelas insuficientes.');
+  assert.equal(R.acoes.legado(e, 'celeiro').erro, 'Você já aprendeu.');
+  assert.ok(Math.abs(R.multiplicadorGeral(e) - 1.03) < 1e-9);
   const { estado } = R.fimTemporada(e, agora + R.DIA);
-  assert.equal(estado.niveis.celeiro, 4);
-  assert.equal(estado.canteiros.length, 7);
+  assert.equal(estado.niveis.celeiro, 1);
+  assert.equal(estado.canteiros.length, 6);
   assert.deepEqual(estado.culturas, { milho: true, trigo: true }, 'sem o banco de sementes a fazenda zera');
   assert.equal(estado.legado.fama, 1);
-  assert.equal(estado.estrelas, R.ESTRELAS_BASE, 'sem tudo no máximo ganha 1');
+  assert.equal(estado.estrelas, 1 + R.ESTRELAS_BASE, 'sem tudo no máximo ganha 1');
   // Só o cassino no máximo: 2 estrelas.
   const m = R.novoEstado(agora);
   for (const [id, x] of Object.entries(R.MAQUINAS)) m.maquinas[id] = x.max;
@@ -1574,10 +1573,10 @@ test('6.0 pós-playtest: todas as 13 construções cabem em 64×44 em qualquer o
   e.fabricas.confeitaria = { fila: [] }; R.garantirFazendaLayout(e);
   e.fabricas.cozinha = { fila: [] }; R.garantirFazendaLayout(e);
   assert.equal(R.retangulosFazenda(e).length, 15, 'todas as 13 construções + correio + conjunto de canteiros cabem em 64x44');
-  // Legado oficina expande barraca na hora sem precisar de avancar()
+  // Feirante (árvore) expande barraca na hora sem precisar de avancar()
   assert.equal(e.barraca.length, 4);
-  e.legado = { celeiro: 1 };
-  assert.equal(R.acoes.legado(e, 'oficina').ok, true);
+  e.legado = { conversa: 1 };
+  assert.equal(R.acoes.legado(e, 'feirante').ok, true);
   assert.equal(e.barraca.length, 5);
   // Cooldown separado por categoria: fábrica em cooldown não bloqueia colheita
   e.dropAteCat = { fabrica: t + R.DROP_COOLDOWN };

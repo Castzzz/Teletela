@@ -949,8 +949,8 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       html += `<li class="loja-grupo">Nível do Império (Cassino + Fazenda)</li>`;
       html += `<li class="ck-conq-resumo ck-imp-card">`
         + `<div class="ck-conq-topo"><strong>Império: ${esc(imp.nome)} (Nv. ${imp.nivel}/4)</strong>`
-        + `<small>Ativo: <b>+${Math.round(imp.fps * 100)}% F$/s</b> · <b>+${Math.round(imp.bar * 100)}% Bar</b> · <b>+${imp.vagasCardapio} vagas no Cardápio</b>${imp.estrela ? ' · <b>+1 ★ na temporada</b>' : ''}</small></div>`
-        + (proxImp ? `<div class="ck-est-lista"><span class="ck-est-marco">Próximo: <b>${esc(proxImp.nome)}</b> (Marco ${proxImp.marco} + ${proxImp.vip ? 'Sala VIP' : proxImp.andares === 0 ? 'Térreo' : `${proxImp.andares}º andar`}) → +${Math.round(proxImp.fps * 100)}% F$, +${Math.round(proxImp.bar * 100)}% Bar${proxImp.vagasCardapio ? `, +${proxImp.vagasCardapio} vagas` : ''}${proxImp.estrela ? ', +1 ★' : ''}</span></div>` : '<div class="ck-est-lista"><span class="ck-est-marco ok">★ Nível máximo do Império alcançado!</span></div>')
+        + `<small>Ativo: <b>+${Math.round(imp.fps * 100)}% F$/s</b> · <b>+${Math.round(imp.bar * 100)}% Bar</b> · <b>+${imp.vagasCardapio} vagas no Cardápio</b></small></div>`
+        + (proxImp ? `<div class="ck-est-lista"><span class="ck-est-marco">Próximo: <b>${esc(proxImp.nome)}</b> (Marco ${proxImp.marco} + ${proxImp.vip ? 'Sala VIP' : proxImp.andares === 0 ? 'Térreo' : `${proxImp.andares}º andar`}) → +${Math.round(proxImp.fps * 100)}% F$, +${Math.round(proxImp.bar * 100)}% Bar${proxImp.vagasCardapio ? `, +${proxImp.vagasCardapio} vagas` : ''}</span></div>` : '<div class="ck-est-lista"><span class="ck-est-marco ok">★ Nível máximo do Império alcançado!</span></div>')
         + `</li>`;
       html += `<li class="loja-grupo">Patrocínios em F$ para a Fazenda (recarga de 4h)</li>`;
       const tempoMin = ms => {

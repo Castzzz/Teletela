@@ -268,22 +268,34 @@ app.whenReady().then(async () => {
   const rola = await js(c, 'const m = document.querySelector("#mesa-21"); m.scrollHeight - m.clientHeight');
   if (rola > 1) throw Error('A mesa rola ' + rola + ' px em 1080p');
   await print(c, '8-1080p');
-  // Árvore das estrelas: aprende pelo caminho, a copa trava a outra e dá pra marcar o replantio
+  // Árvore das estrelas: aprende pelo caminho, a copa trava a outra, dá zoom, arrasta e marca o replantio
   for (let i = 0; i < 2; i++) { await click(c, '[data-injetar-teste="estrelas"]'); await wait(150); }
   await click(c, '[data-abrir-loja]');
   await click(c, '[data-loja-aba="estrelas"]');
-  await until(c, 'document.querySelectorAll(".arv-no").length === 25 && [...document.querySelectorAll(".arv-no img")].every(i => i.complete && i.naturalWidth === 24)');
+  await until(c, 'document.querySelectorAll(".arv-no").length === 47 && [...document.querySelectorAll(".arv-no img")].every(i => i.complete && i.naturalWidth === 24)');
+  await print(c, '8-arvore-vazia');
   const estrelas = 'Number(document.querySelector(".arv-raiz").textContent.replace(/\\D/g, ""))';
   let tem = 20;
-  for (const [id, custo] of [['alavanca', 1], ['alavanca', 1], ['mesas', 1], ['mesas', 2], ['socio', 1], ['copa_mao', 3], ['fama', 1], ['canteiros', 1]]) {
+  for (const [id, custo] of [['alavanca', 1], ['mesas', 1], ['troco', 1], ['cofre', 1], ['calo', 2], ['socio', 2], ['heranca', 3], ['copa_mao', 5], ['quente', 2], ['fama', 1], ['canteiros', 1]]) {
     await click(c, `[data-no-arvore="${id}"]`);
     await click(c, `[data-legado="${id}"]`);
     await until(c, `${estrelas} === ${tem -= custo}`);
   }
   await click(c, '[data-no-arvore="copa_casa"]');
   if (!/uma copa por galho/.test(await js(c, 'document.querySelector(".arv-trava").textContent'))) throw Error('A 2ª copa do galho não travou');
-  const foraDaArvore = await js(c, '(() => { const s = document.querySelector(".arv-cena").getBoundingClientRect(); return [...document.querySelectorAll(".arv-no")].filter(n => { const r = n.querySelector(".arv-quadro").getBoundingClientRect(), id = n.style; return r.left < s.left || r.right > s.right || Math.abs((r.left + r.width / 2 - s.left) / s.width * 100 - parseFloat(id.left)) > 1; }).map(n => n.dataset.noArvore); })()');
-  if (foraDaArvore.length) throw Error('Poderes fora do lugar na árvore: ' + foraDaArvore);
+  await click(c, '[data-arv-zoom="0"]');
+  const fora = await js(c, '(() => { const s = document.querySelector(".arv-janela").getBoundingClientRect(); return [...document.querySelectorAll(".arv-no")].filter(n => { const r = n.getBoundingClientRect(); return r.left < s.left || r.right > s.right || r.top < s.top || r.bottom > s.bottom; }).map(n => n.dataset.noArvore); })()');
+  if (fora.length) throw Error('Ver a árvore toda deixou poderes de fora: ' + fora);
+  await print(c, '8-arvore-toda');
+  // arrastar começando em cima de um poder anda o mapa e não troca o poder escolhido
+  await click(c, '[data-arv-zoom="1.25"]'); await click(c, '[data-arv-zoom="1.25"]'); await click(c, '[data-arv-zoom="1.25"]');
+  const antesMapa = await js(c, 'document.querySelector(".arv-mapa").style.transform');
+  const p0 = await js(c, '(() => { const r = document.querySelector("[data-no-arvore=missao]").getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()');
+  const rato = (type, x, y, aperta) => c.webContents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1, modifiers: aperta ? ['leftButtonDown'] : [] });
+  rato('mouseMove', p0.x, p0.y); rato('mouseDown', p0.x, p0.y, true); rato('mouseMove', p0.x + 40, p0.y + 30, true); rato('mouseMove', p0.x + 90, p0.y + 60, true); rato('mouseUp', p0.x + 90, p0.y + 60);
+  await until(c, `document.querySelector(".arv-mapa").style.transform !== ${JSON.stringify(antesMapa)}`);
+  await wait(150);
+  if (await js(c, 'document.querySelector(".arv-no[aria-pressed=true]").dataset.noArvore') !== 'copa_casa') throw Error('Arrastar o mapa trocou o poder escolhido');
   await click(c, '[data-replantar="1"]');
   await until(c, 'Boolean(document.querySelector("[data-replantar=\\"0\\"]"))');
   await print(c, '8-arvore');

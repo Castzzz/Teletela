@@ -357,7 +357,7 @@ test('estrelas: lado do cassino pede o prédio inteiro e 1 de cada máquina; fat
   e.clicker.andares = K.COMUNS; e.clicker.vip = true;
   assert.equal(R.faltamPorLado(e).cassino, 0);
   const base = R.estrelasGanhas(e);
-  e.clicker.total = 2e12;
+  e.clicker.total = 2e15;
   assert.equal(R.estrelasGanhas(e), base + 2);
   const { estado } = R.fimTemporada(e, T0 + 30 * 86400e3);
   assert.equal(estado.clicker.total, 0);
@@ -480,7 +480,6 @@ test('integração 6.0: cardápio por tier, harmonização rotativa (2 dias), te
   assert.equal(R.marcoFazenda(e), 5);
   const imp = R.nivelImperio(e);
   assert.equal(imp.nivel, 4);
-  assert.equal(imp.estrela, true);
   assert.equal(R.vagasCardapio(e), vagasAntes + 3);
   assert.ok(R.bonusFazendaCambio(e) > 0.2, 'Marco 5 + Maestrias turbinam o Câmbio');
 });
