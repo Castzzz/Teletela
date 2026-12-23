@@ -31,6 +31,8 @@ function semanaDe(ms) {
   return d.getTime();
 }
 
+const FIM_TEMPORADA_1 = Date.UTC(2027, 0, 10, 6); // 10/01/2027, 03h de Brasília
+
 export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, relancamento = null, aoMudarFichas = () => {}, aoGanhar = () => {}, perfilDe = () => null }) {
   const arquivo = diretorio ? path.join(diretorio, 'cassino.json') : null;
   const jogadores = new Map(); // chave da conta -> { nome, estado }
@@ -165,7 +167,14 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   // Instalação nova também fica marcada, pra não zerar depois.
   if (!relancar && relancamento && relancado !== relancamento && !temporada) relancado = relancamento;
   // 5.2: a temporada encurtou (60 → 30 dias); a que já está rodando acaba na data nova.
-  if (temporada && temporada.fim > fimDaTemporada(temporada.inicio)) { temporada.fim = fimDaTemporada(temporada.inicio); gravar(); }
+  // A temporada 1 (a do relançamento) foi esticada em uma semana, até a 6.0 ficar pronta.
+  if (temporada) {
+    const esticada = temporada.numero === 1 && relancado === '5.2.0';
+    const limite = Math.max(fimDaTemporada(temporada.inicio), esticada ? FIM_TEMPORADA_1 : 0);
+    if (temporada.fim > limite || (esticada && temporada.fim < limite)) { temporada.fim = limite; gravar(); }
+  }
+  // A 6.0 entrou no ar com a temporada 1 ainda rodando: ela acaba agora, antes do prazo.
+  if (migrou && temporada?.numero === 1) temporada.fim = agora();
   if (!temporada) {
     // Primeira temporada (lançamento): ninguém perde coins, quem tem menos sobe pra 5.000.
     temporada = { numero: 1, inicio: agora(), fim: fimDaTemporada(agora()) };

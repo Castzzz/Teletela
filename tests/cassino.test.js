@@ -1172,6 +1172,30 @@ test('5.2: temporada de 60 dias que já estava rodando passa a acabar em 30', ()
   assert.equal(JSON.parse(fs.readFileSync(path.join(diretorio, 'cassino.json'), 'utf8')).temporada.fim, t.fim, 'gravou');
 });
 
+test('temporada 1 esticada: vai até 10/01 às 03h sem mexer em nada de ninguém, e a 2 volta a ter 30 dias', () => {
+  const diretorio = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-esticada-'));
+  const arquivo = path.join(diretorio, 'cassino.json'), inicio = Date.UTC(2026, 11, 3, 23), fim = Date.UTC(2027, 0, 3, 6), novoFim = Date.UTC(2027, 0, 10, 6);
+  let relogio = Date.UTC(2026, 11, 24, 6, 5);
+  const agora = () => relogio;
+  const estado = R.novoEstado(inicio); estado.maquinas.caca = 4; estado.ultimo = estado.visto = relogio;
+  fs.writeFileSync(arquivo, JSON.stringify({ version: 1, relancamento: '5.2.0', temporada: { numero: 1, inicio, fim }, jogadores: { Ana: { nome: 'Ana', estado } } }));
+  const fichas = new FichasStore(diretorio, agora);
+  fichas.pegar('Ana'); fichas.mover('Ana', 777 - fichas.resumo('Ana').saldo);
+  const abrir = () => { const c = criarCassino({ io: {}, fichas, diretorio, agora, relancamento: '5.2.0' }); c.parar(); return c; };
+  const ler = () => JSON.parse(fs.readFileSync(arquivo, 'utf8'));
+  abrir();
+  assert.deepEqual(ler().temporada, { numero: 1, inicio, fim: novoFim }, 'gravou a data nova');
+  assert.equal(ler().jogadores.Ana.estado.maquinas.caca, 4);
+  assert.equal(fichas.resumo('Ana').saldo, 777);
+  relogio = fim + 60e3;
+  const cassino = abrir(); // reiniciar não encurta de volta
+  cassino.verificarTemporada();
+  assert.deepEqual(cassino.temporada(), { numero: 1, inicio, fim: novoFim }, 'dia 03/01 não acaba mais');
+  relogio = novoFim + 30e3; cassino.verificarTemporada();
+  assert.deepEqual(cassino.temporada(), { numero: 2, inicio: novoFim, fim: novoFim + 30 * R.DIA });
+  assert.equal(abrir().temporada().fim, novoFim + 30 * R.DIA, 'a temporada 2 não é esticada');
+});
+
 test('girar peças: cicla pelos giros, muda tamanho na grade, preserva ao mover e recusa quando não cabe ou não gira', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cassino-girar-'));
   try {
@@ -1324,7 +1348,7 @@ test('5.2.0: relançamento zera cassinos e carteiras, sem estrela, e só roda um
   const t = cassino.temporada();
   assert.equal(t.numero, 1, 'continua sendo a temporada 1');
   assert.equal(t.inicio, relogio);
-  assert.equal(t.fim, Date.UTC(2027, 0, 3, 6), '30 dias, às 03h de Brasília');
+  assert.equal(t.fim, Date.UTC(2027, 0, 10, 6), '10/01 às 03h de Brasília: a temporada 1 foi esticada');
   const salvo = JSON.parse(fs.readFileSync(path.join(diretorio, 'cassino.json'), 'utf8'));
   assert.equal(salvo.relancamento, '5.2.0');
   assert.deepEqual(salvo.jogadores, {}, 'cassinos zerados: cada um recomeça ao abrir');
