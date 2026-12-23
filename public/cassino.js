@@ -2410,13 +2410,25 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       return;
     }
     const cu = R.CULTURAS[sementeNaMao];
+    const liberadas = Object.keys(R.CULTURAS).filter(k => x.culturas?.[k]);
+    const tAgora = agora();
     bar.hidden = false;
     faz?.classList.add('plantando-mao');
-    por(bar, `<span class="semente-mao-ic" style="${iconePlanta(sementeNaMao, 1.5)}"></span>`
-      + `<span class="semente-mao-txt"><b>${cu.nome}</b> na mão · arraste nos ${vazios} canteiro${vazios === 1 ? '' : 's'} vazio${vazios === 1 ? '' : 's'}</span>`
+    const slots = liberadas.map((k, idx) => {
+      const c = R.CULTURAS[k];
+      const est = Math.floor(x.estoque?.[k] || 0);
+      const ativa = k === sementeNaMao;
+      const tempoTxt = fmtTempo(R.tempoCultura(x, k, tAgora));
+      return `<button type="button" class="semente-hotbar-slot${ativa ? ' ativo' : ''}" data-escolher-semente-mao="${k}" aria-pressed="${ativa}" title="${c.nome} (${tempoTxt}) · No celeiro: ${est}${idx < 9 ? ` · Tecla ${idx + 1}` : ''}">`
+        + (idx < 9 ? `<kbd>${idx + 1}</kbd>` : '')
+        + `<span class="semente-mao-ic" style="${iconePlanta(k, 1.35)}"></span>`
+        + `<span class="semente-slot-info"><b>${c.nome}</b><small>${tempoTxt} · ${est}</small></span>`
+        + `</button>`;
+    }).join('');
+    por(bar, `<div class="semente-hotbar-lista" role="group" aria-label="Trocar semente na mão">${slots}</div>`
       + `<span class="semente-mao-acoes">`
-      + `<button type="button" class="cassino-botao pequeno verde" data-plantar-mao-vazios>Plantar todos (${vazios})</button>`
-      + `<button type="button" class="cassino-botao pequeno" data-soltar-semente>Soltar</button>`
+      + `<button type="button" class="cassino-botao pequeno verde" data-plantar-mao-vazios title="Plantar ${cu.nome} nos ${vazios} canteiros vazios">Plantar todos (${vazios})</button>`
+      + `<button type="button" class="cassino-botao pequeno" data-soltar-semente title="Soltar semente (Esc ou botão direito)">✕</button>`
       + `</span>`);
   }
   function setSementeNaMao(cultura) {
@@ -5228,10 +5240,27 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (arrastoSel) arrastoSel = null;
     if (tinhaArrasto) setTimeout(() => { ignorarClickCant = false; }, 0);
   });
+  cenaRocaEl?.addEventListener('contextmenu', ev => {
+    if (cena === 'roca' && sementeNaMao) {
+      ev.preventDefault();
+      setSementeNaMao(null);
+    }
+  });
   window.addEventListener('keydown', ev => {
-    if (ev.key === 'Escape' && ativo()) {
+    if (!ativo()) return;
+    if (ev.key === 'Escape') {
       if (friendDockAberto) { friendDockAberto = false; desenharFriendDock(); return; }
       if (cena === 'roca' && sementeNaMao) setSementeNaMao(null);
+      return;
+    }
+    if (cena === 'roca' && sementeNaMao && ev.key >= '1' && ev.key <= '9' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.target.closest('input, textarea, select, [contenteditable="true"]')) {
+      const liberadas = Object.keys(R.CULTURAS).filter(k => e?.culturas?.[k]);
+      const alvo = liberadas[Number(ev.key) - 1];
+      if (alvo && alvo !== sementeNaMao) {
+        ev.preventDefault();
+        setSementeNaMao(alvo);
+        SOM.proxima?.();
+      }
     }
   });
 
@@ -5738,6 +5767,11 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       if (d.zoomFaz === 'reset') { zoomFaz = minZ; panFaz = { x: 0, y: 0 }; }
       else zoomFaz += (Number(d.zoomFaz) || 0) * ZOOM_FAZ_MIN;
       return aplicarCameraFaz();
+    }
+    if (d.escolherSementeMao) {
+      setSementeNaMao(d.escolherSementeMao);
+      SOM.proxima?.();
+      return;
     }
     if (d.soltarSemente != null) return setSementeNaMao(null);
     if (d.plantarMaoVazios != null && sementeNaMao) {
