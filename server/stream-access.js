@@ -6,7 +6,7 @@ const secret = randomBytes(32);
 const digest = password => createHmac('sha256', secret).update(password).digest();
 const live = (owner, kind) => kind === 'screen' ? owner.isSharing : kind === 'camera' ? owner.isCameraOn : owner.extraScreens?.includes(Number(kind.slice(-1)));
 
-export function createStreamAccess({ io, revoke, limit, changed }) {
+export function createStreamAccess({ io, revoke, limit, changed, cortou = () => {} }) {
   const streams = new Map();
   const key = (owner, kind) => owner.id + ':' + kind;
   function get(owner, kind) { return streams.get(key(owner, kind)); }
@@ -36,6 +36,7 @@ export function createStreamAccess({ io, revoke, limit, changed }) {
       io.to(s.owner.id).emit('stream-access-cut', { kind: s.kind, viewerId: peer.id });
       io.to(peer.id).emit('stream-access-ended', { kind: s.kind, ownerId: s.owner.id });
     }
+    cortou();
   }
   function end(owner, kind) {
     const s = get(owner, kind);

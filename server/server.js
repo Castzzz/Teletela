@@ -5,6 +5,7 @@
 
 import express from 'express';
 import { createStreamAccess } from './stream-access.js';
+import { createControleRemoto } from './controle-remoto.js';
 import { getLinkPreview } from './link-previews.js';
 import { createPrivateCalls } from './private-calls.js';
 import { installDirectMessages } from './direct-messages.js';
@@ -92,7 +93,8 @@ const io = new Server(server, {
 });
 const privateCalls = createPrivateCalls({ io, accounts, secret: SFU_SECRET, path: SFU_PATH, revoke: revokeSfuMedia, limit: accountLimit,
   leave: leaveCurrentChannel, moderated: user => serverMutedMembers.has(user.accessId) || serverDeafenedMembers.has(user.accessId) });
-const streamAccess = createStreamAccess({ io, revoke: revokeSfuMedia, limit: accountLimit, changed: broadcastChannels });
+const streamAccess = createStreamAccess({ io, revoke: revokeSfuMedia, limit: accountLimit, changed: broadcastChannels, cortou: () => controleRemoto.conferir() });
+const controleRemoto = createControleRemoto({ io, permits: streamAccess.permits, live: streamAccess.live, limit: accountLimit });
 app.get('/api/identity', (_req, res) => {
   const challenge = `${Date.now() + 60000}.${randomBytes(16).toString('hex')}`;
   res.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }).json({ challenge: `${challenge}.${permissions.signature('profile-challenge|' + challenge)}` });
@@ -507,7 +509,7 @@ function loadTextStorage() {
 }
 
 function roomInfoFor(user) {
-  return { hasPassword: Boolean(roomPassword), connectionPing: true, linkPreviews: true, streamAccess: true, diceVersion: 2, accounts: accounts.available, dmFiles: Boolean(dmFiles), membersVersion: 1, presenceVersion: 2, brandingVersion: 1, server: publicServerInfo(), assetKey: user.assetKey };
+  return { hasPassword: Boolean(roomPassword), connectionPing: true, linkPreviews: true, streamAccess: true, controleRemoto: true, diceVersion: 2, accounts: accounts.available, dmFiles: Boolean(dmFiles), membersVersion: 1, presenceVersion: 2, brandingVersion: 1, server: publicServerInfo(), assetKey: user.assetKey };
 }
 
 function deleteTextChannelData(ch) {
@@ -1282,6 +1284,7 @@ function getChannelUsersList(channelId) {
 }
 
 function broadcastChannels() {
+  controleRemoto.conferir(); // parou de transmitir ou saiu da call: devolve o controle
   scheduleMembers();
   // Os usuários são iguais para todos os espectadores autorizados; evita recalcular cada relógio por destinatário.
   const presence = new Map([...channels.values()].map(channel => [channel.id, [...channel.users.values()].map(publicUser)]));
@@ -2045,6 +2048,7 @@ io.on('connection', (socket) => {
     callback(await getLinkPreview(url));
   }));
   streamAccess.setup(socket, user, safeHandler);
+  controleRemoto.setup(socket, user, safeHandler);
   setupDiceSocket(socket);
   watchTogether.setup(socket);
   if (accessIdentity.token) socket.emit('permission-identity', { token: accessIdentity.token });
@@ -3683,6 +3687,7 @@ function leaveCurrentChannel(socket) {
   const user = socket.data?.user;
   if (!user || !user.channelId) return;
   streamAccess.leave(user);
+  controleRemoto.sair(user);
   socket.data.screenPreviews?.clear();
   mesas21.sair(user.channelId, socket.id);
   mesasPoker.sair(user.channelId, socket.id);
