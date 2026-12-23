@@ -194,7 +194,7 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
     }
   }
   function puxar(n) {
-    if (sete === 'atual') { const r = A.clicker(e, 'cliques', [n], t); if (r.fazendaSeg) minSete += r.fazendaSeg / 60; return; }
+    if (sete === 'atual') { const r = A.clicker(e, 'cliques', [n], t); minSete += r.fazendaMin || 0; return; }
     const c = e.clicker, ctx = R.ctxClicker(e, t);
     K.avancarClicker(c, t, ctx, t);
     const r = K.acoesClicker.cliques(c, n, ctx, t);

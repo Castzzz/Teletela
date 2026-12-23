@@ -567,20 +567,27 @@ test('onboarding Dia 1: bar já aberto, Alavanca Quente (×2), 7-7-7 adianta pla
   R.ativarAlavancaQuente(e, 300, T0);
   assert.equal(R.alavancaQuenteRestante(e, T0), R.ALAVANCA_QUENTE_MAX, 'teto de 3 min');
 
-  // 7-7-7 na alavanca adianta plantações ativas na Fazenda (+20s por 7-7-7)
+  // 7-7-7 na alavanca adianta plantações ativas na Fazenda (+2 min, no máximo um a cada 30 s)
   e.canteiros[0] = { cultura: 'milho', plantado: T0 };
   e.clicker.ultLote = T0 - 3000;
-  let adiantou = false;
-  for (let i = 0; i < 10 && !adiantou; i++) {
-    const t = T0 + (i + 1) * 3000;
+  const vezes = [];
+  let setes = 0;
+  for (let t = T0 + 3000; t <= T0 + 90e3; t += 3000) {
+    e.canteiros[0].plantado = t; // sempre crescendo
     const r = R.acoes.clicker(e, 'cliques', [36], t);
-    if (r.setes > 0) {
-      assert.ok(r.fazendaSeg > 0);
-      assert.ok(e.canteiros[0].plantado < T0);
-      adiantou = true;
-    }
+    setes += r.setes;
+    if (r.fazendaMin) {
+      assert.equal(r.fazendaMin, 2);
+      assert.equal(e.canteiros[0].plantado, t - 2 * R.MIN);
+      vezes.push(t);
+    } else assert.equal(e.canteiros[0].plantado, t);
   }
-  assert.ok(adiantou, '7-7-7 adiantou a plantação');
+  assert.ok(setes > vezes.length && vezes.length >= 2, 'saiu mais 7-7-7 do que adiantou');
+  for (let i = 1; i < vezes.length; i++) assert.ok(vezes[i] - vezes[i - 1] >= 30e3, 'um a cada 30 s');
+  // Com tudo pronto não tem o que adiantar, e a espera não é gasta
+  e.canteiros[0].plantado = T0; e.seteFazendaAte = 0;
+  for (let t = T0 + R.HORA; t < T0 + R.HORA + 30e3; t += 3000) assert.equal(R.acoes.clicker(e, 'cliques', [36], t).fazendaMin, undefined);
+  assert.equal(e.seteFazendaAte, 0);
 
   // Roteiro de Inauguração: passo 1 exige 3 colheitas e paga +50 F$
   let rot = R.estadoRoteiro(e, T0);

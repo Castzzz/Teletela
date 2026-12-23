@@ -1229,11 +1229,13 @@ export function custoPatrocinio(e, id, agora = e?.ultimo || Date.now()) {
   const fps = CK.fpsBase(e.clicker, ctxClicker(e, agora));
   return Math.floor(Math.max(p.piso, fps * 60 * p.minutos) * (1 - arvore(e, 'pechincha')));
 }
+// O 7-7-7 da alavanca adianta a roça e as fábricas, mas só um a cada 30 s: clicar mais rápido não rende mais.
+export const SETE_FAZENDA = { min: 2, espera: 30e3 };
 export function avancarFazendaMinutos(e, minutos, agora) {
   const ms = minutos * MIN;
   if (!(ms > 0)) return 0;
   let afetados = 0;
-  for (const c of e.canteiros || []) if (c) { c.plantado -= ms; afetados++; }
+  for (const c of e.canteiros || []) if (c && c.plantado + tempoCultura(e, c.cultura, agora) > agora) { c.plantado -= ms; afetados++; }
   for (const f of Object.values(e.fabricas || {})) {
     for (const p of f.fila || []) if (p.fim > agora) { p.fim = Math.max(agora, p.fim - ms); afetados++; }
   }
@@ -1944,13 +1946,11 @@ export const acoes = {
       r = CK.acoesClicker.comprar(c, args[0], args[1]);
       if (r.ok) porMesas(e);
     } else if (op === 'cliques') {
-      const emAzarao = Boolean(c.buff?.tipo === 'azarao' && agora < c.buff.ate);
       r = CK.acoesClicker.cliques(c, args[0], ctx, agora);
-      if (r.ok && r.setes > 0) {
-        const min = emAzarao ? Math.min(10, r.setes * 2) : Math.min(3, r.setes / 3); // 20s por 7-7-7 normal; 2 min no Azarão
-        avancarFazendaMinutos(e, min, agora);
-        r.fazendaSeg = Math.round(min * 60);
-        if (emAzarao) r.fazendaMin = min;
+      // Só conta (e só gasta a espera) quando tem alguma coisa crescendo ou produzindo.
+      if (r.ok && r.setes > 0 && agora >= (e.seteFazendaAte || 0) && avancarFazendaMinutos(e, SETE_FAZENDA.min, agora)) {
+        e.seteFazendaAte = agora + SETE_FAZENDA.espera;
+        r.fazendaMin = SETE_FAZENDA.min;
       }
     } else if (op === 'evento') {
       const idEv = args[0], pratoArg = args[1] || null;
@@ -2160,6 +2160,7 @@ export function recuarTempo(e, ms) {
   if (e.barracaDestaque?.em != null) e.barracaDestaque.em -= ms;
   if (e.fazendeiroBonusAte != null) e.fazendeiroBonusAte -= ms;
   if (e.alavancaQuenteAte != null) e.alavancaQuenteAte -= ms;
+  if (e.seteFazendaAte != null) e.seteFazendaAte -= ms;
   if (e.patrocinios) for (const p of Object.values(e.patrocinios)) { if (p.ate) p.ate -= ms; if (p.prox) p.prox -= ms; }
   if (e.clicker) { e.clicker.ultimo -= ms; e.clicker.ultLote -= ms; if (e.clicker.buff) e.clicker.buff.ate -= ms; }
 }

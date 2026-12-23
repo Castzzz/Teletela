@@ -185,8 +185,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     pend -= n; pendValor -= v; enviando = v; enviandoN = n;
     const r = await acao('clicker', { op: 'cliques', n });
     enviando = 0; enviandoN = 0;
-    if (r?.fazendaMin) mostrarBoostFazenda(`Fazenda +${r.fazendaMin} min!`, '7-7-7 do Azarão acelerou suas plantações');
-    else if (r?.fazendaSeg) mostrarBoostFazenda(`Fazenda +${r.fazendaSeg}s!`, '7-7-7 adiantou suas plantações');
+    if (r?.fazendaMin) mostrarBoostFazenda(`Fazenda +${r.fazendaMin} min!`, '7-7-7 adiantou plantações e fábricas');
     if (r?.novas?.length) avisarConquistas(r.novas);
     if (pend) timerLote = setTimeout(mandarCliques, 1000);
   }
@@ -520,7 +519,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       ? (r.pratoServido
         ? `Serviu ${nomePrato} pra Baleia! Tudo rende ×10 e ganhou +${(r.coinsPrato || 0).toLocaleString('pt-BR')} coins!`
         : 'A baleia sentou pra jogar! Tudo rende ×7 enquanto ela ficar.')
-      : r.tipo === 'azarao' ? 'O azarão apostou tudo: alavanca ×77 por 13 s (7-7-7 acelera a Fazenda)!'
+      : r.tipo === 'azarao' ? 'O azarão apostou tudo: alavanca ×77 por 13 s!'
       : r.tipo === 'fiado' ? `O freguês pagou o fiado: +${fmtF(r.valor)} F$${r.fazendaMin ? ` e +${r.fazendaMin} min na Fazenda!` : '.'}`
       : r.tipo === 'trapaceiro' ? `Pegou o trapaceiro! +${fmtF(r.valor)} F$${r.fazendaMin ? ` e +${r.fazendaMin} min na Fazenda!` : '.'}`
       : r.jeitinho ? `${r.pratoServido ? `Serviu ${nomePrato}: o ` : 'O '}fiscal deu um jeitinho: +${fmtF(r.valor)} F$.`
