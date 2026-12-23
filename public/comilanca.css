@@ -40,7 +40,7 @@
    --cml-lado: lado da grade; o que sobra do palco tirando cabeçalho, moldura, controles e as colunas. */
 .comilanca {
   --px: 2px; --col-e: 10.5rem; --col-d: 15.5rem; --hud: calc(25 * var(--px));
-  --cml-lado: min(calc(100cqh - 10rem - 26 * var(--px) - var(--hud)), calc(100cqw - var(--col-e) - var(--col-d) - 3rem - 26 * var(--px)));
+  --cml-lado: min(calc(100cqh - 10rem - var(--social, 0rem) - 26 * var(--px) - var(--hud)), calc(100cqw - var(--col-e) - var(--col-d) - 3rem - 26 * var(--px)));
   position: relative; display: grid; grid-template-columns: var(--col-e) auto var(--col-d);
   justify-content: center; align-items: start; gap: clamp(.7rem, 1.4cqw, 2rem);
   font: 400 1.25rem/1.2 var(--cml-titulo); color: var(--cml-creme);
@@ -634,7 +634,7 @@
 
 /* Palco médio (1366 com os painéis abertos): compras ao lado da grade, quadro embaixo */
 @container (max-width: 960px) {
-  .comilanca { --cml-lado: min(calc(100cqh - 10rem - 26 * var(--px) - var(--hud)), calc(100cqw - var(--col-e) - 3.5rem - 26 * var(--px))); grid-template-columns: var(--col-e) auto; }
+  .comilanca { --cml-lado: min(calc(100cqh - 10rem - var(--social, 0rem) - 26 * var(--px) - var(--hud)), calc(100cqw - var(--col-e) - 3.5rem - 26 * var(--px))); grid-template-columns: var(--col-e) auto; }
   .comilanca-quadro { grid-column: 1 / -1; grid-row: 2; width: min(100%, 32rem); justify-self: center; }
   .comilanca-pagina { max-height: none; }
 }
@@ -845,59 +845,51 @@
 #jogo-comilanca.assistindo .comilanca-controles { display: none !important; }
 
 
-/* Correções de responsividade e zero layout-shift da Vaquinha e barras sociais */
+/* Assistir, carona, torcida e vaquinha ficam na coluna da esquerda: a máquina não encolhe nem pula. */
 .cml-assistindo-bar, .cml-vaquinha-card, .cml-torcida-bar, .cml-carona-bar {
-  width: 100%; max-width: 36rem; box-sizing: border-box;
+  position: relative; box-sizing: border-box; width: 100%; margin: 0; padding: .6rem .7rem; border-radius: 0; font-size: 1rem;
+  background: rgb(31 19 11 / 94%); border: var(--px) solid #5a3a23; box-shadow: none; color: var(--cml-creme);
 }
+.cml-assistindo-bar { border-color: #a5362c; }
+.cml-carona-bar.ativo { border-color: #6fae3f; box-shadow: none; }
+.cml-assistindo-txt small, .cml-carona-check, .cml-carona-status, .cml-vaq-topo small { font-size: .95rem; color: #d9bd8e; }
+.cml-assistindo-bar .comilanca-btn, .cml-carona-toggle { width: 100%; }
+.cml-carona-toggle { border-radius: 0; font-size: 1.1rem; }
+.cml-carona-giros button { min-width: 2.2rem; padding: .3rem .45rem; border-radius: 0; font-size: 1rem; background: #2e1d12; color: #d9bd8e; border-color: #5a3a23; }
+.cml-vaq-topo strong { font-size: 1.1rem; }
+.cml-vaq-cota { border-radius: 0; background: #2e1d12; color: var(--cml-creme); font-size: .95rem; }
+.cml-vaq-barra { height: 1.3rem; border-radius: 0; }
+.cml-vaq-barra span { font-size: .9rem; font-weight: 600; }
+.cml-vaq-acoes button { flex: 1 1 40%; }
+.cml-vaq-campos > * { flex: 1 1 8rem; min-width: 0; min-height: 2.4rem; font-size: 1rem !important; }
+.cml-torcida-bar { gap: .2rem; padding: .5rem .3rem; }
+.cml-torcida-bar .cml-reacao-btn { width: 1.9rem; border-radius: 0; background: #2e1d12; border-color: #5a3a23; }
+.cml-torcida-label { width: 100%; text-align: center; font-size: .95rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: #d9bd8e; }
 .cml-vaquinha-form {
-  position: absolute; top: .6rem; left: 50%; transform: translateX(-50%);
-  width: min(94%, 29rem); z-index: 45; margin: 0; box-sizing: border-box;
-  box-shadow: 0 14px 36px rgb(0 0 0 / 78%) !important;
+  position: absolute; top: .6rem; left: 50%; transform: translateX(-50%); width: min(94%, 29rem); z-index: 45; margin: 0; box-sizing: border-box;
+  border-radius: 0; background: #1f130b; box-shadow: 0 14px 36px rgb(0 0 0 / 78%);
 }
-.cml-vaquinha-card {
-  margin-bottom: 0;
-  padding: .52rem .72rem;
-  gap: .38rem;
-}
+/* A vaquinha já é uma compra: enquanto está aberta, ocupa o lugar das outras. */
+#jogo-comilanca.com-vaquinha :is(.comilanca-compras-menu, .comilanca-presente) { display: none !important; }
 
+/* Barra "Ao vivo": uma linha só. Com palco largo cabe no vão do cabeçalho; sem ele, a grade desconta a altura. */
+.cml-social-bar { flex-wrap: nowrap; width: 100%; box-sizing: border-box; height: 2.7rem; padding: 0 .6rem; border-radius: 0; background: rgb(31 19 11 / 86%); border-color: rgb(150 105 60 / 65%); box-shadow: none; }
+.cml-social-bar [hidden] { display: none; }
+.cml-social-esq { flex: 1 1 0; }
+.cml-social-dir { flex-wrap: nowrap; flex: none; }
+.cml-social-bar .comilanca-btn { min-height: 2.1rem; padding: 0 .6rem .1rem; font-size: 1rem; }
+.cml-social-bar .cml-vaquinha-btn { background: none !important; color: #ffd45c !important; font-weight: 600 !important; }
+.cml-social-bar ~ .comilanca { --social: 3.3rem; }
+@container (min-width: 1340px) {
+  .cml-social-bar { position: absolute; top: 1.65rem; left: 25rem; right: 43rem; width: auto; margin: 0; max-width: none; }
+  .cml-social-bar ~ .comilanca { --social: 0rem; }
+}
+/* ícones na mesma linha do texto */
+.cml-chip-meta .icon-svg, .cml-espectadores-pill .icon-svg, .cml-assistindo-bar small .icon-svg, .cml-vaq-topo .icon-svg, .cml-racha-caixa h4 .icon-svg { display: inline-block; vertical-align: -.2em; }
 
 /* ============================================================================
-   PIROTS 3 FEATURES: Trilhos + Trem Locomotivo + Urubu + Duelos
+   PIROTS 3 FEATURES: Ferrovia perimetral + Trem Locomotivo + Urubu + Duelos
    ============================================================================ */
-.cml-trilho {
-  position: absolute; pointer-events: none; z-index: 1;
-  width: calc(100% / var(--n, 6)); height: calc(100% / var(--n, 6));
-  left: calc(var(--x) * 100% / var(--n, 6));
-  top: calc(var(--y) * 100% / var(--n, 6));
-  box-sizing: border-box;
-  border: 2px dashed rgb(254 202 56 / 72%);
-  border-radius: 6px;
-  background:
-    repeating-linear-gradient(90deg, rgb(120 74 34 / 42%) 0 5px, transparent 5px 10px),
-    linear-gradient(180deg, transparent 22%, rgb(200 212 228 / 42%) 22% 28%, transparent 28% 72%, rgb(200 212 228 / 42%) 72% 78%, transparent 78%);
-  box-shadow: inset 0 0 10px rgb(254 198 48 / 28%);
-}
-.cml-trem-el, .cml-urubu-el {
-  position: absolute; pointer-events: none; z-index: 18;
-  width: calc(100% / var(--n, 6)); height: calc(100% / var(--n, 6));
-  left: calc(var(--x) * 100% / var(--n, 6));
-  top: calc(var(--y) * 100% / var(--n, 6));
-  display: grid; place-items: center;
-  transition: left .52s cubic-bezier(.22, 1, .36, 1), top .52s cubic-bezier(.22, 1, .36, 1);
-}
-.cml-trem-el img, .cml-urubu-el img { width: 96%; height: 96%; image-rendering: pixelated; filter: drop-shadow(0 4px 4px rgb(0 0 0 / 55%)); }
-.cml-trem-el.para-esquerda img, .cml-urubu-el.para-esquerda img { transform: scaleX(-1); }
-.cml-urubu-el {
-  transition: left .19s ease-out, top .19s ease-out;
-}
-.cml-urubu-el .rosto { width: 100%; height: 100%; display: grid; place-items: center; filter: drop-shadow(0 0 8px rgb(196 92 255 / 75%)); }
-.comilanca-grade.clima-urubu {
-  box-shadow: inset 0 0 36px rgb(146 38 220 / 55%), 0 0 0 2px rgb(196 92 255 / 65%) !important;
-}
-.comilanca-amigo.nocauteado { opacity: 0 !important; pointer-events: none; transition: opacity .22s; }
-
-
-/* Gaiola do Urubu compacta na coluna esquerda da placa (sem empurrar o Ganho pra linha 2!) */
 .comilanca-placa-esq { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: .35rem; min-width: 0; }
 .comilanca-placar { grid-row: 1; }
 .comilanca-giros { grid-row: 1; }
@@ -936,7 +928,6 @@
   box-shadow: inset 0 0 0 2px rgb(245 197 66 / 48%) !important;
   border-radius: 6px;
 }
-/* Plaquinha de estação encaixada na borda lateral conectada à ferrovia perimetral */
 .cml-trilho::after {
   content: ""; position: absolute; top: 50%; translate: 0 -50%;
   width: 10px; height: 58%; border-radius: 3px;
@@ -947,14 +938,12 @@
 .cml-trilho.esq::after { left: -6px; }
 .cml-trilho.dir::after { right: -6px; }
 
-/* Ferrovia perimetral permanente contornando toda a grade (sempre visível!) */
 .comilanca-grade {
   outline: 4px dashed rgb(168 112 52 / 58%);
   outline-offset: 2px;
   overflow: visible !important;
 }
 
-/* Locomotiva correndo pelo trilho perimetral com o pássaro na cabine */
 .cml-trem-el {
   position: absolute; pointer-events: none; z-index: 24;
   width: 54px; height: 54px; translate: -50% -50%;
@@ -969,11 +958,24 @@
 .cml-trem-el.para-esquerda .cml-trem-passageiro { left: auto; right: 10px; }
 .cml-trem-passageiro img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
 
-/* Urubu: aura da cor foco + pulo de caminhada + coreografia de Duelo sob holofote */
-.cml-urubu-el { transition: left .22s ease-out, top .22s ease-out; }
-.cml-urubu-el .rosto { filter: drop-shadow(0 0 9px var(--cor-foco, #c87aff)); }
+.cml-urubu-el {
+  position: absolute; pointer-events: none; z-index: 18;
+  width: calc(100% / var(--n, 6)); height: calc(100% / var(--n, 6));
+  left: calc(var(--x) * 100% / var(--n, 6));
+  top: calc(var(--y) * 100% / var(--n, 6));
+  display: grid; place-items: center;
+  transition: left .22s ease-out, top .22s ease-out;
+}
+.cml-urubu-el img { width: 96%; height: 96%; image-rendering: pixelated; filter: drop-shadow(0 4px 4px rgb(0 0 0 / 55%)); }
+.cml-urubu-el.para-esquerda img { transform: scaleX(-1); }
+.cml-urubu-el .rosto { width: 100%; height: 100%; display: grid; place-items: center; filter: drop-shadow(0 0 9px var(--cor-foco, #c87aff)); }
 .cml-urubu-el.pulando .rosto { animation: cml-urubu-pulo .22s ease-out; }
 @keyframes cml-urubu-pulo { 0% { transform: translateY(0) scale(1); } 45% { transform: translateY(-22%) scale(1.08, .94); } 100% { transform: translateY(0) scale(1); } }
+
+.comilanca-grade.clima-urubu {
+  box-shadow: inset 0 0 36px rgb(146 38 220 / 55%), 0 0 0 2px rgb(196 92 255 / 65%) !important;
+}
+.comilanca-amigo.nocauteado { opacity: 0 !important; pointer-events: none; transition: opacity .22s; }
 
 .comilanca-grade.em-duelo::after {
   content: ""; position: absolute; inset: -4px; z-index: 15; pointer-events: none;
@@ -988,10 +990,7 @@
   animation: cml-duelo-treme .12s linear infinite;
 }
 @keyframes cml-duelo-treme { 0% { transform: translate(-2px, 0) scale(1.12); } 50% { transform: translate(2px, -1px) scale(1.12); } 100% { transform: translate(-2px, 0) scale(1.12); } }
-.cml-vaquinha-btn { color: #241304 !important; text-shadow: none !important; }
 
-
-/* Clima dourado do Jogo das Moedas */
 .comilanca-grade.clima-moedas {
   box-shadow: inset 0 0 42px rgb(254 202 56 / 58%), 0 0 0 3px #fee761 !important;
 }

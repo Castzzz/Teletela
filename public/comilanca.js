@@ -1669,6 +1669,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
       vaquinha = false,
       racha = null,
       hostPremio = null,
+      meuGiro = !remoto || vaquinha, // apostei neste giro: entra nos meus últimos giros
       jogadaSeq = 0,
     } = opts;
     const turboAntes = turbo;
@@ -1761,7 +1762,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
       novaCarteira(carteiraPosGiro.carteira);
       carteiraPosGiro = null;
     }
-    if (!remoto || escala !== 1 || vaquinha) {
+    if (meuGiro) {
       historico.unshift({ premio: premioExibido, custo: custoBase });
       $('.comilanca-historico').innerHTML = historico.slice(0, 14)
         .map(({ premio: v, custo }) => `<span class="${v >= custo ? 'bom' : ''}">${v ? '+' + inteiro(v) : '0'}</span>`).join('');
@@ -1946,6 +1947,12 @@ export function configurarComilanca({ socket, appState, showToast }) {
   // SOCIAL: Ao vivo, Espectador sincronizado, Reações, Carona e Vaquinha
   // ============================================================================
   const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Ícones do modo ao vivo (SVG, seguem a cor do texto)
+  const ico = d => `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const OLHO = ico('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>');
+  const CARRO = ico('<path d="M4 16v-3.5l2-5h12l2 5V16z"/><path d="M4 12.5h16"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/>');
+  const TROFEU = ico('<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4c0 3 1 4.5 3.5 4.8M17 6h3c0 3-1 4.5-3.5 4.8M12 14v4M8.5 20h7"/>');
+  const PESSOAS = ico('<circle cx="9" cy="8" r="3"/><path d="M3.5 19c0-3.2 2.4-5.2 5.5-5.2s5.5 2 5.5 5.2"/><path d="M15.5 5.3a3 3 0 0 1 0 5.4M17 14.2c2.2.6 3.5 2.4 3.5 4.8"/>');
   const NOMES_MODO_VAQ = { caca: 'Caça ao bônus', pipoca: 'Pipoca', grade: 'Grade 8×8', urubu: 'Fuga do Urubu', bonus: 'Bônus', super: 'Super Bônus' };
 
   function mostrarReacaoNaTela(emoji, nome) {
@@ -1989,7 +1996,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     if (!ov) return;
     const eu = minhaChave();
     const linhas = racha.map(item => `<li class="${item.chave === eu ? 'eu' : ''}"><span>${escHtml(item.nome)} <small>(${item.pct}% · ${inteiro(item.cota)})</small></span><b>+${inteiro(item.premio)} coins</b></li>`).join('');
-    ov.innerHTML = `<div class="cml-racha-caixa"><h4>🏆 Placar do Racha</h4><p class="cml-racha-total">+${inteiro(premioTotal)} coins</p><ul class="cml-racha-lista">${linhas}</ul><button type="button" class="comilanca-btn cml-fechar-racha">Fechar</button></div>`;
+    ov.innerHTML = `<div class="cml-racha-caixa"><h4>${TROFEU} Placar do Racha</h4><p class="cml-racha-total">+${inteiro(premioTotal)} coins</p><ul class="cml-racha-lista">${linhas}</ul><button type="button" class="comilanca-btn cml-fechar-racha">Fechar</button></div>`;
     ov.hidden = false;
     ov.querySelector('.cml-fechar-racha')?.addEventListener('click', () => { ov.hidden = true; });
   }
@@ -1997,17 +2004,18 @@ export function configurarComilanca({ socket, appState, showToast }) {
   function desenharSocial() {
     const eu = minhaChave();
     jogo.classList.toggle('assistindo', Boolean(assistindo));
+    jogo.classList.toggle('com-vaquinha', Boolean(salaAtual?.vaquinha));
     // 1) Lista "Ao vivo agora"
     const listaEl = $('.cml-salas-lista');
     if (listaEl) {
       const outras = salasAbertas.filter(s => s.hostChave !== eu);
       if (!outras.length) {
-        listaEl.innerHTML = '<span class="cml-salas-vazio">Nenhum amigo jogando agora — sua sala aparece aqui quando estiver aberta.</span>';
+        listaEl.innerHTML = '<span class="cml-salas-vazio">Nenhum amigo jogando agora.</span>';
       } else {
         listaEl.innerHTML = outras.map(s => {
           const ativa = assistindo === s.hostChave;
           const tagVaq = s.temVaquinha ? `<span class="cml-chip-tag">Vaquinha ${Math.round((s.vaquinha.arrecadado / s.vaquinha.custoTotal) * 100)}%</span>` : '';
-          return `<button type="button" class="cml-sala-chip${ativa ? ' ativa' : ''}${s.emGiro ? ' em-giro' : ''}${s.temVaquinha ? ' tem-vaquinha' : ''}" data-entrar-sala="${escHtml(s.hostChave)}" style="--cor:${escHtml(s.cor || '#f5c542')}"><span class="cml-chip-dot"></span><span>${escHtml(s.nome)}</span><span class="cml-chip-meta">ap.${inteiro(s.aposta)}${s.qtdEspectadores ? ` · 👁 ${s.qtdEspectadores}` : ''}</span>${tagVaq}</button>`;
+          return `<button type="button" class="cml-sala-chip${ativa ? ' ativa' : ''}${s.emGiro ? ' em-giro' : ''}${s.temVaquinha ? ' tem-vaquinha' : ''}" data-entrar-sala="${escHtml(s.hostChave)}" style="--cor:${escHtml(s.cor || '#f5c542')}"><span class="cml-chip-dot"></span><span>${escHtml(s.nome)}</span><span class="cml-chip-meta">ap.${inteiro(s.aposta)}${s.qtdEspectadores ? ` · ${OLHO} ${s.qtdEspectadores}` : ''}</span>${tagVaq}</button>`;
         }).join('');
       }
     }
@@ -2020,7 +2028,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
       pillEsp.hidden = qtd === 0;
       if (qtd > 0) {
         const nomes = (salaAtual?.espectadores || []).map(e => `${e.nome}${e.carona?.ativo ? ' (carona)' : ''}`).join(', ');
-        pillEsp.textContent = `👁 ${qtd}${salaAtual?.qtdCaronas ? ` · 🚗 ${salaAtual.qtdCaronas}` : ''}`;
+        pillEsp.innerHTML = `${OLHO} ${qtd}${salaAtual?.qtdCaronas ? ` · ${CARRO} ${salaAtual.qtdCaronas}` : ''}`;
         pillEsp.title = `Assistindo agora: ${nomes}`;
       }
     }
@@ -2040,7 +2048,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
       if (assistindo && salaAtual) {
         const sub = salaAtual.emGiro && !rodando
           ? 'Giro em andamento — você entra sincronizado no próximo giro!'
-          : `Aposta do host: ${inteiro(salaAtual.aposta)} coins · 👁 ${salaAtual.qtdEspectadores} assistindo · Pulo sincronizado com o host`;
+          : `Aposta do host: ${inteiro(salaAtual.aposta)} coins · ${OLHO} ${salaAtual.qtdEspectadores} assistindo · Pulo sincronizado com o host`;
         $('.cml-assistindo-txt').innerHTML = `AO VIVO · Assistindo <b>${escHtml(salaAtual.nome)}</b><small>${sub}</small>`;
       }
     }
@@ -2070,7 +2078,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
       formVaq.hidden = !vaquinhaFormAberta || Boolean(assistindo) || Boolean(salaAtual?.vaquinha);
       if (!formVaq.hidden && !formVaq.dataset.montado) {
         formVaq.dataset.montado = '1';
-        const opModos = Object.keys(COMPRAS).map(m => `<option value="${m}" ${m === 'bonus' ? 'selected' : ''}>${NOMES_MODO_VAQ[m] || m} (${COMPRAS[m].custo}×)</option>`).join('');
+        const opModos = Object.keys(COMPRAS).map(m => `<option value="${m}" ${m === 'bonus' ? 'selected' : ''}>${NOMES_MODO_VAQ[m] || m} (${COMPRAS[m].preco}×)</option>`).join('');
         const opApostas = APOSTAS.map(a => `<option value="${a}" ${a === aposta() ? 'selected' : ''}>Aposta ${inteiro(a)}</option>`).join('');
         formVaq.innerHTML = `<div class="cml-vaq-topo"><strong>Abrir Vaquinha (Bolão)</strong><small class="cml-vaq-preview"></small></div>`
           + `<div class="cml-vaq-campos"><select data-vaq-modo>${opModos}</select><select data-vaq-aposta>${opApostas}</select><input type="number" min="0" step="5" value="0" placeholder="Sua cota inicial" data-vaq-inicial title="Quanto você já coloca de entrada (múltiplo de 5)"></div>`
@@ -2104,13 +2112,11 @@ export function configurarComilanca({ socket, appState, showToast }) {
         const q50 = Math.max(5, Math.floor(v.custoTotal * 0.5 / 5) * 5);
         const acoes = v.disparando
           ? '<span class="cml-chip-tag">100% — Disparando!</span>'
-          : `<button type="button" class="comilanca-btn primario" data-vaq-colocar="${Math.min(v.faltam, q10)}">+${inteiro(Math.min(v.faltam, q10))}</button>`
-            + `<button type="button" class="comilanca-btn primario" data-vaq-colocar="${Math.min(v.faltam, q25)}">+${inteiro(Math.min(v.faltam, q25))}</button>`
-            + `<button type="button" class="comilanca-btn primario" data-vaq-colocar="${Math.min(v.faltam, q50)}">+${inteiro(Math.min(v.faltam, q50))}</button>`
+          : [...new Set([q10, q25, q50])].filter(q => q < v.faltam).map(q => `<button type="button" class="comilanca-btn primario" data-vaq-colocar="${q}">+${inteiro(q)}</button>`).join('')
             + `<button type="button" class="comilanca-btn" data-vaq-colocar="${v.faltam}">Completar (${inteiro(v.faltam)})</button>`
             + (minhaCota ? `<button type="button" class="comilanca-btn" data-vaq-sair>Retirar minha cota</button>` : '')
             + (!assistindo ? `<button type="button" class="comilanca-btn perigo" data-vaq-cancelar>Cancelar vaquinha</button>` : '');
-        cardVaq.innerHTML = `<div class="cml-vaq-topo"><strong>🤝 Vaquinha: ${escHtml(NOMES_MODO_VAQ[v.modo] || v.modo)} (aposta ${inteiro(v.aposta)})</strong><small>Faltam ${inteiro(v.faltam)} de ${inteiro(v.custoTotal)} coins</small></div>`
+        cardVaq.innerHTML = `<div class="cml-vaq-topo"><strong>${PESSOAS} Vaquinha: ${escHtml(NOMES_MODO_VAQ[v.modo] || v.modo)} (aposta ${inteiro(v.aposta)})</strong><small>Faltam ${inteiro(v.faltam)} de ${inteiro(v.custoTotal)} coins</small></div>`
           + `<div class="cml-vaq-barra"><i style="width:${pct}%"></i><span>${inteiro(v.arrecadado)} / ${inteiro(v.custoTotal)} (${pct}%)</span></div>`
           + `<div class="cml-vaq-cotas">${cotasHtml}</div>`
           + `<div class="cml-vaq-acoes">${acoes}</div>`;
@@ -2171,6 +2177,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         vaquinha: Boolean(dados.vaquinha),
         racha: dados.racha || null,
         hostPremio: dados.premioHost,
+        meuGiro: Boolean(minhaCotaVaq || (minhaCarona && !minhaCarona.saiuSemSaldo)),
         jogadaSeq: dados.jogadaSeq,
       },
     );
@@ -2303,6 +2310,21 @@ export function configurarComilanca({ socket, appState, showToast }) {
   });
 
   // Listeners Socket.IO do modo Social
+  // A internet caiu: o servidor já fechou a sala e devolveu as cotas. Volta pro próprio jogo.
+  socket.on('connect', () => {
+    const assistia = assistindo;
+    auto = 0; assistindo = null; filaJogadas = []; carteiraPosGiro = null; vaquinhaFormAberta = false; caronaCfg.ativo = false; salaAtual = null;
+    clearInterval(contagemTimer); $('.cml-contagem-overlay').hidden = true;
+    if (assistia) showToast('A conexão caiu e você voltou pro seu jogo.', 'info', 3200);
+    desenharSocial(); desenharControles();
+    if (!ativo() || !comConta()) return; // reabrir o jogo já pede a sala de novo
+    pedirSocial({ acao: 'ver' }).then(r => {
+      if (r?.carteira) novaCarteira(r.carteira);
+      if (r?.sala) salaAtual = r.sala;
+      if (Array.isArray(r?.salas)) salasAbertas = r.salas;
+      desenharSocial(); desenharControles();
+    });
+  });
   socket.on('comilanca:salas', d => {
     if (Array.isArray(d?.salas)) { salasAbertas = d.salas; if (ativo()) desenharSocial(); }
   });
@@ -2341,7 +2363,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
   });
   socket.on('comilanca:carteira-pos-giro', d => {
     if (d?.carteira) {
-      if (rodando && d.jogadaSeq === jogadaSeqAtiva) carteiraPosGiro = d;
+      if (rodando && d.jogadaSeq >= jogadaSeqAtiva) carteiraPosGiro = d; // o saldo só muda quando a animação dele acabar
       else novaCarteira(d.carteira);
     }
   });

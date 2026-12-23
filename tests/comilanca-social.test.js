@@ -11,6 +11,9 @@ function criarIoFake() {
   const rooms = new Map(); // room -> Set<socket>
   const sockets = new Map();
   const io = {
+    in(alvo) { // sala ou id do socket, como no Socket.IO
+      return { socketsLeave(room) { for (const s of sockets.has(alvo) ? [sockets.get(alvo)] : [...(rooms.get(alvo) || [])]) s.leave(room); } };
+    },
     to(room) {
       const alvos = [...(rooms.get(room) || [])];
       return {
@@ -213,4 +216,52 @@ test('vaquinha (Bolão): cotas, retirada, disparo automático 100% com divisão 
   criarComilanca({ fichas, diretorio: dir, log: () => {} });
   assert.equal(fichas.resumo('u-host', 'Host').saldo, saldoAntesCrash, 'reboot deve estornar vaquinha aberta');
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('carona não entra só no giro garantido: ele espera o carona pagar os secos também', async () => {
+  let t = 1_700_000_000_000;
+  const { io, criarSocket } = criarIoFake();
+  const fichas = new FichasStore();
+  for (const c of ['h', 'a']) { fichas.pegar(c, c); fichas.mover(c, 1e9); }
+  const com = criarComilanca({ io, fichas, agora: () => t, aleatorio: criarRng(7) });
+  const host = criarSocket('h'), amigo = criarSocket('a');
+  com.conectar(host, { accountId: 1, accessId: 'h', name: 'H' });
+  com.conectar(amigo, { accountId: 2, accessId: 'a', name: 'A' });
+  await host.pedir({ acao: 'ver' });
+  await amigo.pedir({ acao: 'entrar-sala', hostChave: 'h' });
+  const carona = ativo => amigo.pedir({ acao: 'carona', ativo, aposta: 100 });
+  // Quanto do 6º giro sai seco. (O garantido ainda dá 0 às vezes, quando o prêmio arredonda.)
+  const secosNoSexto = async oportunista => {
+    let secos = 0, vezes = 0, zeros = 0;
+    await carona(!oportunista);
+    for (let i = 0; i < 12000; i++) {
+      const sexto = secos === 5;
+      if (oportunista && sexto) await carona(true);
+      t += 1000;
+      const { premio } = await host.pedir({ acao: 'girar', aposta: 100 });
+      if (sexto) { vezes++; if (premio === 0) zeros++; }
+      if (oportunista && sexto) await carona(false);
+      secos = premio === 0 ? secos + 1 : 0;
+    }
+    assert.ok(vezes > 30, `poucas amostras: ${vezes}`);
+    return zeros / vezes;
+  };
+  const chegouNaHora = await secosNoSexto(true), foiJunto = await secosNoSexto(false);
+  assert.ok(chegouNaHora > .3, `chegou só no 6º: ${chegouNaHora}`);
+  assert.ok(foiJunto < .12, `pagou os 5 secos junto: ${foiJunto}`);
+});
+
+test('sala fechada continua fechada ao voltar, e quem saiu para de ouvir', async () => {
+  const { io, criarSocket } = criarIoFake();
+  const com = criarComilanca({ io });
+  const host = criarSocket('h'), amigo = criarSocket('a');
+  com.conectar(host, { accountId: 1, accessId: 'h', name: 'H' });
+  com.conectar(amigo, { accountId: 2, accessId: 'a', name: 'A' });
+  await host.pedir({ acao: 'ver' });
+  await amigo.pedir({ acao: 'entrar-sala', hostChave: 'h' });
+  await host.pedir({ acao: 'sala-config', privada: true });
+  assert.ok(!amigo._salas.has('comilanca:sala:h') && host._salas.has('comilanca:sala:h'));
+  await host.pedir({ acao: 'sair-jogo' });
+  assert.equal((await host.pedir({ acao: 'ver' })).sala.privada, true);
+  assert.equal(com.salasAtivas().length, 0);
 });

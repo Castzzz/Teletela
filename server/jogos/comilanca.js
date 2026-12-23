@@ -58,6 +58,8 @@ export function criarComilanca({
   const secosSeguidos = new Map();
   // Salas ativas: hostChave -> estado da sala
   const salas = new Map();
+  // Quem fechou a sala continua fechado ao sair e voltar (ou se a internet cair).
+  const privadas = new Set();
   // Qual sala cada socket está assistindo: socket.id -> hostChave
   const assistindoPorSocket = new Map();
   // Sockets ativos por conta (pra notificar carteira individual)
@@ -251,7 +253,7 @@ export function criarComilanca({
         cor: p.cor || user.color || '#f5c542',
         avatarV: p.avatarV || 0,
         avatarCrop: p.avatarCrop || null,
-        privada: false,
+        privada: privadas.has(chave),
         aposta: 10,
         turbo: false,
         emGiro: false,
@@ -327,6 +329,7 @@ export function criarComilanca({
     for (const [sid, h] of [...assistindoPorSocket.entries()]) {
       if (h === hostChave) assistindoPorSocket.delete(sid);
     }
+    io?.in?.(salaRoom(hostChave)).socketsLeave?.(salaRoom(hostChave)); // senão continuariam ouvindo a próxima sala dele
     salas.delete(hostChave);
     emitirLobby();
   }
@@ -460,6 +463,7 @@ export function criarComilanca({
         const sala = garantirSala(chave, user, socket);
         if (typeof pedido.privada === 'boolean') {
           sala.privada = pedido.privada;
+          if (sala.privada) privadas.add(chave); else privadas.delete(chave);
           if (sala.privada && sala.espectadores.size) {
             if (sala.vaquinha && !sala.vaquinha.disparada) estornarVaquinha(sala, 'O host deixou a sala privada.');
             if (io) {
@@ -468,7 +472,9 @@ export function criarComilanca({
               }
             }
             for (const [sid, h] of [...assistindoPorSocket.entries()]) {
-              if (h === chave) assistindoPorSocket.delete(sid);
+              if (h !== chave) continue;
+              assistindoPorSocket.delete(sid);
+              io?.in?.(sid).socketsLeave?.(salaRoom(chave));
             }
             sala.espectadores.clear();
           }
@@ -560,7 +566,9 @@ export function criarComilanca({
         if (fichas.pegar(chave, user.name).saldo < ap) {
           return cb({ erro: 'Você não tem coins pra essa aposta na carona.', carteira: carteira() });
         }
-        esp.carona = { ativo: true, aposta: ap, acompanharCompras, girosRestantes: giros };
+        // Giros secos que ELE pagou nesta aposta: só com eles o giro garantido vale pra carona.
+        const secos = esp.carona?.aposta === ap ? esp.carona.secos : 0;
+        esp.carona = { ativo: true, aposta: ap, acompanharCompras, girosRestantes: giros, secos };
         emitirSala(sala);
         return cb({ ok: true, carona: esp.carona });
       }
@@ -725,11 +733,13 @@ export function criarComilanca({
       const caronasAtivos = sala
         ? [...sala.espectadores.values()].filter(e => e.carona?.ativo && (modo === 'girar' || e.carona.acompanharCompras))
         : [];
-      const temCaronaMaior = caronasAtivos.some(e => e.carona.aposta > aposta);
+      // O giro garantido devolve uns 325%: entrar de carona só nele seria coin de graça. Ele espera
+      // até todo carona que vai pagar este giro também ter pago os secos antes dele.
+      const caronaSemSecos = modo === 'girar' && caronasAtivos.some(e => e.carona.secos < PITY_SECOS && fichas.pegar(e.chave, e.nome).saldo >= e.carona.aposta);
 
       ultimoGiro.set(chave, t);
       const secos = secosSeguidos.get(chave)?.aposta === aposta ? secosSeguidos.get(chave).n : 0;
-      const semMorto = modo === 'girar' && secos >= PITY_SECOS && !temCaronaMaior;
+      const semMorto = modo === 'girar' && secos >= PITY_SECOS && !caronaSemSecos;
       const jogada = motor.jogar(aposta, modo, { semMorto });
       let premio = Math.round(jogada.total);
       if (modo === 'girar') {
@@ -766,6 +776,7 @@ export function criarComilanca({
           continue;
         }
         const premioC = Math.round(multReal * apC);
+        if (modo === 'girar') esp.carona.secos = premioC === 0 ? esp.carona.secos + 1 : 0;
         fichas.mover(esp.chave, premioC - custoC);
         aoApostar(esp.chave, 'caca', custoC);
         aoAcertar(esp.chave, 'comilanca', custoC, premioC);
