@@ -1,0 +1,82 @@
+/* Novidades da versão (#modal-whats-new): janela larga, capa, cartões ilustrados com a arte dos jogos e
+   lista com ícones pro que é do app. As versões antigas continuam em lista, embaixo. */
+.modal-card.nov-janela { max-width: 1120px; max-height: calc(100dvh - 32px); container: novidades / inline-size; }
+.nov-atual { display: flex; flex-direction: column; gap: 14px; color: var(--text-normal); }
+.nov-atual > h4 { margin-top: 14px; color: var(--text-header); font-size: 19px; font-weight: 750; line-height: 1.2; }
+.nov-atual ul { margin: 0; padding: 0; list-style: none; }
+.nov-atual img { display: block; flex: none; image-rendering: pixelated; }
+.nov-atual img.liso { image-rendering: auto; }
+.nov-atual i { display: block; flex: none; image-rendering: pixelated; }
+
+/* Capa: a fazenda dos Paraguaios no fim da tarde */
+.nov-capa { position: relative; min-height: 232px; display: flex; align-items: center; overflow: hidden; border-radius: 16px; background: #2b2140 url(colheita/fundo.png) center 78% / cover; image-rendering: pixelated; }
+.nov-capa::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(22 14 38 / .86) 0 32%, transparent 68%); }
+.nov-capa-arte { position: absolute; inset: 0 34px 14px auto; display: flex; align-items: flex-end; gap: 6px; }
+.nov-moinho { width: 128px; height: 184px; background: url(colheita/moinho.png) 0 0 / 1024px 184px; animation: nov-moinho 1.2s steps(8) infinite; }
+@keyframes nov-moinho { to { background-position-x: -1024px; } }
+.nov-capa-texto { position: relative; max-width: 440px; padding: 26px 30px; color: #f6ead6; }
+.nov-capa-texto h4 { margin: 0 0 8px; color: #fff; font-size: 38px; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
+.nov-capa-texto p { font-size: 15px; line-height: 1.5; }
+
+/* Cartões: os dois maiores por linha ocupam metade, os outros um terço */
+.nov-grade { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+.nov-cartao { grid-column: span 2; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border-medium); border-radius: 14px; background: var(--bg-card); }
+.nov-cartao.nov-largo { grid-column: span 3; }
+.nov-texto strong { display: block; color: var(--text-header); font-size: 15.5px; font-weight: 700; line-height: 1.3; }
+.nov-texto p { margin-top: 4px; font-size: 14px; line-height: 1.5; text-wrap: pretty; }
+.nov-cartao .nov-texto { padding: 14px 16px 16px; }
+.nov-arte { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 10px; height: 132px; padding-bottom: 12px; box-sizing: border-box; overflow: hidden; image-rendering: pixelated; }
+.nov-largo .nov-arte { height: 176px; }
+.nov-largo :is(.nov-boteco, .nov-roca) { height: 208px; }
+.nov-arte img { filter: drop-shadow(0 3px 2px rgb(0 0 0 / .35)); }
+
+.nov-boteco { background: url(cassino/boteco/parede-alta.png) 0 0 / 128px 32px; }
+.nov-boteco::before { content: ''; position: absolute; inset: 64px 0 0; background: url(cassino/boteco/parede.png) 0 0 / 128px 32px repeat-x, url(cassino/boteco/piso.png) 0 32px / 256px; }
+.nov-boteco > * { position: relative; }
+.nov-boteco .nov-varal { position: absolute; inset: 0 0 auto; height: 24px; background: url(cassino/boteco/varal.png) center 0 / 128px 24px repeat-x; }
+.nov-boteco .nov-neon { position: absolute; top: 24px; left: 50%; translate: -50%; }
+.nov-roca, .nov-vila { background: linear-gradient(#a9d8e6 0 38%, transparent 38%), url(cassino/grama.png) 0 0 / 64px, #6fae4f; }
+.nov-porco { width: 48px; height: 48px; background: url(cassino/porco.png) 0 -48px / 144px 192px; }
+.nov-porco + .nov-porco { background-position: -48px -96px; }
+.nov-bar { background: linear-gradient(#5b2f33 0 74%, #e0a85c 74% 78%, #8a5230 78%); padding-bottom: 32px; }
+.nov-npc { width: 48px; height: 51px; background: url(cassino/npcs.png) calc(var(--n) * -48px) 0; }
+.nov-ceu { padding: 0; background: radial-gradient(circle at 50% 110%, #34306b, #14152f 70%); }
+.nov-ceu svg { width: 100%; height: 100%; }
+.nov-campo { align-items: center; padding: 0; background: url(colheita/fundo.png) center 70% / cover; }
+.nov-noite { background: url(colheita/fundo-bonus.png) center 75% / cover; }
+.nov-atual .nov-meme { object-fit: contain; image-rendering: auto; }
+.nov-portais { align-items: center; padding: 0; background: #08101f url(portais/fundo.png) center 30% / cover; }
+.nov-portal { width: 112px; height: 112px; background: url(portais/portal.png) 0 0 / 800% 100%; }
+.nov-xadrez { align-items: center; padding: 0; background: repeating-conic-gradient(#6f8f57 0 25%, #e4e2c4 0 50%) center / 66px 66px; }
+.nov-pista { background: linear-gradient(#8fd0dc 0 46%, #58a35a 46% 54%, #8f5f3c 54% 56%, #c08a58 56%); }
+.nov-feltro { align-items: center; padding: 0; background: radial-gradient(ellipse at 50% 40%, #2f8a5b, #17533a); }
+.nov-feltro .nov-carta { margin-left: -56px; }
+.nov-fama { align-items: center; padding: 0; gap: 22px; background: radial-gradient(circle at 50% 50%, #8a5a1c, #3d2413 75%); }
+
+/* O que é do app: ícone e texto, em duas colunas */
+.nov-linhas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 28px; }
+.nov-linhas li { display: flex; gap: 14px; }
+.nov-icone { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: color-mix(in srgb, var(--accent-brand) 18%, transparent); color: color-mix(in srgb, var(--accent-brand) 62%, var(--text-header)); }
+.nov-icone .icon-svg { width: 21px; height: 21px; }
+
+/* Versões antigas: duas colunas na janela larga, pra linha de texto não ficar comprida demais */
+.nov-janela .whats-new-older { margin-top: 26px; padding-top: 20px; }
+.nov-janela .whats-new-older h4 { font-size: 16px; }
+@container novidades (min-width: 720px) {
+  .nov-janela .whats-new-older .whats-new-list { display: block; columns: 2; column-gap: 40px; }
+  .nov-janela .whats-new-older .whats-new-list > li { break-inside: avoid; margin-bottom: 10px; }
+}
+@container novidades (max-width: 719px) {
+  .nov-cartao, .nov-cartao.nov-largo { grid-column: 1 / -1; }
+  .nov-linhas { grid-template-columns: minmax(0, 1fr); }
+  /* A paisagem fica em cima, com o celeiro em pé no campo, e o texto embaixo */
+  .nov-capa { min-height: 0; padding-top: 46cqw; background: #160e26 url(colheita/fundo.png) center top / 100% auto no-repeat; }
+  .nov-capa::before { background: linear-gradient(transparent 38cqw, #160e26 49cqw); }
+  .nov-capa-arte { inset: calc(46cqw - 196px) 18px auto auto; transform: scale(.5); transform-origin: 100% 100%; }
+  .nov-capa-texto { padding: 18px 20px; }
+  .nov-capa-texto h4 { font-size: 30px; }
+}
+[data-visual="terminal"] :is(.nov-capa, .nov-cartao, .nov-icone) { border-radius: 3px; }
+:root[data-vidro] .nov-cartao { background: var(--vidro-peca); border-color: var(--vidro-borda); }
+@media (prefers-reduced-motion: reduce) { .nov-moinho { animation: none; } }
+html.pause-in-background:is(.app-unfocused, .app-hidden) .nov-moinho { animation-play-state: paused; }

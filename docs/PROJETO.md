@@ -719,7 +719,8 @@ Uma versão nova é o que faz os apps da galera atualizarem sozinhos.
 1. Aumente o `version` no `package.json` (ex: `3.1.0` → `3.2.0`). **Sem isso ninguém recebe.**
 2. Atualize o popup de novidades:
    - `WHATS_NEW_VERSION` em `public/app.js` (ex: `'3.2'`);
-   - o texto em `#modal-whats-new` no `public/index.html`: a lista de cima é a versão nova; a
+   - o texto em `#modal-whats-new` no `public/index.html`: a parte de cima (`.nov-atual`) é a versão
+     nova, com capa, cartões ilustrados e lista com ícones (`public/novidades.css`, só com arte que já vai no app); a
      anterior vira um bloco `<div id="whats-new-3-1" class="whats-new-older hidden">`;
    - inclua o identificador da versão anterior na lista de `openWhatsNew()` (`app.js`),
      que compara os componentes da versão para mostrar só as novidades ainda não vistas.

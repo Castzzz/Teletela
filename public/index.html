@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="bacara.css" />
   <link rel="stylesheet" href="mesa-pixel.css" />
   <link rel="stylesheet" href="dice.css" />
+  <link rel="stylesheet" href="novidades.css" />
   <link rel="stylesheet" href="watch-together.css" />
   <link rel="stylesheet" href="controle-remoto.css" />
   <link rel="stylesheet" href="accounts.css" />
@@ -1712,32 +1713,100 @@
 
   <!-- NOVIDADES: aparece uma vez na primeira vez que abre a versão nova -->
   <div id="modal-whats-new" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-whats-new-title">
-    <div class="modal-card">
+    <div class="modal-card nov-janela">
       <div class="modal-header">
         <h3 id="modal-whats-new-title">Novidades do Teletela</h3>
         <button class="modal-close-btn" data-close-modal="modal-whats-new">✕</button>
       </div>
 
       <div class="modal-body">
-        <ul class="whats-new-list">
-          <li><strong>Temporada 2.</strong> O cassino e a fazenda recomeçam do zero e a carteira volta pra 5.000 coins. Suas estrelas e o que você comprou com elas continuam.</li>
-          <li><strong>Seu cassino virou outro jogo.</strong> As máquinas agora faturam F$, as fichas do cassino, sem limite. Puxe a alavanca pra faturar na hora (7-7-7 dobra o giro e adianta a fazenda), comece num boteco com dominó, truco e sinuca e suba até a Sala VIP. O lugar das mesas muda quanto elas rendem. O câmbio troca F$ por coins, e de vez em quando entra um cliente especial: clique nele antes que vá embora.</li>
-          <li><strong>Cardápio do bar.</strong> Você escolhe o que o bar vende, de 3 até 20 itens. O que não estiver no cardápio fica guardado.</li>
-          <li><strong>Fazenda muito maior.</strong> Trigo, cana, abelhas, porcos, pomar, cafeteria, confeitaria e cozinha. Ela cresce em 5 Marcos, cada um com metas e coisas novas pra liberar, e tudo muda de lugar no editor: canteiros, cercados e enfeites.</li>
-          <li><strong>Fazenda com os amigos.</strong> O Jornal junta a Vila, os classificados, os pedidos de ajuda, as trocas 1 por 1 e o mutirão da semana. O comboio leva suas cargas, e os amigos podem encher caixas. Tábua, prego e corda são diferentes pra cada um, então vale trocar.</li>
-          <li><strong>Portais.</strong> Caça-níquel novo, em pixel art: grupos de 5 ou mais símbolos explodem, os Portais crescem a cada vitória e se multiplicam quando se juntam. Aposta de 5 a 10.000.</li>
-          <li><strong>Xadrez.</strong> Contra um amigo da call, valendo coins ou não, com relógio e revanche. Quem assiste pode apostar em um dos dois. E tem o Desafio do Chefão: 100 milhões de coins pra quem ganhar dele. Boa sorte.</li>
-          <li><strong>Dados e Cavalos.</strong> Duas mesas novas na call. Nos Dados todo mundo aposta na soma e alguém da call joga, até sair um 7. Nos Cavalos são seis por páreo, com cotação nova a cada corrida: aposte em quem vence ou em quem chega no pódio.</li>
-          <li><strong>Bacará e fichas de 500 mil.</strong> A call aposta no jogador, na banca ou no empate, e ganha quem chegar mais perto de 9. A ficha nova de 500 mil vale em todas as mesas de ficha.</li>
-          <li><strong>Missão do dia e fama.</strong> Todo dia tem uma missão igual pra turma toda, que paga F$ no seu cassino. Dados, Cavalos e Bacará também dão fama, e com 3 pessoas ou mais na mesa ela sobe mais rápido.</li>
-          <li><strong>Paraguaios de cara nova.</strong> A fazenda ocupa a tela toda, em pixel art, e anoitece nos giros grátis. As compras e os valores ficam à vista, e a aposta máxima subiu pra 5.000. As pedras também são novas: vão dos cacos, no nível 1, até a caveira, no nível 7. O Bônus e o Super bônus agora começam no nível 1, com bem mais medalhas caindo no começo.</li>
-          <li><strong>Paraguaios ao vivo.</strong> Dá pra assistir ao amigo jogando na hora, apostar de carona nos giros dele ou juntar a call numa vaquinha pra comprar o bônus.</li>
-          <li><strong>Árvore das estrelas.</strong> As estrelas da temporada agora viram poderes numa árvore com três galhos: Cassino, Império e Fazenda. São 47, e o que você aprende fica pra sempre.</li>
-          <li><strong>Passar o controle.</strong> Deixe um amigo da call jogar pelo seu PC. Quem assiste à sua transmissão pede, você aceita, e ele joga com controle ou com teclado e mouse. Só no app de PC, e quem empresta precisa do Windows. Pra jogar com controle, quem empresta instala antes o driver gratuito ViGEmBus.</li>
-          <li><strong>Mensagem privada com som.</strong> Chegou mensagem de amigo, toca um aviso. Dá pra desligar nas configurações, e no Não perturbe ele não toca.</li>
-          <li><strong>Só os sons padrão.</strong> Em Configurações → Som, dá pra ouvir só os toques do app quando alguém entra ou sai, sem os áudios dos amigos. A gravação da call agora toca um aviso quando começa e quando termina.</li>
-          <li><strong>Correções.</strong> Mensagens não se perdem mais quando a internet cai e volta, a voz continua tentando reconectar, aposta aberta num canal apagado volta pra carteira, e o 21 não some com o pote quando todo mundo estoura. Na roleta, apostar nos dois lados quase não dá mais fama.</li>
-        </ul>
+        <section class="nov-atual">
+          <div class="nov-capa">
+            <div class="nov-capa-arte" aria-hidden="true"><i class="nov-moinho"></i><img src="colheita/celeiro.png" width="224" height="184" alt="" loading="lazy" draggable="false" class="nov-celeiro"></div>
+            <div class="nov-capa-texto"><h4>Temporada 2</h4><p>O cassino e a fazenda recomeçam do zero e a carteira volta pra 5.000 coins. Suas estrelas e o que você comprou com elas continuam.</p></div>
+          </div>
+          <h4>Cassino e fazenda</h4>
+          <ul class="nov-grade">
+            <li class="nov-cartao nov-largo">
+              <div class="nov-arte nov-boteco" aria-hidden="true"><i class="nov-varal"></i><img src="cassino/boteco/neon.png" width="114" height="42" alt="" loading="lazy" draggable="false" class="nov-neon"><img src="cassino/boteco/domino-1.png" width="124" height="120" alt="" loading="lazy" draggable="false"><img src="cassino/boteco/sinuca-1.png" width="220" height="124" alt="" loading="lazy" draggable="false"><img src="cassino/boteco/truco-1.png" width="128" height="124" alt="" loading="lazy" draggable="false"></div>
+              <div class="nov-texto"><strong>Seu cassino virou outro jogo</strong><p>As máquinas agora faturam F$, as fichas do cassino, sem limite. Puxe a alavanca pra faturar na hora (7-7-7 dobra o giro e adianta a fazenda), comece num boteco com dominó, truco e sinuca e suba até a Sala VIP. O lugar das mesas muda quanto elas rendem. O câmbio troca F$ por coins, e de vez em quando entra um cliente especial: clique nele antes que vá embora.</p></div>
+            </li>
+            <li class="nov-cartao nov-largo">
+              <div class="nov-arte nov-roca" aria-hidden="true"><img src="cassino/fab_confeitaria.png" width="144" height="176" alt="" loading="lazy" draggable="false"><img src="cassino/fab_cafeteria.png" width="192" height="198" alt="" loading="lazy" draggable="false"><img src="cassino/colmeia.png" width="32" height="32" alt="" loading="lazy" draggable="false"><i class="nov-porco"></i><i class="nov-porco"></i></div>
+              <div class="nov-texto"><strong>Fazenda muito maior</strong><p>Trigo, cana, abelhas, porcos, pomar, cafeteria, confeitaria e cozinha. Ela cresce em 5 Marcos, cada um com metas e coisas novas pra liberar, e tudo muda de lugar no editor: canteiros, cercados e enfeites.</p></div>
+            </li>
+            <li class="nov-cartao">
+              <div class="nov-arte nov-bar" aria-hidden="true"><img src="cassino/food_pizza.png" width="48" height="48" alt="" loading="lazy" draggable="false"><img src="cassino/pastry_croissant.png" width="48" height="48" alt="" loading="lazy" draggable="false"><img src="cassino/bar_cerveja.png" width="64" height="64" alt="" loading="lazy" draggable="false"><img src="cassino/cheese_gouda.png" width="48" height="48" alt="" loading="lazy" draggable="false"><img src="cassino/drink_wine.png" width="48" height="48" alt="" loading="lazy" draggable="false"></div>
+              <div class="nov-texto"><strong>Cardápio do bar</strong><p>Você escolhe o que o bar vende. Começa com 3 itens e pode passar de 20. O que não estiver no cardápio fica guardado.</p></div>
+            </li>
+            <li class="nov-cartao">
+              <div class="nov-arte nov-vila" aria-hidden="true"><i class="nov-npc" style="--n:0"></i><img src="cassino/barraquinha_base.png" width="128" height="112" alt="" loading="lazy" draggable="false"><i class="nov-npc" style="--n:3"></i><i class="nov-npc" style="--n:8"></i></div>
+              <div class="nov-texto"><strong>Fazenda com os amigos</strong><p>O Jornal junta a Vila, os classificados, os pedidos de ajuda, as trocas 1 por 1 e o mutirão da semana. O comboio leva suas cargas, e os amigos podem encher caixas. Tábua, prego e corda são diferentes pra cada um, então vale trocar.</p></div>
+            </li>
+            <li class="nov-cartao">
+              <div class="nov-arte nov-ceu" aria-hidden="true"><svg viewBox="0 0 320 132" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke-width="2"><path stroke="#d9617a" d="M160 112 110 88 62 96M110 88 84 48 34 40M84 48 104 18"/><path stroke="#e8b84a" d="M160 112V68L140 32M160 68l24-34"/><path stroke="#6fbf73" d="m160 112 50-24 48 8M210 88l28-40 48-8M238 48l-20-30"/></g><path fill="#fff3c4" stroke="#0b0d1c" stroke-width="2" d="m160 95 5.1 11.9 11.9 5.1-11.9 5.1-5.1 11.9-5.1-11.9-11.9-5.1 11.9-5.1z"/><path fill="#ff8da3" stroke="#0b0d1c" stroke-width="2" d="m110 76 3.6 8.4 8.4 3.6-8.4 3.6-3.6 8.4-3.6-8.4-8.4-3.6 8.4-3.6z"/><path fill="#ff8da3" stroke="#0b0d1c" stroke-width="2" d="m62 86 3.0 7.0 7.0 3.0-7.0 3.0-3.0 7.0-3.0-7.0-7.0-3.0 7.0-3.0z"/><path fill="#ff8da3" stroke="#0b0d1c" stroke-width="2" d="m84 35 3.9 9.1 9.1 3.9-9.1 3.9-3.9 9.1-3.9-9.1-9.1-3.9 9.1-3.9z"/><path fill="#ff8da3" stroke="#0b0d1c" stroke-width="2" d="m34 30 3.0 7.0 7.0 3.0-7.0 3.0-3.0 7.0-3.0-7.0-7.0-3.0 7.0-3.0z"/><path fill="#ff8da3" stroke="#0b0d1c" stroke-width="2" d="m104 8 3.0 7.0 7.0 3.0-7.0 3.0-3.0 7.0-3.0-7.0-7.0-3.0 7.0-3.0z"/><path fill="#ffd56b" stroke="#0b0d1c" stroke-width="2" d="m160 55 3.9 9.1 9.1 3.9-9.1 3.9-3.9 9.1-3.9-9.1-9.1-3.9 9.1-3.9z"/><path fill="#ffd56b" stroke="#0b0d1c" stroke-width="2" d="m140 22 3.0 7.0 7.0 3.0-7.0 3.0-3.0 7.0-3.0-7.0-7.0-3.0 7.0-3.0z"/><path fill="#ffd56b" stroke="#0b0d1c" stroke-width="2" d="m184 24 3.0 7.0 7.0 3.0-7.0 3.0-3.0 7.0-3.0-7.0-7.0-3.0 7.0-3.0z"/><path fill="#93e08f" stroke="#0b0d1c" stroke-width="2" d="m210 76 3.6 8.4 8.4 3.6-8.4 3.6-3.6 8.4-3.6-8.4-8.4-3.6 8.4-3.6z"/><path fill="#93e08f" stroke="#0b0d1c" stroke-width="2" d="m258 86 3.0 7.0 7.0 3.0-7.0 3.0-3.0 7.0-3.0-7.0-7.0-3.0 7.0-3.0z"/><path fill="#93e08f" stroke="#0b0d1c" stroke-width="2" d="m238 35 3.9 9.1 9.1 3.9-9.1 3.9-3.9 9.1-3.9-9.1-9.1-3.9 9.1-3.9z"/><path fill="#93e08f" stroke="#0b0d1c" stroke-width="2" d="m286 30 3.0 7.0 7.0 3.0-7.0 3.0-3.0 7.0-3.0-7.0-7.0-3.0 7.0-3.0z"/><path fill="#93e08f" stroke="#0b0d1c" stroke-width="2" d="m218 8 3.0 7.0 7.0 3.0-7.0 3.0-3.0 7.0-3.0-7.0-7.0-3.0 7.0-3.0z"/></svg></div>
+              <div class="nov-texto"><strong>Árvore das estrelas</strong><p>As estrelas da temporada agora viram poderes numa árvore com três galhos: Cassino, Império e Fazenda. São 47, e o que você aprende fica pra sempre.</p></div>
+            </li>
+          </ul>
+          <h4>Jogos</h4>
+          <ul class="nov-grade">
+            <li class="nov-cartao nov-largo">
+              <div class="nov-arte nov-campo" aria-hidden="true"><img src="cassino-local/colheita/joias/vermelho-0.png" width="48" height="48" alt="" loading="lazy" draggable="false"><img src="cassino-local/colheita/joias/azul-2.png" width="48" height="48" alt="" loading="lazy" draggable="false"><img src="cassino-local/colheita/joias/verde-4.png" width="64" height="64" alt="" loading="lazy" draggable="false"><img src="cassino-local/colheita/joias/roxo-6.png" width="80" height="80" alt="" loading="lazy" draggable="false"><img src="cassino-local/colheita/joias/vermelho-6.png" width="80" height="80" alt="" loading="lazy" draggable="false"><img src="cassino-local/colheita/joias/azul-5.png" width="64" height="64" alt="" loading="lazy" draggable="false"><img src="cassino-local/colheita/joias/verde-1.png" width="48" height="48" alt="" loading="lazy" draggable="false"></div>
+              <div class="nov-texto"><strong>Paraguaios de cara nova</strong><p>A fazenda ocupa a tela toda, em pixel art, e anoitece nos giros grátis. As compras e os valores ficam à vista, e a aposta máxima subiu pra 5.000. As pedras também são novas: vão dos cacos, no nível 1, até a caveira, no nível 7. O Bônus e o Super bônus agora começam no nível 1, com bem mais medalhas caindo no começo.</p></div>
+            </li>
+            <li class="nov-cartao nov-largo">
+              <div class="nov-arte nov-noite" aria-hidden="true"><img src="cassino-local/colheita/memes/verde.webp" width="72" height="72" alt="" loading="lazy" draggable="false" class="nov-meme"><img src="cassino-local/colheita/memes/azul.webp" width="72" height="72" alt="" loading="lazy" draggable="false" class="nov-meme"><img src="cassino-local/colheita/memes/roxo.webp" width="72" height="72" alt="" loading="lazy" draggable="false" class="nov-meme"><img src="cassino-local/colheita/especiais/pipoca.png" width="64" height="64" alt="" loading="lazy" draggable="false"><img src="cassino-local/colheita/especiais/moeda.png" width="64" height="64" alt="" loading="lazy" draggable="false"></div>
+              <div class="nov-texto"><strong>Paraguaios ao vivo</strong><p>Dá pra assistir ao amigo jogando na hora, apostar de carona nos giros dele ou juntar a call numa vaquinha pra comprar o bônus.</p></div>
+            </li>
+            <li class="nov-cartao">
+              <div class="nov-arte nov-portais" aria-hidden="true"><img src="cassino-local/portais/ceifador.png" width="88" height="88" alt="" loading="lazy" draggable="false" class="liso"><i class="nov-portal"></i><img src="cassino-local/portais/cristal.png" width="88" height="88" alt="" loading="lazy" draggable="false" class="liso"></div>
+              <div class="nov-texto"><strong>Portais</strong><p>Caça-níquel novo, em pixel art: grupos de 5 ou mais símbolos explodem, os Portais crescem a cada vitória e se multiplicam quando se juntam. Aposta de 5 a 10.000.</p></div>
+            </li>
+            <li class="nov-cartao">
+              <div class="nov-arte nov-xadrez" aria-hidden="true"><img src="xadrez/chessnut/wK.svg" width="104" height="104" alt="" loading="lazy" draggable="false" class="liso"><img src="xadrez/chessnut/bQ.svg" width="104" height="104" alt="" loading="lazy" draggable="false" class="liso"></div>
+              <div class="nov-texto"><strong>Xadrez</strong><p>Contra um amigo da call, valendo coins ou não, com relógio e revanche. Quem assiste pode apostar em um dos dois. E tem o Desafio do Chefão: 100 milhões de coins pra quem ganhar dele. Boa sorte.</p></div>
+            </li>
+            <li class="nov-cartao">
+              <div class="nov-arte nov-pista" aria-hidden="true"><img src="dados/capa.png" width="120" height="80" alt="" loading="lazy" draggable="false" class="nov-dados"><img src="cavalos/capa.png" width="128" height="96" alt="" loading="lazy" draggable="false"></div>
+              <div class="nov-texto"><strong>Dados e Cavalos</strong><p>Duas mesas novas na call. Nos Dados todo mundo aposta na soma e alguém da call joga, até sair um 7. Nos Cavalos são seis por páreo, com cotação nova a cada corrida: aposte em quem vence ou em quem chega no pódio.</p></div>
+            </li>
+            <li class="nov-cartao nov-largo">
+              <div class="nov-arte nov-feltro" aria-hidden="true"><img src="baralho/4_of_diamonds.png" width="96" height="128" alt="" loading="lazy" draggable="false"><img src="baralho/5_of_clubs.png" width="96" height="128" alt="" loading="lazy" draggable="false" class="nov-carta"><img src="fichas/ciano-4.png" width="64" height="64" alt="" loading="lazy" draggable="false"><img src="fichas/preta-7.png" width="64" height="64" alt="" loading="lazy" draggable="false"></div>
+              <div class="nov-texto"><strong>Bacará e fichas de 500 mil</strong><p>A call aposta no jogador, na banca ou no empate, e ganha quem chegar mais perto de 9. A ficha nova de 500 mil vale em todas as mesas de ficha.</p></div>
+            </li>
+            <li class="nov-cartao nov-largo">
+              <div class="nov-arte nov-fama" aria-hidden="true"><img src="cassino/boteco/medalha-2.png" width="44" height="56" alt="" loading="lazy" draggable="false"><img src="cassino/trofeu.png" width="96" height="96" alt="" loading="lazy" draggable="false"><img src="cassino/boteco/medalha-3.png" width="44" height="56" alt="" loading="lazy" draggable="false"></div>
+              <div class="nov-texto"><strong>Missão do dia e fama</strong><p>Todo dia tem uma missão igual pra turma toda, que paga F$ no seu cassino. Dados, Cavalos e Bacará também dão fama, e com 3 pessoas ou mais na mesa ela sobe mais rápido.</p></div>
+            </li>
+          </ul>
+          <h4>No app</h4>
+          <ul class="nov-linhas">
+            <li>
+              <span class="nov-icone" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10a5 5 0 0 1 5 5v3a3 3 0 0 1-5.4 1.8L15.3 15H8.7l-1.3 1.8A3 3 0 0 1 2 15v-3a5 5 0 0 1 5-5zM7 10v3M5.5 11.5h3M15.5 10.5h.01M17.5 12.5h.01"/></svg></span>
+              <div class="nov-texto"><strong>Passar o controle</strong><p>Deixe um amigo da call jogar pelo seu PC. Quem assiste à sua transmissão pede, você aceita, e ele joga com controle ou com teclado e mouse. Só no app de PC, e quem empresta precisa do Windows. Pra jogar com controle, quem empresta instala antes o driver gratuito ViGEmBus.</p></div>
+            </li>
+            <li>
+              <span class="nov-icone" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.200 2 2 0 0 1 4.100 2h3a2 2 0 0 1 2 1.700c.1 1 .4 1.900.7 2.800a2 2 0 0 1-.5 2.100L8.100 9.900a16 16 0 0 0 6 6l1.300-1.300a2 2 0 0 1 2.100-.4c.9.3 1.800.6 2.800.7a2 2 0 0 1 1.700 2z"/></svg></span>
+              <div class="nov-texto"><strong>Ligação privada no Vidro</strong><p>A ligação com um amigo agora tem o visual de vidro, com a cor de cada pessoa, igual à call do canal.</p></div>
+            </li>
+            <li>
+              <span class="nov-icone" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.500a8.400 8.400 0 0 1-12.200 7.500L3 21l2-5.800A8.400 8.400 0 1 1 21 11.500z"/><path d="M9 11.500h.01M12.500 11.500h.01M16 11.500h.01"/></svg></span>
+              <div class="nov-texto"><strong>Mensagem privada com som</strong><p>Chegou mensagem de amigo, toca um aviso. Dá pra desligar nas configurações, e no Não perturbe ele não toca.</p></div>
+            </li>
+            <li>
+              <span class="nov-icone" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4zM15.500 8.500a5 5 0 0 1 0 7M18.500 5.500a9 9 0 0 1 0 13"/></svg></span>
+              <div class="nov-texto"><strong>Só os sons padrão</strong><p>Em Configurações → Som, dá pra ouvir só os toques do app quando alguém entra ou sai, sem os áudios dos amigos. A gravação da call agora toca um aviso quando começa e quando termina.</p></div>
+            </li>
+            <li>
+              <span class="nov-icone" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.600 5.100A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3 3.700M6.500 6.500A17 17 0 0 0 2 12s4 7 10 7a9.700 9.700 0 0 0 5.400-1.600M9.900 9.900a3 3 0 0 0 4.200 4.200"/></svg></span>
+              <div class="nov-texto"><strong>Bônus sem spoiler</strong><p>No Portais e nos Paraguaios, suas coins só mostram o prêmio quando a animação termina. Antes elas entregavam o resultado na compra.</p></div>
+            </li>
+            <li>
+              <span class="nov-icone" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.700 6.300a4 4 0 0 0-5.300 5.200L3 18l3 3 6.500-6.400a4 4 0 0 0 5.200-5.300L15 12l-3-3z"/></svg></span>
+              <div class="nov-texto"><strong>Correções</strong><p>Mensagens não se perdem mais quando a internet cai e volta, a voz continua tentando reconectar, aposta aberta num canal apagado volta pra carteira, e o 21 não some com o pote quando todo mundo estoura. Na roleta, apostar nos dois lados quase não dá mais fama.</p></div>
+            </li>
+          </ul>
+        </section>
         <div id="whats-new-5-5-3" class="whats-new-older hidden">
           <h4>E o que chegou na 5.5.3</h4>
           <ul class="whats-new-list">
