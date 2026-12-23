@@ -2527,6 +2527,23 @@ test('vaga extra da barraquinha some quando a Vila perde o bônus (e a oferta ne
   assert.ok(!R.acoes.porNaBarraca(e, base, 'trigo', 2, 2, t0).ok, 'não dá pra anunciar fora das vagas');
 });
 
+test('todo jogo, freguês, funcionário e cliente especial do cassino tem arte própria', () => {
+  const tem = f => fs.existsSync(new URL(`../public/cassino/${f}.png`, import.meta.url));
+  const faltam = [];
+  for (const id of R.CK.IDS) {
+    const p = R.PECAS[id];
+    if (!p.pasta) continue; // caça-níquel, 21, roleta e poker vêm do pacote em cassino-local (fora do git)
+    for (const d of p.giros || [p]) for (let nv = 0; nv < R.CK.MATERIAIS.length; nv++) if (!tem(`${p.pasta}/${d.img}-${nv}`)) faltam.push(`${d.img}-${nv}`);
+  }
+  const gente = [...Object.values(R.FUNCIONARIOS).map(f => f.corpo), ...Object.keys(R.CK.EVENTOS), ...Array.from({ length: 16 }, (_, i) => `cliente${i + 1}`)];
+  for (const g of gente) if (!tem(`gente/${g}`)) faltam.push(g);
+  assert.deepEqual(faltam, []);
+  // cada piso e parede tem amostra na Loja (sem ela o cartão mostrava "undefined")
+  const tela = fs.readFileSync(new URL('../public/cassino.js', import.meta.url), 'utf8');
+  for (const [lista, classe] of [[R.CHAOS, 'chao'], [R.PAREDES, 'parede']]) for (const id of Object.keys(lista)) assert.ok(tela.includes(`${id}: '<span class="loja-amostra-${classe}"`), `amostra de ${id}`);
+  assert.deepEqual(R.CK.IDS.filter(id => !R.PECAS[id].pasta), ['caca', 'vinte', 'roleta', 'poker'], 'nenhum jogo usa a arte de outro');
+});
+
 test('toda imagem citada em public/cassino existe no disco', () => {
   const pub = new URL('../public/', import.meta.url);
   const faltam = ['cassino.js', 'cassino-clicker-ui.js', 'cassino.css', 'cassino-clicker.css'].flatMap(f =>

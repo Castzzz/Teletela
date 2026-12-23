@@ -5,7 +5,7 @@ Sprites do cassino e da roça (atividade idle):
 - chicken and pen (CC0) — https://opengameart.org/content/chicken-and-pen → galinhas.png
 - Farming Crops 16x16, de josehzz (CC0) — https://opengameart.org/content/farming-crops-16x16 → plantas.png
 - 100 Free Pixel Art Foods, de Alex Kovacs (CC BY 4.0) — https://alexkovacsart.itch.io/free-pixel-art-foods → ícones de comida e bebida (drink_wine, drink_pinacolada e snack_popcorn foram desenhados pra Teletela no mesmo estilo)
-- Fantasy RPG Character Base (demo), de Franuka (CC BY 4.0) — https://franuka.itch.io/rpg-character-base → corpo01–03.png
+- Fantasy RPG Character Base (demo), de Franuka (CC BY 4.0) — https://franuka.itch.io/rpg-character-base → corpo01–03.png; as folhas de gente/ são esse corpo com roupa, cabelo e chapéu desenhados pra Teletela (scripts/arte-gente.py)
 - Kyrise's Free 16x16 RPG Icon Pack V1.3, de Kyrise (CC BY 4.0) — https://kyrise.itch.io/ → gorjeta-moeda.png (em public/cassino-local/)
 O salão do cassino (public/cassino-local/) é do "2D Top Down Pixel Art Tileset Casino", de Jephed / Game Between
 The Lines; fica fora do git até o autor confirmar que pode redistribuir. As fotos dos amigos também ficam fora.
@@ -50,3 +50,4 @@ Novos sprites da Fazenda 6.0 (CC0 / CC BY):
 - cerca_mad_*.png e prop_*.png: Kenney ("Tiny Farm" e "Tiny Town", CC0 — https://kenney.nl).
 - boteco/*.png: desenhados pro Teletela por scripts/arte-boteco.py.
 - botoes/*.svg: UI Pack 2.0, de Kenney (CC0) — https://kenney.nl/assets/ui-pack (cores trocadas pras do cassino).
+- andares/ (mesas de dados, cavalos, bacará, roleta VIP e poker VIP, tapetes, parede e enfeites): desenhados pra Teletela (scripts/arte-andares.py).

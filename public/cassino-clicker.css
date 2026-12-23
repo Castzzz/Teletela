@@ -311,17 +311,10 @@
 /* isolation: o z-index da camada fica preso na cena (a Loja e as janelas passam por cima) */
 .cassino-cena[data-cena="cassino"].com-clicker { padding-left: 4.5rem; isolation: isolate; }
 
-/* Peças com arte provisória (até o pacote de arte): tom diferente e plaquinha com o nome */
-.cassino-obj.provisoria > :is(img, .cassino-slot) { filter: var(--tom, none); }
-.cassino-obj.obj-mesadados { --tom: hue-rotate(95deg) saturate(1.3); }
-.cassino-obj.obj-cavalos { --tom: hue-rotate(-70deg) saturate(1.2); }
-.cassino-obj.obj-bacara { --tom: sepia(.6) saturate(2) hue-rotate(-20deg); }
-.cassino-obj.obj-roletavip { --tom: hue-rotate(200deg) saturate(1.5); }
-.cassino-obj.obj-pokervip { --tom: grayscale(.4) sepia(.5) saturate(1.8) hue-rotate(-35deg); }
-.cassino-obj.provisoria .cassino-placa-maq {
-  position: absolute; left: 50%; bottom: -2px; translate: -50% 0; padding: 1px 5px; border-radius: 4px; white-space: nowrap;
-  background: rgb(24 20 37 / 88%); color: #fee761; font: 700 calc(var(--k, 2) * 4.2px)/1.2 "Bricolage Grotesque", sans-serif; pointer-events: none;
-}
+/* Entrada dos andares de cima: passadeira com os postes (arte: scripts/arte-andares.py) */
+.cassino-sala[data-andar="a1"] .cassino-porta { background: url(cassino/andares/entrada-a1.png) 0 0 / 100% 100%; box-shadow: none; opacity: 1; }
+.cassino-sala[data-andar="a2"] .cassino-porta { background: url(cassino/andares/entrada-a2.png) 0 0 / 100% 100%; box-shadow: none; opacity: 1; }
+.cassino-sala[data-andar="vip"] .cassino-porta { background: url(cassino/andares/entrada-vip.png) 0 0 / 100% 100%; box-shadow: none; opacity: 1; }
 
 .ck-medalha { position: absolute; right: calc(var(--k, 2) * -2px); bottom: calc(var(--k, 2) * -3px); width: calc(var(--k, 2) * 8px) !important; height: calc(var(--k, 2) * 10px) !important; image-rendering: pixelated; }
 /* Arrumando o salão: quanto cada mesa rende a mais por causa do lugar */
@@ -377,11 +370,7 @@
 .ck-chamado i { position: absolute; left: .4rem; right: .4rem; bottom: .2rem; height: 3px; border-radius: 2px; background: #feae34; transform: scaleX(var(--resta, 1)); transform-origin: 0 50%; }
 .esp-baleia .ck-chamado { border-color: #2ce8f5; } .esp-baleia .ck-chamado i { background: #2ce8f5; }
 :is(.esp-trapaceiro, .esp-fiscal) .ck-chamado { border-color: #e43b44; } :is(.esp-trapaceiro, .esp-fiscal) .ck-chamado i { background: #e43b44; }
-.cassino-pessoa.esp-fiado .corpo { filter: sepia(.5) saturate(1.4); }
-.cassino-pessoa.esp-baleia .corpo { filter: drop-shadow(0 0 4px #2ce8f5) saturate(1.6); }
-.cassino-pessoa.esp-trapaceiro .corpo { filter: brightness(.55) contrast(1.2); }
-.cassino-pessoa.esp-azarao .corpo { filter: hue-rotate(80deg) saturate(1.5); }
-.cassino-pessoa.esp-fiscal .corpo { filter: grayscale(.9) brightness(.9); }
+.cassino-pessoa.esp-baleia .corpo { filter: drop-shadow(0 0 4px #2ce8f5); }
 
 /* ---- Loja: linhas (no lugar dos cartões grandes) e abas por moeda ---- */
 .cassino-loja-lista:has(> .loja-linha) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); gap: .5rem; align-content: start; }

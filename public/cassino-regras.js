@@ -226,13 +226,13 @@ export const UPGRADE_BAR = {
 };
 export const reservaCeleiro = e => Object.keys(e.fabricas || {}).length > 0 ? CELEIRO_RESERVA + (e.niveis?.moinho || 0) * 5 : 0;
 
-// Equipe contratável (corpo = boneco de cassino/corpo0N.png). Só o cargo aparece;
+// Equipe contratável (corpo = boneco de cassino/gente/, feito por scripts/arte-gente.py). Só o cargo aparece;
 // as chaves antigas (neves, ll…) ficam porque estão nos saves.
 export const FUNCIONARIOS = {
-  neves:   { cargo: 'Barman',    custo: 5000,  corpo: 1, efeito: `O bar vende a colheita ${Math.round((BARMAN - 1) * 100)}% mais cara` },
-  ll:      { cargo: 'Crupiê',    custo: 15000, corpo: 2, efeito: '+20% nas mesas de 21 e poker' },
-  gg:      { cargo: 'Segurança', custo: 20000, corpo: 3, efeito: '+30% nos caça-níqueis e roletas' }, // 5.2: era +4 h de cofre (quase ninguém aproveitava)
-  cast:    { cargo: 'Gerente',   custo: 50000, corpo: 1, efeito: '+10% em tudo' },
+  neves:   { cargo: 'Barman',    custo: 5000,  corpo: 'barman', efeito: `O bar vende a colheita ${Math.round((BARMAN - 1) * 100)}% mais cara` },
+  ll:      { cargo: 'Crupiê',    custo: 15000, corpo: 'crupie', efeito: '+20% nas mesas de 21 e poker' },
+  gg:      { cargo: 'Segurança', custo: 20000, corpo: 'seguranca', efeito: '+30% nos caça-níqueis e roletas' }, // 5.2: era +4 h de cofre (quase ninguém aproveitava)
+  cast:    { cargo: 'Gerente',   custo: 50000, corpo: 'gerente', efeito: '+10% em tudo' },
 };
 
 // Árvore das estrelas: o que se aprende aqui fica pra sempre, passando por todo reset. Cada poder se
@@ -442,22 +442,23 @@ export const PECAS = {
   // Boteco (térreo da 6.0): arte de scripts/arte-boteco.py, um desenho por material (sufixo -0 a -4).
   // assentos: onde o cliente senta, em px da peça [x do meio, y do pé, pra onde olha].
   sinuca: {
-    nome: 'Sinuca', w: 14, h: 8, px: [110, 62], boteco: true,
+    nome: 'Sinuca', w: 14, h: 8, px: [110, 62], pasta: 'boteco',
     giros: [
       { w: 14, h: 8, px: [110, 62], img: 'sinuca', assentos: [[-6, 40, 2], [116, 40, 1], [40, 69, 3]] },
       { w: 8, h: 13, px: [62, 104], img: 'sinuca-pe', assentos: [[-6, 60, 2], [68, 60, 1], [30, 111, 3]] },
     ],
   },
-  truco:  { nome: 'Truco',  w: 8, h: 8, px: [64, 62], img: 'truco',  boteco: true, assentos: [[31, 17, 0], [8, 38, 2], [56, 38, 1], [31, 62, 3]] },
-  domino: { nome: 'Dominó', w: 8, h: 8, px: [62, 60], img: 'domino', boteco: true, assentos: [[31, 15, 0], [8, 36, 2], [54, 36, 1], [31, 59, 3]] },
+  truco:  { nome: 'Truco',  w: 8, h: 8, px: [64, 62], img: 'truco',  pasta: 'boteco', assentos: [[31, 17, 0], [8, 38, 2], [56, 38, 1], [31, 62, 3]] },
+  domino: { nome: 'Dominó', w: 8, h: 8, px: [62, 60], img: 'domino', pasta: 'boteco', assentos: [[31, 15, 0], [8, 36, 2], [54, 36, 1], [31, 59, 3]] },
   velha:     { nome: 'Caça-níquel do boteco', w: 2, h: 6, px: [16, 48] },
-  engradado: { nome: 'Engradado de cerveja', w: 5, h: 5, px: [38, 40], boteco: true, img: 'engradado' },
-  // Arte provisória (img de outra peça): andares de cima, ainda sem desenho próprio.
-  mesadados: { nome: 'Mesa de dados',      w: 12, h: 7,  px: [96, 50],  img: 'blackjack', provisoria: true },
-  cavalos:   { nome: 'Corrida de cavalos', w: 15, h: 7,  px: [118, 54], img: 'roleta', provisoria: true },
-  bacara:    { nome: 'Bacará',             w: 12, h: 7,  px: [96, 50],  img: 'blackjack', provisoria: true },
-  roletavip: { nome: 'Roleta VIP',         w: 15, h: 7,  px: [118, 54], img: 'roleta', provisoria: true },
-  pokervip:  { nome: 'Poker VIP',          w: 14, h: 11, px: [110, 83], img: 'poker-duplo', provisoria: true },
+  engradado: { nome: 'Engradado de cerveja', w: 5, h: 5, px: [38, 40], pasta: 'boteco', img: 'engradado' },
+  // Grande Salão e Sala VIP: arte de scripts/arte-andares.py, também com um desenho por material.
+  mesadados: { nome: 'Mesa de dados',      w: 12, h: 7,  px: [96, 50],  img: 'mesadados', pasta: 'andares' },
+  cavalos:   { nome: 'Corrida de cavalos', w: 15, h: 7,  px: [118, 54], img: 'cavalos',   pasta: 'andares' },
+  bacara:    { nome: 'Bacará',             w: 12, h: 7,  px: [96, 50],  img: 'bacara',    pasta: 'andares' },
+  roletavip: { nome: 'Roleta VIP',         w: 15, h: 7,  px: [118, 54], img: 'roletavip', pasta: 'andares' },
+  pokervip:  { nome: 'Poker VIP',          w: 14, h: 11, px: [110, 83], img: 'pokervip',  pasta: 'andares',
+    assentos: [[32, 14, 0], [77, 14, 0], [8, 39, 2], [102, 39, 1], [32, 80, 3], [54, 80, 3], [77, 80, 3]] },
   banquinho: { nome: 'Banquinho',       w: 2,  h: 3,  px: [16, 20] },
   cadeira: {
     nome: 'Cadeira', w: 2, h: 4, px: [13, 27],
