@@ -904,6 +904,86 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 :root[data-vidro] .lounge-users-grid > .lounge-user-card:has(.user-avatar-wrap.is-speaking)::after { opacity: 1; }
 :root[data-vidro] .lounge-users-grid > .lounge-user-card .user-avatar-wrap.is-speaking { animation: none; }
 :root[data-vidro] .lounge-users-grid > .lounge-user-card .user-avatar-wrap.is-speaking .speaking-halo { box-shadow: none; }
+/* ---------- Ligação privada ---------- */
+/* A mesma cara da call do canal: painel de vidro, cartões na cor da pessoa e os botões numa barra flutuando. */
+:root[data-vidro] #private-room {
+  overflow: hidden; border: 1px solid var(--vidro-borda); border-radius: var(--panel-radius);
+  background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta), var(--vidro-tinta));
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), var(--vidro-sombra);
+}
+:root[data-vidro] #private-room :is(.private-room-stage, .private-room-top, .private-room-chat) { background: transparent; border-color: var(--vidro-borda); }
+:root[data-vidro] .private-room-icon:hover { background: var(--vidro-peca-hover); }
+:root[data-vidro] .private-room-person {
+  position: relative; padding: 16px; border: 0; border-radius: 28px; overflow: hidden; isolation: isolate;
+  background:
+    radial-gradient(60% 70% at 50% 42%, color-mix(in srgb, var(--cor-pessoa, var(--accent-brand)) 55%, transparent), transparent 72%),
+    linear-gradient(165deg, color-mix(in srgb, var(--cor-pessoa, var(--accent-brand)) 28%, rgb(var(--vidro-base))), rgb(var(--vidro-base) / .85));
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 12px 30px rgb(0 0 0 / .25);
+  transition: scale 160ms ease-out;
+}
+:root[data-vidro][data-theme="claro"] .private-room-person {
+  background:
+    radial-gradient(60% 70% at 50% 42%, color-mix(in srgb, var(--cor-pessoa, var(--accent-brand)) 45%, transparent), transparent 72%),
+    linear-gradient(165deg, color-mix(in srgb, var(--cor-pessoa, var(--accent-brand)) 22%, #fff), rgb(255 255 255 / .8));
+}
+:root[data-vidro] .private-room-person .private-room-avatar { box-shadow: 0 10px 30px rgb(0 0 0 / .3); }
+/* Quem fala acende a borda do cartão, igual no canal (só opacidade e escala: liga e desliga a cada sílaba). */
+:root[data-vidro] .private-room-person::after {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
+  box-shadow: inset 0 0 0 3px var(--accent-brand), inset 0 0 24px color-mix(in srgb, var(--accent-brand) 45%, transparent);
+  opacity: 0; transition: opacity 160ms ease-out;
+}
+:root[data-vidro] .private-room-person[data-speaking="true"] { scale: 1.02; }
+:root[data-vidro] .private-room-person[data-speaking="true"]::after { opacity: 1; }
+/* Nome na cápsula do canto. */
+:root[data-vidro] #private-room:not(.has-screens) .private-room-person figcaption {
+  position: absolute; left: 12px; bottom: 12px; max-width: calc(100% - 24px); padding: 5px 11px; border-radius: 999px;
+  background: rgb(0 0 0 / .35); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14);
+}
+:root[data-vidro] #private-room:not(.has-screens) .private-room-person strong { font-size: 13px; color: #fff; }
+:root[data-vidro][data-theme="claro"] #private-room:not(.has-screens) .private-room-person figcaption { background: rgb(255 255 255 / .86); box-shadow: inset 0 0 0 1px rgb(60 60 67 / .12); }
+:root[data-vidro][data-theme="claro"] #private-room:not(.has-screens) .private-room-person strong { color: var(--text-header); }
+/* Com tela aberta as pessoas viram pílulas em cima da barra. */
+:root[data-vidro] #private-room.has-screens .private-room-person { padding: 6px 14px 6px 6px; border-radius: 999px; }
+:root[data-vidro] .private-room-screen { border-radius: 18px; }
+:root[data-vidro] .private-room-screen:fullscreen { border-radius: 0; }
+:root[data-vidro] .private-room-controls {
+  margin: 0 auto 14px; width: fit-content; max-width: calc(100% - 28px); gap: 8px; padding: 8px 12px;
+  border: 1px solid var(--vidro-borda); border-radius: 999px;
+  background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta-forte), var(--vidro-tinta-forte));
+  -webkit-backdrop-filter: var(--vidro-desfoque); backdrop-filter: var(--vidro-desfoque);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), var(--vidro-sombra);
+}
+:root[data-vidro] #private-room.has-screens .private-room-controls { margin-top: 12px; }
+:root[data-vidro] .private-room-btn:not(.private-room-hang) { width: 46px; height: 46px; border-color: transparent; background: var(--vidro-peca); }
+:root[data-vidro] .private-room-btn:not(.private-room-hang):hover { background: var(--vidro-peca-hover); }
+:root[data-vidro] .private-room-hang { height: 46px; }
+:root[data-vidro] :is(#private-room-chat-toggle, #private-room-fullscreen)[aria-pressed="true"] { background: var(--text-header); color: rgb(var(--vidro-base)); }
+:root[data-vidro] :is(#private-room-mute, #private-room-deafen)[aria-pressed="true"] { background: color-mix(in srgb, var(--accent-red) 24%, var(--vidro-peca)); }
+:root[data-vidro] #private-room-share[aria-pressed="true"] { background: var(--accent-green); }
+
+/* No celular a sala cobre o app inteiro: leva o fundo do vidro junto, senão os canais aparecem por trás. */
+@media (max-width: 760px) {
+  :root[data-vidro] #private-room { border: 0; border-radius: 0; background: var(--vidro-fundo); background-color: #0b0c16; }
+  :root[data-vidro][data-theme="claro"] #private-room { background-color: #f3f3f8; }
+  html.has-personal-wallpaper[data-vidro] #private-room { background: var(--bg-tertiary) var(--personal-wallpaper) center / cover; }
+}
+
+/* O cartão de ligando, tocando e em ligação: uma janelinha de vidro no topo. */
+:root[data-vidro] #private-dialog {
+  border: 1px solid var(--vidro-borda); border-radius: 26px; padding: 16px;
+  background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta-forte), var(--vidro-tinta-forte));
+  -webkit-backdrop-filter: blur(26px) saturate(170%); backdrop-filter: blur(26px) saturate(170%);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 20px 60px rgb(0 0 0 / .4);
+}
+:root[data-vidro] .private-call-btn:not(.private-call-hang, .private-call-answer) { background: var(--vidro-peca); border-color: var(--vidro-borda); }
+:root[data-vidro] .private-call-btn:not(.private-call-hang, .private-call-answer):hover { background: var(--vidro-peca-hover); }
+:root[data-vidro] #private-dialog .private-call-btn:focus-visible { outline-color: color-mix(in srgb, var(--text-header) 60%, transparent); }
+/* Modo leve: sem desfoque, então o fundo é cheio. */
+:root[data-vidro].light-mode :is(#private-dialog, .private-room-controls) {
+  -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--vidro-reflexo), rgb(var(--vidro-base));
+}
+
 /* Transmitir vira um botão de vidro discreto: quem manda no palco são as pessoas. */
 :root[data-vidro] .btn-share-primary {
   padding: 10px 20px; border: 1px solid var(--vidro-borda); border-radius: 999px; font-size: 14px; font-weight: 600;

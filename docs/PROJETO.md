@@ -1356,6 +1356,9 @@ Quem transmite manda `sharing: true` no `private-state`; o outro abre uma `SfuSe
 viewer `kind: 'screen'` com o socket do par (`private-active.peer`) e fecha ao receber
 `false`. O som da tela recebida segue o "desativar áudio" da ligação.
 
+No Vidro, a sala e o cartão da ligação têm estilo próprio em `vidro.css` ("Ligação privada"), igual aos cartões da
+call do canal; `fillRoom` põe a `--cor-pessoa`. No celular a sala cobre o app, então leva o fundo inteiro.
+
 Teste completo com voz: `PRIVATE_CALL_TEST=1` em `tests/controls-friends-browser.cjs`
 precisa de um SFU compilado do código atual (`go build -o <pasta temporária>/sfu ./sfu`;
 o `telinha-sfu` antigo da raiz recusa as senhas novas) e de
