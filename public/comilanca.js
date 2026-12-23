@@ -102,8 +102,15 @@ export function configurarComilanca({ socket, appState, showToast }) {
   let armado = null; // { modo, timer }: primeiro toque numa compra (confirmação)
   let presente = false; // ainda tem o Super bônus grátis (o servidor diz no 'ver')
   let niveis = Object.fromEntries(CORES.map(c => [c, 0]));
+  // Estado social: salas ao vivo, espectador sincronizado, carona e vaquinha
+  let euChave = null, salasAbertas = [], salaAtual = null, assistindo = null;
+  let escalaVisual = 1, jogadaSeqAtiva = 0, carteiraPosGiro = null;
+  let caronaCfg = { ativo: false, iAposta: 1, acompanharCompras: false, girosRestantes: null };
+  let vaquinhaFormAberta = false, vaqOcupada = false, contagemTimer = null, filaJogadas = [];
   const historico = [];
   const ativo = () => !palco.hidden && aba === 'comilanca';
+  const minhaChave = () => euChave || (!assistindo ? salaAtual?.hostChave : null) || null;
+  const podePular = () => !assistindo && !(jogada?.vaquinha && salaAtual?.hostChave !== minhaChave());
   const tocar = criarSons(appState, ativo, () => lerVolume('efeitos'));
   const aposta = () => APOSTAS[iAposta];
   const comConta = () => Boolean(appState.myUser?.accountId);
@@ -111,7 +118,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
   // Animação pela API (e não keyframe CSS): o app pausa as animações CSS com a janela em
   // segundo plano, e uma entrada pausada no começo deixaria a peça invisível.
   const animar = (el, quadros, opcoes) => (reduzido() || !el.animate ? null : el.animate(quadros, opcoes));
-  status.textContent = 'Solo · aposta de 5 a 5.000';
+  status.textContent = 'Ao vivo · solo, carona ou vaquinha';
 
   // ---------- Carteira (a mesma de todas as atividades) ----------
   function novaCarteira(c) {
@@ -123,11 +130,35 @@ export function configurarComilanca({ socket, appState, showToast }) {
     carteira = ev.detail.carteira;
     if (ativo() && !rodando) desenharControles();
   });
+  function pedirSocial(pedido) {
+    return new Promise(resolve => socket.timeout(6000).emit('comilanca', pedido,
+      (erro, r) => resolve(erro ? { erro: 'O servidor não respondeu.' } : r || {})));
+  }
   window.addEventListener('teletela-aba-jogo', ev => {
+    const eraAtivo = ativo();
     aba = ev.detail.jogo;
-    if (!ativo()) { auto = 0; fecharAuto(); return; }
+    if (!ativo()) {
+      auto = 0; fecharAuto();
+      if (eraAtivo && comConta()) {
+        assistindo = null; salaAtual = null; escalaVisual = 1; vaquinhaFormAberta = false;
+        jogo.classList.remove('assistindo');
+        socket.emit('comilanca', { acao: 'sair-jogo' }, () => {});
+      }
+      return;
+    }
     titulo.textContent = 'Paraguaios';
-    if (comConta()) socket.timeout(6000).emit('comilanca', { acao: 'ver' }, (erro, r) => { if (!erro && r?.carteira) novaCarteira(r.carteira); presente = Boolean(!erro && r?.presente); desenharControles(); });
+    if (comConta()) {
+      pedirSocial({ acao: 'ver' }).then(r => {
+        if (r?.carteira) novaCarteira(r.carteira);
+        presente = Boolean(r?.presente);
+        if (r?.minhaChave) euChave = r.minhaChave;
+        if (r?.sala) salaAtual = r.sala;
+        if (Array.isArray(r?.salas)) salasAbertas = r.salas;
+        desenharSocial();
+        desenharControles();
+      });
+    }
+    desenharSocial();
     desenharControles();
     if (!amigosEl.length && !rodando) montarMesaInicial();
   });
@@ -812,15 +843,16 @@ export function configurarComilanca({ socket, appState, showToast }) {
         if (ev.valor) {
           total = ev.total;
           const multAposta = jogada ? ev.valor / jogada.aposta : 0;
-          voar('+' + fmt(ev.valor), ...ev.para, ev.simbolo.t === 'moeda' ? '#fff0a8' : COR_CLARA[corNome], multAposta);
+          const valExibido = ev.valor * escalaVisual;
+          voar('+' + fmt(valExibido), ...ev.para, ev.simbolo.t === 'moeda' ? '#fff0a8' : COR_CLARA[corNome], multAposta);
           if (multAposta >= 5 || (ev.simbolo.t === 'gema' && niveis[corNome] >= 4)) {
             tremerCaixa(multAposta >= 5 ? 4.5 : 2.5, 160);
             faiscas(...ev.para, cor, multAposta >= 5 ? 8 : 5);
           } else if (corrente >= 5 && corrente % 2 === 1) {
             faiscas(...ev.para, cor, 4);
           }
-          pulsarGanho(acumulado + ev.total);
-          ganhoPegada = Math.round((ganhoPegada + ev.valor) * 100) / 100;
+          pulsarGanho((acumulado + ev.total) * escalaVisual);
+          ganhoPegada = Math.round((ganhoPegada + valExibido) * 100) / 100;
           mostrarGanhoAmigo(ev.amigo, ganhoPegada);
           const freq = PENTATONICA[Math.min(corrente - 1, PENTATONICA.length - 1)];
           tocar.tom([[freq, 0]], { onda: 'sine', dura: .14, volume: .08 });
@@ -1246,6 +1278,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
       };
       // Terminou de contar: o valor fica na tela até um toque ou alguns segundos.
       const dica = painel.querySelector('small');
+      if (dica) dica.textContent = podePular() ? 'Toque pra pular' : 'Sincronizado com o host';
       let fechou = false;
       const fechar = () => {
         if (fechou) return;
@@ -1254,18 +1287,18 @@ export function configurarComilanca({ socket, appState, showToast }) {
         pular = null;
         audioMeme?.parar(700);
         const a = animar(painel, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
-        setTimeout(() => { painel.hidden = true; if (dica) dica.textContent = 'Toque pra pular'; resolve(); }, a ? 260 : 0);
+        setTimeout(() => { painel.hidden = true; if (dica) dica.textContent = podePular() ? 'Toque pra pular' : 'Sincronizado com o host'; resolve(); }, a ? 260 : 0);
       };
       let esperaFechar = null;
       const fim = () => {
         if (acabou) return;
         acabou = true;
         clearInterval(passo); clearInterval(fogos);
-        contador.textContent = valorTexto(premio);
+        contador.textContent = valorTexto(premio * escalaVisual);
         if (mostrada < alcance.length - 1) trocar(alcance.length - 1);
         tocar.tom([[784, 0], [988, .1], [1175, .2], [1568, .32]], { dura: .5, volume: .09 });
         animar(contador, [{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-        if (dica) dica.textContent = 'Toque pra continuar';
+        if (dica) dica.textContent = podePular() ? 'Toque pra continuar' : 'Sincronizado com o host';
         pular = fechar;
         // no giro automático fecha mais rápido, pra não travar a sequência
         esperaFechar = setTimeout(fechar, auto > 0 ? 1800 : tempo(meio ? 3000 : 4000));
@@ -1285,7 +1318,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         const t = Math.min(1, (performance.now() - inicio) / duracao);
         // começa a 1/4 da velocidade média e termina acelerado
         const v = de + (premio - de) * (.25 * t + .75 * t ** 3);
-        contador.textContent = valorTexto(v);
+        contador.textContent = valorTexto(v * escalaVisual);
         const k = alcance.findLastIndex(([m]) => v / baseAposta >= m);
         if (k > mostrada) trocar(k);
         if (performance.now() - ultimoTique > 105) { ultimoTique = performance.now(); tocar.tom([[600 + 560 * t, 0]], { onda: 'square', dura: .04, volume: .025 }); }
@@ -1304,7 +1337,14 @@ export function configurarComilanca({ socket, appState, showToast }) {
     m.animate([{ transform: 'translateY(0) rotate(0deg)', opacity: 1 }, { transform: `translateY(${queda * .85}%) rotate(${giro * .85}deg)`, opacity: 1, offset: .85 }, { transform: `translateY(${queda}%) rotate(${giro}deg)`, opacity: 0 }],
       { duration: 1450 + Math.random() * 700, easing: 'cubic-bezier(.45, 0, .9, .55)' }).onfinish = () => m.remove();
   }
-  $('.comilanca-vitoria').addEventListener('click', () => pular?.());
+  function acionarPularLocal() {
+    if (!pular || !podePular()) return;
+    pular();
+    if (!assistindo && salaAtual?.qtdEspectadores > 0 && jogadaSeqAtiva) {
+      socket.emit('comilanca', { acao: 'pular-vitoria', jogadaSeq: jogadaSeqAtiva }, () => {});
+    }
+  }
+  $('.comilanca-vitoria').addEventListener('click', acionarPularLocal);
 
   function andar(el, ev, pulo = true) {
     if (ev.de && ev.para[0] !== ev.de[0]) el.classList.toggle('para-esquerda', ev.para[0] < ev.de[0]);
@@ -1339,40 +1379,41 @@ export function configurarComilanca({ socket, appState, showToast }) {
     }));
   }
 
-  // Um giro pago. Devolve true se deu certo (o auto continua) e false se parou.
-  // modo: null pro giro normal, ou a compra (caca, pipoca, grade, bonus, super).
-  // brinde: o Super bônus grátis do presente (aposta 5, não cobra).
-  async function girar(modo = null, brinde = false) {
-    if (rodando || !comConta()) return false;
-    rodando = true; desenharControles();
-    tocar.precarregar();
-    const compra = Boolean(modo);
-    const pedido = brinde ? { acao: 'presente' } : compra ? { acao: 'comprar', modo, aposta: aposta() } : { acao: 'girar', aposta: aposta() };
-    const r = await new Promise(resolve => socket.timeout(8000).emit('comilanca', pedido,
-      (erro, x) => resolve(erro ? { erro: 'O servidor não respondeu.' } : x || {})));
-    if (brinde && r.presente === false) presente = false;
-    if (r.erro) {
-      showToast(r.erro, 'error'); tocar('bater', 0, .25);
-      if (r.carteira) novaCarteira(r.carteira);
-      rodando = false; desenharControles();
-      return false;
+  // Reprodutor unificado: roda tanto giros do próprio jogador quanto transmissões da sala
+  // (Espectador, Carona e Vaquinha), mantendo 100% de sincronia de ritmo e Big Win.
+  async function reproduzirJogada(r, opts = {}) {
+    const {
+      apostaBase = aposta(),
+      custoBase = apostaBase,
+      compra = false,
+      remoto = false,
+      escala = 1,
+      premioExibido = r.premio,
+      turboRemoto = null,
+      vaquinha = false,
+      racha = null,
+      hostPremio = null,
+      jogadaSeq = 0,
+    } = opts;
+    const turboAntes = turbo;
+    if (turboRemoto != null) {
+      turbo = Boolean(turboRemoto);
+      grade.classList.toggle('turbo', turbo);
     }
-    const ap = aposta();
-    const custoJogada = compra ? precoCompra(modo, ap) : ap;
-    jogada = { aposta: ap, custo: custoJogada, compra };
-    // A aposta já saiu, mas o prêmio só aparece quando a turma terminar de comer. O servidor
-    // já avisou as mesas do saldo novo, então o contador de coins (21) desconta o prêmio
-    // segurado até o fim da animação, venha o saldo daqui ou das mesas.
-    window.teletelaPremioSegurado = r.premio;
-    novaCarteira(r.carteira);
+    rodando = true;
+    escalaVisual = escala;
+    jogadaSeqAtiva = jogadaSeq || r.jogadaSeq || 0;
+    jogada = { aposta: apostaBase, custo: custoBase, compra, vaquinha };
+    const hostEl = $('.cml-ganho-host');
+    if (hostEl) hostEl.hidden = true;
+    desenharControles();
+    tocar.precarregar();
     definirGanho(0, true);
-    // O valor por pedra da turma acompanha a escala da compra.
     fator = r.jogada.fator || 1;
     desenharTurma();
+
     let total = await tocarRodada(r.jogada.base, 0);
     const giros = $('.comilanca-giros');
-    // Começa nos giros que a entrada deu (o 'fim' do giro pago); os trevos do bônus somam
-    // na hora em que são pegos. O total final (bonus.length) seria spoiler.
     let totalGirosVisivel = r.jogada.base.eventos.at(-1)?.giros || Math.min(5, r.jogada.bonus.length);
     const FRASES_SAIDEIRA = [
       'Saideira!',
@@ -1395,7 +1436,6 @@ export function configurarComilanca({ socket, appState, showToast }) {
       giros.hidden = false;
       if (rodada.saideira) {
         totalGirosVisivel = Math.max(totalGirosVisivel, i + 1);
-        // "Falso fim": escurece rápido, dá flash + shake e explode a frase da Saideira!
         if (!reduzido()) { grade.classList.add('foco'); await espera(320); grade.classList.remove('foco'); }
         grade.classList.add('clarao'); setTimeout(() => grade.classList.remove('clarao'), 220);
         tremerCaixa(8, 340);
@@ -1420,25 +1460,85 @@ export function configurarComilanca({ socket, appState, showToast }) {
     pararClimaModo();
     atualizarSuspense(false);
     giros.hidden = true;
-    if (r.jogada.falha) await bugarGanho(r.premio);
-    definirGanho(r.premio, true);
-    const custo = custoJogada;
+    if (r.jogada.falha && !remoto) await bugarGanho(premioExibido);
+    definirGanho(premioExibido, true);
+    if (hostEl && remoto && hostPremio != null && escala !== 1) {
+      hostEl.textContent = `Host: +${inteiro(hostPremio)}`;
+      hostEl.hidden = false;
+    }
     jogada = null;
-    if (r.jogada.bonus.length > 0) {
-      if (r.premio >= custo) { tocar('fichas', 0, .4); pulsarGanho(); }
-      await mostrarAviso(inteiro(r.premio) + ' coins', `Fim do bônus · ${r.jogada.bonus.length} giros grátis`, 1800);
-    } else if (r.premio >= custo) {
+    if (r.jogada.bonus.length > 0 && !vaquinha) {
+      if (premioExibido >= custoBase) { tocar('fichas', 0, .4); pulsarGanho(); }
+      await mostrarAviso(inteiro(premioExibido) + ' coins', `Fim do bônus · ${r.jogada.bonus.length} giros grátis`, 1800);
+    } else if (premioExibido >= custoBase && !vaquinha) {
       tocar('fichas', 0, .4);
       pulsarGanho();
     }
+    if (vaquinha && Array.isArray(racha)) {
+      tocar('fichas', 0, .5);
+      pulsarGanho();
+      mostrarPlacarRacha(premioExibido, racha);
+    }
     window.teletelaPremioSegurado = 0;
-    novaCarteira(r.carteira); // agora com o prêmio no contador
-    historico.unshift({ premio: r.premio, custo });
-    $('.comilanca-historico').innerHTML = historico.slice(0, 14)
-      .map(({ premio: v, custo }) => `<span class="${v >= custo ? 'bom' : ''}">${v ? '+' + inteiro(v) : '0'}</span>`).join('');
+    if (r.carteira) novaCarteira(r.carteira);
+    else if (carteiraPosGiro && carteiraPosGiro.jogadaSeq === jogadaSeqAtiva) {
+      novaCarteira(carteiraPosGiro.carteira);
+      carteiraPosGiro = null;
+    }
+    if (!remoto || escala !== 1 || vaquinha) {
+      historico.unshift({ premio: premioExibido, custo: custoBase });
+      $('.comilanca-historico').innerHTML = historico.slice(0, 14)
+        .map(({ premio: v, custo }) => `<span class="${v >= custo ? 'bom' : ''}">${v ? '+' + inteiro(v) : '0'}</span>`).join('');
+    }
+    if (turboRemoto != null) {
+      turbo = turboAntes;
+      grade.classList.toggle('turbo', turbo);
+    }
     fator = 1;
-    rodando = false; desenharControles(); desenharTurma();
+    escalaVisual = 1;
+    rodando = false;
+    if (!remoto && jogadaSeqAtiva) {
+      socket.emit('comilanca', { acao: 'fim-jogada', jogadaSeq: jogadaSeqAtiva }, () => {});
+    }
+    desenharSocial();
+    desenharControles();
+    desenharTurma();
+    if (filaJogadas.length) {
+      const prox = filaJogadas.shift();
+      setTimeout(() => processarJogadaRecebida(prox), 120);
+    }
     return true;
+  }
+
+  // Um giro pago. Devolve true se deu certo (o auto continua) e false se parou.
+  async function girar(modo = null, brinde = false) {
+    if (rodando || !comConta() || assistindo) return false;
+    rodando = true; desenharControles();
+    tocar.precarregar();
+    const compra = Boolean(modo);
+    const pedido = brinde ? { acao: 'presente' } : compra ? { acao: 'comprar', modo, aposta: aposta(), turbo } : { acao: 'girar', aposta: aposta(), turbo };
+    const r = await new Promise(resolve => socket.timeout(8000).emit('comilanca', pedido,
+      (erro, x) => resolve(erro ? { erro: 'O servidor não respondeu.' } : x || {})));
+    if (brinde && r.presente === false) presente = false;
+    if (r.erro) {
+      showToast(r.erro, 'error'); tocar('bater', 0, .25);
+      if (r.carteira) novaCarteira(r.carteira);
+      rodando = false; desenharControles();
+      return false;
+    }
+    const ap = aposta();
+    const custoJogada = compra ? precoCompra(modo, ap) : ap;
+    window.teletelaPremioSegurado = r.premio;
+    novaCarteira(r.carteira);
+    return reproduzirJogada(r, {
+      apostaBase: ap,
+      custoBase: custoJogada,
+      compra,
+      remoto: false,
+      escala: 1,
+      premioExibido: r.premio,
+      jogadaSeq: r.jogadaSeq || 0,
+    });
   }
 
   // Giros automáticos: gira N vezes seguidas, gastando da carteira; para sem coins,
@@ -1549,22 +1649,429 @@ export function configurarComilanca({ socket, appState, showToast }) {
     if (!b || b.disabled) return;
     iAposta = Math.max(0, Math.min(APOSTAS.length - 1, iAposta + Number(b.dataset.aposta)));
     desenharControles(); desenharTurma();
+    if (!assistindo && comConta()) socket.emit('comilanca', { acao: 'sala-config', aposta: aposta() }, () => {});
   });
   $('.comilanca-turbo').addEventListener('click', e => {
     turbo = !turbo;
     e.currentTarget.setAttribute('aria-pressed', String(turbo));
     grade.classList.toggle('turbo', turbo);
+    if (!assistindo && comConta()) socket.emit('comilanca', { acao: 'sala-config', turbo }, () => {});
   });
-  // Espaço: pula a comemoração, para o auto ou gira (com o foco fora de um campo de texto).
+  // Espaço: pula a comemoração (sincronizado se host), para o auto ou gira.
   document.addEventListener('keydown', e => {
-    if (e.code !== 'Space' || !ativo() || e.target.closest('input, textarea, [contenteditable="true"], button, summary')) return;
+    if (e.code !== 'Space' || !ativo() || e.target.closest('input, textarea, [contenteditable="true"], button, summary, select')) return;
     e.preventDefault();
-    if (pular) pular();
+    if (pular) acionarPularLocal();
     else if (auto > 0) { auto = 0; desenharControles(); }
-    else girar();
+    else if (!assistindo) girar();
   });
 
-  desenharTurma(); desenharControles();
+  // ============================================================================
+  // SOCIAL: Ao vivo, Espectador sincronizado, Reações, Carona e Vaquinha
+  // ============================================================================
+  const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const NOMES_MODO_VAQ = { caca: 'Caça ao bônus', pipoca: 'Pipoca', grade: 'Grade 8×8', bonus: 'Bônus', super: 'Super Bônus' };
+
+  function mostrarReacaoNaTela(emoji, nome) {
+    const cam = $('.cml-reacoes-camada');
+    if (!cam || reduzido()) return;
+    while (cam.childElementCount > 18) cam.firstElementChild?.remove();
+    const el = document.createElement('span');
+    el.className = 'cml-reacao-voa';
+    el.style.left = `${10 + Math.random() * 78}%`;
+    el.style.setProperty('--dx', `${Math.round((Math.random() - .5) * 60)}px`);
+    el.innerHTML = `${escHtml(emoji)}<small>${escHtml(nome)}</small>`;
+    cam.append(el);
+    setTimeout(() => el.remove(), 1950);
+  }
+
+  function iniciarOverlayContagem(segundos) {
+    const ov = $('.cml-contagem-overlay'), num = $('.cml-contagem-num');
+    if (!ov || !num) return;
+    clearInterval(contagemTimer);
+    let resta = Math.max(1, Number(segundos) || 3);
+    ov.hidden = false;
+    num.textContent = String(resta);
+    tocar.tom([[587, 0]], { onda: 'triangle', dura: .12, volume: .06 });
+    contagemTimer = setInterval(() => {
+      resta--;
+      if (resta <= 0) {
+        clearInterval(contagemTimer);
+        contagemTimer = null;
+        num.textContent = 'VAI!';
+        tocar.tom([[880, 0], [1175, .07]], { onda: 'square', dura: .16, volume: .06 });
+        setTimeout(() => { ov.hidden = true; }, 450);
+      } else {
+        num.textContent = String(resta);
+        tocar.tom([[587 + (3 - resta) * 90, 0]], { onda: 'triangle', dura: .12, volume: .06 });
+      }
+    }, 1000);
+  }
+
+  function mostrarPlacarRacha(premioTotal, racha) {
+    const ov = $('.cml-racha-overlay');
+    if (!ov) return;
+    const eu = minhaChave();
+    const linhas = racha.map(item => `<li class="${item.chave === eu ? 'eu' : ''}"><span>${escHtml(item.nome)} <small>(${item.pct}% · ${inteiro(item.cota)})</small></span><b>+${inteiro(item.premio)} coins</b></li>`).join('');
+    ov.innerHTML = `<div class="cml-racha-caixa"><h4>🏆 Placar do Racha</h4><p class="cml-racha-total">+${inteiro(premioTotal)} coins</p><ul class="cml-racha-lista">${linhas}</ul><button type="button" class="comilanca-btn cml-fechar-racha">Fechar</button></div>`;
+    ov.hidden = false;
+    ov.querySelector('.cml-fechar-racha')?.addEventListener('click', () => { ov.hidden = true; });
+  }
+
+  function desenharSocial() {
+    const eu = minhaChave();
+    jogo.classList.toggle('assistindo', Boolean(assistindo));
+    // 1) Lista "Ao vivo agora"
+    const listaEl = $('.cml-salas-lista');
+    if (listaEl) {
+      const outras = salasAbertas.filter(s => s.hostChave !== eu);
+      if (!outras.length) {
+        listaEl.innerHTML = '<span class="cml-salas-vazio">Nenhum amigo jogando agora — sua sala aparece aqui quando estiver aberta.</span>';
+      } else {
+        listaEl.innerHTML = outras.map(s => {
+          const ativa = assistindo === s.hostChave;
+          const tagVaq = s.temVaquinha ? `<span class="cml-chip-tag">Vaquinha ${Math.round((s.vaquinha.arrecadado / s.vaquinha.custoTotal) * 100)}%</span>` : '';
+          return `<button type="button" class="cml-sala-chip${ativa ? ' ativa' : ''}${s.emGiro ? ' em-giro' : ''}${s.temVaquinha ? ' tem-vaquinha' : ''}" data-entrar-sala="${escHtml(s.hostChave)}" style="--cor:${escHtml(s.cor || '#f5c542')}"><span class="cml-chip-dot"></span><span>${escHtml(s.nome)}</span><span class="cml-chip-meta">ap.${inteiro(s.aposta)}${s.qtdEspectadores ? ` · 👁 ${s.qtdEspectadores}` : ''}</span>${tagVaq}</button>`;
+        }).join('');
+      }
+    }
+    // 2) Controles do Host (privacidade, espectadores, vaquinha)
+    const pillEsp = $('.cml-espectadores-pill');
+    const btnPriv = $('.cml-privacidade-btn');
+    const btnVaq = $('.cml-vaquinha-btn');
+    if (pillEsp) {
+      const qtd = !assistindo ? (salaAtual?.qtdEspectadores || 0) : 0;
+      pillEsp.hidden = qtd === 0;
+      if (qtd > 0) {
+        const nomes = (salaAtual?.espectadores || []).map(e => `${e.nome}${e.carona?.ativo ? ' (carona)' : ''}`).join(', ');
+        pillEsp.textContent = `👁 ${qtd}${salaAtual?.qtdCaronas ? ` · 🚗 ${salaAtual.qtdCaronas}` : ''}`;
+        pillEsp.title = `Assistindo agora: ${nomes}`;
+      }
+    }
+    if (btnPriv) {
+      btnPriv.hidden = Boolean(assistindo);
+      const priv = Boolean(salaAtual?.privada);
+      btnPriv.setAttribute('aria-pressed', String(priv));
+      btnPriv.textContent = priv ? 'Privado' : 'Sala Aberta';
+    }
+    if (btnVaq) {
+      btnVaq.hidden = Boolean(assistindo) || Boolean(salaAtual?.vaquinha) || Boolean(salaAtual?.privada);
+    }
+    // 3) Barra "Assistindo"
+    const barAss = $('.cml-assistindo-bar');
+    if (barAss) {
+      barAss.hidden = !assistindo;
+      if (assistindo && salaAtual) {
+        const sub = salaAtual.emGiro && !rodando
+          ? 'Giro em andamento — você entra sincronizado no próximo giro!'
+          : `Aposta do host: ${inteiro(salaAtual.aposta)} coins · 👁 ${salaAtual.qtdEspectadores} assistindo · Pulo sincronizado com o host`;
+        $('.cml-assistindo-txt').innerHTML = `AO VIVO · Assistindo <b>${escHtml(salaAtual.nome)}</b><small>${sub}</small>`;
+      }
+    }
+    // 4) Barra de Torcida (quando assistindo OU quando tem amigos assistindo você)
+    const torcida = $('.cml-torcida-bar');
+    if (torcida) {
+      torcida.hidden = !assistindo && !(salaAtual?.qtdEspectadores > 0);
+    }
+    // 5) Painel de Carona (Bet Behind)
+    const caronaEl = $('.cml-carona-bar');
+    if (caronaEl) {
+      caronaEl.hidden = !assistindo;
+      if (assistindo) {
+        const apC = APOSTAS[caronaCfg.iAposta];
+        caronaEl.classList.toggle('ativo', caronaCfg.ativo);
+        const girosBtns = [null, 5, 10, 25].map(g => `<button type="button" data-carona-giros="${g ?? ''}" aria-pressed="${caronaCfg.girosRestantes === g}">${g == null ? '∞' : g}</button>`).join('');
+        caronaEl.innerHTML = `<button type="button" class="cml-carona-toggle${caronaCfg.ativo ? ' ativo' : ''}" data-carona-toggle>${caronaCfg.ativo ? 'Sair da Carona' : 'Ir de Carona'}</button>`
+          + `<div class="comilanca-aposta" role="group" aria-label="Aposta da carona"><button type="button" data-carona-aposta="-1" ${caronaCfg.iAposta <= 0 ? 'disabled' : ''}>−</button><output><b>${inteiro(apC)}</b></output><button type="button" data-carona-aposta="1" ${caronaCfg.iAposta >= APOSTAS.length - 1 ? 'disabled' : ''}>+</button></div>`
+          + `<label class="cml-carona-check"><input type="checkbox" data-carona-compras ${caronaCfg.acompanharCompras ? 'checked' : ''}> Acompanhar compras</label>`
+          + `<div class="cml-carona-giros" role="group" aria-label="Limite de giros">${girosBtns}</div>`
+          + `<p class="cml-carona-status">${caronaCfg.ativo ? `<b>Carona armada!</b> Apostando <b>${inteiro(apC)}</b> no próximo giro de ${escHtml(salaAtual?.nome || 'amigo')}${caronaCfg.girosRestantes ? ` (${caronaCfg.girosRestantes} giros restantes)` : ''}.` : 'Aposte junto no mesmo giro do seu amigo com sua própria aposta.'}</p>`;
+      }
+    }
+    // 6) Formulário de abrir Vaquinha (host)
+    const formVaq = $('.cml-vaquinha-form');
+    if (formVaq) {
+      formVaq.hidden = !vaquinhaFormAberta || Boolean(assistindo) || Boolean(salaAtual?.vaquinha);
+      if (!formVaq.hidden && !formVaq.dataset.montado) {
+        formVaq.dataset.montado = '1';
+        const opModos = Object.keys(COMPRAS).map(m => `<option value="${m}" ${m === 'bonus' ? 'selected' : ''}>${NOMES_MODO_VAQ[m] || m} (${COMPRAS[m].custo}×)</option>`).join('');
+        const opApostas = APOSTAS.map(a => `<option value="${a}" ${a === aposta() ? 'selected' : ''}>Aposta ${inteiro(a)}</option>`).join('');
+        formVaq.innerHTML = `<div class="cml-vaq-topo"><strong>Abrir Vaquinha (Bolão)</strong><small class="cml-vaq-preview"></small></div>`
+          + `<div class="cml-vaq-campos"><select data-vaq-modo>${opModos}</select><select data-vaq-aposta>${opApostas}</select><input type="number" min="0" step="5" value="0" placeholder="Sua cota inicial" data-vaq-inicial title="Quanto você já coloca de entrada (múltiplo de 5)"></div>`
+          + `<div class="cml-vaq-acoes"><button type="button" class="comilanca-btn primario" data-vaq-criar>Abrir Vaquinha</button><button type="button" class="comilanca-btn" data-vaq-fechar-form>Cancelar</button></div>`;
+        const atualizarPrev = () => {
+          const m = formVaq.querySelector('[data-vaq-modo]').value;
+          const a = Number(formVaq.querySelector('[data-vaq-aposta]').value);
+          const tot = precoCompra(m, a);
+          formVaq.querySelector('.cml-vaq-preview').textContent = `Meta: ${inteiro(tot)} coins (dispara em 3-2-1 ao bater 100%)`;
+          const inp = formVaq.querySelector('[data-vaq-inicial]');
+          inp.max = String(tot);
+          if (!Number(inp.value)) inp.value = String(Math.min(tot, Math.max(5, Math.floor(tot * 0.25 / 5) * 5)));
+        };
+        formVaq.onchange = atualizarPrev;
+        atualizarPrev();
+      }
+    }
+    // 7) Card de Vaquinha Aberta (host e espectadores)
+    const cardVaq = $('.cml-vaquinha-card');
+    if (cardVaq) {
+      const v = salaAtual?.vaquinha;
+      cardVaq.hidden = !v;
+      if (v) {
+        const pct = Math.min(100, Math.round((v.arrecadado / v.custoTotal) * 100));
+        const minhaCota = v.cotas.find(c => c.chave === eu);
+        const cotasHtml = v.cotas.length
+          ? v.cotas.map(c => `<span class="cml-vaq-cota" style="--cor:${escHtml(c.cor || '#f5c542')}">${escHtml(c.nome)}: <b>${inteiro(c.valor)}</b> (${c.pct}%)</span>`).join('')
+          : '<span class="cml-salas-vazio">Nenhuma cota ainda — seja o primeiro a entrar!</span>';
+        const q10 = Math.max(5, Math.floor(v.custoTotal * 0.1 / 5) * 5);
+        const q25 = Math.max(5, Math.floor(v.custoTotal * 0.25 / 5) * 5);
+        const q50 = Math.max(5, Math.floor(v.custoTotal * 0.5 / 5) * 5);
+        const acoes = v.disparando
+          ? '<span class="cml-chip-tag">100% — Disparando!</span>'
+          : `<button type="button" class="comilanca-btn primario" data-vaq-colocar="${Math.min(v.faltam, q10)}">+${inteiro(Math.min(v.faltam, q10))}</button>`
+            + `<button type="button" class="comilanca-btn primario" data-vaq-colocar="${Math.min(v.faltam, q25)}">+${inteiro(Math.min(v.faltam, q25))}</button>`
+            + `<button type="button" class="comilanca-btn primario" data-vaq-colocar="${Math.min(v.faltam, q50)}">+${inteiro(Math.min(v.faltam, q50))}</button>`
+            + `<button type="button" class="comilanca-btn" data-vaq-colocar="${v.faltam}">Completar (${inteiro(v.faltam)})</button>`
+            + (minhaCota ? `<button type="button" class="comilanca-btn" data-vaq-sair>Retirar minha cota</button>` : '')
+            + (!assistindo ? `<button type="button" class="comilanca-btn perigo" data-vaq-cancelar>Cancelar vaquinha</button>` : '');
+        cardVaq.innerHTML = `<div class="cml-vaq-topo"><strong>🤝 Vaquinha: ${escHtml(NOMES_MODO_VAQ[v.modo] || v.modo)} (aposta ${inteiro(v.aposta)})</strong><small>Faltam ${inteiro(v.faltam)} de ${inteiro(v.custoTotal)} coins</small></div>`
+          + `<div class="cml-vaq-barra"><i style="width:${pct}%"></i><span>${inteiro(v.arrecadado)} / ${inteiro(v.custoTotal)} (${pct}%)</span></div>`
+          + `<div class="cml-vaq-cotas">${cotasHtml}</div>`
+          + `<div class="cml-vaq-acoes">${acoes}</div>`;
+      }
+    }
+  }
+
+  async function sincronizarCarona() {
+    if (!assistindo) return;
+    const r = await pedirSocial({
+      acao: 'carona',
+      ativo: caronaCfg.ativo,
+      aposta: APOSTAS[caronaCfg.iAposta],
+      acompanharCompras: caronaCfg.acompanharCompras,
+      girosRestantes: caronaCfg.girosRestantes,
+    });
+    if (r?.erro) {
+      caronaCfg.ativo = false;
+      showToast(r.erro, 'error');
+      if (r.carteira) novaCarteira(r.carteira);
+    }
+    desenharSocial();
+  }
+
+  async function processarJogadaRecebida(dados) {
+    if (!ativo()) return;
+    if (dados.hostChave !== (assistindo || minhaChave())) return;
+    if (rodando) { filaJogadas.push(dados); return; }
+    const eu = minhaChave();
+    const minhaCarona = dados.caronas?.[eu];
+    if (minhaCarona?.saiuSemSaldo) {
+      caronaCfg.ativo = false;
+      showToast('Sua carona parou por falta de coins.', 'error', 3500);
+    }
+    if (minhaCarona && !minhaCarona.saiuSemSaldo) {
+      caronaCfg.ativo = Boolean(minhaCarona.ativo);
+      caronaCfg.girosRestantes = minhaCarona.girosRestantes ?? null;
+    }
+    const minhaCotaVaq = dados.vaquinha ? dados.racha?.find(x => x.chave === eu) : null;
+    const escala = dados.vaquinha ? 1 : (minhaCarona && !minhaCarona.saiuSemSaldo ? minhaCarona.aposta / dados.apostaHost : 1);
+    const premioExibido = dados.vaquinha ? dados.premioHost : (minhaCarona && !minhaCarona.saiuSemSaldo ? minhaCarona.premio : dados.premioHost);
+    const custoBase = dados.vaquinha ? (minhaCotaVaq?.cota || dados.custoHost) : (minhaCarona && !minhaCarona.saiuSemSaldo ? minhaCarona.custo : dados.custoHost);
+    if (minhaCarona && !minhaCarona.saiuSemSaldo) {
+      window.teletelaPremioSegurado = minhaCarona.premio;
+    } else if (minhaCotaVaq) {
+      window.teletelaPremioSegurado = minhaCotaVaq.premio;
+    }
+    await reproduzirJogada(
+      { jogada: dados.jogada, premio: premioExibido, jogadaSeq: dados.jogadaSeq },
+      {
+        apostaBase: dados.apostaHost,
+        custoBase,
+        compra: dados.modo !== 'girar',
+        remoto: !dados.vaquinha || assistindo != null,
+        escala,
+        premioExibido,
+        turboRemoto: dados.turbo,
+        vaquinha: Boolean(dados.vaquinha),
+        racha: dados.racha || null,
+        hostPremio: dados.premioHost,
+        jogadaSeq: dados.jogadaSeq,
+      },
+    );
+  }
+
+  // Cliques na UI Social
+  jogo.addEventListener('click', async ev => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    if (b.dataset.entrarSala) {
+      if (rodando) return showToast('Espere seu giro atual terminar.', 'error');
+      auto = 0; fecharAuto();
+      const r = await pedirSocial({ acao: 'entrar-sala', hostChave: b.dataset.entrarSala });
+      if (r.erro) return showToast(r.erro, 'error');
+      if (r.minhaChave) euChave = r.minhaChave;
+      assistindo = b.dataset.entrarSala;
+      salaAtual = r.sala;
+      caronaCfg = { ativo: false, iAposta: Math.max(0, APOSTAS.indexOf(r.sala?.aposta || 10)), acompanharCompras: false, girosRestantes: null };
+      vaquinhaFormAberta = false;
+      desenharSocial(); desenharControles();
+      return;
+    }
+    if (b.classList.contains('cml-sair-sala')) {
+      const r = await pedirSocial({ acao: 'sair-sala' });
+      if (r?.minhaChave) euChave = r.minhaChave;
+      assistindo = null; escalaVisual = 1; filaJogadas = [];
+      if (r?.sala) salaAtual = r.sala;
+      if (Array.isArray(r?.salas)) salasAbertas = r.salas;
+      $('.cml-racha-overlay').hidden = true;
+      desenharSocial(); desenharControles();
+      return;
+    }
+    if (b.classList.contains('cml-privacidade-btn')) {
+      const nova = !salaAtual?.privada;
+      const r = await pedirSocial({ acao: 'sala-config', privada: nova });
+      if (r?.sala) salaAtual = r.sala;
+      showToast(nova ? 'Sala fechada (Privado).' : 'Sala aberta! Amigos já podem assistir.', 'success', 2200);
+      desenharSocial();
+      return;
+    }
+    if (b.classList.contains('cml-vaquinha-btn')) {
+      vaquinhaFormAberta = !vaquinhaFormAberta;
+      if (vaquinhaFormAberta) {
+        const f = $('.cml-vaquinha-form');
+        if (f) delete f.dataset.montado;
+      }
+      desenharSocial();
+      return;
+    }
+    if (b.dataset.vaqFecharForm != null) { vaquinhaFormAberta = false; desenharSocial(); return; }
+    if (b.dataset.vaqCriar != null) {
+      if (vaqOcupada) return;
+      const f = $('.cml-vaquinha-form');
+      const modo = f.querySelector('[data-vaq-modo]').value;
+      const ap = Number(f.querySelector('[data-vaq-aposta]').value);
+      const valorInicial = Math.max(0, Math.floor(Number(f.querySelector('[data-vaq-inicial]').value) || 0));
+      vaqOcupada = true;
+      const r = await pedirSocial({ acao: 'vaquinha-abrir', modo, aposta: ap, valorInicial });
+      vaqOcupada = false;
+      if (r.erro) return showToast(r.erro, 'error');
+      if (r.carteira) novaCarteira(r.carteira);
+      if (r.sala) salaAtual = r.sala;
+      vaquinhaFormAberta = false;
+      showToast('Vaquinha aberta! Compartilhe com os amigos na call.', 'success', 2800);
+      desenharSocial();
+      return;
+    }
+    if (b.dataset.vaqColocar != null) {
+      if (vaqOcupada) return;
+      vaqOcupada = true;
+      const r = await pedirSocial({ acao: 'vaquinha-contribuir', hostChave: assistindo || minhaChave(), valor: Number(b.dataset.vaqColocar) });
+      vaqOcupada = false;
+      if (r.erro) return showToast(r.erro, 'error');
+      if (r.carteira) novaCarteira(r.carteira);
+      if (r.sala) salaAtual = r.sala;
+      desenharSocial();
+      return;
+    }
+    if (b.dataset.vaqSair != null) {
+      if (vaqOcupada) return;
+      vaqOcupada = true;
+      const r = await pedirSocial({ acao: 'vaquinha-sair', hostChave: assistindo || minhaChave() });
+      vaqOcupada = false;
+      if (r.erro) return showToast(r.erro, 'error');
+      if (r.carteira) novaCarteira(r.carteira);
+      if (r.sala) salaAtual = r.sala;
+      showToast(`Cota de ${inteiro(r.devolvido)} coins devolvida.`, 'success', 2200);
+      desenharSocial();
+      return;
+    }
+    if (b.dataset.vaqCancelar != null) {
+      if (vaqOcupada) return;
+      vaqOcupada = true;
+      const r = await pedirSocial({ acao: 'vaquinha-cancelar' });
+      vaqOcupada = false;
+      if (r.erro) return showToast(r.erro, 'error');
+      if (r.carteira) novaCarteira(r.carteira);
+      if (r.sala) salaAtual = r.sala;
+      desenharSocial();
+      return;
+    }
+    if (b.dataset.reacao) {
+      const r = await pedirSocial({ acao: 'reagir', emoji: b.dataset.reacao });
+      if (r?.erro) showToast(r.erro, 'error', 1400);
+      return;
+    }
+    if (b.dataset.caronaToggle != null) {
+      caronaCfg.ativo = !caronaCfg.ativo;
+      await sincronizarCarona();
+      return;
+    }
+    if (b.dataset.caronaAposta) {
+      caronaCfg.iAposta = Math.max(0, Math.min(APOSTAS.length - 1, caronaCfg.iAposta + Number(b.dataset.caronaAposta)));
+      if (caronaCfg.ativo) await sincronizarCarona();
+      else desenharSocial();
+      return;
+    }
+    if (b.dataset.caronaGiros != null) {
+      caronaCfg.girosRestantes = b.dataset.caronaGiros ? Number(b.dataset.caronaGiros) : null;
+      if (caronaCfg.ativo) await sincronizarCarona();
+      else desenharSocial();
+    }
+  });
+  jogo.addEventListener('change', async ev => {
+    if (ev.target.matches('[data-carona-compras]')) {
+      caronaCfg.acompanharCompras = ev.target.checked;
+      if (caronaCfg.ativo) await sincronizarCarona();
+      else desenharSocial();
+    }
+  });
+
+  // Listeners Socket.IO do modo Social
+  socket.on('comilanca:salas', d => {
+    if (Array.isArray(d?.salas)) { salasAbertas = d.salas; if (ativo()) desenharSocial(); }
+  });
+  socket.on('comilanca:sala', s => {
+    if (!s) return;
+    if (assistindo === s.hostChave || (!assistindo && s.hostChave === minhaChave())) {
+      salaAtual = s;
+      if (ativo()) desenharSocial();
+    }
+  });
+  socket.on('comilanca:sala-fechada', d => {
+    if (assistindo && d?.hostChave === assistindo) {
+      assistindo = null; escalaVisual = 1; filaJogadas = [];
+      showToast(d.motivo || 'A sala foi encerrada.', 'info', 3200);
+      pedirSocial({ acao: 'ver' }).then(r => {
+        if (r?.sala) salaAtual = r.sala;
+        if (Array.isArray(r?.salas)) salasAbertas = r.salas;
+        desenharSocial(); desenharControles();
+      });
+    }
+  });
+  socket.on('comilanca:reacao', d => {
+    if (ativo() && d?.emoji) mostrarReacaoNaTela(d.emoji, d.nome || '');
+  });
+  socket.on('comilanca:pular', d => {
+    if (ativo() && d?.jogadaSeq === jogadaSeqAtiva && pular) pular();
+  });
+  socket.on('comilanca:vaquinha-contagem', d => {
+    if (ativo() && d?.hostChave === (assistindo || minhaChave())) iniciarOverlayContagem(d.segundos);
+  });
+  socket.on('comilanca:vaquinha-cancelada', d => {
+    if (ativo() && d?.hostChave === (assistindo || minhaChave())) showToast(d.motivo || 'Vaquinha cancelada.', 'info', 3200);
+  });
+  socket.on('comilanca:carteira', d => {
+    if (d?.carteira) novaCarteira(d.carteira);
+  });
+  socket.on('comilanca:carteira-pos-giro', d => {
+    if (d?.carteira) {
+      if (rodando && d.jogadaSeq === jogadaSeqAtiva) carteiraPosGiro = d;
+      else novaCarteira(d.carteira);
+    }
+  });
+  socket.on('comilanca:jogada', dados => { processarJogadaRecebida(dados); });
+
+  desenharTurma(); desenharControles(); desenharSocial();
   const turmaVitoria = $('.cml-vitoria-turma');
   if (turmaVitoria) turmaVitoria.innerHTML = CORES.map(c => rosto(c)).join('');
 }
