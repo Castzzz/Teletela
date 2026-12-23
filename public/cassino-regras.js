@@ -3161,8 +3161,8 @@ export function premioCheckinDia(e, dia, agora) {
     }
     const bichoQtd = { ovo: 4, mel: 3, leite: 4, trufa: 2 };
     for (const [bk, b] of Object.entries(BICHOS)) {
-      if ((e?.bichos?.[bk]?.length || 0) > 0 && ITENS[b.produto]) {
-        cands.push({ id: b.produto, nome: ITENS[b.produto].nome, qtd: bichoQtd[b.produto] || 3, tem: Math.floor(e.despensa?.[b.produto] || 0), fonte: 'despensa' });
+      if ((e?.bichos?.[bk]?.length || 0) > 0 && ITENS[b.da]) {
+        cands.push({ id: b.da, nome: ITENS[b.da].nome, qtd: bichoQtd[b.da] || 3, tem: Math.floor(e.despensa?.[b.da] || 0), fonte: 'despensa' });
       }
     }
     const esc = escolherMaisEscasso(e, cands, `ck2:${hoje}`) || { id: 'trigo', nome: CULTURAS.trigo.nome, qtd: 8 };

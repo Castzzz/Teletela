@@ -2075,6 +2075,11 @@ test('6.0: check-in diário 7 dias, Festa na Roça, estrelas intermediárias e B
   const pChef = R.premioCheckinDia(eChef, 5, t0);
   assert.ok(pChef.item && R.ITENS[pChef.item], 'Dia 5 com Padaria entrega prato artesanal');
   assert.equal(pChef.itemQtd, 2);
+  // Dia 2 entrega o que mais falta, contando o produto dos bichos (antes só saía colheita)
+  const eOvo = R.novoEstado(t0);
+  eOvo.bichos.galinha = [{ comeu: null }];
+  for (const k of Object.keys(eOvo.culturas)) eOvo.estoque[k] = 50;
+  assert.equal(R.premioCheckinDia(eOvo, 2, t0).item, 'ovo', 'sem ovo na despensa, o Dia 2 dá ovo');
   // Pular 1 dia reseta a sequência pro Dia 1
   const stSkip = R.statusCheckin(e, t0 + 9 * R.DIA);
   assert.equal(stSkip.premio.dia, 1, 'pular dia volta pro Dia 1');

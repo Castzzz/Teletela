@@ -247,32 +247,33 @@ html.android-pip .android-pip-tile video { width: 100% !important; height: 100% 
   .salao-grupo-meta { white-space: normal; }
   #fichas-roleta { flex-wrap: wrap; justify-content: center; row-gap: .5rem; }
 
-  /* 21 e poker no celular: a mesa e as jogadas precisam caber sem rolar. A fileira
+  /* Dentro de um jogo, no celular, a mesa vem antes dos controles da call. A fileira
      Reagir/Clipar some (Atividades e Clipar continuam no menu "…" do topo) e os
      controles da call viram só os ícones, menores. */
-  body:has(#mesa-21:not([hidden]):is([data-jogo="21"], [data-jogo="poker"])) { --mobile-controls-size: calc(60px + var(--mobile-safe-bottom)); }
-  body:has(#mesa-21:not([hidden]):is([data-jogo="21"], [data-jogo="poker"])) #stage-controls-bar { display: none !important; }
-  body:has(#mesa-21:not([hidden]):is([data-jogo="21"], [data-jogo="poker"])) .mobile-call-controls { padding: 8px 28px calc(8px + var(--mobile-safe-bottom)); }
-  body:has(#mesa-21:not([hidden]):is([data-jogo="21"], [data-jogo="poker"])) .mobile-call-action { gap: 0; }
-  body:has(#mesa-21:not([hidden]):is([data-jogo="21"], [data-jogo="poker"])) .mobile-call-action > span:not(.mobile-action-icon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  body:has(#mesa-21:not([hidden]):is([data-jogo="21"], [data-jogo="poker"])) .mobile-action-icon { width: 44px; height: 44px; }
-  body:has(#mesa-21:not([hidden]):is([data-jogo="21"], [data-jogo="poker"])) .mobile-action-icon .icon-svg { width: 21px; height: 21px; }
+  body:has(#mesa-21:not([hidden], [data-jogo="salao"])) { --mobile-controls-size: calc(60px + var(--mobile-safe-bottom)); }
+  body:has(#mesa-21:not([hidden], [data-jogo="salao"])) #stage-controls-bar { display: none !important; }
+  body:has(#mesa-21:not([hidden], [data-jogo="salao"])) .mobile-call-controls { padding: 8px 28px calc(8px + var(--mobile-safe-bottom)); }
+  body:has(#mesa-21:not([hidden], [data-jogo="salao"])) .mobile-call-action { gap: 0; }
+  body:has(#mesa-21:not([hidden], [data-jogo="salao"])) .mobile-call-action > span:not(.mobile-action-icon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body:has(#mesa-21:not([hidden], [data-jogo="salao"])) .mobile-action-icon { width: 44px; height: 44px; }
+  body:has(#mesa-21:not([hidden], [data-jogo="salao"])) .mobile-action-icon .icon-svg { width: 21px; height: 21px; }
 
-  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) { padding: .5rem .6rem 0; }
+  #mesa-21[data-jogo] { padding: .5rem .6rem; }
+  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) { padding-bottom: 0; }
   /* Cabeçalho em duas linhas baixas: voltar + título + "Voltar à call" em cima,
      carteira e ícones embaixo (Apostas, Mãos e Ranking sem o texto). */
-  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) .cabecalho-21 { flex-wrap: nowrap; flex-direction: column; align-items: stretch; gap: .35rem; margin-bottom: .5rem; }
-  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) .titulo-21 { display: flex; align-items: center; gap: .35rem; min-width: 0; padding-right: 7.5rem; }
-  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) h2 { font-size: 1.05rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) #voltar-salao { width: 36px; min-height: 36px; padding: 0; justify-content: center; font-size: 0; flex: none; }
-  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) #voltar-salao .icon-svg { margin: 0; width: 20px; height: 20px; }
-  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) .navegar-21 { flex-wrap: nowrap; gap: .3rem; }
-  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) .navegar-21 button { min-height: 36px; }
-  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) #voltar-21 { position: absolute; top: .5rem; right: .6rem; }
-  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) #carteira-21 { margin-right: auto; }
-  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) :is(#apostas-21-botao, #maos-poker-botao, #ranking-21-botao) { width: 40px; padding: 0; justify-content: center; font-size: 0; }
-  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) :is(#apostas-21-botao, #maos-poker-botao, #ranking-21-botao) .icon-svg { margin: 0; width: 18px; height: 18px; }
-  #mesa-21:is([data-jogo="21"], [data-jogo="poker"]) #apostas-21-botao > span { display: none; }
+  #mesa-21[data-jogo] .cabecalho-21 { flex-wrap: nowrap; flex-direction: column; align-items: stretch; gap: .35rem; margin-bottom: .5rem; }
+  #mesa-21[data-jogo] .titulo-21 { display: flex; align-items: center; gap: .35rem; min-width: 0; padding-right: 7.5rem; }
+  #mesa-21[data-jogo] h2 { font-size: 1.05rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #mesa-21[data-jogo] #voltar-salao { width: 36px; min-height: 36px; padding: 0; justify-content: center; font-size: 0; flex: none; }
+  #mesa-21[data-jogo] #voltar-salao .icon-svg { margin: 0; width: 20px; height: 20px; }
+  #mesa-21[data-jogo] .navegar-21 { flex-wrap: nowrap; gap: .3rem; }
+  #mesa-21[data-jogo] .navegar-21 button { min-height: 36px; }
+  #mesa-21[data-jogo] #voltar-21 { position: absolute; top: .5rem; right: .6rem; }
+  #mesa-21[data-jogo] #carteira-21 { margin-right: auto; }
+  #mesa-21[data-jogo] :is(#apostas-21-botao, #maos-poker-botao, #ranking-21-botao) { width: 40px; padding: 0; justify-content: center; font-size: 0; }
+  #mesa-21[data-jogo] :is(#apostas-21-botao, #maos-poker-botao, #ranking-21-botao) .icon-svg { margin: 0; width: 18px; height: 18px; }
+  #mesa-21[data-jogo] #apostas-21-botao > span { display: none; }
 
   /* A mesa encolhe pra caber; as jogadas ficam grudadas embaixo, sempre à vista. */
   /* A mesa nunca corta as cartas: se não couber, rola e as jogadas continuam grudadas

@@ -587,7 +587,7 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-bal
   position: absolute; left: 50%; bottom: calc(var(--k) * -4px); transform: translateX(-50%); white-space: nowrap;
   padding: 0 3px; border-radius: 4px; background: rgb(0 0 0 / 70%); color: #fff; font-weight: 700; line-height: 1.3;
   /* acompanha o zoom da fazenda pra não encostar na etiqueta do canteiro vizinho e continuar legível em 2K/4K */
-  font-size: clamp(.5rem, calc(var(--k) * 4.2px), .95rem); letter-spacing: -.01em;
+  font-size: clamp(calc(.58rem / var(--zoom-faz, 1)), calc(var(--k) * 4.2px), .95rem); letter-spacing: -.01em;
 }
 .faz-canteiro.vazio .tempo { background: rgb(0 0 0 / 45%); }
 .faz-canteiro.pronto { animation: faz-pronto 1s ease-in-out infinite alternate; }
@@ -4660,3 +4660,63 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-bal
   .arv-ganho { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .arv-no.pode, .arv-no.pode::before { animation: none !important; } }
+
+/* ==== Nada por cima da cena: as barras de editar e de amigos têm lugar próprio na coluna do palco ==== */
+.cassino-palco > :is(.cassino-edicao-salao-bar, .cassino-edicao-faz-bar) { position: static; flex: none; transform: none; width: auto; max-width: none; margin: .35rem .5rem; }
+.cassino-palco:has(> .cassino-cena[data-cena="cassino"][hidden]) > .cassino-edicao-salao-bar,
+.cassino-palco:has(> .cassino-cena[data-cena="roca"][hidden]) > .cassino-edicao-faz-bar { display: none; }
+.cassino-palco:has(> :is(.cassino-edicao-salao-bar, .cassino-edicao-faz-bar):not([hidden])) :is(.hud-roteiro, .cassino-vila-widget, .ck-placa-andar) { display: none; }
+.cassino-palco > .friend-dock { position: sticky; flex: none; max-height: none; }
+.cassino-palco:has(> .friend-dock:not([hidden])) :is(.faz-hud-bl, .faz-hud-br, .cassino-zoom-faz) { opacity: 1; pointer-events: auto; }
+
+/* ==== Notebook e janela menor: o topo encolhe pra sobrar cena ==== */
+@container cassino (max-width: 1000px) {
+  #jogo-cassino .cassino-hud { gap: .3rem .4rem; padding: .3rem .4rem; }
+  #jogo-cassino .hud-recursos { order: 0; flex: 1 1 auto; width: auto; flex-wrap: nowrap; justify-content: flex-start; }
+  .hud-cofre { flex: 0 1 8rem; min-width: 5.6rem; }
+  .cassino-abas-acoes { flex-wrap: nowrap; }
+  .cassino-abas-acoes :is(.cassino-editar, .cassino-abrir-loja) > span { display: none; }
+  .hud-roteiro { padding: .15rem .4rem; }
+  .hud-rot-caixa { flex-wrap: nowrap; padding: 0 .35rem; }
+  .hud-rot-info { min-width: 0; }
+  .hud-rot-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hud-rot-info small, :is(.edicao-salao-dica, .edicao-faz-dica) { display: none; }
+  .hud-rot-acoes { flex: none; }
+  .cassino-vila-widget { flex-wrap: nowrap; padding-block: .2rem; }
+  .vila-widget-bloco { min-width: 0; }
+  .vila-widget-bloco strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vila-widget-stat, .vila-widget-alerta { flex: none; }
+  .hud-temp .cassino-dia { white-space: nowrap; }
+  .cassino-abas-acoes { margin-left: 0; }
+  /* o elevador já mostra o andar e a coluna do lado mostra o bônus dele */
+  #jogo-cassino .ck-placa-andar { display: none; }
+  /* a plaquinha do Marco vira só o número, com o nome no hover */
+  .faz-hud-marco-info { display: none; }
+  .faz-hud-marco { padding: 0 !important; }
+  /* amigos em uma linha só */
+  .friend-dock { gap: .25rem; padding: .35rem .5rem; }
+  .fd-card { display: flex; align-items: center; gap: .4rem; width: auto; }
+  .fd-card-main { grid-template-columns: auto minmax(0, 6rem); }
+  .fd-card .fd-tags { display: none; }
+}
+@container cassino (max-width: 720px) { .hud-temp .cassino-dia { display: none; } }
+@container cassino (max-width: 560px) {
+  /* duas linhas: mundos em cima; coins, cofre e ações embaixo (as estrelas ficam na loja) */
+  .hud-mundos { flex: 1 0 100%; }
+  .hud-mundos > button { flex: 1 1 auto; justify-content: center; }
+  .cassino-abas-acoes { width: auto; padding-top: 0; border-top: 0; gap: .2rem; }
+  #jogo-cassino .hud-recursos { flex: 1 1 0; min-width: 0; gap: .25rem; }
+  .hud-temp { display: none; }
+  .hud-recurso { padding-inline: .3rem; }
+  .hud-cofre { flex: 1 1 4rem; min-width: 4rem; }
+  .cassino-cena[data-cena="roca"] > .faz-hud-tl { top: auto; bottom: 3rem; }
+  .vila-widget-stat + .vila-widget-stat { display: none; }
+  .faz-hud-btn > :is(.px-ic, .faz-hud-ic) + span, .cassino-abrir-jornal > span { display: none; }
+  .edicao-salao-status.ok, .edicao-faz-status.ok { display: none; }
+  .cassino-palco > :is(.cassino-edicao-salao-bar, .cassino-edicao-faz-bar) { margin: .2rem .3rem; padding: .1rem .2rem; }
+  :is(.edicao-salao-acoes, .edicao-faz-acoes) { flex-wrap: nowrap; gap: .2rem; }
+  #jogo-cassino :is(.edicao-salao-acoes, .edicao-faz-acoes) .cassino-botao { padding-inline: .25rem !important; font-size: .82rem !important; }
+  /* o elevador deitado cabe inteiro acima da primeira fileira de mesas */
+  .cassino-cena[data-cena="cassino"].com-clicker { padding-top: 4.4rem; }
+  .cassino-cena[data-cena="cassino"] .ck-guardadas { left: .35rem; right: .35rem; bottom: .35rem; width: auto; max-height: 5.2rem; }
+}
