@@ -673,17 +673,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     `<span class="loja-sprite-folha" style="width:48px;height:72px;background-image:url(${corpo(n)});background-size:192px 288px;background-position:0 0;background-repeat:no-repeat"></span>`;
   const artePlanta = (c, k = 4) => { const [lin, lado] = R.CULTURAS[c].folha; return arteFolha('cassino/plantas.png', lado * 6, lin, 16, 192, 160, k); };
 
-  const ESTRELA_ARTE = '<svg class="loja-estrela-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#f5c542" stroke="#8a5a00" stroke-width="1.2" d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
-  const ARTE_LEGADO = {
-    fama: ESTRELA_ARTE,
-    bar: arteImg('cassino-local/balcao.png', 144, 44),
-    canteiros: arteImg('cassino/terra.png', 64, 64),
-    cofre: arteImg('cassino-local/saco.png', 36, 90),
-    sementes: artePlanta('morango', 4),
-    celeiro: arteImg('cassino-local/fazenda/celeiro.png', 84, 96),
-    oficina: arteImg('cassino-local/fazenda/barraquinha.png', 64, 56),
-    mao_boa: arteImg('cassino-local/fazenda/caixote.png', 64, 64),
-  };
+  // Ícones 24×24 nossos (scripts/arte-arvore.py): poderes da árvore e cartões de Salão e bar
+  const arteNova = nome => arteImg(`cassino/arvore/${nome}.png`, 48, 48, 'arte-nova');
   const ICONE_BICHO = {
     galinha: folhaPct('cassino-local/fazenda/galinha.png', 1, 0, 16, 48, 64),
     vaca: folhaPct('cassino-local/fazenda/vaca.png', 1, 0, 24, 72, 96),
@@ -1260,18 +1251,43 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       feito: preco == null ? (varios ? 'Máximo' : 'Feito') : null, rotulo,
     });
   }
-  function itemLegado(id) {
-    const l = R.LEGADO[id], n = R.legado(e, id), preco = R.custoLegado(e, id), varios = l.custo.length > 1;
-    const texto = preco == null ? l.efeito(n) : n && varios ? `${l.efeito(n)} → ${l.efeito(n + 1)}` : l.efeito(n + 1);
-    const pode = preco != null && e.estrelas >= preco;
-    const btnHtml = preco == null
-      ? `<button type="button" class="cassino-preco feito" disabled>${varios ? 'Máximo' : 'Seu'}</button>`
-      : `<button type="button" class="cassino-preco estrela${pode ? ' pode' : ''}" data-legado="${id}" aria-label="Comprar por ${preco} estrela(s)" ${pode ? '' : 'aria-disabled="true"'}>★ ${preco}</button>`;
-    return cartaoLoja({
-      arte: ARTE_LEGADO[id], temaVitrine: 'vitrine-estrelas',
-      selo: varios ? `${n}/${l.custo.length}` : (preco == null ? 'Seu' : ''),
-      nome: l.nome, texto, feito: preco == null ? 'Seu' : null, btnHtml,
-    });
+  // ---------- Árvore das estrelas (R.LEGADO) ----------
+  // Tocar num poder mostra o que ele faz embaixo; é lá que se aprende, então ninguém gasta estrela sem querer.
+  let noArvore = null;
+  function estadoNo(id) {
+    const n = R.legado(e, id), preco = R.custoLegado(e, id);
+    if (preco == null) return 'max';
+    if (R.travaLegado(e, id)) return 'trava';
+    return `${n ? 'tem ' : ''}${e.estrelas >= preco ? 'pode' : 'aberto'}`;
+  }
+  function htmlArvore() {
+    const ids = Object.keys(R.LEGADO);
+    if (!noArvore) noArvore = ids.find(id => estadoNo(id).endsWith('pode')) || ids[0];
+    const ligado = id => R.legado(e, id) > 0;
+    const linha = (x1, y1, para, cls) => `<line x1="${x1}" y1="${y1}" x2="${R.LEGADO[para].x}" y2="${R.LEGADO[para].y}" class="${cls} arv-${R.LEGADO[para].ramo}"/>`;
+    const linhas = ids.flatMap(id => {
+      const l = R.LEGADO[id];
+      const de = l.pede.length ? l.pede.map(k => [R.LEGADO[k].x, R.LEGADO[k].y, ligado(k)]) : [[50, 97, true]];
+      return de.map(([x, y, veio]) => linha(x, y, id, veio && ligado(id) ? 'cheia' : veio && !R.travaLegado(e, id) ? 'aberta' : 'fechada'));
+    }).sort((a, b) => a.includes('cheia') - b.includes('cheia')).join('');
+    const nos = ids.map(id => {
+      const l = R.LEGADO[id], n = R.legado(e, id), est = estadoNo(id), max = l.custo.length;
+      return `<button type="button" class="arv-no arv-${l.ramo} ${est}${l.copa ? ' copa' : ''}" style="left:${l.x}%;top:${l.y}%" data-no-arvore="${id}" aria-pressed="${id === noArvore}" aria-label="${l.nome}, nível ${n} de ${max}">`
+        + `<span class="arv-quadro"><img src="cassino/arvore/${id}.png" alt="" width="24" height="24" draggable="false"></span>`
+        + `<span class="arv-nome">${l.nome}</span><span class="arv-pips" aria-hidden="true">${l.custo.map((_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span></button>`;
+    }).join('');
+    const ramos = Object.entries(R.RAMOS).map(([id, nome], i) => `<span class="arv-ramo arv-${id}" style="left:${[18, 50, 82][i]}%">${nome} <b>★ ${R.estrelasNaArvore(e, id)}</b></span>`).join('');
+    const l = R.LEGADO[noArvore], n = R.legado(e, noArvore), preco = R.custoLegado(e, noArvore), trava = R.travaLegado(e, noArvore);
+    const pode = preco != null && !trava && e.estrelas >= preco;
+    const botao = preco == null ? '<button type="button" class="cassino-preco feito" disabled>Aprendido</button>'
+      : `<button type="button" class="cassino-preco estrela${pode ? ' pode' : ''}" data-legado="${noArvore}" ${pode ? '' : 'aria-disabled="true"'}>${n ? 'Melhorar' : 'Aprender'} ★ ${preco}</button>`;
+    const gasto = R.estrelasNaArvore(e);
+    return `<li class="arvore"><div class="arv-rola"><div class="arv-cena"><svg class="arv-linhas" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${linhas}</svg>${ramos}<span class="arv-raiz" title="Estrelas no bolso">★ ${e.estrelas}</span>${nos}</div></div>`
+      + `<div class="arv-detalhe" aria-live="polite"><span class="arv-quadro arv-${l.ramo}"><img src="cassino/arvore/${noArvore}.png" alt="" width="24" height="24" draggable="false"></span>`
+      + `<div class="arv-texto"><strong>${l.nome}</strong> <small>${R.RAMOS[l.ramo]}${l.copa ? ' · copa (uma por galho)' : ''} · nível ${n}/${l.custo.length}</small>`
+      + `<p>${n ? `<span class="arv-agora">Agora: ${l.efeito(n)}.</span> ` : ''}${preco != null ? `${n ? 'Próximo: ' : ''}${l.efeito(n + 1)}.` : ''}</p>${trava ? `<p class="arv-trava">${trava}</p>` : ''}</div>${botao}</div>`
+      + `<div class="arv-replantar"><button type="button" class="cassino-botao pequeno" data-replantar="${e.replantar ? 0 : 1}" aria-pressed="${Boolean(e.replantar)}">${e.replantar ? 'Vai replantar na virada (cancelar)' : 'Replantar na virada'}</button>`
+      + `<span>${e.replantar ? `Na próxima temporada a árvore volta vazia, com as <b>★ ${gasto}</b> gastas de volta no bolso.` : 'Quer mudar de estilo? No começo da próxima temporada você recebe de volta tudo que gastou e monta outra árvore.'}</span></div></li>`;
   }
   function itemEstilo(categoria, id, arte, nome, custo, tem, ativoEstilo) {
     const pode = saldo != null && saldo >= custo;
@@ -1352,17 +1368,17 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         ({ faixa, html: h } = clickerUI.loja(abaAtiva));
       } else if (abaAtiva === 'salao') {
         faixa = '<span>Gasta coins da carteira. A sala maior vale pra todos os andares; o bar vende o que está no cardápio e enche o cofre de coins.</span>';
-        h += melhoria('salao', arteImg('cassino-local/mesinha.png', 54, 75), () => 'Sala maior em todos os andares: mais espaço pra arrumar as mesas');
+        h += melhoria('salao', arteNova('loja_salao'), () => 'Sala maior em todos os andares: mais espaço pra arrumar as mesas');
         if (!e.niveis.bar) h += melhoria('bar', arteImg('cassino-local/balcao.png', 144, 44), () => 'Abre o bar: os clientes compram o que está no cardápio (colheita e pratos da despensa) e o dinheiro cai no cofre', 'Abrir', 'vitrine-cassino', LINK_AJUDA_BAR);
         else {
-          h += melhoria('cardapio', arteImg('cassino/bar_cerveja.png', 64, 64), v => `${v} itens no cardápio · cada item vendendo dá +${Math.round(CK.CARDAPIO_MULT * 100)}% de F$`, null, 'vitrine-cassino', LINK_AJUDA_BAR);
+          h += melhoria('cardapio', arteNova('loja_cardapio'), v => `${v} itens no cardápio · cada item vendendo dá de +3% a +18% de F$`, null, 'vitrine-cassino', LINK_AJUDA_BAR);
           h += cartaoLoja({
-            arte: arteImg('cassino-local/balcao.png', 144, 44), selo: e.niveis.bar >= 2 ? 'Feito' : '',
+            arte: arteNova('loja_cozinha'), selo: e.niveis.bar >= 2 ? 'Feito' : '',
             nome: 'Cozinha caprichada', texto: `Os pratos da despensa (ovo, leite, pão…) saem a ${String(R.COZINHA_CAPRICHADA).replace('.', ',')}× o valor do item (hoje ${String(R.precoCozinha(e)).replace('.', ',')}×). A colheita continua no mesmo preço.`,
             preco: R.custoMelhoria(e, 'bar'), tipo: 'melhoria', id: 'bar', feito: e.niveis.bar >= 2 ? 'Feito' : null, rotulo: 'Melhorar',
           });
         }
-        h += melhoria('cofre', arteImg('cassino-local/saco.png', 36, 90), v => `Guarda ${v} h do que o bar vende`);
+        h += melhoria('cofre', arteNova('loja_cofre'), v => `Guarda ${v} h do que o bar vende`);
       } else if (abaAtiva === 'maquinas') {
         const usados = R.usados(e), lugares = R.lugares(e), cheio = usados >= lugares;
         const podeAmpliar = R.custoMelhoria(e, 'salao') != null;
@@ -1383,12 +1399,12 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           });
         }
       } else if (abaAtiva === 'predio') {
-        h += melhoria('salao', arteImg('cassino-local/mesinha.png', 54, 75), v => `${v} lugares`);
-        h += melhoria('cofre', arteImg('cassino-local/saco.png', 36, 90), v => `Guarda ${v} h de produção`);
+        h += melhoria('salao', arteNova('loja_salao'), v => `${v} lugares`);
+        h += melhoria('cofre', arteNova('loja_cofre'), v => `Guarda ${v} h de produção`);
         if (!e.niveis.bar) h += melhoria('bar', arteImg('cassino-local/balcao.png', 144, 44), () => 'Uma lojinha que vende o que a fazenda colhe e os pratos da despensa', 'Abrir', 'vitrine-cassino', LINK_AJUDA_BAR);
         // nível 2: a cozinha caprichada (pratos a 3× em vez de 1,4×)
         else h += cartaoLoja({
-          arte: arteImg('cassino-local/balcao.png', 144, 44), temaVitrine: 'vitrine-cassino', selo: e.niveis.bar >= 2 ? 'Feito' : '',
+          arte: arteNova('loja_cozinha'), temaVitrine: 'vitrine-cassino', selo: e.niveis.bar >= 2 ? 'Feito' : '',
           nome: 'Cozinha caprichada', texto: `Só os pratos da cozinha (ovo, leite, pão…) saem a ${String(R.COZINHA_CAPRICHADA).replace('.', ',')}× o valor do item (hoje ${String(R.precoCozinha(e)).replace('.', ',')}×). A colheita continua no mesmo preço.`,
           extra: LINK_AJUDA_BAR,
           preco: R.custoMelhoria(e, 'bar'), tipo: 'melhoria', id: 'bar', feito: e.niveis.bar >= 2 ? 'Feito' : null, rotulo: 'Melhorar',
@@ -1435,8 +1451,9 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       } else if (abaAtiva === 'estrelas') {
         const f = R.faltamPorLado(e);
         const lado = (nome, n) => n ? `${nome}: faltam ${n}` : `${nome}: no máximo!`;
-        faixa = `<span>Fica pra sempre, mesmo após o reset. Fim da temporada: ★ ${R.ESTRELAS_BASE} base, <b>+★ 1</b> no Marco 5, <b>+★ 1</b> com 15+ conquistas, <b>+★ 1</b> por lado completo, <b>+★ 1</b> com a Vila no Nv. 5 (e ${R.VILA_MIN_ESTRELA}+ pontos seus) e até <b>+★ ${CK.ESTRELAS_FATURAMENTO.length}</b> pelo faturamento em F$. ${lado('Cassino', f.cassino)} · ${lado('Fazenda', f.fazenda)}. Agora: <b>★ ${R.estrelasGanhas(e)}</b>.</span>`;
-        for (const id of Object.keys(R.LEGADO)) h += itemLegado(id);
+        // depois da árvore: em tela baixa (1366×768) os primeiros poderes precisam caber de cara
+        const ganho = `<li class="arv-ganho">O que você aprende aqui fica pra sempre. No fim da temporada: ★ ${R.ESTRELAS_BASE} base, <b>+★ 1</b> no Marco 5, <b>+★ 1</b> com 15+ conquistas, <b>+★ 1</b> por lado completo, <b>+★ 1</b> com a Vila no Nv. 5 (e ${R.VILA_MIN_ESTRELA}+ pontos seus), <b>+★ 1</b> no Império Fartus e até <b>+★ ${CK.ESTRELAS_FATURAMENTO.length}</b> pelo faturamento em F$. ${lado('Cassino', f.cassino)} · ${lado('Fazenda', f.fazenda)}. Agora: <b>★ ${R.estrelasGanhas(e)}</b>.</li>`;
+        h += htmlArvore() + ganho;
       }
     } else {
       const faixaMarco = htmlFaixaMarco(e);
@@ -5778,11 +5795,22 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     }
     if (b.classList.contains('cassino-editar-faz')) return editandoFaz ? salvarLayoutFazendaUI() : alternarEdicaoFaz(true);
     if (d.cenaAba) return trocarCena(d.cenaAba);
-    if (d.legado) {
-      if (b.getAttribute('aria-disabled') === 'true') return showToast('Estrelas insuficientes.', 'error');
-      if (await acao('legado', { id: d.legado })) showToast(`${R.LEGADO[d.legado].nome}: fica pra sempre!`, 'success', 2200);
+    if (d.noArvore) {
+      noArvore = d.noArvore;
+      desenharLoja();
+      raiz.querySelector(`[data-no-arvore="${noArvore}"]`)?.focus({ preventScroll: true });
       return;
     }
+    if (d.legado) {
+      if (b.getAttribute('aria-disabled') === 'true') return showToast(R.travaLegado(e, d.legado) || 'Estrelas insuficientes.', 'error');
+      if (await acao('legado', { id: d.legado })) {
+        const no = raiz.querySelector(`[data-no-arvore="${d.legado}"] .arv-quadro`)?.getBoundingClientRect();
+        if (no) estourarTela(no.left + no.width / 2, no.top + no.height / 2, 'ouro', 12);
+        showToast(`${R.LEGADO[d.legado].nome}: fica pra sempre!`, 'success', 2200);
+      }
+      return;
+    }
+    if (d.replantar != null) return acao('replantar', { ligar: d.replantar === '1' });
     if (d.decorCat) {
       if (b.getAttribute('aria-disabled') === 'true') return showToast('Coins insuficientes.', 'error');
       const r = await acao('decoracao', { categoria: d.decorCat, id: d.decorId, andar: andarParam() });
@@ -6104,7 +6132,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (d.pular) { await acao('pular', { ms: Number(d.pular) }); return showToast(`O tempo andou ${fmtTempo(Number(d.pular))}.`); }
     if (d.injetarTeste) {
       const r = await acao('injetarTeste', { tipo: d.injetarTeste });
-      if (r) showToast(d.injetarTeste === 'coins' ? '+50.000 coins injetados!' : '+20 Tábuas, Pregos, Cordas e +30 Vales injetados!', 'success', 2000);
+      if (r) showToast(d.injetarTeste === 'coins' ? '+50.000 coins injetados!' : d.injetarTeste === 'estrelas' ? '+10 ★ pra gastar na árvore!' : '+20 Tábuas, Pregos, Cordas e +30 Vales injetados!', 'success', 2000);
       return;
     }
     if (d.subirMarcoTeste) {
@@ -6122,7 +6150,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       return;
     }
     if (b.classList.contains('cassino-encerrar')) {
-      if (!(await confirmar('Encerrar a temporada agora? O cassino e a fazenda voltam do zero (fica só o que você comprou na lojinha das estrelas), a carteira volta pra 5.000 e você ganha as estrelas.', { confirmar: 'Encerrar temporada', perigo: true }))) return;
+      if (!(await confirmar('Encerrar a temporada agora? O cassino e a fazenda voltam do zero (fica só o que você aprendeu na árvore das estrelas), a carteira volta pra 5.000 e você ganha as estrelas.', { confirmar: 'Encerrar temporada', perigo: true }))) return;
       const r = await acao('encerrarTemporada');
       if (r) { sairDaVisita(); showToast(`Temporada encerrada: ${fmt(r.ganho)} coins ganhos, ${r.novas} estrela(s) nova(s).`, 'success', 6000); }
     }

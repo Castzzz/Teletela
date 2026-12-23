@@ -397,6 +397,7 @@
   background: radial-gradient(circle at 50% 40%, #4a2530, #2a1418); image-rendering: pixelated;
 }
 .loja-linha-arte > img, .loja-linha-arte > .loja-sprite { max-width: 92%; max-height: 92%; width: auto; height: auto; object-fit: contain; }
+.loja-linha-arte > .loja-sprite.arte-nova { width: 48px; height: 48px; max-width: none; max-height: none; image-rendering: pixelated; } /* 24×24 em dobro certinho */
 .loja-linha-arte > .loja-sprite-folha { scale: .8; }
 .loja-linha.fazenda .loja-linha-arte { background: radial-gradient(circle at 50% 40%, #3f5a2c, #22331a); }
 .loja-linha-info { display: grid; gap: .15rem; min-width: 0; }

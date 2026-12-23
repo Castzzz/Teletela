@@ -651,6 +651,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         case 'legado':
           if (!de(R.LEGADO, p.id)) return cb({ erro: 'Escolha o bônus.' });
           r = rodar(e => R.acoes.legado(e, p.id)); break;
+        case 'replantar': r = rodar(e => R.acoes.replantar(e, p.ligar === true)); break;
         case 'contratar':
           if (!de(R.FUNCIONARIOS, p.id)) return cb({ erro: 'Escolha quem contratar.' });
           r = rodar(e => R.acoes.contratar(e, p.id)); break;
@@ -1150,6 +1151,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (p.tipo === 'coins') {
             fichas.ajustar(chave, 50000);
             aoMudarFichas();
+          } else if (p.tipo === 'estrelas') {
+            j.estado.estrelas += 10;
           } else if (p.tipo === 'recursos') {
             j.estado.materiais ??= { tabua: 0, prego: 0, corda: 0 };
             j.estado.materiais.tabua = (j.estado.materiais.tabua || 0) + 20;

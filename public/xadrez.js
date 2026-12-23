@@ -366,8 +366,8 @@ export function configurarXadrez({ socket, appState, showToast }) {
     tabBtnAmigos.disabled = !naCall;
 
     if (modo === 'bot') {
-      const b = bot || { ativo: false, bolao: false, info: { motor: 'Bot' }, chefao: { entrada: 100, premio: 50000 } };
-      const ch = b.chefao || { entrada: 100, premio: 50000 };
+      const b = bot || { ativo: false, bolao: false, info: { motor: 'Bot' }, chefao: { entrada: 100, premio: 100e6 } };
+      const ch = b.chefao || { entrada: 100, premio: 100e6 };
       if (!b.ativo) {
         statusEl.textContent = `Enfrente o Chefão (${b.info?.motor || 'Bot'}${b.info?.elo ? `, Elo ${b.info.elo}` : ''}).`;
       } else if (b.fase === 'jogando') {

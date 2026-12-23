@@ -216,14 +216,16 @@ test('lojinha das estrelas: paga em estrelas e o que comprou passa pelo reset', 
   const agora = Date.UTC(2026, 10, 25, 15);
   const e = R.novoEstado(agora, 4);
   e.culturas.uva = true;
+  assert.match(R.acoes.legado(e, 'celeiro').erro, /Aprenda antes: Terra boa/);
+  assert.equal(e.estrelas, 4, 'caminho fechado não cobra');
+  assert.equal(R.acoes.legado(e, 'canteiros').ok, true);
   assert.equal(R.acoes.legado(e, 'celeiro').ok, true);
   assert.equal(R.acoes.legado(e, 'celeiro').ok, true);
   assert.equal(e.niveis.celeiro, 4, 'vale na hora');
   assert.equal(R.acoes.legado(e, 'fama').ok, true);
-  assert.equal(R.acoes.legado(e, 'canteiros').ok, true);
   assert.equal(e.canteiros.length, 7);
   assert.equal(e.estrelas, 4 - 1 - 1 - 1 - 1);
-  assert.equal(R.acoes.legado(e, 'sementes').erro, 'Estrelas insuficientes.');
+  assert.equal(R.acoes.legado(e, 'fama').erro, 'Estrelas insuficientes.');
   assert.equal(R.acoes.legado(e, 'celeiro').erro, 'Já está no máximo.');
   assert.ok(Math.abs(R.multiplicadorGeral(e) - 1.1) < 1e-9);
   const { estado } = R.fimTemporada(e, agora + R.DIA);
@@ -1574,6 +1576,7 @@ test('6.0 pós-playtest: todas as 13 construções cabem em 64×44 em qualquer o
   assert.equal(R.retangulosFazenda(e).length, 15, 'todas as 13 construções + correio + conjunto de canteiros cabem em 64x44');
   // Legado oficina expande barraca na hora sem precisar de avancar()
   assert.equal(e.barraca.length, 4);
+  e.legado = { celeiro: 1 };
   assert.equal(R.acoes.legado(e, 'oficina').ok, true);
   assert.equal(e.barraca.length, 5);
   // Cooldown separado por categoria: fábrica em cooldown não bloqueia colheita

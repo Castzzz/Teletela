@@ -8,7 +8,7 @@
 //   Plateia: quem assiste aposta num dos dois nos primeiros lances; o pote dos palpites é
 //   dividido entre quem acertou (a banca não paga nada, então entregar a partida não dá lucro).
 // - Desafio do Chefão (solo, funciona inclusive fora da call): treino grátis (0 coins) ou
-//   valendo o Bolão (entrada 100 coins, relógio 3+0, prêmio 50.000 coins 1× por conta se vencer!).
+//   valendo o Bolão (entrada 100 coins, relógio 3+0, prêmio 100 milhões de coins 1× por conta se vencer!).
 import fs from 'node:fs';
 import path from 'node:path';
 import { FichasStore } from './fichas-store.js';
@@ -27,7 +27,7 @@ export const VOLTA_MS = 60e3;
 export const PALPITE_ATE = 10; // meios-lances (5 de cada lado) até fechar os palpites
 export const CHEFAO = {
   entrada: 100,
-  premio: 50000,
+  premio: 100e6, // simbólico: o Stockfish na força máxima não perde (pedido do dono)
   tempoMs: 3 * 60e3, // 3 min sem acréscimo pra dificultar cópia de engine
 };
 

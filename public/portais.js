@@ -2,9 +2,11 @@
 // O servidor sorteia a jogada inteira (server/jogos/portais.js) e devolve os eventos;
 // aqui animamos queda por coluna, clusters 5+ com popup no centro, explosão, nascimento/salto
 // físico/fusão de Fire Portal Wilds com raios convergentes, gravidade real (tumble) e Giros Grátis.
-import { COLS, LINS, SIMBOLOS, IDS_PAGANTES, SCATTER, WILD, COMPRAS, precoCompra, pagaCluster, MAX_WILD_MULT, TETO } from './portais-motor.js';
+import { COLS, LINS, SIMBOLOS, IDS_PAGANTES, SCATTER, WILD, COMPRAS, precoCompra, pagaCluster, faixaDoPremio, MAX_WILD_MULT, PAGA_BONUS } from './portais-motor.js';
 
 const APOSTAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
+// Fora do turbo tudo roda mais devagar, pra dar tempo de ver os Portais somando e se juntando.
+const RITMO = 1.7;
 const fmt = n => Math.round(n).toLocaleString('pt-BR');
 const fmtDec = n => Number.isInteger(n) ? fmt(n) : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -106,7 +108,7 @@ export function configurarPortais({ socket, appState, showToast }) {
   const som = {
     girar: () => {
       for (let c = 0; c < COLS; c++) {
-        nota(135 + c * 14, { dura: 0.06, onda: 'triangle', ganho: 0.04, atraso: c * (turbo ? 0.018 : 0.042), fimFreq: 95 });
+        nota(135 + c * 14, { dura: 0.06, onda: 'triangle', ganho: 0.04, atraso: c * (turbo ? 0.018 : 0.07), fimFreq: 95 });
       }
     },
     hit: passo => {
@@ -137,7 +139,7 @@ export function configurarPortais({ socket, appState, showToast }) {
       return;
     }
     const t0 = performance.now();
-    const d = turbo ? Math.max(90, duraMs * 0.45) : duraMs;
+    const d = turbo ? Math.max(90, duraMs * 0.45) : duraMs * RITMO;
     const passo = t => {
       const k = Math.min(1, (t - t0) / d);
       const ease = 1 - (1 - k) ** 3;
@@ -181,7 +183,7 @@ export function configurarPortais({ socket, appState, showToast }) {
     pop.style.top = `${y}%`;
     pop.innerHTML = `+${fmtDec(cl.valor)}${cl.mult > 1 ? ` <i>×${cl.mult}</i>` : ''}`;
     fxEl.append(pop);
-    setTimeout(() => pop.remove(), turbo ? 520 : 1050);
+    setTimeout(() => pop.remove(), turbo ? 520 : 1050 * RITMO);
   }
 
   function soltarOndaPortal(c, l, tipo = 'nasce', texto = '') {
@@ -192,7 +194,7 @@ export function configurarPortais({ socket, appState, showToast }) {
     onda.style.left = `${x}%`;
     onda.style.top = `${y}%`;
     fxEl.append(onda);
-    setTimeout(() => onda.remove(), turbo ? 360 : 680);
+    setTimeout(() => onda.remove(), turbo ? 360 : 680 * RITMO);
     if (texto) {
       const tag = document.createElement('span');
       tag.className = 'portais-pop-fusao';
@@ -200,7 +202,7 @@ export function configurarPortais({ socket, appState, showToast }) {
       tag.style.top = `${y}%`;
       tag.textContent = texto;
       fxEl.append(tag);
-      setTimeout(() => tag.remove(), turbo ? 580 : 1150);
+      setTimeout(() => tag.remove(), turbo ? 580 : 1150 * RITMO);
     }
   }
 
@@ -215,9 +217,9 @@ export function configurarPortais({ socket, appState, showToast }) {
       orbe.style.setProperty('--oy', `${oy}%`);
       orbe.style.setProperty('--tx', `${tx}%`);
       orbe.style.setProperty('--ty', `${ty}%`);
-      orbe.textContent = `×${o.mult}`;
+      orbe.textContent = `×${o.somado}`;
       fxEl.append(orbe);
-      setTimeout(() => orbe.remove(), turbo ? 260 : 480);
+      setTimeout(() => orbe.remove(), turbo ? 260 : 480 * RITMO);
     }
   }
 
@@ -279,14 +281,14 @@ export function configurarPortais({ socket, appState, showToast }) {
           el.classList.add('portal-nasce');
         } else if (quedaInicial && !ehWild) {
           // Stagger por coluna (esquerda → direita, de baixo pra cima) estilo Pragmatic Play
-          const atraso = c * (turbo ? 16 : 44) + (LINS - 1 - l) * (turbo ? 7 : 18);
+          const atraso = c * (turbo ? 16 : 75) + (LINS - 1 - l) * (turbo ? 7 : 30);
           el.style.setProperty('--atraso', `${atraso}ms`);
           void el.offsetWidth;
           el.classList.add('caindo');
         } else if (quedas && quedas[c][l] > 0 && !ehWild) {
           const dist = quedas[c][l];
           el.style.setProperty('--queda', String(dist));
-          el.style.setProperty('--atraso', `${c * (turbo ? 8 : 18)}ms`);
+          el.style.setProperty('--atraso', `${c * (turbo ? 8 : 30)}ms`);
           void el.offsetWidth;
           el.classList.add('tumble');
         }
@@ -300,8 +302,8 @@ export function configurarPortais({ socket, appState, showToast }) {
     ['livro', '<b>5 ou mais iguais</b> encostados explodem, pagam e deixam cair peças novas.'],
     [WILD, 'Se o grupo não tinha Portal, nasce um <b>Portal ×1</b> no lugar. Ele serve como qualquer símbolo.', '×1'],
     [WILD, 'Cada tipo de símbolo que se liga ao Portal soma <b>+1×</b> nele, e o Portal salta pra outra casa.', '×3'],
-    [WILD, `Portais no mesmo grupo <b>se multiplicam</b>: 4× com 5× vira 20×. Cada um vai até ${MAX_WILD_MULT}×.`, '×20'],
-    [SCATTER, '<b>3 Chaves</b> abrem 10 giros grátis, e 7 ou mais abrem 18. Neles, os Portais que nascem ficam até o fim.'],
+    [WILD, `Portais no mesmo grupo <b>somam +1× cada um e depois se multiplicam</b>: 4× com 5× vira 5 · 6 = 30×. Vão até ${MAX_WILD_MULT}×.`, '×30'],
+    [SCATTER, '<b>3 Chaves</b> abrem 10 giros grátis, e 7 ou mais abrem 18. Neles, os Portais que nascem ficam até o fim. 1 em 40 bônus é <b>dourado</b> e paga a tabela cheia.'],
   ];
   function montarInfo() {
     const passos = $('.portais-passos');
@@ -325,7 +327,7 @@ export function configurarPortais({ socket, appState, showToast }) {
     const ap = aposta();
     if (!corpo || apostaNaTabela === ap) return;
     apostaNaTabela = ap;
-    $('.portais-pag-nota').textContent = `Em coins, na aposta de ${fmt(ap)}. Um Portal no grupo multiplica o valor.`;
+    $('.portais-pag-nota').textContent = `Em coins, na aposta de ${fmt(ap)}. Um Portal no grupo multiplica o valor. Nos giros grátis os grupos pagam ${Math.round(PAGA_BONUS * 100)}% disto (no bônus dourado, tudo).`;
     const valor = (id, n) => fmtDec(+(pagaCluster(id, n) * ap).toFixed(2));
     corpo.innerHTML = IDS_PAGANTES.slice().reverse().map(id =>
       `<tr><th scope="row" title="${SIMBOLOS[id].nome}"><span class="portais-mini-ic">${htmlArte(id)}</span></th>`
@@ -402,7 +404,7 @@ export function configurarPortais({ socket, appState, showToast }) {
     atualizarComprasMenu();
   }
 
-  const espera = ms => new Promise(r => setTimeout(r, turbo ? Math.max(35, Math.round(ms * 0.42)) : ms));
+  const espera = ms => new Promise(r => setTimeout(r, turbo ? Math.max(35, Math.round(ms * 0.42)) : ms * RITMO));
 
   function mostrarAviso(tituloTxt, subTxt, ms = 1500) {
     avisoEl.hidden = false;
@@ -411,13 +413,15 @@ export function configurarPortais({ socket, appState, showToast }) {
     return espera(ms).then(() => { avisoEl.hidden = true; });
   }
 
-  function mostrarVitoria(total, fator) {
+  function mostrarVitoria(total, custo, modo) {
     return new Promise(resolve => {
-      const faixa = fator >= TETO ? 'Prêmio máximo!' : fator >= 100 ? 'Portal supremo!' : fator >= 40 ? 'Mega vitória!' : fator >= 15 ? 'Grande vitória!' : 'Vitória!';
+      const faixa = faixaDoPremio(total, custo, { modo, aposta: aposta() });
       vitoriaEl.hidden = false;
-      vitoriaEl.querySelector('.portais-faixa').textContent = faixa;
-      vitoriaEl.querySelector('.portais-contador').textContent = `+${fmt(total)} coins (${fator.toLocaleString('pt-BR')}×)`;
-      som.vitoria();
+      vitoriaEl.querySelector('.portais-faixa').textContent = faixa || 'Fim do bônus';
+      vitoriaEl.querySelector('.portais-contador').textContent = modo === 'bonus' && total < custo
+        ? `Voltaram ${fmt(total)} dos ${fmt(custo)} coins da compra`
+        : `+${fmt(total)} coins (${(total / custo).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}× o que você pagou)`;
+      if (faixa) som.vitoria();
       const terminar = () => {
         if (!pularVitoria) return;
         pularVitoria = null;
@@ -448,7 +452,7 @@ export function configurarPortais({ socket, appState, showToast }) {
     for (const ev of eventos) {
       if (ev.tipo === 'inicio') {
         desenharGrade(ev.grade, ev.wilds, { quedaInicial: true });
-        await espera(480);
+        await espera(turbo ? 480 : 640);
       } else if (ev.tipo === 'cluster') {
         // Fase 1: destaca os clusters vencedores + solta popup de valor no centro de cada um
         som.hit(ev.passo);
@@ -468,6 +472,14 @@ export function configurarPortais({ socket, appState, showToast }) {
           }
         }
         if (ev.fundidos?.length) {
+          // Primeiro cada Portal soma o dele, à vista; só depois eles se juntam multiplicando
+          for (const f of ev.fundidos) for (const o of f.origens) {
+            const selo = celulas[o.c][o.l].querySelector('.portais-wild-mult');
+            selo.textContent = `×${o.somado}`;
+            selo.classList.remove('somou'); void selo.offsetWidth; selo.classList.add('somou');
+          }
+          som.portal();
+          await espera(340);
           som.fusao();
           for (const f of ev.fundidos) soltarFeixesFusao(f);
           const maior = Math.max(...ev.fundidos.map(f => f.destino.mult));
@@ -507,7 +519,7 @@ export function configurarPortais({ socket, appState, showToast }) {
         }
         if (pendFus?.length) {
           for (const f of pendFus) {
-            const conta = f.origens.map(o => `${o.mult}×`).join('·');
+            const conta = f.origens.map(o => `${o.somado}×`).join(' · ');
             soltarOndaPortal(f.destino.c, f.destino.l, 'fusao', `${conta} = ×${f.destino.mult}!`);
           }
         }
@@ -571,7 +583,8 @@ export function configurarPortais({ socket, appState, showToast }) {
       if (r.jogada.bonus?.length) {
         const totalGiros = r.jogada.bonus.length;
         painel.classList.add('em-bonus');
-        await mostrarAviso('Giros grátis!', `São ${totalGiros} giros. Os Portais que nascerem ficam na grade até o fim.`, 1600);
+        painel.classList.toggle('bonus-dourado', Boolean(r.jogada.dourado));
+        await mostrarAviso(r.jogada.dourado ? 'Bônus dourado!' : 'Giros grátis!', r.jogada.dourado ? `São ${totalGiros} giros pagando a tabela cheia. Boa sorte!` : `São ${totalGiros} giros. Os Portais que nascerem ficam na grade até o fim.`, 1600);
         girosEl.hidden = false;
         for (let i = 0; i < totalGiros; i++) {
           girosEl.textContent = `Grátis ${i + 1}/${totalGiros}`;
@@ -584,10 +597,10 @@ export function configurarPortais({ socket, appState, showToast }) {
       animarGanhoAte(r.premio, 200);
       atualizarCarteira(r.carteira);
       registrarHistorico(modo, custo, r.premio, r.jogada.fator);
-      if (r.jogada.fator >= 10) await mostrarVitoria(r.premio, r.jogada.fator);
+      if (r.jogada.bonus?.length || faixaDoPremio(r.premio, custo, { modo, aposta: ap })) await mostrarVitoria(r.premio, custo, modo);
     } finally {
       rodando = false;
-      painel.classList.remove('em-bonus');
+      painel.classList.remove('em-bonus', 'bonus-dourado');
       atualizarBotoes();
     }
 
@@ -685,6 +698,7 @@ export function configurarPortais({ socket, appState, showToast }) {
   turboBtn?.addEventListener('click', () => {
     turbo = !turbo;
     turboBtn.setAttribute('aria-pressed', String(turbo));
+    painel.classList.toggle('turbo', turbo);
   });
   somBtn?.addEventListener('click', () => {
     const abrir = somMenu.hidden;

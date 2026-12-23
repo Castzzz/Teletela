@@ -937,7 +937,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       const proxImp = R.NIVEIS_IMPERIO[imp.nivel + 1];
       faixa += `<span class="ck-faixa-dica">Converta F$ em <b>coins</b> no Câmbio ou invista em <b>Patrocínios</b> que turbinam sua Fazenda.`
         + `${ctx.famaTotal ? ` · Fama: +${Math.round(ctx.famaTotal * K.CAMBIO.famaPorNivel * 100)}%` : ''}`
-        + `${ctx.bonusFazenda ? ` · Fazenda: <b>+${Math.round(ctx.bonusFazenda * 100)}% coins</b>` : ''}</span></div>`;
+        + `${ctx.bonusFazenda ? ` · Fazenda e árvore: <b>+${Math.round(ctx.bonusFazenda * 100)}% coins</b>` : ''}</span></div>`;
       html += `<li class="loja-grupo">Câmbio do dia (F$ → Coins)</li>`;
       html += linhaLoja({
         arte: `<span class="ck-cambio-arte">${FS(22)}${ICONE_TROCA}<img class="loja-coin" src="fichas/roxa-1.png" alt="" draggable="false"></span>`,

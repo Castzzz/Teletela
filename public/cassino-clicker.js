@@ -153,8 +153,8 @@ export const EVENTOS = {
 
 // Câmbio: troca F$ por pacotes de coins. O n-ésimo pacote do dia (n = 0, 1, 2…) custa
 // base × cresce^n F$ e dá coins × (n + 1). Volta ao começo todo dia. Sem limite: só fica caro,
-// então as coins crescem com o log do faturamento. A Fazenda turbina a cotação via ctx.bonusFazenda.
-export const CAMBIO = { base: 1e3, cresce: 1.85, coins: 80, famaPorNivel: 0.01, marcoFazenda: 0.05, maestriaPorEstrela: 0.015 };
+// então as coins crescem com o log do faturamento (100 coins e ×1,8 são pedido do dono). A Fazenda turbina a cotação via ctx.bonusFazenda.
+export const CAMBIO = { base: 1e3, cresce: 1.8, coins: 100, famaPorNivel: 0.01, marcoFazenda: 0.05, maestriaPorEstrela: 0.015 };
 export const precoCambio = n => CAMBIO.base * CAMBIO.cresce ** n;
 export const coinsCambio = (n, famaTotal = 0, bonusFazenda = 0) => Math.round(CAMBIO.coins * (n + 1) * (1 + famaTotal * CAMBIO.famaPorNivel + bonusFazenda));
 export const comprasHoje = (c, dia) => c.cambio?.dia === dia ? c.cambio.n : 0;
@@ -249,7 +249,7 @@ export const GERENTE_GERAL = 1.1; // o Gerente da equipe (coins) dá +10% em tud
 export const multGeral = (c, ctx = {}) => {
   const bCard = ctx.cardapioBonus != null ? ctx.cardapioBonus : (ctx.cardapio || 0) * CARDAPIO_MULT;
   return (1 + Object.keys(c.conq).length * CONQ_BONUS) * MARCO_GERAL ** marcosGerais(c)
-    * (1 + bCard) * (1 + (ctx.imperioFps || 0)) * (ctx.cast ? GERENTE_GERAL : 1);
+    * (1 + bCard) * (1 + (ctx.imperioFps || 0)) * (1 + (ctx.arvoreFps || 0)) * (ctx.cast ? GERENTE_GERAL : 1);
 };
 export const fpsMaquina = (c, id, ctx, geral = multGeral(c, ctx)) => (c.maq[id] || 0) * MAQ[id].fps * multMaquina(c, id, ctx) * geral;
 // F$/s sem eventos (o "rende X/s" da tela e o movimento do bar).
@@ -270,7 +270,7 @@ export function valorClique(c, ctx, t) {
     if (m.dobra) base *= 2; else pct += m.pct;
   }
   const v = base + pct * fpsBase(c, ctx);
-  return v * (buffAtivo(c, 'azarao', t) ? c.buff.mult : 1) * (ctx?.alavancaQuente ? 2 : 1);
+  return v * (buffAtivo(c, 'azarao', t) ? c.buff.mult : 1) * (ctx?.alavancaQuente ? 2 : 1) * (ctx?.arvoreClique || 1);
 }
 export const chance777 = c => GIRO.chance777 + (c.mel.sete1 ? MELHORIAS.sete1.chance : 0) + (c.mel.sete3 ? MELHORIAS.sete3.chance : 0);
 export const mult777 = c => c.mel.sete2 ? MELHORIAS.sete2.mult : GIRO.mult777;
@@ -446,7 +446,7 @@ export const acoesClicker = {
     let valor = 0, perdeu = 0, jeitinho = false;
     if (ev.tipo === 'baleia') {
       const mult = opts?.baleiaMult || x.mult;
-      c.buff = { tipo: 'baleia', mult, ate: agora + x.dura * (c.mel.sorte2 ? 2 : 1) };
+      c.buff = { tipo: 'baleia', mult, ate: agora + x.dura * (c.mel.sorte2 ? 2 : 1) * (ctx?.baleiaDura || 1) };
       c.stats.baleias = (c.stats.baleias || 0) + 1;
     } else if (ev.tipo === 'azarao') {
       c.buff = { tipo: 'azarao', mult: x.clique, ate: agora + x.dura };
