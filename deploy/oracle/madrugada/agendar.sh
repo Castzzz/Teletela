@@ -4,7 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 source deploy/oracle/config.sh
 modo=${1:-}
-case "$modo" in app|servidor|ambos) ;; *) echo 'Uso: agendar.sh app|servidor|ambos' >&2; exit 2;; esac
+case "$modo" in app|servidor|ambos) ;; *) echo 'Uso: agendar.sh app|servidor|ambos [AAAA-MM-DD]' >&2; exit 2;; esac
+# Sem data, sai na próxima madrugada. Com data, a VM não tenta antes desse dia.
+dia=${2:-}
+if [[ -n "$dia" ]]; then
+  [[ "$dia" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$(date -d "$dia" +%F)" = "$dia" ]] || { echo 'Data inválida.' >&2; exit 2; }
+fi
 if [[ -n "$(git status --porcelain -- . ':!public/sounds')" ]]; then
   echo 'Crie o commit da versão aprovada antes de agendar.' >&2; exit 1
 fi
@@ -19,11 +24,13 @@ if [[ "$modo" != servidor ]]; then
   gh release view "$tag" --repo Castzzz/Teletela --json databaseId --jq .databaseId > "$stage/id"
   gh api "repos/Castzzz/Teletela/releases/$(cat "$stage/id")" > "$stage/release"
 fi
-python3 - "$stage" "$commit" "$tag" <<'PY'
+python3 - "$stage" "$commit" "$tag" "$dia" <<'PY'
 import json, sys
 from pathlib import Path
-p, commit, tag = Path(sys.argv[1]), *sys.argv[2:]
+p, commit, tag, dia = Path(sys.argv[1]), *sys.argv[2:]
 pedido = {'commit': commit}
+if dia:
+    pedido['nao_antes'] = dia
 if (p/'release').exists():
     r = json.loads((p/'release').read_text())
     assets = sorted([a['name'], a['id'], a['digest']] for a in r['assets'])
@@ -43,4 +50,8 @@ if [[ "$modo" != app ]]; then
 fi
 # O upload só vira um pedido após o tar completo, sob a mesma trava do timer.
 tar -C "$stage" -cf - "${arquivos[@]}" | "${ssh_cmd[@]}" "sudo /usr/local/lib/teletela-madrugada/receber.sh"
-echo "Agendado $commit ($modo). O PC já pode ser desligado."
+if [[ -n "$dia" ]]; then
+  "${ssh_cmd[@]}" "sudo grep -q '\"nao_antes\": \"$dia\"' $base/pendente/pedido.json && grep -q cedo_demais /usr/local/lib/teletela-madrugada/executar.py" ||
+    { echo 'A VM não confirmou a data! Tire o pedido da fila ou rode instalar.sh.' >&2; exit 1; }
+fi
+echo "Agendado $commit ($modo${dia:+, a partir de $dia}). O PC já pode ser desligado."

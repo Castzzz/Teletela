@@ -682,7 +682,8 @@ com **Contents → Read and write**. Rode `bash deploy/oracle/madrugada/credenci
 para digitá-lo no terminal. A credencial fica na VM, legível apenas por root.
 
 Com o commit aprovado no PC, execute `bash deploy/oracle/madrugada/agendar.sh app`,
-`servidor` ou `ambos` conforme o escopo aprovado. O comando confere os arquivos do
+`servidor` ou `ambos` conforme o escopo aprovado. Com uma data no fim (`ambos 2026-12-26`)
+a VM não tenta antes desse dia; sem data, sai já na próxima madrugada. O comando confere os arquivos do
 rascunho e guarda seus identificadores e hashes. Para servidor, compila e envia o
 pacote antes de armar a fila. Depois da confirmação o PC pode ser desligado. Há um
 pedido por vez. O timer local pode ser consultado por SSH com

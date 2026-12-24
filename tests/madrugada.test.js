@@ -20,3 +20,13 @@ test('backup da madrugada aceita o aviso do tar e barra o erro de verdade', t =>
   assert.equal(compactar(1).status, 0, 'aviso de arquivo mudado não impede o lançamento');
   assert.match(compactar(2).stderr, /backup falhou/);
 });
+
+test('pedido com data marcada espera o dia, e data inválida não libera', () => {
+  const cedo = (dia, hoje) => spawnSync('python3', ['-B', '-c',
+    'import runpy, sys, datetime; print(runpy.run_path(sys.argv[1])["cedo_demais"]({"nao_antes": sys.argv[2]}, datetime.date.fromisoformat(sys.argv[3])))', executor, dia, hoje], { encoding: 'utf8' });
+  assert.equal(cedo('2026-12-26', '2026-12-25').stdout.trim(), 'True');
+  assert.equal(cedo('2026-12-26', '2026-12-26').stdout.trim(), 'False');
+  assert.equal(cedo('2026-12-26', '2027-01-02').stdout.trim(), 'False', 'adiado pra outra noite continua valendo');
+  assert.equal(cedo('', '2026-12-25').stdout.trim(), 'False', 'sem data sai na próxima madrugada');
+  assert.notEqual(cedo('26/12', '2026-12-26').status, 0);
+});

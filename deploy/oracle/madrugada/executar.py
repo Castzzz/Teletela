@@ -42,6 +42,14 @@ def conferir_horario():
         raise RuntimeError('Fora da janela das 03h às 04h.')
 
 
+def cedo_demais(pedido, hoje=None):
+    # Data marcada pelo dono (AAAA-MM-DD, dia em Brasília). Data inválida dá erro e segura o pedido.
+    if not pedido.get('nao_antes'):
+        return False
+    marcada = datetime.date.fromisoformat(pedido['nao_antes'])
+    return (hoje or datetime.datetime.now(ZoneInfo('America/Sao_Paulo')).date()) < marcada
+
+
 def conferir():
     conferir_horario()
     if not livre(obter(SAUDE)):
@@ -168,6 +176,9 @@ def implantar():
 
 def executar():
     pedido = json.loads((FILA / 'pedido.json').read_text())
+    if cedo_demais(pedido):
+        print('Pedido marcado pra', pedido['nao_antes'] + '. Ainda não é hoje.')
+        return
     conferir()
     if pedido.get('release'):
         conferir_rascunho(pedido)
