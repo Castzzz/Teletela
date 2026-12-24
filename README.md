@@ -26,7 +26,7 @@ mais pra consulta do que pra contribuição.
   - No 21 contra a banca, ás + carta de valor 10 na mão inicial paga 3:2 quando vence. Se sobrar meio coin, a carteira guarda até juntar um coin inteiro.
   - No 21, na roleta, nos Dados, nos Cavalos, no Bacará e no Aviãozinho tem fichas de 5 a 500 mil (1k, 5k, 10k, 100k e 500k pra quem tem muito coin), e o All-in do 21 funciona com qualquer saldo. No poker, os valores prontos vão até 1 milhão e o − / + anda em passos maiores com muito coin.
   - O 21 contra a banca, a roleta, os Dados, os Cavalos e o Bacará mostram quanto a casa ganhou ou perdeu hoje (horário de Brasília) e no total, separado por jogo.
-  - O Ranking das Atividades tem abas de **Temporada**, **Semana** (zera toda segunda às 00h de Brasília) e **Carteira**. São três disputas de até 1.000 pontos: a renda do Seu cassino, os ganhos nas rodadas vencidas e o maior prêmio numa jogada. No fim da temporada, os três primeiros levam medalha pro perfil e o campeão usa a coroa ao lado do nome até a próxima.
+  - O Ranking das Atividades tem abas de **Temporada**, **Semana** (zera toda segunda às 00h de Brasília) e **Carteira**. São três disputas de até 1.000 pontos: a renda do Seu cassino, os ganhos nas rodadas vencidas e o maior prêmio numa jogada. No fim da temporada, os três primeiros levam medalha pro perfil e o primeiro (o Colhedor) usa a coroa ao lado do nome até a próxima.
   - Apostar no 21 contra a banca, na roleta, no poker, nos Dados, nos Cavalos, no Bacará ou nos caça-níqueis dá fama àquele jogo no Seu cassino: cada nível rende +25% de F$. Com 3 pessoas ou mais apostando na mesma mesa, a fama sobe 1,5× mais rápido. Nas mesas de fichas conta o que você arrisca de verdade (vermelho e preto juntos quase não contam).
   - Na fazenda do Seu cassino, o fazendeiro colhe e replanta sozinho e o Tratador, contratado, cuida dos bichos (galinha, vaca, abelha e porco). Tem pomar e seis fábricas, do moinho à cozinha, e ela cresce em cinco Marcos, cada um com metas e coisas novas pra liberar. Canteiros, cercados e enfeites mudam de lugar no editor.
   - O bar vende o que você põe no cardápio (de 3 a 20 itens), da colheita e dos pratos da despensa. O coin/h mostrado é a média das próximas 3 horas.
@@ -41,6 +41,7 @@ mais pra consulta do que pra contribuição.
 - 🔴 Gravar reunião: uma faixa de áudio por pessoa e a lista de quem falou quando, num .zip enviado no canal de texto escolhido (ajuda a fazer a ata)
 - 🔔 Toques padrão do app na entrada e na saída da call, pra quem prefere não ouvir os áudios dos amigos nem os sons dos perfis (Configurações → Som), e um aviso sonoro quando a gravação começa e termina
 - 🕷️ Companhia da tela parada (opcional, em Configurações → Aparência): depois de alguns minutos sem mexer no app, uma aranha aparece num canto e vai tecendo a teia, ou um gatinho chega pela borda de baixo, se lambe, deita e dorme; os dois somem quando você volta
+- 🔎 Tamanho do texto do chat e zoom do app em Configurações → Aparência (no app, também Ctrl com +, − e 0).
 - 🎨 Três visuais: Clássico, Terminal e Vidro (painéis de vidro fosco, com cores do fundo e estilo do vidro à escolha)
 - 🔄 Atualização automática no Windows e no Linux
 

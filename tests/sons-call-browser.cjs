@@ -40,8 +40,8 @@ app.whenReady().then(async () => {
       return { win, js, until, entrar: async () => { await js(`document.querySelector('#channel-geral .channel-row').click();void 0`); await until('appState.currentChannelId === "geral"'); },
         sons: () => js('window.sonsPedidos'), limpar: () => js('window.sonsPedidos = [];void 0') };
     }
-    const calma = await pessoa('Calma', { standardCallSounds: true });
-    const normal = await pessoa('Normal');
+    const calma = await pessoa('Calma'); // nunca mexeu na opção: já vem com os sons padrão
+    const normal = await pessoa('Normal', { standardCallSounds: false });
     await normal.entrar(); await wait(1700);
     await calma.entrar(); await wait(1700);
     assert.deepEqual(await calma.sons(), ['/avisos/chamada-entrada.wav'], 'ao entrar, só o toque do app');
@@ -49,8 +49,8 @@ app.whenReady().then(async () => {
     const bia = await pessoa('Bia', { profile: { id: 'bia-do-teste-de-sons', name: 'Bia', color: '#5865F2', joinSound: som } });
     await bia.entrar(); await wait(1700);
     for (let i = 0; i < 60 && !(await normal.sons()).some(s => s.startsWith('/api/join-sound/')); i++) await wait(100); // PC ocupado demora mais
-    assert.ok((await normal.sons()).some(s => s.startsWith('/api/join-sound/')), 'quem não ligou ouve o som do perfil: ' + await normal.sons());
-    assert.ok(!(await calma.sons()).some(s => /join-sound|amigo/.test(s)), 'quem ligou não ouve: ' + await calma.sons());
+    assert.ok((await normal.sons()).some(s => s.startsWith('/api/join-sound/')), 'quem desligou ouve o som do perfil: ' + await normal.sons());
+    assert.ok(!(await calma.sons()).some(s => /join-sound|amigo/.test(s)), 'quem não mexeu não ouve: ' + await calma.sons());
     await bia.js(`document.querySelector('#btn-dock-leave').click();void 0`);
     await calma.until(`sonsPedidos.includes('/avisos/chamada-saida.wav')`);
     assert.ok(!(await calma.sons()).some(s => /join-sound|amigo/.test(s)), 'nem na saída');

@@ -985,6 +985,9 @@ function canDeleteChannel(user, channel) {
 }
 
 // O que os outros podem ver de um usuário (a foto vai à parte, por /api/avatar/:id)
+// Quem tirou as medalhas do perfil também fica sem a coroa.
+const usaCoroa = (memberId, perfil) => placar.campeao === memberId && !perfil?.medalhasOcultas;
+
 function publicUser(u) {
   return {
     id: u.id,
@@ -1008,7 +1011,7 @@ function publicUser(u) {
     profileId: u.profileId,
     isAdmin: permissions.isOwner(u),
     isOwner: permissions.isOwner(u),
-    campeao: Boolean(u.accountId) && placar.campeao === u.accessId,
+    campeao: Boolean(u.accountId) && usaCoroa(u.accessId, u),
     displayRoleId: u.displayRoleId || '',
     roles: permissions.roles(u).map(({ id, name }) => ({ id, name })),
     afkMuted: Boolean(u.afkMuted),
@@ -1088,6 +1091,7 @@ function applyProfile(user, raw) {
     user.frame = profile.frame;
     changed = true;
   }
+  if (['', '1'].includes(profile.medalhasOcultas) && profile.medalhasOcultas !== (user.medalhasOcultas || '')) { user.medalhasOcultas = profile.medalhasOcultas; changed = true; }
   for (const key of ['frameColor', 'bannerColor']) {
     if (typeof profile[key] === 'string' && (profile[key] === '' || HEX_COLOR_RE.test(profile[key])) && profile[key] !== user[key]) {
       user[key] = profile[key];
@@ -1168,7 +1172,7 @@ function messageAuthor(message) {
   const version = active?.avatar ? active.avatarV : account?.profile?.avatar ? (account.profileUpdatedAt || account.createdAt) : (stored?.version || 0);
   const crop = active?.avatarCrop || account?.profile.avatarCrop || stored?.crop;
   // A associação de foto antiga serve só para exibição, nunca comprova autoria.
-  return { ...message, authorMemberId: memberId, legacyAuthor: !message.authorMemberId, campeao: placar.campeao === memberId, userAvatarV: version, userAvatarCrop: normalizeImageCrop(crop) };
+  return { ...message, authorMemberId: memberId, legacyAuthor: !message.authorMemberId, campeao: usaCoroa(memberId, active || account?.profile), userAvatarV: version, userAvatarCrop: normalizeImageCrop(crop) };
 }
 
 // O destino da gravação só vai pra quem enxerga aquele canal de texto (o id entrega o nome).
@@ -1245,7 +1249,7 @@ function serverMembers() {
       name: profile.name, color: profile.color || USER_COLORS[0], bio: profile.bio || '',
       avatarV: active?.avatar ? active.avatarV : account?.profile?.avatar ? (account.profileUpdatedAt || account.createdAt) : (archived?.version || 0),
       avatarCrop: normalizeImageCrop(profile.avatarCrop || archived?.crop),
-      isOwner: permissions.isOwner({ accessId: memberId }), campeao: placar.campeao === memberId, medalhas: placar.medalhas(memberId),
+      isOwner: permissions.isOwner({ accessId: memberId }), campeao: usaCoroa(memberId, profile), medalhas: profile.medalhasOcultas ? [] : placar.medalhas(memberId),
       roles: permissions.roles({ accessId: memberId }).map(({ id, name }) => ({ id, name })) };
     for (const key of ['nameColor', 'nameColor2', 'frame', 'frameColor', 'displayRoleId']) row[key] = profile[key] || '';
     result.push(row);
@@ -1701,7 +1705,7 @@ loadRoomPassword();
 
 function storedAccountProfile(user) {
   const profile = { id: user.profileId };
-  for (const key of ['name', 'color', 'bio', 'nameColor', 'nameColor2', 'frame', 'frameColor', 'bannerColor', 'displayRoleId', 'avatarCrop', 'bannerCrop']) profile[key] = user[key];
+  for (const key of ['name', 'color', 'bio', 'nameColor', 'nameColor2', 'frame', 'frameColor', 'bannerColor', 'displayRoleId', 'medalhasOcultas', 'avatarCrop', 'bannerCrop']) profile[key] = user[key];
   for (const key of ['avatar', 'banner', 'joinSound']) profile[key] = user[key]
     ? `data:${user[key].mime};base64,${user[key].data.toString('base64')}` : '';
   if (!profile.avatar && user.accessId) {
@@ -1946,6 +1950,7 @@ io.on('connection', (socket) => {
     nameColor2: '', // com as duas cores o nome vira gradiente
     frame: '', // moldura da foto (FRAME_PRESETS)
     frameColor: '',
+    medalhasOcultas: '', // '1' = não mostra medalhas nem coroa
     bannerColor: '',
     banner: null,
     bannerV: 0,

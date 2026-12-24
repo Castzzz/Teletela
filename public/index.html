@@ -1797,8 +1797,8 @@
               <div class="nov-texto"><strong>Missão do dia e fama</strong><p>Todo dia tem uma missão igual pra turma toda, que paga F$ no seu cassino. Dados, Cavalos e Bacará também dão fama, e com 3 pessoas ou mais na mesa ela sobe mais rápido.</p></div>
             </li>
             <li class="nov-cartao nov-inteiro">
-              <div class="nov-arte nov-fama nov-podio" aria-hidden="true"><img src="medalhas/prata.png" width="93" height="93" alt="" loading="lazy" draggable="false"><img src="medalhas/ouro.png" width="124" height="128" alt="" loading="lazy" draggable="false"><img src="medalhas/bronze.png" width="63" height="93" alt="" loading="lazy" draggable="false"><img src="medalhas/pioneiro.png" width="78" height="72" alt="" loading="lazy" draggable="false"></div>
-              <div class="nov-texto"><strong>Ranking novo e medalhas</strong><p>Agora são três disputas, valendo até 1.000 pontos cada: a renda do cassino e da fazenda, o que você ganhou nas mesas e o maior prêmio numa jogada só. Rodada perdida não desconta. No fim da temporada, os três primeiros levam medalha pro perfil, e o campeão usa a coroa ao lado do nome até a próxima. A Temporada 1 já premiou, e quem jogou nela ganhou uma lembrança que não volta mais.</p></div>
+              <div class="nov-arte nov-fama nov-podio" aria-hidden="true"><img src="medalhas/prata.png" width="87" height="87" alt="" loading="lazy" draggable="false"><img src="medalhas/ouro.png" width="116" height="120" alt="" loading="lazy" draggable="false"><img src="medalhas/bronze.png" width="57" height="87" alt="" loading="lazy" draggable="false"><img src="medalhas/pioneiro.png" width="72" height="66" alt="" loading="lazy" draggable="false"></div>
+              <div class="nov-texto"><strong>Ranking novo e medalhas</strong><p>Agora são três disputas, valendo até 1.000 pontos cada: a renda do cassino e da fazenda, o que você ganhou nas mesas e o maior prêmio numa jogada só. Rodada perdida não desconta. No fim da temporada, os três primeiros levam medalha pro perfil, e o Colhedor, que é o primeiro, usa a coroa ao lado do nome até a próxima. A Temporada 1 já premiou, e quem jogou nela ganhou a medalha Primordial, que não volta mais. Dá pra esconder tudo em Configurações → Perfil.</p></div>
             </li>
           </ul>
           <h4>No app</h4>
@@ -1817,7 +1817,11 @@
             </li>
             <li>
               <span class="nov-icone" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4zM15.500 8.500a5 5 0 0 1 0 7M18.500 5.500a9 9 0 0 1 0 13"/></svg></span>
-              <div class="nov-texto"><strong>Só os sons padrão</strong><p>Em Configurações → Som, dá pra ouvir só os toques do app quando alguém entra ou sai, sem os áudios dos amigos. A gravação da call agora toca um aviso quando começa e quando termina.</p></div>
+              <div class="nov-texto"><strong>Sons da call mudaram</strong><p>Agora, quando alguém entra ou sai, toca um aviso curto do app, igual pra todo mundo. Quer de volta os áudios dos amigos e o som de entrada de cada perfil? Vá em Configurações → Som e desligue “Usar só os sons padrão”. A gravação da call agora toca um aviso quando começa e quando termina.</p></div>
+            </li>
+            <li>
+              <span class="nov-icone" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 19 8 5l6 14M4 14h8M15 19l3.500-9 3.500 9M16.200 16h4.600"/></svg></span>
+              <div class="nov-texto"><strong>Texto e zoom do seu jeito</strong><p>Em Configurações → Aparência, escolha o tamanho do texto do chat e o zoom do app inteiro. No teclado, é Ctrl com + ou −, e Ctrl com 0 volta ao normal.</p></div>
             </li>
             <li>
               <span class="nov-icone" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.600 5.100A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3 3.700M6.500 6.500A17 17 0 0 0 2 12s4 7 10 7a9.700 9.700 0 0 0 5.400-1.600M9.900 9.900a3 3 0 0 0 4.200 4.200"/></svg></span>
@@ -2390,6 +2394,8 @@
                     <label for="input-profile-bio">Bio</label>
                     <textarea id="input-profile-bio" class="form-input profile-bio" maxlength="140" rows="3" placeholder="Conte um pouco sobre você"></textarea>
                     <p class="form-help">Aparece quando alguém abre seu perfil.</p>
+                    <label class="checkbox-label"><input type="checkbox" id="profile-show-medals" checked aria-describedby="profile-medals-help"> Mostrar minhas medalhas</label>
+                    <p class="form-help" id="profile-medals-help">As medalhas do Ranking no seu perfil e a coroa ao lado do nome. Desligar só esconde: elas continuam suas.</p>
                   </div>
                 </section>
 
@@ -2541,6 +2547,17 @@
                 <option value="preto">Mais escuro (preto)</option>
                 <option value="claro">Claro</option>
               </select>
+            </div>
+
+            <div class="form-group">
+              <label for="select-chat-text">Tamanho do texto do chat</label>
+              <select id="select-chat-text" class="form-select" aria-describedby="chat-text-help"><option value="90">Pequeno</option><option value="100">Normal</option><option value="115">Médio</option><option value="130">Grande</option><option value="150">Muito grande</option></select>
+              <small id="chat-text-help">Vale pro chat da call, os canais de texto e as conversas com amigos.</small>
+            </div>
+            <div class="form-group hidden" id="app-zoom-setting">
+              <label for="select-app-zoom">Zoom do app</label>
+              <select id="select-app-zoom" class="form-select" aria-describedby="app-zoom-help"><option value="75">75%</option><option value="80">80%</option><option value="90">90%</option><option value="100">100%</option><option value="110">110%</option><option value="125">125%</option><option value="150">150%</option></select>
+              <small id="app-zoom-help">Aumenta ou diminui tudo. No teclado: Ctrl e +, Ctrl e −, e Ctrl e 0 pra voltar ao normal.</small>
             </div>
 
             <div class="personalization-controls">

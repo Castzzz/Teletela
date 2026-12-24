@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
   isElectron: true,
@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.removeAllListeners('controle-aviso');
     ipcRenderer.on('controle-aviso', (_event, aviso) => callback(aviso));
   },
+  setZoom: (fator) => { if (fator >= 0.5 && fator <= 2) webFrame.setZoomFactor(fator); },
   // Preferências (perfil, volumes por pessoa, atalhos) guardadas no app, não no link da sala
   getPrefs: () => ipcRenderer.invoke('prefs-get'),
   getIdleSeconds: () => ipcRenderer.invoke('system-idle-seconds'),

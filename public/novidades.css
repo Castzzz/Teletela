@@ -89,5 +89,5 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) .nov-moinho { animation
 @media (max-width: 600px) { /* tudo em 2×, pra caber as quatro sem borrar */
   .nov-podio { gap: 14px; }
   .nov-podio img { zoom: calc(2 / 3); }
-  .nov-podio img[width="124"] { zoom: .5; }
+  .nov-podio img[width="116"] { zoom: .5; }
 }

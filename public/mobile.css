@@ -142,7 +142,7 @@ html.android-pip .android-pip-tile video { width: 100% !important; height: 100% 
   #chat-messages:has(.chat-msg) .chat-welcome-banner:has(h3) { display: none; }
   .chat-welcome-banner h3 { font-size: 21px; margin-bottom: 10px; letter-spacing: -.3px; }
   .chat-welcome-banner p { font-size: 14px; line-height: 1.6; }
-  .chat-msg { gap: 12px; font-size: 15px; line-height: 1.55; }
+  .chat-msg { gap: 12px; font-size: calc(15px * var(--chat-escala, 1)); line-height: 1.55; }
   .chat-msg-avatar { width: 36px; height: 36px; }
   .chat-msg-header { flex-wrap: wrap; gap: 6px; padding-right: 28px; }
   .chat-msg-body { position: relative; }

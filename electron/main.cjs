@@ -704,6 +704,7 @@ function setupPermissionsAndCapture() {
     }
     if (saved && (patch?.shareGameActivity === false || patch?.customGames)) gameActivity.reset();
     if (saved && typeof patch?.theme === 'string') applyThemeToWindow(patch.theme);
+    else if (saved && patch?.appZoom) applyThemeToWindow(loadPrefs().theme);
     return saved;
   });
   ipcMain.handle('set-global-hotkeys', (event, hotkeys) => setGlobalHotkeys(event.sender, hotkeys));
@@ -727,7 +728,9 @@ function titleBarColors(theme) {
 
 function mainWindowOverlay(colors) {
   // Deixa a própria barra aparecer sob os três botões, inclusive com papel de parede.
-  return { color: '#00000000', symbolColor: colors.symbolColor, height: 52 };
+  // A altura acompanha o zoom do app, senão os botões sobram ou faltam na barra.
+  const zoom = Number(loadPrefs().appZoom);
+  return { color: '#00000000', symbolColor: colors.symbolColor, height: Math.round(52 * (zoom >= 50 && zoom <= 200 ? zoom / 100 : 1)) };
 }
 
 function applyThemeToWindow(theme) {

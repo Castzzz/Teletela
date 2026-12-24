@@ -25,7 +25,7 @@ function profileSnapshot(raw) {
   if (!raw || !PROFILE_ID.test(raw.id || raw.profileId || '')) throw new AccountError('Espere seu perfil carregar e tente de novo.');
   const result = { id: raw.id || raw.profileId };
   const fields = { name: 25, bio: 140, color: 7, nameColor: 7, nameColor2: 7, frame: 20,
-    frameColor: 7, bannerColor: 7, displayRoleId: 36, avatar: 14 * 1024 * 1024,
+    frameColor: 7, bannerColor: 7, displayRoleId: 36, medalhasOcultas: 1, avatar: 14 * 1024 * 1024,
     banner: 14 * 1024 * 1024, joinSound: 2 * 1024 * 1024 };
   for (const [field, max] of Object.entries(fields)) {
     if (typeof raw[field] !== 'string' || raw[field].length > max) {

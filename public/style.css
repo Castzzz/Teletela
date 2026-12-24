@@ -1593,7 +1593,7 @@ ul {
 .chat-msg {
   display: flex;
   gap: 10px;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--chat-escala, 1));
   line-height: 1.45;
 }
 
@@ -1625,7 +1625,7 @@ ul {
 
 .chat-author {
   font-weight: 700;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--chat-escala, 1));
   color: var(--text-header);
 }
 
@@ -1668,7 +1668,7 @@ ul {
   height: 38px;
   padding: 0 12px;
   color: var(--text-normal);
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--chat-escala, 1));
   transition: border-color var(--transition-fast);
 }
 

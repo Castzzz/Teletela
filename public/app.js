@@ -285,7 +285,8 @@ const myProfile = {
   banner: savedProfile?.banner || '',
   bannerCrop: normalizeImageCrop(savedProfile?.bannerCrop),
   joinSound: savedProfile?.joinSound || '',
-  displayRoleId: savedProfile?.displayRoleId || ''
+  displayRoleId: savedProfile?.displayRoleId || '',
+  medalhasOcultas: savedProfile?.medalhasOcultas || ''
 };
 if (isFirstRun) await savePrefs({ profile: { ...myProfile } });
 const profileCredential = accountSession(prefs, SERVER_URL) ? '' : await profileIdentity(prefs, myProfile.id, savePrefs);
@@ -306,7 +307,8 @@ function profilePayload() {
     banner: myProfile.banner,
     bannerCrop: myProfile.bannerCrop,
     joinSound: myProfile.joinSound,
-    displayRoleId: myProfile.displayRoleId
+    displayRoleId: myProfile.displayRoleId,
+    medalhasOcultas: myProfile.medalhasOcultas
   };
 }
 
@@ -968,6 +970,7 @@ function joinSoundUrl(u) {
 // Cada um escolhe, só pra si, qual áudio dos amigos toca quando alguém entra ou sai:
 // sorteado (padrão, igual pra todo mundo), um fixo, ou nenhum. O som de entrada do
 // perfil de quem entrou continua tocando pra todos.
+const soOsSonsPadrao = () => prefs.standardCallSounds !== false; // vem ligado; quem quer os áudios dos amigos desliga
 function setupCallSoundChoices() {
   for (const [kind, key] of [['join', 'joinSoundChoice'], ['leave', 'leaveSoundChoice']]) {
     const select = $(`#select-${kind}-sound`);
@@ -977,7 +980,7 @@ function setupCallSoundChoices() {
       + '<option value="off">Nenhum</option>';
     select.value = prefs[key] || 'random';
     const preview = () => {
-      const url = prefs.standardCallSounds ? STANDARD_CALL_SOUNDS[kind] : select.value === 'random' ? CALL_SOUNDS[Math.floor(Math.random() * CALL_SOUNDS.length)] : callSoundChoiceUrl(kind);
+      const url = soOsSonsPadrao() ? STANDARD_CALL_SOUNDS[kind] : select.value === 'random' ? CALL_SOUNDS[Math.floor(Math.random() * CALL_SOUNDS.length)] : callSoundChoiceUrl(kind);
       if (url) playCallSound(0, url, { force: true });
     };
     select.addEventListener('change', () => {
@@ -991,7 +994,7 @@ function setupCallSoundChoices() {
   const standard = $('#input-standard-call-sounds');
   if (standard) {
     const sync = () => { for (const kind of ['join', 'leave']) $(`#select-${kind}-sound`).disabled = standard.checked; };
-    standard.checked = prefs.standardCallSounds === true;
+    standard.checked = soOsSonsPadrao();
     standard.addEventListener('change', () => { savePrefs({ standardCallSounds: standard.checked }); sync(); });
     sync();
   }
@@ -1053,7 +1056,7 @@ async function playCallSound(soundSeed, customUrl = '', { force = false, kind = 
   const callVolGain = Math.max(0, callVolPct / 100);
 
   // Com os toques do app ligados, nem o som de entrada do perfil da pessoa toca (a prévia, sim).
-  if (!force && prefs.standardCallSounds && STANDARD_CALL_SOUNDS[kind]) customUrl = STANDARD_CALL_SOUNDS[kind];
+  if (!force && soOsSonsPadrao() && STANDARD_CALL_SOUNDS[kind]) customUrl = STANDARD_CALL_SOUNDS[kind];
 
   // Muita gente entrando junto (servidor reiniciou): um som só
   const url = customUrl || RECORDING_SOUNDS[kind] || STREAM_SOUNDS[kind] || callSoundChoiceUrl(kind, soundSeed);
@@ -5101,6 +5104,7 @@ function resetProfileDraft() {
   const roleSelect = $('#profile-display-role');
   roleSelect.innerHTML = '<option value="">Ocultar ao lado do nome</option>' + (appState.permissionRoles || []).map(role => `<option value="${escapeHtml(role.id)}">${escapeHtml(role.name)}</option>`).join('');
   roleSelect.value = profileDraft.displayRoleId || '';
+  $('#profile-show-medals').checked = !profileDraft.medalhasOcultas;
   renderProfileDraft();
 }
 
@@ -5456,7 +5460,8 @@ function setupProfileSettings() {
     if (!name || !profileDraft || profileSaving) return;
     if (accountSession(prefs, SERVER_URL) && !accountUI.ready) return showToast('Espere seu perfil da conta carregar.', 'error');
     const draft = { ...myProfile, ...profileDraft, name,
-      bio: $('#input-profile-bio').value.trim().slice(0, 140), displayRoleId: $('#profile-display-role').value };
+      bio: $('#input-profile-bio').value.trim().slice(0, 140), displayRoleId: $('#profile-display-role').value,
+      medalhasOcultas: $('#profile-show-medals').checked ? '' : '1' };
     profileSaving = true;
     $('#btn-profile-save').disabled = true;
     try {
@@ -5818,6 +5823,7 @@ function setupThemeSelect() {
       if (!await savePrefs({ visual: option.value })) showToast('O visual mudou, mas não foi salvo neste aparelho.', 'error');
     });
   }
+  setupLeitura();
   const select = $('#select-theme');
   if (!select) return;
   select.value = document.documentElement.dataset.theme;
@@ -5825,6 +5831,31 @@ function setupThemeSelect() {
     applyTheme(select.value);
     savePrefs({ theme: select.value });
   });
+}
+
+// Texto do chat e zoom do app: valem só neste aparelho. No navegador o zoom é o dele.
+const TEXTOS_CHAT = [90, 100, 115, 130, 150], ZOOMS = [75, 80, 90, 100, 110, 125, 150];
+const escolhido = (lista, valor) => (lista.includes(valor) ? valor : 100);
+function aplicarLeitura() {
+  document.documentElement.style.setProperty('--chat-escala', String(escolhido(TEXTOS_CHAT, prefs.chatTexto) / 100));
+  window.electronAPI?.setZoom?.(escolhido(ZOOMS, prefs.appZoom) / 100);
+}
+function setupLeitura() {
+  const chat = $('#select-chat-text'), zoom = $('#select-app-zoom'), temZoom = Boolean(window.electronAPI?.setZoom);
+  const mostrar = () => { chat.value = String(escolhido(TEXTOS_CHAT, prefs.chatTexto)); zoom.value = String(escolhido(ZOOMS, prefs.appZoom)); };
+  const mudarZoom = valor => { savePrefs({ appZoom: valor }); aplicarLeitura(); mostrar(); };
+  $('#app-zoom-setting').classList.toggle('hidden', !temZoom);
+  chat.addEventListener('change', () => { savePrefs({ chatTexto: Number(chat.value) }); aplicarLeitura(); });
+  zoom.addEventListener('change', () => mudarZoom(Number(zoom.value)));
+  if (temZoom) window.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const passo = { '+': 1, '=': 1, '-': -1, 0: 0 }[e.key];
+    if (passo === undefined) return;
+    e.preventDefault();
+    const atual = ZOOMS.indexOf(escolhido(ZOOMS, prefs.appZoom));
+    mudarZoom(passo ? ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, atual + passo))] : 100);
+  });
+  mostrar(); aplicarLeitura();
 }
 
 function setupPerformanceSelect() {

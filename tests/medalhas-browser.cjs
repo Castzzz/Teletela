@@ -74,7 +74,7 @@ async function main() {
     await until(bia, `document.querySelector('#profile-card-name').textContent === ${JSON.stringify(nome)} && !document.querySelector('#modal-user-profile').classList.contains('hidden')`);
     return js(bia, "[...document.querySelectorAll('#profile-card-medalhas .medalha')].map(m => m.innerText.replace(/\\s+/g, ' ').trim())");
   };
-  const esperado = { Cast: ['Campeão Temporada 1', 'Esteve no começo Temporada 1'], Bia: ['2º lugar Temporada 1', 'Esteve no começo Temporada 1'], Caio: ['3º lugar Temporada 1', 'Esteve no começo Temporada 1'], Duda: ['Esteve no começo Temporada 1'] };
+  const esperado = { Cast: ['Colhedor Temporada 1', 'Primordial Temporada 1'], Bia: ['2º lugar Temporada 1', 'Primordial Temporada 1'], Caio: ['3º lugar Temporada 1', 'Primordial Temporada 1'], Duda: ['Primordial Temporada 1'] };
   for (const [nome, medalhas] of Object.entries(esperado)) {
     assert.deepEqual(await abrir(nome), medalhas, nome);
     await until(bia, "[...document.querySelectorAll('#profile-card-medalhas img, .coroa-campeao')].every(i => i.complete && i.naturalWidth)");
@@ -82,6 +82,23 @@ async function main() {
   }
   assert.ok(await js(bia, "(() => { const c = document.querySelector('.profile-card-big'); return c.scrollWidth <= c.clientWidth + 1; })()"), 'o perfil não estoura pro lado');
   await js(bia, "document.querySelector('#modal-user-profile').classList.add('hidden');void 0");
+
+  // Cast tira as medalhas do perfil: somem com a coroa pra todo mundo e voltam quando ele quiser
+  const mostrar = async sim => {
+    await js(cast, "document.querySelector('#btn-open-settings').click();document.querySelector('[data-settings-tab=perfil]').click();void 0");
+    await js(cast, `document.querySelector('#profile-show-medals').checked=${sim};document.querySelector('#form-profile').requestSubmit();void 0`);
+    await until(cast, `!document.querySelector('#btn-profile-save').disabled && myProfileTeste().medalhasOcultas === '${sim ? '' : '1'}'`);
+  };
+  await js(cast, "window.myProfileTeste = () => Object.values(JSON.parse(localStorage.getItem('telinha_prefs')).accountSessions)[0].profile; void 0");
+  await mostrar(false);
+  await until(bia, 'document.querySelectorAll(".coroa-campeao").length === 0');
+  assert.deepEqual(await abrir('Cast'), []);
+  await js(bia, "document.querySelector('#modal-user-profile').classList.add('hidden');void 0");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dados, 'accounts.json'), 'utf8')).accounts.find(c => c.accessId === id.cast).profile.medalhasOcultas, '1', 'fica guardado na conta');
+  await print(cast, 'config-perfil');
+  await mostrar(true);
+  await until(bia, 'document.querySelectorAll(".server-member .coroa-campeao").length === 1');
+  await js(cast, "document.querySelectorAll('.modal-backdrop').forEach(el=>el.classList.add('hidden'));void 0");
 
   // Ranking: temporada 2 na conta nova, com o pódio da 1 em cima
   await click(bia, '#btn-atividades'); await until(bia, '!document.querySelector("#salao-jogos").hidden');
