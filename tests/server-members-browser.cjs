@@ -42,6 +42,7 @@ app.whenReady().then(async () => {
   assert.equal(await js("document.querySelector('#quick-profile-name').textContent"), 'Cast');
   await js("document.querySelector('#quick-select-presence').value='away';document.querySelector('#quick-select-presence').dispatchEvent(new Event('change'));void 0");
   await until("document.querySelector('#dock-user-status').textContent === 'Ausente'");
+  for (let i = 0; i < 60 && prefs.presence !== 'away'; i++) await pause(50); // a gravação chega um pouco depois da tela
   assert.equal(prefs.presence, 'away');
   await until("Array.from(document.querySelectorAll('.server-member')).find(el=>el.querySelector('strong')?.textContent==='Cast')?.querySelector('[data-presence=away]')");
   assert(await js("(() => { const other=Array.from(document.querySelectorAll('.server-member')).find(el=>el.querySelector('strong')?.textContent==='Cast').querySelector('.server-member-presence');return getComputedStyle(other).backgroundColor === getComputedStyle(document.querySelector('#user-profile .status-indicator')).backgroundColor; })()"));

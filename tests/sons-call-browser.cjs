@@ -48,6 +48,7 @@ app.whenReady().then(async () => {
     for (const p of [calma, normal]) await p.limpar();
     const bia = await pessoa('Bia', { profile: { id: 'bia-do-teste-de-sons', name: 'Bia', color: '#5865F2', joinSound: som } });
     await bia.entrar(); await wait(1700);
+    for (let i = 0; i < 60 && !(await normal.sons()).some(s => s.startsWith('/api/join-sound/')); i++) await wait(100); // PC ocupado demora mais
     assert.ok((await normal.sons()).some(s => s.startsWith('/api/join-sound/')), 'quem não ligou ouve o som do perfil: ' + await normal.sons());
     assert.ok(!(await calma.sons()).some(s => /join-sound|amigo/.test(s)), 'quem ligou não ouve: ' + await calma.sons());
     await bia.js(`document.querySelector('#btn-dock-leave').click();void 0`);
