@@ -28,7 +28,8 @@ app.whenReady().then(async () => {
       handleAppProtocol(win.webContents.session);
       const js = code => win.webContents.executeJavaScript(code, true);
       const until = async code => { for (let i = 0; i < 100; i++) { if (await js(code)) return; await wait(100); } throw new Error(`${nome}: demorou: ${code}`); };
-      await win.loadURL(url);
+      // Grava as preferências numa página sem o app: com ele aberto, às vezes ele salvava as dele por cima.
+      await win.loadURL(new URL('/vidro.css', url).href);
       await js(`localStorage.setItem('telinha_prefs', JSON.stringify(${JSON.stringify(prefs)}));void 0`);
       await win.loadURL(url);
       // Anota cada som que o app busca pra tocar (app:// não aparece no Resource Timing).
