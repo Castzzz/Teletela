@@ -17,16 +17,12 @@ Novos sprites da Fazenda 6.0 (CC0 / CC BY):
 - CC0 Food Icons, de Fleurman (CC0) — https://opengameart.org/content/cc0-food-icons → bar_garapa.png
 - Gold Treasure Icons 16x16, de Bonsaiheldin (CC0) — https://opengameart.org/content/gold-treasure-icons-16x16 → bau.png e trofeu.png
 - Recycle Items Set, de Clint Bellanger (CC BY 3.0) — https://opengameart.org/content/recycle-items-set → jornal.png
-- Scare Crow, de tanbh0009 (CC BY 3.0) — https://opengameart.org/content/scare-crow → decor_espantalho.png
-- Tiny Farm e Tiny Town, de Kenney (CC0) — https://kenney.nl → decor_poco.png, colmeia.png (recortados de cidade.png), adubo.png e coletor.png (recortados de fazenda.png)
+- Tiny Farm e Tiny Town, de Kenney (CC0) — https://kenney.nl → colmeia.png (recortado de cidade.png), adubo.png e coletor.png (recortados de fazenda.png)
 - 16x16 Pigeon, Shrimp, Bee, Snail Pack (CC BY 4.0) — https://opengameart.org/content/16x16-pigeon-shrimp-bee-snail-pack → abelha.png (montado em 3×4, 16×16)
 - CC0 Tool Icons, de 7Soul1 (CC0) — https://opengameart.org/content/cc0-tool-icons → mat_corda.png
-- porco.png, decor_chafariz.png, mat_tabua.png, mat_prego.png, food_flour.png e food_sugar.png: desenhados em pixel art pra Teletela na paleta da fazenda.
+- porco.png, mat_tabua.png, mat_prego.png, food_flour.png e food_sugar.png: desenhados em pixel art pra Teletela na paleta da fazenda.
 - correio.png: Molly "Cougarmint" Willits (Mailbox Sprite Pack, OpenGameArt, CC-BY 3.0).
 - gerente.png: isaiah658 (Green Cap Character 16x18, OpenGameArt, CC0).
-- decor_fogueira.png: OpenGameArt 16x16 Campfire (CC0).
-- decor_banco.png: bluecarrot16 / AntumDeluge (Bench with Flowers, OpenGameArt, CC-BY-SA 3.0).
-- decor_barris.png: MedicineStorm / AntumDeluge (Barrels Mage City Arcanos Remix, OpenGameArt, CC0).
 - food_iogurte.png, food_suco_laranja.png, food_cappuccino.png, bar_vinho_casa.png e food_vitamina.png: Wish (Drinks and Beverages 32x32, OpenGameArt, OGA-BY 4.0).
 - sons/musica.ogg: Zane Little Music (Apple Cider, OpenGameArt, CC0).
 - sons/plantar.ogg: OpenGameArt Shovel Sound (CC0).
@@ -51,3 +47,4 @@ Novos sprites da Fazenda 6.0 (CC0 / CC BY):
 - boteco/*.png: desenhados pro Teletela por scripts/arte-boteco.py.
 - botoes/*.svg: UI Pack 2.0, de Kenney (CC0) — https://kenney.nl/assets/ui-pack (cores trocadas pras do cassino).
 - andares/ (mesas de dados, cavalos, bacará, roleta VIP e poker VIP, tapetes, parede e enfeites): desenhados pra Teletela (scripts/arte-andares.py).
+- decor_*.png e estacoes/ (girassol, abobora, folhas, folha, boneco e pedra): desenhados pra Teletela por scripts/arte-estacoes.py. estacoes/*-neve.png e terra-arada-*.png são as peças de mesmo nome desta pasta com neve por cima ou outra cor; vale o crédito e a licença da original.

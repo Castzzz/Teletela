@@ -657,6 +657,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   // Com o clicker, a loja do cassino desenha linhas compactas no lugar dos cartões grandes.
   let lojaEmLinhas = false;
   const arteImg = (src, w, h, cls = '') => `<img class="loja-sprite${cls ? ' ' + cls : ''}" src="${src}" width="${w}" height="${h}" alt="" draggable="false">`;
+  // primeiro dos 4 quadros de uma decoração animada, em 2×
+  const arteFita = (nome, w, h) => `<span class="loja-sprite-folha" style="width:${w * 2}px;height:${h * 2}px;background:url(cassino/${nome}.png) 0 0/${w * 8}px ${h * 2}px no-repeat"></span>`;
   const arteFolha = (url, col, lin, q, w, h, k) =>
     `<span class="loja-sprite-folha" style="width:${q * k}px;height:${q * k}px;aspect-ratio:1;${folhaPct(url, col, lin, q, w, h)}"></span>`;
   const arteHumanoFaz = (arq, esc = 3.2) =>
@@ -1662,21 +1664,21 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
               ? `<button type="button" class="cassino-preco pode" data-tema-faz="${id}"><span>Usar</span></button>`
               : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-tema-faz="${id}" ${pode ? '' : 'aria-disabled="true"'}>${ICONE_COIN}<span>${fmt(tm.custo)}</span></button>`;
           h += cartaoLoja({
-            arte: `<span class="vitrine-estacao estacao-${id}" aria-hidden="true"></span>`,
+            arte: arteImg(`cassino-local/fazenda/estacoes/vitrine-${id}.png`, 96, 72, 'vitrine-estacao'),
             temaVitrine: 'vitrine-fazenda', selo: ativoTema ? 'Estação ativa' : 'Estação',
             nome: tm.nome, texto: tm.desc,
             feito: ativoTema ? 'Em uso' : null, btnHtml,
           });
         }
         const ARTE_DEC_FAZ = {
-          flores: arteImg('cassino-local/fazenda/flor-rosa.png', 48, 48),
-          espantalho: arteImg('cassino/decor_espantalho.png', 48, 58),
-          barris: arteImg('cassino/decor_barris.png', 52, 50),
-          banco: arteImg('cassino/decor_banco.png', 72, 38),
-          fogueira: arteImg('cassino/decor_fogueira.png', 48, 48),
-          poco: arteImg('cassino/decor_poco.png', 42, 62),
-          cerejeira: arteImg('cassino-local/fazenda/arvore-rosa.png', 52, 64),
-          chafariz: arteImg('cassino/decor_chafariz.png', 56, 56),
+          flores: arteImg('cassino/decor_flores.png', 64, 48),
+          espantalho: arteImg('cassino/decor_espantalho.png', 48, 68),
+          barris: arteImg('cassino/decor_barris.png', 52, 48),
+          banco: arteImg('cassino/decor_banco.png', 80, 50),
+          fogueira: arteFita('decor_fogueira', 24, 26),
+          poco: arteImg('cassino/decor_poco.png', 52, 68),
+          cerejeira: arteImg('cassino-local/fazenda/arvore-rosa.png', 60, 70),
+          chafariz: arteFita('decor_chafariz', 34, 36),
         };
         for (const [id, d] of Object.entries(R.DECOR_FAZENDA)) {
           const tem = Boolean(e.fazendaDecor?.[id]);
@@ -2567,20 +2569,45 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     aplicarCameraFaz();
   }
 
+  // Arte própria de cada estação (scripts/arte-estacoes.py). Era um filtro que girava a cor de tudo.
+  const EST = VA + 'estacoes/', ESTC = 'cassino/estacoes/';
+  const estacaoDe = x => (Object.hasOwn(R.TEMAS_FAZENDA, x.fazendaTema || '') ? x.fazendaTema : 'primavera');
+  const COM_NEVE = /^(celeiro|moinho|padaria|feno|feno-pequeno|lenha|caixa-venda|caixote|cerca-fundo|cerca-frente|arvore|arvore-laranja|arvore-rosa|fab_\w+|barraquinha_base|correio|colmeia|cerca_(mad|tro|dou)_\d+_\w+|decor_(flores|espantalho|barris|banco|poco))$/;
+  const nevar = html => html.replace(/src="(cassino(?:-local\/fazenda)?)\/([\w-]+)\.png"/g, (tudo, pasta, nome) => (COM_NEVE.test(nome) ? `src="${pasta}/estacoes/${nome}-neve.png"` : tudo));
+  // [arquivo, largura, altura] de cada lugar do campo, na ordem de LUGARES_CAMPO
+  const flora = (nome, pasta = VA) => [`${pasta}${nome}.png`, ...TAM_FLOR[nome]];
+  const tufoDe = est => [`${EST}tufo-${est}.png`, 16, 16];
+  const GIRASSOL = [ESTC + 'girassol.png', 11, 19], ABOBORA = [ESTC + 'abobora.png', 16, 14], MONTE = [ESTC + 'folhas.png', 24, 11], PEDRA = [ESTC + 'pedra.png', 20, 13];
+  const CAMPO_EST = {
+    primavera: [flora('flor-amarela'), flora('flor-branca'), flora('flor-rosa'), flora('flor-vermelha'), flora('tufo'), flora('tufo'), flora('tufo')],
+    verao: [GIRASSOL, flora('flor-branca'), GIRASSOL, flora('flor-amarela'), tufoDe('verao'), GIRASSOL, tufoDe('verao')],
+    outono: [MONTE, ABOBORA, MONTE, ABOBORA, tufoDe('outono'), MONTE, ABOBORA],
+    inverno: [PEDRA, tufoDe('inverno'), [ESTC + 'boneco.png', 26, 30], tufoDe('inverno'), tufoDe('inverno'), PEDRA, tufoDe('inverno')],
+  };
+  const LUGARES_CAMPO = [[258, 126], [142, 294], [248, 274], [66, 134], [206, 136], [36, 286], [432, 294], [372, 206], [540, 150], [610, 330], [500, 372], [96, 214], [690, 210], [330, 420], [720, 430]];
+
   function fundoFazenda(x) {
     let h = '';
-    const f = fazDim(x);
+    const f = fazDim(x), est = estacaoDe(x);
     // pinheiros no fundo (a copa sai pra cima da cena)
-    for (let fx = -10; fx < f.w; fx += 22) h += imgFaz('pinheiro', fx, -22 + (fx % 3) * 2, 32, 47);
-    // flores e tufos sutis no gramado (ficam no chão, sob qualquer construção)
-    for (const [nome, fx, fy] of [['flor-amarela', 258, 126], ['flor-branca', 142, 294], ['flor-rosa', 248, 274], ['flor-vermelha', 66, 134], ['tufo', 206, 136], ['tufo', 36, 286], ['tufo', 432, 294]]) {
-      h += imgFaz(nome, fx, fy, ...TAM_FLOR[nome]);
+    for (let fx = -10, n = 0; fx < f.w; fx += 22, n++) h += imgFaz(est === 'primavera' ? 'pinheiro' : `estacoes/pinheiro-${est}-${n % 3 === 1 ? 'b' : 'a'}`, fx, -22 + (fx % 3) * 2, 32, 47);
+    // enfeites do campo: ficam no chão e só onde não tem construção (senão sobrava meia flor atrás da cerca)
+    const ocupado = [];
+    for (const [tipo, lista] of Object.entries(layoutFazAtivo(x) || {})) {
+      const p = R.PECAS_FAZENDA[tipo];
+      if (p && Array.isArray(lista)) for (const [cx, cy] of lista) ocupado.push([cx * C - 6, Math.min(cy * C, (cy + p.h) * C - p.px[1]) - 4, (cx + p.w) * C + 6, (cy + p.h) * C + 6]);
     }
+    LUGARES_CAMPO.forEach(([fx, fy], i) => {
+      let [src, w, alt] = CAMPO_EST[est][i % 7];
+      if (i >= 7 && src.endsWith('boneco.png')) [src, w, alt] = PEDRA; // um boneco de neve só
+      if (fx + w > f.w || fy + alt > f.h || ocupado.some(([a, b, c, d]) => fx < c && fx + w > a && fy < d && fy + alt > b)) return;
+      h += `<img class="faz-img" src="${src}" alt="" style="--fx:${fx};--fy:${fy};--fw:${w};--fh:${alt}">`;
+    });
     return h;
   }
 
   function htmlPecaFazenda(x, tipo, i, [px, py]) {
-    const p = R.PECAS_FAZENDA[tipo];
+    const p = R.PECAS_FAZENDA[tipo], est = estacaoDe(x);
     const ehCercado = tipo === 'galinheiro' || tipo === 'curral' || tipo === 'chiqueiro' || tipo === 'pomar';
     const z = tipo === 'campo' ? 2 : ehCercado ? py * C : (py + p.h) * C;
     let dentro = '';
@@ -2592,10 +2619,13 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const srcCercaFundo = stCerc ? `cassino/cerca_${stCerc}_${pw}_fundo.png` : '';
     const srcCercaFrente = stCerc ? `cassino/cerca_${stCerc}_${pw}_frente.png` : `${VA}cerca-frente.png`;
     if (tipo === 'campo') {
+      if (est !== 'primavera') dentro = '<span class="faz-terra" aria-hidden="true"></span>'; // sem ela o chão aparecia nas emendas
       // Bloco móvel de terra arada (8×5 tiles = 128×80 px) com a mesma arte 9-slice do campo original
       for (let ty = 0; ty < 5; ty++) for (let tx = 0; tx < 8; tx++) {
         const col = tx === 0 ? 0 : tx === 7 ? 2 : 1, lin = ty === 0 ? 1 : ty === 4 ? 3 : 2;
-        dentro += tile(CD, col, lin, tx * 16, ty * 16, 'chao');
+        // folha só com a terra (48×48) nas outras estações; a beirada deixa ver o chão de baixo
+        dentro += est === 'primavera' ? tile(CD, col, lin, tx * 16, ty * 16, 'chao')
+          : tile(`${EST}campo-${est}.png`, col, lin - 1, tx * 16, ty * 16, 'chao').replace('style="', 'style="--sw:48;--sh:48;');
       }
     } else if (tipo === 'galinheiro') {
       const nvG = R.nivelCercado(x, 'galinha');
@@ -2664,11 +2694,6 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           + `</span>`;
       }).join('');
       dentro = `<img class="faz-sprite" src="${VA}cerca-fundo.png" alt="">${sprites}<img class="faz-sprite faz-cerca-frente-edit" src="${VA}cerca-frente.png" alt="">`;
-    } else if (tipo === 'decor_flores') {
-      dentro = imgFaz('flor-rosa', 2, 2, ...TAM_FLOR['flor-rosa'])
-        + imgFaz('flor-amarela', 18, 2, ...TAM_FLOR['flor-amarela'])
-        + imgFaz('flor-vermelha', 6, 11, ...TAM_FLOR['flor-vermelha'])
-        + imgFaz('flor-branca', 20, 12, ...TAM_FLOR['flor-branca']);
     } else if (tipo === 'correio') {
       dentro = '<img class="faz-sprite" src="cassino/correio.png" alt="">';
     } else if (tipo === 'barraquinha') {
@@ -2709,6 +2734,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       dentro = `<img class="faz-sprite" src="cassino/barraquinha_base.png" alt="">${prateleiraSup}${vitrine}`;
     } else if (tipo === 'decor_cerejeira') {
       dentro = `<img class="faz-sprite" src="${VA}arvore-rosa.png" alt="">`;
+    } else if (tipo === 'decor_fogueira' || tipo === 'decor_chafariz') { // 4 quadros lado a lado
+      dentro = `<span class="faz-anim" style="background-image:url(cassino/${tipo}.png)"></span>`;
     } else if (p.decor) {
       dentro = `<img class="faz-sprite" src="cassino/${tipo}.png" alt="">`;
     } else if (tipo === 'celeiro') {
@@ -2716,7 +2743,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       const maxCel = R.MELHORIAS.celeiro.valores.length - 1;
       dentro = imgFaz('celeiro', 6, -20, 112, 128) + imgFaz('feno', 0, 112, 32, 30);
       if (nvCel >= 2) dentro += imgFaz('feno-pequeno', -12, 126, 16, 16);
-      if (nvCel >= 4) dentro += `<img class="faz-img" src="cassino/decor_barris.png" alt="" style="--fx:-10;--fy:94;--fw:16;--fh:16">`;
+      if (nvCel >= 4) dentro += prop('barril', -10, 94);
       if (nvCel >= 6) dentro += imgFaz('flor-amarela', -14, 134, 11, 11) + imgFaz('flor-vermelha', 120, 130, 11, 12);
       if (nvCel >= 8) dentro += imgFaz('feno-pequeno', 116, 98, 16, 16);
       if (nvCel >= maxCel) dentro += `<img class="faz-img faz-emblema" src="cassino/trofeu.png" alt="" style="--fx:54;--fy:18;--fw:16;--fh:16">`;
@@ -2733,7 +2760,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         dentro += `<span class="faz-pas${nvM >= maxM ? ' max' : ''}" style="--fx:${p.w * C / 2 - 32};--fy:-16;--vel-pas:${velPas}"></span>`;
         if (nvM >= 1) dentro += imgFaz('caixote', -12, p.h * C - 16, 16, 16);
         if (nvM >= 2) dentro += imgFaz('feno-pequeno', p.w * C - 4, p.h * C - 16, 16, 16);
-        if (nvM >= maxM) dentro += `<img class="faz-img" src="cassino/decor_barris.png" alt="" style="--fx:-12;--fy:${p.h * C - 32};--fw:16;--fh:16">`;
+        if (nvM >= maxM) dentro += prop('barril', -12, p.h * C - 32);
       }
       if (R.FABRICAS[tipo]) dentro += '<span class="faz-vapor" aria-hidden="true"><i></i><i></i><i></i></span>';
       const placa = { padaria: 'placa-pao', laticinio: 'placa-leite', cafeteria: 'placa-cafe', confeitaria: 'placa-bolo', cozinha: 'placa-pizza' }[tipo];
@@ -2746,7 +2773,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         + (placaCerc ? `<img class="faz-cerca-placa" src="${VA}${placaCerc}.png" alt="" style="--fx:${px * C + pw - 18};--fy:${py * C + ph - 17};--fw:14;--fh:13;z-index:${(py + p.h) * C + 1}">` : '')
       : '';
     return `<div class="faz-obj obj-${tipo}${ehCercado ? ' faz-cercado-obj' : ''}${p.decor ? ' faz-decor' : ''}" data-faz-tipo="${tipo}" data-faz-i="${i}"${p.decor ? '' : ' role="button" tabindex="0"'} aria-label="${p.nome}"`
-      + ` style="--x:${px};--y:${py};--w:${p.w};--h:${p.h};--pw:${p.px[0]};--ph:${p.px[1]};z-index:${z}">${dentro}</div>${frente}`;
+      + ` style="--x:${px};--y:${py};--w:${p.w};--h:${p.h};--pw:${p.px[0]};--ph:${p.px[1]};z-index:${z}">${est === 'inverno' ? nevar(dentro) : dentro}</div>${est === 'inverno' ? nevar(frente) : frente}`;
   }
 
   function desenharPecasFazenda(x) {
@@ -2760,6 +2787,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (editandoFaz && !visitando) atualizarFeedbackEdicaoFaz(lay);
   }
 
+  // A camada fica na cena, e não na fazenda: com o terreno menor que a tela, a neve caía só num quadrado.
   function atualizarClimaFazenda(el, estacao) {
     let camada = el.querySelector('.cassino-fazenda-clima');
     if (estacao !== 'outono' && estacao !== 'inverno') {
@@ -2774,8 +2802,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     }
     if (camada.dataset.estacao === estacao) return;
     camada.dataset.estacao = estacao;
-    const qtd = estacao === 'outono' ? 14 : 18;
-    const coresOutono = ['#e67e22', '#d35400', '#f39c12', '#c0392b', '#e09f3e'];
+    const qtd = estacao === 'outono' ? 20 : 44;
     let h = '';
     for (let i = 0; i < qtd; i++) {
       // Distribuição determinística variada (sem parecer grade repetida)
@@ -2783,9 +2810,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       const dur = estacao === 'outono' ? 7.5 + (i % 5) * 1.4 : 6.5 + (i % 6) * 1.3;
       const delay = -((i * 1.73) % dur);
       const sway = (i % 2 ? 1 : -1) * (14 + (i % 4) * 9);
-      const tam = estacao === 'outono' ? 5 + (i % 3) * 2 : 2.5 + (i % 3) * 1.3;
-      const cor = estacao === 'outono' ? `;--cor:${coresOutono[i % coresOutono.length]}` : '';
-      h += `<i class="clima-p ${estacao}" style="--x:${x}%;--dur:${dur.toFixed(1)}s;--del:${delay.toFixed(2)}s;--sway:${sway}px;--tam:${tam}px${cor}"></i>`;
+      h += `<i class="clima-p ${estacao}" style="--x:${x}%;--dur:${dur.toFixed(1)}s;--del:${delay.toFixed(2)}s;--sway:${sway}px;--n:${i % 3}"></i>`;
     }
     camada.innerHTML = h;
   }
@@ -2795,10 +2820,9 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const el = fazEl(), ter = terrenoAtual(x);
     el.style.setProperty('--fw-grid', ter.w);
     el.style.setProperty('--fh-grid', ter.h);
-    const estacao = x.fazendaTema || 'primavera';
-    el.dataset.estacao = estacao;
-    $('.cassino-cena[data-cena="roca"]').dataset.estacao = estacao;
-    atualizarClimaFazenda(el, estacao);
+    const estacao = estacaoDe(x), cenaFaz = $('.cassino-cena[data-cena="roca"]');
+    cenaFaz.dataset.estacao = estacao;
+    atualizarClimaFazenda(cenaFaz, estacao);
     el.classList.toggle('editando', editandoFaz && !visitando);
     el.classList.toggle('visitando', Boolean(visitando));
     el.classList.toggle('turbo', Boolean(x.turboAte && x.turboAte > t));
@@ -2817,7 +2841,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
 
     const layAtivo = layoutFazAtivo(x);
     const barracaSig = (x.barraca || []).map(o => o ? `${o.item}:${o.qtd}` : '').join(',') + ':' + (x.barracaDestaque?.vaga ?? '');
-    const nova = `${visitando?.chave}|${x.niveis.terreno}|${x.canteiros.length}|${x.niveis.adubo}|${x.niveis.celeiro}|${x.niveis.moinho}|${JSON.stringify(x.cercados || {})}|${R.ministroAtivo(x, t) ? 1 : 0}|${x.bichos?.galinha?.length}|${x.bichos?.vaca?.length}|${x.bichos?.abelha?.length}|${x.bichos?.porco?.length}|${(x.arvores || []).map(a => a.tipo + (a.murcha ? 'm' : '')).join(',')}|${JSON.stringify(x.fazendaDecor || {})}|${barracaSig}|${x.niveis.fazendeiro > 0 ? 1 : 0}|${x.niveis.tratador}|${Object.keys(x.especialistas || {}).sort().join(',')}|${JSON.stringify(layAtivo)}|${editandoFaz}`;
+    const nova = `${visitando?.chave}|${estacao}|${x.niveis.terreno}|${x.canteiros.length}|${x.niveis.adubo}|${x.niveis.celeiro}|${x.niveis.moinho}|${JSON.stringify(x.cercados || {})}|${R.ministroAtivo(x, t) ? 1 : 0}|${x.bichos?.galinha?.length}|${x.bichos?.vaca?.length}|${x.bichos?.abelha?.length}|${x.bichos?.porco?.length}|${(x.arvores || []).map(a => a.tipo + (a.murcha ? 'm' : '')).join(',')}|${JSON.stringify(x.fazendaDecor || {})}|${barracaSig}|${x.niveis.fazendeiro > 0 ? 1 : 0}|${x.niveis.tratador}|${Object.keys(x.especialistas || {}).sort().join(',')}|${JSON.stringify(layAtivo)}|${editandoFaz}`;
     if (nova !== assinaturaFaz && !arrastoFaz) {
       assinaturaFaz = nova;
       $('.cassino-fazenda-fundo').innerHTML = fundoFazenda(x);
