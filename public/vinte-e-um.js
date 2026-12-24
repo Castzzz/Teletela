@@ -1,5 +1,6 @@
 // Mesa de 21 no palco da call. O servidor manda a mesa inteira a cada mudança;
 // aqui a gente compara com a anterior pra saber o que animar e qual som tocar.
+import { medalhasHtml } from './medalhas.js';
 import { criarSons, somLigado, ligarSom, somDeCarta, somDeFicha } from './sons-mesa.js';
 import { contadorParado, premioPreso } from './carteira-segura.js';
 import { mostrarLucroBanca, numero, decompor, totalPilha, porFicha, tirarFicha, semMovimento, cartaVisual, pilha, voarFichas as voarPecas, rosto as rostoPeca, COR_FICHA, cairFicha, virarRetro, brilhar, embaralharMonte } from './mesa-pecas.js';
@@ -672,6 +673,7 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
   let periodoRanking = 'temporada', consultaRanking = 0;
   const abasRanking = painelRanking.querySelector('.abas-ranking-21');
   const subtituloRanking = painelRanking.querySelector('.subtitulo-ranking-21');
+  const podioPassado = painelRanking.querySelector('.podio-passado-21');
   const valorSinal = n => (n > 0 ? '+' : n < 0 ? '−' : '') + numero(Math.abs(n));
 
   function carregarRanking(periodo = periodoRanking) {
@@ -682,7 +684,7 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     const lista = painelRanking.querySelector('ol');
     lista.replaceChildren();
     lista.setAttribute('aria-busy', 'true');
-    subtituloRanking.hidden = true;
+    subtituloRanking.hidden = podioPassado.hidden = true;
     const vez = ++consultaRanking;
     socket.timeout(5000).emit('ranking-fichas', { periodo }, (erro, resposta) => {
       if (vez !== consultaRanking || painelRanking.hidden) return;
@@ -696,7 +698,17 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
       }
       const modo = resposta.periodo || 'carteira';
       if (modo === 'temporada') {
-        subtituloRanking.textContent = (resposta.temporada ? `Temporada ${resposta.temporada}` : 'Temporada atual') + ' · lucro + 5% apostado + cassino';
+        subtituloRanking.textContent = (resposta.temporada ? `Temporada ${resposta.temporada}` : 'Temporada atual')
+          + (resposta.lista[0]?.partes || !resposta.lista.length ? ' · renda, ganhos nas mesas e maior prêmio valem até 1.000 pontos cada' : ' · lucro + 5% apostado + cassino');
+        if (resposta.podio) {
+          podioPassado.replaceChildren(...resposta.podio.nomes.map(p => {
+            const li = document.createElement('div'), nome = document.createElement('span'); li.setAttribute('role', 'listitem');
+            li.innerHTML = medalhasHtml([{ lugar: p.lugar, temporada: resposta.podio.temporada }]).replace(/^<li[^>]*>|<\/li>$/g, '');
+            nome.textContent = p.nome; li.title = `${p.lugar}º na Temporada ${resposta.podio.temporada}: ${p.nome}`; li.append(nome);
+            return li;
+          }));
+          podioPassado.hidden = false;
+        }
         subtituloRanking.hidden = false;
       } else if (modo === 'semana') {
         subtituloRanking.textContent = 'Semana atual · zera segunda 00h (Brasília)';
@@ -730,7 +742,9 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
         if (modo !== 'carteira' && p.pontos != null) {
           const detalhe = document.createElement('small');
           detalhe.className = 'detalhe-ranking-21';
-          detalhe.textContent = `apostou ${numero(p.apostado)} · lucro ${valorSinal(p.lucro)} · cassino ${numero(p.cassino)}`;
+          detalhe.textContent = p.partes ? `renda\u00a0${numero(p.partes.renda)} · ganhos\u00a0${numero(p.partes.ganhos)} · prêmio\u00a0${numero(p.partes.maior)}`
+            : `apostou ${numero(p.apostado)} · lucro ${valorSinal(p.lucro)} · cassino ${numero(p.cassino)}`;
+          if (p.partes) li.title = `Renda: ${numero(p.cassino)} coins · Ganhos nas rodadas vencidas: ${numero(p.ganhos)} · Maior prêmio: ${numero(p.maior)}`;
           nome.append(detalhe);
           saldo.textContent = (p.pontos < 0 ? '−' : '') + numero(Math.abs(p.pontos)) + ' pts';
         } else {

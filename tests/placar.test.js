@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PlacarStore, calcularPontos, semanaDe } from '../server/jogos/placar-store.js';
+import { PlacarStore, calcularPontos, pontuar, semanaDe } from '../server/jogos/placar-store.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
 import { criarMesas21 } from '../server/jogos/vinte-e-um.js';
 import { criarCassino } from '../server/jogos/cassino.js';
@@ -62,10 +62,10 @@ test('troca de temporada zera o placar da temporada e persiste em disco', () => 
     const p2 = new PlacarStore(pasta, { agora: () => agora, temporada: () => temp, nomeDe: k => k });
     assert.deepEqual(p2.ranking('temporada', 'Ana').map(x => [x.pontos, x.apostado, x.lucro, x.cassino]), [[425, 500, 300, 100]]);
 
-    // Vira pra temporada 2: temporada zera, semana mantém
+    // Vira pra temporada 2: temporada zera, semana mantém e passa a usar a conta de três partes
     temp = 2;
     assert.deepEqual(p2.ranking('temporada', 'Ana'), []);
-    assert.equal(p2.ranking('semana', 'Ana')[0].pontos, 425);
+    assert.deepEqual(p2.ranking('semana', 'Ana')[0].partes, { renda: 1000, ganhos: 1000, maior: 1000 });
 
     // Arquivo corrompido falha na carga
     fs.writeFileSync(path.join(pasta, 'placar.json'), JSON.stringify({ version: 99 }));
@@ -131,12 +131,14 @@ test('21 registra no placar e ranking-fichas aceita periodo (sem nada = carteira
   const bia = conectar('Bia');
   ana.jogar('criar', { modo: 'banca' });
   ana.jogar('iniciar', { pilha: [100] });
-  ana.jogar('parar'); // Ana ganha 200 -> lucro +100, 5% = 5 -> 105 pts
+  ana.jogar('parar'); // Ana ganha 200 -> lucro +100: a única com ganho e com prêmio
 
   const temp = ana.ranking({ periodo: 'temporada' });
   assert.equal(temp.periodo, 'temporada');
   assert.equal(temp.temporada, 3);
-  assert.deepEqual(temp.lista.map(p => [p.nome, p.pontos, p.apostado, p.lucro, p.cassino]), [['Ana', 105, 100, 100, 0]]);
+  assert.deepEqual(temp.lista.map(p => [p.nome, p.pontos, p.apostado, p.lucro, p.cassino]), [['Ana', 2000, 100, 100, 0]]);
+  assert.equal(temp.podio, null);
+  assert.ok(!JSON.stringify(temp).includes('"chave"'), 'o id da conta não sai do servidor');
 
   const sem = bia.ranking({ periodo: 'semana' });
   assert.equal(sem.periodo, 'semana');
@@ -178,4 +180,58 @@ test('Seu cassino registra renda no placar mas ignora venda de máquina', (t) =>
   assert.ok(venda.resultado.valor > 0);
   assert.equal(placar.ranking('temporada', 'ana')[0].cassino, pontosAposColeta);
   cassino.parar();
+});
+
+test('temporada 2 em diante: três partes de até 1.000, só rodada vencida conta e a raiz freia o volume', () => {
+  const placar = new PlacarStore('', { temporada: () => 2, nomeDe: k => k });
+  placar.registrarCassino('fazenda', 4000);
+  placar.registrarCassino('mesa', 1000);
+  placar.registrarJogo('mesa', 'roleta', 100, 500);   // venceu: +400
+  placar.registrarJogo('mesa', 'roleta', 5000, 0);    // perdeu: não desconta
+  placar.registrarJogo('fazenda', 'roleta', 100, 200); // +100, um quarto do outro
+  placar.registrarJogo('esperto', 'roleta', 9000, 8900); // cobriu a mesa toda: sem lucro, sem ponto
+  assert.deepEqual(placar.ranking('temporada', 'mesa').map(p => [p.nome, p.partes, p.pontos]), [
+    ['mesa', { renda: 500, ganhos: 1000, maior: 1000 }, 2500],
+    ['fazenda', { renda: 1000, ganhos: 500, maior: 500 }, 2000],
+    ['esperto', { renda: 0, ganhos: 0, maior: 0 }, 0],
+  ]);
+  placar.registrarJogo('mesa', 'dados', 10, 110);
+  const mesa = placar.ranking('temporada', 'mesa').find(p => p.voce);
+  assert.deepEqual([mesa.ganhos, mesa.maior], [500, 400], 'soma os ganhos e guarda só o maior prêmio');
+  assert.deepEqual(pontuar([]), []);
+});
+
+test('virada: a temporada 1 premia pela conta antiga, o pódio não muda mais e a coroa passa adiante', () => {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'podio-'));
+  let temp = 1, contas = new Set(['gira', 'lucra', 'planta', 'pouco']);
+  const abrir = () => new PlacarStore(pasta, { temporada: () => temp, contas: () => contas, nomeDe: k => k.toUpperCase() });
+  try {
+    let p = abrir();
+    p.registrarJogo('gira', 'vinte', 100_000, 99_000); // -1.000 + 5.000 dos 5%
+    p.registrarJogo('lucra', 'vinte', 1000, 4000);     // +3.000 + 50
+    p.registrarCassino('planta', 2000);
+    p.registrarCassino('pouco', 10);
+    p.registrarCassino('apagada', 99_999);
+    assert.equal(p.premiar(1), false, 'a temporada ainda está rolando');
+    assert.deepEqual([p.medalhas('gira'), p.campeao], [[], null]);
+    temp = 2;
+    assert.equal(p.premiar(2), true);
+    assert.equal(p.campeao, 'gira');
+    assert.deepEqual(p.medalhas('gira'), [{ temporada: 1, lugar: 1 }, { temporada: 1, lugar: 0 }]);
+    assert.deepEqual(p.medalhas('pouco'), [{ temporada: 1, lugar: 0 }], 'fora do pódio, mas esteve no começo');
+    assert.deepEqual(p.medalhas('apagada'), []);
+    assert.deepEqual(p.podioPassado(), { temporada: 1, nomes: [{ lugar: 1, nome: 'GIRA' }, { lugar: 2, nome: 'LUCRA' }, { lugar: 3, nome: 'PLANTA' }] });
+    p = abrir();
+    assert.equal(p.premiar(2), false, 'reiniciar não premia de novo');
+    assert.equal(p.campeao, 'gira');
+    p.registrarJogo('lucra', 'vinte', 10, 500);
+    temp = 3; p.premiar(3);
+    assert.equal(p.campeao, 'lucra');
+    assert.deepEqual(p.medalhas('lucra'), [{ temporada: 2, lugar: 1 }, { temporada: 1, lugar: 2 }, { temporada: 1, lugar: 0 }]);
+    assert.deepEqual(p.medalhas('gira').length, 2, 'as antigas ficam pra sempre, e a 2 não dá medalha por participar');
+    temp = 4; p.premiar(4);
+    assert.equal(p.campeao, null, 'temporada sem ninguém não tem campeão');
+    contas = new Set(['gira']); temp = 2;
+    assert.deepEqual(p.podioPassado().nomes, [{ lugar: 1, nome: 'GIRA' }], 'conta apagada some do pódio');
+  } finally { fs.rmSync(pasta, { recursive: true, force: true }); }
 });

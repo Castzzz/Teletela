@@ -34,6 +34,7 @@
   <link rel="stylesheet" href="controle-remoto.css" />
   <link rel="stylesheet" href="accounts.css" />
   <link rel="stylesheet" href="server-members.css" />
+  <link rel="stylesheet" href="medalhas.css" />
   <link rel="stylesheet" href="tools.css">
   <link rel="stylesheet" href="personalization.css">
 
@@ -1251,6 +1252,7 @@
             <button type="button" role="tab" data-periodo="semana" aria-selected="false">Semana</button>
             <button type="button" role="tab" data-periodo="carteira" aria-selected="false">Carteira</button>
           </div>
+          <div class="podio-passado-21" role="list" hidden></div>
           <p class="subtitulo-ranking-21" hidden></p>
           <ol></ol>
           <p class="nota-sem-conta">Entre na sua conta pra apostar. A carteira vale em todas as atividades.</p>
@@ -1611,6 +1613,7 @@
         <div class="user-avatar profile-card-avatar" id="profile-card-avatar" title="Ver a foto grande"></div>
         <h3 class="profile-card-name"><span id="profile-card-name"></span><span id="profile-card-badges"></span></h3>
         <div id="profile-card-roles" class="profile-roles"></div>
+        <ul id="profile-card-medalhas" class="medalhas" aria-label="Medalhas"></ul>
         <p class="profile-card-bio" id="profile-card-bio"></p>
         <div id="profile-card-activity"></div>
         <div class="profile-card-meta" id="profile-card-meta"></div>
@@ -1792,6 +1795,10 @@
             <li class="nov-cartao">
               <div class="nov-arte nov-fama" aria-hidden="true"><img src="cassino/boteco/medalha-2.png" width="44" height="56" alt="" loading="lazy" draggable="false"><img src="cassino/trofeu.png" width="96" height="96" alt="" loading="lazy" draggable="false"><img src="cassino/boteco/medalha-3.png" width="44" height="56" alt="" loading="lazy" draggable="false"></div>
               <div class="nov-texto"><strong>Missão do dia e fama</strong><p>Todo dia tem uma missão igual pra turma toda, que paga F$ no seu cassino. Dados, Cavalos e Bacará também dão fama, e com 3 pessoas ou mais na mesa ela sobe mais rápido.</p></div>
+            </li>
+            <li class="nov-cartao nov-inteiro">
+              <div class="nov-arte nov-fama nov-podio" aria-hidden="true"><img src="medalhas/prata.png" width="93" height="93" alt="" loading="lazy" draggable="false"><img src="medalhas/ouro.png" width="124" height="128" alt="" loading="lazy" draggable="false"><img src="medalhas/bronze.png" width="63" height="93" alt="" loading="lazy" draggable="false"><img src="medalhas/pioneiro.png" width="78" height="72" alt="" loading="lazy" draggable="false"></div>
+              <div class="nov-texto"><strong>Ranking novo e medalhas</strong><p>Agora são três disputas, valendo até 1.000 pontos cada: a renda do cassino e da fazenda, o que você ganhou nas mesas e o maior prêmio numa jogada só. Rodada perdida não desconta. No fim da temporada, os três primeiros levam medalha pro perfil, e o campeão usa a coroa ao lado do nome até a próxima. A Temporada 1 já premiou, e quem jogou nela ganhou uma lembrança que não volta mais.</p></div>
             </li>
           </ul>
           <h4>No app</h4>
@@ -2984,6 +2991,7 @@
       <div class="user-popover-names">
         <strong id="user-popover-name"></strong>
         <div id="user-popover-roles" class="profile-roles"></div>
+        <ul id="user-popover-medalhas" class="medalhas" aria-label="Medalhas"></ul>
         <span id="user-popover-bio" class="user-popover-bio"></span>
         <span id="user-popover-activity"></span>
       </div>

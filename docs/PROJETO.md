@@ -336,7 +336,7 @@ server/                    Servidor da sala (Node). Vai só pra VM, não entra n
   *-store.js, direct-messages.js, private-calls.js, watch-together.js...  Dados e recursos da sala
   jogos/                   Atividades: 21, poker, roleta, aviãozinho, apostas, cassino e a que está em teste (comilanca.js)
     fichas-store.js        Carteira de coins que todos os jogos usam
-    placar-store.js        Placar por temporada e semanal (placar.json)
+    placar-store.js        Ranking por temporada e semanal, pódios e medalhas (placar.json)
 sfu/main.go                SFU em Go (Pion). Compilado no deploy.
 go.mod, go.sum             Dependências do SFU.
 
@@ -1287,6 +1287,8 @@ Cassino e fazenda de cada conta ("Fazenda" na tela; no código ainda é `roca`),
   - **Replantar** (`e.replantar`) só vale na virada: `fimTemporada` devolve tudo e zera a árvore; as culturas ficam em `sementesReplante` até a pessoa aprender o Banco de sementes de novo.
   - **Saves antigos:** `acertarArvore` (ao carregar, uma vez, marca `arvore2`) devolve as estrelas gastas na lista da 5.x.
   - Os efeitos do cassino chegam ao clicker por `ctxClicker` (`arvoreFps`, `arvoreAndar`, `arvoreClique`, `arvoreEventos`, `arvoreOffline`, `baleiaDura`, `bonusFazenda`). Na tela, a posição do mapa fica em `mapaArv` (`cassino.js`), porque a loja se redesenha a cada compra.
+
+**Ranking, medalhas e coroa** (`server/jogos/placar-store.js`, tela em `vinte-e-um.js` e `public/medalhas.js`): a temporada 1 usa a conta antiga (`calcularPontos`: lucro + 5% do apostado + renda) e não muda. Da 2 em diante, `pontuar` dá até 1.000 pontos por parte (renda, ganhos só das rodadas com lucro, maior prêmio), cada uma `1000 × √(valor ÷ melhor da lista)`; os pontos de todos mudam quando o primeiro sobe. A Semana usa a mesma conta. `premiar(numero)` roda ao ligar e em `aoVirarTemporada`: congela em `placar.json` (`premios`) o pódio de cada temporada que acabou e, só na 1, quem participou. Não apague `premios`: é dali que saem as medalhas pra sempre. A coroa (`campeao` em `publicUser`, membros e mensagens) é do 1º da temporada passada. Arte de GTORAVERSE em `public/medalhas/`. Teste de tela: `tests/medalhas-browser.cjs` (imita a 6.0 entrando com a temporada 1 rolando).
 
 **Calendário da temporada:** vira todo dia 1 às 03h de Brasília (`fimDaTemporada` em `server/jogos/cassino.js`). A que começa no meio do mês pula o dia 1 que estiver a menos de `R.MIN_DIAS_TEMPORADA` (20) dias. `R.DIAS_TEMPORADA` (30) sobrou só como referência de duração na tela sem servidor e no simulador.
 

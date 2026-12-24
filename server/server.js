@@ -1008,6 +1008,7 @@ function publicUser(u) {
     profileId: u.profileId,
     isAdmin: permissions.isOwner(u),
     isOwner: permissions.isOwner(u),
+    campeao: Boolean(u.accountId) && placar.campeao === u.accessId,
     displayRoleId: u.displayRoleId || '',
     roles: permissions.roles(u).map(({ id, name }) => ({ id, name })),
     afkMuted: Boolean(u.afkMuted),
@@ -1167,7 +1168,7 @@ function messageAuthor(message) {
   const version = active?.avatar ? active.avatarV : account?.profile?.avatar ? (account.profileUpdatedAt || account.createdAt) : (stored?.version || 0);
   const crop = active?.avatarCrop || account?.profile.avatarCrop || stored?.crop;
   // A associação de foto antiga serve só para exibição, nunca comprova autoria.
-  return { ...message, authorMemberId: memberId, legacyAuthor: !message.authorMemberId, userAvatarV: version, userAvatarCrop: normalizeImageCrop(crop) };
+  return { ...message, authorMemberId: memberId, legacyAuthor: !message.authorMemberId, campeao: placar.campeao === memberId, userAvatarV: version, userAvatarCrop: normalizeImageCrop(crop) };
 }
 
 // O destino da gravação só vai pra quem enxerga aquele canal de texto (o id entrega o nome).
@@ -1244,7 +1245,7 @@ function serverMembers() {
       name: profile.name, color: profile.color || USER_COLORS[0], bio: profile.bio || '',
       avatarV: active?.avatar ? active.avatarV : account?.profile?.avatar ? (account.profileUpdatedAt || account.createdAt) : (archived?.version || 0),
       avatarCrop: normalizeImageCrop(profile.avatarCrop || archived?.crop),
-      isOwner: permissions.isOwner({ accessId: memberId }),
+      isOwner: permissions.isOwner({ accessId: memberId }), campeao: placar.campeao === memberId, medalhas: placar.medalhas(memberId),
       roles: permissions.roles({ accessId: memberId }).map(({ id, name }) => ({ id, name })) };
     for (const key of ['nameColor', 'nameColor2', 'frame', 'frameColor', 'displayRoleId']) row[key] = profile[key] || '';
     result.push(row);
@@ -1846,6 +1847,8 @@ const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.i
 // virou a beta: tudo zera e a temporada 1 começa de novo.
 const cassino = criarCassino({ io, fichas, diretorio: DATA_DIR, teste: process.env.TELINHA_CASSINO_TESTE === '1', relancamento: '5.2.0',
   aoGanhar: (chave, valor) => placar.registrarCassino(chave, valor),
+  // Fecha o pódio na hora e mostra as medalhas pra quem está com o app aberto.
+  aoVirarTemporada: numero => { placar.premiar(numero); if (io.sockets.sockets.size) broadcastChannels(); },
   // Foto e cor do perfil pra mostrar o amigo no balcão da fazenda (sem expor dados da conta).
   perfilDe: (memberId) => {
     if (!/^[a-f0-9-]{36}$/.test(memberId)) return null;
@@ -1862,6 +1865,7 @@ const cassino = criarCassino({ io, fichas, diretorio: DATA_DIR, teste: process.e
     };
   },
   aoMudarFichas: atualizarMesas });
+placar.premiar(cassino.temporada().numero); // e as temporadas que viraram antes de existir medalha
 server.on('close', () => { cassino.gravar(); cassino.parar(); });
 // 5.2.2: 500 coins de desculpa pelos bugs da Colheita pra quem já girou (fama dos
 // caça-níqueis só sobe apostando nela; o Super bônus grátis também conta). Uma vez só.

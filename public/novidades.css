@@ -85,3 +85,9 @@
 :root[data-vidro] .nov-cartao { background: var(--vidro-peca); border-color: var(--vidro-borda); }
 @media (prefers-reduced-motion: reduce) { .nov-moinho { animation: none; } }
 html.pause-in-background:is(.app-unfocused, .app-hidden) .nov-moinho { animation-play-state: paused; }
+.nov-podio { gap: 26px; }
+@media (max-width: 600px) { /* tudo em 2×, pra caber as quatro sem borrar */
+  .nov-podio { gap: 14px; }
+  .nov-podio img { zoom: calc(2 / 3); }
+  .nov-podio img[width="124"] { zoom: .5; }
+}

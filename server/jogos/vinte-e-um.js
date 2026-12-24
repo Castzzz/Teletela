@@ -243,6 +243,7 @@ export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = 
         periodo,
         temporada: placar.temporada(),
         semana: placar.semanaAtual(),
+        podio: periodo === 'temporada' ? placar.podioPassado() : null,
         lista: placar.ranking(periodo, chave),
       });
     });

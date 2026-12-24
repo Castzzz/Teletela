@@ -67,6 +67,7 @@ import { setupDice } from './dice.js';
 import { setupStageSocial } from './stage-social.js';
 import { setupStageControls } from './stage-controls.js';
 import { setupServerMembers } from './server-members.js';
+import { coroaHtml, medalhasHtml } from './medalhas.js';
 import { applyAppearance, setupPersonalization } from './personalization.js';
 import { setupTransmissionDiagnostics } from './transmission-diagnostics.js';
 import { setupChannelOrganization } from './channel-organization.js';
@@ -2275,7 +2276,7 @@ function buildChatMessage(msg) {
     <div class="chat-msg-body">
       ${replyRefHtml(msg.replyTo)}
       <div class="chat-msg-header">
-        <span class="chat-author" title="${escapeHtml(msg.profileName || msg.userName || msg.senderName)}" style="${nameCss({ nameColor: msg.userNameColor, nameColor2: msg.userNameColor2 }) || `color: ${color}; --cor-autor: ${color};`}">${escapeHtml(msg.userName || msg.senderName)}</span>
+        <span class="chat-author" title="${escapeHtml(msg.profileName || msg.userName || msg.senderName)}" style="${nameCss({ nameColor: msg.userNameColor, nameColor2: msg.userNameColor2 }) || `color: ${color}; --cor-autor: ${color};`}">${escapeHtml(msg.userName || msg.senderName)}</span>${coroaHtml(msg)}
         <span class="chat-time">${time}</span>
         ${isWhisper ? `<span class="chat-badge chat-badge-whisper" title="Mensagem privada: só você e quem foi marcado veem">🔒 Privada para ${whisperNames}</span>` : ''}
         ${isTemp ? `<span class="chat-badge chat-badge-temp" data-expires-at="${Number(msg.expiresAt)}" title="Mensagem temporária: some sozinha"><span aria-hidden="true">⏱️</span> <span class="chat-temp-countdown">${tempLeftSec}s</span></span>` : ''}
@@ -4932,6 +4933,7 @@ function openUserPopover(userId, anchorEvent) {
   renderBanner(banner, shown);
   $('#user-popover-bio').textContent = shown.bio || '';
   $('#user-popover-roles').innerHTML = roleBadges(u);
+  $('#user-popover-medalhas').innerHTML = medalhasHtml(medalhasDe(u));
   $('#user-popover-activity').innerHTML = userActivityHtml(u);
   pop.setAttribute('aria-label', isMe ? 'Seu perfil' : 'Perfil do amigo');
   $('#user-popover-volume-label')?.classList.toggle('hidden', isMe);
@@ -4973,9 +4975,12 @@ function renderUserPopoverVolume() {
 
 // Perfil grande no meio da tela: banner, foto com moldura, nome e bio
 function ownershipBadge(u) {
-  return u.isOwner === true ? ''
-    : u.isAdmin ? '<span class="badge-admin" title="Admin no servidor antigo">🛡️</span>' : '';
+  return coroaHtml(u) + (u.isOwner === true ? ''
+    : u.isAdmin ? '<span class="badge-admin" title="Admin no servidor antigo">🛡️</span>' : '');
 }
+
+// As medalhas vêm com a lista de membros, não com cada pessoa da call.
+const medalhasDe = u => u.medalhas || serverMembersUI?.findMember(u.memberId)?.medalhas;
 
 function roleBadges(u) {
   return (u.isOwner === true ? '<span class="badge-role">Dono do servidor</span>' : u.isAdmin ? '<span class="badge-role">Admin no servidor antigo</span>' : '') + (u.roles || []).map(role => `<span class="badge-role">${escapeHtml(role.name)}</span>`).join('');
@@ -5000,6 +5005,7 @@ function openProfileCard(userId) {
   $('#profile-card-badges').innerHTML = `${ownershipBadge(u)}${isMe ? ' <span class="badge-self">(você)</span>' : ''}`;
   $('#profile-card-bio').textContent = shown.bio || '';
   $('#profile-card-roles').innerHTML = roleBadges(u);
+  $('#profile-card-medalhas').innerHTML = medalhasHtml(medalhasDe(u), true);
   $('#profile-card-activity').innerHTML = userActivityHtml(u);
   const ch = appState.channels.get(u.channelId);
   $('#profile-card-meta').textContent = ch ? `🔊 Na call: ${ch.name}` : '';

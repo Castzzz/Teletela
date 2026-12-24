@@ -1,6 +1,7 @@
 // Placar por temporada (a mesma do Seu cassino) e semanal (zera segunda 00h de Brasília).
-// Guarda em placar.json no diretório de dados o total apostado, o que voltou nos jogos e
-// a renda do Seu cassino por conta.
+// Guarda em placar.json no diretório de dados o total apostado, o que voltou nos jogos, o lucro
+// das rodadas vencidas, o maior prêmio e a renda do Seu cassino por conta. Guarda também o pódio
+// de cada temporada que acabou (as medalhas do perfil e a coroa do campeão).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -20,16 +21,31 @@ export function semanaDe(ms = Date.now()) {
   return d.toISOString().slice(0, 10);
 }
 
-// Pontos = lucro nos jogos (pago - apostado) + 5% do apostado + ganho do cassino, arredondado.
+// Só a temporada 1: lucro nos jogos (pago - apostado) + 5% do apostado + ganho do cassino, arredondado.
 export function calcularPontos({ apostado = 0, pago = 0, cassino = 0 } = {}) {
   return Math.round((pago - apostado) + apostado * 0.05 + cassino);
 }
+
+// Da temporada 2 em diante são três partes de até 1.000 pontos, sempre contra o melhor da lista.
+// A raiz é o freio: ganhar 4× mais vale o dobro, e quem só gira dinheiro não dispara.
+export const PARTES = { renda: 'cassino', ganhos: 'ganhos', maior: 'maior' };
+export function pontuar(registros) {
+  const topo = Object.fromEntries(Object.values(PARTES).map(campo => [campo, Math.max(0, ...registros.map(r => r[campo] || 0))]));
+  return registros.map(r => {
+    const partes = Object.fromEntries(Object.entries(PARTES).map(([nome, campo]) =>
+      [nome, topo[campo] ? Math.round(1000 * Math.sqrt((r[campo] || 0) / topo[campo])) : 0]));
+    return { partes, pontos: partes.renda + partes.ganhos + partes.maior };
+  });
+}
+
+const PARTICIPOU = 1; // só a primeira temporada deu medalha pra quem participou
 
 const ehObjeto = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const registroValido = r => ehObjeto(r)
   && Number.isSafeInteger(r.apostado) && r.apostado >= 0
   && Number.isSafeInteger(r.pago) && r.pago >= 0
   && Number.isSafeInteger(r.cassino) && r.cassino >= 0;
+const inteiro = n => (Number.isSafeInteger(n) && n >= 0 ? n : 0);
 
 function carregarPeriodos(origem) {
   const destino = new Map();
@@ -38,7 +54,7 @@ function carregarPeriodos(origem) {
     const mapa = new Map();
     for (const [chave, r] of Object.entries(contas)) {
       if (!registroValido(r)) continue;
-      mapa.set(chave, { apostado: r.apostado, pago: r.pago, cassino: r.cassino });
+      mapa.set(chave, { apostado: r.apostado, pago: r.pago, cassino: r.cassino, ganhos: inteiro(r.ganhos), maior: inteiro(r.maior) });
     }
     if (mapa.size) destino.set(periodo, mapa);
   }
@@ -54,6 +70,8 @@ export class PlacarStore {
     this.arquivo = diretorio ? path.join(diretorio, 'placar.json') : null;
     this.temporadas = new Map();
     this.semanas = new Map();
+    this.premios = {};  // temporada -> { podio: [1º, 2º, 3º], participou: [] }, congelado quando ela acaba
+    this.campeao = null; // conta que venceu a temporada passada: usa a coroa até a próxima virada
     if (!this.arquivo || !fs.existsSync(this.arquivo)) return;
     const dados = JSON.parse(fs.readFileSync(this.arquivo, 'utf8'));
     if (dados.version !== 1 || !ehObjeto(dados.temporadas) || !ehObjeto(dados.semanas)) {
@@ -61,6 +79,10 @@ export class PlacarStore {
     }
     this.temporadas = carregarPeriodos(dados.temporadas);
     this.semanas = carregarPeriodos(dados.semanas);
+    const chaves = v => (Array.isArray(v) ? v.filter(k => typeof k === 'string' && k) : []);
+    for (const [t, p] of Object.entries(ehObjeto(dados.premios) ? dados.premios : {})) {
+      if (ehObjeto(p)) this.premios[t] = { podio: chaves(p.podio).slice(0, 3), participou: chaves(p.participou) };
+    }
   }
 
   semanaAtual() {
@@ -75,7 +97,7 @@ export class PlacarStore {
     }
     let reg = mapa.get(chave);
     if (!reg) {
-      reg = { apostado: 0, pago: 0, cassino: 0 };
+      reg = { apostado: 0, pago: 0, cassino: 0, ganhos: 0, maior: 0 };
       mapa.set(chave, reg);
     }
     return reg;
@@ -93,6 +115,8 @@ export class PlacarStore {
       const reg = this.pegarRegistro(mapa, periodo, chave);
       reg.apostado += a;
       reg.pago += p;
+      // Rodada perdida não desconta. Vale o lucro: cobrir a mesa toda não dá ponto.
+      if (p > a) { reg.ganhos += p - a; reg.maior = Math.max(reg.maior, p - a); }
     }
     this.salvar();
   }
@@ -111,25 +135,57 @@ export class PlacarStore {
     this.salvar();
   }
 
-  ranking(periodo = 'temporada', chave = null, limite = 20) {
-    const origem = periodo === 'semana'
-      ? this.semanas.get(this.semanaAtual())
-      : this.temporadas.get(String(this.temporada()));
+  // Todo mundo do período em ordem, com a conta da temporada pedida.
+  classificar(origem, temporada) {
     if (!origem) return [];
     const contas = this.contas();
-    const todos = [...origem]
-      .filter(([k]) => !contas || contas.has(k))
-      .map(([k, r]) => ({
-        nome: this.nomeDe(k) || 'Alguém',
-        pontos: calcularPontos(r),
-        apostado: r.apostado,
-        pago: r.pago,
-        lucro: r.pago - r.apostado,
-        cassino: r.cassino,
-        voce: k === chave,
-      }))
+    const linhas = [...origem].filter(([k]) => !contas || contas.has(k));
+    const notas = temporada > 1 ? pontuar(linhas.map(([, r]) => r)) : linhas.map(([, r]) => ({ pontos: calcularPontos(r) }));
+    const todos = linhas.map(([chave, r], i) => ({ chave, nome: this.nomeDe(chave) || 'Alguém', ...notas[i], ...r }))
       .sort((a, b) => b.pontos - a.pontos || b.apostado - a.apostado || a.nome.localeCompare(b.nome, 'pt-BR'));
     todos.forEach((p, i) => { p.posicao = i + 1; });
+    return todos;
+  }
+
+  // Fecha o pódio das temporadas que já acabaram. Uma vez feito, não muda mais.
+  premiar(atual) {
+    let mudou = false;
+    for (const [t, origem] of this.temporadas) {
+      if (Number(t) >= atual || this.premios[t]) continue;
+      const todos = this.classificar(origem, Number(t));
+      this.premios[t] = {
+        podio: todos.filter(p => p.pontos > 0).slice(0, 3).map(p => p.chave),
+        participou: Number(t) === PARTICIPOU ? todos.map(p => p.chave) : [],
+      };
+      mudou = true;
+    }
+    this.campeao = this.premios[atual - 1]?.podio[0] || null;
+    if (mudou) this.salvar();
+    return mudou;
+  }
+
+  // [{ temporada, lugar }], a mais nova primeiro; lugar 0 = participou da temporada 1.
+  medalhas(chave) {
+    const lista = [];
+    for (const [t, p] of Object.entries(this.premios)) {
+      const lugar = p.podio.indexOf(chave) + 1;
+      if (lugar) lista.push({ temporada: Number(t), lugar });
+      if (p.participou.includes(chave)) lista.push({ temporada: Number(t), lugar: 0 });
+    }
+    return lista.sort((a, b) => b.temporada - a.temporada || (a.lugar || 9) - (b.lugar || 9));
+  }
+
+  podioPassado() {
+    const t = this.temporada() - 1, contas = this.contas();
+    const nomes = (this.premios[t]?.podio || []).map((k, i) => ({ lugar: i + 1, nome: !contas || contas.has(k) ? this.nomeDe(k) || 'Alguém' : '' })).filter(p => p.nome);
+    return nomes.length ? { temporada: t, nomes } : null;
+  }
+
+  ranking(periodo = 'temporada', chave = null, limite = 20) {
+    const temporada = this.temporada();
+    const origem = periodo === 'semana' ? this.semanas.get(this.semanaAtual()) : this.temporadas.get(String(temporada));
+    // `chave` é o id da conta: não sai daqui
+    const todos = this.classificar(origem, temporada).map(({ chave: k, ...p }) => ({ ...p, lucro: p.pago - p.apostado, voce: k === chave }));
     const lista = todos.slice(0, limite);
     const minha = todos.find(p => p.voce);
     if (minha && minha.posicao > limite) lista.push(minha);
@@ -145,6 +201,7 @@ export class PlacarStore {
       version: 1,
       temporadas: serializar(this.temporadas),
       semanas: serializar(this.semanas),
+      premios: this.premios,
     };
     const temporario = this.arquivo + '.tmp';
     fs.writeFileSync(temporario, JSON.stringify(dados), { mode: 0o600 });

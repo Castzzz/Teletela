@@ -1,0 +1,6 @@
+Medalhas do perfil e coroa do campeão (public/medalhas/):
+"Achievement Icon Pack", de GTORAVERSE
+Uso pessoal e comercial permitido pelo autor, com crédito a GTORAVERSE.
+
+Arquivos do pacote sem alteração no desenho, só com outro nome: ouro, prata e bronze (pins),
+pioneiro (cristal de diamante) e coroa-16.

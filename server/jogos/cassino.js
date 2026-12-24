@@ -33,7 +33,7 @@ function semanaDe(ms) {
 
 const FIM_TEMPORADA_1 = Date.UTC(2027, 0, 10, 6); // 10/01/2027, 03h de Brasília
 
-export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, relancamento = null, aoMudarFichas = () => {}, aoGanhar = () => {}, perfilDe = () => null }) {
+export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, relancamento = null, aoMudarFichas = () => {}, aoGanhar = () => {}, aoVirarTemporada = () => {}, perfilDe = () => null }) {
   const arquivo = diretorio ? path.join(diretorio, 'cassino.json') : null;
   const jogadores = new Map(); // chave da conta -> { nome, estado }
   const conectados = new Map(); // chave -> Set de sockets (pra avisar de ajuda)
@@ -214,6 +214,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     invalidarJornal();
     gravar();
     aoMudarFichas();
+    aoVirarTemporada(temporada.numero);
     for (const sockets of conectados.values()) for (const s of sockets) s.emit('cassino-temporada');
   }
   function verificarTemporada() { if (agora() >= temporada.fim) encerrarTemporada(); }

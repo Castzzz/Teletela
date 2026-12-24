@@ -1,0 +1,17 @@
+/* Medalhas do Ranking no perfil, coroa do campeão e pódio passado */
+.coroa-campeao { image-rendering: pixelated; flex: none; margin-inline-start: 4px; vertical-align: -1px; }
+.medalhas { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; }
+.medalhas:empty { display: none; }
+.medalha img { image-rendering: pixelated; flex: none; }
+.profile-card-main .medalhas { width: 100%; gap: 8px; padding: 14px 12px 12px; border-radius: 12px; background: var(--bg-secondary); max-height: 252px; overflow-y: auto; }
+.profile-card-main .medalha { flex: 1 1 96px; display: grid; justify-items: center; align-content: end; gap: 2px; min-width: 0; text-align: center; }
+.profile-card-main .medalha img { margin-bottom: 6px; }
+.profile-card-main .medalha strong { color: var(--text-header); font-size: 13px; line-height: 1.25; }
+.profile-card-main .medalha small { color: var(--text-muted); font-size: 12px; }
+.user-popover-names .medalhas { gap: 6px; align-items: end; margin-top: 6px; }
+.podio-passado-21 { margin: 0 0 .6rem; padding: .5rem; display: flex; align-items: end; justify-content: center; gap: .9rem; border-radius: 8px; background: var(--bg-secondary); }
+.podio-passado-21[hidden] { display: none; }
+.podio-passado-21 > div { display: grid; justify-items: center; gap: 3px; min-width: 0; max-width: 33%; font-size: .76rem; color: var(--text-normal); }
+.podio-passado-21 > div span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.podio-passado-21 img { image-rendering: pixelated; }
+#ranking-21 .detalhe-ranking-21 { white-space: normal; }

@@ -1,4 +1,5 @@
 import { PRESENCE_LABELS, normalizePresence } from './presence.js';
+import { coroaHtml } from './medalhas.js';
 const PEOPLE = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M1 21v-2a8 8 0 0 1 16 0v2M17 4a4 4 0 0 1 0 8M23 21v-2a7 7 0 0 0-4-6"/></svg>';
 const narrow = window.matchMedia('(max-width: 1279px)');
 
@@ -61,7 +62,9 @@ export function setupServerMembers({ socket, prefs, savePrefs, avatar, applyName
         photo.innerHTML = avatar(shown(member));
         const dot = document.createElement('span'); dot.className = `server-member-presence ${active ? 'is-online' : ''}`; dot.dataset.presence = active ? normalizePresence(member.presence || 'online') : 'offline'; photo.append(dot);
         const info = document.createElement('span'); info.className = 'server-member-info';
-        const name = document.createElement('strong'); name.textContent = member.name; applyName(name, member); info.append(name);
+        const name = document.createElement('strong'); name.textContent = member.name; applyName(name, member);
+        // a coroa fica fora do nome: a cor em degradê recorta o que está dentro dele
+        const linha = document.createElement('span'); linha.className = 'server-member-name'; linha.append(name); linha.insertAdjacentHTML('beforeend', coroaHtml(member)); info.append(linha);
         const role = member.roles.find(role => role.id === member.displayRoleId);
         if (role) { const caption = document.createElement('small'); caption.textContent = role.name; info.append(caption); }
         row.append(photo, info); row.addEventListener('click', () => { if (narrow.matches) setOpen(false); openProfile(member.id); }); section.append(row);
