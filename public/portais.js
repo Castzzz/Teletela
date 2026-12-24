@@ -305,7 +305,7 @@ export function configurarPortais({ socket, appState, showToast }) {
     [WILD, 'Se o grupo não tinha Portal, nasce um <b>Portal ×1</b> no lugar. Ele serve como qualquer símbolo.', '×1'],
     [WILD, 'Cada tipo de símbolo que se liga ao Portal soma <b>+1×</b> nele, e o Portal salta pra outra casa.', '×3'],
     [WILD, `Portais no mesmo grupo <b>somam +1× cada um e depois se multiplicam</b>: 4× com 5× vira 5 · 6 = 30×. Vão até ${MAX_WILD_MULT}×.`, '×30'],
-    [SCATTER, '<b>3 Chaves</b> abrem 10 giros grátis, e 7 ou mais abrem 18. Neles, os Portais que nascem ficam até o fim. 1 em 40 bônus é <b>dourado</b> e paga a tabela cheia.'],
+    [SCATTER, '<b>3 Chaves</b> abrem 10 giros grátis, e 7 ou mais abrem 18. Neles, os Portais que nascem ficam até o fim, e mais 3 Chaves num giro dão outros 10. 1 em 40 bônus é <b>dourado</b> e paga a tabela cheia.'],
   ];
   function montarInfo() {
     const passos = $('.portais-passos');
@@ -591,15 +591,22 @@ export function configurarPortais({ socket, appState, showToast }) {
     try {
       await animarGiro(r.jogada.base.eventos, acum);
       if (r.jogada.bonus?.length) {
-        const totalGiros = r.jogada.bonus.length;
+        // As Chaves do meio do bônus só somam na tela quando caem: contar tudo na abertura entregava a sorte
+        let totalGiros = r.jogada.base.eventos.at(-1).girosGanhos;
         painel.classList.add('em-bonus');
         painel.classList.toggle('bonus-dourado', Boolean(r.jogada.dourado));
         await mostrarAviso(r.jogada.dourado ? 'Bônus dourado!' : 'Giros grátis!', r.jogada.dourado ? `São ${totalGiros} giros pagando a tabela cheia. Boa sorte!` : `São ${totalGiros} giros. Os Portais que nascerem ficam na grade até o fim.`, 1600);
         girosEl.hidden = false;
-        for (let i = 0; i < totalGiros; i++) {
+        for (let i = 0; i < r.jogada.bonus.length; i++) {
           girosEl.textContent = `Grátis ${i + 1}/${totalGiros}`;
           som.girar();
           await animarGiro(r.jogada.bonus[i].eventos, acum);
+          const mais = r.jogada.bonus[i].eventos.at(-1).girosGanhos;
+          if (mais && r.jogada.bonus[i + 1]) {
+            totalGiros += mais;
+            girosEl.textContent = `Grátis ${i + 1}/${totalGiros}`;
+            await mostrarAviso(`+${mais} giros!`, `Caíram ${r.jogada.bonus[i].eventos.at(-1).scatters.length} Chaves no meio do bônus.`, 1100);
+          }
           await espera(260);
         }
         girosEl.hidden = true;
