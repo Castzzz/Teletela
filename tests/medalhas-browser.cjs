@@ -51,7 +51,7 @@ async function main() {
   const id = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(dados, 'accounts.json'), 'utf8')).accounts.map(c => [c.username.split('_')[0], c.accessId]));
   const reg = (apostado, pago, cassino) => ({ apostado, pago, cassino });
   fs.writeFileSync(path.join(dados, 'placar.json'), JSON.stringify({ version: 1, semanas: {}, temporadas: { 1: { [id.cast]: reg(900000, 880000, 300000), [id.bia]: reg(1000, 5000, 200000), [id.caio]: reg(0, 0, 90000), [id.duda]: reg(0, 0, 400) },
-    2: { [id.duda]: { ...reg(50000, 61000, 2400000), ganhos: 40000, maior: 9000 }, [id.cast]: { ...reg(900000, 700000, 600000), ganhos: 160000, maior: 36000 } } } }));
+    2: { [id.duda]: { ...reg(50000, 61000, 2400000), ganhos: 40000, sorte: 31250 }, [id.cast]: { ...reg(900000, 700000, 600000), ganhos: 160000, sorte: 125000 } } } }));
   // Como a 5.5 gravava (sem o cassino novo): é assim que a 6.0 fecha a temporada 1 no lançamento.
   const inicio = Date.UTC(2026, 11, 3, 23), estado = { versao: 1, salao2: true, salao3: true, fazenda2: true, fazenda3: true, temporada: 1, estrelas: 0, legado: {}, inicio, ultimo: inicio, visto: inicio,
     cofre: 0, ganhoTemporada: 0, maquinas: { caca: 0, roleta: 0, vinte: 0, poker: 0 }, niveis: { salao: 0, cofre: 0, canteiros: 0, fazendeiro: 0, adubo: 0, celeiro: 0, bar: 0, moinho: 0, tratador: 0, despensa: 0 },
@@ -107,7 +107,7 @@ async function main() {
   assert.deepEqual(await js(bia, '[...document.querySelectorAll(".podio-passado-21 > div > span:last-child")].map(s => s.textContent)'), ['Cast', 'Bia', 'Caio']);
   assert.match(await js(bia, 'document.querySelector(".subtitulo-ranking-21").textContent'), /Temporada 2/);
   assert.deepEqual(await js(bia, '[...document.querySelectorAll("#ranking-21 ol li")].map(l => l.innerText.replace(/\\s+/g, " ").trim())'),
-    ['1 Cast renda 500 · ganhos 1.000 · prêmio 1.000 2.500 pts', '2 Duda renda 1.000 · ganhos 500 · prêmio 500 2.000 pts']);
+    ['1 Cast renda 500 · ganhos 1.000 · sorte 1.000 2.500 pts', '2 Duda renda 1.000 · ganhos 500 · sorte 500 2.000 pts']);
   assert.ok(await js(bia, "[...document.querySelectorAll('.detalhe-ranking-21')].every(d => d.scrollWidth <= d.clientWidth + 1)"), 'as três partes aparecem inteiras');
   await print(bia, 'ranking');
   await click(bia, '[data-periodo="semana"]'); await until(bia, 'document.querySelector(".podio-passado-21").hidden');

@@ -1213,7 +1213,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
             e.stats.cargas = Math.max(e.stats.cargas || 0, 10);
             e.maestria.padaria = Math.max(e.maestria.padaria || 0, R.MAESTRIA_METAS[0]);
           }
-          const totalC = R.nivel(e, 'canteiros') + (e.niveis.horta || 0) * R.HORTA_CANTEIROS;
+          const totalC = R.nivel(e, 'canteiros') + R.arvore(e, 'canteiros') + (e.niveis.horta || 0) * R.HORTA_CANTEIROS;
           while (e.canteiros.length < totalC) e.canteiros.push({ cultura: 'trigo', plantado: t });
           R.garantirFazendaLayout(e);
           R.avancar(e, t);
@@ -1226,7 +1226,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           const e = j.estado;
           for (const [id, m] of Object.entries(R.MELHORIAS)) e.niveis[id] = m.valores.length - 1;
           for (const c of Object.keys(R.CULTURAS)) e.culturas[c] = true;
-          const totalCants = R.nivel(e, 'canteiros') + (e.niveis.horta || 0) * R.HORTA_CANTEIROS;
+          const totalCants = R.nivel(e, 'canteiros') + R.arvore(e, 'canteiros') + (e.niveis.horta || 0) * R.HORTA_CANTEIROS;
           while (e.canteiros.length < totalCants) e.canteiros.push(null);
           const listaCult = Object.keys(R.CULTURAS);
           for (let i = 0; i < e.canteiros.length; i++) {

@@ -78,7 +78,7 @@ test('árvore: cada poder mexe no que promete', () => {
   perto(K.fpsBase(cas.clicker, ctx), K.fpsBase(zero.clicker, ctx0) * (1 + 0.03 - 0.10) * 1.10);
   perto(K.valorClique(cas.clicker, { ...ctx, arvoreFps: 0, arvoreAndar: null }, T0), K.valorClique(zero.clicker, ctx0, T0) * 1.85);
   perto(ctx.bonusFazenda - ctx0.bonusFazenda, 0.04);
-  assert.equal(com({ heranca: 1 }).clicker.fat, 10e3);
+  assert.equal(com({ heranca: 1 }).clicker.fat, 1e6);
   assert.equal(com({ heranca: 1 }).clicker.total, 0, 'herança não conta como faturamento');
   perto(R.precoBar(com({ bar: 1, copa_bar: 1 }), 'trigo'), R.precoBar(zero, 'trigo') * 1.30);
   perto(R.precoPrato(com({ cozinha: 1 }), 'pao'), R.precoPrato(zero, 'pao') * 1.10);
@@ -88,6 +88,7 @@ test('árvore: cada poder mexe no que promete', () => {
   assert.equal(R.filaDe(com({ oficina: 1 }), 'padaria'), R.filaDe(zero, 'padaria') + 1);
   assert.equal(R.cofreHoras(com({ cofre: 1 })), R.cofreHoras(zero) + 2);
   assert.equal(com({ canteiros: 1, sitio: 1 }).canteiros.length, zero.canteiros.length + 3);
+  assert.equal(R.capacidadeCeleiro(com({ celeiro: 1 })), R.capacidadeCeleiro(zero) * 1.2);
   perto(R.tempoCultura(com({ adubo: 1, copa_safra: 1 }), 'milho', T0), R.tempoCultura(zero, 'milho', T0) * 0.82);
   assert.ok(R.tempoReceita(com({ copa_safra: 1 }), 'pao', T0) > R.tempoReceita(zero, 'pao', T0), 'a copa da safra atrasa as fábricas');
   assert.ok(Math.abs(R.tempoReceita(com({ engrenagem: 1, turbina: 1, copa_linha: 1 }), 'pao', T0) - R.tempoReceita(zero, 'pao', T0) * 0.76) <= 2);
@@ -147,4 +148,42 @@ test('cassino: a tela e o servidor só usam nomes que existem nas regras', () =>
     assert.deepEqual(faltam(/\bR\.([\w$]+)/g, R), [], arq);
     assert.deepEqual(faltam(/\b(?:CK|K)\.([\w$]+)/g, K), [], arq);
   }
+});
+
+test('árvore: canteiros, vaga e celeiro valem além do máximo da loja, e a fazenda cheia comporta', () => {
+  const e = com({ feirante: 1, celeiro: 1 });
+  e.estrelas = 50; e.fichas = 1e9; e.vilaNivel = 3;
+  e.niveis.terreno = 4; e.niveis.barraca = 4; e.niveis.celeiro = 10; e.niveis.horta = 1;
+  assert.equal(R.vagasBarraca(e), 9);
+  assert.equal(R.capacidadeCeleiro(e), 1800);
+  for (const id of Object.keys(R.FABRICAS)) e.fabricas[id] ??= { fila: [] };
+  for (const [tipo, b] of Object.entries(R.BICHOS)) while (e.bichos[tipo].length < b.max) e.bichos[tipo].push({ comeu: null, nome: 'x' });
+  e.arvores = [{ tipo: 'laranjeira', plantado: T0, colhidas: 0 }];
+  e.fazendaDecor = Object.fromEntries(Object.keys(R.DECOR_FAZENDA).map(k => [k, true]));
+  for (let i = 0; i < 10; i++) e.canteiros.push({ cultura: 'trigo', plantado: T0 });
+  R.garantirFazendaLayout(e);
+  while (R.custoMelhoria(e, 'canteiros') != null) {
+    e.materiais = Object.fromEntries(Object.keys(R.MATERIAIS).map(k => [k, 99]));
+    assert.ok(R.acoes.melhorar(e, 'canteiros').ok);
+  }
+  assert.equal(e.canteiros.length, 30);
+  // aprende com tudo comprado: entram no campo, sem empurrar as plantas do conjunto extra
+  for (const id of ['canteiros', 'adubo', 'engrenagem', 'mao_boa', 'oficina', 'sitio']) assert.ok(R.acoes.legado(e, id).ok, id);
+  const { blocos } = R.conjuntosCanteiros(e);
+  assert.deepEqual(blocos.map(b => b.length), [10, 10, 3, 10]);
+  assert.ok(blocos.at(-1).every(i => e.canteiros[i]?.cultura === 'trigo'));
+  assert.equal(e.fazendaLayout.campo.length, 4);
+  assert.equal(R.conflitosLayoutFazenda(e).size, 0);
+  R.garantirFazenda(e);
+  assert.equal(e.canteiros.length, 33, 'abrir de novo não cria mais canteiro');
+});
+
+test('árvore: sem espaço pro conjunto novo, a estrela não é gasta', () => {
+  const e = com({}); e.estrelas = 5; e.fichas = 1e9;
+  e.niveis.canteiros = 15; while (e.canteiros.length < 20) e.canteiros.push(null);
+  for (const id of Object.keys(R.FABRICAS)) e.fabricas[id] ??= { fila: [] };
+  for (const [tipo] of Object.entries(R.BICHOS)) e.bichos[tipo].push({ comeu: null, nome: 'x' });
+  R.garantirFazendaLayout(e);
+  assert.match(R.acoes.legado(e, 'canteiros').erro, /Sem espaço/);
+  assert.deepEqual([e.estrelas, e.canteiros.length], [5, 20]);
 });

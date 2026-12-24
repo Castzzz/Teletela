@@ -11,6 +11,11 @@ import * as R from '../public/cassino-regras.js';
 // chave desligada. O clicker tem os testes dele em cassino-clicker.test.js.
 R.usarClicker(false);
 
+// O servidor agrupa a gravação em 1 s: apagar a pasta logo depois do teste derrubava o arquivo todo.
+const pastas = [];
+const apagarNoFim = dir => pastas.push(dir);
+process.on('exit', () => { for (const dir of pastas) fs.rmSync(dir, { recursive: true, force: true }); });
+
 function montar({ diretorio = '', teste = false, perfilDe = () => null } = {}) {
   let relogio = Date.UTC(2026, 10, 25, 15); // quarta, meio-dia em Brasília
   const agora = () => relogio;
@@ -207,7 +212,7 @@ test('lojinha das estrelas: paga em estrelas e o que comprou passa pelo reset', 
   assert.equal(e.estrelas, 4, 'caminho fechado não cobra');
   e.estrelas = 6;
   for (const id of ['canteiros', 'adubo', 'racao', 'celeiro']) assert.equal(R.acoes.legado(e, id).ok, true, id);
-  assert.equal(e.niveis.celeiro, 1, 'vale na hora');
+  assert.equal(R.capacidadeCeleiro(e), 72, 'vale na hora');
   assert.equal(R.acoes.legado(e, 'fama').ok, true);
   assert.equal(e.canteiros.length, 6);
   assert.equal(e.estrelas, 6 - 5);
@@ -215,7 +220,7 @@ test('lojinha das estrelas: paga em estrelas e o que comprou passa pelo reset', 
   assert.equal(R.acoes.legado(e, 'celeiro').erro, 'Você já aprendeu.');
   assert.ok(Math.abs(R.multiplicadorGeral(e) - 1.03) < 1e-9);
   const { estado } = R.fimTemporada(e, agora + R.DIA);
-  assert.equal(estado.niveis.celeiro, 1);
+  assert.equal(R.capacidadeCeleiro(estado), 72);
   assert.equal(estado.canteiros.length, 6);
   assert.deepEqual(estado.culturas, { milho: true, trigo: true }, 'sem o banco de sementes a fazenda zera');
   assert.equal(estado.legado.fama, 1);
@@ -253,7 +258,7 @@ test('estado sobrevive a reinício', async () => {
     um.cassino.gravar();
     const dois = montar({ diretorio: dir });
     assert.equal(dois.conectar('Ana').pedir('ver').estado.maquinas.caca, 1);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { apagarNoFim(dir); }
 });
 
 test('salão em grade: máquina nova ganha lugar, nada se sobrepõe e mover respeita a porta', () => {
@@ -418,7 +423,7 @@ test('fazenda de antes da 5.1.6: celeiro sobe pro degrau novo e a irrigação vo
   assert.equal(r.estado.niveis.irrigacao, undefined);
   assert.equal(r.estado.encomendas, undefined, '6.0: a Carga substituiu as encomendas');
   assert.equal(a.saldo - b.saldo, 6000, 'só quem tinha irrigação recebe');
-  fs.rmSync(dir, { recursive: true, force: true });
+  apagarNoFim(dir);
 });
 
 test('ajuda: quem recebe ganha metade da renda por hora de quem ajudou', () => {
@@ -693,7 +698,7 @@ test('ação que mexe em coins grava o cassino na hora (queda logo depois não p
     const salvo = JSON.parse(fs.readFileSync(path.join(dir, 'cassino.json'), 'utf8'));
     assert.equal(salvo.jogadores.Ana.estado.barraca[0], null, 'a oferta saiu da barraca da Ana');
     assert.equal(salvo.jogadores.Bia.estado.estoque.milho, 3, 'o milho está no celeiro da Bia');
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { apagarNoFim(dir); }
 });
 
 test('caça-níquel estreito cola lado a lado com folga 0 e respeita folga com outras peças', () => {
@@ -759,7 +764,7 @@ test('migração de save com layout antigo (caça-níquel 4×6) preserva máquin
     assert.ok(r.estado.layout.dados[0][0] < s.porta.x && r.estado.layout.dados[1][0] >= s.porta.x + s.porta.w, 'um dado de cada lado da porta');
     for (const p of R.retangulos(r.estado)) assert.ok(R.cabe(r.estado, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }));
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    apagarNoFim(dir);
   }
 });
 
@@ -952,7 +957,7 @@ test('migração fazenda4: save existente com bichos, fábricas, filas, itens e 
       assert.ok(R.cabeFazenda(e, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }), `${p.tipo} em posição válida`);
     }
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    apagarNoFim(dir);
   }
 });
 
@@ -1288,7 +1293,7 @@ test('girar peças: cicla pelos giros, muda tamanho na grade, preserva ao mover 
     const sobrepoe = rs.some((p, i) => rs.some((q, j) => i < j && p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h));
     assert.ok(!sobrepoe, 'nenhuma peça girada sobrepõe outra');
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    apagarNoFim(dir);
   }
 });
 
@@ -1910,8 +1915,8 @@ test('6.0: maximizarTeste só funciona no servidor de teste e coloca fazenda + c
       assert.ok(R.cabe(e, p.tipo, p.x, p.y, { tipo: p.tipo, i: p.i }), `salão ${p.tipo} sem colisão`);
     }
   } finally {
-    fs.rmSync(dirProd, { recursive: true, force: true });
-    fs.rmSync(dirTeste, { recursive: true, force: true });
+    apagarNoFim(dirProd);
+    apagarNoFim(dirTeste);
   }
 });
 
@@ -2028,7 +2033,7 @@ test('6.0: Banquete Gourmet da Vila (Marco 5) e 20 conquistas', () => {
       assert.ok(!res.erro, `conquista ${id}: ${res.erro}`);
     }
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    apagarNoFim(dir);
   }
 });
 
@@ -2180,7 +2185,7 @@ test('6.0 social cooperativo: Pedidos (M2), Cooperativa da Vila (M3), Regar (M1+
     eV.vilaNivel = 5; eV.vilaPontos = R.VILA_MIN_ESTRELA;
     assert.equal(R.estrelasGanhas(eV), 2, 'Nv.5 com >= 40 pts dá +1 estrela');
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    apagarNoFim(dir);
   }
 });
 
@@ -2502,7 +2507,7 @@ test('pedido da vizinhança: doar de 1 em 1 rende igual a doar tudo de uma vez',
     assert.equal(aos1.coins, deUmaVez.coins, 'mesmas coins');
     assert.deepEqual(aos1.mutirao, deUmaVez.mutirao, 'mesmo mutirão');
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    apagarNoFim(dir);
   }
 });
 

@@ -132,9 +132,9 @@ test('xadrez: mesma conta nos dois lados não joga; partida valendo e Chefão de
 test('ranking: aposta da call e 21 entre amigos não contam; poker e xadrez contam', () => {
   const placar = new PlacarStore('', { temporada: () => 2, nomeDe: k => k });
   for (const jogo of ['apostas', 'vinte-amigos', 'xadrez-palpite']) placar.registrarJogo('Ana', jogo, 5, 50005);
-  assert.deepEqual([placar.ranking()[0].ganhos, placar.ranking()[0].maior, placar.ranking()[0].apostado], [0, 0, 15]);
+  assert.deepEqual([placar.ranking()[0].ganhos, placar.ranking()[0].sorte, placar.ranking()[0].apostado], [0, 0, 15]);
   for (const jogo of ['poker', 'xadrez', 'vinte']) placar.registrarJogo('Ana', jogo, 100, 300);
-  assert.deepEqual([placar.ranking()[0].ganhos, placar.ranking()[0].maior], [600, 200]);
+  assert.deepEqual([placar.ranking()[0].ganhos, placar.ranking()[0].sorte], [600, 300]);
 });
 
 test('virada: aposta da call aberta não leva coins da temporada velha pra nova', () => {

@@ -1,6 +1,6 @@
 // Placar por temporada (a mesma do Seu cassino) e semanal (zera segunda 00h de Brasília).
 // Guarda em placar.json no diretório de dados o total apostado, o que voltou nos jogos, o lucro
-// das rodadas vencidas, o maior prêmio e a renda do Seu cassino por conta. Guarda também o pódio
+// das rodadas vencidas, a maior sorte (quantas vezes a aposta voltou) e a renda do Seu cassino por conta. Guarda também o pódio
 // de cada temporada que acabou (as medalhas do perfil e a coroa do campeão).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,19 +28,25 @@ export function calcularPontos({ apostado = 0, pago = 0, cassino = 0 } = {}) {
 
 // Da temporada 2 em diante são três partes de até 1.000 pontos, sempre contra o melhor da lista.
 // A raiz é o freio: ganhar 4× mais vale o dobro, e quem só gira dinheiro não dispara.
-export const PARTES = { renda: 'cassino', ganhos: 'ganhos', maior: 'maior' };
+export const PARTES = { renda: 'cassino', ganhos: 'ganhos', sorte: 'sorte' };
 export function pontuar(registros) {
   const topo = Object.fromEntries(Object.values(PARTES).map(campo => [campo, Math.max(0, ...registros.map(r => r[campo] || 0))]));
   return registros.map(r => {
     const partes = Object.fromEntries(Object.entries(PARTES).map(([nome, campo]) =>
       [nome, topo[campo] ? Math.round(1000 * Math.sqrt((r[campo] || 0) / topo[campo])) : 0]));
-    return { partes, pontos: partes.renda + partes.ganhos + partes.maior };
+    return { partes, pontos: partes.renda + partes.ganhos + partes.sorte };
   });
 }
 
 // Entre amigos dá pra combinar quem ganha e passar os mesmos coins de um pro outro. Poker e xadrez
 // contam mesmo assim (decisão do dono).
 const SEM_RANKING = new Set(['vinte-amigos', 'apostas', 'xadrez-palpite']);
+
+// Sorte = quantas vezes a aposta voltou, em centésimos (350 = 3,5×), pra carteira cheia não decidir.
+// Abaixo da aposta mínima não vale, senão bastava girar de 5 em 5. O Chefão do xadrez paga 1 milhão
+// de vezes a entrada e não é sorte: conta só nos ganhos.
+export const SORTE_MIN = 100;
+const SEM_SORTE = new Set(['xadrez-bot']);
 
 const PARTICIPOU = 1; // só a primeira temporada deu medalha pra quem participou
 
@@ -58,7 +64,7 @@ function carregarPeriodos(origem) {
     const mapa = new Map();
     for (const [chave, r] of Object.entries(contas)) {
       if (!registroValido(r)) continue;
-      mapa.set(chave, { apostado: r.apostado, pago: r.pago, cassino: r.cassino, ganhos: inteiro(r.ganhos), maior: inteiro(r.maior) });
+      mapa.set(chave, { apostado: r.apostado, pago: r.pago, cassino: r.cassino, ganhos: inteiro(r.ganhos), sorte: inteiro(r.sorte) });
     }
     if (mapa.size) destino.set(periodo, mapa);
   }
@@ -101,7 +107,7 @@ export class PlacarStore {
     }
     let reg = mapa.get(chave);
     if (!reg) {
-      reg = { apostado: 0, pago: 0, cassino: 0, ganhos: 0, maior: 0 };
+      reg = { apostado: 0, pago: 0, cassino: 0, ganhos: 0, sorte: 0 };
       mapa.set(chave, reg);
     }
     return reg;
@@ -120,7 +126,10 @@ export class PlacarStore {
       reg.apostado += a;
       reg.pago += p;
       // Rodada perdida não desconta. Vale o lucro: cobrir a mesa toda não dá ponto.
-      if (p > a && !SEM_RANKING.has(jogo)) { reg.ganhos += p - a; reg.maior = Math.max(reg.maior, p - a); }
+      if (p > a && !SEM_RANKING.has(jogo)) {
+        reg.ganhos += p - a;
+        if (a >= SORTE_MIN && !SEM_SORTE.has(jogo)) reg.sorte = Math.max(reg.sorte, Math.round(100 * p / a));
+      }
     }
     this.salvar();
   }

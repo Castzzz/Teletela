@@ -699,7 +699,7 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
       const modo = resposta.periodo || 'carteira';
       if (modo === 'temporada') {
         subtituloRanking.textContent = (resposta.temporada ? `Temporada ${resposta.temporada}` : 'Temporada atual')
-          + (resposta.lista[0]?.partes || !resposta.lista.length ? ' · renda, ganhos nas mesas e maior prêmio valem até 1.000 pontos cada (21 entre amigos e apostas da call não contam)' : ' · lucro + 5% apostado + cassino');
+          + (resposta.lista[0]?.partes || !resposta.lista.length ? ' · renda, ganhos nas mesas e maior sorte valem até 1.000 pontos cada. Sorte é quantas vezes a aposta voltou, a partir de 100 coins (21 entre amigos e apostas da call não contam)' : ' · lucro + 5% apostado + cassino');
         if (resposta.podio) {
           podioPassado.replaceChildren(...resposta.podio.nomes.map(p => {
             const li = document.createElement('div'), nome = document.createElement('span'); li.setAttribute('role', 'listitem');
@@ -742,9 +742,9 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
         if (modo !== 'carteira' && p.pontos != null) {
           const detalhe = document.createElement('small');
           detalhe.className = 'detalhe-ranking-21';
-          detalhe.textContent = p.partes ? `renda\u00a0${numero(p.partes.renda)} · ganhos\u00a0${numero(p.partes.ganhos)} · prêmio\u00a0${numero(p.partes.maior)}`
+          detalhe.textContent = p.partes ? `renda\u00a0${numero(p.partes.renda)} · ganhos\u00a0${numero(p.partes.ganhos)} · sorte\u00a0${numero(p.partes.sorte)}`
             : `apostou ${numero(p.apostado)} · lucro ${valorSinal(p.lucro)} · cassino ${numero(p.cassino)}`;
-          if (p.partes) li.title = `Renda: ${numero(p.cassino)} coins · Ganhos nas rodadas vencidas: ${numero(p.ganhos)} · Maior prêmio: ${numero(p.maior)}`;
+          if (p.partes) li.title = `Renda: ${numero(p.cassino)} coins · Ganhos nas rodadas vencidas: ${numero(p.ganhos)} · Maior sorte: ${numero(p.sorte / 100)}× a aposta`;
           nome.append(detalhe);
           saldo.textContent = (p.pontos < 0 ? '−' : '') + numero(Math.abs(p.pontos)) + ' pts';
         } else {

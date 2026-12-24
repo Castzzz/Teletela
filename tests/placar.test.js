@@ -65,7 +65,7 @@ test('troca de temporada zera o placar da temporada e persiste em disco', () => 
     // Vira pra temporada 2: temporada zera, semana mantém e passa a usar a conta de três partes
     temp = 2;
     assert.deepEqual(p2.ranking('temporada', 'Ana'), []);
-    assert.deepEqual(p2.ranking('semana', 'Ana')[0].partes, { renda: 1000, ganhos: 1000, maior: 1000 });
+    assert.deepEqual(p2.ranking('semana', 'Ana')[0].partes, { renda: 1000, ganhos: 1000, sorte: 1000 });
 
     // Arquivo corrompido falha na carga
     fs.writeFileSync(path.join(pasta, 'placar.json'), JSON.stringify({ version: 99 }));
@@ -191,13 +191,20 @@ test('temporada 2 em diante: três partes de até 1.000, só rodada vencida cont
   placar.registrarJogo('fazenda', 'roleta', 100, 200); // +100, um quarto do outro
   placar.registrarJogo('esperto', 'roleta', 9000, 8900); // cobriu a mesa toda: sem lucro, sem ponto
   assert.deepEqual(placar.ranking('temporada', 'mesa').map(p => [p.nome, p.partes, p.pontos]), [
-    ['mesa', { renda: 500, ganhos: 1000, maior: 1000 }, 2500],
-    ['fazenda', { renda: 1000, ganhos: 500, maior: 500 }, 2000],
-    ['esperto', { renda: 0, ganhos: 0, maior: 0 }, 0],
+    ['mesa', { renda: 500, ganhos: 1000, sorte: 1000 }, 2500],
+    ['fazenda', { renda: 1000, ganhos: 500, sorte: 632 }, 2132],
+    ['esperto', { renda: 0, ganhos: 0, sorte: 0 }, 0],
   ]);
-  placar.registrarJogo('mesa', 'dados', 10, 110);
-  const mesa = placar.ranking('temporada', 'mesa').find(p => p.voce);
-  assert.deepEqual([mesa.ganhos, mesa.maior], [500, 400], 'soma os ganhos e guarda só o maior prêmio');
+  // sorte é quantas vezes a aposta voltou: a carteira cheia não ganha da aposta pequena com mais sorte
+  placar.registrarJogo('mesa', 'roleta', 10_000_000, 20_000_000);
+  placar.registrarJogo('fazenda', 'portais', 100, 1250);
+  placar.registrarJogo('esperto', 'portais', 5, 5000);        // abaixo da aposta mínima
+  placar.registrarJogo('esperto', 'comilanca', 0, 9000);      // giro de presente
+  placar.registrarJogo('esperto', 'xadrez-bot', 100, 100e6);  // Chefão: ganhos sim, sorte não
+  const de = nome => placar.ranking().find(p => p.nome === nome);
+  assert.deepEqual([de('mesa').sorte, de('fazenda').sorte, de('esperto').sorte], [500, 1250, 0]);
+  assert.equal(de('fazenda').partes.sorte, 1000);
+  assert.equal(de('esperto').ganhos, 4995 + 9000 + 100e6 - 100);
   assert.deepEqual(pontuar([]), []);
 });
 

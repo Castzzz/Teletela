@@ -509,7 +509,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (!e) { status.textContent = 'Rende coins até com o app fechado'; return; }
     R.avancar(e, agora());
     const taxa = R.taxaHora(e, agora()), cheio = taxa > 0 && e.cofre >= taxa * R.cofreHoras(e) - 0.01;
-    status.textContent = !taxa ? 'Compre a primeira máquina' : cheio ? 'Cofre cheio! Venha coletar' : `${fmt(e.cofre)} no cofre · ${fmt(prev(e, agora()).total)}/h`;
+    status.textContent = !taxa ? 'Sem comida no bar: ponha no cardápio' : cheio ? 'Cofre cheio! Venha coletar' : `${fmt(e.cofre)} no cofre · ${fmt(prev(e, agora()).total)}/h`;
     cartao.dataset.vivo = taxa ? '1' : '';
     cartao.classList.toggle('chamando', cheio);
     cartao.setAttribute('aria-label', 'Seu cassino. ' + status.textContent);
@@ -1227,7 +1227,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   function melhoria(id, arte, texto, rotulo, temaVitrine = 'vitrine-cassino', extra = '') {
     const m = R.MELHORIAS[id], n = e.niveis[id] || 0, preco = R.custoMelhoria(e, id);
     const varios = m.valores.length > 2 && id !== 'bar'; // o bar tem nível 2, mas ele aparece como outro cartão
-    const t = preco == null ? texto(m.valores[n]) : rotulo ? texto(m.valores[n + 1]) : `${texto(m.valores[n])} → ${m.valores[n + 1]}`;
+    const t = preco == null ? texto(m.valores[n]) : rotulo ? texto(m.valores[n + 1]) : `${texto(m.valores[n])} → ${/[\d.,]+/.exec(texto(m.valores[n + 1]))?.[0] ?? m.valores[n + 1]}`;
     const mat = preco != null ? R.materiaisMelhoria(e, id) : null;
     const faltaMat = mat && !R.temMateriais(e, mat);
     const errMarco = preco != null ? R.erroMarco(e, 'melhoria', id) : null;
@@ -1620,13 +1620,13 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           const far = nv >= 2 ? ' · Farinha/Açúcar ×3' : '';
           return `Fila ${v}${vel} · Ração ×${3 + nv}${far}`;
         }, 'Melhorar', 'vitrine-fazenda');
-        addMelh('canteiros', arteImg('cassino/terra.png', 64, 64), v => `${v} canteiros`, null, 'vitrine-fazenda');
+        addMelh('canteiros', arteImg('cassino/terra.png', 64, 64), v => `${v + R.arvore(e, 'canteiros')} canteiros`, null, 'vitrine-fazenda');
         addMelh('horta', arteImg('cassino/terra.png', 64, 64), v => v === 0 ? 'Mais 1 conjunto móvel de 10 canteiros (2×5)' : '1 conjunto extra (+10 canteiros móveis)', 'Construir', 'vitrine-fazenda');
         addMelh('adubo', arteImg('cassino/adubo.png', 64, 64), v => `Plantas ${v}% mais rápidas`, null, 'vitrine-fazenda');
-        addMelh('celeiro', arteImg('cassino-local/fazenda/celeiro.png', 84, 96), v => `Guarda ${v} porções`, null, 'vitrine-fazenda');
+        addMelh('celeiro', arteImg('cassino-local/fazenda/celeiro.png', 84, 96), v => `Guarda ${Math.round(v * (1 + R.arvore(e, 'celeiro')))} porções`, null, 'vitrine-fazenda');
         addMelh('despensa', arteImg('cassino/cheese_gouda.png', 64, 64), v => `Guarda ${v} itens das fábricas e bichos`, null, 'vitrine-fazenda');
         addMelh('terreno', arteImg('cassino-local/fazenda/grama.png', 64, 64), v => ['Terreno padrão (64×44)', 'Terreno grande (72×48)', 'Terreno gigante (78×52)', 'Fazenda espaçosa (86×58)', 'Estância monumental (96×64)'][v] || 'Estância monumental (96×64)', 'Ampliar', 'vitrine-fazenda');
-        addMelh('barraca', arteImg('cassino-local/fazenda/barraquinha.png', 64, 56), v => `${v} vagas pra anunciar na barraquinha`, null, 'vitrine-fazenda');
+        addMelh('barraca', arteImg('cassino-local/fazenda/barraquinha.png', 64, 56), v => `${v + R.arvore(e, 'barraca')} vagas pra anunciar na barraquinha`, null, 'vitrine-fazenda');
       } else if (abaAtiva === 'pomar') {
         const qtdArv = (e.arvores || []).length;
         faixa = qtdArv > 0
@@ -3721,7 +3721,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         h += cards ? `<div class="hd-grade">${cards}</div>` : '<div class="hd-vazio">Nenhuma cultura liberada ainda.</div>';
         const precoUp = R.custoMelhoria(x, 'celeiro'), matUp = precoUp != null ? R.materiaisMelhoria(x, 'celeiro') : null;
         if (precoUp != null) {
-          const prox = R.MELHORIAS.celeiro.valores[x.niveis.celeiro + 1];
+          const prox = Math.round(R.MELHORIAS.celeiro.valores[x.niveis.celeiro + 1] * (1 + R.arvore(x, 'celeiro')));
           const podeUp = saldo != null && saldo >= precoUp && (!matUp || R.temMateriais(x, matUp));
           h += `<div class="hd-upgrade"><div class="hd-upgrade-info"><strong>Aumentar Celeiro → ${fmt(prox)}</strong>${matUp ? htmlMateriaisReq(x, matUp) : '<small>Cabe mais colheita pro Bar e pras fábricas</small>'}</div>`
             + `<button type="button" class="cassino-preco${podeUp ? ' pode' : ''}" data-tipo="melhoria" data-id="celeiro" ${podeUp ? '' : 'aria-disabled="true"'}>${ICONE_COIN}<span>${fmt(precoUp)}</span></button></div>`;
