@@ -95,8 +95,9 @@ app.whenReady().then(async () => {
   await click(a, '.comilanca-turbo'); await click(a, '.comilanca-girar');
   await until(a, 'document.querySelectorAll(".comilanca-historico span").length === 1', 1200);
   await fechar(a); await mudo(a, 'paraguaios fechado');
-  await click(b, '#btn-atividades'); await until(b, '!document.querySelector("#salao-jogos").hidden'); await wait(500);
-  if (await saldo(b) !== antes) throw Error('Apostou de carona com Atividades fechada');
+  await click(b, '#btn-atividades'); await until(b, '!document.querySelector("#salao-jogos").hidden');
+  // O contador só mexe no fim do giro escondido: olhar cedo demais deixaria o erro passar.
+  for (const t0 = Date.now(); Date.now() - t0 < 15000; await wait(250)) if (await saldo(b) !== antes) throw Error(`Apostou de carona com Atividades fechada (${Date.now() - t0} ms)`);
 
   // Xadrez dos outros: quem está fora não ouve nem tem a tela redesenhada; quem volta vê o lance
   const c = await open('Bia'); await fechar(c);
