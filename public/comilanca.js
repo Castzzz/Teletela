@@ -144,6 +144,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     aba = ev.detail.jogo;
     if (!ativo()) {
       auto = 0; fecharAuto();
+      for (let i = 0; i < 2; i++) pular?.(); // comemoração na tela: termina a contagem e fecha, com a música
       if (eraAtivo && comConta()) {
         assistindo = null; salaAtual = null; escalaVisual = 1; vaquinhaFormAberta = false;
         jogo.classList.remove('assistindo');
@@ -1581,7 +1582,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
   // Sempre baseado na aposta (nunca no custo da compra do bônus). Dispara por coleta de pássaro!
   function celebrar(premio, baseAposta, { de = 0, meio = false, cor = null } = {}) {
     const alcance = FAIXAS.filter(([m]) => premio / baseAposta >= m);
-    if (!alcance.length) return Promise.resolve();
+    if (!alcance.length || !ativo()) return Promise.resolve();
     const valorTexto = v => (meio ? fmt(v) : inteiro(v));
     const nomeFaixa = k => {
       faixa.dataset.nivel = String(k);

@@ -786,6 +786,8 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
     clearTimeout(revelacao);
     abrirRanking(false);
     feltro.querySelectorAll('.voando-21').forEach(el => el.remove());
+    // Fechar é sair do jogo aberto: música, carona e animações param. Antes de esconder, senão o jogo já se acha fechado.
+    window.dispatchEvent(new CustomEvent('teletela-aba-jogo', { detail: { jogo: 'salao' } }));
     palco.hidden = true;
     atividades.setAttribute('aria-expanded', 'false');
     atividadesLateral.setAttribute('aria-expanded', 'false');

@@ -31,7 +31,7 @@ const AJUDANTE = `const fs=require('fs');const args=process.argv.slice(1);const 
 const recebido = () => fs.existsSync(registro) ? fs.readFileSync(registro, 'utf8').split('\n') : [];
 let servidor, sfu;
 const fechar = codigo => { servidor?.kill(); sfu?.kill(); fs.rmSync(dir, { recursive: true, force: true }); app.exit(codigo); };
-setTimeout(() => { console.error('Tempo esgotado'); fechar(1); }, 80000);
+setTimeout(() => { console.error('Tempo esgotado'); fechar(1); }, 110000);
 
 app.whenReady().then(async () => {
   const node = process.env.npm_node_execpath || 'node';
@@ -125,6 +125,34 @@ app.whenReady().then(async () => {
   await ate(() => recebido().includes('fim'), 'ajudante desligado');
   assert.equal(await js(dono, 'appState.localScreenStream.getVideoTracks()[0].readyState'), 'live', 'a transmissão normal continua');
   await until(joga, `appState.activeStreams.has('${donoId}')`);
+
+  // Tecla que desceu no jogo e subiu com o foco no cabeçalho também solta lá, senão fica presa.
+  fs.rmSync(registro, { force: true });
+  await pedir(1);
+  await click(dono, '[data-deixar="1"]');
+  await until(joga, "document.querySelector('#controle-jogo video').videoWidth === 1280 && !document.querySelector('#controle-jogo').hidden");
+  await until(joga, "/ms · [1-9]/.test(document.querySelector('.controle-medida').textContent)");
+  await js(joga, "document.querySelector('#controle-jogo').focus();void 0");
+  tecla('keyDown', 'Space');
+  await ate(() => recebido().includes('2,57,1'), 'espaço desceu');
+  await js(joga, "document.querySelector('#controle-jogo header button').focus();void 0");
+  tecla('keyUp', 'Space');
+  await ate(() => recebido().includes('2,57,0'), 'espaço subiu com o foco no cabeçalho');
+  // Quem empresta sai da call: o PC volta pra pessoa na hora, dos dois lados.
+  await click(dono, '#btn-leave-call');
+  await until(dono, "document.querySelector('#controle-emprestando').hidden");
+  await until(joga, "document.querySelector('#controle-jogo').hidden");
+  await ate(() => recebido().includes('fim'), 'ajudante desligado ao sair da call');
+  await click(dono, '#channel-geral .channel-row');
+  await until(dono, "appState.currentChannelId==='geral'");
+  if (!await js(dono, 'Boolean(appState.localScreenStream)')) {
+    await click(dono, '#btn-share-screen'); await until(dono, "Boolean(document.querySelector('[data-picker-tab=windows]'))"); await click(dono, '[data-picker-tab=windows]');
+    await until(dono, "Boolean(document.querySelector('.screen-picker-item'))"); await click(dono, '.screen-picker-item');
+  }
+  await until(dono, "appState.localScreenStream?.fonteId === 'window:4242:0'");
+  await until(joga, `Boolean(document.querySelector('[data-stream-key="${donoId}"]'))`);
+  if (!await js(joga, `appState.activeStreams.has('${donoId}')`)) await click(joga, `[data-stream-key="${donoId}"]`);
+  await until(joga, `document.querySelector('[data-controle-jogar="${donoId}"]')?.hidden === false`);
 
   // Só controle: teclado nem chega no ajudante, mesmo que o app do amigo tente.
   // E a internet dos dois não deixa ligar direto: tem que cair sozinho no repasse do servidor.

@@ -983,7 +983,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     return { faixa, html };
   }
 
-  // O contador, os eventos e a renda passiva andam entre os desenhos.
+  // O contador, os eventos e a renda passiva andam entre os desenhos. Quem chama é o quadro do cassino, só com ele aberto.
   let ultGanho = 0, ultQuadro = 0;
   function quadro(ms) {
     const dt = ultQuadro ? Math.min(100, ms - ultQuadro) : 16;
@@ -997,9 +997,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       const baleiaAtiva = c.buff?.tipo === 'baleia' && agora() < c.buff.ate;
       if (ms - ultGanho > (baleiaAtiva ? 460 : 950)) { ultGanho = ms; soltarGanho(); }
     }
-    requestAnimationFrame(quadro);
   }
-  requestAnimationFrame(quadro);
 
-  return { desenhar, loja, aoClicar, previaLugar, fatAgora: () => { const e = estado(); return e?.clicker ? fatAgora(e, agora()) : 0; } };
+  return { desenhar, quadro, loja, aoClicar, previaLugar, fatAgora: () => { const e = estado(); return e?.clicker ? fatAgora(e, agora()) : 0; } };
 }

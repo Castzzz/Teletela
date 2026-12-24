@@ -15,7 +15,7 @@ const FIM = {
 const LIGAR_MS = 15000;
 const MAX_BITRATE = 20_000_000;
 
-export function setupControleRemoto({ socket, streamKind, streamOwner, localStreamFor, unwatchScreen, openStream, showToast, tocarAviso, rtcConfig, servidorUrl, preferirCodecVideo, setInitialVideoDescription, applySenderBitrates, bitrateAtual }) {
+export function setupControleRemoto({ socket, streamKind, streamOwner, localStreamFor, naCall, unwatchScreen, openStream, showToast, tocarAviso, rtcConfig, servidorUrl, preferirCodecVideo, setInitialVideoDescription, applySenderBitrates, bitrateAtual }) {
   const api = window.electronAPI;
   const noApp = typeof api?.controleDados === 'function';
   const $ = id => document.getElementById(id);
@@ -181,7 +181,7 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     if (document.fullscreenElement === tela) document.exitFullscreen().catch(() => {});
     if (avisar) enviar({ acao: 'parar' });
     if (motivo) showToast(motivo);
-    openStream(key).catch(() => {}); // volta a assistir, se ainda estiver ao vivo
+    if (naCall(key)) openStream(key).catch(() => {}); // volta a assistir, se ainda estiver ao vivo
   }
   tela.querySelector('[data-sair]').onclick = () => sair('Você saiu do jogo.');
   tela.querySelector('[data-cheia]').onclick = async () => {
@@ -197,7 +197,8 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     if (!jogo) return;
     const desce = e.type === 'keydown';
     if (desce && e.code === 'F12' && e.ctrlKey && e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); return sair('Você saiu do jogo.'); }
-    if (e.target.closest?.('#controle-jogo header') && ['Tab', 'Enter', 'Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) return e.stopImmediatePropagation();
+    // Os botões do cabeçalho ficam com estas teclas, menos ao soltar uma que já foi pro jogo: ela ficaria presa lá.
+    if ((desce || !jogo.apertadas.has(e.code)) && e.target.closest?.('#controle-jogo header') && ['Tab', 'Enter', 'Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) return e.stopImmediatePropagation();
     e.stopImmediatePropagation();
     if (!jogo.teclado || !SCANCODES[e.code]) return;
     e.preventDefault();
@@ -276,12 +277,13 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     const fonte = localStreamFor(meu.kind), teclado = escolha === '1' && meu.teclado;
     const ligado = fonte ? await api.controleIniciar({ sourceId: fonte.fonteId, teclado }) : { ok: false, erro: 'A transmissão já terminou.' };
     if (!ligado.ok) { showToast(ligado.erro, 'error'); return enviar({ acao: 'responder', aceitar: false, motivo: 'erro' }); }
-    emprestando = { ...meu, teclado, seq: null, conta: 0, contaDesde: 0, gelo: [], timers: [] };
+    const sessao = emprestando = { ...meu, teclado, seq: null, conta: 0, contaDesde: 0, gelo: [], timers: [] };
     const r = await enviar({ acao: 'responder', aceitar: true, teclado, controle: ligado.controle });
+    if (emprestando !== sessao) return; // tomou de volta (ou a pessoa saiu) antes da resposta
     if (!r.success) return devolver(r.error);
     faixa.querySelector('span').textContent = `${meu.nome} está jogando no seu PC${ligado.atalho ? ' · Ctrl+Alt+F12 toma de volta' : ''}`;
     faixa.hidden = false;
-    await transmitirDireto(emprestando, fonte, r.repasse);
+    await transmitirDireto(sessao, fonte, r.repasse);
   }
   async function transmitirDireto(meu, fonte, repasse) {
     try {
@@ -382,6 +384,13 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     }
   });
   socket.on('room-info', info => { suportado = info?.controleRemoto === true; document.querySelectorAll('[data-controle-jogar]').forEach(b => { b.hidden = !suportado; }); });
+  // Sair da call devolve o PC na hora, sem esperar o servidor.
+  window.addEventListener('teletela-call-left', () => {
+    pedido = recebido = null;
+    dRecebido.close(); dPedir.close();
+    sair('Você saiu da call.', { avisar: false });
+    devolver('Você saiu da call. O controle voltou pra você.', { avisar: false });
+  });
   socket.on('disconnect', () => {
     suportado = false; pedido = recebido = null;
     dRecebido.close(); dPedir.close();

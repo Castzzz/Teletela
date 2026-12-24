@@ -154,7 +154,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   const sfxFazCache = {};
   const SFX_FAZ_GANHO = 0.42;
   function tocarFaz(nome, vol = 0.45, taxa = 1) {
-    if (!ativo() || appState?.deafened) return;
+    if (!ativo() || appState?.myUser?.isDeafened) return;
     try {
       let base = sfxFazCache[nome];
       if (!base) {
@@ -184,7 +184,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   let musicaCas = null;
   function sincronizarMusicaFazenda() {
     atualizarUiMusica();
-    const pode = ativo() && !document.hidden && !appState?.deafened && musicaOn && musicaVol > 0;
+    const pode = ativo() && !document.hidden && !appState?.myUser?.isDeafened && musicaOn && musicaVol > 0;
     const naRoca = pode && cena === 'roca', noCassino = pode && cena === 'cassino' && !visitando;
     if (!naRoca && musicaFaz && !musicaFaz.paused) musicaFaz.pause();
     if (!noCassino && musicaCas && !musicaCas.paused) musicaCas.pause();
@@ -2154,6 +2154,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       ultimoTickFazenda = t;
       return animarFazenda(t, dt, false);
     }
+    clickerUI.quadro(t);
     if (cena !== 'cassino' || editando || !grade) return;
     const reduzir = semMovimento.matches;
     if (t - ultEspecial > 200) { ultEspecial = t; atualizarEspeciais(); }
@@ -6340,7 +6341,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   const salaoJogos = document.querySelector('#salao-jogos');
   setInterval(() => {
     if (document.hidden) return;
-    if (ativo()) desenhar();
+    if (ativo()) { desenhar(); sincronizarMusicaFazenda(); } // a música acompanha o ensurdecer
     else if (!palco.hidden && salaoJogos && !salaoJogos.hidden) desenharSalao();
   }, 1000);
   setInterval(() => { if (ativo()) ver(); }, 60e3);

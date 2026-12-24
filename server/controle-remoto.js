@@ -76,6 +76,7 @@ export function createControleRemoto({ io, permits, live, limit, segredo = '', p
   }
   // Chamado sempre que alguém sai, para de transmitir ou perde o acesso.
   const conferir = () => { for (const s of [...sessoes.values()]) if (!pode(s)) encerrar(s, 'parou'); };
-  const sair = user => encerrar(daPessoa(user.id), 'parou', user.id);
+  // Avisa os dois: quem saiu da call continua conectado e precisa soltar o PC na hora.
+  const sair = user => encerrar(daPessoa(user.id), 'parou');
   return { setup, conferir, sair, sessoes };
 }

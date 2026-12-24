@@ -1,8 +1,11 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"net"
+	"os"
 	"testing"
 	"time"
 
@@ -145,6 +148,65 @@ func TestRepasseRecusaSenhaVencidaErradaEDestinoDeFora(t *testing.T) {
 	for _, ip := range []string{"127.0.0.1", "10.0.0.3", "169.254.169.254", "8.8.8.8"} {
 		if cliente.CreatePermission(&net.UDPAddr{IP: net.ParseIP(ip), Port: 80}) == nil {
 			t.Fatalf("deixou alcançar %s", ip)
+		}
+	}
+}
+
+// Quem já abriu renova por um tempo, mas não pra sempre.
+func TestRepasseParaDeRenovar(t *testing.T) {
+	antes := sfuSecret
+	sfuSecret = "segredo-de-teste"
+	defer func() { sfuSecret = antes }()
+	for _, x := range []struct {
+		vencidaHa time.Duration
+		metodo    stun.Method
+		passa     bool
+	}{
+		{-time.Minute, stun.MethodAllocate, true}, {time.Minute, stun.MethodAllocate, false},
+		{11 * time.Hour, stun.MethodRefresh, true}, {13 * time.Hour, stun.MethodRefresh, false},
+		{13 * time.Hour, stun.MethodChannelBind, false},
+	} {
+		_, _, ok := autorizarRepasse(&turn.RequestAttributes{Username: usuarioTeste(partidaA, -x.vencidaHa), Realm: repasseRealm, Method: x.metodo})
+		if ok != x.passa {
+			t.Errorf("%v vencida há %v: passou=%v", x.metodo, x.vencidaHa, ok)
+		}
+	}
+}
+
+// Conexão TCP calada cai sozinha e devolve a vaga.
+func TestRepasseDerrubaTCPCalado(t *testing.T) {
+	antes := tcpCalado
+	tcpCalado = 200 * time.Millisecond
+	t.Cleanup(func() { tcpCalado = antes }) // antes da porta: só volta depois que ela fechar
+	porta, _ := portaTeste(t)
+	pedido := stun.MustBuild(stun.TransactionID, stun.NewType(stun.MethodAllocate, stun.ClassRequest)).Raw
+	abrir := func() net.Conn {
+		c, err := net.Dial("tcp4", fmt.Sprintf("127.0.0.1:%d", porta))
+		must(err)
+		t.Cleanup(func() { c.Close() })
+		_, err = c.Write(pedido)
+		must(err)
+		return c
+	}
+	caiu := func(c net.Conn) bool {
+		c.SetReadDeadline(time.Now().Add(3 * time.Second))
+		_, err := io.Copy(io.Discard, c)
+		return !errors.Is(err, os.ErrDeadlineExceeded)
+	}
+	// Enche todas as vagas; se alguma não voltasse, a segunda leva não teria resposta.
+	for leva := range 2 {
+		cs := make([]net.Conn, repasseMaxTCP)
+		for i := range cs {
+			cs[i] = abrir()
+		}
+		cs[len(cs)-1].SetReadDeadline(time.Now().Add(3 * time.Second))
+		if n, _ := cs[len(cs)-1].Read(make([]byte, 512)); n == 0 {
+			t.Fatalf("leva %d: sem resposta na última vaga", leva)
+		}
+		for _, c := range cs {
+			if !caiu(c) {
+				t.Fatalf("leva %d: conexão calada continuou aberta", leva)
+			}
 		}
 	}
 }

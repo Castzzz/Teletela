@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/pion/logging"
@@ -28,8 +29,10 @@ import (
 
 const (
 	repasseRealm      = "teletela"
-	repassePorPartida = 24  // dois jogadores, cada um com algumas redes, em UDP e TCP
-	repasseTotal      = 240 // teto do servidor todo
+	repassePorPartida = 24           // dois jogadores, cada um com algumas redes, em UDP e TCP
+	repasseTotal      = 240          // teto do servidor todo
+	repasseMaxTCP     = 256          // conexões TCP abertas ao mesmo tempo
+	repasseDura       = 12 * 60 * 60 // segundos até a senha parar de renovar
 	stunCookie        = 0x2112A442
 )
 
@@ -122,6 +125,25 @@ type tcpLido struct {
 
 func (c tcpLido) Read(b []byte) (int, error) { return c.r.Read(b) }
 
+// O pion não põe tempo limite na leitura. Quem joga renova a cada poucos minutos (a reserva dura 10),
+// então conexão calada por mais que isso é abandono ou ataque.
+var tcpCalado = 11 * time.Minute
+
+type tcpTurn struct {
+	tcpLido
+	uma    *sync.Once
+	fechou func()
+}
+
+func (c tcpTurn) Read(b []byte) (int, error) {
+	c.SetReadDeadline(time.Now().Add(tcpCalado))
+	return c.tcpLido.Read(b)
+}
+func (c tcpTurn) Close() error {
+	c.uma.Do(c.fechou)
+	return c.tcpLido.Close()
+}
+
 type filaTCP struct {
 	net.Listener
 	fila chan net.Conn
@@ -142,6 +164,7 @@ func dividirTCP(l net.Listener) (iceL, turnL *filaTCP) {
 		defer close(turnL.fila)
 		var abertos sync.WaitGroup
 		defer abertos.Wait()
+		var noTurn atomic.Int32
 		for {
 			c, err := l.Accept()
 			if errors.Is(err, net.ErrClosed) {
@@ -157,17 +180,22 @@ func dividirTCP(l net.Listener) (iceL, turnL *filaTCP) {
 				r := bufio.NewReaderSize(c, 2048)
 				c.SetReadDeadline(time.Now().Add(10 * time.Second))
 				// No ICE por TCP vêm 2 bytes de tamanho antes, então o cookie fica em outro lugar.
-				inicio, err := r.Peek(8)
+				inicio, err := r.Peek(20)
 				if err != nil {
 					c.Close()
 					return
 				}
 				c.SetReadDeadline(time.Time{})
-				destino := iceL
-				if inicio[0]&0xC0 == 0 && binary.BigEndian.Uint32(inicio[4:8]) == stunCookie {
-					destino = turnL
+				if !ehTurn(inicio) {
+					iceL.fila <- tcpLido{c, r}
+					return
 				}
-				destino.fila <- tcpLido{c, r}
+				if noTurn.Add(1) > repasseMaxTCP {
+					noTurn.Add(-1)
+					c.Close()
+					return
+				}
+				turnL.fila <- tcpTurn{tcpLido{c, r}, new(sync.Once), func() { noTurn.Add(-1) }}
 			}()
 		}
 	}()
@@ -262,7 +290,7 @@ func (p *pontoRepasse) SetWriteDeadline(time.Time) error { return nil }
 // ---------- senha ----------
 
 // Usuário "validade:partida", senha = HMAC-SHA256(SFU_SECRET, "repasse|usuário"), gerados pelo server.js.
-// A validade só pesa na hora de abrir: uma partida longa não cai no meio.
+// A validade pesa na hora de abrir. Depois a partida pode renovar por mais 12 h, e não pra sempre.
 func senhaRepasse(usuario string) string {
 	mac := hmac.New(sha256.New, []byte(sfuSecret))
 	mac.Write([]byte("repasse|" + usuario))
@@ -275,7 +303,10 @@ func autorizarRepasse(ra *turn.RequestAttributes) (string, []byte, bool) {
 	if !ok || err != nil || len(partida) != 32 || sfuSecret == "" {
 		return "", nil, false
 	}
-	if ra.Method == stun.MethodAllocate && time.Now().Unix() > validade {
+	if ra.Method != stun.MethodAllocate {
+		validade += repasseDura
+	}
+	if time.Now().Unix() > validade {
 		return "", nil, false
 	}
 	return partida, turn.GenerateAuthKey(ra.Username, ra.Realm, senhaRepasse(ra.Username)), true

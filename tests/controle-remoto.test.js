@@ -88,7 +88,7 @@ test('servidor: nunca libera teclado que não foi pedido e encerra quando algo m
   caiu(() => s.bloqueados.add('joga'));
   s.bloqueados.clear(); comecar(); s.ultimos();
   s.servidor.sair(s.pessoas.get('dono').data.user);
-  assert.deepEqual(s.ultimos(), [['joga', { acao: 'fim', motivo: 'parou' }]]);
+  assert.deepEqual(s.ultimos().map(([id, d]) => [id, d.acao]).sort(), [['dono', 'fim'], ['joga', 'fim']], 'quem saiu da call também solta o PC');
   assert.equal(joga({ acao: 'pedir', ownerId: 'dono', kind: 'camera' }).success, false);
   assert.equal(joga({ acao: 'pedir', ownerId: 'joga', kind: 'screen' }).success, false);
 });
@@ -139,6 +139,14 @@ test('app: liga o ajudante, só aceita comando de quem ligou e o atalho toma de 
   assert.deepEqual(p.avisos.at(-1), { tipo: 'tomar' });
   assert.equal(p.atalhos.size, 0);
   assert.equal((await ponte({ plataforma: 'linux' }).controle.iniciar(p.sender, {})).ok, false);
+});
+
+test('app: parar enquanto procura a tela não deixa o ajudante ligar depois', async () => {
+  let achar; const p = ponte({ desktopCapturer: { getSources: () => new Promise(r => { achar = () => r([{ id: 'screen:0:0', display_id: '7' }]); }) } });
+  const ligando = p.controle.iniciar(p.sender, { sourceId: 'screen:0:0', teclado: true });
+  p.controle.parar(); achar();
+  assert.deepEqual(await ligando, { ok: false, erro: 'O controle foi cancelado.' });
+  assert.equal(p.atalhos.size, 0);
 });
 
 test('app: só aceita janela ou tela no formato do seletor', () => {

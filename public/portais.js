@@ -91,6 +91,8 @@ export function configurarPortais({ socket, appState, showToast }) {
   }
 
   function nota(freq, { dura = 0.14, onda = 'sine', ganho = 0.08, atraso = 0, fimFreq = null } = {}) {
+    // Fechou o jogo no meio do bônus: a animação segue muda até o fim, que é quando o prêmio aparece no saldo.
+    if (painel.hidden || palco.hidden || appState.myUser?.isDeafened) return;
     const ac = ctxAudio();
     if (!ac) return;
     const t0 = ac.currentTime + atraso;
@@ -763,7 +765,7 @@ export function configurarPortais({ socket, appState, showToast }) {
   window.addEventListener('teletela-aba-jogo', ev => {
     atualizarStatusSalao();
     if (ev.detail?.jogo === 'portais') aoAbrir();
-    else { autoRestantes = 0; fecharMenus(); }
+    else { autoRestantes = 0; fecharMenus(); pularVitoria?.(); }
   });
   new MutationObserver(() => {
     if (!palco.hidden) { atualizarStatusSalao(); atualizarBotoes(); }

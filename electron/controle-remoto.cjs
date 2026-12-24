@@ -27,12 +27,13 @@ function enquadrar(dados) {
 
 function createControleRemoto({ ipcMain, screen, desktopCapturer, globalShortcut, shell, confiavel, plataforma = process.platform, exe = EXE, comando = [] }) {
   const suportado = plataforma === 'win32' && fs.existsSync(exe);
-  let proc = null, dono = null;
+  let proc = null, dono = null, vez = 0; // vez: muda a cada ligar ou parar
   const abrir = args => [comando[0] || exe, [...comando.slice(1), ...args]];
   const mandar = dados => { if (dono && !dono.isDestroyed()) dono.send('controle-aviso', dados); };
 
   function parar() {
     const p = proc;
+    vez++;
     proc = null; dono = null;
     try { globalShortcut.unregister(ATALHO); } catch {}
     if (!p) return;
@@ -61,9 +62,10 @@ function createControleRemoto({ ipcMain, screen, desktopCapturer, globalShortcut
   async function iniciar(sender, { sourceId, teclado } = {}) {
     if (!suportado) return { ok: false, erro: 'Passar o controle só funciona com quem transmite no Windows.' };
     parar();
-    const args = ['--controle'];
+    const minha = vez, args = ['--controle'];
     if (teclado === true) {
       const alvo = alvoDaFonte(sourceId, String(sourceId).startsWith('screen:') ? await monitores() : new Map());
+      if (vez !== minha) return { ok: false, erro: 'O controle foi cancelado.' }; // pararam enquanto procurava a tela
       if (!alvo) return { ok: false, erro: 'Não achei a tela transmitida pra passar o mouse.' };
       args.push('--teclado', ...alvo);
     }

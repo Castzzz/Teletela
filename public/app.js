@@ -474,7 +474,9 @@ const streamAccess = setupStreamAccess({ socket, appState, streamKind, streamOwn
     else stopExtraScreen(extraScreenNumber(kind), { silent: true });
   }
 });
-const controleRemoto = setupControleRemoto({ socket, streamKind, streamOwner, localStreamFor, unwatchScreen, openStream, showToast,
+const controleRemoto = setupControleRemoto({ socket, streamKind, streamOwner, localStreamFor, unwatchScreen,
+  naCall: key => Boolean(appState.channels.get(appState.currentChannelId)?.users.has(streamOwner(key))),
+  openStream, showToast,
   rtcConfig: RTC_CONFIG, servidorUrl: SERVER_URL, preferirCodecVideo, setInitialVideoDescription, applySenderBitrates,
   bitrateAtual: () => (QUALITY_PRESETS[appState.myUser.streamQuality] || QUALITY_PRESETS['1080p60']).maxBitrate,
   // Quem está no jogo não vê o app: toca um som e manda aviso do sistema.

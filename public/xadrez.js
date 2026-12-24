@@ -48,7 +48,6 @@ export function configurarXadrez({ socket, appState, showToast }) {
   const $ = s => painel.querySelector(s);
   const palco = document.querySelector('#mesa-21');
   const titulo = document.querySelector('#titulo-21');
-  const carteiraEl = document.querySelector('#carteira-21');
   const tabWrapEl = $('.xadrez-tab-wrap');
   const tabEl = $('.xadrez-tabuleiro');
   const setasSvgEl = $('.xd-setas');
@@ -83,7 +82,9 @@ export function configurarXadrez({ socket, appState, showToast }) {
 
   // ---- Sons (tema Moderno do Lance Claro) ----
   const sons = criarSonsXadrez();
-  const som = tipo => sons.tocar(tipo);
+  // A mesa chega pra call toda a cada lance: sem o Xadrez na tela, nem som nem desenho.
+  const aVista = () => !painel.hidden && !palco.hidden;
+  const som = tipo => { if (aVista() && !appState.myUser?.isDeafened) sons.tocar(tipo); };
 
   function sincronizarControlesSom() {
     const p = sons.preferencias();
@@ -149,9 +150,8 @@ export function configurarXadrez({ socket, appState, showToast }) {
   }
 
   function atualizarCarteira(c) {
-    if (!c || !carteiraEl) return;
-    const val = carteiraEl.lastElementChild;
-    if (val) val.textContent = fmt(c.saldo);
+    // Quem escreve no contador é a mesa (vinte-e-um.js), que respeita a trava do prêmio.
+    if (c) window.dispatchEvent(new CustomEvent('teletela-carteira', { detail: { carteira: c, de: 'xadrez' } }));
   }
 
   function pedir(dados) {
@@ -542,7 +542,7 @@ export function configurarXadrez({ socket, appState, showToast }) {
         }
       }
     }
-    desenhar({ animar: moveuAtivo });
+    if (aVista()) desenhar({ animar: moveuAtivo });
     // Executa pré-lance enfileirado assim que virar a sua vez (se continuar legal).
     if (prelance && podeJogarAgora()) {
       const { de, para } = prelance;
@@ -847,6 +847,7 @@ export function configurarXadrez({ socket, appState, showToast }) {
       titulo.textContent = 'Xadrez';
       if (!appState.currentChannelId) modo = 'bot';
       carregarAberturas().then(() => desenharAbertura());
+      if (estadoAtivo()) desenhar(); // fechado ele não desenha: mostra o que chegou enquanto isso
       consultar();
     }
   });
