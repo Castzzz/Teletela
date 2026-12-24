@@ -22,18 +22,18 @@ export const COMUNS = ANDARES.filter(a => !a.vip).length - 1; // andares comuns 
 // pecas: com quantas unidades aparece cada mesa no salão (a 1ª com 1, a 2ª com…). Depois disso a
 // compra melhora o material das que já estão lá (materialDe).
 export const MAQ = {
-  domino:     { nome: 'Dominó',             libera: 0,     custo: 15,     fps: 0.1,   pecas: [1, 5, 20] },
-  truco:      { nome: 'Truco',              libera: 0,     custo: 250,    fps: 0.7,   pecas: [1, 8, 30] },
-  sinuca:     { nome: 'Sinuca',             libera: 0,     custo: 4.1e3,  fps: 4.9,   pecas: [1, 15] },
-  caca:       { nome: 'Caça-níquel',        libera: 1,     custo: 67e3,   fps: 34,    pecas: [1, 3, 6, 10, 15, 25] },
-  vinte:      { nome: 'Mesa de 21',         libera: 1,     custo: 1.1e6,  fps: 240,   pecas: [1, 15] },
-  roleta:     { nome: 'Roleta',             libera: 1,     custo: 18e6,   fps: 1.7e3, pecas: [1, 15] },
-  mesadados:  { nome: 'Mesa de dados',      libera: 2,     custo: 300e6,  fps: 12e3,  pecas: [1, 15] },
-  cavalos:    { nome: 'Corrida de cavalos', libera: 2,     custo: 5e9,    fps: 82e3,  pecas: [1] },
-  poker:      { nome: 'Mesa de poker',      libera: 2,     custo: 82e9,   fps: 580e3, pecas: [1, 15] },
-  bacara:     { nome: 'Bacará',             libera: 'vip', custo: 4e12,   fps: 4e6,   pecas: [1, 15], vip: true },
-  roletavip:  { nome: 'Roleta VIP',         libera: 'vip', custo: 65e12,  fps: 28e6,  pecas: [1], vip: true },
-  pokervip:   { nome: 'Poker VIP',          libera: 'vip', custo: 300e12, fps: 180e6, pecas: [1], vip: true },
+  domino:     { nome: 'Dominó',             libera: 0,     custo: 15,     fps: 0.1,   pecas: [1, 5, 10, 20, 35, 60] },
+  truco:      { nome: 'Truco',              libera: 0,     custo: 250,    fps: 0.7,   pecas: [1, 8, 20, 40] },
+  sinuca:     { nome: 'Sinuca',             libera: 0,     custo: 4.1e3,  fps: 4.9,   pecas: [1, 10, 20, 35, 60] },
+  caca:       { nome: 'Caça-níquel',        libera: 1,     custo: 67e3,   fps: 34,    pecas: [1, 2, 3, 4, 6, 8, 10, 12, 15, 18, 21, 24, 28, 32, 36, 40, 45, 50, 55, 60, 65, 70, 75, 80] },
+  vinte:      { nome: 'Mesa de 21',         libera: 1,     custo: 1.1e6,  fps: 240,   pecas: [1, 8, 20, 40] },
+  roleta:     { nome: 'Roleta',             libera: 1,     custo: 18e6,   fps: 1.7e3, pecas: [1, 15, 40] },
+  mesadados:  { nome: 'Mesa de dados',      libera: 2,     custo: 300e6,  fps: 12e3,  pecas: [1, 8, 20, 40] },
+  cavalos:    { nome: 'Corrida de cavalos', libera: 2,     custo: 5e9,    fps: 82e3,  pecas: [1, 20] },
+  poker:      { nome: 'Mesa de poker',      libera: 2,     custo: 82e9,   fps: 580e3, pecas: [1, 10, 20, 35, 60] },
+  bacara:     { nome: 'Bacará',             libera: 'vip', custo: 4e12,   fps: 4e6,   pecas: [1, 8, 20, 40], vip: true },
+  roletavip:  { nome: 'Roleta VIP',         libera: 'vip', custo: 65e12,  fps: 28e6,  pecas: [1, 15, 35], vip: true },
+  pokervip:   { nome: 'Poker VIP',          libera: 'vip', custo: 300e12, fps: 180e6, pecas: [1, 12, 30], vip: true },
 };
 export const IDS = Object.keys(MAQ);
 export const CRESCE = 1.15;

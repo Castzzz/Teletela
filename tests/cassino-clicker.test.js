@@ -236,15 +236,21 @@ test('toda compra aparece: chega mesa nova ou troca o material, sem mexer na arr
   const e = R.novoEstado(T0), c = e.clicker;
   c.fat = 1e12;
   assert.ok(R.acoes.mover(e, 'domino', 0, 20, 20).ok);
-  R.acoes.clicker(e, 'comprar', ['domino', 10], T0);
+  R.acoes.clicker(e, 'comprar', ['domino', 5], T0);
   assert.equal(e.maquinas.domino, 2, 'com 5 chega a 2ª mesa');
   assert.deepEqual(e.layout.domino[0], [20, 20], 'a que já estava não sai do lugar');
   assert.deepEqual([1, 24, 25, 50, 100, 200, 500].map(K.materialDe), [0, 0, 1, 2, 3, 4, 4]);
-  // cabe tudo o que dá pra ter, nos quatro andares, mesmo no salão pequeno
+  // no salão pequeno entra pelo menos uma mesa de cada jogo; no maior cabe tudo o que dá pra ter
   c.andares = K.COMUNS; c.vip = true;
   for (const id of K.IDS) c.maq[id] = 500;
   R.porMesas(e);
-  assert.deepEqual(K.IDS.filter(id => R.semLugar(e, id)), []);
+  assert.ok(K.IDS.every(id => K.mesasDe(id, 500) > R.semLugar(e, id)), 'todo jogo aparece');
+  assert.deepEqual(e.layout.domino[0], [20, 20]);
+  const g = R.novoEstado(T0);
+  g.clicker.andares = K.COMUNS; g.clicker.vip = true; g.fichas = 1e9;
+  for (const id of K.IDS) g.clicker.maq[id] = 500;
+  while (g.niveis.salao < 5) assert.ok(R.acoes.melhorar(g, 'salao').ok);
+  assert.deepEqual(K.IDS.filter(id => R.semLugar(g, id)), []);
   // sem espaço: a mesa fica de fora e entra sozinha quando abrir um buraco
   const f = R.novoEstado(T0);
   f.clicker.maq.sinuca = 1;
@@ -256,6 +262,34 @@ test('toda compra aparece: chega mesa nova ou troca o material, sem mexer na arr
   f.layout.engradado = [[50, 28]];
   assert.ok(R.acoes.mover(f, 'engradado', 0, 49, 28).ok);
   assert.equal(R.semLugar(f, 'sinuca'), 0);
+});
+
+test('planta dos andares: alinhada em toda sala, cresce com ela e respeita quem arrumou à mão', () => {
+  for (let nivel = 0; nivel <= 5; nivel++) for (const un of [1, 5, 20, 60, 500]) {
+    const e = R.novoEstado(T0), c = e.clicker;
+    c.andares = K.COMUNS; c.vip = true; e.fichas = 1e9;
+    for (const id of K.IDS) c.maq[id] = un;
+    R.porMesas(e);
+    while (e.niveis.salao < nivel) assert.ok(R.acoes.melhorar(e, 'salao').ok);
+    for (const a of K.ANDARES) assert.equal(R.conflitosLayoutSalao(e, null, a.id).size, 0, `${a.id} sala ${nivel} com ${un}`);
+    for (const id of K.IDS) assert.ok(K.mesasDe(id, un) > R.semLugar(e, id), `${id} sala ${nivel} com ${un}`);
+  }
+  // ninguém mexeu: ao ampliar, o andar se espalha. Mexeu em uma mesa: tudo fica onde a pessoa deixou
+  const e = R.novoEstado(T0), c = e.clicker;
+  c.andares = 1; e.fichas = 1e9;
+  Object.assign(c.maq, { domino: 5, truco: 1, caca: 6, vinte: 1 });
+  R.porMesas(e);
+  const [x, y] = e.andaresLayout.a1.vinte[0];
+  assert.ok(R.acoes.mover(e, 'vinte', 0, x - 1, y, 'cassino', 'a1').ok);
+  const terreo = JSON.stringify(e.layout), a1 = JSON.stringify(e.andaresLayout.a1);
+  assert.ok(R.acoes.melhorar(e, 'salao').ok);
+  assert.notEqual(JSON.stringify(e.layout), terreo);
+  assert.equal(JSON.stringify(e.andaresLayout.a1), a1);
+  // Organizar + salvar volta pra planta, e daí ela se refaz de novo
+  assert.ok(R.acoes.salvarLayoutSalao(e, R.autoOrganizarSalao(e, 'a1'), 'a1').ok);
+  const planta = JSON.stringify(e.andaresLayout.a1);
+  assert.ok(R.acoes.melhorar(e, 'salao').ok);
+  assert.notEqual(JSON.stringify(e.andaresLayout.a1), planta);
 });
 
 test('lugar no salão: cada jogo tem a sua regra e o bônus entra no F$', () => {

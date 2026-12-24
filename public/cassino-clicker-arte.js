@@ -1,6 +1,6 @@
 // Ícones em pixel do cassino (16×16, uma letra por pixel), virados SVG na hora: nítidos em
-// qualquer escala e sem arquivo. Paleta Endesga 32, a mesma do Slot Machine Kit (Mulato) dos
-// rolos. As peças grandes do salão continuam sendo as artes de cassino-local.
+// qualquer escala e sem arquivo. Paleta Endesga 32, a mesma dos
+// rolos da alavanca. As peças grandes do salão continuam sendo as artes de cassino-local.
 const COR = {
   k: '#181425', w: '#ffffff', g: '#c0cbdc', G: '#8b9bb4', d: '#5a6988',
   y: '#fee761', o: '#feae34', O: '#f77622', r: '#e43b44', R: '#a22633',
@@ -168,6 +168,5 @@ export function sprite(id, tam = 32, classe = 'ck-px') {
 }
 export const temDesenho = id => Object.hasOwn(DESENHOS, id);
 
-// Símbolos dos rolos (Slot Machine Kit, licença livre): id das regras → arquivo.
-const ARQ_SIMBOLO = { cereja: 'cherry', limao: 'lemon', sino: 'bell', bar: 'bar', sete: 'seven' };
-export const simbolo = s => `cassino/clicker/sym_${ARQ_SIMBOLO[s] || 'seven'}.png`;
+// Símbolos dos rolos da alavanca (scripts/arte-alavanca.py); o arquivo tem o id das regras.
+export const simbolo = s => `cassino/alavanca/${s}.png`;

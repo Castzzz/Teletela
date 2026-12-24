@@ -102,6 +102,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   function salvarJa() { if (timerSalvar) { clearTimeout(timerSalvar); timerSalvar = null; } gravar(); }
   if (migrou || mudouArvore) gravar(); // já grava: uma queda agora não devolve as máquinas duas vezes
 
+  // Só no teste: monta os andares do zero, com a planta já no tamanho certo da sala
+  const recomecarSalao = e => { Object.assign(e, { layout: null, maquinas: {}, andaresLayout: {}, andaresMaq: {} }); R.garantirLayout(e); R.garantirAndares(e); R.porMesas(e); };
   if (teste) {
     for (const [chave, c] of Object.entries(DEMOS)) {
       if (jogadores.has(chave)) continue;
@@ -115,7 +117,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         Object.assign(e.clicker.maq, { domino: 90, truco: 60, sinuca: 30 }); // o boteco, que é o que a visita vê
         e.clicker.andares = R.CK.COMUNS;
         e.clicker.total = c.ganho * 1e6;
-        R.garantirAndares(e); R.porMesas(e);
+        recomecarSalao(e);
       }
       e.funcionarios = { ...c.func };
       for (const k of c.culturas) e.culturas[k] = true;
@@ -1267,7 +1269,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
             e.clicker.fat = Math.max(e.clicker.fat, 1e18);
             for (const id of Object.keys(R.CK.MELHORIAS)) e.clicker.mel[id] = true;
             R.CK.conferirConquistas(e.clicker);
-            R.porMesas(e);
+            // recomeça a arrumação: mostra a planta de cada andar já na sala maior
+            recomecarSalao(e);
           }
           e.funcionarios ??= {};
           for (const id of Object.keys(R.FUNCIONARIOS)) e.funcionarios[id] = true;

@@ -213,7 +213,7 @@ app.whenReady().then(async () => {
   await until(a, 'Boolean(document.querySelector(".friend-dock [data-visitar=demo-gg]"))');
   await print(a, '4-amigos');
   await click(a, '.friend-dock [data-visitar="demo-gg"]');
-  await until(a, '!document.querySelector(".cassino-visitando").hidden && document.querySelectorAll(".obj-sinuca").length === 2');
+  await until(a, '!document.querySelector(".cassino-visitando").hidden && document.querySelectorAll(".obj-sinuca").length >= 2');
   const antesAjuda = await saldo();
   await click(a, '.cassino-ajudar');
   await until(a, 'document.querySelector(".cassino-ajudar").disabled');
@@ -231,8 +231,10 @@ app.whenReady().then(async () => {
   const botoesOk = await js(a, 'Boolean(document.querySelector(".obj-sinuca .cassino-btn-girar")) && !document.querySelector(".obj-engradado .cassino-btn-girar")');
   if (!botoesOk) throw Error('Botão de girar errado nas peças');
   const yAntes = Number(await js(a, 'document.querySelector(".obj-sinuca[data-i=\\"0\\"]").style.getPropertyValue("--y")'));
-  await js(a, '{ const o = document.querySelector(".obj-sinuca[data-i=\\"0\\"]"); o.focus(); o.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); } void 0');
-  await until(a, `document.querySelector(".obj-sinuca[data-i=\\"0\\"]").style.getPropertyValue("--y") === "${yAntes + 1}"`);
+  for (let k = 1; k <= 4; k++) { // sobe: em pé, lá embaixo, ela bate na porta
+    await js(a, '{ const o = document.querySelector(".obj-sinuca[data-i=\\"0\\"]"); o.focus(); o.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })); } void 0');
+    await until(a, `document.querySelector(".obj-sinuca[data-i=\\"0\\"]").style.getPropertyValue("--y") === "${yAntes - k}"`);
+  }
   await js(a, '{ const o = document.querySelector(".obj-sinuca[data-i=\\"0\\"]"); o.focus(); o.dispatchEvent(new KeyboardEvent("keydown", { key: "r", bubbles: true })); } void 0');
   await until(a, 'document.querySelector(".obj-sinuca[data-i=\\"0\\"]").dataset.giro === "1"');
   // arrastar o dominó pra longe das outras mesas mostra a queda na hora (procura um canto que perca o bônus)

@@ -83,15 +83,13 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       <button type="button" class="ck-slot">
         <span class="ck-slot-topo" aria-hidden="true"><i></i><b class="ck-slot-letreiro">7·7·7</b><i></i></span>
         <span class="ck-slot-janela" aria-hidden="true">
-          <span class="ck-slot-linha" aria-hidden="true"></span>
           ${['cereja', 'sete', 'sino'].map(s => `<span class="ck-rolo"><img src="${simbolo(s)}" alt="" draggable="false"></span>`).join('')}
         </span>
         <span class="ck-slot-base">
           <span class="ck-slot-valor"></span>
         </span>
-        <span class="ck-slot-bandeja" aria-hidden="true"></span>
-        <span class="ck-slot-alavanca" aria-hidden="true"><i></i></span>
-        <img class="ck-slot-win" src="cassino/clicker/banner_win.png" alt="" draggable="false" hidden>
+        <span class="ck-slot-alavanca" aria-hidden="true"></span>
+        <img class="ck-slot-win" src="cassino/alavanca/ganhou.png" alt="" draggable="false" hidden>
       </button>
       <p class="ck-slot-dica"></p>
     </div>
@@ -454,7 +452,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     else if (r.marco) showToast(`${nome} chegou a ${n}: rende o dobro!`, 'success', 3500);
     else if (K.mesasDe(id, n) > K.mesasDe(id, antes)) {
       const fora = R.semLugar(estado(), id);
-      showToast(fora ? `Mais uma mesa de ${nome.toLowerCase()}, mas não coube. Abra espaço em Editar salão.` : `Mais uma mesa de ${nome.toLowerCase()} no salão.`, fora ? 'info' : 'success', 3500);
+      showToast(fora ? `Mais uma mesa de ${nome.toLowerCase()}, mas não coube. Amplie o salão na Loja ou abra espaço em Editar.` : `Mais uma mesa de ${nome.toLowerCase()} no salão.`, fora ? 'info' : 'success', 3500);
     }
     if (r.novas?.length) avisarConquistas(r.novas);
     desenhar();

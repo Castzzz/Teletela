@@ -566,7 +566,7 @@ function retangulosDe(layout, pecas, exceto = null) {
   }
   return lista;
 }
-function cabeNaGrade(area, layout, pecas, tipo, x, y, exceto = null, folga = 0, coladoTipo = null, giro = 0) {
+function cabeNaGrade(area, layout, pecas, tipo, x, y, exceto = null, folga = 0, coladoTipo = null, giro = 0, postas = null) {
   const p = pecas[tipo];
   if (!p || !Number.isInteger(x) || !Number.isInteger(y)) return false;
   const d = pecaNoGiro(p, giro);
@@ -575,12 +575,13 @@ function cabeNaGrade(area, layout, pecas, tipo, x, y, exceto = null, folga = 0, 
   if (area.fixos.some(f => cruza(r, f))) return false;
   const largo = { x: x - folga, y: y - folga, w: d.w + folga * 2, h: d.h + folga * 2 };
   const coladoX = { x, y: y - folga, w: d.w, h: d.h + folga * 2 };
-  return !retangulosDe(layout, pecas, exceto).some(o => cruza(coladoTipo && tipo === coladoTipo && o.tipo === coladoTipo ? coladoX : largo, o));
+  return !(postas || retangulosDe(layout, pecas, exceto)).some(o => cruza(coladoTipo && tipo === coladoTipo && o.tipo === coladoTipo ? coladoX : largo, o));
 }
-function lugarLivreNaGrade(area, layout, pecas, tipo, coladoTipo = null) {
-  for (const folga of [2, 1, 0]) {
+function lugarLivreNaGrade(area, layout, pecas, tipo, coladoTipo = null, folgas = [2, 1, 0]) {
+  const postas = retangulosDe(layout, pecas); // uma vez só: refazer a cada célula pesava com a sala cheia
+  for (const folga of folgas) {
     for (let y = area.topo + 1; y < area.h; y++) {
-      for (let x = 1; x < area.w; x++) if (cabeNaGrade(area, layout, pecas, tipo, x, y, null, folga, coladoTipo)) return [x, y];
+      for (let x = 1; x < area.w; x++) if (cabeNaGrade(area, layout, pecas, tipo, x, y, null, folga, coladoTipo, 0, postas)) return [x, y];
     }
   }
   return null;
@@ -628,12 +629,92 @@ const layoutInicial = e => {
   const cantos = p => [[1, h - PECAS[p].h - 1], [w - PECAS[p].w - 1, h - PECAS[p].h - 1]];
   const dados = [[porta.x - PECAS.dados.w - 1, h - PECAS.dados.h - 1], [porta.x + porta.w + 1, h - PECAS.dados.h - 1]];
   if (e.andar) return { bar, vaso: cantos('vaso'), ...(e.andar === 'a1' ? { dados } : {}) };
-  if (e.clicker) return { bar, velha: [[2, PAREDE + 1]], engradado: cantos('engradado') };
+  if (e.clicker) return { bar, velha: [[1, PAREDE + 1]], engradado: cantos('engradado') };
   return { bar, dados, vaso: cantos('vaso') };
 };
 // Encaixa o que falta, na ordem dada. Devolve false se alguma peça ficou sem lugar.
 function encaixar(e, ordem) {
   return encaixarNaGrade(areaSala(e), e.layout, PECAS, quantasPecas(e), ordem, 'caca');
+}
+// Planta pronta de cada andar do clicker: fileiras alinhadas, com corredor entre elas. A de baixo
+// ladeia a porta. `q` = mesas de cada jogo. Diz qual `faltou` se alguma não tiver lugar na fileira;
+// com `aperta`, ela vai pro primeiro canto livre.
+function planta(e, q, aperta = false) {
+  const { w, h, porta } = sala(e), area = areaSala(e), l = layoutInicial(e);
+  const esq = w >= 72 ? 9 : 5, fundo = PAREDE + 2, noBar = w - PECAS.bar.w - 4; // na esquerda fica o elevador
+  let faltou = null;
+  const poe = (tipo, x, y) => {
+    if (faltou) return;
+    if (cabeNaGrade(area, l, PECAS, tipo, x, y, null, 1, 'caca')) return (l[tipo] ??= []).push([x, y]);
+    const lugar = aperta && lugarLivreNaGrade(area, l, PECAS, tipo, 'caca');
+    if (lugar) (l[tipo] ??= []).push(lugar); else faltou = tipo;
+  };
+  // n conjuntos de `cada` peças coladas, espalhados por igual entre x0 e x1
+  const fileira = (tipo, n, x0, x1, y, cada = 1) => {
+    const grupos = Math.ceil(n / cada), largo = PECAS[tipo].w * cada, sobra = (x1 - x0 - grupos * largo) / grupos;
+    for (let i = 0; i < n; i++) {
+      const g = Math.floor(i / cada);
+      poe(tipo, Math.round(x0 + sobra / 2 + g * (largo + sobra)) + (i % cada) * PECAS[tipo].w, y);
+    }
+  };
+  // y de cada fileira, da parede até o pé da sala, com o mesmo corredor entre todas
+  const alturas = (hs, y0, y1) => { const vao = Math.max(1, Math.floor((y1 - y0 - hs.reduce((a, b) => a + b, 0)) / Math.max(1, hs.length - 1))); let y = y0; return hs.map(a => { const v = y; y += a + vao; return v; }); };
+  // peças dos dois lados da porta: metade pra cada um
+  const portaDosLados = (tipo, n, y) => { fileira(tipo, Math.ceil(n / 2), esq, porta.x - 2, y); if (n > 1) fileira(tipo, Math.floor(n / 2), porta.x + porta.w + 2, w - esq, y); };
+  const n = t => q[t] || 0;
+  if (!e.andar) {
+    const [a, b, c, d] = alturas([8, 8, 8, 8], fundo, h - 7), meio = Math.floor(w * 0.5);
+    for (let i = 0; i < n('domino'); i++) poe('domino', esq + (i % 3) * 13, i < 3 ? a : b);
+    if (n('truco')) { fileira('truco', Math.min(3, n('truco')), Math.max(meio, w - 38), w - 1, Math.min(b, PAREDE + 15)); if (n('truco') > 3) poe('truco', noBar - PECAS.truco.w - 1, a); }
+    const cima = Math.ceil(n('sinuca') / 2);
+    if (cima) fileira('sinuca', cima, esq, w - esq, c);
+    portaDosLados('sinuca', n('sinuca') - cima, d);
+  } else if (e.andar === 'a1') {
+    const filas = Math.ceil(n('caca') / 12), ys = alturas([7, ...Array(filas).fill(6), 7], fundo, h - 6), porFila = Math.ceil(n('caca') / filas / 4) * 4;
+    if (n('vinte')) fileira('vinte', n('vinte'), esq, noBar, fundo);
+    for (let f = 0; f < filas; f++) fileira('caca', Math.min(porFila, n('caca') - f * porFila), esq, w - esq, ys[1 + f], 4);
+    const y = ys.at(-1);
+    if (n('roleta')) poe('roleta', Math.max(7, porta.x - PECAS.roleta.w - 5), y);
+    if (n('roleta') > 1) poe('roleta', Math.min(w - 7 - PECAS.roleta.w, porta.x + porta.w + 5), y);
+    for (let i = 2; i < n('roleta'); i++) poe('roleta', Math.floor(w / 2 - PECAS.roleta.w / 2), porta.y - PECAS.roleta.h - 5);
+  } else if (e.andar === 'a2') {
+    const cav = n('cavalos'), dados = n('mesadados'), pk = n('poker'), vao = h >= 50 ? 4 : 2;
+    if (cav) fileira('cavalos', cav, esq, noBar, fundo);
+    const y = fundo + PECAS.cavalos.h + vao; // os dados ficam embaixo das pistas, junto da torcida
+    if (dados) fileira('mesadados', dados, esq, dados > 3 ? w - esq : noBar, y);
+    const [c, d] = alturas([11, 11], y + PECAS.mesadados.h + vao, h - 2);
+    const cima = d + 11 <= h - 1 ? Math.ceil(pk / 2) : pk; // sala baixa: uma fileira só
+    if (cima) fileira('poker', cima, esq, w - esq, c);
+    if (pk > cima) portaDosLados('poker', pk - cima, d);
+  } else {
+    const [, b, c] = alturas([7, 7, 11], fundo, h - 6);
+    if (n('bacara')) fileira('bacara', n('bacara'), esq, noBar, fundo);
+    if (n('roletavip')) fileira('roletavip', n('roletavip'), esq, w - esq, b);
+    if (n('pokervip')) fileira('pokervip', n('pokervip'), esq, w - esq, c);
+  }
+  return faltou ? { faltou } : { layout: l };
+}
+// A planta com o máximo de mesas que cabe alinhado (pelo menos uma de cada jogo, nem que seja espremida).
+function plantaCheia(e, q) {
+  const mesas = Object.fromEntries(Object.entries(q).filter(([t, n]) => CK.MAQ[t] && n));
+  for (;;) {
+    const r = planta(e, mesas);
+    if (r.layout) return { layout: r.layout, mesas };
+    const corta = mesas[r.faltou] > 1 ? r.faltou : Object.keys(mesas).reduce((a, b) => mesas[b] > mesas[a] ? b : a);
+    if (mesas[corta] === 1) break;
+    mesas[corta]--;
+  }
+  const { layout } = planta(e, mesas, true);
+  return layout ? { layout, mesas } : null;
+}
+// Pro Organizar: as mesas que já estão no andar, todas.
+const plantaToda = e => planta(e, e.maquinas).layout || planta(e, e.maquinas, true).layout;
+// A pessoa nunca mexeu nas mesas deste andar? Então a planta pode se refazer sozinha.
+function naPlanta(e) {
+  const p = plantaCheia(e, e.maquinas || {})?.layout;
+  if (!p) return false;
+  const chave = l => Object.keys(l).filter(t => !DECOR_PECAS[t] && l[t].length).sort().map(t => t + JSON.stringify(l[t].map(x => x.join()).sort())).join();
+  return chave(p) === chave(e.layout || {});
 }
 // Devolve um Set com as chaves "tipo:i" de todas as peças do salão fora da sala, na porta ou sobrepostas.
 export function conflitosLayoutSalao(e, layout = null, andar = null) {
@@ -665,7 +746,7 @@ export function autoOrganizarSalao(e, andar = null) {
   const q = quantasPecas(v);
   const area = areaSala(v);
   const ordem = Object.keys(PECAS).sort((a, b) => (PECAS[b].w * PECAS[b].h) - (PECAS[a].w * PECAS[a].h));
-  const novo = layoutInicial(v);
+  const novo = (e.clicker && plantaToda(v)) || layoutInicial(v);
   if (encaixarNaGrade(area, novo, PECAS, q, ordem, 'caca')) return novo;
   const fallback = {};
   encaixarNaGrade(area, fallback, PECAS, q, ordem, 'caca');
@@ -857,7 +938,7 @@ const PELO_TAMANHO = Object.keys(PECAS).sort((a, b) => PECAS[b].w * PECAS[b].h -
 // reorganiza a sala inteira, maiores primeiro.
 export function garantirLayout(e) {
   garantirDecoracao(e);
-  if (!e.layout) e.layout = layoutInicial(e);
+  if (!e.layout) e.layout = (e.clicker && plantaToda(e)) || layoutInicial(e);
   // 5.2: caça-níquel ficou mais estreito (2×6) e cola lado a lado, e os dados rosas viraram
   // 2 peças (uma de cada lado da porta). Em saves antigos, reencaixa os dois sem mexer no resto.
   if (!e.salao3) {
@@ -1304,14 +1385,27 @@ export function garantirAndares(e) {
 const mesasNoAndar = (e, andar) => (andar === 'terreo' ? e.maquinas : e.andaresMaq?.[andar]) || {};
 // Mesas que ainda não couberam no salão (o jogo rende igual; é só abrir espaço).
 export const semLugar = (e, id) => Math.max(0, CK.mesasDe(id, e.clicker?.maq[id] || 0) - (mesasNoAndar(e, CK.andarDe(id))[id] || 0));
-// Põe no salão as mesas que faltam, sem mexer na arrumação: se não couber, ficam pra depois.
-export function porMesas(e) {
+// Põe no salão as mesas que faltam. Quem arrumou do seu jeito não tem nada tirado do lugar (se não
+// couber, fica pra depois); quem nunca mexeu ganha a planta do andar refeita com as mesas novas.
+export function porMesas(e, refazer = null) {
   for (const { id: andar } of CK.andaresAbertos(e.clicker)) {
-    const faltam = CK.jogosDo(andar).filter(id => semLugar(e, id));
-    if (!faltam.length) continue;
+    const jogos = CK.jogosDo(andar), faltam = jogos.filter(id => semLugar(e, id));
+    if (!faltam.length && !refazer?.has(andar)) continue;
     const v = andar === 'terreo' ? e : vistaAndar(e, andar);
+    if (refazer ? refazer.has(andar) : naPlanta(v)) {
+      const nova = plantaCheia(v, Object.fromEntries(jogos.map(id => [id, CK.mesasDe(id, e.clicker.maq[id] || 0)])));
+      if (nova) {
+        for (const id of Object.keys(DECOR_PECAS)) if (v.layout[id]) nova.layout[id] = v.layout[id]; // o enfeite fica onde está, se der
+        v.layout = nova.layout;
+        for (const id of jogos) if (nova.mesas[id]) v.maquinas[id] = nova.mesas[id]; else delete v.maquinas[id];
+        garantirLayout(v);
+        salvarAndar(e, v);
+        continue;
+      }
+    }
     for (const tipo of faltam) for (let n = semLugar(e, tipo); n > 0; n--) {
-      const pos = lugarLivre(v, tipo);
+      // a 1ª mesa entra até espremida; as outras só com corredor em volta
+      const pos = lugarLivreNaGrade(areaSala(v), v.layout, PECAS, tipo, 'caca', v.maquinas[tipo] ? [2, 1] : [2, 1, 0]);
       if (!pos) break;
       (v.layout[tipo] ??= []).push(pos);
       v.maquinas[tipo] = (v.maquinas[tipo] || 0) + 1;
@@ -2049,8 +2143,11 @@ export const acoes = {
 for (const nome of ['mover', 'girar', 'removerDecoracao', 'melhorar']) {
   const original = acoes[nome];
   acoes[nome] = (e, ...args) => {
+    // sala maior: os andares que a pessoa nunca arrumou se espalham pelo espaço novo
+    const refazer = nome === 'melhorar' && args[0] === 'salao' && e.clicker
+      ? new Set(CK.andaresAbertos(e.clicker).map(a => a.id).filter(a => naPlanta(a === 'terreo' ? e : vistaAndar(e, a)))) : null;
     const r = original(e, ...args);
-    if (r.ok && e.clicker && !e.andar) porMesas(e);
+    if (r.ok && e.clicker && !e.andar) porMesas(e, refazer);
     return r;
   };
 }

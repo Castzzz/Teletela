@@ -1935,7 +1935,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   function atualizarGente(x) {
     // Começa com 5 pra não parecer vazio e ganha 1 a cada 50 coins/h de máquinas (até 20).
     // Com o clicker, vem do movimento do cassino (cresce com o log do F$/s).
-    const clientes = Math.min(20, 5 + Math.floor(x.clicker ? Math.sqrt(R.movimentoCassino(x)) : R.taxaBase(x) / 50));
+    // e mais gente onde tem mais mesa.
+    const clientes = x.clicker ? Math.min(26, 5 + Math.floor(Math.sqrt(R.movimentoCassino(x)) + R.usados(x) / 3)) : Math.min(20, 5 + Math.floor(R.taxaBase(x) / 50));
     // no clicker o crupiê trabalha nos andares de cima (boteco não tem); o bar de lá é só visual, mas tem barman
     const equipe = Object.keys(x.funcionarios).filter(id => x.funcionarios[id] && (!x.clicker || x.andar || PAPEL[id] !== 'crupie'));
     const nova = `${visitando?.chave}|${x.andar || ''}|${clientes}|${equipe}`;
