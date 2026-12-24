@@ -122,8 +122,8 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) #jogo-portais :not(.por
 .portais-cel.eh-portal[data-nivel="alto"] .portais-portal { filter: hue-rotate(285deg) brightness(1.15); }
 .portais-cel.eh-portal[data-nivel="max"] .portais-portal { filter: brightness(1.4) saturate(1.1); }
 
-/* Fora do turbo as peças andam mais devagar (mesmo 1,7 do RITMO em portais.js) */
-#jogo-portais { --ritmo: 1.7; }
+/* Fora do turbo as peças andam mais devagar (mesmo 1,25 do RITMO em portais.js) */
+#jogo-portais { --ritmo: 1.25; }
 #jogo-portais.turbo { --ritmo: 1; }
 #jogo-portais.bonus-dourado .portais-grade { box-shadow: inset 0 0 0 calc(2 * var(--px)) #ffd45c; }
 

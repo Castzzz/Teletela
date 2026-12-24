@@ -7,7 +7,7 @@ import { prenderCarteira } from './carteira-segura.js';
 
 const APOSTAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 // Fora do turbo tudo roda mais devagar, pra dar tempo de ver os Portais somando e se juntando.
-const RITMO = 1.7;
+const RITMO = 1.25;
 const fmt = n => Math.round(n).toLocaleString('pt-BR');
 const fmtDec = n => Number.isInteger(n) ? fmt(n) : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -110,7 +110,7 @@ export function configurarPortais({ socket, appState, showToast }) {
   const som = {
     girar: () => {
       for (let c = 0; c < COLS; c++) {
-        nota(135 + c * 14, { dura: 0.06, onda: 'triangle', ganho: 0.04, atraso: c * (turbo ? 0.018 : 0.07), fimFreq: 95 });
+        nota(135 + c * 14, { dura: 0.06, onda: 'triangle', ganho: 0.04, atraso: c * (turbo ? 0.018 : 0.05), fimFreq: 95 });
       }
     },
     hit: passo => {
@@ -283,14 +283,14 @@ export function configurarPortais({ socket, appState, showToast }) {
           el.classList.add('portal-nasce');
         } else if (quedaInicial && !ehWild) {
           // Stagger por coluna (esquerda → direita, de baixo pra cima) estilo Pragmatic Play
-          const atraso = c * (turbo ? 16 : 75) + (LINS - 1 - l) * (turbo ? 7 : 30);
+          const atraso = c * (turbo ? 16 : 52) + (LINS - 1 - l) * (turbo ? 7 : 21);
           el.style.setProperty('--atraso', `${atraso}ms`);
           void el.offsetWidth;
           el.classList.add('caindo');
         } else if (quedas && quedas[c][l] > 0 && !ehWild) {
           const dist = quedas[c][l];
           el.style.setProperty('--queda', String(dist));
-          el.style.setProperty('--atraso', `${c * (turbo ? 8 : 30)}ms`);
+          el.style.setProperty('--atraso', `${c * (turbo ? 8 : 21)}ms`);
           void el.offsetWidth;
           el.classList.add('tumble');
         }
@@ -457,7 +457,7 @@ export function configurarPortais({ socket, appState, showToast }) {
     for (const ev of eventos) {
       if (ev.tipo === 'inicio') {
         desenharGrade(ev.grade, ev.wilds, { quedaInicial: true });
-        await espera(turbo ? 480 : 640);
+        await espera(turbo ? 480 : 560);
       } else if (ev.tipo === 'cluster') {
         // Fase 1: destaca os clusters vencedores + solta popup de valor no centro de cada um
         som.hit(ev.passo);
