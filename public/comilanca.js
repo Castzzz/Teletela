@@ -18,6 +18,8 @@ const FAIXAS = [[10, 'Big Win'], [30, 'Super Win'], [80, 'COLHEITA!']];
 // git, em cassino-local/colheita/memes/, vão no instalador). A música é um trecho de 14 s de cada uma
 // (scripts/musicas-colheita.py corta e normaliza o volume).
 const MEME_COR = Object.fromEntries(['vermelho', 'azul', 'verde', 'roxo'].map(cor => [cor, { img: `cassino-local/colheita/memes/${cor}.webp`, som: `cassino-local/colheita/memes/${cor}.ogg` }]));
+// Foto do fim de cada duelo: o Urubu derrubou um pássaro, ou um pássaro derrubou o Urubu (também fora do git).
+const FOTO_DUELO = { urubu: 'cassino-local/colheita/memes/urubu-venceu.webp', amigo: 'cassino-local/colheita/memes/urubu-perdeu.webp' };
 // Volume da Colheita (0 a 1), separado em efeitos e música dos amigos; fica no aparelho.
 const VOLUME = { efeitos: 'teletela-colheita-efeitos', musica: 'teletela-colheita-musica' };
 const lerVolume = tipo => { const v = localStorage.getItem(VOLUME[tipo]); return v == null ? 1 : Math.min(1, Math.max(0, Number(v) || 0)); };
@@ -870,6 +872,25 @@ export function configurarComilanca({ socket, appState, showToast }) {
     };
   }
 
+  // Baixa enquanto os dois brigam. Sem a foto no disco (repositório sem cassino-local), o duelo segue sem ela.
+  function fotoDuelo(vencedor) {
+    const img = new Image(); img.alt = ''; img.draggable = false; img.src = FOTO_DUELO[vencedor];
+    return async (titulo, texto) => {
+      if (!img.complete || !img.naturalWidth) return;
+      const el = document.createElement('div');
+      el.className = `cml-foto-duelo ${vencedor === 'urubu' ? 'venceu' : 'perdeu'}`;
+      el.innerHTML = '<figure><figcaption><strong></strong><span></span></figcaption></figure>';
+      el.querySelector('strong').textContent = titulo; el.querySelector('span').textContent = texto;
+      el.firstChild.prepend(img); caixa.append(el);
+      animar(el.firstChild, [{ transform: 'scale(.3) rotate(-9deg)', opacity: 0 }, { transform: 'scale(1.06) rotate(1.5deg)', opacity: 1, offset: .65 }, { transform: 'none', opacity: 1 }], { duration: tempo(300), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      if (vencedor === 'urubu') tremerCaixa(6, 300);
+      await espera(1500);
+      const sai = animar(el, [{ opacity: 1 }, { opacity: 0 }], { duration: tempo(160), fill: 'forwards' });
+      if (sai) await espera(160);
+      el.remove();
+    };
+  }
+
   // ---------- Animar uma rodada do motor ----------
   async function tocarRodada(r, acumulado, { emBonus = false, aoGanharGiro = null } = {}) {
     let trevos = 0, bombasArmadas = 0, espantalhosArmados = 0, corrente = 0, total = 0, pontesSeguidas = 0;
@@ -912,7 +933,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         amigoColetando = null; ganhoPegada = 0;
         await esvaziarGrade();
         setEstadoGaiola('preso');
-        grade.querySelector('.cml-duelo')?.remove(); ferrovia.querySelectorAll('.cml-pista, .cml-jogado').forEach(el => el.remove());
+        grade.querySelector('.cml-duelo')?.remove(); caixa.querySelector('.cml-foto-duelo')?.remove(); ferrovia.querySelectorAll('.cml-pista, .cml-jogado').forEach(el => el.remove());
         caixa.classList.remove('modo-urubu', 'modo-moedas');
         mudarLado(ev.lado); niveis = { ...ev.niveis }; desenharTurma(); mostrarMedidor(ev.medidor, ev.baus);
         desenharTrilhos(ev.trilhos || []);
@@ -1413,7 +1434,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         elA?.classList.add('em-foco', 'duelo-tenso');
         const olhar = ev.para[0] - ev.de[0];
         if (olhar) { uEl?.classList.toggle('para-esquerda', olhar < 0); elA?.classList.toggle('para-esquerda', olhar > 0); }
-        const placa = placaDuelo(CORES[ev.amigo], (ev.de[1] + ev.para[1]) / 2);
+        const placa = placaDuelo(CORES[ev.amigo], (ev.de[1] + ev.para[1]) / 2), foto = fotoDuelo(ev.vencedor);
         tocar.tom([[392, 0], [370, .14], [349, .28], [294, .44]], { onda: 'triangle', dura: .52, volume: .07 });
         await espera(740);
         uEl?.classList.remove('duelo-tenso');
@@ -1469,8 +1490,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
         await espera(ev.vencedor === 'amigo' && ev.recompensa > 0 ? 900 : 700);
         uEl?.classList.remove('em-foco');
         elA?.classList.remove('em-foco');
-        grade.classList.remove('em-duelo');
         placa.sair();
+        await foto(ev.vencedor === 'urubu' ? 'Urubu venceu' : `${nomeAmigo} venceu`, ev.vencedor === 'urubu' ? `${nomeAmigo} caiu · ${ev.derrotados} de 4` : 'O Urubu já era');
+        grade.classList.remove('em-duelo');
       } else if (ev.t === 'urubu_fim') {
         grade.querySelector('.cml-urubu-el')?.remove();
         caixa.classList.remove('modo-urubu');

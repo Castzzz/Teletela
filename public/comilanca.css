@@ -872,6 +872,20 @@
 :is(.cml-urubu-el, .comilanca-amigo).em-foco { z-index: 7; }
 :is(.cml-urubu-el, .comilanca-amigo).duelo-tenso .rosto { animation: cml-duelo-treme .14s steps(2) infinite; }
 @keyframes cml-duelo-treme { from { transform: translateX(-3%) scale(1.12); } to { transform: translateX(3%) scale(1.12); } }
+/* Foto do fim do duelo, em cima da grade, com a legenda numa tábua */
+.cml-foto-duelo { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; pointer-events: none; }
+.cml-foto-duelo figure { display: grid; justify-items: center; width: min(80%, 34rem); margin: 0; }
+.cml-foto-duelo img {
+  display: block; box-sizing: border-box; width: 100%; aspect-ratio: 1; object-fit: cover; image-rendering: auto;
+  border: calc(2 * var(--px)) solid #e0a03a; outline: var(--px) solid var(--cml-tinta); box-shadow: 0 calc(3 * var(--px)) 0 var(--px) rgb(21 13 8 / 55%);
+}
+.cml-foto-duelo.perdeu img { border-color: #8a8f9c; }
+.cml-foto-duelo figcaption {
+  --pp: var(--px); position: relative; max-width: 96%; margin-top: calc(-9 * var(--px)); padding: calc(5 * var(--px)) calc(11 * var(--px)); text-align: center;
+  border: 1px solid transparent; border-image: url(colheita/tabua-vermelha.png) 8 fill / calc(8 * var(--pp)) stretch; image-rendering: pixelated;
+}
+.cml-foto-duelo strong { display: block; font: 700 clamp(1.4rem, calc(11 * var(--px)), 2.8rem)/1 var(--cml-titulo); color: #ffd45c; text-shadow: 0 var(--px) 0 var(--cml-tinta); }
+.cml-foto-duelo span { font-size: 1.1em; color: #ffe9c4; }
 .cml-duelo {
   --pp: var(--px); position: absolute; z-index: 8; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: min(92%, calc(168 * var(--px))); padding: calc(4 * var(--px)) calc(6 * var(--px)) calc(5 * var(--px));
   display: grid; grid-template-columns: calc(30 * var(--px)) minmax(0, 1fr) calc(30 * var(--px)); align-items: center; pointer-events: none;

@@ -81,7 +81,7 @@ app.whenReady().then(async () => {
   await click(a, '.comilanca-turbo');
   const vistos = new Set();
   // Tira um print no primeiro quadro de cada cena
-  const cenas = { estacao: '.cml-trem.na-estacao', trem: '.cml-trem.na-viga', urubu: '.cml-recompensa:not([hidden])', duelo: '.comilanca-grade.em-duelo', moedas: '.comilanca-peca.moeda-jogo:nth-last-of-type(1)' };
+  const cenas = { estacao: '.cml-trem.na-estacao', trem: '.cml-trem.na-viga', urubu: '.cml-recompensa:not([hidden])', duelo: '.comilanca-grade.em-duelo', 'foto-venceu': '.cml-foto-duelo.venceu img[src$="urubu-venceu.webp"]', 'foto-perdeu': '.cml-foto-duelo.perdeu img[src$="urubu-perdeu.webp"]', moedas: '.comilanca-peca.moeda-jogo:nth-last-of-type(1)' };
   for (const [vence, cena] of CENA === 'trem' ? [] : [[1, 'moedas'], [0, 'duelo']]) {
     DUELO_URUBU.fill(vence);
     vistos.delete(cena);
@@ -94,7 +94,7 @@ app.whenReady().then(async () => {
       for (let k = 0; k < 2400 && await js(a, 'document.querySelector(".comilanca-girar").disabled'); k++) {
         for (const [nome, sel] of Object.entries(cenas)) {
           if (vistos.has(nome) || !await js(a, `Boolean(document.querySelector(${JSON.stringify(sel)}))`)) continue;
-          vistos.add(nome); await wait({ moedas: 500, trem: 380, estacao: 230, duelo: 750 }[nome] ?? 120); await print(a, `u2-${nome}-${vence}`);
+          vistos.add(nome); await wait({ moedas: 500, trem: 380, estacao: 230, duelo: 750, 'foto-venceu': 160, 'foto-perdeu': 160 }[nome] ?? 120); await print(a, `u2-${nome}-${vence}`);
           const s = await saldo(a);
           if (s !== antes && s !== antes - 250) throw Error(`O saldo entregou o prêmio no meio (${nome}): ${antes} -> ${s}`);
         }
@@ -102,13 +102,13 @@ app.whenReady().then(async () => {
       }
       const premio = Number(await js(a, 'document.querySelector(".comilanca-historico span").textContent.replace(/\\D/g, "")'));
       await until(a, `Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, "")) === ${antes - 250 + premio}`);
-      const sobrou = await js(a, '[".cml-urubu-el", ".cml-trem", ".cml-duelo", ".em-duelo", ".modo-urubu", ".modo-moedas", ".comilanca-amigo.nocauteado"].filter(s => document.querySelector("#jogo-comilanca " + s)).join()');
+      const sobrou = await js(a, '[".cml-urubu-el", ".cml-trem", ".cml-duelo", ".cml-foto-duelo", ".em-duelo", ".modo-urubu", ".modo-moedas", ".comilanca-amigo.nocauteado"].filter(s => document.querySelector("#jogo-comilanca " + s)).join()');
       if (sobrou) { await wait(500); const ainda = await js(a, `Boolean(document.querySelector('#jogo-comilanca ' + ${JSON.stringify(sobrou.split(',')[0])}))`); if (ainda) throw Error('Sobrou na tela: ' + sobrou); }
       console.log('fuga', vence ? 'com o Urubu vencendo' : 'com a turma vencendo', 'prêmio', premio);
     }
     if (!vistos.has(cena)) throw Error('Não apareceu: ' + cena);
   }
-  for (const nome of CENA === 'trem' ? [] : ['urubu', 'duelo', 'moedas']) if (!vistos.has(nome)) throw Error('Não apareceu: ' + nome);
+  for (const nome of CENA === 'trem' ? [] : ['urubu', 'duelo', 'moedas', 'foto-venceu', 'foto-perdeu']) if (!vistos.has(nome)) throw Error('Não apareceu: ' + nome);
   for (const [w, h] of [[1366, 768], [1440, 960]]) { a.setSize(w, h); await wait(500); await print(a, `u3-${w}`);
     // As seis compras cabem na janela sem rolar
     if (!await js(a, '(() => { const m = document.querySelector("#mesa-21").getBoundingClientRect(), b = document.querySelector("[data-modo=super]").getBoundingClientRect(); return b.height > 0 && b.bottom <= m.bottom; })()')) throw Error('O Super bônus saiu da tela em ' + w);
