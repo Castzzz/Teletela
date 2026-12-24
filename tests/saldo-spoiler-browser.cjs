@@ -55,7 +55,7 @@ app.whenReady().then(async () => {
       comprar: async w => { await click(w, '.portais-comprar'); await wait(120); await click(w, '[data-comprar="bonus"]'); } },
   };
   for (const [nome, jogo] of Object.entries(jogos).filter(([n]) => !process.env.JOGO || n === process.env.JOGO)) for (const como of ['compra', 'presente'].filter(c => !process.env.COMO || c === process.env.COMO)) {
-    const w = await open((como === 'compra' ? 'Cast' : 'Bia') + (nome === 'comilanca' ? '' : ' P'), 1920, 1080), brinde = `.${nome}-presente`;
+    const w = await open((como === 'compra' ? 'Cast' : 'Bia') + (nome === 'comilanca' ? '' : '2'), 1920, 1080), brinde = `.${nome}-presente`;
     await click(w, `.salao-cartao[data-jogo="${nome}"]`);
     await until(w, `!document.querySelector("#jogo-${nome}").hidden && ${jogo.pronto}`, 300);
     await click(w, jogo.turbo); await wait(300);
