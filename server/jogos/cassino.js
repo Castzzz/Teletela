@@ -33,7 +33,7 @@ function semanaDe(ms) {
 
 const FIM_TEMPORADA_1 = Date.UTC(2027, 0, 10, 6); // 10/01/2027, 03h de Brasília
 
-export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, relancamento = null, aoMudarFichas = () => {}, aoGanhar = () => {}, aoVirarTemporada = () => {}, perfilDe = () => null }) {
+export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, relancamento = null, aoMudarFichas = () => {}, aoGanhar = () => {}, antesDeVirar = () => {}, aoVirarTemporada = () => {}, perfilDe = () => null }) {
   const arquivo = diretorio ? path.join(diretorio, 'cassino.json') : null;
   const jogadores = new Map(); // chave da conta -> { nome, estado }
   const conectados = new Map(); // chave -> Set de sockets (pra avisar de ajuda)
@@ -188,6 +188,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   // tudo no máximo, senão 1) e recomeça com o que comprou na lojinha; toda carteira de
   // conta volta pra 5.000. Os amigos de mentira do servidor de teste ficam como estão.
   function encerrarTemporada() {
+    antesDeVirar(); // devolve o que está nas mesas, pra nada da temporada velha passar pra nova
     const fim = temporada.fim, t = agora();
     const reais = [];
     for (const [chave, j] of jogadores) {
@@ -718,7 +719,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           } else if (op === 'evento') {
             if (!Number.isSafeInteger(p.id)) return cb({ erro: 'Sumiu!' });
             const prato = typeof p.prato === 'string' && (p.prato === 'auto' || de(R.COZINHA, p.prato)) ? p.prato : null;
-            r = rodar(e => R.acoes.clicker(e, 'evento', prato ? [p.id, prato] : [p.id], t), { gravarJa: false });
+            r = rodar(e => R.acoes.clicker(e, 'evento', prato ? [p.id, prato] : [p.id], t), { gravarJa: Boolean(prato) }); // prato paga coins
             break;
           } else return cb({ erro: 'Ação inválida.' });
           r = R.acoes.clicker(j.estado, op, args, t);

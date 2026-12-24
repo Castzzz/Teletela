@@ -338,7 +338,7 @@ export function acertarArvore(e) {
   e.arvore2 = true;
   let volta = 0;
   for (const [id, n] of Object.entries(e.legado || {})) for (let i = 0; i < n; i++) volta += CUSTO_ATE_55[id]?.[i] ?? 1;
-  if (legado(e, 'sementes') && e.culturas) e.sementesReplante = { ...e.sementesGuardadas, ...e.culturas };
+  if (legado(e, 'sementes') && e.culturas) { e.sementesReplante = { ...e.sementesGuardadas, ...e.culturas }; delete e.sementesGuardadas; }
   e.estrelas += volta; e.legado = {};
   return volta;
 }
@@ -1005,6 +1005,7 @@ export function entrarNa60(e, agora) {
   }
   e.maquinas = { domino: 1 }; e.layout = null; e.decoracao = novaDecoracao('boteco');
   e.clicker = CK.novoClicker(agora);
+  e.niveis.bar = Math.max(1, e.niveis.bar || 0); // na 6.0 o bar já nasce aberto
   if (legado(e, 'sementes')) { e.sementesGuardadas = { ...e.culturas }; e.culturas = { milho: true, trigo: true }; }
   garantirFazenda(garantirAndares(garantirLayout(e)), agora);
   liberarGuardadas(e);

@@ -271,6 +271,7 @@ export function criarMesasXadrez({
   function iniciarPartida(m) {
     const w = m.assentos.w, b = m.assentos.b;
     if (!w || !b) return { ok: false, erro: 'Falta jogador.' };
+    if (w.chave && w.chave === b.chave) return { ok: false, erro: 'Os dois lados estão com a mesma conta.' };
     if (m.aposta > 0) {
       if (!w.chave || !b.chave) return { ok: false, erro: 'Os dois jogadores precisam estar em uma conta pra apostar coins.' };
       if (fichas.pegar(w.chave, w.nome).saldo < m.aposta) return { ok: false, erro: `${w.nome} não tem ${m.aposta} coins.` };
@@ -570,9 +571,10 @@ export function criarMesasXadrez({
         const cor = p.cor === 'b' ? 'b' : 'w';
         if (m.assentos[cor] && m.assentos[cor].socketId !== socket.id) return cb({ erro: 'Esse lado já está ocupado.' });
         if (Number.isInteger(p.aposta) ? p.aposta !== m.aposta : m.aposta > 0) return cb({ erro: 'A aposta mudou. Confira e sente de novo.', mesa: resumoMesa(m, socket.id) });
+        // Vale também sem aposta: a mesma dupla podia sentar de graça e depois mudar pra valendo.
+        if (chave && m.assentos[X.oposta(cor)]?.chave === chave && m.assentos[X.oposta(cor)].socketId !== socket.id) return cb({ erro: 'Você já está sentado do outro lado em outro aparelho.' });
         if (m.aposta > 0) {
           if (!chave) return cb({ erro: 'Entre na sua conta pra jogar valendo coins.' });
-          if (m.assentos[X.oposta(cor)]?.chave === chave && m.assentos[X.oposta(cor)].socketId !== socket.id) return cb({ erro: 'Você já está sentado do outro lado em outro aparelho.' });
           if (fichas.pegar(chave, user.name).saldo < m.aposta) return cb({ erro: `Você precisa de ${m.aposta} coins pra sentar.` });
         }
         // Se estava sentado do outro lado, troca
@@ -681,5 +683,11 @@ export function criarMesasXadrez({
     });
   }
 
-  return { conectar, sairDaCall, infoBot };
+  // Virada da temporada ou servidor fechando: o que vale coins acaba empatado e a aposta volta.
+  function encerrarRodadas() {
+    for (const m of mesas.values()) if (m.fase === 'jogando' && (m.palpites.length || m.assentos.w?.apostaPaga || m.assentos.b?.apostaPaga)) finalizarMesa(m, null, 'interrompida');
+    for (const b of botJogos.values()) if (b.valendo) encerrarBot(b, null, 'interrompida');
+  }
+
+  return { conectar, sairDaCall, infoBot, encerrarRodadas };
 }

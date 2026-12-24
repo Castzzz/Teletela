@@ -235,6 +235,14 @@ export function criarAviaozinho({ io, channels, fichas = new FichasStore(), relo
     });
   }
   // Depois de um reset do dono, as mesas abertas mostram o saldo novo.
+  // Virada da temporada ou servidor fechando: a rodada para e as fichas voltam pra carteira.
+  function encerrarRodadas() {
+    for (const mesa of [...mesas.values()]) {
+      if (['espera', 'caiu'].includes(mesa.fase)) continue;
+      for (const a of mesa.apostas.values()) if (a.saiu == null) fichas.mover(a.chave, a.valor); // quem já sacou recebeu
+      voltarPraEspera(mesa);
+    }
+  }
   function atualizarTodas() { for (const canal of mesas.keys()) atualizar(canal); }
-  return { conectar, sair, atualizarTodas };
+  return { conectar, sair, atualizarTodas, encerrarRodadas };
 }

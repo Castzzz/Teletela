@@ -181,6 +181,7 @@ export function criarMesaDeCasas({ io, channels, fichas, lucroBanca, relogio = r
         if (!regras.alvoValido(alvo) || !VALORES_FICHA.includes(valor)) return cb({ erro: 'Escolha a ficha e onde apostar.' });
         if (!['espera', 'apostando'].includes(mesa.fase)) return cb({ erro: 'As apostas estão fechadas. Espere a próxima rodada.' });
         if (fichas.pegar(chave, user.name).saldo < valor) return cb({ erro: 'Você não tem coins pra essa ficha.' });
+        if ([...mesa.apostas.values()].some(a => a.chave === chave && a.id !== socket.id && a.fichas.length)) return cb({ erro: 'Você já apostou nessa rodada em outra janela.' });
         if (minha && minha.fichas.length >= MAX_FICHAS) return cb({ erro: 'Já tem muita ficha sua na mesa.' });
         let a = minha;
         if (!a) { a = { id: socket.id, chave, nome: user.name, fichas: [], pronto: false, ganho: 0 }; mesa.apostas.set(socket.id, a); }
@@ -204,7 +205,15 @@ export function criarMesaDeCasas({ io, channels, fichas, lucroBanca, relogio = r
       cb(estado(mesas.get(canal), socket.id));
     });
   }
+  // Virada da temporada ou servidor fechando: a rodada para e as fichas voltam pra carteira.
+  function encerrarRodadas() {
+    for (const mesa of [...mesas.values()]) {
+      if (['espera', 'resultado'].includes(mesa.fase)) continue;
+      for (const a of mesa.apostas.values()) devolver(a);
+      voltarPraEspera(mesa);
+    }
+  }
   // Depois de um reset do dono, as mesas abertas mostram o saldo novo.
   function atualizarTodas() { for (const canal of mesas.keys()) atualizar(canal); }
-  return { conectar, sair, atualizarTodas };
+  return { conectar, sair, atualizarTodas, encerrarRodadas };
 }

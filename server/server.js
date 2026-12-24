@@ -1849,8 +1849,12 @@ const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.i
 // liga os botões de pular o tempo e os amigos de mentira (só em servidor local).
 // relancamento: roda uma vez (fica marcado no cassino.json). Na 5.2.0 a temporada de antes
 // virou a beta: tudo zera e a temporada 1 começa de novo.
+// Cada jogo devolve o que está em jogo. Um que falhe não pode segurar a virada nem o desligamento.
+const semTravar = lista => { for (const fn of lista) try { fn(); } catch (err) { console.error('[Jogos] Não devolveu uma rodada:', err); } };
+const devolverRodadas = () => semTravar([mesas21, mesasPoker, mesasRoleta, aviaozinho, mesasDados, mesasCavalos, mesasBacara, mesasXadrez].map(jogo => () => jogo.encerrarRodadas()));
 const cassino = criarCassino({ io, fichas, diretorio: DATA_DIR, teste: process.env.TELINHA_CASSINO_TESTE === '1', relancamento: '5.2.0',
   aoGanhar: (chave, valor) => placar.registrarCassino(chave, valor),
+  antesDeVirar: () => { devolverRodadas(); semTravar([() => apostas.encerrarTodas(), () => comilanca.encerrarVaquinhas()]); },
   // Fecha o pódio na hora e mostra as medalhas pra quem está com o app aberto.
   aoVirarTemporada: numero => { placar.premiar(numero); if (io.sockets.sockets.size) broadcastChannels(); },
   // Foto e cor do perfil pra mostrar o amigo no balcão da fazenda (sem expor dados da conta).
@@ -3816,7 +3820,7 @@ if (isDirectRun) {
     if (closing) return;
     closing = true;
     try { await music?.close(); }
-    finally { io.close(); }
+    finally { devolverRodadas(); io.close(); } // apostas da call e vaquinhas já ficam no disco
   };
   process.once('SIGINT', stopServer);
   process.once('SIGTERM', stopServer);

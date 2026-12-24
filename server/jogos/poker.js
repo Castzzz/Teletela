@@ -226,6 +226,8 @@ export function criarMesasPoker({ io, channels, fichas = new FichasStore(), novo
 
   // Jogada da vez. valor: até quanto a aposta da rua vai (só no aumentar).
   function agir(mesa, j, acao, valor, automatico = false) {
+    // Gastou os coins em outro jogo no meio da mão: não dá pra aumentar com o que não tem mais.
+    if (mesa.fichas) j.pilha = Math.min(j.pilha, saldo(j));
     const pagar = mesa.apostaAtual - j.naRua;
     const outros = vivos(mesa).filter(x => x !== j && !x.allin);
     const podeAumentar = outros.length > 0 && j.nivelVisto < mesa.nivel && j.pilha > pagar;
@@ -421,6 +423,19 @@ export function criarMesasPoker({ io, channels, fichas = new FichasStore(), novo
     });
   }
 
+  // Virada da temporada ou servidor fechando: a mão para e cada um recebe de volta o que pôs.
+  function encerrarRodadas() {
+    for (const mesa of [...mesas.values()]) {
+      if (mesa.fase !== 'jogando' || !mesa.fichas) continue;
+      limparTimer(mesa);
+      for (const j of naMao(mesa)) { fichas.mover(j.chave, j.total); j.pilha += j.total; }
+      mesa.lugares = mesa.lugares.map(j => j && !j.saiu ? j : null);
+      for (const j of sentados(mesa)) Object.assign(j, { cartas: [], naRua: 0, total: 0, foldou: false, allin: false, agiu: false, ganho: 0, acao: '' });
+      Object.assign(mesa, { fase: 'espera', mao: randomUUID(), passo: mesa.passo + 1, mesaCartas: [], potes: [], vez: null, prazo: null });
+      if (!sentados(mesa).length) mesas.delete(mesa.canal);
+      atualizar(mesa.canal);
+    }
+  }
   function atualizarTodas() { for (const canal of mesas.keys()) atualizar(canal); }
-  return { conectar, sair, atualizarTodas, _mesas: mesas };
+  return { conectar, sair, atualizarTodas, encerrarRodadas, _mesas: mesas };
 }

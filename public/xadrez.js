@@ -24,6 +24,7 @@ const MOTIVOS = {
   '50lances': 'Empate pela regra dos 50 lances',
   repeticao: 'Empate por repetição tripla',
   acordo: 'Empate por comum acordo',
+  interrompida: 'Partida interrompida: as apostas voltaram',
   'erro-bot': 'O Chefão travou e a entrada voltou',
   desistencia: 'Desistência',
   abandono: 'O outro saiu e não voltou a tempo',

@@ -185,6 +185,14 @@ export function criarApostas({ io, channels, fichas, isOwner = () => false, dire
   }
 
   function atualizarTodas() { for (const canal of apostas.keys()) atualizar(canal); }
+  // Virada da temporada: aposta pendente é devolvida antes de as carteiras zerarem, senão
+  // cancelar depois trazia os coins da temporada velha.
+  function encerrarTodas() {
+    const pendentes = [...apostas.values()].filter(a => ['aberta', 'fechada'].includes(a.fase));
+    for (const a of pendentes) liquidar(a, null);
+    if (pendentes.length) salvar();
+    for (const a of pendentes) { agendar(a); atualizar(a.canal); }
+  }
   function encerrarCanal(canal) { if (devolver(canal)) aoMudarFichas(canal); }
-  return { conectar, atualizar, atualizarTodas, encerrarCanal };
+  return { conectar, atualizar, atualizarTodas, encerrarCanal, encerrarTodas };
 }

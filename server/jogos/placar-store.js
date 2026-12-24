@@ -38,6 +38,10 @@ export function pontuar(registros) {
   });
 }
 
+// Entre amigos dá pra combinar quem ganha e passar os mesmos coins de um pro outro. Poker e xadrez
+// contam mesmo assim (decisão do dono).
+const SEM_RANKING = new Set(['vinte-amigos', 'apostas', 'xadrez-palpite']);
+
 const PARTICIPOU = 1; // só a primeira temporada deu medalha pra quem participou
 
 const ehObjeto = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -104,7 +108,7 @@ export class PlacarStore {
   }
 
   // Registra o acerto de uma rodada/jogada (quanto saiu em aposta e quanto voltou).
-  registrarJogo(chave, _jogo, apostado, pago) {
+  registrarJogo(chave, jogo, apostado, pago) {
     if (typeof chave !== 'string' || !chave) return;
     const a = Math.round(Number(apostado) || 0);
     const p = Math.round(Number(pago) || 0);
@@ -116,7 +120,7 @@ export class PlacarStore {
       reg.apostado += a;
       reg.pago += p;
       // Rodada perdida não desconta. Vale o lucro: cobrir a mesa toda não dá ponto.
-      if (p > a) { reg.ganhos += p - a; reg.maior = Math.max(reg.maior, p - a); }
+      if (p > a && !SEM_RANKING.has(jogo)) { reg.ganhos += p - a; reg.maior = Math.max(reg.maior, p - a); }
     }
     this.salvar();
   }

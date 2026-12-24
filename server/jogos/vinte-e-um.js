@@ -146,7 +146,7 @@ export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = 
       const aposta = p.aposta + (p.segunda?.aposta || 0);
       const ganho = p.ganho + (p.segunda?.ganho || 0);
       fichas.mover(p.chave, ganho);
-      if (mesa.fichas && (aposta || ganho)) aoAcertar(p.chave, 'vinte', aposta, ganho);
+      if (mesa.fichas && (aposta || ganho)) aoAcertar(p.chave, banca ? 'vinte' : 'vinte-amigos', aposta, ganho);
       pago += ganho;
     }
     if (banca) lucroBanca.registrar('vinte', mesa.pote - pago);
@@ -350,7 +350,16 @@ export function criarMesas21({ io, channels, novoBaralho = embaralhar, fichas = 
       cb({});
     });
   }
+  // Virada da temporada ou servidor fechando: a rodada para e as fichas voltam pra carteira.
+  function encerrarRodadas() {
+    for (const mesa of [...mesas.values()]) {
+      if (mesa.fase !== 'jogando' || !mesa.fichas) continue;
+      for (const p of mesa.pessoas.values()) fichas.mover(p.chave, p.aposta + (p.segunda?.aposta || 0));
+      mesa.fase = 'resultado';
+      limpar(mesa);
+    }
+  }
   // Depois de um reset do dono, as mesas abertas mostram o saldo novo.
   function atualizarTodas() { for (const canal of new Set([...mesas.values()].map(m => m.canal))) atualizar(canal); }
-  return { conectar, sair, atualizarTodas };
+  return { conectar, sair, atualizarTodas, encerrarRodadas };
 }

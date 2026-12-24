@@ -97,6 +97,8 @@ test('o servidor antigo abriu a temporada 2: a 6.0 põe o cassino novo e devolve
   assert.deepEqual(a.ver('comprou').estado.maquinas, { domino: 1 });
   const s = a.ver('sementes').estado;
   assert.deepEqual(Object.keys(s.culturas).sort(), ['milho', 'trigo']);
-  assert.ok(s.sementesGuardadas.uva, 'as sementes do legado voltam no Marco de cada uma');
+  assert.equal(s.niveis.bar, 1, 'o bar já nasce aberto');
+  assert.equal(s.estrelas, 3, 'a estrela gasta no Banco voltou');
+  assert.ok(!s.sementesGuardadas && s.sementesReplante.uva, 'então as sementes esperam o Banco ser reaprendido');
   assert.equal(abrir(dir, t + 60e3).ver('comprou').carteira.saldo, 5000 + devolvido, 'reiniciar não devolve de novo');
 }));

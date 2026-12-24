@@ -407,7 +407,10 @@ export const acoesClicker = {
   cliques(c, n, ctx, agora) {
     if (!Number.isSafeInteger(n) || n < 1) return { ok: false, erro: '?' };
     const janela = Math.min(LOTE_JANELA, Math.max(0, agora - (c.ultLote ?? agora - LOTE_JANELA)));
-    const aceitos = Math.min(n, Math.ceil(CLIQUES_POR_SEGUNDO * janela / SEG));
+    // A sobra fica guardada: arredondar cada lote pra cima deixava passar 1.000 por segundo.
+    const cabem = Math.min(CLIQUES_POR_SEGUNDO * LOTE_JANELA / SEG, (c.cliquesSobra || 0) + CLIQUES_POR_SEGUNDO * janela / SEG);
+    const aceitos = Math.min(n, Math.floor(cabem + 1e-9));
+    c.cliquesSobra = Math.max(0, cabem - aceitos);
     c.ultLote = agora;
     if (aceitos < 1) return { ok: false, erro: 'Calma!' };
     const um = valorClique(c, ctx, agora), x7 = mult777(c);

@@ -699,7 +699,7 @@ export function configurarMesa21(socket, appState, mostrarSala, pessoaDaCall = (
       const modo = resposta.periodo || 'carteira';
       if (modo === 'temporada') {
         subtituloRanking.textContent = (resposta.temporada ? `Temporada ${resposta.temporada}` : 'Temporada atual')
-          + (resposta.lista[0]?.partes || !resposta.lista.length ? ' · renda, ganhos nas mesas e maior prêmio valem até 1.000 pontos cada' : ' · lucro + 5% apostado + cassino');
+          + (resposta.lista[0]?.partes || !resposta.lista.length ? ' · renda, ganhos nas mesas e maior prêmio valem até 1.000 pontos cada (21 entre amigos e apostas da call não contam)' : ' · lucro + 5% apostado + cassino');
         if (resposta.podio) {
           podioPassado.replaceChildren(...resposta.podio.nomes.map(p => {
             const li = document.createElement('div'), nome = document.createElement('span'); li.setAttribute('role', 'listitem');

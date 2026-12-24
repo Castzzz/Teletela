@@ -84,6 +84,14 @@ test('baleia: ×7 só dentro dos 77 s, mesmo quando o avanço passa do fim', () 
   assert.equal(c.buff, null, 'acabou, sai');
 });
 
+test('cliques: pedido a cada milissegundo continua em 12 por segundo', () => {
+  const c = K.novoClicker(T0);
+  K.acoesClicker.cliques(c, 100, {}, T0 + 3000);
+  const antes = c.stats.cliques;
+  for (let i = 1; i <= 10000; i++) K.acoesClicker.cliques(c, 1, {}, T0 + 3000 + i);
+  assert.equal(c.stats.cliques - antes, 120);
+});
+
 test('cliques: até 12 por segundo desde o último lote (no máx. 3 s), azarão ×77 e melhorias da alavanca', () => {
   const c = K.novoClicker(T0);
   c.ultLote = T0;
