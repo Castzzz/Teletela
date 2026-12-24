@@ -346,7 +346,8 @@ test('temporada global: começa sem tirar coins, acaba às 03h e recomeça todo 
   const t = cassino.temporada();
   assert.equal(t.numero, 1);
   assert.equal(new Date(t.fim).getUTCHours(), 6, 'acaba às 03h de Brasília');
-  assert.ok(t.fim >= t.inicio + R.DIAS_TEMPORADA * R.DIA && t.fim < t.inicio + (R.DIAS_TEMPORADA + 1) * R.DIA);
+  assert.ok(t.fim - t.inicio >= R.MIN_DIAS_TEMPORADA * R.DIA && t.fim - t.inicio < (R.MIN_DIAS_TEMPORADA + 31) * R.DIA);
+  assert.equal(new Date(t.fim).toISOString().slice(8, 16), '01T06:00', 'acaba num dia 1, às 03h de Brasília');
 
   const ouvintes = {}, avisos = [];
   cassino.conectar({ id: 'Ana', on(ev, fn) { ouvintes[ev] = fn; }, emit(ev) { avisos.push(ev); } }, { name: 'Ana', accessId: 'Ana', accountId: 'Ana' });
@@ -1156,11 +1157,11 @@ test('5.2: temporada de 60 dias que já estava rodando passa a acabar em 30', ()
   const agora = () => Date.UTC(2026, 11, 5, 6);
   const cassino = criarCassino({ io: {}, fichas: new FichasStore(diretorio, agora), diretorio, agora });
   const t = cassino.temporada();
-  assert.equal(t.fim, Date.UTC(2026, 11, 29, 6), '29/12 às 03h de Brasília (30 dias depois das 03h10 de 28/11)');
+  assert.equal(t.fim, Date.UTC(2027, 0, 1, 6), '01/01 às 03h de Brasília: o dia 1 de dezembro estava perto demais de 28/11');
   assert.equal(JSON.parse(fs.readFileSync(path.join(diretorio, 'cassino.json'), 'utf8')).temporada.fim, t.fim, 'gravou');
 });
 
-test('temporada 1 esticada: vai até 10/01 às 03h sem mexer em nada de ninguém, e a 2 volta a ter 30 dias', () => {
+test('temporada 1 esticada: vai até 10/01 às 03h sem mexer em nada de ninguém, e a 2 acaba no dia 1', () => {
   const diretorio = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-esticada-'));
   const arquivo = path.join(diretorio, 'cassino.json'), inicio = Date.UTC(2026, 11, 3, 23), fim = Date.UTC(2027, 0, 3, 6), novoFim = Date.UTC(2027, 0, 10, 6);
   let relogio = Date.UTC(2026, 11, 24, 6, 5);
@@ -1180,8 +1181,13 @@ test('temporada 1 esticada: vai até 10/01 às 03h sem mexer em nada de ninguém
   cassino.verificarTemporada();
   assert.deepEqual(cassino.temporada(), { numero: 1, inicio, fim: novoFim }, 'dia 03/01 não acaba mais');
   relogio = novoFim + 30e3; cassino.verificarTemporada();
-  assert.deepEqual(cassino.temporada(), { numero: 2, inicio: novoFim, fim: novoFim + 30 * R.DIA });
-  assert.equal(abrir().temporada().fim, novoFim + 30 * R.DIA, 'a temporada 2 não é esticada');
+  assert.deepEqual(cassino.temporada(), { numero: 2, inicio: novoFim, fim: Date.UTC(2027, 1, 1, 6) });
+  assert.equal(abrir().temporada().fim, Date.UTC(2027, 1, 1, 6), 'a temporada 2 não é esticada');
+  // daí em diante, de dia 1 a dia 1
+  for (const mes of [1, 2, 3]) {
+    relogio = Date.UTC(2027, mes, 1, 6) + 30e3; cassino.verificarTemporada();
+    assert.deepEqual(cassino.temporada(), { numero: mes + 2, inicio: Date.UTC(2027, mes, 1, 6), fim: Date.UTC(2027, mes + 1, 1, 6) });
+  }
 });
 
 test('girar peças: cicla pelos giros, muda tamanho na grade, preserva ao mover e recusa quando não cabe ou não gira', () => {

@@ -65,12 +65,12 @@ test('a 6.0 fecha a temporada 1 com as estrelas das regras antigas', () => comPa
   }
 }));
 
-test('a 6.0 entra antes do prazo esticado (10/01): fecha a temporada 1 na hora, e a 2 dura 30 dias', () => {
-  for (const t of [FIM - 4 * R.DIA, FIM + 3 * R.DIA]) comPasta(dir => {
+test('a 6.0 entra antes do prazo esticado (10/01): fecha a temporada 1 na hora, e a 2 vai até 01/02', () => {
+  for (const t of [Date.UTC(2026, 11, 26, 6, 5), FIM - 4 * R.DIA, FIM + 3 * R.DIA]) comPasta(dir => {
     salvar(dir, { numero: 1, inicio: INICIO, fim: FIM + 7 * R.DIA }, { ana: estado55(1, INICIO, { ...FAZENDA, ultimo: t - R.HORA, visto: t - R.HORA, niveis: { ...estado55(1, INICIO).niveis, ...NV_FAZENDA } }) });
     const { jogadores, temporada } = abrir(dir, t).ler();
     assert.deepEqual([temporada.numero, temporada.inicio], [2, t]);
-    assert.ok(temporada.fim >= t + 30 * R.DIA && temporada.fim < t + 31 * R.DIA);
+    assert.equal(temporada.fim, Date.UTC(2027, 1, 1, 6));
     assert.equal(jogadores.ana.estado.temporada, 2);
     assert.equal(jogadores.ana.fimTemporada.novas, 2);
     assert.ok(jogadores.ana.estado.clicker);

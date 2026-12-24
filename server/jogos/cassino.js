@@ -37,8 +37,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   const arquivo = diretorio ? path.join(diretorio, 'cassino.json') : null;
   const jogadores = new Map(); // chave da conta -> { nome, estado }
   const conectados = new Map(); // chave -> Set de sockets (pra avisar de ajuda)
-  // Temporada global: todo mundo joga a mesma. Dura DIAS_TEMPORADA e acaba às 03h de
-  // Brasília (06h UTC), na janela de manutenção, quando quase ninguém está jogando.
+  // Temporada global: todo mundo joga a mesma. Vira todo dia 1 às 03h de
+  // Brasília (06h UTC); a que começa no meio do mês pula o dia 1 que estiver perto demais. É na janela de manutenção, quando quase ninguém está jogando.
   let temporada = null;
   let mutirao = null;
   let mutiraoAnterior = null;
@@ -148,11 +148,11 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   }
 
   function fimDaTemporada(inicio) {
-    const alvo = inicio + R.DIAS_TEMPORADA * R.DIA;
-    const d = new Date(alvo);
-    d.setUTCHours(6, 0, 0, 0);
-    if (d.getTime() < alvo) d.setUTCDate(d.getUTCDate() + 1);
-    return d.getTime();
+    const d = new Date(inicio);
+    const dia1 = meses => Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + meses, 1, 6);
+    let meses = 0;
+    while (dia1(meses) - inicio < R.MIN_DIAS_TEMPORADA * R.DIA) meses++;
+    return dia1(meses);
   }
   // Relançamento (5.2.0): a temporada de antes foi a beta. Cassinos e fazendas zeram,
   // ninguém ganha estrela, toda carteira de conta volta pra 5.000 e a temporada 1

@@ -358,6 +358,7 @@ function aplicarLegado(e) {
 }
 
 export const FICHAS_TEMPORADA = 5000;
+export const MIN_DIAS_TEMPORADA = 20; // a temporada vai de dia 1 a dia 1; começando no meio do mês, dura pelo menos isso
 export const DIAS_TEMPORADA = 30; // 60 até a 5.2: quem joga sério completa tudo em ~2 semanas
 export const CLIQUES_DIA = 300;
 export const VISITAS_DIA = 8;

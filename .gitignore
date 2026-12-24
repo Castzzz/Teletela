@@ -42,3 +42,4 @@ deploy/oracle/local.sh
 *.pfx
 id_rsa
 id_ed25519
+__pycache__/
