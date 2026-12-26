@@ -513,15 +513,17 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     const r = await acao('clicker', { op: 'evento', id, prato: 'auto' });
     if (!r) return;
     const nomePrato = r.pratoServido ? (R.COZINHA[r.pratoServido]?.nome || R.ITENS[r.pratoServido]?.nome || r.pratoServido) : '';
-    const msg = r.tipo === 'baleia'
+    const limite = r.menor ? ` (valeu menos: já passaram ${K.EVENTOS_CHEIOS} hoje)`
+      : r.doDia === K.EVENTOS_CHEIOS ? ` Foi o ${K.EVENTOS_CHEIOS}º de hoje: até meia-noite os próximos valem menos.` : '';
+    const msg = (r.tipo === 'baleia'
       ? (r.pratoServido
-        ? `Serviu ${nomePrato} pra Baleia! Tudo rende ×10 e ganhou +${(r.coinsPrato || 0).toLocaleString('pt-BR')} coins!`
+        ? `Serviu ${nomePrato} pra Baleia! Tudo rende ×${r.buff.mult} e ganhou +${(r.coinsPrato || 0).toLocaleString('pt-BR')} coins!`
         : `A baleia sentou pra jogar! Tudo rende ×${r.buff.mult} enquanto ela ficar.`)
-      : r.tipo === 'azarao' ? `O azarão apostou tudo: alavanca ×${r.buff.mult} por ${K.EVENTOS.azarao.dura / 1000} s!`
+      : r.tipo === 'azarao' ? `O azarão apostou tudo: alavanca ×${r.buff.mult} por ${Math.round(r.buff.dura / 1000)} s!`
       : r.tipo === 'fiado' ? `O freguês pagou o fiado: +${fmtF(r.valor)} F$${r.fazendaMin ? ` e +${r.fazendaMin} min na Fazenda!` : '.'}`
       : r.tipo === 'trapaceiro' ? `Pegou o trapaceiro! +${fmtF(r.valor)} F$${r.fazendaMin ? ` e +${r.fazendaMin} min na Fazenda!` : '.'}`
       : r.jeitinho ? `${r.pratoServido ? `Serviu ${nomePrato}: o ` : 'O '}fiscal deu um jeitinho: +${fmtF(r.valor)} F$.`
-      : `${r.pratoServido ? `Mesmo com ${nomePrato}, o ` : 'O '}fiscal da Receita levou ${fmtF(r.perdeu)} F$.`;
+      : `${r.pratoServido ? `Mesmo com ${nomePrato}, o ` : 'O '}fiscal da Receita levou ${fmtF(r.perdeu)} F$.`) + limite;
     showToast(msg, r.tipo === 'fiscal' && !r.jeitinho ? 'error' : 'success', 4500);
     mostrarBannerEvento(r.tipo, msg);
     if (r.fazendaMin) mostrarBoostFazenda(`Fazenda +${r.fazendaMin} min!`, 'Plantações e fábricas adiantadas');
@@ -594,7 +596,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     buff.hidden = !b && !aqMs;
     if (b) {
       const s = Math.ceil((b.ate - t) / 1000);
-      const total = b.tipo === 'baleia' ? K.EVENTOS.baleia.dura * (c.mel.sorte2 ? 2 : 1) : K.EVENTOS.azarao.dura;
+      const total = b.dura || K.EVENTOS[b.tipo].dura; // sem dura: efeito de antes da atualização
       const pct = Math.max(0, Math.min(100, (b.ate - t) / total * 100));
       buff.style.setProperty('--pct', `${pct.toFixed(1)}%`);
       por(buff, (b.tipo === 'baleia' ? `${sprite('baleia', 22)}<span>Baleia na casa: tudo <b>×${b.mult}</b> · ${s} s</span>`

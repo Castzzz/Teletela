@@ -2066,7 +2066,7 @@ export const acoes = {
         const k = pratoArg === 'auto' ? melhorPratoBaleia(e) : pratoArg;
         if (k && Object.hasOwn(COZINHA, k) && tierCardapio(k).tier >= 3 && (e.despensa?.[k] || 0) >= 1) {
           pratoServido = k;
-          opts = { baleiaMult: 10 };
+          opts = { baleiaMult: CK.EVENTOS.baleia.comPrato };
         }
       } else if (evPrev?.tipo === 'fiscal' && pratoArg) {
         const k = pratoArg === 'auto' ? melhorSubornoFiscal(e) : pratoArg;

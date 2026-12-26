@@ -135,16 +135,16 @@ test('eventos: sorteio fixo pela semente, pega uma vez só, dentro do tempo; fis
   assert.deepEqual(K.sorteioEvento(c, achados.baleia.id), achados.baleia, 'mesmo resultado no app e no servidor');
   assert.equal(K.acoesClicker.evento(c, achados.baleia.id, {}, achados.baleia.ate + 10e3).ok, false, 'já foi');
   const r = K.acoesClicker.evento(c, achados.baleia.id, {}, achados.baleia.de + 1000);
-  assert.ok(r.ok && c.buff.tipo === 'baleia' && c.buff.mult === 7);
+  assert.ok(r.ok && c.buff.tipo === 'baleia' && c.buff.mult === 4);
   assert.equal(K.acoesClicker.evento(c, achados.baleia.id, {}, achados.baleia.de + 2000).ok, false, 'uma vez só');
   assert.ok(K.eventosEm(c, achados.baleia.de + 1000).every(ev => ev.id !== achados.baleia.id));
-  // fiscal: leva 5% do saldo, no máximo 1 h de produção; ou dá um jeitinho e paga 15 min, até 15% do saldo
+  // fiscal: leva 5% do saldo, no máximo 1 h de produção; ou dá um jeitinho e paga 5 min, até 8% do saldo
   const fis = achados.fiscal;
   c.fat = 1e12;
   const fps = K.fpsBase(c, {});
   const antes = c.fat;
   const rf = K.acoesClicker.evento(c, fis.id, {}, fis.de);
-  if (rf.jeitinho) perto(c.fat - antes, Math.min(fps * 900, antes * 0.15));
+  if (rf.jeitinho) perto(c.fat - antes, Math.min(fps * 300, antes * 0.08));
   else perto(antes - c.fat, Math.min(antes * 0.05, fps * 3600));
   // sem nada guardado o jeitinho não paga nada: antes dava meia hora de renda sem risco nenhum
   for (let s = fis.id + 1, vistos = 0; vistos < 3; s++) {
@@ -154,11 +154,11 @@ test('eventos: sorteio fixo pela semente, pega uma vez só, dentro do tempo; fis
     const r0 = K.acoesClicker.evento(c, ev.id, {}, ev.de, { jeitinhoChance: 1 });
     assert.ok(r0.ok && r0.jeitinho); assert.equal(r0.valor, 0);
   }
-  // fiado: 15 min de produção, no máximo 15% do saldo
+  // fiado: 5 min de produção, no máximo 8% do saldo
   const ch = achados.fiado;
   c.fat = 100;
   const rc = K.acoesClicker.evento(c, ch.id, {}, ch.de);
-  perto(rc.valor, 13 + Math.min(fps * 900, 100 * 0.15));
+  perto(rc.valor, 13 + Math.min(fps * 300, 100 * 0.08));
 });
 
 test('melhorias: liberam com N máquinas, dobram a máquina e não compram duas vezes', () => {
@@ -555,13 +555,13 @@ test('integração 6.0: patrocínios em F$ (buffs na Fazenda e recarga) e evento
   assert.ok(R.acoes.patrocinio(e, 'fabricas', T0).ok);
   assert.equal(R.tempoReceita(e, 'pao', T0 + R.MIN), Math.round(tRecBase * 0.75));
 
-  // Baleia servida com prato gourmet da despensa: ×10 F$/s e paga 3× o valor em coins
+  // Baleia servida com prato gourmet da despensa: ×6 F$/s e paga 3× o valor em coins
   e.despensa = { sopa_trufa: 2 };
   e.fichas = 0;
   e.clicker.eventoTeste = { id: 9991, tipo: 'baleia', lugar: 0.5, sorte: 0.5, de: T0, ate: T0 + 20e3 };
   const rBal = R.acoes.clicker(e, 'evento', [9991, 'auto'], T0 + 1000);
   assert.ok(rBal.ok && rBal.pratoServido === 'sopa_trufa');
-  assert.equal(rBal.buff.mult, 10);
+  assert.equal(rBal.buff.mult, 6);
   assert.equal(rBal.coinsPrato, R.ITENS.sopa_trufa.valor * 3);
   assert.equal(e.despensa.sopa_trufa, 1);
   assert.equal(e.fichas, R.ITENS.sopa_trufa.valor * 3);
@@ -670,4 +670,29 @@ test('mesas antigas: as três últimas melhorias do boteco e do 1º andar també
   // só os 6 jogos de baixo, e só do 4º nível em diante
   const comCasa = Object.keys(K.MELHORIAS).filter(id => K.MELHORIAS[id].casa);
   assert.deepEqual(comCasa.sort(), ['domino', 'truco', 'sinuca', 'caca', 'vinte', 'roleta'].flatMap(id => [`${id}4`, `${id}5`, `${id}6`]).sort());
+});
+
+test('personagens: os 15 primeiros do dia valem inteiro, depois 1/5, e a conta volta no dia seguinte', () => {
+  const c = K.novoClicker(T0);
+  c.andares = 2; Object.assign(c.maq, { roleta: 20 });
+  c.total = 1e18; K.conferirConquistas(c); // conquista no meio mudaria a renda
+  const atender = (tipo, em) => {
+    c.eventoTeste = { id: 1e6 + Math.random() * 1e6 | 0, tipo, lugar: 0.5, sorte: 0, de: em, ate: em + 20e3 };
+    c.fat = 1e15; c.buff = null;
+    return K.acoesClicker.evento(c, c.eventoTeste.id, {}, em);
+  };
+  const cheio = atender('fiado', T0).valor;
+  for (let n = 2; n <= K.EVENTOS_CHEIOS; n++) {
+    const r = atender('fiado', T0 + n * 1e3);
+    assert.deepEqual([r.doDia, r.menor], [n, false]); perto(r.valor, cheio, 1e-3);
+  }
+  const depois = T0 + 60e3, r16 = atender('fiado', depois);
+  assert.deepEqual([r16.doDia, r16.menor], [16, true]);
+  perto(r16.valor - 13, (cheio - 13) / 5, 1e-3);
+  const bal = atender('baleia', depois).buff;
+  perto(bal.ate - depois, K.EVENTOS.baleia.dura / 5); assert.equal(bal.mult, 4);
+  // o dia vira à meia-noite de Brasília (T0 são 3h)
+  assert.equal(K.eventosHoje(c, T0 + 20 * K.HORA), 17);
+  assert.equal(K.eventosHoje(c, T0 + 21 * K.HORA), 0);
+  assert.equal(atender('fiado', T0 + 21 * K.HORA).menor, false);
 });

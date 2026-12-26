@@ -149,13 +149,19 @@ export const custoGerente = id => MAQ[id].custo * GERENTE_CUSTO;
 // boteco, é rara e só vem do Grande Salão pra cima (pedido do dono em 26/12/2026).
 export const EVENTO = { intervalo: 60e3, chance: 0.2, dura: 22e3, folga: 3e3 };
 export const EVENTOS = {
-  fiado:      { nome: 'Freguês do fiado',  peso: 45, minutos: 15, tetoSaldo: 0.15 },
-  trapaceiro: { nome: 'Trapaceiro',        peso: 25, abre: 'a1', minutos: 25, tetoSaldo: 0.25 },
+  fiado:      { nome: 'Freguês do fiado',  peso: 45, minutos: 5, tetoSaldo: 0.08 },
+  trapaceiro: { nome: 'Trapaceiro',        peso: 25, abre: 'a1', minutos: 8, tetoSaldo: 0.12 },
   // a sorte dele cresce com a casa: ×7 no boteco, ×21 com o 1º andar, ×77 com o 2º
   azarao:     { nome: 'Azarão',            peso: 30, clique: [7, 21, 77], dura: 13e3 },
-  baleia:     { nome: 'Baleia',            peso: 10, abre: 'a2', mult: 7, dura: 77e3 },
-  fiscal:     { nome: 'Fiscal da Receita', peso: 15, abre: 'a1', leva: 0.05, levaHoras: 1, jeitinho: 0.4, minutos: 15, tetoSaldo: 0.15 },
+  baleia:     { nome: 'Baleia',            peso: 10, abre: 'a2', mult: 4, comPrato: 6, dura: 77e3 },
+  fiscal:     { nome: 'Fiscal da Receita', peso: 15, abre: 'a1', leva: 0.05, levaHoras: 1, jeitinho: 0.4, minutos: 5, tetoSaldo: 0.08 },
 };
+
+// Os 15 primeiros do dia (de Brasília) valem inteiro; depois, 1/5. Cada prêmio vira mesa nova, que
+// aumenta o prêmio seguinte: quem ficava 6 h seguidas atendendo todo mundo fechava o cassino em dias.
+export const EVENTOS_CHEIOS = 15, EVENTO_MENOR = 0.2;
+const diaBrasilia = t => Math.floor((t - 3 * HORA) / (24 * HORA));
+export const eventosHoje = (c, agora) => c.eventosDia?.dia === diaBrasilia(agora) ? c.eventosDia.n : 0;
 
 // Câmbio: troca F$ por pacotes de coins. O n-ésimo pacote do dia (n = 0, 1, 2…) custa
 // base × cresce^n F$ e dá coins × (n + 1). Volta ao começo todo dia. Sem limite: só fica caro,
@@ -454,32 +460,35 @@ export const acoesClicker = {
     if (ehTeste) c.eventoTeste = null;
     c.eventosPegos = [...c.eventosPegos.slice(-11), id];
     c.stats.eventos = (c.stats.eventos || 0) + 1;
+    const doDia = eventosHoje(c, agora) + 1, menor = doDia > EVENTOS_CHEIOS, parte = menor ? EVENTO_MENOR : 1;
+    c.eventosDia = { dia: diaBrasilia(agora), n: doDia };
     const fps = fpsBase(c, ctx);
     const x = EVENTOS[ev.tipo];
     let valor = 0, perdeu = 0, jeitinho = false;
     if (ev.tipo === 'baleia') {
       const mult = opts?.baleiaMult || x.mult;
-      c.buff = { tipo: 'baleia', mult, ate: agora + x.dura * (c.mel.sorte2 ? 2 : 1) * (ctx?.baleiaDura || 1) };
+      const dura = x.dura * (c.mel.sorte2 ? 2 : 1) * (ctx?.baleiaDura || 1) * parte;
+      c.buff = { tipo: 'baleia', mult, dura, ate: agora + dura };
       c.stats.baleias = (c.stats.baleias || 0) + 1;
     } else if (ev.tipo === 'azarao') {
-      c.buff = { tipo: 'azarao', mult: cliqueAzarao(c), ate: agora + x.dura };
+      c.buff = { tipo: 'azarao', mult: cliqueAzarao(c), dura: x.dura * parte, ate: agora + x.dura * parte };
     } else if (ev.tipo === 'fiado' || ev.tipo === 'trapaceiro') {
-      valor = 13 + Math.min(fps * x.minutos * 60, c.fat * x.tetoSaldo) * (1 + (ctx?.arvoreEventos || 0));
+      valor = 13 + Math.min(fps * x.minutos * 60, c.fat * x.tetoSaldo) * parte * (1 + (ctx?.arvoreEventos || 0));
       receber(c, valor);
     } else if (ev.tipo === 'fiscal') {
       const chance = opts?.jeitinhoChance ?? x.jeitinho;
       if (ev.sorte < chance) {
         jeitinho = true;
         // mesmo teto do freguês: sem ele, quem gastava tudo antes de clicar levava meia hora de renda sem risco
-        valor = Math.min(fps * x.minutos * 60, c.fat * x.tetoSaldo) * (1 + (ctx?.arvoreEventos || 0));
+        valor = Math.min(fps * x.minutos * 60, c.fat * x.tetoSaldo) * parte * (1 + (ctx?.arvoreEventos || 0));
         receber(c, valor);
         c.stats.jeitinhos = (c.stats.jeitinhos || 0) + 1;
       } else {
         // Leva 5% do saldo, no máximo 1 h de produção (pra não doer demais em quem junta).
-        perdeu = Math.min(c.fat * x.leva, fps * x.levaHoras * 3600);
+        perdeu = Math.min(c.fat * x.leva, fps * x.levaHoras * 3600) * parte;
         c.fat -= perdeu;
       }
     }
-    return { ok: true, tipo: ev.tipo, valor, perdeu, jeitinho, buff: c.buff, novas: conferirConquistas(c) };
+    return { ok: true, tipo: ev.tipo, valor, perdeu, jeitinho, buff: c.buff, doDia, menor, novas: conferirConquistas(c) };
   },
 };

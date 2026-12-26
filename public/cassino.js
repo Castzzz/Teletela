@@ -1955,7 +1955,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     for (let i = 0; i < clientes; i++) gente.push(pessoa(corpo(`cliente${1 + (de + i * 5) % FREGUESES}`), 'cliente'));
   }
   // Clientes especiais (eventos do clicker): entram pela porta, circulam e vão embora no fim do
-  // tempo. O botão em cima deles atende (cassino-clicker-ui.js). A baleia fica enquanto o ×7 dura.
+  // tempo. O botão em cima deles atende (cassino-clicker-ui.js). A baleia fica enquanto o efeito dela dura.
   const especiais = new Map(); // id do evento → pessoa
   const FALA_ESPECIAL = { fiado: 'Cobrar o fiado', baleia: 'Atender a baleia', trapaceiro: 'Pegar o trapaceiro!', azarao: 'Aceitar a aposta', fiscal: 'Falar com o fiscal' };
   function atualizarEspeciais() {
