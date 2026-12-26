@@ -2697,7 +2697,7 @@ O botão aparece em cima da transmissão (`controleRemoto.botao`) quando o servi
   - `TELINHA_OZONE_X11=1` abre o app pelo XWayland, pra quem tem NVIDIA e a transmissão trava. Não é automático.
 - Teste de tela: `tests/controle-remoto-browser.cjs` (`EMPRESTA=linux` faz o lado do Linux, com dois monitores). O programa de verdade não roda em teste, porque criaria mouse e teclado na sessão.
 - **Windows** (`electron/controle-remoto.cjs` → `teletela-controle.exe`): controle de Xbox virtual pelo ViGEmBus, que a pessoa instala uma vez, e `SendInput` pra teclado e mouse. Transmitindo uma **janela**, tudo fica preso ao programa dela; com a **tela inteira**, a pessoa mexe no PC todo (o aviso diz isso). Tecla Windows nunca passa. Um segundo sem sinal solta tudo.
-- **Tomar de volta:** botão ou `Ctrl+Alt+F12`, que funciona com o jogo na frente. `setGlobalHotkeys` limpa os atalhos, por isso chama `controleRemoto.atalho()`.
+- **Tomar de volta:** botão ou `Ctrl+Alt+F12` (no Linux `Ctrl+Shift+F12`, porque o outro troca de terminal; no Wayland veja abaixo), que funciona com o jogo na frente. `setGlobalHotkeys` limpa os atalhos, por isso chama `controleRemoto.atalho()`.
 - **Limites:** jogo aberto como administrador ignora o teclado e mouse simulados; antitrapaça pode recusar; o ViGEmBus foi arquivado pelo autor (funciona, sem versões novas).
 - **Testes:** `go test ./sfu` (repasse), `tests/controle-remoto.test.js` e `tests/controle-remoto-browser.cjs` (ajudante de mentira: nada é apertado no PC; a segunda partida bloqueia o caminho direto).
 
