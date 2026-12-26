@@ -136,6 +136,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       if (c.barraca) e.barraca = c.barraca.map(o => o ? { ...o } : null);
       if (c.materiais) e.materiais = { ...c.materiais };
       if (c.perfilDrop) e.perfilDrop = [...c.perfilDrop];
+      e.harmSeed = R.hashChaveHarm(chave);
       if (c.troca) e.trocas = [{ id: 1, da: { ...c.troca.da }, quer: { ...c.troca.quer } }];
       if (c.arvoreMurcha) e.arvores = [{ tipo: c.arvoreMurcha, colheitas: 0, murcha: true, revivida: false, ajuda: true, pronto: null }];
       R.garantirFazendaLayout(e);
@@ -430,6 +431,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       salvar();
       if (teste) { const c = fichas.pegar(chave, nome); if (c.saldo < R.FICHAS_TEMPORADA) fichas.ajustar(chave, R.FICHAS_TEMPORADA - c.saldo); }
     }
+    if (!Number.isInteger(j.estado.harmSeed)) { j.estado.harmSeed = R.hashChaveHarm(chave); salvar(); }
     if (nome && j.nome !== nome) j.nome = texto(nome, 40);
     sincronizarVilaNoEstado(chave, j.estado);
     R.avancar(j.estado, agora());
@@ -498,8 +500,12 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
 
   const ACOES_JORNAL = new Set(['porNaBarraca', 'tirarDaBarraca', 'comprarBarraca', 'destacarBarraca', 'encherCaixa', 'pedirAjudaCaixa', 'ajudarCaixa', 'despacharCarga', 'trocarCarga', 'pedirAjudaArvore', 'reviverArvore', 'cortarArvore', 'proporTroca', 'cancelarTroca', 'aceitarTroca', 'doarVila', 'criarPedido', 'cancelarPedido', 'doarPedido', 'regarAmigo', 'aplaudirMural', 'encerrarTemporada', 'pular']);
   const JORNAL_TTL = 3000;
+  const ESGOTADO_TTL = R.HORA; // anúncios esgotados/trocados persistem carimbados no Jornal por 1 hora
+  let ofertasEsgotadas = [], trocasEsgotadas = [];
   function montarBaseJornal(t) {
     if (cacheJornal && t - cacheJornal.em < JORNAL_TTL) return cacheJornal;
+    ofertasEsgotadas = ofertasEsgotadas.filter(x => t - x.em < ESGOTADO_TTL);
+    trocasEsgotadas = trocasEsgotadas.filter(x => t - x.em < ESGOTADO_TTL);
     const ofertas = [], ajudas = [], trocas = [];
     for (const [k, j] of jogadores) {
       const e = j.estado;
@@ -508,7 +514,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       (e.barraca || []).forEach((o, vaga) => {
         if (!o) return;
         const destaque = Boolean(e.barracaDestaque && e.barracaDestaque.vaga === vaga && t - e.barracaDestaque.em < R.BARRACA.destaqueDura);
-        ofertas.push({ ...meta, vaga, item: o.item, qtd: o.qtd, preco: o.preco, destaque });
+        ofertas.push({ ...meta, vaga, item: o.item, qtd: o.qtd, preco: o.preco, destaque, artesanal: o.artesanal || 0 });
       });
       // Só lê a carga em memória (sem rodar R.avancar em todas as fazendas!) — ignora se já venceu
       if (e.carga && !(e.carga.vence != null && e.carga.vence <= t)) {
@@ -524,17 +530,58 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       }
     }
     ofertas.sort((a, b) => Number(b.destaque) - Number(a.destaque));
-    cacheJornal = { em: t, ofertas: ofertas.slice(0, 60), ajudas: ajudas.slice(0, 40), trocas: trocas.slice(0, 40) };
+    const todasOfertas = [...ofertas, ...ofertasEsgotadas].slice(0, 60);
+    const todasTrocas = [...trocas, ...trocasEsgotadas].slice(0, 40);
+    cacheJornal = { em: t, ofertas: todasOfertas, ajudas: ajudas.slice(0, 40), trocas: todasTrocas };
     return cacheJornal;
+  }
+  function calcularDemandaVizinhanca(chave, t) {
+    const mapa = new Map();
+    const marcar = (item, amigoChave, motivo, urgente) => {
+      if (!item || !R.ehNegociavel(item)) return;
+      let reg = mapa.get(item);
+      if (!reg) { reg = { item, amigos: new Set(), urgente: false, motivo }; mapa.set(item, reg); }
+      reg.amigos.add(amigoChave);
+      if (urgente && !reg.urgente) { reg.urgente = true; reg.motivo = motivo; }
+    };
+    for (const [k, j] of jogadores) {
+      if (k === chave) continue;
+      const e = j.estado;
+      if (e.carga && !(e.carga.vence != null && e.carga.vence <= t)) {
+        for (const cx of e.carga.caixas || []) {
+          if (!cx.cheia) marcar(cx.item, k, 'Carga', true);
+        }
+      }
+      if (e.banquete && e.banquete.ate > t) {
+        for (const pr of e.banquete.pratos || []) {
+          if (!pr.entregue) marcar(pr.item, k, 'Banquete', true);
+        }
+      }
+      if (e.niveis?.bar) {
+        const harm = R.harmonizacaoAtiva(e, t);
+        for (const h of Object.values(harm)) {
+          for (const it of h.favoritos || []) marcar(it, k, 'Bar', false);
+        }
+      }
+    }
+    for (const p of pedidos) {
+      if (p.chave !== chave && p.recebido < p.qtd) marcar(p.item, p.chave, 'Pedido', true);
+    }
+    return [...mapa.values()]
+      .map(r => ({ item: r.item, amigos: r.amigos.size, urgente: r.urgente, motivo: r.motivo }))
+      .sort((a, b) => Number(b.urgente) - Number(a.urgente) || b.amigos - a.amigos)
+      .slice(0, 8);
   }
   function jornal(chave) {
     const t = agora();
     const base = montarBaseJornal(t);
     const ofertas = base.ofertas.map(o => ({ ...o, ehEu: o.chave === chave }))
-      .sort((a, b) => Number(b.destaque) - Number(a.destaque) || Number(a.ehEu) - Number(b.ehEu));
+      .sort((a, b) => Number(Boolean(a.esgotado)) - Number(Boolean(b.esgotado)) || Number(b.destaque) - Number(a.destaque) || Number(a.ehEu) - Number(b.ehEu));
     const ajudas = base.ajudas.filter(a => a.chave !== chave).map(a => ({ ...a, ehEu: false }));
-    const trocas = base.trocas.map(tr => ({ ...tr, ehEu: tr.chave === chave }));
-    return { ofertas, ajudas, trocas, mutirao: resumoMutirao(chave), vila: resumoVila(chave), pedidos: resumoPedidos(chave), mural: resumoMural(chave), agora: t };
+    const trocas = base.trocas.map(tr => ({ ...tr, ehEu: tr.chave === chave }))
+      .sort((a, b) => Number(Boolean(a.esgotado)) - Number(Boolean(b.esgotado)));
+    const demanda = calcularDemandaVizinhanca(chave, t);
+    return { ofertas, ajudas, trocas, demanda, mutirao: resumoMutirao(chave), vila: resumoVila(chave), pedidos: resumoPedidos(chave), mural: resumoMural(chave), agora: t };
   }
 
   const inteiro = v => Number.isSafeInteger(v) && v >= 0 && v < 100;
@@ -911,6 +958,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = rodar(e => R.acoes.aceitarTroca(e, oferta), { renda: false, gravarJa: false });
           if (r.ok) {
             R.concluirTrocaDono(outro.estado, p.id);
+            trocasEsgotadas.unshift({ ...perfilMeta(p.chave, outro.nome || 'Alguém'), id: oferta.id, da: oferta.da, quer: oferta.quer, esgotado: true, trocadoPor: nome || 'Alguém', em: t });
+            if (trocasEsgotadas.length > 24) trocasEsgotadas.length = 24;
             salvarJa();
             for (const s of conectados.get(p.chave) || []) s.emit('cassino-troca', { nome: nome || 'Alguém', da: oferta.da, quer: oferta.quer });
             r.troca = oferta;
@@ -985,10 +1034,19 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = rodar(e => R.acoes.comprarDaBarraca(e, oferta), { renda: false, gravarJa: false });
           if (r.ok) {
             const nomeOutro = outro.nome;
+            const destaque = Boolean(outro.estado.barracaDestaque && outro.estado.barracaDestaque.vaga === p.vaga && t - outro.estado.barracaDestaque.em < R.BARRACA.destaqueDura);
             comFichas(p.chave, nomeOutro, pegar(p.chave, nomeOutro), e => R.venderDaBarraca(e, p.vaga), { renda: false, gravarJa: false });
+            const soc = R.recompensaSocialBarraca(outro.estado, j.estado, oferta, p.chave, chave, t);
+            const vilaVendOk = soc.vilaVendedor > 0 ? Boolean(somarVila(p.chave, nomeOutro, soc.vilaVendedor, true)) : false;
+            const vilaCompOk = soc.vilaComprador > 0 ? Boolean(somarVila(chave, nome, soc.vilaComprador, true)) : false;
+            ofertasEsgotadas.unshift({ ...perfilMeta(p.chave, nomeOutro || 'Alguém'), vaga: p.vaga, item: oferta.item, qtd: oferta.qtd, preco: oferta.preco, destaque, artesanal: oferta.artesanal || 0, esgotado: true, compradoPor: nome || 'Alguém', em: t });
+            if (ofertasEsgotadas.length > 30) ofertasEsgotadas.length = 30;
             salvarJa(); // as duas contas de uma vez
-            for (const s of conectados.get(p.chave) || []) s.emit('cassino-barraca', { nome: nome || 'Alguém', item: oferta.item, qtd: oferta.qtd, preco: oferta.preco });
-            r = { ok: true, valor: oferta.preco, amigo: { chave: p.chave, nome: nomeOutro, estado: visao(outro) } };
+            const aviso = { nome: nome || 'Alguém', item: oferta.item, qtd: oferta.qtd, preco: oferta.preco };
+            if (soc.valesVendedor > 0) aviso.vales = soc.valesVendedor;
+            if (vilaVendOk) aviso.vila = soc.vilaVendedor;
+            for (const s of conectados.get(p.chave) || []) s.emit('cassino-barraca', aviso);
+            r = { ok: true, valor: oferta.preco, artesanal: oferta.artesanal || 0, vila: vilaCompOk ? soc.vilaComprador : 0, amigo: { chave: p.chave, nome: nomeOutro, estado: visao(outro) } };
           }
           break;
         }
@@ -1192,28 +1250,40 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           e.maestria ??= {};
           if (prox >= 2) {
             e.fabricas.moinho ??= { fila: [] };
-            if (!e.bichos.galinha?.length) e.bichos.galinha = [{ comeu: null, nome: R.NOMES_BICHOS.galinha[0] }];
-            e.stats.colheitas = Math.max(e.stats.colheitas || 0, 15);
+            e.bichos.galinha ??= [];
+            while (e.bichos.galinha.length < 2) e.bichos.galinha.push({ comeu: null, nome: R.NOMES_BICHOS.galinha[e.bichos.galinha.length] });
+            e.stats.colheitas = Math.max(e.stats.colheitas || 0, 35);
+            e.stats.fabricas = Math.max(e.stats.fabricas || 0, 10);
           }
           if (prox >= 3) {
             e.fabricas.padaria ??= { fila: [] };
-            e.stats.fabricas = Math.max(e.stats.fabricas || 0, 30);
-            e.niveis.canteiros = Math.max(e.niveis.canteiros || 0, 3); // 8 canteiros
+            e.stats.fabricas = Math.max(e.stats.fabricas || 0, 120);
+            e.niveis.canteiros = Math.max(e.niveis.canteiros || 0, 5); // 10 canteiros
+            e.stats.cargas = Math.max(e.stats.cargas || 0, 6);
+            e.maestria.moinho = Math.max(e.maestria.moinho || 0, R.MAESTRIA_METAS[0]);
           }
           if (prox >= 4) {
             e.fabricas.cafeteria ??= { fila: [] };
-            e.niveis.terreno = Math.max(e.niveis.terreno || 0, 1);
-            e.stats.cargas = Math.max(e.stats.cargas || 0, 4);
-            e.maestria.moinho = Math.max(e.maestria.moinho || 0, R.MAESTRIA_METAS[0]);
+            e.arvores ??= [];
+            while (e.arvores.length < 2) e.arvores.push({ tipo: 'laranjeira', colheitas: 0, murcha: false, revivida: false, ajuda: false, pronto: t + R.HORA });
+            e.niveis.terreno = Math.max(e.niveis.terreno || 0, 2);
+            e.stats.cargas = Math.max(e.stats.cargas || 0, 20);
+            e.stats.fabricas = Math.max(e.stats.fabricas || 0, 450);
+            e.maestria.moinho = Math.max(e.maestria.moinho || 0, R.MAESTRIA_METAS[1]);
           }
           if (prox >= 5) {
             e.fabricas.laticinio ??= { fila: [] };
+            e.fabricas.confeitaria ??= { fila: [] };
             e.bichos.vaca ??= [];
-            while (e.bichos.vaca.length < 3) e.bichos.vaca.push({ comeu: null, nome: R.NOMES_BICHOS.vaca[e.bichos.vaca.length] });
-            e.niveis.canteiros = Math.max(e.niveis.canteiros || 0, 9); // 14 canteiros
-            e.stats.cargas = Math.max(e.stats.cargas || 0, 10);
-            e.maestria.padaria = Math.max(e.maestria.padaria || 0, R.MAESTRIA_METAS[0]);
+            while (e.bichos.vaca.length < 4) e.bichos.vaca.push({ comeu: null, nome: R.NOMES_BICHOS.vaca[e.bichos.vaca.length] });
+            e.niveis.canteiros = Math.max(e.niveis.canteiros || 0, 13); // 18 canteiros
+            e.niveis.terreno = Math.max(e.niveis.terreno || 0, 3);
+            e.stats.cargas = Math.max(e.stats.cargas || 0, 45);
+            e.maestria.moinho = Math.max(e.maestria.moinho || 0, R.MAESTRIA_METAS[1]);
+            e.maestria.padaria = Math.max(e.maestria.padaria || 0, R.MAESTRIA_METAS[1]);
+            e.maestria.cafeteria = Math.max(e.maestria.cafeteria || 0, R.MAESTRIA_METAS[1]);
           }
+          e.marcoMax = Math.max(e.marcoMax || 1, prox);
           const totalC = R.nivel(e, 'canteiros') + R.arvore(e, 'canteiros') + (e.niveis.horta || 0) * R.HORTA_CANTEIROS;
           while (e.canteiros.length < totalC) e.canteiros.push({ cultura: 'trigo', plantado: t });
           R.garantirFazendaLayout(e);
@@ -1263,6 +1333,11 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           e.fazendaDecor ??= {};
           for (const id of Object.keys(R.DECOR_FAZENDA)) e.fazendaDecor[id] = true;
           e.fazendaTemas ??= { primavera: true };
+          e.stats ??= {};
+          e.stats.colheitas = Math.max(e.stats.colheitas || 0, 100);
+          e.stats.fabricas = Math.max(e.stats.fabricas || 0, 500);
+          e.stats.cargas = Math.max(e.stats.cargas || 0, 50);
+          e.marcoMax = 5;
           for (const id of Object.keys(R.TEMAS_FAZENDA)) e.fazendaTemas[id] = true;
           if (!e.clicker) for (const [id, m] of Object.entries(R.MAQUINAS)) e.maquinas[id] = m.max;
           // clicker: prédio inteiro aberto, 100 de cada máquina e um saldo pra testar a loja
