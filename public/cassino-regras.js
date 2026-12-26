@@ -172,7 +172,16 @@ export const FAMA = {
 };
 export const FAMA_BONUS = 0.05;
 export const nivelFama = (e, id) => FAMA[id].metas.filter(m => (e.fama?.[id] || 0) >= m).length;
-// Soma o que foi apostado (ou 1 mão). Devolve o nível novo quando subiu, senão 0.
+// Depois das 5 estrelas a fama não para: cada vez que o total daquele jogo dobra vale um nível de lenda,
+// +3% de F$ na casa toda. Dobrar segura sozinho: quem aposta muito mais ganha só uns níveis a mais.
+export const LENDA_BONUS = 0.03;
+export function nivelLenda(e, id) {
+  const topo = FAMA[id].metas.at(-1), feito = e.fama?.[id] || 0;
+  return feito < topo * 2 ? 0 : Math.floor(Math.log2(feito / topo));
+}
+export const metaLenda = (e, id) => FAMA[id].metas.at(-1) * 2 ** (nivelLenda(e, id) + 1);
+export const lendaTotal = e => Object.keys(FAMA).reduce((t, id) => t + nivelLenda(e, id), 0);
+// Soma o que foi apostado (ou 1 mão). Devolve o nível novo quando subiu (6 em diante é lenda), senão 0.
 export function registrarFama(e, id, quanto, agora) {
   const f = FAMA[id];
   if (!f || !(quanto > 0)) return 0;
@@ -184,9 +193,9 @@ export function registrarFama(e, id, quanto, agora) {
     if (quanto <= 0) return 0;
     e.famaHoje[id] = (e.famaHoje[id] || 0) + quanto;
   }
-  const antes = nivelFama(e, id);
+  const nivel = () => nivelFama(e, id) + nivelLenda(e, id), antes = nivel();
   e.fama[id] = (e.fama[id] || 0) + quanto;
-  const depois = nivelFama(e, id);
+  const depois = nivel();
   return depois > antes ? depois : 0;
 }
 
@@ -410,6 +419,7 @@ export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, cult
     conquistas: {},
     cliquesRecentes: [],
     fama: {}, famaHoje: {},
+    tutorial: novoTutorial(),
     cardapio: ['trigo', 'milho'],
     ...(clickerLigado ? { clicker: comHeranca(CK.novoClicker(agora), legado), maquinas: { domino: 1 } } : {}),
   }))), agora);
@@ -1318,26 +1328,10 @@ export function alavancaQuenteRestante(e, agora) {
   return e?.alavancaQuenteAte && agora < e.alavancaQuenteAte ? e.alavancaQuenteAte - agora : 0;
 }
 
-// Roteiro de Inauguração (5 passos rápidos nos primeiros ~10 min, alternando Fazenda <-> Cassino).
-export const ROTEIRO_INICIO = [
-  { id: 'colheita', mundo: 'roca',    titulo: 'Primeira colheita pro Boteco', desc: 'Colha 3 canteiros na Fazenda (abastece o Bar e ativa Alavanca ×2)', premioF: 50,   premioCoins: 0,   vales: 0,
-    ok: e => (e.stats?.colheitas || 0) >= 3 },
-  { id: 'truco',    mundo: 'cassino', titulo: 'Movimente o salão',            desc: 'Puxe a alavanca 10× e compre sua 1ª mesa de Truco',                 premioF: 0,    premioCoins: 150, vales: 0,
-    ok: e => (e.clicker?.stats?.cliques || 0) >= 10 && (e.clicker?.maq?.truco || 0) >= 1 },
-  { id: 'roca',     mundo: 'roca',    titulo: 'Comece a produção rural',      desc: 'Construa o Moinho e compre 1 Galinha na Fazenda',                   premioF: 300,  premioCoins: 0,   vales: 0,
-    ok: e => Boolean(e.fabricas?.moinho) && (e.bichos?.galinha?.length || 0) >= 1 },
-  { id: 'harm',     mundo: 'cassino', titulo: 'Harmonize o Térreo',           desc: 'Mantenha 1 item favorito do Térreo vendendo no Cardápio do Bar',    premioF: 500,  premioCoins: 200, vales: 0,
-    ok: (e, t) => (harmonizacaoAtiva(e, t)?.terreo?.ativos?.length || 0) >= 1 },
-  { id: 'eco',      mundo: 'cassino', titulo: 'Feche o ciclo do Império',     desc: 'Faça seu 1º Câmbio ou ative 1 Patrocínio em F$ na aba Economia',    premioF: 1000, premioCoins: 300, vales: 2,
-    ok: e => (e.clicker?.stats?.cambios || 0) >= 1 || Object.keys(e.patrocinios || {}).length >= 1 },
-];
-export function estadoRoteiro(e, agora = e?.ultimo || Date.now()) {
-  if (!e?.clicker) return null;
-  const idx = e.roteiro?.passo || 0;
-  if (idx >= ROTEIRO_INICIO.length) return null;
-  const p = ROTEIRO_INICIO[idx];
-  return { ...p, indice: idx, total: ROTEIRO_INICIO.length, pronto: Boolean(p.ok(e, agora)) };
-}
+// Tutorial (cassino-tutorial.js): o passo a passo é todo da tela. Aqui fica só o que mexe na conta: a ajuda de
+// custo (uma por temporada), o adubo que deixa a primeira plantação pronta e as dicas que a pessoa já viu.
+export const TUTORIAL = { premioF: 1850, premioCoins: 650, vales: 2 };
+export const novoTutorial = () => ({ visto: false, premio: false, adubo: false, semDicas: false, dicas: [] });
 export const patrocinioAtivo = (e, id, agora) => Boolean(agora != null && e?.patrocinios?.[id]?.ate && agora < e.patrocinios[id].ate);
 export function custoPatrocinio(e, id, agora = e?.ultimo || Date.now()) {
   const p = PATROCINIOS[id];
@@ -1347,6 +1341,17 @@ export function custoPatrocinio(e, id, agora = e?.ultimo || Date.now()) {
   if (bruto < 1000) return Math.round(bruto / 50) * 50;
   const passo = 10 ** (Math.floor(Math.log10(bruto)) - 1);
   return Math.round(bruto / passo) * passo;
+}
+// Bônus do dia (6.1): com o Poker VIP comprado, 1 hora de produção em F$ vira um bônus dos slots, um por dia.
+// Fica guardado até abrir, nos Portais ou nos Paraguaios, e não entra no ranking. A aposta é 1.000 porque
+// com 5.000 ele sozinho dava uns 4 milhões de coins no mês (scripts/simular-temporada.mjs).
+export const BONUS_DIA = { maquina: 'pokervip', horas: 1, aposta: 1000 };
+export const bonusDiaLiberado = e => (e?.clicker?.maq?.[BONUS_DIA.maquina] || 0) > 0;
+export const bonusDiaGuardado = e => Boolean(e?.bonusDia?.guardado);
+export function custoBonusDia(e, agora = e?.ultimo || Date.now()) {
+  const bruto = CK.fpsBase(e.clicker, ctxClicker(e, agora)) * 3600 * BONUS_DIA.horas;
+  const passo = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, bruto))) - 1);
+  return Math.max(1, Math.round(bruto / passo) * passo);
 }
 // O 7-7-7 da alavanca adianta a roça e as fábricas, mas só um a cada 30 s: clicar mais rápido não rende mais.
 export const SETE_FAZENDA = { min: 2, espera: 30e3 };
@@ -1393,6 +1398,7 @@ export function ctxClicker(e, agora = e?.ultimo || Date.now()) {
     baleiaDura: 1 + arvore(e, 'baleia'),
     alavancaQuente: Boolean(e.alavancaQuenteAte && agora < e.alavancaQuenteAte),
     famaTotal: famaTotal(e),
+    lenda: lendaTotal(e) * LENDA_BONUS,
     lugar: bonusLugar(e),
   };
 }
@@ -2158,18 +2164,42 @@ export const acoes = {
     }
     return { ok: true, id, custo, ate: e.patrocinios[id].ate, prox: e.patrocinios[id].prox };
   },
-  resgatarRoteiro(e, agora) {
-    const rot = estadoRoteiro(e, agora);
-    if (!rot) return { ok: false, erro: 'Roteiro de inauguração já concluído.' };
-    if (!rot.pronto) return { ok: false, erro: 'Complete o objetivo antes de resgatar.' };
-    if (rot.premioF > 0 && e.clicker) {
-      CK.receber(e.clicker, rot.premioF);
-      CK.conferirConquistas(e.clicker);
+  bonusDia(e, agora) {
+    if (!e.clicker || !bonusDiaLiberado(e)) return { ok: false, erro: `Libera com a primeira mesa de ${CK.MAQ[BONUS_DIA.maquina].nome}.` };
+    if (bonusDiaGuardado(e)) return { ok: false, erro: 'Você já tem um bônus guardado: abra nos Portais ou nos Paraguaios.' };
+    if (e.bonusDia?.dia === diaDe(agora)) return { ok: false, erro: 'O bônus de hoje já foi. Amanhã tem outro.' };
+    const c = CK.garantirClicker(e, agora);
+    CK.avancarClicker(c, agora, ctxClicker(e, agora), agora);
+    const custo = custoBonusDia(e, agora);
+    if (c.fat < custo) return { ok: false, erro: 'F$ insuficiente.' };
+    c.fat -= custo;
+    e.bonusDia = { dia: diaDe(agora), guardado: true };
+    return { ok: true, custo };
+  },
+  tutorial(e, op, id, agora) {
+    const tut = e.tutorial ??= novoTutorial();
+    if (op === 'dica') { // a tela já mostrou essa
+      if (typeof id !== 'string' || !/^[a-z]{2,16}$/.test(id)) return { ok: false, erro: 'Dica inválida.' };
+      if (!tut.dicas.includes(id) && tut.dicas.length < 60) tut.dicas.push(id);
+      return { ok: true };
     }
-    if (rot.premioCoins > 0) ganhar(e, rot.premioCoins);
-    if (rot.vales > 0) e.vales = (e.vales || 0) + rot.vales;
-    e.roteiro = { passo: rot.indice + 1 };
-    return { ok: true, passo: rot.indice + 1, premioF: rot.premioF, premioCoins: rot.premioCoins, vales: rot.vales, fim: rot.indice + 1 >= ROTEIRO_INICIO.length };
+    if (op === 'dicas') { tut.semDicas = !tut.semDicas; return { ok: true, semDicas: tut.semDicas }; }
+    if (op === 'adubo') { // só no primeiro tutorial, uma vez
+      if (tut.adubo || tut.visto) return { ok: true, prontos: 0 };
+      tut.adubo = true;
+      let prontos = 0;
+      for (const c of e.canteiros) if (c) { c.plantado = Math.min(c.plantado, agora - tempoCultura(e, c.cultura, agora)); prontos++; }
+      return { ok: true, prontos };
+    }
+    if (op !== 'fim' && op !== 'pular') return { ok: false, erro: 'Ação inválida.' };
+    if (op === 'pular') tut.semDicas = true; // quem já sabe jogar não quer dica pulando na tela
+    tut.visto = true;
+    if (tut.premio) return { ok: true };
+    tut.premio = true;
+    if (e.clicker) { CK.receber(e.clicker, TUTORIAL.premioF); CK.conferirConquistas(e.clicker); }
+    ganhar(e, TUTORIAL.premioCoins);
+    e.vales = (e.vales || 0) + TUTORIAL.vales;
+    return { ok: true, ...TUTORIAL };
   },
   // Visita surpresa: um amigo atravessa a tela; pegar vale 20 min de produção.
   visita(e, agora) {
@@ -2269,6 +2299,8 @@ export function fimTemporada(e, agora) {
   // Preserva o perfil assimétrico como padrão (o servidor também rebalanceia entre jogadores).
   if (Array.isArray(e.perfilDrop) && e.perfilDrop.length === 3) estado.perfilDrop = [...e.perfilDrop];
   if (Number.isInteger(e.harmSeed)) estado.harmSeed = e.harmSeed >>> 0;
+  // Temporada nova não repete o tutorial de quem já fez: só dá a ajuda de custo de novo.
+  if (e.tutorial?.visto) estado.tutorial = { ...novoTutorial(), visto: true, semDicas: Boolean(e.tutorial.semDicas), dicas: [...(e.tutorial.dicas || [])] };
   return { novas, estado };
 }
 export function diaTemporada(e, agora) { return Math.floor((agora - e.inicio) / DIA) + 1; }
@@ -2294,6 +2326,7 @@ export function recuarTempo(e, ms) {
   if (e.banquete) { if (e.banquete.vence != null) e.banquete.vence -= ms; if (e.banquete.volta != null) e.banquete.volta -= ms; }
   if (e.checkin?.ultimoDia != null && ms >= DIA) e.checkin.ultimoDia -= Math.floor(ms / DIA);
   if (e.pedidoProxEm != null) e.pedidoProxEm -= ms;
+  if (e.bonusDia && ms >= DIA) e.bonusDia.dia -= Math.floor(ms / DIA);
   if (ms >= DIA) e.diasPuladosTeste = (e.diasPuladosTeste || 0) + Math.floor(ms / DIA);
   for (const a of e.arvores || []) if (a.pronto != null) a.pronto -= ms;
   if (e.turboAte != null) e.turboAte -= ms;
@@ -2683,6 +2716,8 @@ export function garantirBarracaVagas(e) {
 }
 
 export function garantirFazenda(e, agora = e.ultimo) {
+  // conta de antes do tutorial: já sabe jogar e já ganhou os prêmios do roteiro antigo
+  e.tutorial ??= { ...novoTutorial(), visto: true, premio: true, semDicas: true };
   for (const [id, m] of Object.entries(MELHORIAS)) {
     if (!Number.isFinite(e.niveis[id])) e.niveis[id] = 0;
     else if (e.niveis[id] >= m.valores.length) e.niveis[id] = m.valores.length - 1;

@@ -3,6 +3,7 @@
 // pra mostrar o cofre enchendo e as plantas crescendo entre uma resposta e outra.
 import * as R from './cassino-regras.js';
 import * as CK from './cassino-clicker.js';
+import { criarTutorial } from './cassino-tutorial.js';
 import { criarClickerUI, ABAS_F, linhaLoja, fmtF } from './cassino-clicker-ui.js';
 import { sprite } from './cassino-clicker-arte.js';
 import { criarSons, somDeFicha } from './sons-mesa.js';
@@ -478,6 +479,19 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     teste: () => teste, visivel: () => ativo() && cena === 'cassino' && !visitando, editando: () => editando,
     abrirLoja: aba => abrirLoja(aba), abrirCardapio: () => abrirAjudaBar(), andar: () => andarVisto, irAndar: id => irAndar(id),
     visita: () => (visitando && ativo() && cena === 'cassino' ? visitando : null) });
+  let cofrePct = 0; // quanto do cofre está cheio (0 a 100)
+  const tutorial = criarTutorial({
+    raiz, area: raiz.querySelector('.cassino-jogo'), estado: () => e, saldo: () => saldo || 0, agora, fat: () => clickerUI.fatAgora(), cofre: () => cofrePct / 100, acao,
+    cena: () => cena, trocarCena: nova => trocarCena(nova), abrirLoja: aba => abrirLoja(aba), fecharLoja: () => fecharLoja(), irTerreo: () => irAndar('terreo'),
+    // Nada por cima: visita, edição e janelas abertas escondem o tutorial até fechar.
+    livre: comLoja => ativo() && !visitando && !editando && !editandoFaz && cena !== 'amigos' && (comLoja || !lojaAberta) && !jornalAberto && !marcoModalAberto && !checkinModalAberto && $('.cassino-ajuda-modal')?.hidden !== false,
+    som: qual => { if (qual === 'passo') tocar.tom([[784, 0], [1175, .07]], { onda: 'triangle', dura: .16, volume: .045 }); else tocar.tom([[988, 0]], { onda: 'sine', dura: .12, volume: .035 }); },
+    festa: (g, r) => {
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      tocarFaz('marco_subiu', .6); estourarTela(x, y, 'confete', 26); voarCoinsHud(x, y, 6);
+      showToast(`+${fmtF(g.premioF)} F$, +${fmt(g.premioCoins)} coins e +${g.vales} vales. Boa sorte, chefia!`, 'success', 4500);
+    },
+  });
   function irAndar(id) {
     const novo = R.ehAndar(id) ? id : 'terreo';
     if (novo === andarVisto) return;
@@ -571,7 +585,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     raiz.dataset.mundo = cena;
     if (cena === 'roca') desenharHudFazenda(vendo(), t);
     desenharBadgesMundo(t);
-    desenharRoteiro(t);
+    cofrePct = pct;
+    tutorial.conferir();
   }
 
   function desenharBadgesMundo(t) {
@@ -595,36 +610,6 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       dotCas.hidden = cena === 'cassino' || totalCas === 0;
       if (!dotCas.hidden) { dotCas.textContent = evAtivos ? '!' : String(totalCas); dotCas.title = evAtivos ? 'Cliente especial no salão!' : `${upProntos} melhoria(s) pronta(s) no Cassino!`; }
     }
-  }
-
-  let roteiroRecolhido = false;
-  function desenharRoteiro(t) {
-    const el = $('.hud-roteiro');
-    if (!el) return;
-    const rot = !visitando && e ? R.estadoRoteiro(e, t) : null;
-    el.hidden = !rot;
-    if (!rot) return;
-    const premios = [
-      rot.premioF ? `+${fmtF(rot.premioF)} F$` : '',
-      rot.premioCoins ? `+${fmt(rot.premioCoins)} coins` : '',
-      rot.vales ? `+${rot.vales}V` : '',
-    ].filter(Boolean).join(' · ');
-    if (roteiroRecolhido) {
-      por(el, `<button type="button" class="hud-rot-mini${rot.pronto ? ' pronto' : ''}" data-roteiro-toggle>`
-        + `<span>Passo ${rot.indice + 1}/${rot.total}: <b>${esc(rot.titulo)}</b></span>${rot.pronto ? '<em>Resgatar!</em>' : ''}</button>`);
-      return;
-    }
-    const irBtn = rot.mundo !== cena && !rot.pronto
-      ? `<button type="button" class="cassino-botao pequeno" data-cena-aba="${rot.mundo}">Ir pra ${rot.mundo === 'roca' ? 'Fazenda' : 'Cassino'}</button>`
-      : rot.id === 'eco' && !rot.pronto ? '<button type="button" class="cassino-botao pequeno" data-ck-loja="cambio">Abrir Economia</button>' : '';
-    const resgBtn = rot.pronto
-      ? `<button type="button" class="cassino-botao pequeno ouro" data-resgatar-roteiro>Resgatar (${premios})</button>`
-      : `<span class="hud-rot-premio">${premios}</span>`;
-    por(el, `<div class="hud-rot-caixa${rot.pronto ? ' pronto' : ''}">`
-      + `<span class="hud-rot-passo">${rot.indice + 1}/${rot.total}</span>`
-      + `<div class="hud-rot-info"><strong>${esc(rot.titulo)}</strong><small>${esc(rot.desc)}</small></div>`
-      + `<div class="hud-rot-acoes">${irBtn}${resgBtn}<button type="button" class="hud-rot-min" data-roteiro-toggle title="Recolher">−</button></div>`
-      + `</div>`);
   }
 
   const LS_MARCO_WIDGET = 'teletela-marco-widget';
@@ -1226,7 +1211,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     }
   }
   function tentarAbrirCheckinAuto(x) {
-    if (!x || visitando || aba !== 'roca' || !ativo() || marcoModalAberto || checkinModalAberto) return;
+    if (!x || visitando || tutorial.naFrente() || !x.tutorial?.premio || aba !== 'roca' || !ativo() || marcoModalAberto || checkinModalAberto) return;
     const ck = R.statusCheckin(x, agora());
     if (!ck.disponivel) return;
     const chaveSessao = `teletela_checkin_visto_${ck.hoje}`;
@@ -1982,7 +1967,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     rafMedir = requestAnimationFrame(() => { rafMedir = 0; medirEscala(); medirFazenda(); });
   };
   const obsCena = new ResizeObserver(agendarMedir);
-  for (const el of [raiz, ...raiz.querySelectorAll('.cassino-abas, .cassino-vila-widget, .cassino-visitando, .hud-roteiro, .cassino-edicao-salao-bar, .cassino-edicao-faz-bar, .friend-dock')]) obsCena.observe(el);
+  for (const el of [raiz, ...raiz.querySelectorAll('.cassino-abas, .cassino-vila-widget, .cassino-visitando, .cassino-edicao-salao-bar, .cassino-edicao-faz-bar, .friend-dock')]) obsCena.observe(el);
 
   function htmlPeca(x, tipo, i, pos) {
     const [px, py, gRaw = 0] = pos;
@@ -5596,7 +5581,9 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   // Subiu a fama de um tipo de máquina apostando no jogo dele.
   socket.on('cassino-fama', d => {
     if (!R.CK.MAQ[d.tipo]) return;
-    showToast(`Fama ${'★'.repeat(d.nivel)}: ${R.CK.MAQ[d.tipo].nome} fatura +${Math.round(d.nivel * R.CK.FAMA_MULT * 100)}% de F$ no Seu cassino.`, 'success', 5000);
+    const topo = R.FAMA[d.tipo].metas.length;
+    if (d.nivel > topo) showToast(`Fama ★★★★★ +${d.nivel - topo}: ${R.CK.MAQ[d.tipo].nome} dá mais +${Math.round(R.LENDA_BONUS * 100)}% de F$ na casa toda.`, 'success', 5000);
+    else showToast(`Fama ${'★'.repeat(d.nivel)}: ${R.CK.MAQ[d.tipo].nome} fatura +${Math.round(d.nivel * R.CK.FAMA_MULT * 100)}% de F$ no Seu cassino.`, 'success', 5000);
     ver();
   });
   socket.on('cassino-missao', m => {
@@ -6356,19 +6343,6 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       if (d.marcoAtalho.startsWith('loja:')) return abrirLoja(d.marcoAtalho.slice(5));
       if (d.marcoAtalho === 'carga') return abrirPainelFaz('carga');
       return abrirLoja('construcoes');
-    }
-    if (d.roteiroToggle != null) { roteiroRecolhido = !roteiroRecolhido; desenharRoteiro(agora()); return; }
-    if (d.resgatarRoteiro != null) {
-      const r = await acao('resgatarRoteiro', {}, ev);
-      if (r) {
-        SOM.legado?.();
-        const cx = ev?.clientX || window.innerWidth / 2, cy = ev?.clientY || 120;
-        estourarTela(cx, cy, r.fim ? 'confete' : 'ouro', r.fim ? 22 : 12);
-        if (r.premioCoins > 0) voarCoinsHud(cx, cy, 4);
-        showToast(r.fim ? 'Inauguração concluída! Seu Império Cassino + Fazenda está a todo vapor!' : 'Passo concluído! Recompensa resgatada.', 'success', 3600);
-        desenharRoteiro(agora());
-      }
-      return;
     }
     if (d.friendDockToggle != null) {
       friendDockAberto = d.friendDockToggle === 'abrir' ? true : !friendDockAberto;

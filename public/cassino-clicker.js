@@ -238,7 +238,7 @@ export const MOVIMENTO = { k: 2, p: 3 };
 export const movimento = fps => MOVIMENTO.k * Math.log10(1 + Math.max(0, fps)) ** MOVIMENTO.p;
 
 // Equipe, fama e bar vindos da conta:
-// ctx = { fama: { caca: 0..5, ... }, gg, ll, cardapio: itens diferentes vendendo, famaTotal }.
+// ctx = { fama: { caca: 0..5, ... }, gg, ll, cardapio: itens diferentes vendendo, famaTotal, lenda: +% na casa toda }.
 export const FAMA_MULT = 0.25;    // +25% por nível de fama no F$ da máquina daquele jogo
 export const CARDAPIO_MULT = 0.05; // +5% no F$/s por item diferente vendendo no bar
 const EQUIPE = { gg: { maqs: ['sinuca', 'caca', 'roleta'], mult: 1.5 }, ll: { maqs: ['truco', 'domino', 'vinte', 'mesadados', 'poker'], mult: 1.5 } };
@@ -295,7 +295,7 @@ export const bonusCasa = c => MEL_CASA.reduce((t, [id, m]) => t + (c.mel[id] ? m
 export const multGeral = (c, ctx = {}) => {
   const bCard = ctx.cardapioBonus != null ? ctx.cardapioBonus : (ctx.cardapio || 0) * CARDAPIO_MULT;
   return (1 + bonusCasa(c)) * (1 + bonusConquistas(c)) * MARCO_GERAL ** marcosGerais(c)
-    * (1 + bCard) * (1 + (ctx.imperioFps || 0)) * (1 + (ctx.arvoreFps || 0)) * (ctx.cast ? GERENTE_GERAL : 1);
+    * (1 + bCard) * (1 + (ctx.imperioFps || 0)) * (1 + (ctx.arvoreFps || 0)) * (1 + (ctx.lenda || 0)) * (ctx.cast ? GERENTE_GERAL : 1);
 };
 export const fpsMaquina = (c, id, ctx, geral = multGeral(c, ctx)) => (c.maq[id] || 0) * MAQ[id].fps * multMaquina(c, id, ctx) * geral;
 // F$/s sem eventos (o "rende X/s" da tela e o movimento do bar).

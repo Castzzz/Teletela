@@ -4889,7 +4889,7 @@ body.theme-light .cassino-jornal-caixa {
 .cassino-jornal-corpo .vila-barra i { border-radius: 0 !important; }
 
 /* ==========================================================================
-   ONBOARDING DIA 1 — BADGES VIVOS NO SELETOR DE MUNDO & ROTEIRO DE INAUGURAÇÃO
+   ONBOARDING DIA 1 — BADGES VIVOS NO SELETOR DE MUNDO
    ========================================================================== */
 .hud-dot {
   display: inline-grid; place-items: center; min-width: 1.1rem; height: 1.1rem; padding: 0 .22rem;
@@ -4898,41 +4898,6 @@ body.theme-light .cassino-jornal-caixa {
 .hud-dot[hidden] { display: none; }
 .hud-dot-faz { background: #47a844; color: #fff; }
 .hud-dot-cas { background: #f4b434; color: #2b1500; animation: hud-pulsa 1.8s ease-in-out infinite; }
-
-.hud-roteiro {
-  padding: .35rem .6rem;
-  background: rgb(0 0 0 / 20%);
-  border-bottom: 2px solid #120e16;
-}
-.hud-roteiro[hidden] { display: none; }
-.hud-rot-caixa {
-  display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .65rem;
-  padding: .3rem .55rem;
-  border: 6px solid transparent;
-  border-image: var(--px-card-jogo) 6 fill / 6px stretch;
-  image-rendering: pixelated;
-}
-.hud-rot-caixa.pronto { border-image-source: var(--px-card-pode); }
-.hud-rot-passo {
-  padding: .1rem .38rem; border: 2px solid #120e16; background: #f4b434; color: #2b1500;
-  font-family: var(--px-fonte); font-weight: 400; font-size: .92rem;
-}
-.hud-rot-info { flex: 1; min-width: 12rem; display: grid; gap: .06rem; }
-.hud-rot-info strong { font-family: var(--px-fonte); font-weight: 400; font-size: 1.05rem; color: var(--text-header); }
-.hud-rot-info small { font-size: .74rem; color: var(--text-muted); }
-.hud-rot-acoes { display: inline-flex; align-items: center; gap: .35rem; margin-left: auto; }
-.hud-rot-premio { font-family: var(--px-fonte); font-weight: 400; font-size: .92rem; color: var(--px-ouro); }
-.hud-rot-min {
-  width: 24px; height: 24px; border: 2px solid #120e16; background: rgb(0 0 0 / 30%);
-  color: var(--text-muted); font-family: var(--px-fonte); cursor: pointer;
-}
-.hud-rot-mini {
-  display: inline-flex; align-items: center; gap: .5rem; padding: .16rem .5rem; cursor: pointer;
-  border: 5px solid transparent; border-image: var(--px-card-jogo) 6 fill / 5px stretch;
-  background: none; color: var(--text-header); font-family: var(--px-fonte); font-size: .92rem;
-}
-.hud-rot-mini.pronto { border-image-source: var(--px-card-pode); }
-.hud-rot-mini em { font-style: normal; color: #ffe478; }
 
 /* ==========================================================================
    NOTIFICAÇÕES GERAIS 9-SLICE PIXEL ART (CASSINO, FAZENDA & AMIGOS)
@@ -5150,7 +5115,7 @@ body.theme-light .cassino-jornal-caixa {
 .cassino-palco > :is(.cassino-edicao-salao-bar, .cassino-edicao-faz-bar) { position: static; flex: none; transform: none; width: auto; max-width: none; margin: .35rem .5rem; }
 .cassino-palco:has(> .cassino-cena[data-cena="cassino"][hidden]) > .cassino-edicao-salao-bar,
 .cassino-palco:has(> .cassino-cena[data-cena="roca"][hidden]) > .cassino-edicao-faz-bar { display: none; }
-.cassino-palco:has(> :is(.cassino-edicao-salao-bar, .cassino-edicao-faz-bar):not([hidden])) :is(.hud-roteiro, .cassino-vila-widget, .ck-placa-andar) { display: none; }
+.cassino-palco:has(> :is(.cassino-edicao-salao-bar, .cassino-edicao-faz-bar):not([hidden])) :is(.cassino-vila-widget, .ck-placa-andar) { display: none; }
 .cassino-palco > .friend-dock { position: sticky; flex: none; max-height: none; }
 .cassino-palco:has(> .friend-dock:not([hidden])) :is(.faz-hud-bl, .faz-hud-br, .cassino-zoom-faz) { opacity: 1; pointer-events: auto; }
 
@@ -5161,14 +5126,8 @@ body.theme-light .cassino-jornal-caixa {
   .hud-cofre { flex: 0 1 8rem; min-width: 5.6rem; }
   .cassino-abas-acoes { flex-wrap: nowrap; }
   .cassino-abas-acoes :is(.cassino-editar, .cassino-editar-faz, .cassino-abrir-loja) > span { display: none; }
-  .hud-roteiro { padding: .15rem .4rem; }
-  .hud-rot-caixa { flex-wrap: nowrap; padding: 0 .35rem; }
-  .hud-rot-info { min-width: 0; }
   /* só cabe um texto: fica o que diz o que fazer, não o título */
-  .hud-rot-caixa:not(.pronto) .hud-rot-info strong, .hud-rot-caixa.pronto .hud-rot-info small, :is(.edicao-salao-dica, .edicao-faz-dica) { display: none; }
-  .hud-rot-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hud-rot-info small { color: var(--text-header); line-height: 1.2; }
-  .hud-rot-acoes { flex: none; }
+  :is(.edicao-salao-dica, .edicao-faz-dica) { display: none; }
   .cassino-vila-widget { flex-wrap: nowrap; padding-block: .2rem; }
   .vila-widget-bloco { min-width: 0; }
   .vila-widget-bloco strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -5198,7 +5157,6 @@ body.theme-light .cassino-jornal-caixa {
   .cassino-abas-acoes { width: auto; padding-top: 0; border-top: 0; gap: .2rem; }
   #jogo-cassino .hud-recursos { flex: 1 1 0; min-width: 0; gap: .25rem; }
   .hud-temp { display: none; }
-  .hud-rot-premio { display: none; }
   .hud-recurso { padding-inline: .3rem; }
   .hud-cofre { flex: 1 1 4rem; min-width: 4rem; }
   .vila-widget-stat + .vila-widget-stat { display: none; }

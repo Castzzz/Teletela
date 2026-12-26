@@ -46,6 +46,7 @@ export function criarComilanca({
   agora = Date.now,
   aoApostar = () => {},
   aoAcertar = () => {},
+  bonusDia = { aposta: 0, tem: () => false, usar: () => false }, // comprado com F$ no Seu cassino
   sortearInt = randomInt,
   vaquinhaContagemMs = VAQUINHA_CONTAGEM_MS,
   vaquinhaExpiraMs = VAQUINHA_EXPIRA_MS,
@@ -430,6 +431,11 @@ export function criarComilanca({
       if (!chave) return cb({ erro: 'Entre na sua conta pra jogar.' });
       const carteira = () => fichas.resumo(chave, user.name);
       const acao = pedido?.acao;
+      // Bônus grátis guardado: primeiro o presente da versão, depois o bônus do dia
+      const guardado = () => {
+        const doDia = usaram.has(chave) && bonusDia.tem(chave);
+        return { presente: !usaram.has(chave) || doDia, presenteDia: doDia, presenteAposta: doDia ? bonusDia.aposta : PRESENTE.aposta };
+      };
 
       if (acao === 'ver') {
         const sala = garantirSala(chave, user, socket);
@@ -437,7 +443,7 @@ export function criarComilanca({
         emitirLobby();
         return cb({
           carteira: carteira(),
-          presente: !usaram.has(chave),
+          ...guardado(),
           minhaChave: chave,
           sala: resumoSala(sala),
           salas: listarSalasAbertas(),
@@ -682,16 +688,18 @@ export function criarComilanca({
 
       // ---- Giros individuais / Host (com broadcast + Caronas) ----
       if (acao === 'presente') {
-        if (usaram.has(chave)) return cb({ erro: 'Você já abriu o seu presente.', presente: false });
+        const brinde = guardado(), aposta = brinde.presenteAposta;
+        if (!brinde.presente) return cb({ erro: 'Você já abriu o seu presente.', ...brinde });
         const t = agora();
         if (t - (ultimoGiro.get(chave) || 0) < INTERVALO) return cb({ erro: 'Calma, a turma ainda está comendo.' });
         ultimoGiro.set(chave, t);
-        usaram.add(chave); gravar();
-        const jogada = motor.jogar(PRESENTE.aposta, PRESENTE.modo);
+        if (brinde.presenteDia) bonusDia.usar(chave);
+        else { usaram.add(chave); gravar(); }
+        const jogada = motor.jogar(aposta, PRESENTE.modo);
         const premio = Math.round(jogada.total);
         fichas.pegar(chave, user.name);
         fichas.mover(chave, premio);
-        aoAcertar(chave, 'comilanca', 0, premio);
+        if (!brinde.presenteDia) aoAcertar(chave, 'comilanca', 0, premio); // o do dia é produção, não sorte
         aoMudarFichas();
         const jogadaObj = { base: { eventos: jogada.base.eventos }, bonus: jogada.bonus.map(r => ({ eventos: r.eventos, ...(r.saideira ? { saideira: true } : {}) })), fator: jogada.fator, modo: PRESENTE.modo };
         const sala = salas.get(chave);
@@ -705,12 +713,12 @@ export function criarComilanca({
           if (io && sala.espectadores.size) {
             io.to(salaRoom(chave)).except(socket.id).emit('comilanca:jogada', {
               hostChave: chave, hostNome: sala.nome, jogadaSeq: sala.jogadaSeq, modo: PRESENTE.modo,
-              apostaHost: PRESENTE.aposta, custoHost: 0, turbo: Boolean(sala.turbo), premioHost: premio, jogada: jogadaObj,
+              apostaHost: aposta, custoHost: 0, turbo: Boolean(sala.turbo), premioHost: premio, jogada: jogadaObj,
             });
           }
           emitirSala(sala);
         }
-        return cb({ carteira: carteira(), premio, presente: false, jogadaSeq: sala?.jogadaSeq || 0, jogada: jogadaObj });
+        return cb({ carteira: carteira(), premio, ...guardado(), jogadaSeq: sala?.jogadaSeq || 0, jogada: jogadaObj });
       }
 
       const modo = acao === 'comprar-bonus' ? 'bonus' : acao === 'comprar' ? pedido.modo : acao === 'girar' ? 'girar' : null;

@@ -185,6 +185,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     pend -= n; pendValor -= v; enviando = v; enviandoN = n;
     const r = await acao('clicker', { op: 'cliques', n });
     enviando = 0; enviandoN = 0;
+    desenhar(); // a resposta desenhou com estes cliques contados em dobro, e o botão de comprar acendia sem ter F$
     if (r?.fazendaMin) mostrarBoostFazenda(`Fazenda +${r.fazendaMin} min!`, '7-7-7 adiantou plantações e fábricas');
     if (r?.novas?.length) avisarConquistas(r.novas);
     if (pend) timerLote = setTimeout(mandarCliques, 1000);
@@ -561,6 +562,8 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     if (d.ckMel) { if (travado) semF(); else simples('melhoria', d.ckMel, `${K.MELHORIAS[d.ckMel].nome}: ${K.MELHORIAS[d.ckMel].efeito.toLowerCase()}.`); return true; }
     if (d.ckGer) { if (travado) semF(); else simples('gerente', d.ckGer, `${K.MAQ[d.ckGer].nome} tem supervisor: rende mesmo com você fora.`); return true; }
     if (d.ckCambio != null) { if (travado) semF(); else cambio(); return true; }
+    if (d.ckBonusDia != null) { if (travado) semF(); else comprarBonusDia(); return true; }
+    if (d.ckAbrirSlot) { document.querySelector(`.salao-cartao[data-jogo="${d.ckAbrirSlot}"]`)?.click(); return true; }
     if (d.ckPat) { if (travado) semF(); else patrocinar(d.ckPat); return true; }
     if (d.ckEvento) { pegarEvento(Number(d.ckEvento), ev); return true; }
     if (d.ckCardapio != null) { if (abrirCardapio) abrirCardapio(); return true; }
@@ -661,11 +664,38 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
   function famaDe(e, id) {
     const f = R.FAMA[id];
     if (!f) return null;
-    const n = R.nivelFama(e, id), feito = Math.floor(e.fama?.[id] || 0), meta = f.metas[n];
-    const conta = meta ? `${feito.toLocaleString('pt-BR')} de ${meta.toLocaleString('pt-BR')}` : 'no máximo';
-    return { n, resumo: f.maos ? `${conta} mãos` : meta ? `${conta} ${f.jogo}` : conta,
-      dica: `Fama ${n} de ${f.metas.length}: ${f.maos ? 'jogue poker valendo coins' : 'aposte ' + f.jogo} e este jogo fatura +${Math.round(K.FAMA_MULT * 100)}% de F$ por nível. Com ${R.MESA_CHEIA.pessoas} pessoas ou mais na mesa sobe mais rápido. Zera na temporada.`,
-      estrelas: `<span class="cassino-fama">${'★'.repeat(n)}<i>${'★'.repeat(f.metas.length - n)}</i></span>` };
+    const n = R.nivelFama(e, id), lenda = R.nivelLenda(e, id), feito = Math.floor(e.fama?.[id] || 0), meta = f.metas[n] ?? R.metaLenda(e, id);
+    const conta = `${fmtF(feito)} de ${fmtF(meta)}`, casa = Math.round(R.LENDA_BONUS * 100);
+    const bonus = [n ? `+${Math.round(n * K.FAMA_MULT * 100)}%` : '', lenda ? `casa +${lenda * casa}%` : ''].filter(Boolean).join(' · ');
+    return { n, lenda, bonus, resumo: f.maos ? `${conta} mãos` : `${conta} ${f.jogo}`,
+      dica: `Fama: ${f.maos ? 'jogue poker valendo coins' : 'aposte ' + f.jogo}. Cada estrela dá +${Math.round(K.FAMA_MULT * 100)}% de F$ neste jogo; depois da 5ª, cada vez que o total dobra a casa toda ganha +${casa}%, sem limite. Com ${R.MESA_CHEIA.pessoas} pessoas ou mais na mesa sobe mais rápido. Zera na temporada.`,
+      estrelas: `<span class="cassino-fama">${'★'.repeat(n)}<i>${'★'.repeat(f.metas.length - n)}</i>${lenda ? ` +${lenda}` : ''}</span>` };
+  }
+  // Bônus do dia: 1 hora de produção vira um bônus dos slots, guardado até abrir.
+  function htmlBonusDia(e, fat, t) {
+    const b = R.BONUS_DIA, aposta = b.aposta.toLocaleString('pt-BR'), libera = R.bonusDiaLiberado(e), guardado = R.bonusDiaGuardado(e), hoje = e.bonusDia?.dia === R.diaDe(t);
+    const custo = libera ? R.custoBonusDia(e, t) : 0;
+    return linhaLoja({
+      arte: '<img class="ck-px" src="cassino/bau.png" width="32" height="32" alt="" draggable="false">',
+      nome: guardado ? 'Seu bônus está guardado' : 'Bônus do dia', selo: guardado ? 'Pronto' : '',
+      texto: guardado ? `Escolha onde abrir. A aposta é de ${aposta} coins e já está paga.`
+        : !libera ? `Um bônus por dia nos Portais ou nos Paraguaios, pago com F$. Libera com a primeira mesa de ${esc(K.MAQ[b.maquina].nome)}.`
+        : `Um bônus nos Portais ou nos Paraguaios com aposta de ${aposta}, pago com ${b.horas} hora de produção. Um por dia.`,
+      botoes: guardado ? '<button type="button" class="cassino-preco pode" data-ck-abrir-slot="portais">Portais</button><button type="button" class="cassino-preco pode" data-ck-abrir-slot="comilanca">Paraguaios</button>'
+        : !libera ? '<span class="loja-dica-estado">Bloqueado</span>'
+        : hoje ? '<span class="loja-dica-estado">Amanhã tem outro</span>'
+        : botaoF(`data-ck-bonus-dia aria-label="Comprar o bônus do dia por ${fmtF(custo)} F$"`, custo, fat, 'Comprar'),
+      classe: guardado ? ' concluido' : libera ? '' : ' bloqueado',
+    });
+  }
+  async function comprarBonusDia() {
+    await esvaziarCliques();
+    const r = await acao('bonusDia');
+    if (!r) return;
+    som.andar();
+    fx?.estourarTela(window.innerWidth * 0.5, window.innerHeight * 0.42, 'ouro', 14);
+    showToast('Bônus do dia guardado! Escolha onde abrir: Portais ou Paraguaios.', 'success', 4500);
+    desenhar();
   }
   // Compras no painel: bandeja de upgrades 1-clique (Cookie Clicker), máquinas liberadas e próximo andar.
   function htmlCompras(e, c, fat) {
@@ -692,7 +722,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       const qq = qtdDe(c, id, fat, qtd), pode = K.custoMaq(c, id, qq) <= fat;
       const rende = n ? `${fmtF(K.fpsMaquina(c, id, ctx, geral))} F$/s` : `cada uma ${fmtF(K.MAQ[id].fps * K.multMaquina(c, id, ctx) * geral)} F$/s`;
       h += `<div class="ck-compra${n ? '' : ' nova'}${pode ? ' pode-comprar' : ''}">${sprite(id, 30)}`
-        + `<span class="ck-compra-nome"><b>${esc(K.MAQ[id].nome)}</b><small>${n ? `<span class="ck-qtd-tem">${n.toLocaleString('pt-BR')}</span> · ` : ''}${rende}${fama?.n ? ` · <span class="cassino-fama" title="${esc(fama.dica)}">${fama.n}★</span>` : ''}${ctx.lugar[id] ? ` · <span class="ck-lugar-tag" title="Bônus pela arrumação do salão">${bonusPct(ctx.lugar[id])}</span>` : ''}${g ? ` · <span class="ck-guardada" title="O jogo rende igual. Abra espaço em Editar salão pra mesa aparecer">${g} mesa${g > 1 ? 's' : ''} sem lugar</span>` : ''}</small></span>`
+        + `<span class="ck-compra-nome"><b>${esc(K.MAQ[id].nome)}</b><small>${n ? `<span class="ck-qtd-tem">${n.toLocaleString('pt-BR')}</span> · ` : ''}${rende}${fama?.n ? ` · <span class="cassino-fama" title="${esc(fama.dica)}">${fama.n}★${fama.lenda ? `+${fama.lenda}` : ''}</span>` : ''}${ctx.lugar[id] ? ` · <span class="ck-lugar-tag" title="Bônus pela arrumação do salão">${bonusPct(ctx.lugar[id])}</span>` : ''}${g ? ` · <span class="ck-guardada" title="O jogo rende igual. Abra espaço em Editar salão pra mesa aparecer">${g} mesa${g > 1 ? 's' : ''} sem lugar</span>` : ''}</small></span>`
         + botaoCompra(c, id, fat)
         + (n ? `<div class="ck-marco-linha" title="${mesa ? `Com ${mesa} chega mais uma mesa. ` : ''}${prox ? `Com ${prox} rende o dobro${K.materialDe(prox) > mat ? ` e as mesas ganham acabamento em ${K.MATERIAIS[mat + 1].nome.toLowerCase()}` : ''}` : 'Todos os marcos alcançados'}"><span class="ck-marco"><i style="width:${pct}%"></i></span><small>${prox ? `${n}/${prox}` : 'MAX'}</small></div>` : '')
         + '</div>';
@@ -891,7 +921,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
           arte: sprite(id, 44), nome: m.nome, selo: n ? n.toLocaleString('pt-BR') : 'Nova',
           texto: n ? `${fmtF(K.fpsMaquina(c, id, ctx, geral))} F$/s no total · ${fmtF(m.fps * K.multMaquina(c, id, ctx) * geral)} cada${proxMarco ? ` · com ${proxMarco} dobra` : ''}`
             : `Cada uma fatura ${fmtF(m.fps * K.multMaquina(c, id, ctx) * geral)} F$/s${m.vip ? ' · só na Sala VIP' : ''}`,
-          extra: fama ? `<div class="loja-fama" title="${esc(fama.dica)}">${fama.estrelas}<span class="loja-fama-meta">${fama.n ? `+${Math.round(fama.n * K.FAMA_MULT * 100)}% · ` : ''}${esc(fama.resumo)}</span></div>` : '',
+          extra: fama ? `<div class="loja-fama" title="${esc(fama.dica)}">${fama.estrelas}<span class="loja-fama-meta">${fama.bonus ? `${fama.bonus} · ` : ''}${esc(fama.resumo)}</span></div>` : '',
           botoes: botaoCompra(c, id, fat, qtd, ' pequeno') + supBtn,
           classe: ` larga${podeComprar ? ' pode-item' : ''}`,
         });
@@ -977,6 +1007,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
         botoes: botaoF('data-ck-cambio aria-label="Trocar"', preco, fat, 'Trocar'),
         classe: ' ck-cambio',
       });
+      html += `<li class="loja-grupo">Bônus do dia (F$ → rodada nos slots)</li>` + htmlBonusDia(e, fat, t);
       html += `<li class="loja-grupo">Nível do Império (Cassino + Fazenda)</li>`;
       html += `<li class="ck-conq-resumo ck-imp-card">`
         + `<div class="ck-conq-topo"><strong>Império: ${esc(imp.nome)} (Nv. ${imp.nivel}/4)</strong>`

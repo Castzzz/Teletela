@@ -778,8 +778,11 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (!de(R.PATROCINIOS, p.id)) return cb({ erro: 'Patrocínio inválido.' });
           r = rodar(e => R.acoes.patrocinio(e, p.id, t), { renda: false });
           break;
-        case 'resgatarRoteiro':
-          r = rodar(e => R.acoes.resgatarRoteiro(e, t), { renda: false });
+        case 'bonusDia':
+          r = rodar(e => R.acoes.bonusDia(e, t), { renda: false });
+          break;
+        case 'tutorial':
+          r = rodar(e => R.acoes.tutorial(e, p.op, p.id, t), { renda: false });
           break;
         // Cardápio do bar: a lista inteira, na ordem.
         case 'cardapio':
@@ -1430,5 +1433,16 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
 
   // Contas com fama num tipo de máquina (ex.: 'caca' só sobe apostando na Colheita).
   const comFama = tipo => [...jogadores].filter(([chave, j]) => !Object.hasOwn(DEMOS, chave) && (j.estado.fama?.[tipo] || 0) > 0).map(([chave, j]) => [chave, j.nome]);
-  return { conectar, gravar, fama, comFama, verificarTemporada, temporada: () => ({ ...temporada }), parar: () => clearInterval(relogio) };
+  // Bônus do dia, comprado com F$ e aberto na tela dos slots (portais.js e comilanca.js).
+  const bonusDia = {
+    aposta: R.BONUS_DIA.aposta,
+    tem: chave => R.bonusDiaGuardado(jogadores.get(chave)?.estado),
+    usar(chave) {
+      if (!bonusDia.tem(chave)) return false;
+      jogadores.get(chave).estado.bonusDia.guardado = false;
+      salvarJa();
+      return true;
+    },
+  };
+  return { conectar, gravar, fama, bonusDia, comFama, verificarTemporada, temporada: () => ({ ...temporada }), parar: () => clearInterval(relogio) };
 }

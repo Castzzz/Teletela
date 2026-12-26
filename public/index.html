@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="salao.css" />
   <link rel="stylesheet" href="cassino.css" />
   <link rel="stylesheet" href="cassino-clicker.css" />
+  <link rel="stylesheet" href="cassino-tutorial.css" />
   <link rel="stylesheet" href="roleta.css" />
   <link rel="stylesheet" href="aviaozinho.css" />
   <link rel="stylesheet" href="comilanca.css" />
@@ -825,7 +826,7 @@
                 <button type="button" class="cml-reacao-btn" data-reacao="🤡" title="Palhaçada" aria-label="Palhaçada"><i class="cml-reacao" style="--i:4"></i></button>
                 <button type="button" class="cml-reacao-btn" data-reacao="👏" title="Aplausos" aria-label="Aplausos"><i class="cml-reacao" style="--i:5"></i></button>
               </div>
-              <button type="button" class="comilanca-tabua comilanca-presente" hidden>Bônus grátis<small>presente da 6.0</small></button>
+              <button type="button" class="comilanca-tabua comilanca-presente" hidden>Bônus grátis<small>presente da casa</small></button>
               <div class="comilanca-compras-menu" role="group" aria-label="Compras"></div>
               <section class="comilanca-ultimos"><h3>Últimos giros</h3><p class="comilanca-historico">Nenhum ainda.</p></section>
             </div>
@@ -905,7 +906,7 @@
           <div class="portais">
             <!-- Lajes de compra e histórico, à esquerda da máquina -->
             <div class="portais-compras">
-              <button type="button" class="portais-laje portais-presente" hidden><strong>Bônus grátis</strong><small>presente da 6.0</small></button>
+              <button type="button" class="portais-laje portais-presente" hidden><strong>Bônus grátis</strong><small>presente da casa</small></button>
               <button type="button" class="portais-laje portais-comprar" aria-haspopup="dialog" aria-expanded="false" aria-controls="portais-compras-menu">
                 <span class="portais-laje-arte" aria-hidden="true"><span class="portais-portal"></span></span>
                 <strong>Comprar giros grátis</strong><span class="portais-laje-preco"></span>
@@ -1074,11 +1075,10 @@
                   <button type="button" class="cassino-botao pequeno cassino-editar"><img class="px-ic" src="cassino/ui/ic-editar.png" alt="" draggable="false"><span>Editar</span></button>
                   <button type="button" class="cassino-botao pequeno cassino-editar-faz" hidden><img class="px-ic" src="cassino/ui/ic-editar.png" alt="" draggable="false"><span>Editar</span></button>
                   <button type="button" class="cassino-botao pequeno ouro cassino-abrir-loja" data-abrir-loja aria-haspopup="dialog"><img class="px-ic" src="cassino/ui/ic-loja.png" alt="" draggable="false"><span>Loja</span></button>
-                  <span class="cassino-musica-ctrl" title="Música de fundo"><button type="button" class="cassino-botao pequeno so-icone" data-musica-toggle aria-label="Ligar ou silenciar a música de fundo" aria-pressed="true"><img class="px-ic" src="cassino/ui/ic-som.png" alt="" draggable="false"></button><span class="cassino-musica-pop"><input type="range" class="cassino-musica-vol" min="0" max="100" step="1" value="22" aria-label="Volume da música de fundo"></span></span>
+                  <button type="button" class="cassino-botao pequeno so-icone cassino-caderninho" data-tut="ajuda" title="Caderninho do Barman: como tudo funciona" aria-label="Ajuda do jogo">?</button><span class="cassino-musica-ctrl" title="Música de fundo"><button type="button" class="cassino-botao pequeno so-icone" data-musica-toggle aria-label="Ligar ou silenciar a música de fundo" aria-pressed="true"><img class="px-ic" src="cassino/ui/ic-som.png" alt="" draggable="false"></button><span class="cassino-musica-pop"><input type="range" class="cassino-musica-vol" min="0" max="100" step="1" value="22" aria-label="Volume da música de fundo"></span></span>
                 </div>
               </div>
               <div class="cassino-vila-widget" hidden data-abrir-vila role="button" tabindex="0" title="Abrir Cooperativa da Vila, Pedidos e Mural"></div>
-              <div class="hud-roteiro" hidden aria-label="Roteiro de inauguração"></div>
               <div class="cassino-visitando" hidden><button type="button" class="cassino-botao pequeno so-icone" data-visita-nav="-1" title="Amigo anterior" aria-label="Amigo anterior"><img class="px-ic" src="cassino/ui/ic-seta-esq.png" alt="" draggable="false"></button><span class="visita-titulo"></span><button type="button" class="cassino-botao pequeno" data-visita-trocar title="Alternar entre Fazenda e Cassino deste amigo">Ver Cassino</button><button type="button" class="cassino-botao pequeno verde cassino-regar" title="Dar uma mão na fazenda do amigo (+15m Turbo 2× pra ele e +1 Vale pra você)">Dar uma mão</button><button type="button" class="cassino-botao pequeno ouro cassino-ajudar">Ajudar</button><button type="button" class="cassino-botao pequeno so-icone" data-visita-nav="1" title="Próximo amigo" aria-label="Próximo amigo"><img class="px-ic" src="cassino/ui/ic-seta-dir.png" alt="" draggable="false"></button><button type="button" class="cassino-botao pequeno cassino-voltar">Voltar</button></div>
               <div class="cassino-edicao-salao-bar cassino-dica-edicao" hidden><span class="edicao-salao-status"></span><span class="edicao-salao-dica">Arraste livremente (mesmo por cima) · Aperte R pra girar · Salve quando tudo estiver separado.</span><span class="edicao-salao-acoes"><button type="button" class="cassino-botao pequeno" data-salao-auto-org title="Reorganiza todas as peças deste andar sem sobreposições">Auto-organizar</button><button type="button" class="cassino-botao pequeno" data-salao-resetar title="Volta o rascunho para o layout salvo">Desfazer</button><button type="button" class="cassino-botao pequeno" data-salao-cancelar>Cancelar</button><button type="button" class="cassino-botao pequeno verde" data-salao-salvar>Salvar layout</button></span></div>
               <div class="cassino-edicao-faz-bar cassino-dica-edicao-faz" hidden><span class="edicao-faz-status"></span><span class="edicao-faz-dica">Arraste livremente (mesmo por cima) e salve quando estiver tudo separado.</span><span class="edicao-faz-acoes"><button type="button" class="cassino-botao pequeno" data-faz-auto-org title="Reorganiza todas as peças automaticamente sem sobreposições">Auto-organizar</button><button type="button" class="cassino-botao pequeno" data-faz-resetar title="Volta o rascunho para o layout salvo">Desfazer</button><button type="button" class="cassino-botao pequeno" data-faz-cancelar>Cancelar</button><button type="button" class="cassino-botao pequeno verde" data-faz-salvar>Salvar layout</button></span></div>

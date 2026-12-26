@@ -1839,9 +1839,11 @@ const perfilUsuarioComilanca = (memberId) => {
     avatarCrop: avatarV ? normalizeImageCrop(profile?.avatarCrop || archived?.crop) : null,
   };
 };
-const comilanca = criarComilanca({ io, fichas, diretorio: DATA_DIR, perfilDe: perfilUsuarioComilanca, aoApostar, aoAcertar, aoMudarFichas: atualizarMesas });
+// O cassino nasce depois dos slots: por isso as funções, e não o objeto.
+const bonusDia = { get aposta() { return cassino.bonusDia.aposta; }, tem: chave => cassino.bonusDia.tem(chave), usar: chave => cassino.bonusDia.usar(chave) };
+const comilanca = criarComilanca({ io, bonusDia, fichas, diretorio: DATA_DIR, perfilDe: perfilUsuarioComilanca, aoApostar, aoAcertar, aoMudarFichas: atualizarMesas });
 const PORTAIS_LIGADO = process.env.TELINHA_PORTAIS !== '0';
-const portais = criarPortais({ fichas, diretorio: DATA_DIR, aoApostar, aoAcertar, aoMudarFichas: atualizarMesas });
+const portais = criarPortais({ bonusDia, fichas, diretorio: DATA_DIR, aoApostar, aoAcertar, aoMudarFichas: atualizarMesas });
 // Apostas estilo Twitch nos canais de voz (apostas.json)
 const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.isOwner(u), diretorio: DATA_DIR, aoAcertar,
   // Saldo mudou na aposta: as mesas de 21 abertas mostram o valor novo nos assentos.

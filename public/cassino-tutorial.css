@@ -1,0 +1,106 @@
+/* Tutorial, dicas e Caderninho do Seu cassino (cassino-tutorial.js). Papel e madeira nos três temas,
+   de propósito: é a fala de um personagem, não uma janela do app. */
+.tut {
+  --papel: #f6e7c1; --tinta: #3b2415; --tinta2: #7a5636;
+  position: fixed; left: 0; top: 0; z-index: 1020; overflow: hidden; pointer-events: none;
+}
+.tut[hidden], .tut [hidden] { display: none; }
+.tut.centro { background: rgb(12 8 14 / 66%); pointer-events: auto; }
+
+/* Holofote: a sombra enorme escurece tudo em volta. O clique passa direto pro jogo. */
+.tut-foco {
+  position: absolute; border: 3px solid #ffe478;
+  box-shadow: 0 0 0 4px rgb(18 14 22 / 75%), 0 0 0 200vmax rgb(12 8 14 / 58%);
+  transition: left .28s cubic-bezier(.2, .8, .3, 1), top .28s cubic-bezier(.2, .8, .3, 1), width .28s cubic-bezier(.2, .8, .3, 1), height .28s cubic-bezier(.2, .8, .3, 1);
+}
+.tut-foco::after { content: ''; position: absolute; inset: -3px; border: 3px solid #ffe478; animation: tut-pulso 1.5s ease-out infinite; }
+.tut.dica .tut-foco { box-shadow: 0 0 0 4px rgb(18 14 22 / 75%); }
+.tut-mao {
+  position: absolute; filter: drop-shadow(3px 4px 0 rgb(18 14 22 / 55%));
+  transition: left .28s cubic-bezier(.2, .8, .3, 1), top .28s cubic-bezier(.2, .8, .3, 1);
+}
+.tut-mao > * { display: block; animation: tut-toque 1s steps(6) infinite; }
+
+/* Balão */
+.tut-balao {
+  position: absolute; display: grid; grid-template-columns: auto 1fr; gap: .2rem .9rem; align-items: end; box-sizing: border-box;
+  width: min(35rem, calc(100% - 20px)); padding: .5rem .7rem .5rem .6rem; pointer-events: auto;
+  border: 10px solid transparent; border-image: url(cassino/ui/painel-fazenda.png) 6 / 10px stretch;
+  background: var(--papel) padding-box; color: var(--tinta); image-rendering: pixelated;
+  filter: drop-shadow(0 8px 0 rgb(18 14 22 / 35%));
+  transition: left .28s cubic-bezier(.2, .8, .3, 1), top .28s cubic-bezier(.2, .8, .3, 1);
+}
+.tut-balao.entra { animation: tut-entra .3s cubic-bezier(.34, 1.4, .64, 1); }
+.tut-retrato {
+  position: relative; width: 72px; height: 84px; overflow: hidden; align-self: center;
+  border: 3px solid #5b3a20; background: linear-gradient(#d9a55b, #b97a3a); box-shadow: inset 0 0 0 3px rgb(255 238 190 / 45%);
+}
+/* a folha do Barman tem 4 passos de 16×24 por lado; aqui em 5×, do rosto à gravata */
+.tut-retrato i { position: absolute; left: 50%; bottom: -8px; translate: -50% 0; width: 80px; height: 120px; background: url(cassino/gente/barman.png) 0 0 / 320px 480px; image-rendering: pixelated; }
+.tut-balao.falando .tut-retrato i { animation: tut-fala .5s steps(4) infinite; }
+.tut-corpo { display: grid; gap: .25rem; min-width: 0; }
+.tut-nome { justify-self: start; padding: .05rem .5rem; background: #5b3a20; color: #ffe9b8; font-family: var(--px-fonte); font-weight: 400; font-size: .95rem; }
+.tut-fala { margin: 0; min-height: 2.7em; font-size: 1rem; line-height: 1.38; font-weight: 500; color: var(--tinta); text-wrap: pretty; }
+.tut-resto { opacity: 0; }
+.tut-meio:empty { display: none; }
+.tut-conta { display: flex; align-items: center; gap: .55rem; font-family: var(--px-fonte); }
+.tut-conta b { font-weight: 400; font-size: 1.05rem; }
+.tut-conta span { flex: 1; height: 12px; border: 3px solid #5b3a20; background: #d9bd86; }
+.tut-conta i { display: block; height: 100%; background: #58a83c; transition: width .2s; }
+.tut-pe { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .4rem .6rem; min-height: 2.1rem; }
+.tut-pontos { display: flex; gap: 4px; margin-right: auto; }
+.tut-pontos i { width: 8px; height: 8px; background: #d9bd86; box-shadow: inset 0 0 0 2px #a9824f; }
+.tut-pontos i.foi { background: #58a83c; box-shadow: none; }
+.tut-pontos i.aqui { background: #e8952e; box-shadow: 0 0 0 2px #5b3a20; }
+.tut-sair { padding: .25rem .3rem; border: 0; background: none; color: var(--tinta2); font: inherit; font-size: .82rem; text-decoration: underline; cursor: pointer; }
+.tut-sair:hover { color: var(--tinta); }
+.tut-etiqueta { margin-right: auto; color: var(--tinta2); font-size: .82rem; font-weight: 600; }
+.tut.dica .tut-balao { width: min(27rem, calc(100% - 20px)); }
+.tut.dica .tut-fala { font-size: .93rem; min-height: 0; }
+
+/* Baú da ajuda de custo */
+.tut-bau { display: flex; align-items: center; gap: .9rem; padding: .2rem 0; }
+.tut-bau img { animation: tut-bau 1.6s ease-in-out infinite; image-rendering: pixelated; }
+.tut-premios { display: flex; flex-wrap: wrap; gap: .35rem; font-family: var(--px-fonte); }
+.tut-premios b { padding: .12rem .5rem; background: #5b3a20; color: #ffe478; font-weight: 400; }
+
+/* Caderninho */
+.tut-caderno {
+  position: fixed; inset: 0; z-index: 1025; display: grid; place-items: center; padding: 1rem; background: rgb(10 7 5 / 62%);
+}
+.tut-caderno[hidden] { display: none; }
+.tut-cad-caixa {
+  display: flex; flex-direction: column; box-sizing: border-box; width: min(60rem, 100%); max-height: min(46rem, 100%);
+  border: 12px solid transparent; border-image: url(cassino/ui/painel-fazenda.png) 6 / 12px stretch;
+  background: #f6e7c1 padding-box; color: #3b2415; animation: tut-entra .28s cubic-bezier(.34, 1.3, .64, 1);
+}
+.tut-cad-caixa header { display: flex; align-items: center; gap: .8rem; padding: .6rem .8rem; border-bottom: 3px solid #cda768; }
+.tut-cad-caixa header > div { flex: 1; }
+.tut-cad-caixa h3 { margin: 0; font-family: var(--px-fonte); font-weight: 400; font-size: 1.5rem; color: #3b2415; }
+.tut-cad-caixa header small { color: #7a5636; }
+.tut-cad-caixa header .tut-retrato { width: 48px; height: 52px; }
+.tut-cad-caixa header .tut-retrato i { width: 48px; height: 72px; bottom: -4px; background-size: 192px 288px; }
+.tut-cad-caixa header .cassino-loja-fechar { color: #3b2415; }
+.tut-cad-lista { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 1.2rem; padding: .7rem .9rem; overflow: auto; scrollbar-color: #a9824f transparent; }
+.tut-cad-lista h4 { margin: 0 0 .2rem; font-family: var(--px-fonte); font-weight: 400; font-size: 1.15rem; color: #8a3d14; }
+.tut-cad-lista article { display: grid; gap: .3rem; justify-items: start; padding: .5rem 0 .6rem; border-top: 2px dashed #d9bd86; }
+.tut-cad-lista article b { font-size: .95rem; }
+.tut-cad-lista p { margin: .1rem 0 0; font-size: .86rem; line-height: 1.38; color: #54381f; }
+.tut-cad-caixa footer { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; padding: .55rem .8rem; border-top: 3px solid #cda768; }
+
+@media (max-width: 760px) {
+  .tut-cad-lista { grid-template-columns: 1fr; }
+  .tut-retrato { width: 52px; height: 62px; }
+  .tut-retrato i { width: 64px; height: 96px; bottom: -6px; background-size: 256px 384px; }
+  .tut-fala { font-size: .92rem; }
+}
+@media (max-height: 760px) { .tut-fala { font-size: .92rem; min-height: 0; } }
+
+@keyframes tut-pulso { from { inset: -3px; opacity: .9; } to { inset: -16px; opacity: 0; } }
+@keyframes tut-toque { 0%, 100% { transform: translate(6px, 8px); } 50% { transform: none; } }
+@keyframes tut-entra { from { transform: translateY(10px) scale(.96); opacity: 0; } }
+@keyframes tut-fala { to { background-position: -320px 0; } }
+@keyframes tut-bau { 0%, 100% { transform: none; } 45% { transform: translateY(-6px) rotate(-3deg); } 55% { transform: translateY(-6px) rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .tut *, .tut-cad-caixa { animation: none !important; transition: none !important; }
+}

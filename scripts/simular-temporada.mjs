@@ -252,35 +252,27 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
     R.registrarFama(e, tipo, ficha, t); R.registrarMissao(e, tipo, t); extra.rodadas++; fimDeJogo();
     return true;
   }
-  // Ideias de fim de jogo pra comparar (TESTE.fim): lenda = +% na casa a cada vez que o apostado num jogo dobra
-  // depois do último nível de fama; cheia = cada rodada segura a casa a ×mult por `seg`, até `teto` min por dia;
-  // brinde = 1 bônus de slot por dia pago com F$ (horas de produção), com aposta de `ficha`.
-  const FIM = TESTE.fim || {}, extra = { lenda: 0, cheiaMin: 0, brindes: 0, ganhoBrinde: 0, rodadas: 0 };
-  let cheiaHoje = 0, diaCheia = null, diaBrinde = null, limite = 4000;
-  const lendaDe = id => { const m = R.FAMA[id].metas.at(-1), v = e.fama?.[id] || 0; return R.FAMA[id].maos || v < m * 2 ? 0 : Math.floor(Math.log2(v / m)); };
+  // Fim de jogo: a fama sem limite vem das próprias regras (registrarFama) e o bônus do dia é aberto nos Portais.
+  // TESTE.fim ainda experimenta a "casa cheia": cada rodada segura a casa a ×mult por `seg`, até `teto` min por dia.
+  const FIM = TESTE.fim || {}, extra = { lenda: 0, cheiaMin: 0, bonusDia: 0, ganhoBonus: 0, rodadas: 0 };
+  let cheiaHoje = 0, diaCheia = null, limite = 4000;
   function fimDeJogo() {
+    extra.lenda = R.lendaTotal(e);
+    if (!FIM.cheia) return;
     const c = e.clicker, hoje = R.diaDe(t);
-    if (FIM.lenda) {
-      extra.lenda = Object.keys(R.FAMA).reduce((x, id) => x + lendaDe(id), 0);
-      K.CONQUISTAS.lenda ??= { nome: 'lenda', teste: () => false, bonus: 0 }; c.conq.lenda = true;
-      K.CONQUISTAS.lenda.bonus = 0; K.CONQUISTAS.lenda.bonus = extra.lenda * FIM.lenda * (1 + K.bonusConquistas(c));
-    }
-    if (FIM.cheia) {
-      if (diaCheia !== hoje) { diaCheia = hoje; cheiaHoje = 0; }
-      const min = Math.min(FIM.cheia.seg / 60, FIM.cheia.teto - cheiaHoje);
-      if (min > 0) { cheiaHoje += min; extra.cheiaMin += min; K.receber(c, K.fpsBase(c, R.ctxClicker(e, t)) * min * 60 * (FIM.cheia.mult - 1)); }
-    }
+    if (diaCheia !== hoje) { diaCheia = hoje; cheiaHoje = 0; }
+    const min = Math.min(FIM.cheia.seg / 60, FIM.cheia.teto - cheiaHoje);
+    if (min > 0) { cheiaHoje += min; extra.cheiaMin += min; K.receber(c, K.fpsBase(c, R.ctxClicker(e, t)) * min * 60 * (FIM.cheia.mult - 1)); }
   }
-  const motorBrinde = FIM.brinde ? (await import('../public/portais-motor.js')).criarMotor() : null;
-  function brinde() {
-    const c = e.clicker, hoje = R.diaDe(t);
-    if (!FIM.brinde || diaBrinde === hoje || !c.maq[FIM.brinde.desde || 'pokervip']) return;
-    const custo = K.fpsBase(c, R.ctxClicker(e, t)) * 3600 * FIM.brinde.horas;
-    if (custo > c.fat) return;
-    diaBrinde = hoje; c.fat -= custo; const v = motorBrinde.jogar(FIM.brinde.ficha, 'bonus').total; e.fichas += v; extra.brindes++; extra.ganhoBrinde += v;
+  const motorBonus = (await import('../public/portais-motor.js')).criarMotor();
+  function bonusDoDia() {
+    if (TESTE.semBonus || !A.bonusDia(e, t).ok) return;
+    e.bonusDia.guardado = false;
+    const v = Math.round(motorBonus.jogar(R.BONUS_DIA.aposta, 'bonus').total);
+    e.fichas += v; extra.bonusDia++; extra.ganhoBonus += v;
   }
   function apostar(orcamento) {
-    brinde();
+    bonusDoDia();
     for (let i = 0; orcamento > 0 && i < limite; i++) {
       const alvo = e.fichas * p.ficha, ficha = FICHAS.findLast(f => f <= Math.max(5, alvo));
       if (!rodada(['caca', 'roleta', 'vinte', 'mesadados', 'cavalos', 'bacara'][i % 6], ficha)) return;
@@ -345,7 +337,7 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
       if (p.fazenda || d === 0) roca(m + 2 >= minutos ? prox - t : 15 * R.MIN);
       comprasCassino(); comprasCoins();
       for (const id of R.CONQUISTAS) faz('conquistas', () => A.resgatarConquista(e, id.id));
-      faz('roteiro', () => A.resgatarRoteiro(e, t));
+      if (!e.tutorial.premio) A.tutorial(e, 'fim', null, t);
       if (p.fazenda && e.fabricas.padaria) for (const id of Object.keys(R.PATROCINIOS)) if (R.custoPatrocinio(e, id, t) <= e.clicker.fat * 0.05) A.patrocinio(e, id, t);
       const puxando = Math.round(120 * p.clique), setesAntes = minSete;
       for (let s = 3; s <= 120; s += 3) {
