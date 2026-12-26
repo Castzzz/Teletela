@@ -3485,7 +3485,8 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-bal
   position: fixed; left: 50%; bottom: .65rem; translate: -50% 0; z-index: 45;
   max-width: min(94vw, 48rem); padding: 0; overflow: visible;
 }
-#jogo-cassino[data-mundo="roca"] .cassino-lado:has(> .cassino-teste:not([hidden])) > :not(.cassino-teste) {
+/* Pelas classes e sem :has(): com :not() no fim, cada passo dos bonecos recalculava a página inteira */
+#jogo-cassino[data-mundo="roca"] .cassino-lado > :is(.ck-painel, .cassino-celeiro, .cassino-despensa, .cassino-materiais) {
   display: none !important;
 }
 #jogo-cassino[data-mundo="roca"] .cassino-lado > .cassino-teste {

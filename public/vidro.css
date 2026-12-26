@@ -895,10 +895,12 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 :root[data-vidro] .lounge-users-grid:has(> :nth-child(5)) { --colunas: 3; --largura: 1040px; }
 :root[data-vidro] .lounge-users-grid:has(> :nth-child(10)) { --colunas: 4; --largura: 1180px; }
 :root[data-vidro] .lounge-users-grid:has(> :nth-child(17)) { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-/* Na grade 2×2 com 3 pessoas, a terceira fica centralizada embaixo. */
+/* Na grade 2×2 com 3 pessoas, a terceira fica centralizada embaixo. O fim leva a classe do cartão:
+   com :has() e um alvo genérico (*, :last-child, :not()), o Chromium recalcula a página inteira a
+   cada mudança em qualquer canto, e o cassino caía pra ~25 quadros/s. */
 :root[data-vidro] .lounge-users-grid:has(> :nth-child(3):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-:root[data-vidro] .lounge-users-grid:has(> :nth-child(3):last-child) > * { grid-column: span 2; }
-:root[data-vidro] .lounge-users-grid:has(> :nth-child(3):last-child) > :last-child { grid-column: 2 / span 2; }
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(3):last-child) > .lounge-user-card { grid-column: span 2; }
+:root[data-vidro] .lounge-users-grid:has(> :nth-child(3):last-child) > .lounge-user-card:last-child { grid-column: 2 / span 2; }
 :root[data-vidro] .lounge-users-grid > .lounge-user-card {
   position: relative; width: auto; min-width: 0; min-height: 0; aspect-ratio: 4 / 3; flex: none;
   justify-content: center; padding: 16px; border: 0; border-radius: 28px; overflow: hidden; isolation: isolate;
