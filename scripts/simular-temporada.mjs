@@ -1,6 +1,7 @@
 // Joga a temporada inteira (30 dias) com contas de jeitos diferentes, usando as mesmas funções do
 // servidor pra fazenda, cassino e apostas, e mostra em que dia cada coisa libera e de onde vêm as coins.
 // Uso: node scripts/simular-temporada.mjs [perfis separados por vírgula] [contas por perfil]
+//   perfil:jeito             comum, aposta ou ideal (ver JEITOS). Ex.: 2h:aposta
 //   SETE=min,espera,porDia   regra do 7-7-7 na fazenda: minutos por 7-7-7, segundos entre um e outro,
 //                            teto de minutos por dia (0 = sem). SETE=atual usa a regra do jogo.
 //   VIP=…, PRATO=…          outros preços da Sala VIP e outra velocidade da cozinha do bar (ver abaixo)
@@ -50,13 +51,25 @@ const PERFIS = {
   // os quatro jeitos que o dono pediu pra equilibrar; dias = sessões de cada dia, em rodízio
   '8h':       { dias: [[[10, 150], [15, 150], [21, 180]]], cps: 6, clique: 0.5, fazenda: true, social: true },
   '2h':       { dias: [[[12, 30], [18, 45], [22, 45]]], cps: 5, clique: 0.4, fazenda: true, social: true },
+  extremo:    { dias: [[[9, 240], [14, 240], [19, 360]]], cps: 7, clique: 0.5, fazenda: true, social: true }, // 14 h por dia, todo dia
+  frequente:  { dias: [[[12, 60], [18, 90], [21, 120]]], cps: 5, clique: 0.4, fazenda: true, social: true },   // 4 h e meia
   irregular:  { dias: [[[19, 180]], [], [[21, 40]], [[13, 240], [20, 180]], [], [[20, 60]]], cps: 5, clique: 0.4, fazenda: true, social: true },
   '15min':    { dias: [[[20, 17]]], cps: 5, clique: 0.3, fazenda: true, social: false },
   viciado:    { sessoes: [[13, 30], [22, 40]], cps: 5, clique: 0.2, fazenda: true, social: false, aposta: 12, ficha: 0.08, antes: true },
 };
 
+// Jeito de jogar, junto do perfil (ex.: "2h:aposta"). comum e aposta: gente de verdade, que compra meio no olho
+// e esquece a roça de vez em quando. ideal: compra sempre o que se paga mais rápido, clica mais e gira coins só
+// nas mesas em que a casa tem menos vantagem, antes de gastar, pra fama subir logo. Sem jeito: compra perfeita, sem apostar.
+const JEITOS = {
+  comum:  { falha: 0.3 },
+  aposta: { falha: 0.3, aposta: 2, ficha: 0.03 },
+  ideal:  { abusa: true, aposta: 20, ficha: 0.02, antes: true, mesas: ['vinte', 'bacara', 'mesadados', 'roleta', 'cavalos'] },
+};
 async function jogar({ perfil, semente, sete, seteAtual }) {
-  const p = { ...PERFIS[perfil] };
+  const [nome, jeito] = perfil.split(':');
+  const p = { ...PERFIS[nome], ...JEITOS[jeito] };
+  if (jeito === 'ideal') { p.cps += 2; p.clique = Math.min(0.8, p.clique + 0.3); }
   if (TESTE.aposta && !p.aposta) Object.assign(p, { aposta: TESTE.aposta, ficha: 0.02 });
   const agenda = [];
   for (let d = 0; d < DIAS; d++) for (const [hora, minutos] of p.dias ? p.dias[d % p.dias.length] : p.sessoes) agenda.push([d, hora, minutos]);
@@ -198,6 +211,7 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
     }
   }
   // ---------- Compras com F$: sempre o que se paga mais rápido ----------
+  const chute = () => p.falha ? 4 ** (Math.random() - 0.5) : 1; // de metade ao dobro do tempo certo
   function comprasCassino() {
     const c = e.clicker;
     for (let v = 0; v < 300; v++) {
@@ -205,11 +219,11 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
       const com = (troca, volta) => { troca(); const d = K.fpsBase(c, ctx) - antes; volta(); return d; };
       for (const id of K.IDS) if (K.maqLiberada(c, id)) {
         const custo = K.custoMaq(c, id), d = com(() => c.maq[id]++, () => c.maq[id]--);
-        ops.push([custo / d, custo, 'comprar', [id, 1]]);
+        ops.push([custo / d * chute(), custo, 'comprar', [id, 1]]);
         if (c.maq[id] && !c.ger[id] && K.custoGerente(id) <= c.fat && K.custoGerente(id) < K.fpsMaquina(c, id, ctx) * 8 * 3600) ops.push([0, K.custoGerente(id), 'gerente', [id]]);
       }
       for (const [id, m] of Object.entries(K.MELHORIAS)) if (!c.mel[id] && K.melhoriaLiberada(c, id)) {
-        if (m.tipo === 'maq') ops.push([m.custo / com(() => { c.mel[id] = true; }, () => { delete c.mel[id]; }), m.custo, 'melhoria', [id]]);
+        if (m.tipo === 'maq') ops.push([m.custo / com(() => { c.mel[id] = true; }, () => { delete c.mel[id]; }) * chute(), m.custo, 'melhoria', [id]]);
         else if (m.custo <= c.fat * 0.2) ops.push([0, m.custo, 'melhoria', [id]]);
       }
       const prox = K.proximoAndar(c);
@@ -271,11 +285,12 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
     const v = Math.round(motorBonus.jogar(R.BONUS_DIA.aposta, 'bonus').total);
     e.fichas += v; extra.bonusDia++; extra.ganhoBonus += v;
   }
+  const MESAS = ['caca', 'roleta', 'vinte', 'mesadados', 'cavalos', 'bacara'];
   function apostar(orcamento) {
     bonusDoDia();
     for (let i = 0; orcamento > 0 && i < limite; i++) {
       const alvo = e.fichas * p.ficha, ficha = FICHAS.findLast(f => f <= Math.max(5, alvo));
-      if (!rodada(['caca', 'roleta', 'vinte', 'mesadados', 'cavalos', 'bacara'][i % 6], ficha)) return;
+      if (!rodada((p.mesas || MESAS)[i % (p.mesas || MESAS).length], ficha)) return;
       orcamento -= ficha;
     }
   }
@@ -334,7 +349,7 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
     for (let m = 0; m < minutos; m += 2) {
       const ini = t;
       R.avancar(e, t); e.visto = t;
-      if (p.fazenda || d === 0) roca(m + 2 >= minutos ? prox - t : 15 * R.MIN);
+      if ((p.fazenda || d === 0) && !(Math.random() < p.falha)) roca(m + 2 >= minutos ? prox - t : 15 * R.MIN);
       comprasCassino(); comprasCoins();
       for (const id of R.CONQUISTAS) faz('conquistas', () => A.resgatarConquista(e, id.id));
       if (!e.tutorial.premio) A.tutorial(e, 'fim', null, t);
@@ -405,7 +420,7 @@ else {
     for (const p of perfis) {
       const l = res.filter(r => r.perfil === p), q = nome => { const v = meio(l.map(r => r.novas.find(n => n[1] === nome)?.[2] ?? 99)); return v > 31 ? '--' : v.toFixed(0); };
       const buraco = meio(l.map(r => { const ds = [1, ...r.novas.filter(n => n[0] === 'G').map(n => n[2])], fim = r.novas.find(n => n[1] === 'jogo pokervip')?.[2] ?? 31; return Math.max(...[...ds.filter(x => x <= fim), fim].map((x, i, v) => i ? x - v[i - 1] : 0)); }));
-      console.log(p.padEnd(9), 'jogos', K.IDS.slice(3).map(id => q('jogo ' + id).padStart(2)).join(' '), '| marcos', [2, 3, 4, 5].map(x => q('marco ' + x).padStart(2)).join(' '), '| buraco', buraco.toFixed(1).padStart(4), '| ★', meio(l.map(r => r.estrelas)),
+      console.log(p.padEnd(16), 'jogos', K.IDS.slice(3).map(id => q('jogo ' + id).padStart(2)).join(' '), '| marcos', [2, 3, 4, 5].map(x => q('marco ' + x).padStart(2)).join(' '), '| buraco', buraco.toFixed(1).padStart(4), '| ★', meio(l.map(r => r.estrelas)),
         '| coins', (meio(l.map(r => r.porDia.at(-1))) / 1e6).toFixed(1).padStart(4) + 'mi', '| F$', meio(l.map(r => r.total)).toExponential(0), '| ×/dia no fim', meio(l.map(r => (r.totais[29] / r.totais[20]) ** (1 / 9))).toFixed(2), '| fama', Object.values(l[0].fama).join(''), '| perdeu', (meio(l.map(r => r.apostado - r.voltou)) / 1e6).toFixed(2) + 'mi de ' + (meio(l.map(r => r.apostado)) / 1e6).toFixed(0), '| sobrou', (meio(l.map(r => r.saldo)) / 1e6).toFixed(1), '| fama cheia', q('fama caca 5'), q('fama bacara 5'), '|', JSON.stringify(l[0].extra, (k, v) => typeof v === 'number' ? Math.round(v) : v), '| falta', l[0].prox.join(', ') || 'nada');
     }
   }
