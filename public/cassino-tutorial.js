@@ -58,7 +58,7 @@ const DICAS = [
     quando: e => Object.keys(e.despensa || {}).some(id => e.despensa[id] >= 1) },
   { id: 'cambio', grupo: 'Dinheiro e bônus', titulo: 'Câmbio', cena: 'cassino', loja: 'cambio', alvo: '[data-ck-cambio]', texto: 'Na aba Economia o F$ vira coins. As primeiras trocas do dia são as mais baratas, faça sempre que der.',
     quando: (e, x) => K.comprasHoje(e.clicker, R.diaDe(x.t)) === 0 && x.fat >= 5000 },
-  { id: 'patrocinio', grupo: 'Dinheiro e bônus', titulo: 'Patrocínios', cena: 'cassino', loja: 'patrociniosF', alvo: '[data-ck-pat]', texto: 'O F$ do cassino também acelera a fazenda: planta mais rápida, fábrica em turno extra e entrega pagando mais.',
+  { id: 'patrocinio', grupo: 'Dinheiro e bônus', titulo: 'Patrocínios', cena: 'cassino', loja: 'cambio', alvo: '[data-ck-pat]', texto: 'O F$ do cassino também acelera a fazenda: planta mais rápida, fábrica em turno extra e entrega pagando mais.',
     quando: (e, x) => R.marcoFazenda(e) >= 2 && Object.keys(R.PATROCINIOS).some(id => R.custoPatrocinio(e, id, x.t) <= x.fat * .3) },
   { id: 'estrelas', grupo: 'Dinheiro e bônus', titulo: 'Estrelas', cena: 'cassino', loja: 'estrelas', alvo: '.arv-janela', caderno: 'Você ganha no fim de cada temporada. Na árvore elas viram bônus que continuam valendo nas próximas.', texto: 'Você tem estrela sobrando! Na árvore ela vira bônus que continua valendo nas próximas temporadas.',
     quando: e => e.estrelas > 0 },
@@ -91,7 +91,7 @@ export function criarTutorial({ raiz, area, estado, saldo, agora, fat, cofre, ac
   const $ = s => camada.querySelector(s), foco = $('.tut-foco'), mao = $('.tut-mao'), balao = $('.tut-balao');
 
   let modo = null;            // 'passos' | 'dica'
-  let indice = 0, base = null, refazendo = false, puxadas = 0, adubou = false;
+  let indice = 0, base = null, refazendo = false, puxadas = 0, adubou = false, adubados = 0;
   let dica = null, dicaEm = 0, ultimaDica = 0, mostrando = null;
   let falaAtual = '', ultimaRolagem = 0, escrita = 0, chaveTela = '', timer = 0, enviando = false;
 
@@ -113,7 +113,7 @@ export function criarTutorial({ raiz, area, estado, saldo, agora, fat, cofre, ac
     { id: 'plantar', cena: 'roca', meta: 3, conta: e => plantados(e) - (base.plantados >= 3 ? base.plantados - 3 : 0),
       alvo: () => { const pop = el('.cassino-sementes'); return pop ? { foco: pop, mao: pop.querySelector('[data-semente="trigo"]') } : el('.faz-canteiro.vazio'); },
       fala: () => 'Toca num canteiro vazio e escolhe o Trigo. Planta em 3.' },
-    { id: 'colher', cena: 'roca', meta: 3, conta: e => (e.stats.colheitas || 0) - base.colheitas, aoEntrar: adubar, feito: () => refazendo && adubou && !prontos(),
+    { id: 'colher', cena: 'roca', meta: 3, conta: e => (e.stats.colheitas || 0) - base.colheitas, aoEntrar: adubar, feito: () => (refazendo || !adubados) && adubou && !prontos(),
       alvo: () => el('.faz-canteiro.pronto'), fala: () => refazendo ? 'O que estiver pronto é só clicar pra colher. Segura e arrasta pra colher vários.' : 'Joguei um adubo do bom e já cresceu tudo! Clica pra colher, ou segura e arrasta. Ele planta de novo sozinho.' },
     { id: 'bar', cena: 'cassino', terreo: true, alvo: '.obj-bar', fala: () => 'O que você colhe vem direto pro bar. Ele vende e vira coins, a moeda que vale em todos os jogos daqui. Com bar cheio, o cassino também rende mais.', botoes: [['seguir', 'Entendi', 'verde']] },
     { id: 'cofre', cena: 'cassino', alvo: '.cassino-coletar', fala: () => 'As coins caem nesse cofre. Passa aqui de vez em quando e clica nele, porque cheio ele para de juntar.', botoes: [['seguir', 'Pode deixar', 'verde']] },
@@ -136,9 +136,10 @@ export function criarTutorial({ raiz, area, estado, saldo, agora, fat, cofre, ac
     entrar(indice + 1);
     desenhar();
   }
+  // O adubo é um só: quem recarregou o app no meio não ganha outro, e o passo segue sozinho.
   async function adubar() {
     adubou = false;
-    if (!refazendo) await acao('tutorial', { op: 'adubo' });
+    if (!refazendo) adubados = (await acao('tutorial', { op: 'adubo' }))?.prontos || 0;
     adubou = true;
   }
   async function terminar(op) {
@@ -221,6 +222,8 @@ export function criarTutorial({ raiz, area, estado, saldo, agora, fat, cofre, ac
   }
   // "fixed" aqui dentro conta a partir do painel da atividade, não da janela: mede e corrige.
   function encaixar(no, x, y, larg, alt) {
+    const ja = no.getBoundingClientRect(); // já está no lugar: só leu, não mexe na página
+    if (Math.abs(ja.left - x) < .5 && Math.abs(ja.top - y) < .5 && Math.abs(ja.width - larg) < .5 && Math.abs(ja.height - alt) < .5) return;
     Object.assign(no.style, { width: `${larg}px`, height: `${alt}px`, translate: '0 0' });
     const c = no.getBoundingClientRect();
     no.style.translate = `${x - c.left}px ${y - c.top}px`;
@@ -272,7 +275,8 @@ export function criarTutorial({ raiz, area, estado, saldo, agora, fat, cofre, ac
 
   function passar() {
     const e = estado();
-    if (!e?.clicker || !area.isConnected) return;
+    if (!e?.clicker || !area.isConnected || document.hidden) return;
+    if (modo === 'passos' && !refazendo && !enviando && e.tutorial?.premio) return fechar(); // terminou em outra janela
     const pode = livre(modo === 'dica' && Boolean(mostrando));
     camada.hidden = !pode;
     if (!pode) { if (modo === 'dica' && !mostrando) fechar(); return; }

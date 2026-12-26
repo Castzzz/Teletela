@@ -172,6 +172,11 @@ test('cargos e canais invisíveis sem conta, com servidor real', { timeout: 4500
         access: { private: true, roles: [role.id], members: [owner.memberId] }, writeAccess: { private: true, roles: [], members: [owner.memberId] } };
       assert.equal((await emit(owner.socket, 'channel-settings', settings)).success, true);
       assert.equal((await emit(alice.socket, 'text-message', { channelId: id, text: 'Sem poder escrever' })).success, false);
+      const aviso = await emit(owner.socket, 'text-message', { channelId: id, text: 'Aviso do canal' });
+      assert.equal(aviso.success, true);
+      const avisoId = (await emit(owner.socket, 'text-history', { channelId: id })).messages.at(-1).id;
+      assert.equal((await emit(alice.socket, 'message-pin', { channelId: id, messageId: avisoId, pinned: true })).success, false, 'quem só lê não fixa');
+      assert.equal((await emit(owner.socket, 'message-pin', { channelId: id, messageId: avisoId, pinned: true })).success, true);
       assert.equal((await emit(bob.socket, 'text-history', { channelId: id })).success, false);
       assert.equal((await emit(bob.socket, 'text-pins', { channelId: id })).success, false);
       assert.equal((await emit(bob.socket, 'get-channel-settings', { type: 'text', channelId: id })).success, false);

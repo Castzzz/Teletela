@@ -78,7 +78,7 @@ app.whenReady().then(async () => {
     const r = await js(win, `(() => { const b = document.querySelector('.tut-cad-caixa').getBoundingClientRect(); return [b.left, b.top, innerWidth - b.right, innerHeight - b.bottom].map(Math.round); })()`);
     if (r.some(n => n < 0)) throw Error('Caderninho fora da janela: ' + r.join());
   }
-  async function fazer(win, nome) {
+  async function fazer(win, nome, { soAteColher = false } = {}) {
     await click(win, '.salao-cartao[data-jogo="cassino"]');
     await espera(win, 'Opa, chefia'); await wait(1500); await balaoLivre(win, nome + ' oi'); await print(win, nome + '-1-oi');
     await mouse(win, '.tut [data-tut="seguir"]');
@@ -102,6 +102,7 @@ app.whenReady().then(async () => {
     }
     await espera(win, 'adubo do bom'); await until(win, 'document.querySelectorAll(".faz-canteiro.pronto").length >= 3'); await wait(900); await balaoLivre(win, nome + ' colher'); await print(win, nome + '-8-colher');
     for (let i = 0; i < 3; i++) { await mouse(win, '.faz-canteiro.pronto'); await wait(450); }
+    if (soAteColher) return;
     await espera(win, 'Volta pro cassino'); await balaoLivre(win, nome + ' volta');
     await mouse(win, '[data-cena-aba="cassino"]');
     await espera(win, 'direto pro bar'); await wait(1500); await balaoLivre(win, nome + ' bar'); await print(win, nome + '-9-bar');
@@ -141,6 +142,32 @@ app.whenReady().then(async () => {
   if (await js(a, 'Boolean(document.querySelector(".tut-premios"))')) throw Error('Refazer ofereceu o prêmio de novo');
   await click(a, '.tut [data-tut="fim"]'); await until(a, 'document.querySelector(".tut").hidden');
   a.destroy();
+  }
+  // Recarregou o app depois de gastar o adubo: o passo de colher não pode prender ninguém
+  if (parte('recarregar')) {
+    (await import('../public/cassino-regras.js')).SETE_FAZENDA.min = 0; // o 7-7-7 adianta a roça e o trigo ficava pronto
+    const r = await open('Rui', 1440, 960, null, true);
+    await fazer(r, 'recarregar', { soAteColher: true });
+    await espera(r, 'Volta pro cassino');
+    r.webContents.reload(); await wait(800);
+    await until(r, 'Boolean(window.appState && document.querySelector("#channel-geral"))'); await wait(800);
+    await click(r, '#atividades-open'); await until(r, '!document.querySelector("#salao-jogos").hidden');
+    await click(r, '.salao-cartao[data-jogo="cassino"]'); await espera(r, 'Opa, chefia');
+    await click(r, '.tut [data-tut="seguir"]');
+    for (let i = 0; i < 120 && !/subindo sozinho/.test(await passo(r)); i++) {
+      if (await js(r, `/dominó/.test(document.querySelector('.tut-fala').textContent) && [...document.querySelectorAll('.ck-compras [data-ck-comprar="domino"]')].some(b => b.getAttribute('aria-disabled') !== 'true')`)) await click(r, '[data-ck-comprar="domino"]');
+      else await click(r, '.ck-slot');
+      await wait(120);
+    }
+    await click(r, '.tut [data-tut="seguir"]'); await espera(r, 'vem ver a fazenda');
+    await click(r, '[data-cena-aba="roca"]');
+    if (await js(r, 'document.querySelectorAll(".faz-canteiro.pronto").length')) throw Error('O trigo cresceu antes: o teste não provou nada');
+    await espera(r, 'Volta pro cassino');
+    // o tempo aparece no canteiro sem recriar o botão
+    const vivos = await js(r, `(async () => { const q = () => [...document.querySelectorAll('.faz-canteiro:not(.vazio):not(.bloqueado)')], a = q(); await new Promise(r => setTimeout(r, 2500)); const b = q(); return { mesmos: a.length >= 3 && a.every((x, i) => x === b[i]), tempo: b[0].textContent, rotulo: b[0].getAttribute('aria-label') }; })()`);
+    if (!vivos.mesmos || !/\d/.test(vivos.tempo) || !/falta \d/.test(vivos.rotulo)) throw Error('Canteiros: ' + JSON.stringify(vivos));
+    await click(r, '[data-cena-aba="cassino"]'); await espera(r, 'direto pro bar');
+    r.destroy();
   }
   // Janela pequena
   if (parte('nota')) { const b = await open('Bia', 1280, 720); await fazer(b, 'nota'); await mouse(b, '.cassino-caderninho'); await wait(400); await cadernoInteiro(b); await print(b, 'nota-caderninho'); b.destroy(); }

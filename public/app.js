@@ -1285,17 +1285,26 @@ socket.on('channel-created', (payload) => {
   }
 });
 
-// Chat message receiving
+// Chat message receiving. Call de muitas horas: guarda só as últimas, senão a página vai pesando.
+const MAX_CHAT_DA_CALL = 300;
 socket.on('chat-message', (msg) => {
   if (!appState.channelChats.has(msg.channelId)) {
     appState.channelChats.set(msg.channelId, []);
   }
-  appState.channelChats.get(msg.channelId).push(msg);
+  const conversa = appState.channelChats.get(msg.channelId);
+  conversa.push(msg);
+  if (conversa.length > MAX_CHAT_DA_CALL) conversa.splice(0, conversa.length - MAX_CHAT_DA_CALL);
 
   clearTyping(msg.userId);
   if (mentionsMe(msg)) notifyMention(msg, 'chat da call', openCallChat);
   if (msg.channelId === appState.currentChannelId) {
-    if (!appState.textView) { appendChatMessage(msg, chatAtEnd(), true); requestAnimationFrame(recordVisibleMessages); }
+    if (!appState.textView) {
+      const noFim = chatAtEnd();
+      appendChatMessage(msg, noFim, true);
+      // Só poda lendo o fim: tirar mensagem de cima com a pessoa rolada faria o texto pular.
+      if (noFim) { const antigas = $('#chat-messages').querySelectorAll('.chat-msg[data-msg-id]'); for (let i = 0; i < antigas.length - MAX_CHAT_DA_CALL; i++) antigas[i].remove(); }
+      requestAnimationFrame(recordVisibleMessages);
+    }
     // Chat da call fora da vista: acende a bolinha no balão do canal
     if ((appState.textView || $('#chat-drawer')?.classList.contains('collapsed')) && msg.userId !== appState.myId) {
       if (!callReadAt.has(msg.channelId)) callReadAt.set(msg.channelId, msg.timestamp - 1);

@@ -161,8 +161,12 @@ export function setupMusic({ socket, appState, prefs = {}, savePrefs = () => {},
       ctx2d?.clearRect(0, 0, canvas.width, canvas.height);
     }
   };
-  const drawVisualizerFrame = () => {
+  let vizUltimo = 0;
+  const drawVisualizerFrame = (t = 0) => {
     vizRaf = null;
+    // 30 por segundo bastam: num monitor de 180 Hz isso rodava 180 vezes à toa.
+    if (t - vizUltimo < 31 && t >= vizUltimo) { vizRaf = requestAnimationFrame(drawVisualizerFrame); return; }
+    vizUltimo = t;
     const canvas = document.querySelector('.music-bot-visualizer');
     const mini = miniVisualizer();
     const drawCanvas = canvas && !canvas.closest('.hidden');

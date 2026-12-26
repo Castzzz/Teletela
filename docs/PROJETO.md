@@ -1645,6 +1645,9 @@ Coisas que já deram problema e o motivo:
     sem reconstruir canais ou fotos. Uma geração de consulta descarta detecções pendentes
     ao desligar o compartilhamento. O preload não expõe a lista de processos.
 
+- **Preço em F$ segue o pico de 24 h (`e.picoFps`).** Bônus do dia e patrocínios custam horas de produção; pela
+  produção do instante, bastava esvaziar o cardápio (grátis) pra pagar um quarto. Preço novo ligado à produção usa `fpsDoPreco`.
+- **O 7-7-7 adianta a roça 2 minutos**, o tempo do trigo: teste que precisa de planta crescendo zera `SETE_FAZENDA.min`.
 - **Teste da janela de transmissão sem tela.** No Electron 42 com `--ozone-platform=headless`, qualquer
   `BrowserWindow` sem `offscreen: true` dá core dump (código 139), inclusive a janela filha aberta por
   `window.open`. O `tests/stream-window-browser.cjs` põe `offscreen` também nela e roda em `npm run teste:tela`;

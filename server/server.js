@@ -2404,6 +2404,7 @@ io.on('connection', (socket) => {
     channels.delete(channel.id);
     saveChannels();
     apostas.encerrarCanal(channel.id);
+    mesasXadrez.encerrarCanal(channel.id);
     dailyCalls.removeChannel(channel.id);
     broadcastChannels();
     cb({ success: true });
@@ -3171,7 +3172,7 @@ io.on('connection', (socket) => {
     cb({ success: true });
   }));
 
-  // Fixar mensagem (só canal de texto): qualquer um fixa e desfixa
+  // Fixar mensagem (só canal de texto): qualquer um que escreve no canal fixa e desfixa
   const MAX_PINS_PER_CHANNEL = 50;
   socket.on('message-pin', safeHandler((rawPayload, maybeCallback) => {
     const cb = safeCallback(maybeCallback);
@@ -3181,6 +3182,7 @@ io.on('connection', (socket) => {
     if (msg.whisperTo?.length || msg.expiresAt) {
       return cb({ success: false, error: 'Mensagens temporárias ou privadas não podem ser fixadas.' });
     }
+    if (!permissions.canWrite(user, target.ch) && !permissions.has(user, 'manageMessages')) return cb({ success: false, error: 'Você só pode ler este canal.' });
     const pin = payload.pinned === true;
     if (pin && !msg.pinned && readTextMessages(target.ch.id).filter((m) => m.pinned).length >= MAX_PINS_PER_CHANNEL) {
       return cb({ success: false, error: `Esse canal já tem ${MAX_PINS_PER_CHANNEL} fixadas: desfixe alguma.` });

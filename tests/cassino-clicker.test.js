@@ -802,3 +802,38 @@ test('bônus do dia: só com o Poker VIP, 1 h de produção em F$, um por dia e 
   assert.match(R.acoes.bonusDia(e, T1).erro, /Amanhã/);
   assert.ok(R.acoes.bonusDia(e, T1 + 24 * K.HORA).ok);
 });
+
+test('tutorial em duas janelas: pular depois de terminar não desliga as dicas', () => {
+  const e = R.novoEstado(T0);
+  R.acoes.tutorial(e, 'fim', null, T0); R.acoes.tutorial(e, 'pular', null, T0);
+  assert.equal(e.tutorial.semDicas, false);
+  const outra = R.novoEstado(T0); R.acoes.tutorial(outra, 'pular', null, T0);
+  assert.equal(outra.tutorial.semDicas, true, 'pular de verdade desliga');
+});
+
+test('preço do bônus do dia e dos patrocínios não cai esvaziando o cardápio', () => {
+  const e = R.novoEstado(T0);
+  e.clicker.andares = 2; e.clicker.vip = true; e.clicker.maq.pokervip = 1; e.clicker.maq.domino = 50;
+  e.niveis.bar = 3; e.niveis.cardapio = 3; e.cardapio = ['trigo', 'milho']; e.estoque.trigo = e.estoque.milho = 50;
+  R.avancar(e, T0 + 1000);
+  const fps = () => K.fpsBase(e.clicker, R.ctxClicker(e, e.ultimo));
+  const pat = Object.keys(R.PATROCINIOS)[0], cheio = fps(), bonus = R.custoBonusDia(e, e.ultimo), patro = R.custoPatrocinio(e, pat, e.ultimo);
+  assert.ok(R.acoes.cardapio(e, []).ok);
+  assert.ok(fps() < cheio, 'sem cardápio a produção cai');
+  assert.deepEqual([R.custoBonusDia(e, e.ultimo), R.custoPatrocinio(e, pat, e.ultimo)], [bonus, patro]);
+  assert.ok(R.custoBonusDia(e, e.ultimo + 25 * K.HORA) < bonus, 'depois de um dia vale a produção nova');
+});
+
+test('conta de antes de janeiro mantém o Marco que já tinha; conta nova segue as exigências novas', () => {
+  const infra = e => {
+    e.stats.colheitas = 15; e.stats.fabricas = 20; e.stats.cargas = 4;
+    e.fabricas = { moinho: {}, padaria: {}, cafeteria: {} }; e.bichos.galinha = [{}]; e.niveis.terreno = 1;
+    while (e.canteiros.length < 8) e.canteiros.push(null);
+    e.maestria = { moinho: 1e6 };
+  };
+  const velha = R.novoEstado(T0); delete velha.tutorial; infra(velha);
+  const nova = R.novoEstado(T0); infra(nova);
+  R.garantirFazenda(velha, T0); R.garantirFazenda(nova, T0);
+  assert.ok(R.marcoFazenda(velha) >= 3, `ficou no ${R.marcoFazenda(velha)}`);
+  assert.equal(R.marcoFazenda(nova), 1);
+});

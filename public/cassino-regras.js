@@ -147,6 +147,18 @@ export function marcoFazenda(e) {
   const salvo = Math.min(MARCOS_FAZENDA.length, Math.max(1, Math.floor(e?.marcoMax || 1)));
   return Math.max(atual, salvo);
 }
+// Conta de antes das exigências de janeiro: vale o Marco que ela já tinha pelas regras da 6.0.
+function marcoDa60(e) {
+  const f = e.fabricas || {}, s = e.stats || {}, n = x => x?.length || 0;
+  const passou = [
+    (s.colheitas || 0) >= 15 && f.moinho && n(e.bichos?.galinha) >= 1,
+    f.padaria && (s.fabricas || 0) >= 20 && n(e.canteiros) >= 8,
+    f.cafeteria && (e.niveis?.terreno || 0) >= 1 && (s.cargas || 0) >= 4 && qtdMaestrias(e, 1) >= 1,
+    f.laticinio && n(e.bichos?.vaca) >= 3 && n(e.canteiros) >= 14 && (s.cargas || 0) >= 10 && qtdMaestrias(e, 1) >= 2,
+  ];
+  const falta = passou.findIndex(ok => !ok);
+  return falta < 0 ? 5 : falta + 1;
+}
 export function marcoNecessario(categoria, id) {
   return MARCO_REQUERIDO[categoria]?.[id] || 1;
 }
@@ -1333,10 +1345,18 @@ export function alavancaQuenteRestante(e, agora) {
 export const TUTORIAL = { premioF: 1850, premioCoins: 650, vales: 2 };
 export const novoTutorial = () => ({ visto: false, premio: false, adubo: false, semDicas: false, dicas: [] });
 export const patrocinioAtivo = (e, id, agora) => Boolean(agora != null && e?.patrocinios?.[id]?.ate && agora < e.patrocinios[id].ate);
+// O preço em F$ segue a melhor produção das últimas 24 h: esvaziar o cardápio na hora de pagar não dá desconto.
+const PICO_DURA = 24 * HORA;
+function anotarPicoFps(e, agora) {
+  if (!e.clicker) return;
+  const fps = CK.fpsBase(e.clicker, ctxClicker(e, agora));
+  if (!e.picoFps || fps >= e.picoFps.fps || agora - e.picoFps.em > PICO_DURA) e.picoFps = { fps, em: agora };
+}
+const fpsDoPreco = (e, agora) => Math.max(CK.fpsBase(e.clicker, ctxClicker(e, agora)), e.picoFps && agora - e.picoFps.em <= PICO_DURA ? e.picoFps.fps : 0);
 export function custoPatrocinio(e, id, agora = e?.ultimo || Date.now()) {
   const p = PATROCINIOS[id];
   if (!p || !e?.clicker) return 0;
-  const fps = CK.fpsBase(e.clicker, ctxClicker(e, agora));
+  const fps = fpsDoPreco(e, agora);
   const bruto = p.piso * Math.max(1, fps / p.ref) ** p.exp * (1 - arvore(e, 'pechincha'));
   if (bruto < 1000) return Math.round(bruto / 50) * 50;
   const passo = 10 ** (Math.floor(Math.log10(bruto)) - 1);
@@ -1349,7 +1369,7 @@ export const BONUS_DIA = { maquina: 'pokervip', horas: 1, aposta: 1000 };
 export const bonusDiaLiberado = e => (e?.clicker?.maq?.[BONUS_DIA.maquina] || 0) > 0;
 export const bonusDiaGuardado = e => Boolean(e?.bonusDia?.guardado);
 export function custoBonusDia(e, agora = e?.ultimo || Date.now()) {
-  const bruto = CK.fpsBase(e.clicker, ctxClicker(e, agora)) * 3600 * BONUS_DIA.horas;
+  const bruto = fpsDoPreco(e, agora) * 3600 * BONUS_DIA.horas;
   const passo = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, bruto))) - 1);
   return Math.max(1, Math.round(bruto / passo) * passo);
 }
@@ -1725,6 +1745,7 @@ function avancarMinutos(e, agora) {
   apararArtesanais(e);
   const mAtual = marcoFazenda(e);
   if (mAtual > (e.marcoMax || 1)) e.marcoMax = mAtual;
+  anotarPicoFps(e, agora);
   return e;
 }
 
@@ -2192,9 +2213,9 @@ export const acoes = {
       return { ok: true, prontos };
     }
     if (op !== 'fim' && op !== 'pular') return { ok: false, erro: 'Ação inválida.' };
-    if (op === 'pular') tut.semDicas = true; // quem já sabe jogar não quer dica pulando na tela
     tut.visto = true;
-    if (tut.premio) return { ok: true };
+    if (tut.premio) return { ok: true }; // já terminou em outra janela
+    if (op === 'pular') tut.semDicas = true; // quem já sabe jogar não quer dica pulando na tela
     tut.premio = true;
     if (e.clicker) { CK.receber(e.clicker, TUTORIAL.premioF); CK.conferirConquistas(e.clicker); }
     ganhar(e, TUTORIAL.premioCoins);
@@ -2716,6 +2737,7 @@ export function garantirBarracaVagas(e) {
 }
 
 export function garantirFazenda(e, agora = e.ultimo) {
+  if (!e.tutorial && e.marcoMax == null) e.marcoMax = marcoDa60(e);
   // conta de antes do tutorial: já sabe jogar e já ganhou os prêmios do roteiro antigo
   e.tutorial ??= { ...novoTutorial(), visto: true, premio: true, semDicas: true };
   for (const [id, m] of Object.entries(MELHORIAS)) {

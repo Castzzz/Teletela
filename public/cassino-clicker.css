@@ -239,7 +239,7 @@
 }
 .ck-guardadas[hidden] { display: none; }
 /* arrastando: não esconde o lugar onde a mesa vai cair */
-.cassino-jogo:has(.arrastando) .ck-guardadas { opacity: .45; pointer-events: none; }
+.cassino-jogo.arrastando-mesa .ck-guardadas { opacity: .45; pointer-events: none; }
 .ck-guardadas-titulo { display: flex; justify-content: space-between; gap: .5rem; margin: 0 0 .35rem; font: 700 .82rem var(--ck-num); }
 .ck-guardadas-titulo small { color: var(--ck-suave); }
 .ck-guardadas-vazio { margin: 0; font-size: .8rem; color: var(--ck-suave); }
