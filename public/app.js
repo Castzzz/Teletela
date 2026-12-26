@@ -482,7 +482,7 @@ const controleRemoto = setupControleRemoto({ socket, streamKind, streamOwner, lo
   bitrateAtual: () => (QUALITY_PRESETS[appState.myUser.streamQuality] || QUALITY_PRESETS['1080p60']).maxBitrate,
   // Quem está no jogo não vê o app: toca um som e manda aviso do sistema.
   tocarAviso(titulo, body, { so } = {}) {
-    playMentionPing();
+    playPing([880, 1320]); // o mesmo som de quando marcam você
     if (so === 'som' || document.hasFocus() || window.Notification?.permission !== 'granted') return;
     const n = new Notification(titulo, { body, icon: 'icon.png', silent: true });
     n.onclick = () => { window.focus(); n.close(); };
