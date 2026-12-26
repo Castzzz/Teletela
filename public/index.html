@@ -1072,6 +1072,7 @@
                 <div class="cassino-abas-acoes">
                   <span class="cassino-acoes-fazenda" hidden><button type="button" class="cassino-botao pequeno ouro cassino-checkin-btn" data-abrir-checkin hidden title="Calendário de bônus diário (7 dias)">Dia 1</button><button type="button" class="cassino-botao pequeno cassino-ministro-btn" data-abrir-ministro hidden title="Renovar contrato diário do Ministro da Colheita"></button></span>
                   <button type="button" class="cassino-botao pequeno cassino-editar"><img class="px-ic" src="cassino/ui/ic-editar.png" alt="" draggable="false"><span>Editar</span></button>
+                  <button type="button" class="cassino-botao pequeno cassino-editar-faz" hidden><img class="px-ic" src="cassino/ui/ic-editar.png" alt="" draggable="false"><span>Editar</span></button>
                   <button type="button" class="cassino-botao pequeno ouro cassino-abrir-loja" data-abrir-loja aria-haspopup="dialog"><img class="px-ic" src="cassino/ui/ic-loja.png" alt="" draggable="false"><span>Loja</span></button>
                   <span class="cassino-musica-ctrl" title="Música de fundo"><button type="button" class="cassino-botao pequeno so-icone" data-musica-toggle aria-label="Ligar ou silenciar a música de fundo" aria-pressed="true"><img class="px-ic" src="cassino/ui/ic-som.png" alt="" draggable="false"></button><span class="cassino-musica-pop"><input type="range" class="cassino-musica-vol" min="0" max="100" step="1" value="22" aria-label="Volume da música de fundo"></span></span>
                 </div>
@@ -1082,7 +1083,7 @@
               <div class="cassino-edicao-salao-bar cassino-dica-edicao" hidden><span class="edicao-salao-status"></span><span class="edicao-salao-dica">Arraste livremente (mesmo por cima) · Aperte R pra girar · Salve quando tudo estiver separado.</span><span class="edicao-salao-acoes"><button type="button" class="cassino-botao pequeno" data-salao-auto-org title="Reorganiza todas as peças deste andar sem sobreposições">Auto-organizar</button><button type="button" class="cassino-botao pequeno" data-salao-resetar title="Volta o rascunho para o layout salvo">Desfazer</button><button type="button" class="cassino-botao pequeno" data-salao-cancelar>Cancelar</button><button type="button" class="cassino-botao pequeno verde" data-salao-salvar>Salvar layout</button></span></div>
               <div class="cassino-edicao-faz-bar cassino-dica-edicao-faz" hidden><span class="edicao-faz-status"></span><span class="edicao-faz-dica">Arraste livremente (mesmo por cima) e salve quando estiver tudo separado.</span><span class="edicao-faz-acoes"><button type="button" class="cassino-botao pequeno" data-faz-auto-org title="Reorganiza todas as peças automaticamente sem sobreposições">Auto-organizar</button><button type="button" class="cassino-botao pequeno" data-faz-resetar title="Volta o rascunho para o layout salvo">Desfazer</button><button type="button" class="cassino-botao pequeno" data-faz-cancelar>Cancelar</button><button type="button" class="cassino-botao pequeno verde" data-faz-salvar>Salvar layout</button></span></div>
               <div class="cassino-cena" data-cena="cassino"><div class="cassino-sala"><div class="cassino-pecas"></div><div class="cassino-gorjetas"></div></div></div>
-              <div class="cassino-cena" data-cena="roca" hidden><div class="faz-hud-tl" aria-label="Marco e patrocínios da fazenda"></div><div class="faz-hud-bl" aria-label="Ações da fazenda"><button type="button" class="cassino-botao ouro faz-hud-btn" data-abrir-loja aria-haspopup="dialog"><img class="px-ic" src="cassino/ui/ic-loja.png" alt="" draggable="false"><span>Construir</span></button><button type="button" class="cassino-botao madeira faz-hud-btn" data-faz-estoque title="Abrir Celeiro, Despensa e Materiais"><img class="faz-hud-ic" src="cassino/celeiro.png" alt="" draggable="false"><span>Estoque <small class="faz-hud-estoque-meta"></small></span></button></div><div class="faz-hud-br" aria-label="Ferramentas e jornal da fazenda"><button type="button" class="cassino-botao madeira faz-hud-btn cassino-abrir-jornal" data-abrir-jornal aria-haspopup="dialog"><img class="jornal-btn-ic" src="cassino/jornal.png" alt="" draggable="false"><span>Jornal</span><b class="cassino-jornal-badge" hidden>0</b></button><button type="button" class="cassino-botao madeira faz-hud-btn" data-roca="selecionar" title="Selecionar vários canteiros (ou segure Shift e arraste)">Selecionar</button><button type="button" class="cassino-botao madeira faz-hud-btn cassino-editar-faz"><img class="px-ic" src="cassino/ui/ic-editar.png" alt="" draggable="false"><span>Editar</span></button><button type="button" class="cassino-botao azul faz-hud-btn faz-hud-amigos" data-friend-dock-toggle aria-expanded="false" title="Abrir barra de amigos"><img class="px-ic" src="cassino/ui/ic-amigos.png" alt="" draggable="false"><span>Amigos</span><b class="fd-badge" hidden>0</b></button></div><div class="cassino-selecao-canteiros" hidden></div><div class="cassino-semente-mao" hidden></div><div class="cassino-zoom-faz" aria-label="Zoom da fazenda"><button type="button" class="zoom-btn" data-zoom-faz="-0.2" title="Afastar câmera (ou role o scroll)" aria-label="Afastar câmera">−</button><span class="zoom-val">100%</span><button type="button" class="zoom-btn" data-zoom-faz="0.2" title="Aproximar câmera (ou role o scroll)" aria-label="Aproximar câmera">+</button><button type="button" class="zoom-btn zoom-reset" data-zoom-faz="reset" title="Voltar à câmera padrão" aria-label="Voltar à câmera padrão" hidden>⟲</button></div><div class="cassino-fazenda"><div class="cassino-fazenda-fundo"></div><div class="cassino-fazenda-canteiros"></div><div class="cassino-fazenda-pecas"></div><div class="cassino-fazenda-bichos" aria-hidden="true"></div><div class="cassino-fazenda-cercados"></div><div class="cassino-fazenda-fx" aria-hidden="true"></div></div></div>
+              <div class="cassino-cena" data-cena="roca" hidden><div class="faz-hud-tl" aria-label="Marco e patrocínios da fazenda"></div><div class="faz-hud-bl" aria-label="Ações da fazenda"><button type="button" class="cassino-botao madeira faz-hud-btn" data-faz-estoque title="Abrir Celeiro, Despensa e Materiais"><img class="faz-hud-ic" src="cassino/celeiro.png" alt="" draggable="false"><span>Estoque <small class="faz-hud-estoque-meta"></small></span></button></div><div class="faz-hud-br" aria-label="Ferramentas e jornal da fazenda"><button type="button" class="cassino-botao madeira faz-hud-btn cassino-abrir-jornal" data-abrir-jornal aria-haspopup="dialog"><img class="jornal-btn-ic" src="cassino/jornal.png" alt="" draggable="false"><span>Jornal</span><b class="cassino-jornal-badge" hidden>0</b></button><button type="button" class="cassino-botao azul faz-hud-btn faz-hud-amigos" data-friend-dock-toggle aria-expanded="false" title="Abrir barra de amigos"><img class="px-ic" src="cassino/ui/ic-amigos.png" alt="" draggable="false"><span>Amigos</span><b class="fd-badge" hidden>0</b></button></div><div class="cassino-selecao-canteiros" hidden></div><div class="cassino-semente-mao" hidden></div><div class="cassino-zoom-faz" aria-label="Zoom da fazenda"><button type="button" class="zoom-btn" data-zoom-faz="-0.2" title="Afastar câmera (ou role o scroll)" aria-label="Afastar câmera">−</button><span class="zoom-val">100%</span><button type="button" class="zoom-btn" data-zoom-faz="0.2" title="Aproximar câmera (ou role o scroll)" aria-label="Aproximar câmera">+</button><button type="button" class="zoom-btn zoom-reset" data-zoom-faz="reset" title="Voltar à câmera padrão" aria-label="Voltar à câmera padrão" hidden>⟲</button></div><div class="cassino-fazenda"><div class="cassino-fazenda-fundo"></div><div class="cassino-fazenda-canteiros"></div><div class="cassino-fazenda-pecas"></div><div class="cassino-fazenda-bichos" aria-hidden="true"></div><div class="cassino-fazenda-cercados"></div><div class="cassino-fazenda-fx" aria-hidden="true"></div></div></div>
               <div class="cassino-cena" data-cena="amigos" hidden></div>
               <section class="friend-dock" hidden aria-label="Barra de amigos"></section>
             </section>
@@ -1122,26 +1123,49 @@
               </div>
             </div>
             <div class="cassino-jornal-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cassino-jornal-titulo">
-              <div class="cassino-jornal-caixa">
-                <header class="jornal-cabeca">
-                  <div class="jornal-meta-faixa">
-                    <span>EDIÇÃO A COLHEITA · FAZENDA TELETELA</span>
-                    <span class="jornal-data"></span>
-                    <div class="jornal-meta-acoes">
-                      <button type="button" class="jornal-btn-acao" data-atualizar-jornal title="Atualizar edição">↻ Atualizar</button>
-                      <button type="button" class="jornal-btn-fechar" data-fechar-jornal aria-label="Fechar jornal">×</button>
+              <div class="catalogo-palco">
+                <div class="cassino-jornal-caixa" data-papel="creme">
+                  <button type="button" class="catalogo-selo-fechar" data-fechar-jornal title="Fechar catálogo (Esc)" aria-label="Fechar catálogo"><img src="cassino/jornal/selo-fechar.png" alt="×" draggable="false"></button>
+                  <header class="jornal-cabeca catalogo-topo">
+                    <div class="jornal-topo-linha">
+                      <div class="jornal-marca">
+                        <img class="jornal-logo" src="cassino/jornal.png" alt="" draggable="false">
+                        <div class="jornal-marca-txt">
+                          <h3 id="cassino-jornal-titulo" class="jornal-titulo">FOLHA DA ROÇA</h3>
+                          <span class="jornal-data"></span>
+                        </div>
+                      </div>
+                      <img class="catalogo-ornamento" src="cassino/jornal/ornamento-cabeca.png" alt="" draggable="false">
+                      <div class="jornal-bonus-pill" hidden></div>
+                      <div class="jornal-meta-acoes">
+                        <button type="button" class="jornal-btn-acao" data-jornal-papel-toggle title="Alternar papel (Creme / Noturno)" aria-label="Alternar papel">☀️</button>
+                        <button type="button" class="jornal-btn-acao" data-atualizar-jornal title="Atualizar edição" aria-label="Atualizar edição">↻</button>
+                      </div>
+                    </div>
+                  </header>
+                  <div class="catalogo-boas-vindas" hidden>
+                    <span>Como prefere ler a <b>Folha da Roça</b>?</span>
+                    <div class="catalogo-boas-acoes">
+                      <button type="button" class="catalogo-escolha-btn" data-jornal-papel="creme">☀️ Papel creme</button>
+                      <button type="button" class="catalogo-escolha-btn" data-jornal-papel="noturno">🌙 Papel noturno</button>
                     </div>
                   </div>
-                  <div class="jornal-masthead">
-                    <img class="jornal-logo" src="cassino/jornal.png" alt="" draggable="false">
-                    <div class="jornal-masthead-txt">
-                      <h3 id="cassino-jornal-titulo" class="jornal-titulo">FOLHA DA ROÇA</h3>
-                      <span class="jornal-sub">Classificados da Feira · Pedidos de Ajuda (!) · Trocas 1:1 · Mutirão · Conquistas</span>
-                    </div>
+                  <div class="catalogo-spread">
+                    <section class="catalogo-folha esq" aria-label="Página esquerda">
+                      <div class="catalogo-pag-corpo" data-pag="esq"></div>
+                      <span class="catalogo-pag-num" data-pag-num="esq"></span>
+                      <button type="button" class="catalogo-dogear esq" data-jornal-virar="-1" title="Folha anterior (←)" aria-label="Folha anterior"><img src="cassino/jornal/canto-esq.png" alt="←" draggable="false"></button>
+                    </section>
+                    <div class="catalogo-lombada" aria-hidden="true"></div>
+                    <section class="catalogo-folha dir" aria-label="Página direita">
+                      <div class="catalogo-pag-corpo" data-pag="dir"></div>
+                      <span class="catalogo-pag-num" data-pag-num="dir"></span>
+                      <button type="button" class="catalogo-dogear dir" data-jornal-virar="1" title="Próxima folha (→)" aria-label="Próxima folha"><img src="cassino/jornal/canto-dir.png" alt="→" draggable="false"></button>
+                    </section>
                   </div>
-                </header>
-                <div class="jornal-abas" role="tablist" aria-label="Seções do jornal"></div>
-                <div class="cassino-jornal-corpo"></div>
+                  <img class="catalogo-fita-lombada" src="cassino/jornal/fita-lombada.png" alt="" aria-hidden="true" draggable="false">
+                </div>
+                <nav class="jornal-abas catalogo-marcadores" role="tablist" aria-label="Seções do catálogo"></nav>
               </div>
             </div>
             <!-- "?" do bar: explica as vendas do bar com os números do cassino aberto -->
@@ -1184,7 +1208,7 @@
             <div class="cassino-checkin-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cassino-checkin-titulo">
               <div class="cassino-checkin-confete" aria-hidden="true"></div>
               <div class="cassino-checkin-caixa">
-                <button type="button" class="cassino-checkin-fechar" data-fechar-checkin aria-label="Fechar calendário diário">×</button>
+                <button type="button" class="cassino-checkin-fechar" data-fechar-checkin aria-label="Fechar calendário diário"><img src="cassino/jornal/selo-fechar.png" alt="×" draggable="false"></button>
                 <div class="cassino-checkin-fita">
                   <span class="cassino-checkin-fita-tag">RECOMPENSA DIÁRIA</span>
                   <h3 id="cassino-checkin-titulo">Calendário da Fazenda</h3>
@@ -1192,7 +1216,7 @@
                 <p class="cassino-checkin-sub"></p>
                 <ul class="cassino-checkin-grid"></ul>
                 <div class="cassino-checkin-rodape">
-                  <button type="button" class="cassino-marco-ok cassino-checkin-resgatar" data-resgatar-checkin-modal>Resgatar</button>
+                  <button type="button" class="cassino-checkin-resgatar" data-resgatar-checkin-modal>Resgatar</button>
                 </div>
               </div>
             </div>

@@ -59,12 +59,11 @@ const ABAS_LOJA = {
     { id: 'estrelas', nome: 'Estrelas' },
   ],
   roca: [
-    { id: 'construcoes', nome: 'Construções' },
-    { id: 'sementes', nome: 'Sementes' },
-    { id: 'bichos', nome: 'Bichos' },
-    { id: 'melhorias', nome: 'Melhorias' },
-    { id: 'pomar', nome: 'Pomar' },
-    { id: 'decoracao_faz', nome: 'Decoração' },
+    { id: 'construcoes', nome: 'Fábricas', icone: 'cassino/fab_cafeteria.png' },
+    { id: 'sementes', nome: 'Plantio & Pomar', icone: 'cassino/ui/ic-fazenda.png' },
+    { id: 'bichos', nome: 'Bichos', icone: 'cassino/eggs_brown.png' },
+    { id: 'melhorias', nome: 'Equipe & Fazenda', icone: 'cassino/adubo.png' },
+    { id: 'decoracao_faz', nome: 'Visual & Estações', icone: 'cassino/decor_flores.png' },
   ],
 };
 
@@ -136,15 +135,28 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   let listaAmigos = null;
   let ultimaSemente = 'milho';
   let lojaAberta = false;
-  let jornalAberto = false, abaJornal = 'vila', dadosJornal = null, vilaResumo = null;
+  const LS_JORNAL_PAPEL = 'teletela-jornal-papel';
+  let jornalAberto = false, abaJornal = 'mercado', dadosJornal = null, vilaResumo = null;
+  let gavetaJornal = null;
   const ABAS_JORNAL = [
-    { id: 'vila', nome: 'Vila' },
-    { id: 'feira', nome: 'Classificados' },
-    { id: 'ajudas', nome: 'Ajudas (!)' },
-    { id: 'trocas', nome: 'Trocas 1:1' },
-    { id: 'mutirao', nome: 'Mutirão' },
-    { id: 'conquistas', nome: 'Conquistas' },
+    { id: 'mercado',  nome: 'Mercado',  cor: 'verde' },
+    { id: 'ajudas',   nome: 'Ajudas !', cor: 'ouro' },
+    { id: 'vila',     nome: 'Vila',     cor: 'terra' },
+    { id: 'medalhas', nome: 'Medalhas', cor: 'roxo' },
   ];
+  function aplicarPapelJornal() {
+    const salvo = localStorage.getItem(LS_JORNAL_PAPEL);
+    const papel = salvo === 'noturno' ? 'noturno' : 'creme';
+    const caixa = $('.cassino-jornal-caixa');
+    if (caixa) caixa.dataset.papel = papel;
+    const btn = $('[data-jornal-papel-toggle]');
+    if (btn) {
+      btn.textContent = papel === 'creme' ? '🌙' : '☀️';
+      btn.title = papel === 'creme' ? 'Mudar para papel noturno' : 'Mudar para papel creme';
+    }
+    const bv = $('.catalogo-boas-vindas');
+    if (bv) bv.hidden = Boolean(salvo);
+  }
   const abaLoja = { cassino: 'maquinas', roca: 'construcoes' };
   const agora = () => Date.now() + diferenca;
   const ativo = () => !palco.hidden && aba === 'cassino';
@@ -614,6 +626,11 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       + `</div>`);
   }
 
+  const LS_MARCO_WIDGET = 'teletela-marco-widget';
+  let marcoWidgetAberto = localStorage.getItem(LS_MARCO_WIDGET) != null
+    ? localStorage.getItem(LS_MARCO_WIDGET) === '1'
+    : (typeof window !== 'undefined' ? window.innerWidth >= 680 : true);
+
   function desenharHudFazenda(x, t) {
     if (!x) return;
     const esconder = Boolean(visitando) || editandoFaz;
@@ -635,10 +652,48 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           const txt = falta >= 60 ? `${Math.floor(falta / 60)}h${falta % 60 ? ` ${falta % 60}m` : ''}` : `${falta}m`;
           return `<span class="faz-hud-pat" title="${esc(p.desc)}"><b>${esc(p.nome)}</b> <small>${txt}</small></span>`;
         }).join('');
-        por(tl, `<button type="button" class="faz-hud-marco" data-faz-marco title="${prox ? `Próximo: ${esc(prox.nome)} (${feitos}/${totalReq})` : 'Fazenda no Marco máximo!'}">`
-          + `<span class="faz-hud-marco-num">M${cur.nivel}</span>`
-          + `<span class="faz-hud-marco-info"><b>${esc(cur.nome)}</b><span class="faz-hud-marco-bar"><i style="width:${pctM}%"></i></span></span>`
-          + `</button>${patsHtml}`);
+
+        let marcoHtml = '';
+        if (!prox) {
+          marcoHtml = `<button type="button" class="faz-hud-marco completo" data-faz-marco title="Fazenda no Marco máximo! Clique pra ver detalhes">`
+            + `<span class="faz-hud-marco-num">★ M${cur.nivel}</span>`
+            + `<span class="faz-hud-marco-info"><b>${esc(cur.nome)}</b><small>Marco máximo!</small></span>`
+            + `</button>`;
+        } else if (!marcoWidgetAberto) {
+          marcoHtml = `<button type="button" class="faz-hud-marco" data-marco-widget-toggle title="Mostrar requisitos do Marco ${prox.nivel} (${feitos}/${totalReq})">`
+            + `<span class="faz-hud-marco-num">M${cur.nivel}</span>`
+            + `<span class="faz-hud-marco-info"><b>${esc(cur.nome)} <small class="faz-hud-marco-cnt">${feitos}/${totalReq} ▸</small></b><span class="faz-hud-marco-bar"><i style="width:${pctM}%"></i></span></span>`
+            + `</button>`;
+        } else {
+          const reqsHtml = prox.reqs.map(r => {
+            const ok = r.ok(x);
+            const pr = !ok && r.prog ? r.prog(x) : null;
+            const pctR = pr ? Math.min(100, Math.round((pr[0] / Math.max(1, pr[1])) * 100)) : 0;
+            const label = r.rotulo ? r.rotulo(x) : r.texto;
+            const cli = !ok && r.atalho;
+            const tag = cli ? 'button' : 'div';
+            const attrs = cli ? `type="button" class="marco-w-item clicavel" data-marco-atalho="${r.atalho}" title="Ir para ${esc(r.texto)}"` : `class="marco-w-item${ok ? ' ok' : ''}"`;
+            return `<${tag} ${attrs}>`
+              + `<span class="marco-w-chk">${ok ? '✓' : '○'}</span>`
+              + `<span class="marco-w-txt"><span>${esc(label)}</span>`
+              + (pr ? `<span class="marco-w-bar"><i style="width:${pctR}%"></i></span>` : '')
+              + `</span>`
+              + (cli ? '<span class="marco-w-seta">→</span>' : '')
+              + `</${tag}>`;
+          }).join('');
+          marcoHtml = `<div class="faz-marco-widget">`
+            + `<div class="marco-w-topo">`
+            + `<button type="button" class="marco-w-cab" data-marco-widget-toggle title="Recolher lista de Marcos">`
+            + `<span class="faz-hud-marco-num">M${cur.nivel}→${prox.nivel}</span>`
+            + `<span class="marco-w-titulo"><b>${esc(prox.nome)}</b><small>${feitos}/${totalReq} prontos ▾</small></span>`
+            + `</button>`
+            + `<button type="button" class="marco-w-det" data-faz-marco title="Abrir loja e ver detalhes dos Marcos">?</button>`
+            + `</div>`
+            + `<div class="marco-w-libera">Libera: ${esc(prox.libera)}</div>`
+            + `<div class="marco-w-lista">${reqsHtml}</div>`
+            + `</div>`;
+        }
+        por(tl, marcoHtml + patsHtml);
       }
     }
     if (!esconder) {
@@ -744,11 +799,16 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     $('.cassino-sementes').hidden = true;
     fecharPainelFaz();
     const modo = modoLoja();
-    if (abaInicial && abasLoja(modo).some(a => a.id === abaInicial)) abaLoja[modo] = abaInicial;
+    const irPomar = modo === 'roca' && abaInicial === 'pomar';
+    const abaAlvo = irPomar ? 'sementes' : abaInicial;
+    if (abaAlvo && abasLoja(modo).some(a => a.id === abaAlvo)) abaLoja[modo] = abaAlvo;
     lojaAberta = true;
     const modal = $('.cassino-loja-modal');
     modal.hidden = false;
     desenharLoja();
+    if (irPomar) {
+      requestAnimationFrame(() => modal.querySelector('#loja-sec-pomar')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
     modal.querySelector('.cassino-loja-abas [aria-selected="true"]')?.focus();
   }
   function fecharLoja(retornarFoco = false) {
@@ -1083,28 +1143,32 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           : atual ? '<span class="checkin-card-selo hoje">HOJE</span>'
           : ehAmanha ? '<span class="checkin-card-selo amanha">AMANHÃ</span>' : '';
         if (d.dia === 7) {
+          const icCoin = '<img class="ck-pil-ic" src="fichas/roxa-1.png" alt="" draggable="false">';
+          const icMat = '<img class="ck-pil-ic" src="cassino/mat_tabua.png" alt="" draggable="false">';
+          const icAdubo = '<img class="ck-pil-ic" src="cassino/adubo.png" alt="" draggable="false">';
           const pilulas = revelado
-            ? `<span>🪙 +${fmt(revelado.coins)} coins</span><span>🪵 +${revelado.materiais} Materiais</span><span>⚡ +${revelado.turboMin}m Turbo 2×</span>`
-            : `<span>🪙 Coins</span><span>🪵 Materiais raros</span><span>⚡ Turbo 2×</span>`;
+            ? `<span>${icCoin} +${fmt(revelado.coins)} coins</span><span>${icMat} +${revelado.materiais} Materiais</span><span>${icAdubo} +${revelado.turboMin}m Turbo 2×</span>`
+            : `<span>${icCoin} Coins</span><span>${icMat} Materiais raros</span><span>${icAdubo} Turbo 2×</span>`;
           return `<li class="checkin-card dia7${feito ? ' ok' : ''}${atual ? ' hoje' : ' misterio'}${recem ? ' recem-ok' : ''}">`
-            + `<div class="checkin-card-vitrine"><img src="cassino/bau.png" alt="" draggable="false"></div>`
+            + `<div class="checkin-card-vitrine"><span class="checkin-raios" aria-hidden="true"></span><img src="cassino/bau.png" alt="" draggable="false"></div>`
             + `<div class="checkin-card-corpo">`
             + `<div class="checkin-card-topo"><span>Dia 7 · ${d.titulo}</span>${selo}</div>`
             + `<div class="checkin-card-pilulas">${pilulas}</div>`
             + (!revelado ? `<small class="checkin-card-dica">${d.dica}</small>` : '')
-            + `</div></li>`;
+            + `</div>${feito ? '<span class="checkin-carimbo-ok">✓ PEGO</span>' : ''}</li>`;
         }
         if (revelado) {
           return `<li class="checkin-card${feito ? ' ok' : ''}${atual ? ' hoje' : ''}${recem ? ' recem-ok' : ''}">`
             + `<div class="checkin-card-topo"><span>Dia ${d.dia}</span>${selo}</div>`
-            + `<div class="checkin-card-vitrine">${arteCheckinRevelado(revelado)}</div>`
+            + `<div class="checkin-card-vitrine">${atual ? '<span class="checkin-raios" aria-hidden="true"></span>' : ''}${arteCheckinRevelado(revelado)}</div>`
             + `<span class="checkin-card-titulo">${d.titulo}</span>`
             + `<span class="checkin-card-desc">${revelado.desc}</span>`
+            + (feito ? '<span class="checkin-carimbo-ok">✓ PEGO</span>' : '')
             + `</li>`;
         }
         return `<li class="checkin-card misterio${feito ? ' ok' : ''}">`
           + `<div class="checkin-card-topo"><span>Dia ${d.dia}</span>${selo}</div>`
-          + `<div class="checkin-card-vitrine misterio"><span class="checkin-misterio-ic" aria-hidden="true">?</span></div>`
+          + `<div class="checkin-card-vitrine misterio"><img class="checkin-misterio-sprite" src="cassino/jornal/misterio-dia.png" alt="?" draggable="false"></div>`
           + `<span class="checkin-card-titulo">${d.titulo}</span>`
           + `<small class="checkin-card-dica">${feito ? 'Resgatado' : ehAmanha ? 'Descubra amanhã!' : 'Surpresa da fazenda'}</small>`
           + `</li>`;
@@ -1113,7 +1177,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const btn = modal.querySelector('.cassino-checkin-resgatar');
     if (btn) {
       if (ck.disponivel) {
-        btn.textContent = `🎁 Resgatar ${ck.premio.titulo}`;
+        btn.innerHTML = `<img class="ck-btn-ic" src="cassino/jornal/misterio-dia.png" alt="" draggable="false"><span>Resgatar ${esc(ck.premio.titulo)}</span>`;
         btn.dataset.resgatarCheckinModal = '1';
         delete btn.dataset.fecharCheckin;
       } else {
@@ -1172,7 +1236,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     setTimeout(() => { if (aba === 'roca' && !visitando && !marcoModalAberto && !checkinModalAberto && e && R.statusCheckin(e, agora()).disponivel) abrirModalCheckin(); }, 280);
   }
 
-  function cartaoLoja({ arte, temaVitrine = 'vitrine-cassino', selo = '', nome, texto, extra = '', preco, tipo, id, feito, semLugar = false, bloqueado = false, dica = '', rotulo, venda, btnHtml = null, amostra = false }) {
+  function cartaoLoja({ arte, temaVitrine = 'vitrine-cassino', selo = '', metaMarco = 0, nome, texto, extra = '', preco, tipo, id, feito, semLugar = false, bloqueado = false, dica = '', atalhoHtml = '', rotulo, venda, btnHtml = null, amostra = false }) {
     const pode = !bloqueado && preco != null && saldo != null && saldo >= preco;
     let botao = btnHtml;
     if (!botao) {
@@ -1189,34 +1253,95 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       return linhaLoja({ arte, nome, texto, selo, classe: (feito ? ' concluido' : '') + (bloqueado ? ' bloqueado' : ''),
         extra: extra + (dica ? `<p class="loja-dica-estado">${dica}</p>` : ''), botoes: botao + vender });
     }
-    const dicaHtml = semLugar ? `<span class="loja-dica-estado">Amplie o salão</span>` : dica ? `<span class="loja-dica-estado">${dica}</span>` : '';
+    const dicaHtml = semLugar
+      ? `<span class="loja-dica-estado">Amplie o salão</span>`
+      : (dica || atalhoHtml)
+        ? `<div class="loja-dica-linha">${dica ? `<span class="loja-dica-estado">${dica}</span>` : ''}${atalhoHtml}</div>`
+        : '';
     const seloHtml = selo ? `<span class="loja-selo${bloqueado ? ' bloqueado' : ''}">${selo}</span>` : '';
-    return `<li class="loja-cartao${feito ? ' concluido' : ''}${semLugar ? ' sem-lugar' : ''}${bloqueado ? ' bloqueado' : ''}">`
-      + `<div class="loja-vitrine ${temaVitrine}${amostra ? ' amostra' : ''}">${arte}${seloHtml}</div>`
+    const metaHtml = metaMarco ? `<span class="loja-meta-marco" title="Necessário para avançar ao Marco ${metaMarco}">★ Marco ${metaMarco}</span>` : '';
+    return `<li class="loja-cartao${feito ? ' concluido' : ''}${semLugar ? ' sem-lugar' : ''}${bloqueado ? ' bloqueado' : ''}${metaMarco ? ' meta-marco' : ''}">`
+      + `<div class="loja-vitrine ${temaVitrine}${amostra ? ' amostra' : ''}">${arte}${metaHtml}${seloHtml}</div>`
       + `<div class="loja-info"><strong>${nome}</strong><p class="loja-efeito">${texto}</p>${extra}</div>`
       + `<div class="loja-rodape">${dicaHtml}<div class="loja-acoes">${botao}${vender}</div></div>`
       + `</li>`;
+  }
+  function metasProximoMarco(x) {
+    const atual = R.marcoFazenda(x);
+    const prox = R.MARCOS_FAZENDA[atual];
+    const chaves = new Set();
+    if (!prox) return { nivel: 0, chaves };
+    if (prox.nivel === 2) {
+      if (!x.fabricas?.moinho) chaves.add('fabrica:moinho');
+      if ((x.bichos?.galinha?.length || 0) < 2) chaves.add('bicho:galinha');
+    } else if (prox.nivel === 3) {
+      if (!x.fabricas?.padaria) chaves.add('fabrica:padaria');
+      if ((x.canteiros?.length || 0) < 10) { chaves.add('melhoria:canteiros'); chaves.add('melhoria:horta'); }
+    } else if (prox.nivel === 4) {
+      if (!x.fabricas?.cafeteria) chaves.add('fabrica:cafeteria');
+      if ((x.arvores?.length || 0) < 2) chaves.add('pomar');
+      if ((x.niveis?.terreno || 0) < 2) chaves.add('melhoria:terreno');
+    } else if (prox.nivel === 5) {
+      if (!x.fabricas?.laticinio) chaves.add('fabrica:laticinio');
+      if (!x.fabricas?.confeitaria) chaves.add('fabrica:confeitaria');
+      if ((x.bichos?.vaca?.length || 0) < 4) chaves.add('bicho:vaca');
+      if ((x.canteiros?.length || 0) < 18) { chaves.add('melhoria:canteiros'); chaves.add('melhoria:horta'); }
+      if ((x.niveis?.terreno || 0) < 3) chaves.add('melhoria:terreno');
+    }
+    return { nivel: prox.nivel, chaves };
+  }
+  function contarCompraveisFazenda(x) {
+    const out = { construcoes: 0, sementes: 0, bichos: 0, melhorias: 0, decoracao_faz: 0 };
+    if (saldo == null) return out;
+    for (const [id, f] of Object.entries(R.FABRICAS)) {
+      if (!x.fabricas[id] && !R.erroMarco(x, 'fabrica', id) && saldo >= f.custo) out.construcoes++;
+    }
+    if (x.fabricas?.moinho) {
+      const pM = R.custoMelhoria(x, 'moinho'), matM = pM != null ? R.materiaisMelhoria(x, 'moinho') : null;
+      if (pM != null && !R.erroMarco(x, 'melhoria', 'moinho') && saldo >= pM && (!matM || R.temMateriais(x, matM))) out.construcoes++;
+    }
+    for (const [id, c] of Object.entries(R.CULTURAS)) {
+      if (c.desbloqueio && !x.culturas[id] && !R.erroMarco(x, 'cultura', id) && saldo >= c.desbloqueio) out.sementes++;
+    }
+    if ((x.arvores || []).length < R.POMAR_MAX) {
+      for (const a of Object.values(R.ARVORES)) {
+        if (x.culturas[a.cultura] && saldo >= a.custo) { out.sementes++; break; }
+      }
+    }
+    for (const id of ['galinha', 'abelha', 'vaca', 'porco']) {
+      const b = R.BICHOS[id], n = (x.bichos?.[id] || []).length;
+      if (n < b.max && !R.erroMarco(x, 'bicho', id) && (id === 'galinha' || x.fabricas.moinho) && saldo >= R.custoBicho(x, id)) out.bichos++;
+    }
+    for (const id of ['fazendeiro', 'tratador', 'coletor', 'canteiros', 'horta', 'adubo', 'celeiro', 'despensa', 'terreno', 'barraca']) {
+      const p = R.custoMelhoria(x, id), mat = p != null ? R.materiaisMelhoria(x, id) : null;
+      if (p != null && !R.erroMarco(x, 'melhoria', id) && saldo >= p && (!mat || R.temMateriais(x, mat))) out.melhorias++;
+    }
+    {
+      const m = x.ministro || {}, tNow = agora(), ativo = R.ministroAtivo(x, tNow);
+      const faltaMs = ativo ? Math.max(0, m.ate - tNow) : 0;
+      const podeRen = !ativo || faltaMs <= R.MINISTRO.renovarAntes;
+      const custoV = m.contratado ? R.MINISTRO.renovarVales : R.MINISTRO.custoVales;
+      if (R.marcoFazenda(x) >= R.MINISTRO.marco && podeRen && saldo >= R.MINISTRO.custoCoins && (x.vales || 0) >= custoV) out.melhorias++;
+    }
+    return out;
   }
   function htmlFaixaMarco(x) {
     const atual = R.marcoFazenda(x);
     const cur = R.MARCOS_FAZENDA[atual - 1];
     const prox = R.MARCOS_FAZENDA[atual];
-    const imp = R.nivelImperio(x);
-    const bCambio = Math.round(R.bonusFazendaCambio(x) * 100);
-    const t = agora();
-    const patsAtivos = Object.values(R.PATROCINIOS).filter(p => R.patrocinioAtivo(x, p.id, t)).map(p => p.nome);
-    const sinHtml = x.clicker ? `<div class="loja-marco-sinergia"><span>👑 <b>${esc(imp.nome)}</b></span><span>🎰 Cozinha ${dec(R.porHoraCozinha(x))}/h</span><span>💱 Câmbio +${bCambio}%</span>${patsAtivos.length ? `<span class="ativo">⚡ ${esc(patsAtivos.join(', '))}</span>` : ''}</div>` : '';
     if (!prox) {
-      return `<div class="loja-marco completo"><span class="loja-marco-tag">Marco ${cur.nivel}/${R.MARCOS_FAZENDA.length} · ${cur.nome}</span><span>Tudo desbloqueado na fazenda!</span>${sinHtml}</div>`;
+      return `<div class="loja-marco completo"><span class="loja-marco-tag">Marco ${cur.nivel}/${R.MARCOS_FAZENDA.length} · ${cur.nome}</span><span>Todos os itens da fazenda estão desbloqueados!</span></div>`;
     }
-    const itens = prox.reqs.map(r => {
-      const ok = r.ok(x);
+    const feitos = prox.reqs.filter(r => r.ok(x)).length;
+    const faltam = prox.reqs.filter(r => !r.ok(x));
+    const itens = faltam.map(r => {
       const txt = r.rotulo ? r.rotulo(x) : r.texto;
-      return `<span class="loja-marco-req${ok ? ' ok' : ''}">${ok ? '✓' : '○'} ${txt}</span>`;
+      return `<span class="loja-marco-req">○ ${txt}</span>`;
     }).join('');
-    return `<div class="loja-marco">`
-      + `<div class="loja-marco-topo"><span class="loja-marco-tag">Marco ${cur.nivel}/${R.MARCOS_FAZENDA.length} · ${cur.nome}</span><span class="loja-marco-prox">Próximo: <b>${prox.nome}</b> (${prox.libera})</span></div>`
-      + `<div class="loja-marco-reqs">${itens}</div>${sinHtml}`
+    return `<div class="loja-marco compacto">`
+      + `<div class="loja-marco-topo"><span class="loja-marco-tag">Marco ${cur.nivel}/${R.MARCOS_FAZENDA.length} · ${cur.nome}</span>`
+      + `<span class="loja-marco-prox">Faltam pro <b>Marco ${prox.nivel}</b> (${feitos}/${prox.reqs.length}):</span>`
+      + `<div class="loja-marco-reqs">${itens}</div></div>`
       + `</div>`;
   }
   function htmlMateriaisReq(x, mat) {
@@ -1226,10 +1351,10 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       return `<span class="mat-pill${tem >= q ? ' ok' : ' falta'}" title="${R.MATERIAIS[k].nome}: tem ${tem} de ${q}"><span class="mini" style="${iconeItem(k, 1)}"></span>${tem}/${q}</span>`;
     }).join('') + '</div>';
   }
-  function melhoria(id, arte, texto, rotulo, temaVitrine = 'vitrine-cassino', extra = '') {
+  function melhoria(id, arte, texto, rotulo, temaVitrine = 'vitrine-cassino', extra = '', metaMarco = 0) {
     const m = R.MELHORIAS[id], n = e.niveis[id] || 0, preco = R.custoMelhoria(e, id);
     const varios = m.valores.length > 2 && id !== 'bar'; // o bar tem nível 2, mas ele aparece como outro cartão
-    const t = preco == null ? texto(m.valores[n]) : rotulo ? texto(m.valores[n + 1]) : `${texto(m.valores[n])} → ${/[\d.,]+/.exec(texto(m.valores[n + 1]))?.[0] ?? m.valores[n + 1]}`;
+    const t = preco == null ? texto(m.valores[n]) : rotulo ? texto(m.valores[n + 1]) : `${texto(m.valores[n])} → <b>${/[\d.,]+/.exec(texto(m.valores[n + 1]))?.[0] ?? m.valores[n + 1]}</b>`;
     const mat = preco != null ? R.materiaisMelhoria(e, id) : null;
     const faltaMat = mat && !R.temMateriais(e, mat);
     const errMarco = preco != null ? R.erroMarco(e, 'melhoria', id) : null;
@@ -1239,10 +1364,14 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       : id === 'fazendeiro'
         ? (n === 0 ? 'Não contratado' : `Nível ${n}/${m.valores.length - 1}`)
         : (varios ? `Nível ${n + 1}/${m.valores.length}` : (preco == null ? 'Aberto' : ''));
+    const atalhoHtml = !errMarco && faltaMat
+      ? '<button type="button" class="loja-atalho-mini" data-loja-jornal="trocas">Trocar no Jornal →</button>'
+      : '';
     return cartaoLoja({
-      arte, temaVitrine, selo, bloqueado: Boolean(errMarco),
+      arte, temaVitrine, selo, metaMarco: !errMarco && preco != null ? metaMarco : 0, bloqueado: Boolean(errMarco),
       nome: m.nome, texto: t, extra: htmlMateriaisReq(e, mat) + extra,
-      dica: errMarco || (faltaMat ? 'Faltam materiais (troque no Jornal!)' : ''),
+      dica: errMarco || (faltaMat ? 'Faltam materiais' : ''),
+      atalhoHtml,
       preco, tipo: 'melhoria', id,
       feito: preco == null ? (varios ? 'Máximo' : 'Feito') : null, rotulo,
     });
@@ -1402,10 +1531,23 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         ? '<span class="anf-sprite anf-faz" style="background-image:url(cassino-local/fazenda/fazendeiro-andar.png)"></span>'
         : `<span class="anf-sprite" style="background-image:url(${corpo('crupie')})"></span>`;
     }
+    const matsCabeca = fazenda
+      ? `<span class="loja-mats-cabeca" title="Seus materiais de construção">${Object.keys(R.MATERIAIS).map(k => {
+        const q = e.materiais?.[k] || 0;
+        return `<span class="loja-mat-chip" title="${R.MATERIAIS[k].nome}: ${q}"><span class="mini" style="${iconeItem(k, 1)}"></span><b>${q}</b></span>`;
+      }).join('')}${((e.vales || 0) > 0 || R.marcoFazenda(e) >= 4) ? `<span class="loja-mat-chip vale" title="Vales de agradecimento (usados no Correio e Ministro)">🎟️ <b>${e.vales || 0}</b></span>` : ''}</span>`
+      : '';
     por($('.cassino-loja-saldo'),
-      `<span class="loja-saldo-pilula">${ICONE_COIN}<b>${saldo != null ? fmt(saldo) : '—'}</b></span>`
+      matsCabeca
+      + `<span class="loja-saldo-pilula">${ICONE_COIN}<b>${saldo != null ? fmt(saldo) : '—'}</b></span>`
       + `<span class="loja-saldo-pilula estrela" title="Estrelas ganhas ao fim das temporadas">★ <b>${e.estrelas}</b></span>`);
-    const botaoAba = a => `<button type="button" role="tab" data-loja-aba="${a.id}" aria-selected="${String(a.id === abaAtiva)}">${a.nome}</button>`;
+    const compraveisFaz = fazenda ? contarCompraveisFazenda(e) : null;
+    const botaoAba = a => {
+      const ic = a.icone ? `<img class="loja-aba-ic" src="${a.icone}" alt="" draggable="false">` : '';
+      const nPode = compraveisFaz ? compraveisFaz[a.id] || 0 : 0;
+      const badge = nPode > 0 ? `<b class="loja-aba-badge" title="${nPode} ${nPode === 1 ? 'item pronto' : 'itens prontos'} pra comprar">${nPode}</b>` : '';
+      return `<button type="button" role="tab" data-loja-aba="${a.id}" aria-selected="${String(a.id === abaAtiva)}">${ic}<span>${a.nome}</span>${badge}</button>`;
+    };
     if (lojaEmLinhas) {
       // grupos seguidos da mesma moeda, com o ícone dela na frente
       const grupos = [];
@@ -1509,73 +1651,165 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       }
     } else {
       const faixaMarco = htmlFaixaMarco(e);
-      let hBloq = '', nBloq = 0;
-      const addCard = (card, bloqMarco) => { if (bloqMarco) { hBloq += card; nBloq++; } else h += card; };
+      const metas = metasProximoMarco(e);
+      const ehMeta = chave => metas.chaves.has(chave) ? metas.nivel : 0;
+      let hBloq = '', nBloq = 0, hFeitos = '', nFeitos = 0;
+      const ordenar = arr => [...arr].sort((a, b) => a.prio - b.prio).map(x => x.html).join('');
+      const coletar = (listaAtivos, { html, bloq = false, feito = false, meta = false, pode = false }) => {
+        if (bloq) { hBloq += html; nBloq++; }
+        else if (feito) { hFeitos += html; nFeitos++; }
+        else listaAtivos.push({ html, prio: meta ? 0 : pode ? 1 : 2 });
+      };
       if (abaAtiva === 'construcoes') {
         faixa = faixaMarco;
+        const ativos = [];
         for (const id of Object.keys(R.FABRICAS)) {
           const f = R.FABRICAS[id];
           const ja = Boolean(e.fabricas[id]);
           const errMarco = !ja ? R.erroMarco(e, 'fabrica', id) : null;
           const reqMarco = R.marcoNecessario('fabrica', id);
-          const faz = Object.entries(R.RECEITAS).filter(([, r]) => r.fabrica === id).map(([k]) => R.ITENS[k].nome).join(', ');
-          addCard(cartaoLoja({
-            arte: ARTE_FABRICA[id], temaVitrine: 'vitrine-fazenda',
-            selo: ja ? 'Construída' : errMarco ? `Marco ${reqMarco} · ${R.MARCOS_FAZENDA[reqMarco - 1].nome}` : '',
-            bloqueado: Boolean(errMarco), dica: errMarco || '',
-            nome: f.nome, texto: `Produz ${faz}`,
-            preco: f.custo, tipo: 'fabrica', id,
-            feito: ja ? 'Construída' : null, rotulo: 'Construir',
-          }), Boolean(errMarco));
+          const recs = Object.entries(R.RECEITAS).filter(([, r]) => r.fabrica === id);
+          const chipsProd = `<div class="loja-chips-prod" aria-label="Produtos">${recs.map(([k]) => `<span class="loja-chip-prod" title="${R.ITENS[k].nome}"><span class="mini" style="${iconeItem(k, 1.15)}"></span><span>${R.ITENS[k].nome}</span></span>`).join('')}</div>`;
+          const metaM = !ja && !errMarco ? ehMeta(`fabrica:${id}`) : 0;
+          coletar(ativos, {
+            html: cartaoLoja({
+              arte: ARTE_FABRICA[id], temaVitrine: 'vitrine-fazenda',
+              selo: ja ? 'Construída' : errMarco ? `Marco ${reqMarco} · ${R.MARCOS_FAZENDA[reqMarco - 1].nome}` : '',
+              metaMarco: metaM,
+              bloqueado: Boolean(errMarco), dica: errMarco || '',
+              nome: f.nome, texto: `${recs.length} ${recs.length === 1 ? 'receita' : 'receitas'} na fábrica:`,
+              extra: chipsProd,
+              preco: f.custo, tipo: 'fabrica', id,
+              feito: ja ? 'Construída' : null, rotulo: 'Construir',
+            }),
+            bloq: Boolean(errMarco), feito: ja, meta: Boolean(metaM), pode: !ja && !errMarco && saldo != null && saldo >= f.custo,
+          });
         }
+        if (e.fabricas?.moinho) {
+          const pM = R.custoMelhoria(e, 'moinho');
+          const matM = pM != null ? R.materiaisMelhoria(e, 'moinho') : null;
+          const bloqM = pM != null && Boolean(R.erroMarco(e, 'melhoria', 'moinho'));
+          const htmlM = melhoria('moinho', ARTE_FABRICA.moinho, v => {
+            const nv = R.MELHORIAS.moinho.valores.indexOf(v);
+            const vel = nv > 0 ? ` · -${nv * 10}% tempo` : '';
+            const far = nv >= 2 ? ' · Farinha/Açúcar ×3' : '';
+            return `Fila ${v}${vel} · Ração ×${3 + nv}${far}`;
+          }, 'Melhorar', 'vitrine-fazenda');
+          coletar(ativos, {
+            html: htmlM, bloq: bloqM, feito: pM == null, meta: false,
+            pode: pM != null && !bloqM && saldo != null && saldo >= pM && (!matM || R.temMateriais(e, matM)),
+          });
+        }
+        h += ordenar(ativos);
       } else if (abaAtiva === 'sementes') {
         faixa = faixaMarco;
+        const ativosSem = [];
         for (const [id, c] of Object.entries(R.CULTURAS)) {
           if (!c.desbloqueio) continue;
           const ja = Boolean(e.culturas[id]);
           const errMarco = !ja ? R.erroMarco(e, 'cultura', id) : null;
           const reqMarco = R.marcoNecessario('cultura', id);
-          addCard(cartaoLoja({
-            arte: artePlanta(id, 4), temaVitrine: 'vitrine-fazenda',
-            selo: ja ? 'Liberada' : errMarco ? `Marco ${reqMarco} · ${R.MARCOS_FAZENDA[reqMarco - 1].nome}` : '',
-            bloqueado: Boolean(errMarco), dica: errMarco || '',
-            nome: c.nome,
-            texto: e.sementesGuardadas?.[id] ? `No seu Banco de sementes: libera de graça no Marco ${reqMarco}`
-              : `${fmtTempo(c.tempo)} · ${c.porcoes} porções · ${c.produto} a ${String(c.preco).replace('.', ',')} no bar`,
-            preco: c.desbloqueio, tipo: 'cultura', id,
-            feito: ja ? 'Liberada' : null, rotulo: 'Liberar',
-          }), Boolean(errMarco));
+          const chips = e.sementesGuardadas?.[id]
+            ? `<div class="loja-chips-dados"><span class="loja-chip-dado gratis">Banco de Sementes · grátis no Marco ${reqMarco}</span></div>`
+            : `<div class="loja-chips-dados"><span class="loja-chip-dado">⏱ ${fmtTempo(c.tempo)}</span><span class="loja-chip-dado">×${c.porcoes} porções</span><span class="loja-chip-dado">${ICONE_COIN}${String(c.preco).replace('.', ',')}/un</span></div>`;
+          coletar(ativosSem, {
+            html: cartaoLoja({
+              arte: artePlanta(id, 4), temaVitrine: 'vitrine-fazenda',
+              selo: ja ? 'Liberada' : errMarco ? `Marco ${reqMarco} · ${R.MARCOS_FAZENDA[reqMarco - 1].nome}` : '',
+              bloqueado: Boolean(errMarco), dica: errMarco || '',
+              nome: c.nome,
+              texto: `${c.produto} pro Celeiro e fábricas`,
+              extra: chips,
+              preco: c.desbloqueio, tipo: 'cultura', id,
+              feito: ja ? 'Liberada' : null, rotulo: 'Liberar',
+            }),
+            bloq: Boolean(errMarco), feito: ja, meta: false, pode: !ja && !errMarco && saldo != null && saldo >= c.desbloqueio,
+          });
         }
+        if (ativosSem.length) {
+          h += '<li class="loja-grupo">Sementes de Canteiro</li>' + ordenar(ativosSem);
+        }
+        // Seção Pomar unificada dentro de Plantio & Pomar
+        const qtdArv = (e.arvores || []).length;
+        const metaPomar = ehMeta('pomar');
+        h += `<li class="loja-grupo" id="loja-sec-pomar">Árvores do Pomar <small class="loja-grupo-meta">${qtdArv}/${R.POMAR_MAX} plantadas · 3 colheitas e amigo pode reviver (+30%)</small></li>`;
+        const ativosPomar = [];
+        for (const [id, a] of Object.entries(R.ARVORES)) {
+          const bloqueada = !e.culturas[a.cultura];
+          const cheio = qtdArv >= R.POMAR_MAX;
+          const pode = !bloqueada && !cheio && saldo != null && saldo >= a.custo;
+          const btnHtml = cheio
+            ? '<button type="button" class="cassino-preco feito" disabled>Pomar cheio</button>'
+            : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-plantar-arvore="${id}" ${pode ? '' : 'aria-disabled="true"'}>${ICONE_COIN}<span>${fmt(a.custo)}</span></button>`;
+          const chips = `<div class="loja-chips-dados"><span class="loja-chip-dado"><span class="mini" style="${iconeItem(a.cultura, 1)}"></span>×${a.rende} ${R.CULTURAS[a.cultura].nome}</span><span class="loja-chip-dado">⏱ ${fmtTempo(a.tempo)}</span></div>`;
+          ativosPomar.push({
+            html: cartaoLoja({
+              arte: arteImg(id === 'laranjeira' ? 'cassino-local/fazenda/arvore-laranja.png' : id === 'parreira' ? 'cassino-local/fazenda/arvore-rosa.png' : 'cassino-local/fazenda/arvore.png', 64, 64),
+              temaVitrine: 'vitrine-fazenda',
+              selo: `${a.colheitas} colheitas`,
+              metaMarco: !bloqueada && !cheio ? metaPomar : 0,
+              bloqueado: bloqueada,
+              nome: a.nome,
+              texto: 'Árvore frutífera pro seu Pomar',
+              extra: chips,
+              dica: bloqueada ? `Libere ${R.CULTURAS[a.cultura].nome} acima em Sementes` : '',
+              btnHtml,
+            }),
+            prio: !bloqueada && !cheio && metaPomar ? 0 : pode ? 1 : 2,
+          });
+        }
+        h += ordenar(ativosPomar);
       } else if (abaAtiva === 'bichos') {
         faixa = faixaMarco;
+        const ativos = [];
         for (const [id, nomeCercado] of [['galinha', 'Galinheiro'], ['abelha', 'Apiário'], ['vaca', 'Curral'], ['porco', 'Chiqueiro']]) {
           const b = R.BICHOS[id], n = (e.bichos?.[id] || []).length;
-          const errMarco = n < b.max ? R.erroMarco(e, 'bicho', id) : null;
+          const cheio = n >= b.max;
+          const errMarco = !cheio ? R.erroMarco(e, 'bicho', id) : null;
           const reqMarco = R.marcoNecessario('bicho', id);
-          const semMoinho = !errMarco && id !== 'galinha' && !e.fabricas.moinho;
+          const semMoinho = !errMarco && !cheio && id !== 'galinha' && !e.fabricas.moinho;
           const nome = n === 0 ? nomeCercado : b.nome;
-          const extraTxt = n === 0 ? `Vem com ${id === 'porco' ? 'o 1º porco' : `a 1ª ${b.nome.toLowerCase()}`} · ` : '';
-          addCard(cartaoLoja({
-            arte: ARTE_BICHO[id], temaVitrine: 'vitrine-fazenda',
-            selo: errMarco ? `Marco ${reqMarco} · ${R.MARCOS_FAZENDA[reqMarco - 1].nome}` : `${n}/${b.max}`,
-            bloqueado: Boolean(errMarco || semMoinho),
-            nome,
-            texto: `${extraTxt}Come ${b.come} de ração e dá ${R.qtdBicho(id) > 1 ? R.qtdBicho(id) + ' ' : ''}${R.ITENS[b.da].nome.toLowerCase()}${R.qtdBicho(id) > 1 ? 's' : ''} em ${fmtTempo(b.tempo)}`,
-            dica: errMarco || (semMoinho ? 'Precisa construir o moinho' : ''),
-            preco: R.custoBicho(e, id), tipo: 'bicho', id,
-            feito: n >= b.max ? 'Máximo' : null,
-            rotulo: n === 0 ? 'Construir' : 'Comprar',
-          }), Boolean(errMarco));
+          const metaM = !cheio && !errMarco ? ehMeta(`bicho:${id}`) : 0;
+          const qtd = R.qtdBicho(id);
+          const formula = `<div class="loja-chips-dados loja-formula"><span class="loja-chip-dado"><span class="mini" style="${iconeItem('racao', 1)}"></span>×${b.come}</span><span class="loja-seta" aria-hidden="true">→</span><span class="loja-chip-dado"><span class="mini" style="${iconeItem(b.da, 1)}"></span>×${qtd} ${R.ITENS[b.da].nome}</span><span class="loja-chip-dado">⏱ ${fmtTempo(b.tempo)}</span></div>`;
+          const precoB = R.custoBicho(e, id);
+          coletar(ativos, {
+            html: cartaoLoja({
+              arte: ARTE_BICHO[id], temaVitrine: 'vitrine-fazenda',
+              selo: errMarco ? `Marco ${reqMarco} · ${R.MARCOS_FAZENDA[reqMarco - 1].nome}` : `${n}/${b.max}`,
+              metaMarco: metaM,
+              bloqueado: Boolean(errMarco || semMoinho),
+              nome,
+              texto: n === 0 ? `Constrói cercado com ${id === 'porco' ? 'o 1º porco' : `a 1ª ${b.nome.toLowerCase()}`}` : `Mais 1 ${b.nome.toLowerCase()} pro cercado`,
+              extra: formula,
+              dica: errMarco || (semMoinho ? 'Precisa do Moinho' : ''),
+              atalhoHtml: semMoinho ? '<button type="button" class="loja-atalho-mini" data-loja-aba="construcoes">Ver Moinho →</button>' : '',
+              preco: precoB, tipo: 'bicho', id,
+              feito: cheio ? 'Máximo' : null,
+              rotulo: n === 0 ? 'Construir' : 'Comprar',
+            }),
+            bloq: Boolean(errMarco), feito: cheio, meta: Boolean(metaM),
+            pode: !cheio && !errMarco && !semMoinho && saldo != null && saldo >= precoB,
+          });
         }
+        h += ordenar(ativos);
       } else if (abaAtiva === 'melhorias') {
         faixa = faixaMarco;
-        const addMelh = (id, ...args) => {
-          const bloq = R.custoMelhoria(e, id) != null && Boolean(R.erroMarco(e, 'melhoria', id));
-          addCard(melhoria(id, ...args), bloq);
+        const addMelhLista = (lista, id, arte, textoFn, rotulo = null) => {
+          const p = R.custoMelhoria(e, id);
+          const mat = p != null ? R.materiaisMelhoria(e, id) : null;
+          const bloq = p != null && Boolean(R.erroMarco(e, 'melhoria', id));
+          const metaM = p != null && !bloq ? ehMeta(`melhoria:${id}`) : 0;
+          const htmlCard = melhoria(id, arte, textoFn, rotulo, 'vitrine-fazenda', '', metaM);
+          coletar(lista, {
+            html: htmlCard, bloq, feito: p == null, meta: Boolean(metaM),
+            pode: p != null && !bloq && saldo != null && saldo >= p && (!mat || R.temMateriais(e, mat)),
+          });
         };
-        addMelh('fazendeiro', arteFolha('cassino-local/fazenda/fazendeiro-andar.png', 1, 0, 32, 96, 128, 2.5), v => `Colhe e replanta até ${v} h depois que você sai`, e.niveis.fazendeiro ? null : 'Contratar', 'vitrine-fazenda');
-        addMelh('tratador', arteFolha('cassino-local/fazenda/tratador-andar.png', 1, 0, 32, 96, 128, 2.5), () => `Dá ração e recolhe bichos sozinho, nas mesmas horas do fazendeiro`, 'Contratar', 'vitrine-fazenda');
-        addMelh('coletor', arteHumanoFaz('coletor', 3.4), () => `Recolhe produtos prontos de todas as fábricas e dá +1 espaço automático pros Mestres de Fábrica`, 'Contratar', 'vitrine-fazenda');
+        const grpEquipe = [], grpTerra = [], grpEstoque = [];
+        addMelhLista(grpEquipe, 'fazendeiro', arteFolha('cassino-local/fazenda/fazendeiro-andar.png', 1, 0, 32, 96, 128, 2.5), v => `Colhe e replanta até ${v} h offline`, e.niveis.fazendeiro ? null : 'Contratar');
+        addMelhLista(grpEquipe, 'tratador', arteFolha('cassino-local/fazenda/tratador-andar.png', 1, 0, 32, 96, 128, 2.5), () => `Alimenta e recolhe bichos sozinho nas horas do fazendeiro`, 'Contratar');
+        addMelhLista(grpEquipe, 'coletor', arteHumanoFaz('coletor', 3.4), () => `Recolhe fábricas prontas e dá +1 espaço pros Mestres`, 'Contratar');
         {
           const m = e.ministro || {};
           const tNow = agora();
@@ -1604,56 +1838,35 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
             ? `<button type="button" class="cassino-preco feito" data-contratar-ministro="1" aria-disabled="true">Em expediente · ${fmtTempo(faltaMs)}</button>`
             : `<button type="button" class="cassino-preco${podeContratar ? ' pode' : ''}" data-contratar-ministro="1"${podeContratar ? '' : ' aria-disabled="true"'}>`
               + `${ICONE_COIN}<span>${fmt(R.MINISTRO.custoCoins)} + ${custoValesM} 🎟️</span></button>`;
-          addCard(cartaoLoja({
-            arte: arteHumanoFaz('ministro', 3.4),
-            temaVitrine: 'vitrine-fazenda',
-            selo,
-            bloqueado: bloqMarco,
-            nome: R.MINISTRO.nome,
-            texto: `Gerencia canteiros, Mestres e excedentes por 24h (não mexe na Barraquinha nem no Balcão)`,
-            extra,
-            dica: bloqMarco ? `Desbloqueia no Marco ${R.MINISTRO.marco}` : '',
-            btnHtml,
-          }), bloqMarco);
-        }
-        if (e.fabricas?.moinho) addMelh('moinho', ARTE_FABRICA.moinho, v => {
-          const nv = R.MELHORIAS.moinho.valores.indexOf(v);
-          const vel = nv > 0 ? ` · -${nv * 10}% tempo` : '';
-          const far = nv >= 2 ? ' · Farinha/Açúcar ×3' : '';
-          return `Fila ${v}${vel} · Ração ×${3 + nv}${far}`;
-        }, 'Melhorar', 'vitrine-fazenda');
-        addMelh('canteiros', arteImg('cassino/terra.png', 64, 64), v => `${v + R.arvore(e, 'canteiros')} canteiros`, null, 'vitrine-fazenda');
-        addMelh('horta', arteImg('cassino/terra.png', 64, 64), v => v === 0 ? 'Mais 1 conjunto móvel de 10 canteiros (2×5)' : '1 conjunto extra (+10 canteiros móveis)', 'Construir', 'vitrine-fazenda');
-        addMelh('adubo', arteImg('cassino/adubo.png', 64, 64), v => `Plantas ${v}% mais rápidas`, null, 'vitrine-fazenda');
-        addMelh('celeiro', arteImg('cassino-local/fazenda/celeiro.png', 84, 96), v => `Guarda ${Math.round(v * (1 + R.arvore(e, 'celeiro')))} porções`, null, 'vitrine-fazenda');
-        addMelh('despensa', arteImg('cassino/cheese_gouda.png', 64, 64), v => `Guarda ${v} itens das fábricas e bichos`, null, 'vitrine-fazenda');
-        addMelh('terreno', arteImg('cassino-local/fazenda/grama.png', 64, 64), v => ['Terreno padrão (64×44)', 'Terreno grande (72×48)', 'Terreno gigante (78×52)', 'Fazenda espaçosa (86×58)', 'Estância monumental (96×64)'][v] || 'Estância monumental (96×64)', 'Ampliar', 'vitrine-fazenda');
-        addMelh('barraca', arteImg('cassino-local/fazenda/barraquinha.png', 64, 56), v => `${v + R.arvore(e, 'barraca')} vagas pra anunciar na barraquinha`, null, 'vitrine-fazenda');
-      } else if (abaAtiva === 'pomar') {
-        const qtdArv = (e.arvores || []).length;
-        faixa = qtdArv > 0
-          ? `<span>Pomar: <b>${qtdArv} de ${R.POMAR_MAX}</b> árvores. Dica: você também pode plantar, colher todas e trocar árvores clicando direto no Pomar da fazenda!</span>`
-          : `<span>Pomar: <b>${qtdArv} de ${R.POMAR_MAX}</b> árvores. Cada árvore dá 3 colheitas fartas e depois murcha — marque <b>!</b> pra um amigo reviver (+30% frutos)!</span>`;
-        for (const [id, a] of Object.entries(R.ARVORES)) {
-          const bloqueada = !e.culturas[a.cultura];
-          const cheio = qtdArv >= R.POMAR_MAX;
-          const pode = !bloqueada && !cheio && saldo != null && saldo >= a.custo;
-          const btnHtml = cheio
-            ? '<button type="button" class="cassino-preco feito" disabled>Pomar cheio</button>'
-            : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-plantar-arvore="${id}" ${pode ? '' : 'aria-disabled="true"'}>${ICONE_COIN}<span>${fmt(a.custo)}</span></button>`;
-          h += cartaoLoja({
-            arte: arteImg(id === 'laranjeira' ? 'cassino-local/fazenda/arvore-laranja.png' : id === 'parreira' ? 'cassino-local/fazenda/arvore-rosa.png' : 'cassino-local/fazenda/arvore.png', 64, 64),
-            temaVitrine: 'vitrine-fazenda',
-            selo: `${a.colheitas} colheitas`,
-            nome: a.nome,
-            texto: `Rende ${a.rende} ${R.CULTURAS[a.cultura].nome} a cada ${fmtTempo(a.tempo)}`,
-            dica: bloqueada ? `Libere ${R.CULTURAS[a.cultura].nome} em Sementes` : '',
-            btnHtml,
+          coletar(grpEquipe, {
+            html: cartaoLoja({
+              arte: arteHumanoFaz('ministro', 3.4),
+              temaVitrine: 'vitrine-fazenda',
+              selo,
+              bloqueado: bloqMarco,
+              nome: R.MINISTRO.nome,
+              texto: `Gerencia canteiros, Mestres e excedentes por 24h (não mexe na Barraquinha nem no Balcão)`,
+              extra,
+              dica: bloqMarco ? `Desbloqueia no Marco ${R.MINISTRO.marco}` : '',
+              btnHtml,
+            }),
+            bloq: bloqMarco, feito: false, meta: false, pode: podeContratar,
           });
         }
+        addMelhLista(grpTerra, 'canteiros', arteImg('cassino/terra.png', 64, 64), v => `${v + R.arvore(e, 'canteiros')} canteiros`);
+        addMelhLista(grpTerra, 'horta', arteImg('cassino/terra.png', 64, 64), v => v === 0 ? 'Mais 1 conjunto móvel de 10 canteiros (2×5)' : '1 conjunto extra (+10 canteiros móveis)', 'Construir');
+        addMelhLista(grpTerra, 'adubo', arteImg('cassino/adubo.png', 64, 64), v => `Plantas ${v}% mais rápidas`);
+        addMelhLista(grpTerra, 'terreno', arteImg('cassino-local/fazenda/grama.png', 64, 64), v => ['Terreno padrão (64×44)', 'Terreno grande (72×48)', 'Terreno gigante (78×52)', 'Fazenda espaçosa (86×58)', 'Estância monumental (96×64)'][v] || 'Estância monumental (96×64)', 'Ampliar');
+        addMelhLista(grpEstoque, 'celeiro', arteImg('cassino-local/fazenda/celeiro.png', 84, 96), v => `Guarda ${Math.round(v * (1 + R.arvore(e, 'celeiro')))} porções`);
+        addMelhLista(grpEstoque, 'despensa', arteImg('cassino/cheese_gouda.png', 64, 64), v => `Guarda ${v} itens das fábricas e bichos`);
+        addMelhLista(grpEstoque, 'barraca', arteImg('cassino-local/fazenda/barraquinha.png', 64, 56), v => `${v + R.arvore(e, 'barraca')} vagas na barraquinha`);
+        if (grpEquipe.length) h += '<li class="loja-grupo">Equipe & Automação</li>' + ordenar(grpEquipe);
+        if (grpTerra.length) h += '<li class="loja-grupo">Terra & Cultivo</li>' + ordenar(grpTerra);
+        if (grpEstoque.length) h += '<li class="loja-grupo">Armazenamento & Comércio</li>' + ordenar(grpEstoque);
       } else if (abaAtiva === 'decoracao_faz') {
         faixa = '<span>Estações do ano e decorações móveis pra deixar sua fazenda única (não travam a estrela da temporada).</span>';
         const temaAtual = e.fazendaTema || 'primavera';
+        h += '<li class="loja-grupo">Estações do Ano</li>';
         for (const [id, tm] of Object.entries(R.TEMAS_FAZENDA)) {
           const tem = Boolean(e.fazendaTemas?.[id] || id === 'primavera');
           const ativoTema = temaAtual === id;
@@ -1665,7 +1878,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
               : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-tema-faz="${id}" ${pode ? '' : 'aria-disabled="true"'}>${ICONE_COIN}<span>${fmt(tm.custo)}</span></button>`;
           h += cartaoLoja({
             arte: arteImg(`cassino-local/fazenda/estacoes/vitrine-${id}.png`, 96, 72, 'vitrine-estacao'),
-            temaVitrine: 'vitrine-fazenda', selo: ativoTema ? 'Estação ativa' : 'Estação',
+            temaVitrine: 'vitrine-fazenda', selo: ativoTema ? 'Em uso' : tem ? 'Liberada' : 'Estação',
             nome: tm.nome, texto: tm.desc,
             feito: ativoTema ? 'Em uso' : null, btnHtml,
           });
@@ -1680,19 +1893,27 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           cerejeira: arteImg('cassino-local/fazenda/arvore-rosa.png', 60, 70),
           chafariz: arteFita('decor_chafariz', 34, 36),
         };
+        const ativosDec = [];
         for (const [id, d] of Object.entries(R.DECOR_FAZENDA)) {
           const tem = Boolean(e.fazendaDecor?.[id]);
           const pode = !tem && saldo != null && saldo >= d.custo;
           const btnHtml = tem
             ? '<button type="button" class="cassino-preco feito" disabled>Na fazenda</button>'
             : `<button type="button" class="cassino-preco${pode ? ' pode' : ''}" data-decor-faz="${id}" ${pode ? '' : 'aria-disabled="true"'}>${ICONE_COIN}<span>${fmt(d.custo)}</span></button>`;
-          h += cartaoLoja({
-            arte: ARTE_DEC_FAZ[id],
-            temaVitrine: 'vitrine-fazenda', selo: tem ? 'Colocada' : 'Decoração',
-            nome: d.nome, texto: 'Peça móvel — arraste onde quiser em Editar fazenda',
-            feito: tem ? 'Na fazenda' : null, btnHtml,
+          coletar(ativosDec, {
+            html: cartaoLoja({
+              arte: ARTE_DEC_FAZ[id],
+              temaVitrine: 'vitrine-fazenda', selo: tem ? 'Colocada' : 'Decoração',
+              nome: d.nome, texto: 'Peça móvel — arraste onde quiser em Editar fazenda',
+              feito: tem ? 'Na fazenda' : null, btnHtml,
+            }),
+            feito: tem, pode,
           });
         }
+        if (ativosDec.length) h += '<li class="loja-grupo">Decorações Móveis</li>' + ordenar(ativosDec);
+      }
+      if (nFeitos) {
+        h += `<details class="loja-feitos-det"><summary>✓ Já na fazenda (${nFeitos} ${nFeitos === 1 ? 'item' : 'itens'})</summary><div class="cassino-loja-lista-sub">${hFeitos}</div></details>`;
       }
       if (nBloq) {
         h += `<details class="loja-futuros-det"><summary>🔒 Próximos Marcos (${nBloq} ${nBloq === 1 ? 'item' : 'itens'})</summary><div class="cassino-loja-lista-sub">${hBloq}</div></details>`;
@@ -2424,12 +2645,11 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     }
     return { x: 14 + (i % 5) * 23, y: 38 + Math.floor(i / 5) * 34 };
   };
-  // Abre em 135% (mais perto), mas dá pra afastar até 1 (a fazenda inteira na tela).
-  const ZOOM_FAZ_MIN = 1.35, ZOOM_FAZ_LONGE = 1, ZOOM_FAZ_MAX = 3.4;
-  // A câmera começa em cima, nos canteiros. Em tela pequena ela abre mais perto, no canto
-  // esquerdo: a fazenda inteira em 340 px deixava cada canteiro com 14 px pro dedo acertar.
-  const zoomPadraoFaz = () => $('.cassino-cena[data-cena="roca"]').clientWidth < 560 ? Math.max(ZOOM_FAZ_MIN, Math.min(2.45, 24 / (16 * kFaz))) : ZOOM_FAZ_MIN;
-  const resetarCameraFaz = () => { zoomFaz = zoomPadraoFaz(); panFaz = { x: zoomFaz > ZOOM_FAZ_MIN ? Infinity : 0, y: Infinity }; }; // Infinity: aplicarCameraFaz corta na borda
+  // Abre vendo a fazenda inteira (100% = ZOOM_FAZ_LONGE = 1), podendo aproximar até 3.4×.
+  const ZOOM_FAZ_MIN = 1, ZOOM_FAZ_LONGE = 1, ZOOM_FAZ_MAX = 3.4;
+  // Em tela de celular (<560px) abre um pouco mais perto pra facilitar o toque; no desktop abre inteira.
+  const zoomPadraoFaz = () => $('.cassino-cena[data-cena="roca"]').clientWidth < 560 ? Math.max(1.35, Math.min(2.45, 24 / (16 * kFaz))) : ZOOM_FAZ_MIN;
+  const resetarCameraFaz = () => { zoomFaz = zoomPadraoFaz(); panFaz = zoomFaz > 1.01 ? { x: Infinity, y: Infinity } : { x: 0, y: 0 }; };
   let kFaz = 2, zoomFaz = 0, panFaz = { x: 0, y: 0 }, camAntesEdicaoFaz = null, arrastoPanFaz = null, assinaturaFaz = '', editandoFaz = false, rascunhoFaz = null, salvandoLayoutFaz = false, arrastoFaz = null, construcaoAberta = null, abaBarraca = 'barraca', abaCeleiro = 'colheita';
   function aplicarCameraFaz() {
     const el = fazEl(), cenaEl = $('.cassino-cena[data-cena="roca"]');
@@ -2459,8 +2679,9 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const pctRel = editandoFaz && zoomFaz <= 1.01 ? 'Geral' : `${Math.round((zoomFaz / zoomPadraoFaz()) * 100)}%`;
     const val = $('.cassino-zoom-faz .zoom-val');
     if (val) val.textContent = pctRel;
+    const zAlvo = editandoFaz ? 1 : zoomPadraoFaz();
     const rst = $('.cassino-zoom-faz .zoom-reset');
-    if (rst) rst.hidden = Math.abs(zoomFaz - (editandoFaz ? 1 : zoomPadraoFaz())) < 0.02 && Math.abs(panFaz.x - (zoomFaz > ZOOM_FAZ_MIN ? maxX : 0)) < 4 && maxY - panFaz.y < 4;
+    if (rst) rst.hidden = Math.abs(zoomFaz - zAlvo) < 0.02 && Math.abs(panFaz.x - (zAlvo > 1.01 ? maxX : 0)) < 4 && (zAlvo > 1.01 ? maxY - panFaz.y < 4 : Math.abs(panFaz.y) < 4);
   }
   function clonarLayoutFaz(l) {
     const out = {};
@@ -2828,12 +3049,12 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     el.classList.toggle('turbo', Boolean(x.turboAte && x.turboAte > t));
     const btnEditarFaz = $('.cassino-editar-faz');
     if (btnEditarFaz) {
-      btnEditarFaz.hidden = Boolean(visitando) || !R.retangulosFazenda(x).length;
+      btnEditarFaz.hidden = cena !== 'roca' || Boolean(visitando) || !R.retangulosFazenda(x).length;
       {
         // só o texto: trocar o botão inteiro apagava o ícone
         const txt = btnEditarFaz.querySelector('span') || btnEditarFaz;
-        txt.textContent = editandoFaz ? 'Salvar layout' : 'Editar fazenda';
-        btnEditarFaz.setAttribute('aria-label', txt.textContent);
+        txt.textContent = editandoFaz ? 'Salvar layout' : 'Editar';
+        btnEditarFaz.setAttribute('aria-label', editandoFaz ? 'Salvar layout da fazenda' : 'Editar fazenda');
       }
       btnEditarFaz.classList.toggle('ouro', editandoFaz);
     }
@@ -3332,8 +3553,25 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const stEsp = !visitando ? R.statusEspecialista(x, tipo, t) : null;
     if (stEsp === 'ingrediente' || stEsp === 'despensa') {
       const esp = R.ESPECIALISTAS[tipo];
-      const motivo = stEsp === 'despensa' ? 'Despensa cheia' : 'faltam ingredientes';
-      const recIcon = x.especialistas?.[tipo]?.receitas?.[0] || Object.keys(R.RECEITAS).find(k => R.RECEITAS[k].fabrica === tipo);
+      const cfgEsp = x.especialistas?.[tipo];
+      const metaEsp = cfgEsp?.meta || 0;
+      const recsEsp = (cfgEsp?.receitas || []).filter(r => R.RECEITAS[r]?.fabrica === tipo);
+      const recBloq = stEsp === 'ingrediente'
+        ? recsEsp.find(rec => {
+          const emFila = fab.fila.filter(p => p.receita === rec).length * R.fazDe(x, rec);
+          const tot = Math.floor(R.quanto(x, rec)) + emFila;
+          if (metaEsp > 0 && tot >= metaEsp) return false;
+          return Object.entries(R.RECEITAS[rec].pede).some(([k, q]) => R.quanto(x, k) < q);
+        })
+        : null;
+      const recIcon = recBloq || recsEsp[0] || Object.keys(R.RECEITAS).find(k => R.RECEITAS[k].fabrica === tipo);
+      let motivo = stEsp === 'despensa' ? 'Despensa cheia' : 'faltam ingredientes';
+      if (recBloq) {
+        const faltas = Object.entries(R.RECEITAS[recBloq].pede)
+          .filter(([k, q]) => R.quanto(x, k) < q)
+          .map(([k]) => R.nomeDe(k));
+        if (faltas.length) motivo = `falta ${faltas.join(', ')} pra ${R.ITENS[recBloq].nome}`;
+      }
       return { hover: `${f.nome} · ${esp.nome} parado (${motivo})`, trabalhando: Boolean(rodando), balao: { cls: 'sem', icone: recIcon, alerta: true } };
     }
     return { hover, trabalhando: Boolean(rodando), balao: null };
@@ -3444,10 +3682,49 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     pop.querySelector('button:not([disabled])')?.focus();
   }
   const listaItens = itens => Object.entries(itens).map(([k, q]) => `${q} ${R.nomeDe(k)}`).join(' + ');
+  function seloArtesanalHtml(nv) {
+    if (!nv || nv < 1) return '';
+    const pct = Math.round((R.ARTESANAL_BONUS[nv] || 0) * 100);
+    return `<span class="selo-artesanal" title="Produto Artesanal (Maestria ${'★'.repeat(nv)}): rende +${pct}% no Bar, Carga e Balcão">${'★'.repeat(nv)} +${pct}%</span>`;
+  }
+  function ofertaAmigoPara(item) {
+    const lista = dadosJornal?.ofertas;
+    if (!Array.isArray(lista) || !item) return null;
+    let melhor = null;
+    for (const o of lista) {
+      if (o.ehEu || o.esgotado || o.item !== item) continue;
+      if (!melhor || (o.preco / o.qtd) < (melhor.preco / melhor.qtd)) melhor = o;
+    }
+    return melhor;
+  }
+  function btnComprarAmigoHtml(item, compacto = false) {
+    if (visitando) return '';
+    const o = ofertaAmigoPara(item);
+    if (!o) return '';
+    const pode = saldo != null && saldo >= o.preco;
+    const art = o.artesanal ? ` ★+${Math.round(R.ARTESANAL_BONUS[o.artesanal] * 100)}%` : '';
+    const payload = esc(JSON.stringify({ chave: o.chave, vaga: o.vaga, item: o.item, qtd: o.qtd, preco: o.preco, nome: o.nome || 'Amigo' }));
+    const label = compacto ? `🛒 ${esc(o.nome)} · ${fmt(o.preco)}` : `🛒 ${o.qtd}× de ${esc(o.nome)} (${fmt(o.preco)})`;
+    return `<button type="button" class="cassino-botao pequeno verde btn-comprar-rapido${compacto ? ' compacto' : ''}" data-comprar-rapido="${payload}" ${pode ? '' : 'disabled'} title="Comprar direto da barraquinha de ${esc(o.nome)}: ${o.qtd}× ${R.nomeDe(item)} por ${fmt(o.preco)} coins${art}">${label}</button>`;
+  }
   function htmlBarraca(x) {
     const dono = visitando ? visitando.nome : null, t = agora();
     const emCooldown = !dono && x.barracaDestaque?.em && (t - x.barracaDestaque.em < R.BARRACA.destaqueCooldown);
-    let h = `<div class="cassino-barraca painel-aba-corpo"><p class="painel-dica">${dono ? 'Compre itens que este amigo colocou à venda.' : 'Anuncie itens ou materiais — aparece no Jornal! Ofertas até o preço justo que ficarem 12h sem comprador são compradas por um morador da vila.'}</p><ul class="banca">`;
+    let radarHtml = '';
+    if (!dono && dadosJornal?.demanda?.length) {
+      const vagaLivre = (x.barraca || []).findIndex(o => !o);
+      const chips = dadosJornal.demanda.slice(0, 5).map(dm => {
+        const tem = Math.floor(R.quanto(x, dm.item));
+        const clicavel = tem >= 1 && vagaLivre >= 0;
+        const tag = dm.amigos === 1 ? '1 amigo' : `${dm.amigos} amigos`;
+        const corpo = `<span class="mini" style="${iconeItem(dm.item, 1)}"></span><b>${R.nomeDe(dm.item)}</b><small>${tag}</small>`;
+        return clicavel
+          ? `<button type="button" class="radar-chip pode" data-anunciar-demanda="${dm.item}" title="Você tem ${fmt(tem)}! Clique pra anunciar na vaga ${vagaLivre + 1} (${dm.motivo})">${corpo}</button>`
+          : `<span class="radar-chip" title="Procurado por ${tag} (${dm.motivo})${tem < 1 ? ' · você não tem no estoque' : ' · barraquinha cheia'}">${corpo}</span>`;
+      }).join('');
+      radarHtml = `<div class="barraca-radar"><div class="barraca-radar-topo"><b>🔥 A vizinhança procura agora</b><small>Clique num item que você tem pra anunciar</small></div><div class="barraca-radar-chips">${chips}</div></div>`;
+    }
+    let h = `<div class="cassino-barraca painel-aba-corpo"><p class="painel-dica">${dono ? 'Compre itens que este amigo colocou à venda — itens ★ Artesanais rendem até +50% no Bar, Carga e Balcão!' : 'Vender pra amigos dá <b>+1 Vale</b> e <b>+Vila</b>! Ofertas até o preço justo (1,2×) paradas por 6h são compradas por um morador.'}</p>${radarHtml}<ul class="banca">`;
     (x.barraca || []).forEach((o, vaga) => {
       if (!o) {
         h += dono ? '<li class="banca-vaga vazia"><span class="caixote"></span><small>Vaga vazia</small></li>'
@@ -3461,7 +3738,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       const dicaNpc = !dono
         ? (justoNpc ? ` · morador compra em ${fmtTempo(faltaNpc)}` : ' · só amigos (acima do preço justo)')
         : '';
-      h += `<li class="banca-vaga${destaque ? ' destaque' : ''}"><span class="caixote"></span><span class="item" style="${iconeItem(o.item, 2.5)}" role="img" aria-label="${R.nomeDe(o.item)}"></span>`
+      h += `<li class="banca-vaga${destaque ? ' destaque' : ''}${o.artesanal ? ' artesanal' : ''}"><span class="caixote"></span>${seloArtesanalHtml(o.artesanal)}<span class="item" style="${iconeItem(o.item, 2.5)}" role="img" aria-label="${R.nomeDe(o.item)}"></span>`
         + `<span class="qtd">×${fmt(o.qtd)}</span><span class="etiqueta" title="${fmt(o.qtd)} ${R.nomeDe(o.item)} por ${fmt(o.preco)} coins${dicaNpc}">${fmt(o.preco)}</span>`
         + `<small class="nome" title="${fmt(o.qtd)} ${R.nomeDe(o.item)}${dicaNpc}">${R.nomeDe(o.item)}</small>`
         + (dono ? `<button type="button" class="cassino-botao pequeno verde" data-comprar-vaga="${vaga}" ${pode ? '' : 'disabled'}>Comprar</button>`
@@ -3563,7 +3840,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         if (tem >= q) {
           return `<span class="pedido ok" title="${R.nomeDe(k)}: tem ${fmt(tem)} de ${fmt(q)}"><span class="mini" style="${iconeItem(k)}"></span><span>${fmt(Math.min(tem, q))}/${fmt(q)}</span></span>`;
         }
-        return `<button type="button" class="pedido falta-atalho" data-ir-origem="${k}" title="Falta ${R.nomeDe(k)} (${fmt(tem)}/${fmt(q)}) — clique pra ir produzir"><span class="mini" style="${iconeItem(k)}"></span><span>${fmt(tem)}/${fmt(q)}</span><span class="ir-seta" aria-hidden="true">→</span></button>`;
+        return `<button type="button" class="pedido falta-atalho" data-ir-origem="${k}" title="Falta ${R.nomeDe(k)} (${fmt(tem)}/${fmt(q)}) — clique pra ir produzir"><span class="mini" style="${iconeItem(k)}"></span><span>${fmt(tem)}/${fmt(q)}</span><span class="ir-seta" aria-hidden="true">→</span></button>${btnComprarAmigoHtml(k, true)}`;
       }).join('');
       const pode = R.podeAtender(x, p);
       const falta = Math.max(0, p.ate - t);
@@ -3608,7 +3885,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           ? '<span class="banquete-ok">✓</span>'
           : pode
             ? `<button type="button" class="cassino-botao pequeno verde" data-entregar-banquete="${i}">Entregar</button>`
-            : `<button type="button" class="cassino-botao pequeno falta-atalho-btn" data-ir-origem="${p.item}" title="Ir produzir ${R.nomeDe(p.item)}">Fazer →</button>`)
+            : `<span class="falta-acoes-inline">${btnComprarAmigoHtml(p.item, true)}<button type="button" class="cassino-botao pequeno falta-atalho-btn" data-ir-origem="${p.item}" title="Ir produzir ${R.nomeDe(p.item)}">Fazer →</button></span>`)
         + `</li>`;
     });
     const bonusChef = Math.min(Math.round(R.BANQUETE.escalaChefMax * 100), feitos * Math.round(R.BANQUETE.escalaChef * 100));
@@ -3660,7 +3937,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       } else {
         acaoHtml = (pode
           ? `<button type="button" class="cassino-botao pequeno verde" data-encher-caixa="${i}">Carregar</button>`
-          : `<button type="button" class="cassino-botao pequeno falta-atalho-btn" data-ir-origem="${cx.item}" title="Ir produzir ${R.nomeDe(cx.item)}">Fazer →</button>`)
+          : `<span class="falta-acoes-inline">${btnComprarAmigoHtml(cx.item, true)}<button type="button" class="cassino-botao pequeno falta-atalho-btn" data-ir-origem="${cx.item}" title="Ir produzir ${R.nomeDe(cx.item)}">Fazer →</button></span>`)
           + (cx.ajuda ? '<span class="caixa-badge-ajuda" title="No Jornal esperando amigo">!</span>'
             : abertasAjuda < R.CARGA.maxAjudas ? `<button type="button" class="cassino-botao pequeno ouro" data-pedir-ajuda-caixa="${i}" title="Pedir ajuda de amigos no Jornal">!</button>` : '');
       }
@@ -3681,22 +3958,56 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   }
   function htmlCorreio(x) {
     const vales = x.vales || 0, hoje = x.valesHoje || 0;
-    const ck = R.statusCheckin(x, agora());
+    const tNow = agora();
+    const ck = R.statusCheckin(x, tNow);
     const feitos = ck.disponivel ? (ck.seq % R.CHECKIN_DIARIO.length) : ck.seq;
     const diasHtml = R.CHECKIN_DIARIO.map(d => {
       const feito = d.dia <= feitos;
       const atual = ck.disponivel && d.dia === ck.premio.dia;
-      return `<div class="checkin-dia${feito ? ' ok' : ''}${atual ? ' hoje' : ''}" title="${d.nome} · ${d.titulo}"><b>D${d.dia}</b><small>${feito ? '✓' : atual ? '🎁' : d.dia === 7 ? '🏆' : '?'}</small></div>`;
+      const ic = feito
+        ? '<span class="ck-ok">✓</span>'
+        : atual
+          ? '<img class="ck-px-ic" src="cassino/jornal/misterio-dia.png" alt="" draggable="false">'
+          : d.dia === 7
+            ? '<img class="ck-px-ic" src="cassino/bau.png" alt="" draggable="false">'
+            : '<span class="ck-q">?</span>';
+      return `<div class="checkin-dia${feito ? ' ok' : ''}${atual ? ' hoje' : ''}${d.dia === 7 ? ' dia7' : ''}" title="${d.nome} · ${d.titulo}"><b>D${d.dia}</b><small>${ic}</small></div>`;
     }).join('');
+    const pctHoje = Math.min(100, Math.round((hoje / R.VALES_DIA) * 100));
+    const ARTE_PACOTE = {
+      pequeno: 'cassino/correio.png',
+      medio: 'cassino/jornal/misterio-dia.png',
+      grande: 'cassino/bau.png',
+      festa: 'cassino/cake_strawberry.png',
+    };
+    const taxaH = R.taxaHora(x, tNow);
     let h = `<div class="cassino-correio painel-aba-corpo">`
-      + `<div class="correio-checkin"><div class="correio-checkin-topo"><div><strong>Check-in Diário (7 dias)</strong><small>${ck.disponivel ? `${ck.premio.titulo}: ${ck.premio.desc}` : `Dia ${ck.seq}/7 resgatado hoje! Volte amanhã.`}</small></div>`
-      + `<button type="button" class="cassino-botao pequeno${ck.disponivel ? ' ouro' : ''}" data-abrir-checkin>${ck.disponivel ? 'Abrir 🎁' : 'Ver dias'}</button>`
+      + `<div class="correio-checkin${ck.disponivel ? ' disponivel' : ''}">`
+      + `<div class="correio-checkin-topo"><div class="correio-checkin-tit"><img class="correio-sec-ic" src="cassino/jornal/misterio-dia.png" alt="" draggable="false"><div><strong>Calendário Diário (7 dias)</strong><small>${ck.disponivel ? `${ck.premio.titulo}: ${ck.premio.desc}` : `Dia ${ck.seq}/7 resgatado hoje! Volte amanhã.`}</small></div></div>`
+      + `<button type="button" class="cassino-botao pequeno${ck.disponivel ? ' ouro' : ' madeira'}" data-abrir-checkin>${ck.disponivel ? 'Resgatar!' : 'Ver dias'}</button>`
       + `</div><div class="checkin-grade">${diasHtml}</div></div>`
-      + `<p class="painel-dica">Ganhe <b>Vales-Agradecimento</b> ajudando amigos nas caixas <b>!</b>, pomar e visitas (${hoje}/${R.VALES_DIA} hoje). Você tem <b>${vales} vale(s)</b>.</p><ul class="correio-lista">`;
+      + `<div class="correio-vales-barra">`
+      + `<div class="correio-vales-topo">`
+      + `<div class="correio-vales-saldo"><img src="cassino/correio.png" alt="" draggable="false"><div><b>${vales} ${vales === 1 ? 'Vale' : 'Vales'}</b><small>Vales-Agradecimento</small></div></div>`
+      + `<div class="correio-vales-dia"><span>Hoje: <b>${hoje}/${R.VALES_DIA}</b></span><span class="correio-vales-prog"><i style="width:${pctHoje}%"></i></span></div>`
+      + `</div>`
+      + `<div class="correio-vales-rodape"><small>Ganhe ajudando amigos nas caixas <b>!</b>, pomar e visitas</small><button type="button" class="loja-atalho-mini" data-friend-dock-toggle="abrir">Amigos →</button></div>`
+      + `</div>`
+      + `<div class="correio-sec-titulo">Encomendas por Vales</div><ul class="correio-lista">`;
     for (const [id, p] of Object.entries(R.PACOTES_VALES)) {
       const pode = vales >= p.custo;
-      h += `<li class="correio-card${pode ? ' pronto' : ''}"><div><strong>${p.nome}</strong><small>${p.materiais} Material(is) + Coins${p.turboMin ? ` + Adubo Turbo 2× (${p.turboMin} min)` : ''}</small></div>`
-        + `<button type="button" class="cassino-botao pequeno ouro" data-abrir-pacote="${id}" ${pode ? '' : 'disabled'}>${p.custo} Vales</button></li>`;
+      const falta = Math.max(0, p.custo - vales);
+      const estCoins = Math.max(p.minCoins, Math.floor(taxaH * p.horasCoins));
+      const chips = `<div class="correio-premios">`
+        + `<span class="correio-chip" title="${p.materiais} material(is) de construção"><img src="cassino/mat_tabua.png" alt="" draggable="false">×${p.materiais} Mat.</span>`
+        + `<span class="correio-chip coin" title="Coins proporcionais à sua fazenda">${ICONE_COIN}${fmt(estCoins)}</span>`
+        + (p.turboMin ? `<span class="correio-chip turbo" title="Adubo Turbo 2× nas plantações"><img src="cassino/adubo.png" alt="" draggable="false">2× ${p.turboMin}m</span>` : '')
+        + `</div>`;
+      h += `<li class="correio-card t-${id}${pode ? ' pronto' : ''}">`
+        + `<div class="correio-vitrine t-${id}"><img src="${ARTE_PACOTE[id] || 'cassino/bau.png'}" alt="" draggable="false"></div>`
+        + `<div class="correio-info"><div class="correio-nome-row"><strong>${p.nome}</strong>${id === 'festa' ? '<span class="correio-tag-topo">★ TOP</span>' : ''}</div>${chips}</div>`
+        + `<div class="correio-acao"><button type="button" class="cassino-botao pequeno ${pode ? 'ouro' : ''}" data-abrir-pacote="${id}" ${pode ? '' : 'disabled'}>${p.custo} Vales</button>${!pode ? `<small class="correio-falta">Faltam ${falta}</small>` : ''}</div>`
+        + `</li>`;
     }
     return h + '</ul></div>';
   }
@@ -3772,7 +4083,10 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           const btnTrava = x.niveis.bar && ehCoz
             ? `<button type="button" class="hd-trava-bar${travado ? ' ativo' : ''}" data-travar-bar="${k}" title="${travado ? 'Liberar pro Bar vender' : 'Guardar do Bar (salvar pra Cargas e Balcão)'}" aria-pressed="${String(travado)}">${icTrava}</button>`
             : '';
-          return `<div class="hd-slot-wrap"><button type="button" class="hd-slot clicavel" data-vender-item="${k}" title="Vender ${it.nome} na feira"><span class="hd-qtd">${fmt(q)}</span><span class="hd-ic" style="${iconeItem(k, 2)}"></span><span class="hd-nome">${it.nome}</span>${sub}</button>${btnTrava}</div>`;
+          const qArt = R.qtdArtesanal(x, k);
+          const nvArt = R.maiorNivelArtesanal(x, k);
+          const artBadge = qArt > 0 ? `<span class="hd-art-badge" title="${qArt} unidade(s) Artesanal de amigo (+${Math.round(R.ARTESANAL_BONUS[nvArt] * 100)}% no Bar, Carga e Balcão)">★${qArt}</span>` : '';
+          return `<div class="hd-slot-wrap"><button type="button" class="hd-slot clicavel" data-vender-item="${k}" title="Vender ${it.nome} na feira">${artBadge}<span class="hd-qtd">${fmt(q)}</span><span class="hd-ic" style="${iconeItem(k, 2)}"></span><span class="hd-nome">${it.nome}</span>${sub}</button>${btnTrava}</div>`;
         }).join('');
         h += cards ? `<div class="hd-grade">${cards}</div>` : '<div class="hd-vazio">Despensa vazia. Recolha dos bichos ou produza nas fábricas!</div>';
         const precoUp = R.custoMelhoria(x, 'despensa'), matUp = precoUp != null ? R.materiaisMelhoria(x, 'despensa') : null;
@@ -4123,12 +4437,21 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     pop.style.top = `${Math.round(Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, r.top)))}px`;
   }
   // Formulário de pôr à venda, no mesmo balão das sementes.
-  function abrirBarraca(vaga, alvo) {
+  function abrirBarraca(vaga, alvo, itemPre = null) {
     const pop = $('.cassino-sementes');
-    const opcoes = [...Object.keys(R.MATERIAIS), ...Object.keys(R.CULTURAS), ...Object.keys(R.ITENS)].filter(k => Math.floor(R.quanto(e, k)) >= 1);
+    const demMapa = new Map((dadosJornal?.demanda || []).map(d => [d.item, d]));
+    const opcoes = [...Object.keys(R.MATERIAIS), ...Object.keys(R.CULTURAS), ...Object.keys(R.ITENS)]
+      .filter(k => Math.floor(R.quanto(e, k)) >= 1)
+      .sort((a, b) => Number(demMapa.has(b)) - Number(demMapa.has(a)) || (demMapa.get(b)?.amigos || 0) - (demMapa.get(a)?.amigos || 0));
     if (!opcoes.length) return showToast('Nada pra vender ainda: colha ou recolha alguma coisa.');
     pop.innerHTML = `<p class="pop-titulo">Pôr à venda</p><form class="barraca-form" data-vaga="${vaga}">`
-      + `<label>O quê <select data-campo="item">${opcoes.map(k => `<option value="${k}">${R.nomeDe(k)} (tem ${fmt(Math.floor(R.quanto(e, k)))})</option>`).join('')}</select></label>`
+      + `<label>O quê <select data-campo="item">${opcoes.map(k => {
+        const dm = demMapa.get(k);
+        const art = R.nivelArtesanalItem(e, k);
+        const pref = dm ? '🔥 ' : '';
+        const suf = `${dm ? ` · ${dm.amigos} ${dm.amigos === 1 ? 'amigo quer' : 'amigos querem'}` : ''}${art ? ` · ${'★'.repeat(art)}` : ''}`;
+        return `<option value="${k}"${itemPre === k ? ' selected' : ''}>${pref}${R.nomeDe(k)} (tem ${fmt(Math.floor(R.quanto(e, k)))}${suf})</option>`;
+      }).join('')}</select></label>`
       + `<label>Quantos <input data-campo="qtd" type="number" inputmode="numeric" min="1" step="1" value="1"></label>`
       + `<label>Preço <input data-campo="preco" type="number" inputmode="numeric" min="1" step="1"></label><small class="faixa"></small>`
       + `<button type="button" class="cassino-botao verde" data-por-barraca="${vaga}">Pôr na barraquinha</button></form>`;
@@ -4153,9 +4476,11 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (qtdOk && mudou !== 'preco' && !form.dataset.precoMexido) precoEl.value = Math.min(maxP, Math.max(min, justo));
     const preco = Number(precoEl.value), precoOk = precoEl.value !== '' && Number.isInteger(preco) && preco >= min && preco <= maxP;
     qtdEl.toggleAttribute('aria-invalid', !qtdOk); precoEl.toggleAttribute('aria-invalid', qtdOk && !precoOk);
+    const artNv = R.nivelArtesanalItem(e, item);
+    const artTxt = artNv > 0 ? ` · ${'★'.repeat(artNv)} Artesanal (+${Math.round(R.ARTESANAL_BONUS[artNv] * 100)}% pros amigos!)` : '';
     const faixa = pop.querySelector('.faixa');
     faixa.classList.toggle('erro', !qtdOk || !precoOk);
-    faixa.textContent = !qtdOk ? `Quantidade de 1 a ${fmt(max)}.` : `De ${fmt(min)} a ${fmt(maxP)} coins (valor justo: ${fmt(justo)}).`;
+    faixa.textContent = !qtdOk ? `Quantidade de 1 a ${fmt(max)}.` : `De ${fmt(min)} a ${fmt(maxP)} coins (justo: ${fmt(justo)})${artTxt}`;
     pop.querySelector('[data-por-barraca]').disabled = !qtdOk || !precoOk;
   }
   // 5.2.4: vender na feira escolhendo quantos (celeiro e despensa); começa em "tudo".
@@ -4756,243 +5081,380 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (h < 24) return `há ${h}h`;
     return `há ${Math.floor(h / 24)}d`;
   }
-  function htmlPedidosVizinhanca(d) {
-    const pd = d.pedidos, t = agora();
+  function escolherAbaInteligenteJornal() {
+    const d = dadosJornal;
+    if (d) {
+      const restam = Math.max(0, R.CARGA.ajudasDia - (e.dia === R.diaDe(agora()) ? e.caixasHoje || 0 : 0));
+      const temAjudaAcionavel = (d.ajudas || []).some(a => a.tipo === 'arvore' || (a.tipo === 'caixa' && restam > 0 && Math.floor(R.quanto(e, a.item)) >= a.qtd))
+        || (d.pedidos?.lista || []).some(p => !p.ehEu && p.falta > 0 && Math.floor(R.quanto(e, p.item)) >= 1);
+      if (temAjudaAcionavel) return 'ajudas';
+      if (d.mutirao?.podeResgatar) return 'vila';
+    }
+    if (R.conquistasProntas(e) > 0) return 'medalhas';
+    return 'mercado';
+  }
+  function estadoVazioCatalogo(img, titulo, texto) {
+    return `<div class="catalogo-vazio"><img class="catalogo-vinheta" src="cassino/jornal/${img}" alt="" draggable="false"><strong>${titulo}</strong><p>${texto}</p></div>`;
+  }
+  function linkVizinhoHtml(obj, tam = 'vila-av-sm') {
+    if (obj.ehEu) return `<span class="jornal-dono eu">${avatarVizinhoHtml(obj, tam)}<span>Você</span></span>`;
+    return `<button type="button" class="jornal-dono" data-visitar-faz="${esc(obj.chave)}" title="Visitar fazenda de ${esc(obj.nome)}">${avatarVizinhoHtml(obj, tam)}<span>${esc(obj.nome)}</span></button>`;
+  }
+  function htmlCadernoMercado(d) {
+    const ofertas = d.ofertas || [];
+    const trocas = d.trocas || [];
+    const meusItens = [...Object.keys(R.MATERIAIS), ...Object.keys(R.CULTURAS), ...Object.keys(R.ITENS)].filter(k => Math.floor(R.quanto(e, k)) >= 1);
+    const todosItens = [...Object.keys(R.MATERIAIS), ...Object.keys(R.CULTURAS), ...Object.keys(R.ITENS)];
+    const podeCriarTroca = (e.trocas?.length || 0) < R.TROCAS_MAX && meusItens.length > 0;
+    const gavetaAberta = gavetaJornal === 'troca';
+
+    // Página Esquerda: Feira da Roça (estilo Daily Dirt / Penguin Style com etiqueta de moeda + esgotados por 1h)
+    const ofertasAtivas = ofertas.filter(o => !o.esgotado).length;
+    const feiraCards = ofertas.map(o => {
+      if (o.esgotado) {
+        return `<li class="jornal-ad carimbado">`
+          + `<span class="jornal-carimbo verm fixo">ESGOTADO</span>`
+          + `<div class="jornal-ad-topo">${linkVizinhoHtml(o, 'vila-av-sm')}</div>`
+          + `<div class="jornal-ad-miolo"><span class="mini-moldura grande"><span class="mini" style="${iconeItem(o.item, 2.2)}"></span></span>`
+          + `<div class="jornal-ad-txt"><strong>${o.qtd}× ${R.nomeDe(o.item)}</strong><small>${fmt(o.preco)} coins</small></div></div>`
+          + `<div class="jornal-ad-cta"><span class="jornal-tag">Levado por ${esc(o.compradoPor || 'vizinho')} · ${fmtAtras(o.em)}</span></div></li>`;
+      }
+      const pode = !o.ehEu && saldo != null && saldo >= o.preco;
+      return `<li class="jornal-ad${o.destaque ? ' destaque' : ''}">`
+        + (o.destaque ? '<span class="selo-dest jornal-ad-selo">★ Destaque</span>' : '')
+        + `<div class="jornal-ad-topo">${linkVizinhoHtml(o, 'vila-av-sm')}</div>`
+        + `<div class="jornal-ad-miolo"><span class="mini-moldura grande"><span class="mini" style="${iconeItem(o.item, 2.2)}"></span></span>`
+        + `<div class="jornal-ad-txt"><strong>${o.qtd}× ${R.nomeDe(o.item)}</strong>${seloArtesanalHtml(o.artesanal)}<small>Banca do vizinho</small></div></div>`
+        + `<div class="jornal-ad-cta">${o.ehEu
+          ? `<span class="jornal-tag">Seu anúncio · ${fmt(o.preco)} coins</span>`
+          : `<button type="button" class="catalogo-etiqueta verde" data-jornal-comprar="${esc(o.chave)}" data-vaga="${o.vaga}" data-item="${o.item}" data-qtd="${o.qtd}" data-preco="${o.preco}" ${pode ? '' : 'disabled'}><img class="hud-coin-ic" src="fichas/roxa-1.png" alt="" draggable="false"><b>${fmt(o.preco)}</b><span>Comprar</span></button>`}</div></li>`;
+    }).join('');
+    const esq = `<div class="catalogo-pag-cab"><h4>Feira da Roça</h4><small>${ofertasAtivas} disponível(is) · clique no nome pra visitar</small></div>`
+      + (feiraCards ? `<ul class="catalogo-grade-2">${feiraCards}</ul>`
+        : estadoVazioCatalogo('vinheta-feira.png', 'Banca tranquila nesta edição', 'Nenhum vizinho anunciou itens na Feira ainda. Coloque sobras na sua Barraquinha pra aparecer aqui!'));
+
+    // Página Direita: Escambo & Trocas 1:1 + Cupom de publicar troca
+    let gaveta = '';
+    if (gavetaAberta && podeCriarTroca) {
+      gaveta = `<form class="jornal-gaveta troca-form" data-troca-form><div class="troca-campos">`
+        + `<label>Ofereço <select name="daItem">${meusItens.map(k => `<option value="${k}">${R.nomeDe(k)} (${fmt(Math.floor(R.quanto(e, k)))})</option>`).join('')}</select></label>`
+        + `<label>Qtd <input name="daQtd" type="number" min="1" max="20" value="1"></label>`
+        + `<label>Quero <select name="querItem">${todosItens.map(k => `<option value="${k}"${k === 'prego' ? ' selected' : ''}>${R.nomeDe(k)}</option>`).join('')}</select></label>`
+        + `<label>Qtd <input name="querQtd" type="number" min="1" max="20" value="1"></label>`
+        + `<button type="button" class="catalogo-etiqueta verde" data-propor-troca><b>Publicar</b></button></div></form>`;
+    }
+    const trocasAtivas = trocas.filter(tr => !tr.esgotado).length;
+    const trocaCards = trocas.map(tr => {
+      if (tr.esgotado) {
+        return `<li class="jornal-ad troca carimbado">`
+          + `<span class="jornal-carimbo verde fixo">TROCADO!</span>`
+          + `<div class="jornal-ad-topo">${linkVizinhoHtml(tr, 'vila-av-sm')}<span class="jornal-ad-tipo">1:1</span></div>`
+          + `<div class="jornal-ad-miolo"><span class="jornal-troca-par"><span class="mini" style="${iconeItem(tr.da.item, 1.6)}"></span><span class="seta">⇄</span><span class="mini" style="${iconeItem(tr.quer.item, 1.6)}"></span></span>`
+          + `<div class="jornal-ad-txt"><strong>${tr.da.qtd}× ${R.nomeDe(tr.da.item)}</strong><small>por ${tr.quer.qtd}× ${R.nomeDe(tr.quer.item)}</small></div></div>`
+          + `<div class="jornal-ad-cta"><span class="jornal-tag">Feita com ${esc(tr.trocadoPor || 'vizinho')} · ${fmtAtras(tr.em)}</span></div></li>`;
+      }
+      const temQuer = Math.floor(R.quanto(e, tr.quer.item));
+      const pode = !tr.ehEu && temQuer >= tr.quer.qtd;
+      return `<li class="jornal-ad troca">`
+        + `<div class="jornal-ad-topo">${linkVizinhoHtml(tr, 'vila-av-sm')}<span class="jornal-ad-tipo">1:1</span></div>`
+        + `<div class="jornal-ad-miolo"><span class="jornal-troca-par"><span class="mini" style="${iconeItem(tr.da.item, 1.6)}" title="Recebe ${R.nomeDe(tr.da.item)}"></span><span class="seta">⇄</span><span class="mini" style="${iconeItem(tr.quer.item, 1.6)}" title="Entrega ${R.nomeDe(tr.quer.item)}"></span></span>`
+        + `<div class="jornal-ad-txt"><strong>${tr.da.qtd}× ${R.nomeDe(tr.da.item)}</strong><small>por ${tr.quer.qtd}× ${R.nomeDe(tr.quer.item)}${tr.ehEu ? '' : ` · tem ${fmt(temQuer)}`}</small></div></div>`
+        + `<div class="jornal-ad-cta">${tr.ehEu
+          ? `<button type="button" class="catalogo-etiqueta neutro" data-cancelar-troca="${tr.id}"><b>Cancelar troca</b></button>`
+          : `<button type="button" class="catalogo-etiqueta verde" data-aceitar-troca="${esc(tr.chave)}" data-id="${tr.id}" ${pode ? '' : 'disabled'}><b>Trocar ⇄</b></button>`}</div></li>`;
+    }).join('');
+    const cupomTroca = `<button type="button" class="catalogo-cupom" data-jornal-gaveta="troca"${podeCriarTroca || gavetaAberta ? '' : ' disabled'}>${gavetaAberta ? '✕ Fechar cupom de troca' : '✂ + Anunciar troca 1:1 (sem coins)'}</button>`;
+    const dir = `<div class="catalogo-pag-cab"><h4>Escambo & Trocas</h4><small>${trocasAtivas} aberta(s) sem gastar coins</small></div>`
+      + cupomTroca + gaveta
+      + (trocaCards ? `<ul class="catalogo-grade-2">${trocaCards}</ul>`
+        : estadoVazioCatalogo('vinheta-troca.png', 'Balança aguardando ofertas', 'Nenhuma troca aberta no momento. Recorte o cupom acima pra trocar tábuas, pregos, cordas ou colheitas sem gastar coins!'));
+
+    return { esq, dir };
+  }
+  function htmlCadernoAjudas(d) {
+    const pd = d.pedidos || { lista: [] }, t = agora();
     const pediveis = R.itensPediveis(e);
-    let formPedido = '';
-    if (!pd.podePedir) {
-      formPedido = `<p class="painel-dica">🔒 <b>Pedidos da Vizinhança</b> liberam no <b>Marco ${R.PEDIDO_VIZ.marco} (Sítio)</b>.</p>`;
-    } else if (pd.meuPedido) {
-      formPedido = `<div class="vila-meu-pedido"><span>Seu pedido aberto: <b>${pd.meuPedido.recebido}/${pd.meuPedido.qtd}× ${R.nomeDe(pd.meuPedido.item)}</b></span>`
-        + `<button type="button" class="cassino-botao pequeno" data-cancelar-pedido>Cancelar</button></div>`;
+    const restam = Math.max(0, R.CARGA.ajudasDia - (e.dia === R.diaDe(agora()) ? e.caixasHoje || 0 : 0));
+    const gavetaAberta = gavetaJornal === 'pedido';
+    const podePedirAgora = pd.podePedir && !pd.meuPedido && !(pd.proxEm && t < pd.proxEm) && pediveis.length > 0;
+
+    // Página Esquerda: Pedidos da Vizinhança
+    let cupomPedido = '';
+    if (pd.meuPedido) {
+      cupomPedido = `<div class="catalogo-cupom ativo"><span>Seu pedido aberto: <b>${pd.meuPedido.recebido}/${pd.meuPedido.qtd}× ${R.nomeDe(pd.meuPedido.item)}</b></span><button type="button" class="jornal-link-x" data-cancelar-pedido title="Cancelar pedido">×</button></div>`;
+    } else if (!pd.podePedir) {
+      cupomPedido = `<p class="painel-dica">🔒 Pedidos liberam no <b>Marco ${R.PEDIDO_VIZ.marco}</b>.</p>`;
     } else if (pd.proxEm && t < pd.proxEm) {
-      formPedido = `<p class="painel-dica">Próximo pedido disponível em <b>${fmtTempo(pd.proxEm - t)}</b>.</p>`;
-    } else if (pediveis.length) {
+      cupomPedido = `<p class="painel-dica">Novo pedido disponível em <b>${fmtTempo(pd.proxEm - t)}</b>.</p>`;
+    } else {
+      cupomPedido = `<button type="button" class="catalogo-cupom" data-jornal-gaveta="pedido"${podePedirAgora || gavetaAberta ? '' : ' disabled'}>${gavetaAberta ? '✕ Fechar pedido' : '✂ + Pedir item na Vizinhança'}</button>`;
+    }
+    let gavetaPed = '';
+    if (gavetaAberta && podePedirAgora) {
       const prim = pediveis[0];
-      formPedido = `<form class="vila-pedido-form" data-pedido-form>`
+      gavetaPed = `<form class="jornal-gaveta vila-pedido-form" data-pedido-form>`
         + `<select name="item" data-pedido-item-sel>${pediveis.map(k => `<option value="${k}">${R.nomeDe(k)} (máx ${R.limitePedidoItem(k)})</option>`).join('')}</select>`
         + `<input name="qtd" type="number" min="1" max="${R.limitePedidoItem(prim)}" value="${Math.min(2, R.limitePedidoItem(prim))}">`
-        + `<button type="button" class="cassino-botao pequeno ouro" data-criar-pedido>Pedir na Vila</button></form>`;
+        + `<button type="button" class="catalogo-etiqueta ouro" data-criar-pedido><b>Publicar</b></button></form>`;
     }
-    const listaPedidos = pd.lista.length
-      ? `<ul class="jornal-lista">${pd.lista.map(o => {
-          const tem = Math.floor(R.quanto(e, o.item));
-          const pode = !o.ehEu && tem >= 1 && o.falta > 0;
-          const coins1 = R.coinsDoacaoPedido(o.item, 1);
-          return `<li class="jornal-card vila-pedido-card">${avatarVizinhoHtml(o, 'vila-av-md')}`
-            + `<span class="mini-moldura"><span class="mini" style="${iconeItem(o.item, 1.8)}"></span></span>`
-            + `<div class="jornal-info"><strong>${esc(o.nome)} pediu ${o.qtd}× ${R.nomeDe(o.item)}</strong>`
-            + `<small>Recebido: <b>${o.recebido}/${o.qtd}</b>${o.ehEu ? ' · Seu pedido' : ` · Você tem ${fmt(tem)} · Doar dá +1 Vale, +${fmt(coins1)} coins e +${R.VILA_PONTOS.pedido} pts Vila`}</small></div>`
-            + `<div class="jornal-acoes">${o.ehEu
-              ? `<button type="button" class="cassino-botao pequeno" data-cancelar-pedido>Cancelar</button>`
-              : `<button type="button" class="cassino-botao pequeno verde" data-doar-pedido="${o.id}" ${pode ? '' : 'disabled'}>Doar 1</button>`}</div></li>`;
-        }).join('')}</ul>`
-      : '<p class="cassino-vazio">Nenhum vizinho pediu itens ainda. Precisa de uma mão? Abra um pedido acima!</p>';
-    return `<section class="vila-secao"><div class="jornal-manchete"><h4>Pedidos da Vizinhança</h4><small>Ajude de 1 em 1 · ganha Vales + pontos pra Vila</small></div>${formPedido}${listaPedidos}</section>`;
+    const listaPed = (pd.lista || []).map(o => {
+      const tem = Math.floor(R.quanto(e, o.item));
+      const pode = !o.ehEu && tem >= 1 && o.falta > 0;
+      const coins1 = R.coinsDoacaoPedido(o.item, 1);
+      return `<li class="jornal-card vila-pedido-card">`
+        + `<span class="mini-moldura"><span class="mini" style="${iconeItem(o.item, 1.8)}"></span></span>`
+        + `<div class="jornal-info"><div class="jornal-card-cab">${linkVizinhoHtml(o, 'vila-av-sm')}<span class="jornal-ad-tipo">${o.recebido}/${o.qtd}</span></div>`
+        + `<strong>${o.qtd}× ${R.nomeDe(o.item)}</strong>`
+        + `<small>${o.ehEu ? 'Seu pedido aberto' : `Tem <b>${fmt(tem)}</b> · +1V · +${fmt(coins1)} coins`}</small></div>`
+        + `<div class="jornal-acoes">${o.ehEu
+          ? `<button type="button" class="catalogo-etiqueta neutro" data-cancelar-pedido><b>Cancelar</b></button>`
+          : `<button type="button" class="catalogo-etiqueta verde" data-doar-pedido="${o.id}" ${pode ? '' : 'disabled'}><b>Doar 1</b></button>`}</div></li>`;
+    }).join('');
+    const esq = `<div class="catalogo-pag-cab"><h4>Pedidos da Vizinhança</h4><small>Ajude de 1 em 1 · ganha Vales + pts Vila</small></div>`
+      + cupomPedido + gavetaPed
+      + (listaPed ? `<ul class="catalogo-lista-1">${listaPed}</ul>`
+        : estadoVazioCatalogo('vinheta-ajuda.png', 'Vizinhança abastecida', 'Nenhum vizinho pediu itens agora. Precisando de uma mão? Recorte o cupom acima pra pedir!'));
+
+    // Página Direita: Urgente! Cargas & Pomar (!)
+    const listaAj = (d.ajudas || []).map(a => {
+      if (a.tipo === 'caixa') {
+        const tem = Math.floor(R.quanto(e, a.item));
+        const pode = tem >= a.qtd && restam > 0;
+        return `<li class="jornal-card ajuda">`
+          + `<span class="mini-moldura"><span class="mini" style="${iconeItem(a.item, 2)}"></span></span>`
+          + `<div class="jornal-info"><div class="jornal-card-cab"><span class="selo-urgente">!</span>${linkVizinhoHtml(a, 'vila-av-sm')}</div>`
+          + `<strong>Carga: ${a.qtd}× ${R.nomeDe(a.item)}</strong>`
+          + `<small>Tem <b>${fmt(tem)}</b> · +${fmt(a.paga)} coins · +2V</small></div>`
+          + `<div class="jornal-acoes"><button type="button" class="catalogo-etiqueta ouro" data-jornal-ajudar-caixa="${esc(a.chave)}" data-idx="${a.i}" ${pode ? '' : 'disabled'}><b>Encher !</b></button></div></li>`;
+      }
+      const cfg = R.ARVORES[a.arvore];
+      return `<li class="jornal-card ajuda">`
+        + `<span class="mini-moldura"><span class="mini" style="${iconePlanta(cfg.cultura, 1.8)}"></span></span>`
+        + `<div class="jornal-info"><div class="jornal-card-cab"><span class="selo-urgente">!</span>${linkVizinhoHtml(a, 'vila-av-sm')}</div>`
+        + `<strong>Reviver ${cfg.nome}</strong>`
+        + `<small>Pomar · +coins · +1 Vale</small></div>`
+        + `<div class="jornal-acoes"><button type="button" class="catalogo-etiqueta ouro" data-jornal-reviver="${esc(a.chave)}" data-idx="${a.i}"><b>Reviver !</b></button></div></li>`;
+    }).join('');
+    const dir = `<div class="catalogo-pag-cab"><h4>Urgente! Cargas & Pomar</h4><small>Caixas hoje: <b>${restam}/${R.CARGA.ajudasDia}</b></small></div>`
+      + (listaAj ? `<ul class="catalogo-lista-1">${listaAj}</ul>`
+        : estadoVazioCatalogo('vinheta-ajuda.png', 'Tudo em ordem na roça', 'Nenhuma caixa de Carga ou árvore murcha precisando de socorro agora. Marque sua Carga ou Pomar com ! pra pedir ajuda!'));
+
+    return { esq, dir };
   }
   function htmlAbaVila(d) {
-    const v = d.vila, mur = d.mural || [];
+    const v = d.vila, m = d.mutirao, mur = d.mural || [];
+    const gavetaDoar = gavetaJornal === 'doar-vila';
     const trilhaEstagios = R.COOPERATIVA_ESTAGIOS.slice(1).map(st => {
       const ok = v.nivel >= st.nivel;
       const prox = v.nivel + 1 === st.nivel;
       return `<div class="vila-estagio${ok ? ' ok' : ''}${prox ? ' prox' : ''}" title="Nv. ${st.nivel} · ${st.nome}: ${st.buff}">`
         + `<img src="${st.sprite}" alt="" draggable="false"><b>Nv.${st.nivel}</b></div>`;
     }).join('');
-    const topHtml = v.top.length
-      ? `<div class="vila-top">${v.top.map(u => `<span class="vila-bolha" title="${esc(u.nome)}: ${fmt(u.pts)} pts">${avatarVizinhoHtml(u, 'vila-av')}<b>${fmt(u.pts)}</b></span>`).join('')}</div>`
-      : '<small class="painel-dica">Nenhuma contribuição ainda nesta temporada — seja o primeiro!</small>';
-    let doacaoHtml = '';
+    const topCoop = v.top.length
+      ? `<div class="vila-top">${v.top.slice(0, 5).map(u => `<span class="vila-bolha" title="${esc(u.nome)}: ${fmt(u.pts)} pts">${avatarVizinhoHtml(u, 'vila-av')}<b>${fmt(u.pts)}</b></span>`).join('')}</div>`
+      : '';
+    let acaoDoar = '';
     if (!v.podeParticipar) {
-      doacaoHtml = `<p class="painel-dica">🔒 A <b>Cooperativa da Vila</b> libera no <b>Marco ${R.VILA_MARCO} (Estância)</b>. Continue evoluindo pra contribuir com a obra da Colheita!</p>`;
+      acaoDoar = `<p class="painel-dica">🔒 Doação libera no <b>Marco ${R.VILA_MARCO}</b>.</p>`;
     } else if (v.doacaoHoje >= v.doacaoMax) {
-      doacaoHtml = `<p class="painel-dica">✓ Você já atingiu o limite de doação direta de hoje (${v.doacaoHoje}/${v.doacaoMax} pts). Ajudas, cargas e banquetes continuam somando!</p>`;
+      acaoDoar = `<p class="painel-dica">✓ Limite diário batido (${v.doacaoHoje}/${v.doacaoMax} pts).</p>`;
     } else {
+      acaoDoar = `<button type="button" class="catalogo-cupom" data-jornal-gaveta="doar-vila">${gavetaDoar ? '✕ Fechar doação' : `✂ Doar sobras pra Obra (${v.doacaoHoje}/${v.doacaoMax} pts)`}</button>`;
+    }
+    let gavetaDoarHtml = '';
+    if (gavetaDoar && v.podeParticipar && v.doacaoHoje < v.doacaoMax) {
       const opcoesDoar = [
         ...Object.keys(R.MATERIAIS).filter(k => Math.floor(R.quanto(e, k)) >= 1).map(k => ({ k, qtd: 1, pts: R.VILA_PONTOS.material1 })),
         ...Object.keys(R.ITENS).filter(k => Math.floor(R.quanto(e, k)) >= 2).map(k => ({ k, qtd: 2, pts: R.VILA_PONTOS.item2 })),
         ...Object.keys(R.CULTURAS).filter(k => Math.floor(R.quanto(e, k)) >= 5).map(k => ({ k, qtd: 5, pts: R.VILA_PONTOS.cultura5 })),
       ].slice(0, 12);
-      doacaoHtml = `<div class="vila-doar-box"><small>Doar sobras pra Obra (<b>${v.doacaoHoje}/${v.doacaoMax} pts hoje</b>):</small>`
+      gavetaDoarHtml = `<div class="jornal-gaveta vila-doar-box">`
         + (opcoesDoar.length
           ? `<div class="vila-doar-chips">${opcoesDoar.map(o => `<button type="button" class="vila-doar-btn" data-doar-vila="${o.k}" title="Doar ${o.qtd}× ${R.nomeDe(o.k)} (+${o.pts} pts)"><span class="mini" style="${iconeItem(o.k, 1.3)}"></span><span>${o.qtd}× ${R.nomeDe(o.k)}</span><b>+${o.pts}</b></button>`).join('')}</div>`
-          : '<small class="painel-dica">Junte 5 culturas, 2 pratos ou 1 material pra doar pra Obra.</small>')
+          : '<small class="painel-dica">Junte 5 culturas, 2 pratos ou 1 material pra doar.</small>')
         + `</div>`;
     }
-    const blocoCoop = `<section class="vila-secao vila-coop">`
+
+    // Página Esquerda: Obra da Cooperativa
+    const esq = `<div class="catalogo-pag-cab"><h4>Obra da Cooperativa</h4><small>Nível ${v.nivel} de 5</small></div>`
       + `<div class="vila-coop-topo"><div class="vila-obra-vitrine${v.nivel >= 5 ? ' max' : ''}"><img src="${v.atual.sprite}" alt="" draggable="false"></div>`
-      + `<div class="vila-coop-info"><span class="vila-tag">Cooperativa · Nv. ${v.nivel}/5</span><h4>${esc(v.atual.nome)}</h4><small>${esc(v.atual.buff)}</small>`
-      + (v.prox ? `<div class="vila-prog-trilha"><div class="vila-prog-barra" style="width:${v.pct}%"></div></div><small>Próximo: <b>${esc(v.prox.nome)}</b> (${fmt(v.pontos)}/${fmt(v.metaProx)} pts · ${v.prox.buff})</small>`
-        : `<small class="vila-max-txt">★ Obra máxima da temporada concluída! (Seus pontos: <b>${fmt(v.meusPontos)}</b>)</small>`)
+      + `<div class="vila-coop-info"><h4>${esc(v.atual.nome)}</h4><small>${esc(v.atual.buff)}</small>`
+      + (v.prox ? `<div class="vila-prog-trilha"><div class="vila-prog-barra" style="width:${v.pct}%"></div></div><small><b>${fmt(v.pontos)}/${fmt(v.metaProx)} pts</b> · Próx.: ${esc(v.prox.nome)}</small>`
+        : `<small class="vila-max-txt">★ Obra máxima da temporada! (${fmt(v.meusPontos)} pts seus)</small>`)
       + `</div></div>`
       + `<div class="vila-trilha-estagios">${trilhaEstagios}</div>`
-      + topHtml + doacaoHtml + `</section>`;
+      + topCoop + acaoDoar + gavetaDoarHtml;
+
+    // Página Direita: Mutirão da Semana + Notas da Colheita (Mural)
+    const pctMut = Math.min(100, Math.round((m.progresso / Math.max(1, m.meta)) * 100));
+    const topMut = m.top.length
+      ? `<div class="vila-top">${m.top.slice(0, 3).map((u, i) => `<span class="vila-bolha">#${i + 1} ${esc(u.nome)} <b>${fmt(u.qtd)}</b></span>`).join('')}</div>`
+      : '';
+    const acaoMut = m.podeResgatar
+      ? `<button type="button" class="catalogo-etiqueta verde" data-resgatar-mutirao><b>${m.podeResgatarAnterior ? 'Resgatar Baú Anterior' : 'Resgatar Baú (+3 Mats!)'}</b></button>`
+      : m.resgatado ? '<span class="jornal-tag">✓ Baú resgatado</span>'
+      : `<span class="jornal-tag">Sua parte: <b>${fmt(m.minha)}</b></span>`;
+    const blocoMut = `<div class="catalogo-box-editorial">`
+      + `<div class="vila-coop-info"><span class="vila-tag">Acaba em ${fmtTempo(Math.max(0, m.fim - agora()))}</span>`
+      + `<h4>${esc(m.titulo)}</h4>`
+      + `<div class="vila-prog-trilha"><div class="vila-prog-barra" style="width:${pctMut}%"></div></div>`
+      + `<small><b>${fmt(m.progresso)} / ${fmt(m.meta)}</b> (${pctMut}%)</small></div>`
+      + `<div class="vila-card-rodape">${topMut}${acaoMut}</div></div>`;
 
     const listaMural = mur.length
-      ? `<ul class="vila-mural-lista">${mur.slice(0, 15).map(ev => `<li class="vila-mural-item">${avatarVizinhoHtml(ev, 'vila-av-sm')}`
+      ? `<ul class="vila-mural-lista">${mur.slice(0, 8).map(ev => `<li class="vila-mural-item">${avatarVizinhoHtml(ev, 'vila-av-sm')}`
           + `<div class="vila-mural-txt"><b>${esc(ev.nome)}</b> ${esc(ev.texto)} <small>${fmtAtras(ev.em)}</small></div>`
           + (ev.ehEu ? `<span class="vila-aplauso-cnt">🎉 ${ev.aplausos}</span>`
-            : `<button type="button" class="cassino-botao pequeno${ev.aplaudi ? '' : ' ouro'}" data-aplaudir-mural="${ev.id}" ${ev.aplaudi ? 'disabled' : ''}>🎉 ${ev.aplausos || ''}</button>`)
+            : `<button type="button" class="catalogo-etiqueta ${ev.aplaudi ? 'neutro' : 'ouro'}" data-aplaudir-mural="${ev.id}" ${ev.aplaudi ? 'disabled' : ''}><b>🎉 ${ev.aplausos || ''}</b></button>`)
           + `</li>`).join('')}</ul>`
-      : '<p class="cassino-vazio">O Mural registra os grandes marcos da Colheita: novos Marcos, Banquetes Gourmet, Ministro da Colheita e estágios da Vila!</p>';
-    const blocoMural = `<section class="vila-secao"><div class="jornal-manchete"><h4>Mural Vivo · A Colheita</h4><small>Comemore os avanços dos amigos (+25 coins pro amigo e +2 pts Vila)</small></div>${listaMural}</section>`;
+      : '<p class="cassino-vazio">O Mural registra os grandes avanços da turma!</p>';
 
-    return `<div class="vila-layout">${blocoCoop}${blocoMural}</div>`;
+    const dir = `<div class="catalogo-pag-cab"><h4>Mutirão da Semana</h4><small>Meta coletiva</small></div>`
+      + blocoMut
+      + `<div class="catalogo-pag-cab" style="margin-top:.35rem"><h4>Notas da Colheita</h4><small>Aplauda (+25 coins pro amigo)</small></div>`
+      + listaMural;
+
+    return { esq, dir };
+  }
+  function htmlCadernoMedalhas() {
+    const feitas = R.CONQUISTAS.filter(c => e.conquistas?.[c.id]).length;
+    const prontas = R.CONQUISTAS.filter(c => !e.conquistas?.[c.id] && c.prog(e) >= c.meta).length;
+    const pctTotal = Math.round((feitas / R.CONQUISTAS.length) * 100);
+    const ordenadas = [...R.CONQUISTAS].sort((a, b) => {
+      const st = x => e.conquistas?.[x.id] ? 2 : x.prog(e) >= x.meta ? 0 : 1;
+      return st(a) - st(b);
+    });
+    const renderMedalha = c => {
+      const atual = Math.min(c.meta, c.prog(e));
+      const resg = Boolean(e.conquistas?.[c.id]);
+      const pronta = !resg && atual >= c.meta;
+      const pct = Math.min(100, Math.round(atual / c.meta * 100));
+      return `<li class="jornal-card faz-conq-card${pronta ? ' destaque pronta' : resg ? ' concluida' : ''}">`
+        + `<span class="faz-conq-pedestal${pronta || resg ? ' ok' : ''}"><img class="mini" src="cassino/trofeu.png" alt="" draggable="false"></span>`
+        + `<div class="jornal-info"><strong>${c.nome}${resg ? ' <span class="selo-feita">✓</span>' : ''}</strong>`
+        + `<small>${c.desc} · <b>${fmt(atual)}/${fmt(c.meta)}</b></small>`
+        + `<div class="faz-conq-prog"><i style="width:${pct}%"></i></div></div>`
+        + `<div class="jornal-acoes"><span class="faz-conq-premio"><img class="hud-coin-ic" src="fichas/roxa-1.png" alt="" draggable="false">+${fmt(c.coins)} · +${c.vales}V</span>`
+        + (resg ? '<span class="jornal-tag">Feita</span>'
+          : pronta ? `<button type="button" class="catalogo-etiqueta ouro" data-resgatar-conquista="${c.id}"><b>Resgatar</b></button>`
+          : `<span class="jornal-tag">${pct}%</span>`)
+        + '</div></li>';
+    };
+    const meio = Math.ceil(ordenadas.length / 2);
+    const esqList = ordenadas.slice(0, meio).map(renderMedalha).join('');
+    const dirList = ordenadas.slice(meio).map(renderMedalha).join('');
+    const resumo = `<div class="faz-conq-resumo"><div class="faz-conq-resumo-topo"><strong>${feitas}/${R.CONQUISTAS.length} Medalhas</strong>`
+      + (prontas >= 2 ? `<button type="button" class="catalogo-etiqueta ouro" data-resgatar-todas-conquistas><b>Resgatar tudo (${prontas})</b></button>`
+        : prontas === 1 ? `<span class="faz-conq-prontas">1 pronta!</span>`
+        : `<small>${pctTotal}%</small>`)
+      + `</div><div class="faz-conq-barra"><i style="width:${pctTotal}%"></i></div></div>`;
+    return {
+      esq: `<div class="catalogo-pag-cab"><h4>Álbum de Medalhas</h4><small>Temporada ${temporada?.numero || 1}</small></div>${resumo}<ul class="catalogo-lista-1">${esqList}</ul>`,
+      dir: `<div class="catalogo-pag-cab"><h4>Mais Medalhas</h4><small>Concluídas & desafios</small></div><ul class="catalogo-lista-1">${dirList}</ul>`,
+    };
   }
   function abrirJornal(abaInicial) {
     if (visitando) return;
     tocarFaz('jornal', 0.45);
     fecharLoja(); fecharPainelFaz();
     $('.cassino-sementes').hidden = true;
-    if (abaInicial && ABAS_JORNAL.some(a => a.id === abaInicial)) abaJornal = abaInicial;
+    gavetaJornal = null;
+    if (abaInicial) {
+      const mapa = { feira: 'mercado', trocas: 'mercado', mutirao: 'vila', conquistas: 'medalhas' };
+      const alvo = mapa[abaInicial] || abaInicial;
+      if (ABAS_JORNAL.some(a => a.id === alvo)) abaJornal = alvo;
+    } else {
+      abaJornal = escolherAbaInteligenteJornal();
+    }
     jornalAberto = true;
+    aplicarPapelJornal();
     $('.cassino-jornal-modal').hidden = false;
     desenharJornal();
     carregarJornal();
   }
+  function carimbarCardJornal(btn, texto = 'ESGOTADO', cor = 'verm') {
+    const card = btn?.closest('.jornal-ad, .jornal-card');
+    if (!card) return;
+    card.classList.add('carimbado');
+    card.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    if (!card.querySelector('.jornal-carimbo')) {
+      const s = document.createElement('span');
+      s.className = `jornal-carimbo ${cor}`;
+      s.textContent = texto;
+      card.append(s);
+    }
+  }
+  function virarPaginaJornal(delta) {
+    const idx = ABAS_JORNAL.findIndex(a => a.id === abaJornal);
+    const prox = (idx + delta + ABAS_JORNAL.length) % ABAS_JORNAL.length;
+    abaJornal = ABAS_JORNAL[prox].id;
+    gavetaJornal = null;
+    tocarFaz('jornal', 0.42);
+    desenharJornal();
+  }
   function fecharJornal() {
     if (!jornalAberto) return;
     jornalAberto = false;
+    gavetaJornal = null;
     $('.cassino-jornal-modal').hidden = true;
   }
   function desenharJornal() {
     if (!jornalAberto || !e) return;
     const d = dadosJornal;
+    aplicarPapelJornal();
     const dataEl = $('.jornal-data');
     if (dataEl) {
       const dt = new Date(agora());
       const str = dt.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' });
-      dataEl.textContent = `${str} · Temp. ${temporada?.numero || 1}`;
+      dataEl.textContent = `${str} · Edição Temp. ${temporada?.numero || 1}`;
     }
+    const bDia = R.bonusDoDia(agora(), e);
+    const pillDia = $('.jornal-bonus-pill');
+    if (pillDia) {
+      if (bDia) {
+        pillDia.hidden = false;
+        pillDia.title = bDia.desc;
+        pillDia.innerHTML = `<span class="selo-urgente">EXTRA</span><b>${esc(bDia.titulo)}</b>`;
+      } else {
+        pillDia.hidden = true;
+      }
+    }
+    const restamCx = Math.max(0, R.CARGA.ajudasDia - (e.dia === R.diaDe(agora()) ? e.caixasHoje || 0 : 0));
+    const ajudasProntas = d
+      ? (d.ajudas || []).filter(a => a.tipo === 'arvore' || (a.tipo === 'caixa' && restamCx > 0 && Math.floor(R.quanto(e, a.item)) >= a.qtd)).length
+        + (d.pedidos?.lista || []).filter(p => !p.ehEu && p.falta > 0 && Math.floor(R.quanto(e, p.item)) >= 1).length
+      : 0;
+    const mercadoDisp = d
+      ? (d.ofertas || []).filter(o => !o.ehEu && !o.esgotado).length + (d.trocas || []).filter(tr => !tr.ehEu && !tr.esgotado).length
+      : 0;
     const conts = {
-      vila: 0,
-      feira: d ? d.ofertas.filter(o => !o.ehEu).length : 0,
-      ajudas: (d ? d.ajudas.length : 0) + (d?.pedidos?.lista ? d.pedidos.lista.filter(p => !p.ehEu).length : 0),
-      trocas: d ? d.trocas.filter(t => !t.ehEu).length : 0,
-      mutirao: d?.mutirao?.podeResgatar ? 1 : 0,
-      conquistas: R.conquistasProntas(e),
+      mercado: mercadoDisp,
+      ajudas: ajudasProntas,
+      vila: d?.mutirao?.podeResgatar ? 1 : 0,
+      medalhas: R.conquistasProntas(e),
     };
     por($('.jornal-abas'), ABAS_JORNAL.map(a =>
-      `<button type="button" role="tab" data-jornal-aba="${a.id}" aria-selected="${String(a.id === abaJornal)}">${a.nome}${conts[a.id] ? ` <span class="aba-badge">${conts[a.id]}</span>` : ''}</button>`
+      `<button type="button" role="tab" class="catalogo-marcador cor-${a.cor}" data-jornal-aba="${a.id}" aria-selected="${String(a.id === abaJornal)}"><span>${a.nome}</span>${conts[a.id] ? `<b class="aba-badge">${conts[a.id]}</b>` : ''}</button>`
     ).join(''));
-    const corpo = $('.cassino-jornal-corpo');
-    if (!d && abaJornal !== 'conquistas') { por(corpo, '<p class="cassino-vazio">Imprimindo edição de hoje…</p>'); return; }
-    const bDia = R.bonusDoDia(agora(), e);
-    const bannerDia = bDia ? `<div class="jornal-bonus-dia"><span class="selo-urgente">Hoje</span><strong>${bDia.titulo}</strong><small>${bDia.desc}</small></div>` : '';
-    let h = '';
-    if (abaJornal === 'vila') {
-      h = htmlAbaVila(d);
-    } else if (abaJornal === 'feira') {
-      h = `<div class="jornal-manchete"><h4>Classificados da Feira</h4><small>${d.ofertas.length} anúncio(s) na banca dos vizinhos</small></div>`;
-      if (!d.ofertas.length) {
-        h += '<p class="cassino-vazio">Nenhum classificado na edição de hoje. Anuncie itens na sua Barraquinha pra aparecer aqui!</p>';
-      } else {
-        h += '<ul class="jornal-lista">' + d.ofertas.map(o => {
-          const justo = Math.round(R.valorDe(o.item) * o.qtd);
-          const pode = !o.ehEu && saldo != null && saldo >= o.preco;
-          return `<li class="jornal-card${o.destaque ? ' destaque' : ''}">`
-            + `<span class="mini-moldura"><span class="mini" style="${iconeItem(o.item, 2)}"></span></span>`
-            + `<div class="jornal-info"><strong>${o.qtd}× ${R.nomeDe(o.item)}${o.destaque ? ' <span class="selo-dest">★ Destaque</span>' : ''}</strong>`
-            + `<small>Banca de <b>${esc(o.nome)}</b>${o.ehEu ? ' (você)' : ''} · Justo: ${fmt(justo)}</small></div>`
-            + `<div class="jornal-acoes"><span class="jornal-preco">${fmt(o.preco)} coins</span>`
-            + (o.ehEu ? '<span class="jornal-tag">Seu anúncio</span>'
-              : `<button type="button" class="cassino-botao pequeno verde" data-jornal-comprar="${esc(o.chave)}" data-vaga="${o.vaga}" data-item="${o.item}" data-qtd="${o.qtd}" data-preco="${o.preco}" ${pode ? '' : 'disabled'}>Comprar</button>`
-                + `<button type="button" class="cassino-botao pequeno" data-visitar-faz="${esc(o.chave)}">Visitar</button>`)
-            + '</div></li>';
-        }).join('') + '</ul>';
-      }
-    } else if (abaJornal === 'ajudas') {
-      h = `<div class="vila-layout">${htmlPedidosVizinhanca(d)}<section class="vila-secao"><div class="jornal-manchete"><h4>Caixas de Carga & Pomar (!)</h4><small>Ajude vizinhos e ganhe coins + Vales + pontos pra Vila</small></div>`;
-      if (!d.ajudas.length) {
-        h += '<p class="cassino-vazio">Nenhuma caixa ou árvore precisando de ajuda agora. Marque caixas da sua Carga ou árvores murchas com ! pra aparecer aqui.</p>';
-      } else {
-        // teto diário de caixas de amigos (CARGA.ajudasDia); o contador zera na virada do dia
-        const restam = Math.max(0, R.CARGA.ajudasDia - (e.dia === R.diaDe(agora()) ? e.caixasHoje || 0 : 0));
-        const temCaixa = d.ajudas.some(a => a.tipo === 'caixa');
-        h += (temCaixa ? `<p class="painel-dica">${restam ? `Você ainda pode encher ${restam} de ${R.CARGA.ajudasDia} caixas de amigos hoje.` : `Você já encheu ${R.CARGA.ajudasDia} caixas de amigos hoje. Amanhã tem mais.`}</p>` : '')
-          + '<ul class="jornal-lista">' + d.ajudas.map(a => {
-          if (a.tipo === 'caixa') {
-            const tem = Math.floor(R.quanto(e, a.item));
-            const pode = tem >= a.qtd && restam > 0;
-            return `<li class="jornal-card ajuda">${avatarVizinhoHtml(a, 'vila-av-sm')}<span class="mini-moldura"><span class="mini" style="${iconeItem(a.item, 2)}"></span></span>`
-              + `<div class="jornal-info"><strong><span class="selo-urgente">!</span> ${esc(a.nome)}: ${a.qtd}× ${R.nomeDe(a.item)}</strong>`
-              + `<small>Carga Cooperativa · Você tem <b>${fmt(tem)}</b> · +${fmt(a.paga)} coins + 2 Vales</small></div>`
-              + `<div class="jornal-acoes"><button type="button" class="cassino-botao pequeno ouro" data-jornal-ajudar-caixa="${esc(a.chave)}" data-idx="${a.i}" ${pode ? '' : 'disabled'}>Ajudar (!)</button>`
-              + `<button type="button" class="cassino-botao pequeno" data-visitar-faz="${esc(a.chave)}">Visitar</button></div></li>`;
-          }
-          const cfg = R.ARVORES[a.arvore];
-          return `<li class="jornal-card ajuda">${avatarVizinhoHtml(a, 'vila-av-sm')}<span class="mini-moldura"><span class="mini" style="${iconePlanta(cfg.cultura, 1.8)}"></span></span>`
-            + `<div class="jornal-info"><strong><span class="selo-urgente">!</span> ${esc(a.nome)}: reviver ${cfg.nome}</strong>`
-            + `<small>Pomar · Ganha coins + 1 Vale-Agradecimento</small></div>`
-            + `<div class="jornal-acoes"><button type="button" class="cassino-botao pequeno ouro" data-jornal-reviver="${esc(a.chave)}" data-idx="${a.i}">Reviver (!)</button></div></li>`;
-        }).join('') + '</ul>';
-      }
-      h += '</section></div>';
-    } else if (abaJornal === 'trocas') {
-      const meusItens = [...Object.keys(R.MATERIAIS), ...Object.keys(R.CULTURAS), ...Object.keys(R.ITENS)].filter(k => Math.floor(R.quanto(e, k)) >= 1);
-      const todosItens = [...Object.keys(R.MATERIAIS), ...Object.keys(R.CULTURAS), ...Object.keys(R.ITENS)];
-      const formTroca = (e.trocas?.length || 0) < R.TROCAS_MAX && meusItens.length
-        ? `<form class="troca-form" data-troca-form><h4>Publicar anúncio de troca 1:1 (sem coins)</h4><div class="troca-campos">`
-          + `<label>Ofereço <select name="daItem">${meusItens.map(k => `<option value="${k}">${R.nomeDe(k)} (${fmt(Math.floor(R.quanto(e, k)))})</option>`).join('')}</select></label>`
-          + `<label>Qtd <input name="daQtd" type="number" min="1" max="20" value="1"></label>`
-          + `<label>Quero <select name="querItem">${todosItens.map(k => `<option value="${k}"${k === 'prego' ? ' selected' : ''}>${R.nomeDe(k)}</option>`).join('')}</select></label>`
-          + `<label>Qtd <input name="querQtd" type="number" min="1" max="20" value="1"></label>`
-          + `<button type="button" class="cassino-botao pequeno verde" data-propor-troca>Publicar</button></div></form>`
-        : `<p class="painel-dica">${meusItens.length ? `Você já tem ${R.TROCAS_MAX} trocas abertas.` : 'Colha ou junte materiais pra propor uma troca.'}</p>`;
-      const lista = d.trocas.length
-        ? '<ul class="jornal-lista">' + d.trocas.map(tr => {
-            const temQuer = Math.floor(R.quanto(e, tr.quer.item));
-            const pode = !tr.ehEu && temQuer >= tr.quer.qtd;
-            return `<li class="jornal-card"><span class="jornal-troca-par"><span class="mini" style="${iconeItem(tr.da.item, 1.5)}" title="Oferece ${R.nomeDe(tr.da.item)}"></span><span class="seta">⇄</span><span class="mini" style="${iconeItem(tr.quer.item, 1.5)}" title="Quer ${R.nomeDe(tr.quer.item)}"></span></span>`
-              + `<div class="jornal-info"><strong>${tr.da.qtd}× ${R.nomeDe(tr.da.item)} ↔ ${tr.quer.qtd}× ${R.nomeDe(tr.quer.item)}</strong>`
-              + `<small>De <b>${esc(tr.nome)}</b>${tr.ehEu ? ' (sua proposta)' : ` · Você tem ${fmt(temQuer)} ${R.nomeDe(tr.quer.item)}`}</small></div>`
-              + `<div class="jornal-acoes">${tr.ehEu
-                ? `<button type="button" class="cassino-botao pequeno" data-cancelar-troca="${tr.id}">Cancelar</button>`
-                : `<button type="button" class="cassino-botao pequeno verde" data-aceitar-troca="${esc(tr.chave)}" data-id="${tr.id}" ${pode ? '' : 'disabled'}>Aceitar troca</button>`}</div></li>`;
-          }).join('') + '</ul>'
-        : '<p class="cassino-vazio">Nenhuma troca publicada hoje. Use o formulário acima pra anunciar!</p>';
-      h = `<div class="jornal-manchete"><h4>Escambo & Trocas Diretas</h4><small>Troque tábuas, pregos, cordas e itens sem gastar coins</small></div>` + formTroca + lista;
-    } else if (abaJornal === 'mutirao') {
-      const m = d.mutirao;
-      const pct = Math.min(100, Math.round((m.progresso / Math.max(1, m.meta)) * 100));
-      const topHtml = m.top.length
-        ? '<ul class="mutirao-top">' + m.top.map((u, idx) => `<li><span>#${idx + 1} <b>${esc(u.nome)}</b></span><b>${fmt(u.qtd)}</b></li>`).join('') + '</ul>'
-        : '<p class="painel-dica">Ninguém contribuiu ainda nesta semana. Comece a jogar na fazenda!</p>';
-      h = `<div class="jornal-manchete"><h4>Matéria de Capa: Mutirão da Semana</h4><small>Acaba em ${fmtTempo(Math.max(0, m.fim - agora()))}</small></div>`
-        + `<div class="mutirao-box"><p class="mutirao-titulo">${esc(m.titulo)}</p>`
-        + `<div class="cassino-barra"><div style="width:${pct}%"></div></div>`
-        + `<div class="mutirao-nums"><b>${fmt(m.progresso)} / ${fmt(m.meta)} (${pct}%)</b><span>Sua contribuição: <b>${fmt(m.minha)}</b></span></div>`
-        + (m.podeResgatar ? `<button type="button" class="cassino-botao verde" data-resgatar-mutirao>${m.podeResgatarAnterior ? 'Resgatar Baú da Semana Passada (+Coins + 3 Materiais!)' : 'Resgatar Baú do Mutirão (+Coins + 3 Materiais!)'}</button>`
-          : m.resgatado ? '<p class="painel-dica">✓ Baú desta semana já resgatado!</p>'
-          : m.concluido ? '<p class="painel-dica">Meta batida! Contribua com pelo menos 1 ação pra resgatar o baú.</p>' : '')
-        + `<h5>Placar dos Colaboradores</h5>${topHtml}</div>`;
-    } else if (abaJornal === 'conquistas') {
-      const feitas = R.CONQUISTAS.filter(c => e.conquistas?.[c.id]).length;
-      const prontas = R.CONQUISTAS.filter(c => !e.conquistas?.[c.id] && c.prog(e) >= c.meta).length;
-      const pctTotal = Math.round((feitas / R.CONQUISTAS.length) * 100);
-      const ordenadas = [...R.CONQUISTAS].sort((a, b) => {
-        const st = x => e.conquistas?.[x.id] ? 2 : x.prog(e) >= x.meta ? 0 : 1;
-        return st(a) - st(b);
-      });
-      h = `<div class="faz-conq-resumo"><div class="faz-conq-resumo-topo"><strong>Medalhas da Fazenda: ${feitas}/${R.CONQUISTAS.length}</strong>`
-        + (prontas ? `<span class="faz-conq-prontas">${prontas} pronta${prontas > 1 ? 's' : ''} pra resgatar!</span>` : `<small>${pctTotal}% concluído na temporada</small>`)
-        + `</div><div class="faz-conq-barra"><i style="width:${pctTotal}%"></i></div></div>`
-        + '<ul class="jornal-lista faz-conq-lista">' + ordenadas.map(c => {
-          const atual = Math.min(c.meta, c.prog(e));
-          const resg = Boolean(e.conquistas?.[c.id]);
-          const pronta = !resg && atual >= c.meta;
-          const pct = Math.min(100, Math.round(atual / c.meta * 100));
-          return `<li class="jornal-card faz-conq-card${pronta ? ' destaque pronta' : resg ? ' concluida' : ''}">`
-            + `<span class="faz-conq-pedestal${pronta || resg ? ' ok' : ''}"><img class="mini" src="cassino/trofeu.png" alt="" draggable="false"></span>`
-            + `<div class="jornal-info"><strong>${c.nome}${resg ? ' <span class="selo-feita">✓ Feita</span>' : ''}</strong>`
-            + `<small>${c.desc} · <b>${fmt(atual)}/${fmt(c.meta)}</b></small>`
-            + `<div class="faz-conq-prog"><i style="width:${pct}%"></i></div></div>`
-            + `<div class="jornal-acoes"><span class="faz-conq-premio"><img class="hud-coin-ic" src="fichas/roxa-1.png" alt="" draggable="false">+${fmt(c.coins)} · +${c.vales}V</span>`
-            + (resg ? '<span class="jornal-tag">Resgatada</span>'
-              : `<button type="button" class="cassino-botao pequeno ${pronta ? 'ouro' : ''}" data-resgatar-conquista="${c.id}" ${pronta ? '' : 'disabled'}>${pronta ? 'Resgatar' : `${pct}%`}</button>`)
-            + '</div></li>';
-        }).join('') + '</ul>';
+    const idxAtual = Math.max(0, ABAS_JORNAL.findIndex(a => a.id === abaJornal));
+    const numEsq = $('[data-pag-num="esq"]'), numDir = $('[data-pag-num="dir"]');
+    if (numEsq) numEsq.textContent = `Pág. ${idxAtual * 2 + 1}`;
+    if (numDir) numDir.textContent = `Pág. ${idxAtual * 2 + 2}`;
+
+    const pagEsq = $('[data-pag="esq"]'), pagDir = $('[data-pag="dir"]');
+    if (!pagEsq || !pagDir) return;
+    if (!d && abaJornal !== 'medalhas') {
+      por(pagEsq, '<p class="cassino-vazio">Imprimindo edição de hoje…</p>');
+      por(pagDir, '');
+      return;
     }
-    por(corpo, bannerDia + h);
+    let paginas = { esq: '', dir: '' };
+    if (abaJornal === 'mercado') paginas = htmlCadernoMercado(d);
+    else if (abaJornal === 'ajudas') paginas = htmlCadernoAjudas(d);
+    else if (abaJornal === 'vila') paginas = htmlAbaVila(d);
+    else if (abaJornal === 'medalhas') paginas = htmlCadernoMedalhas();
+    por(pagEsq, paginas.esq);
+    por(pagDir, paginas.dir);
   }
 
   // ---------- Amigos & Friend Dock (estilo Hay Day) ----------
@@ -5138,7 +5600,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (e) ver();
   });
   socket.on('cassino-barraca', d => {
-    showToast(`${d.nome} comprou ${d.qtd} ${R.nomeDe(d.item)} na sua barraquinha: +${fmt(d.preco)} coins.`, 'success', 5000);
+    const extras = [d.vales ? `+${d.vales} Vale` : '', d.vila ? `+${d.vila} Vila` : ''].filter(Boolean).join(' · ');
+    showToast(`${d.nome} comprou ${d.qtd}× ${R.nomeDe(d.item)} na sua barraquinha: +${fmt(d.preco)} coins${extras ? ` (${extras}!)` : '.'}`, 'success', 5500);
     tocar('fichas', 0, .5);
     ver();
   });
@@ -5200,6 +5663,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (nova === 'amigos' || visitando) { fecharLoja(); fecharJornal(); }
     $('.cassino-abrir-loja').hidden = nova === 'amigos' || Boolean(visitando);
     $('.cassino-editar').hidden = nova !== 'cassino' || Boolean(visitando);
+    if ($('.cassino-editar-faz')) $('.cassino-editar-faz').hidden = nova !== 'roca' || Boolean(visitando) || !e || !R.retangulosFazenda(e).length;
     $('.cassino-acoes-fazenda').hidden = nova !== 'roca' || Boolean(visitando);
     $('.cassino-celeiro').hidden = nova !== 'roca';
     $('.cassino-despensa').hidden = nova !== 'roca' || Boolean(visitando);
@@ -5429,7 +5893,23 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (d.abrirJornal != null) return abrirJornal();
     if (d.fecharJornal != null) return fecharJornal();
     if (d.atualizarJornal != null) return carregarJornal();
-    if (d.jornalAba && ABAS_JORNAL.some(a => a.id === d.jornalAba)) { abaJornal = d.jornalAba; tocarFaz('jornal', 0.35); return desenharJornal(); }
+    if (d.jornalAba && ABAS_JORNAL.some(a => a.id === d.jornalAba)) {
+      abaJornal = d.jornalAba; gavetaJornal = null; tocarFaz('jornal', 0.38);
+      return desenharJornal();
+    }
+    if (d.jornalVirar) return virarPaginaJornal(Number(d.jornalVirar));
+    if (d.jornalPapel && (d.jornalPapel === 'creme' || d.jornalPapel === 'noturno')) {
+      localStorage.setItem(LS_JORNAL_PAPEL, d.jornalPapel);
+      aplicarPapelJornal();
+      return;
+    }
+    if (d.jornalPapelToggle != null) {
+      const atual = localStorage.getItem(LS_JORNAL_PAPEL) === 'noturno' ? 'noturno' : 'creme';
+      localStorage.setItem(LS_JORNAL_PAPEL, atual === 'creme' ? 'noturno' : 'creme');
+      aplicarPapelJornal();
+      return;
+    }
+    if (d.jornalGaveta) { gavetaJornal = gavetaJornal === d.jornalGaveta ? null : d.jornalGaveta; return desenharJornal(); }
     if (d.musicaToggle != null) {
       musicaOn = !musicaOn;
       if (musicaOn && musicaVol === 0) { musicaVol = 22; localStorage.setItem(LS_MUS_VOL, '22'); }
@@ -5441,32 +5921,41 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (d.visitarFaz) return visitar(d.visitarFaz, 'roca');
     if (d.jornalComprar) {
       const r = await acao('comprarBarraca', { chave: d.jornalComprar, vaga: Number(d.vaga), item: d.item, qtd: Number(d.qtd), preco: Number(d.preco) }, ev, x => `-${fmt(x.valor)}`);
-      if (r) { showToast(`Comprou ${d.qtd}× ${R.nomeDe(d.item)} pelo Jornal!`, 'success', 2200); carregarJornal(true); }
+      if (r) {
+        carimbarCardJornal(b, 'ESGOTADO', 'verm');
+        showToast(`Comprou ${d.qtd}× ${R.nomeDe(d.item)} pelo Jornal!`, 'success', 2200);
+        setTimeout(() => carregarJornal(true), 850);
+      }
       return;
     }
     if (d.jornalAjudarCaixa) {
       const r = await acao('ajudarCaixa', { chave: d.jornalAjudarCaixa, i: Number(d.idx) }, ev, x => `+${fmt(x.valor)}`);
-      if (r) { showToast(`Caixa ajudada! +${fmt(r.valor)} coins${r.vales ? ` e +${r.vales} Vales` : ''}${r.drop ? ` + 1 ${R.MATERIAIS[r.drop].nome}` : ''}!`, 'success', 2600); carregarJornal(true); }
+      if (r) {
+        carimbarCardJornal(b, 'AJUDADO!', 'verde');
+        showToast(`Caixa ajudada! +${fmt(r.valor)} coins${r.vales ? ` e +${r.vales} Vales` : ''}${r.drop ? ` + 1 ${R.MATERIAIS[r.drop].nome}` : ''}!`, 'success', 2600);
+        setTimeout(() => carregarJornal(true), 850);
+      }
       return;
     }
     if (d.jornalReviver) {
       const r = await acao('reviverArvore', { chave: d.jornalReviver, i: Number(d.idx) }, ev, x => `+${fmt(x.valor)}`);
       if (r) {
+        carimbarCardJornal(b, 'REVIVIDA!', 'verde');
         const cx = ev?.clientX || window.innerWidth / 2, cy = ev?.clientY || window.innerHeight / 2;
         estourarTela(cx, cy, 'folha', 12);
         voarCoinsHud(cx, cy, 4);
         showToast(`Árvore revivida! +${fmt(r.valor)} coins${r.vales ? ` e +${r.vales} Vale` : ''}!`, 'success', 2400);
-        carregarJornal(true);
+        setTimeout(() => carregarJornal(true), 850);
       }
       return;
     }
     if (d.proporTroca != null) {
-      const form = $('.cassino-jornal-corpo [data-troca-form]');
+      const form = $('.cassino-jornal-modal [data-troca-form]');
       if (!form) return;
       const daItem = form.querySelector('[name="daItem"]').value, daQtd = Number(form.querySelector('[name="daQtd"]').value);
       const querItem = form.querySelector('[name="querItem"]').value, querQtd = Number(form.querySelector('[name="querQtd"]').value);
       const r = await acao('proporTroca', { daItem, daQtd, querItem, querQtd });
-      if (r) { showToast('Troca publicada no Jornal!', 'success', 2200); carregarJornal(true); }
+      if (r) { gavetaJornal = null; showToast('Troca publicada no Jornal!', 'success', 2200); carregarJornal(true); }
       return;
     }
     if (d.cancelarTroca != null) {
@@ -5476,7 +5965,11 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     }
     if (d.aceitarTroca) {
       const r = await acao('aceitarTroca', { chave: d.aceitarTroca, id: Number(d.id) });
-      if (r) { showToast(`Troca feita! Recebeu ${r.troca.da.qtd}× ${R.nomeDe(r.troca.da.item)}!`, 'success', 2400); carregarJornal(true); }
+      if (r) {
+        carimbarCardJornal(b, 'TROCADO!', 'verde');
+        showToast(`Troca feita! Recebeu ${r.troca.da.qtd}× ${R.nomeDe(r.troca.da.item)}!`, 'success', 2400);
+        setTimeout(() => carregarJornal(true), 850);
+      }
       return;
     }
     if (d.abrirBau != null && visitando) {
@@ -5496,6 +5989,20 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           showToast(`Baú Misterioso: ganhou +${fmt(pr.valor)} coins!`, 'success', 3200);
         }
         atualizarBadgeJornal();
+      }
+      return;
+    }
+    if (d.resgatarTodasConquistas != null) {
+      const prontas = R.CONQUISTAS.filter(c => !e.conquistas?.[c.id] && c.prog(e) >= c.meta);
+      let totalCoins = 0, totalVales = 0, qtd = 0;
+      for (const c of prontas) {
+        const r = await acao('resgatarConquista', { id: c.id }, ev);
+        if (r) { totalCoins += r.coins || 0; totalVales += r.vales || 0; qtd++; }
+      }
+      if (qtd) {
+        showToast(`${qtd} medalhas resgatadas: +${fmt(totalCoins)} coins e +${totalVales} Vales!`, 'success', 3200);
+        atualizarBadgeJornal();
+        desenharJornal();
       }
       return;
     }
@@ -5762,6 +6269,11 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       if (r) showToast(`Estação alterada pra ${R.TEMAS_FAZENDA[d.temaFaz].nome}!`, 'success', 2000);
       return;
     }
+    if (d.lojaJornal) {
+      fecharLoja(false);
+      abrirJornal(d.lojaJornal);
+      return;
+    }
     if (d.lojaAba) {
       const modo = modoLoja();
       if (abasLoja(modo).some(a => a.id === d.lojaAba)) {
@@ -5830,6 +6342,17 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (d.abrirConstrucao) return abrirPainelFaz(d.abrirConstrucao, raiz.querySelector(`.faz-obj[data-faz-tipo="${d.abrirConstrucao}"]`) || b, d.abrirAba);
     if (d.fazEstoque != null) return abrirPainelFaz('celeiro', b, 'colheita');
     if (d.fazMarco != null) return abrirLoja('construcoes');
+    if (d.marcoWidgetToggle != null) {
+      marcoWidgetAberto = !marcoWidgetAberto;
+      localStorage.setItem(LS_MARCO_WIDGET, marcoWidgetAberto ? '1' : '0');
+      desenharHudFazenda(e, agora());
+      return;
+    }
+    if (d.marcoAtalho) {
+      if (d.marcoAtalho.startsWith('loja:')) return abrirLoja(d.marcoAtalho.slice(5));
+      if (d.marcoAtalho === 'carga') return abrirPainelFaz('carga');
+      return abrirLoja('construcoes');
+    }
     if (d.roteiroToggle != null) { roteiroRecolhido = !roteiroRecolhido; desenharRoteiro(agora()); return; }
     if (d.resgatarRoteiro != null) {
       const r = await acao('resgatarRoteiro', {}, ev);
@@ -5844,8 +6367,11 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       return;
     }
     if (d.friendDockToggle != null) {
-      friendDockAberto = !friendDockAberto;
-      if (friendDockAberto) carregarAmigos(!listaAmigos ? false : true);
+      friendDockAberto = d.friendDockToggle === 'abrir' ? true : !friendDockAberto;
+      if (friendDockAberto) {
+        fecharPainelFaz();
+        carregarAmigos(!listaAmigos ? false : true);
+      }
       desenharFriendDock();
       return;
     }
@@ -6165,6 +6691,24 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     }
     if (d.dispensar != null) { const i = Number(d.dispensar); return acao('dispensar', { i, n: e.balcao[i]?.n }); }
     if (d.barracaVaga != null) return abrirBarraca(Number(d.barracaVaga), b);
+    if (d.anunciarDemanda) {
+      const vagaLivre = (e.barraca || []).findIndex(o => !o);
+      if (vagaLivre < 0) return showToast('Sua barraquinha está cheia.');
+      return abrirBarraca(vagaLivre, b, d.anunciarDemanda);
+    }
+    if (d.comprarRapido) {
+      let o;
+      try { o = JSON.parse(d.comprarRapido); } catch { return; }
+      const r = await acao('comprarBarraca', { chave: o.chave, vaga: Number(o.vaga), item: o.item, qtd: Number(o.qtd), preco: Number(o.preco) }, ev, x => `-${fmt(x.valor)}`);
+      if (r) {
+        tocar('fichas', 0, .45);
+        carregarJornal(true);
+        const art = r.artesanal ? ` (${'★'.repeat(r.artesanal)} Artesanal +${Math.round(R.ARTESANAL_BONUS[r.artesanal] * 100)}%!)` : '';
+        const vilaTxt = r.vila ? ` · +${r.vila} Vila` : '';
+        showToast(`🛒 Comprou ${o.qtd}× ${R.nomeDe(o.item)} de ${o.nome}${art}${vilaTxt}!`, 'success', 3200);
+      }
+      return;
+    }
     if (d.porBarraca != null) {
       const campo = n => Number(pop.querySelector(`[data-campo="${n}"]`)?.value);
       const r = await acao('porNaBarraca', { vaga: Number(d.porBarraca), item: pop.querySelector('[data-campo="item"]').value, qtd: campo('qtd'), preco: campo('preco') });
@@ -6229,7 +6773,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       const item = form.querySelector('[name="item"]')?.value;
       const qtd = Number(form.querySelector('[name="qtd"]')?.value || 1);
       const r = await acao('criarPedido', { item, qtd }, ev, () => '🙋');
-      if (r) { showToast(`Pedido publicado na Vila: ${qtd}× ${R.nomeDe(item)}!`, 'success', 3000); carregarJornal(); }
+      if (r) { gavetaJornal = null; showToast(`Pedido publicado na Vila: ${qtd}× ${R.nomeDe(item)}!`, 'success', 3000); carregarJornal(); }
       return;
     }
     if (d.cancelarPedido != null) {
@@ -6240,8 +6784,9 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (d.doarPedido) {
       const r = await acao('doarPedido', { id: Number(d.doarPedido), qtd: 1 }, ev, x => `+${fmt(x.valor)}`);
       if (r) {
+        carimbarCardJornal(b, 'DOADO!', 'verde');
         showToast(`Doação enviada! +${fmt(r.valor)} coins${r.vales ? `, +${r.vales} Vale` : ''} e +${r.ptsVila} pts pra Vila!`, 'success', 3400);
-        carregarJornal();
+        setTimeout(() => carregarJornal(), 850);
       }
       return;
     }
@@ -6300,6 +6845,13 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       if (!pop.hidden) { pop.hidden = true; return; }
       if (selecionandoCanteiros) return alternarSelecaoCanteiros(false);
       fecharPainelFaz();
+    }
+    if (jornalAberto && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) {
+      const tag = document.activeElement?.tagName;
+      if (tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') {
+        ev.preventDefault();
+        virarPaginaJornal(ev.key === 'ArrowRight' ? 1 : -1);
+      }
     }
   });
   $('.cassino-painel-faz').addEventListener('keydown', ev => {

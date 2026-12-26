@@ -493,14 +493,22 @@ test('integração 6.0: cardápio por tier, harmonização rotativa (2 dias), te
   // Tiers: Colheita (+3%) + Básico (+6%) + Artesanal (+11%) + Gourmet (+18%) = +38%
   perto(R.bonusCardapio(e), 0.03 + 0.06 + 0.11 + 0.18);
 
-  // Harmonização: determinística no mesmo ciclo de 2 dias e muda no ciclo seguinte
+  // Harmonização: individual por conta (harmSeed), determinística no ciclo de 2 dias
   const tCiclo = R.diaDe(T0) % 2 === 0 ? T0 : T0 + R.DIA;
-  const favDia0 = R.favoritosAndar('terreo', tCiclo);
-  const favDia1 = R.favoritosAndar('terreo', tCiclo + R.DIA);
-  assert.deepEqual(favDia0, favDia1, 'mesmos favoritos por 2 dias');
+  e.harmSeed = R.hashChaveHarm('conta-ana');
+  const favDia0 = R.favoritosAndar('terreo', tCiclo, e.harmSeed);
+  const favDia1 = R.favoritosAndar('terreo', tCiclo + R.DIA, e.harmSeed);
+  assert.deepEqual(favDia0, favDia1, 'mesmos favoritos por 2 dias para a mesma conta');
   assert.equal(favDia0.length, 3);
   assert.equal(R.diasRestantesHarm(tCiclo), 2);
   assert.equal(R.diasRestantesHarm(tCiclo + R.DIA), 1);
+  // Contas diferentes recebem harmonizações distintas entre os andares
+  const eOutro = R.novoEstado(T0);
+  eOutro.harmSeed = R.hashChaveHarm('conta-bruno');
+  const hAna = R.harmonizacaoAtiva(e, tCiclo);
+  const hBruno = R.harmonizacaoAtiva(eOutro, tCiclo);
+  const algumDiferente = R.CK.ANDARES.some(a => hAna[a.id].favoritos.join(',') !== hBruno[a.id].favoritos.join(','));
+  assert.ok(algumDiferente, 'contas diferentes devem ter harmonizações diferentes');
   // Ativando 2 favoritos do térreo no cardápio, o térreo ganha +45% (HARMONIZACAO_BONUS[2])
   e.cardapio = [...favDia0.slice(0, 2)];
   for (const id of e.cardapio) { if (R.CULTURAS[id]) e.estoque[id] = 20; else e.despensa[id] = 10; }
@@ -517,13 +525,18 @@ test('integração 6.0: cardápio por tier, harmonização rotativa (2 dias), te
 
   // Nível do Império (Marco 5 + Sala VIP -> Império Fartus, +3 vagas, +1 estrela)
   const vagasAntes = R.vagasCardapio(e);
-  e.stats = { colheitas: 50, fabricas: 50, cargas: 20 };
-  e.fabricas = { moinho: { fila: [] }, padaria: { fila: [] }, cafeteria: { fila: [] }, laticinio: { fila: [] } };
-  e.bichos = { galinha: [{}], vaca: [{}, {}, {}] };
-  e.canteiros = Array(14).fill(null);
-  e.niveis.terreno = 1;
-  e.maestria = { moinho: 10 * R.HORA, padaria: 10 * R.HORA };
+  e.stats = { colheitas: 50, fabricas: 500, cargas: 50 };
+  e.fabricas = { moinho: { fila: [] }, padaria: { fila: [] }, cafeteria: { fila: [] }, laticinio: { fila: [] }, confeitaria: { fila: [] } };
+  e.arvores = [{ tipo: 'laranjeira' }, { tipo: 'laranjeira' }];
+  e.bichos = { galinha: [{}, {}], vaca: [{}, {}, {}, {}] };
+  e.canteiros = Array(18).fill(null);
+  e.niveis.terreno = 3;
+  e.maestria = { moinho: R.MAESTRIA_METAS[1], padaria: R.MAESTRIA_METAS[1], cafeteria: R.MAESTRIA_METAS[1] };
   assert.equal(R.marcoFazenda(e), 5);
+  // Proteção marcoMax: nunca regride um Marco já atingido
+  e.marcoMax = 5;
+  e.stats.cargas = 0;
+  assert.equal(R.marcoFazenda(e), 5, 'marcoMax protege saves já avançados contra regressão');
   const imp = R.nivelImperio(e);
   assert.equal(imp.nivel, 4);
   assert.equal(R.vagasCardapio(e), vagasAntes + 3);
