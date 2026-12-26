@@ -131,16 +131,16 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
     const por = (nome, custo, f, extra = {}) => { if (custo != null) l.push({ nome, custo, f, ...extra }); };
     for (const [id, f] of Object.entries(R.FUNCIONARIOS)) if (!e.funcionarios[id]) por('equipe ' + f.cargo, f.custo, () => A.contratar(e, id));
     for (const id of Object.keys(R.MELHORIAS)) if (p.fazenda || doCassino.has(id)) {
-      const pede = (id === 'canteiros' && ((marco === 2 && e.canteiros.length < 8) || (marco === 4 && e.canteiros.length < 14))) || (id === 'terreno' && marco === 3 && !n.terreno);
+      const pede = (id === 'canteiros' && ((marco === 2 && e.canteiros.length < 10) || (marco === 4 && e.canteiros.length < 18))) || (id === 'terreno' && ((marco === 3 && (n.terreno || 0) < 2) || (marco === 4 && (n.terreno || 0) < 3)));
       por(id + ' ' + ((n[id] || 0) + 1), R.custoMelhoria(e, id), () => A.melhorar(e, id), { pede, mat: R.materiaisMelhoria(e, id), blq: R.erroMarco(e, 'melhoria', id) || (id === 'moinho' && !e.fabricas.moinho) || (id === 'tratador' && !n.fazendeiro) || (id === 'coletor' && !n.tratador) });
     }
     if (!p.fazenda) return l;
     for (const [id, c] of Object.entries(R.CULTURAS)) if (!e.culturas[id]) por('semente ' + c.nome, c.desbloqueio, () => A.liberar(e, id), { blq: R.erroMarco(e, 'cultura', id) });
     for (const tipo of Object.keys(R.BICHOS)) {
-      por('bicho ' + tipo, R.custoBicho(e, tipo), () => A.comprarBicho(e, tipo), { pede: (marco === 1 && tipo === 'galinha' && !e.bichos.galinha.length) || (marco === 4 && tipo === 'vaca' && e.bichos.vaca.length < 3), blq: R.erroMarco(e, 'bicho', tipo) || (tipo !== 'galinha' && !e.fabricas.moinho) });
+      por('bicho ' + tipo, R.custoBicho(e, tipo), () => A.comprarBicho(e, tipo), { pede: (marco === 1 && tipo === 'galinha' && e.bichos.galinha.length < 2) || (marco === 4 && tipo === 'vaca' && e.bichos.vaca.length < 4), blq: R.erroMarco(e, 'bicho', tipo) || (tipo !== 'galinha' && !e.fabricas.moinho) });
       if (e.bichos[tipo].length) por('cercado ' + tipo, R.custoCercado(e, tipo), () => A.melhorarCercado(e, tipo), { extra: true, mat: R.matCercado(e, tipo), blq: marco < (R.marcoCercado(e, tipo) || 1) });
     }
-    const daVez = { 1: 'moinho', 2: 'padaria', 3: 'cafeteria', 4: 'laticinio' }[marco];
+    const daVez = { 1: 'moinho', 2: 'padaria', 3: 'cafeteria', 4: e.fabricas.laticinio ? 'confeitaria' : 'laticinio' }[marco];
     for (const [id, f] of Object.entries(R.FABRICAS)) {
       if (!e.fabricas[id]) por('fábrica ' + f.nome, f.custo, () => A.construir(e, id), { pede: id === daVez, blq: R.erroMarco(e, 'fabrica', id) });
       else {
@@ -149,7 +149,7 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
       }
     }
     if (marco >= 3) {
-      if ((e.arvores || []).length < 6) por('árvore', R.ARVORES.laranjeira.custo, () => A.plantarArvore(e, 'laranjeira', t), { extra: true, blq: !e.culturas.laranja });
+      if ((e.arvores || []).length < 6) por('árvore', R.ARVORES.laranjeira.custo, () => A.plantarArvore(e, 'laranjeira', t), { extra: true, pede: marco === 3 && (e.arvores || []).length < 2, blq: !e.culturas.laranja });
       for (const [id, d] of Object.entries(R.DECOR_FAZENDA).slice(0, 4)) if (!e.fazendaDecor[id]) por('enfeite ' + id, d.custo, () => A.decoracaoFazenda(e, id), { extra: true });
       for (const [id, d] of Object.entries(R.TEMAS_FAZENDA)) if (!e.fazendaTemas[id]) por('estação ' + id, d.custo, () => A.temaFazenda(e, id), { extra: true });
     }
@@ -293,6 +293,7 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
   }
   const f = R.faltamPorLado(e);
   return { perfil, dias, ganhos, vendas, porDia, apostado, voltou, saldo: e.fichas, gastoTotal, estrelas: R.estrelasGanhas(e), faltam: f, total: e.clicker.total, minSete,
+    prox: (R.MARCOS_FAZENDA[R.marcoFazenda(e)]?.reqs || []).filter(r => !r.ok(e)).map(r => r.rotulo ? r.rotulo(e) : r.texto),
     marco: R.marcoFazenda(e), conq: Object.keys(e.conquistas).length, vila: e.vilaNivel || 0,
     resto: opcoes().map(o => o.nome + (o.blq ? ' (travado)' : !R.temMateriais(e, o.mat) ? ' (material)' : '')), semConq: R.CONQUISTAS.filter(c => !e.conquistas[c.id]).map(c => `${c.nome} ${c.prog(e)}/${c.meta}`) };
 }
@@ -322,7 +323,7 @@ else {
       apostado: mil(meio(l.map(r => r.apostado))), perdeu: mil(meio(l.map(r => r.apostado - r.voltou))), 'F$': meio(l.map(r => r.total)).toExponential(1), 'h do 777': Math.round(meio(l.map(r => r.minSete)) / 60),
       'pratos/colheita': v('pratos') + '/' + v('colheita'),
       vem: Object.entries(g).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${mil(v)}`).join(', ') };
-    if (process.env.DETALHE) console.log(p, 'faltou:', l[0].resto.join(', ') || 'nada', '| conquistas:', l[0].semConq.join(', ') || 'todas', '| lados', JSON.stringify(l[0].faltam));
+    if (process.env.DETALHE) console.log(p, 'faltou:', l[0].resto.join(', ') || 'nada', '| conquistas:', l[0].semConq.join(', ') || 'todas', '| lados', JSON.stringify(l[0].faltam), '| próximo marco:', l[0].prox.join(', ') || 'nenhum');
   }
   console.table(t1); console.table(t2);
 }
