@@ -21,6 +21,7 @@ import { setInitialVideoDescription } from './stream-start-bitrate.js';
 import { preferirCodecVideo } from './video-codec.js';
 import { setupStreamVolumeControl, syncStreamVolumeControl, forgetStreamVolumeControl } from './stream-volume-control.js';
 import { profileIdentity, profileProof } from './profile-identity.js';
+import { criarSaudeConexao } from './saude-conexao.js';
 /**
  * public/app.js - Telinha Client Controller
  * Milestone 1: Discord/TeamSpeak Core Signaling & Channel Sidebar Architecture
@@ -551,6 +552,9 @@ function setupConnectionTooltip() {
   window.addEventListener('blur', close);
 }
 
+const saudeConexao = criarSaudeConexao({ enviar: relato => socket.emit('conexao-relato', relato) });
+saudeConexao.ligar();
+
 function syncConnectionMonitor() {
   if (!appState.currentChannelId || !socket.connected) {
     clearTimeout(connectionProbeTimer);
@@ -578,8 +582,10 @@ function syncConnectionMonitor() {
       // Resposta da call anterior ou de uma conexão que já caiu não altera o painel.
       if (run !== connectionProbeRun) return;
       if (err || !result?.success) {
+        saudeConexao.pingFalhou();
         showConnectionQuality('bad', 'Conexão instável', 'O servidor não respondeu em 4 segundos. Tentando novamente…');
       } else {
+        saudeConexao.pingVoltou();
         const ping = Math.round(performance.now() - started);
         const quality = ping < 150 ? 'good' : ping < 300 ? 'fair' : 'bad';
         const description = quality === 'good' ? 'Boa' : quality === 'fair' ? 'Regular' : 'Ruim';
@@ -725,6 +731,7 @@ socket.on('connect', () => {
 
   // Texto e perfil funcionam mesmo antes de entrar em qualquer chamada.
   if (!accountSession(prefs, SERVER_URL)) socket.emit('update-profile', profilePayload());
+  saudeConexao.voltou(); // depois do perfil, pra ir com o nome certo
   publishGameActivity(true);
   // Uma senha de admin salva nunca reivindica a propriedade automaticamente.
 
@@ -738,6 +745,7 @@ socket.on('disconnect', (reason) => {
   pendingChannelJoin = null;
   syncConnectionMonitor();
   renderServerHome();
+  saudeConexao.caiu(reason);
   console.warn(`[Socket.IO] Desconectado: ${reason}`);
   showToast('Desconectado do servidor. Reconectando...', 'error');
 });

@@ -1121,6 +1121,7 @@ Cliente → servidor (com callback `cb({ success, error })` quando faz sentido):
 | `update-profile` | mudou o perfil |
 | `update-activity` `{ id, name, startedAt }` ou `null` | mudou/encerrou o jogo; valida nome (até 80 caracteres), identificador e início (até 30 dias atrás; tolera 1 min de relógio adiantado). Só os três campos públicos são aceitos; até 10 mudanças em 10 s, limpeza sempre permitida |
 | `connection-ping` (só callback) | responde `{ success: true }` para medir a ida e volta até o servidor |
+| `conexao-relato` | o app conta por que caiu ou ficou instável, quanto ficou fora e se estava travado (`public/saude-conexao.js`); vira uma linha no registro (`server/quedas.js`, sem IP, até 20 por hora por pessoa). Ver na VM: `journalctl -u telinha-server \| grep Conexão` |
 | `user-state-changed` | mic, ensurdecer, transmitindo, câmera, telas extras, falando, o que está assistindo (`watching`) |
 | `create-channel` / `delete-channel` | canais de voz |
 | `create-text-channel` / `delete-text-channel` / `text-history` / `text-message` / `text-image` | canais de texto |

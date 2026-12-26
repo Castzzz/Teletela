@@ -8,6 +8,7 @@ import { createStreamAccess } from './stream-access.js';
 import { createControleRemoto } from './controle-remoto.js';
 import { getLinkPreview } from './link-previews.js';
 import { createPrivateCalls } from './private-calls.js';
+import { linhaQueda, linhaRelato } from './quedas.js';
 import { installDirectMessages } from './direct-messages.js';
 import { ChannelExtras } from './channel-extras.js';
 import { DailyCallStore } from './daily-call-store.js';
@@ -3652,7 +3653,15 @@ io.on('connection', (socket) => {
   }));
 
   // Disconnect Handling
-  socket.on('disconnect', () => {
+  socket.on('conexao-relato', safeHandler(relato => {
+    if (accountLimit(`conexao-relato:${user.accessId || socket.id}`, 20, 3600e3)) return;
+    const linha = linhaRelato(user.name, relato);
+    if (linha) console.log(linha);
+  }));
+
+  socket.on('disconnect', razao => {
+    const queda = linhaQueda(user.name, razao, Date.now() - user.joinedAt, Boolean(user.channelId));
+    if (queda) console.log(queda);
     scheduleMembers();
     if (accountSession) queueMicrotask(broadcastFriends);
     try {
