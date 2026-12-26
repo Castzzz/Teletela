@@ -1,4 +1,4 @@
-// Tutorial do Seu cassino: um só pro cassino e pra fazenda. O Barman conduz, um holofote mostra onde
+// Tutorial do Seu cassino: um só pro cassino e pra fazenda. O Doorman conduz, um holofote mostra onde
 // clicar e a pessoa joga de verdade. Depois vêm as dicas na hora certa (uma por vez, sem travar nada)
 // e o Caderninho (botão "?"), que guarda tudo pra reler. O que mexe na conta está em R.acoes.tutorial.
 import * as R from './cassino-regras.js';
@@ -8,7 +8,8 @@ const K = R.CK;
 const visivel = el => { if (!el || el.closest('[hidden]')) return false; const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4; };
 
 // Cada dica aparece uma vez, quando a situação acontece. Sem "quando" ela só mora no Caderninho.
-// alvo: o que o holofote mostra; loja: aba que o "Me mostra" abre; cena: onde fica.
+// alvo: o que o holofote mostra; loja: aba que o "Me mostra" abre; cena: onde fica; solta: aparece em
+// qualquer lugar, sem holofote. Os grupos são as colunas do Caderninho: mesma quantidade em cada um.
 const DICAS = [
   // Cassino
   { id: 'alavanca', grupo: 'Cassino', titulo: 'Alavanca', cena: 'cassino', alvo: '.ck-slot', texto: 'Cada puxada dá F$ na hora. Saiu 7-7-7, paga mais e ainda adianta a fazenda.' },
@@ -44,19 +45,32 @@ const DICAS = [
     quando: e => R.marcoFazenda(e) >= 2 },
   { id: 'jornal', grupo: 'Fazenda', titulo: 'Jornal', cena: 'roca', alvo: '.cassino-abrir-jornal', texto: 'No Jornal você vê o que os amigos estão vendendo e quem precisa de ajuda.',
     quando: e => R.marcoFazenda(e) >= 2 && (e.stats?.colheitas || 0) >= 45 },
+  { id: 'celeiro', grupo: 'Fazenda', titulo: 'Celeiro', cena: 'roca', alvo: '.faz-obj[data-faz-tipo="celeiro"]', texto: 'O celeiro guarda a sua colheita. Cheio, o que sobra é vendido na hora e bem barato. Dá pra aumentar ele na Loja.',
+    quando: e => (e.stats?.colheitas || 0) >= 20 },
+  { id: 'carga', grupo: 'Fazenda', titulo: 'Carga', cena: 'roca', alvo: '.faz-obj[data-faz-tipo="barraquinha"]', texto: 'Na aba Carga da Barraquinha você enche caixas pra despachar. Paga bem e conta pros Marcos. Faltou algo? Peça ajuda no "!" e um amigo completa.',
+    quando: e => R.marcoFazenda(e) >= 2 && !e.stats?.cargas },
+  { id: 'pomar', grupo: 'Fazenda', titulo: 'Pomar', cena: 'roca', loja: 'pomar', alvo: '#loja-sec-pomar', caderno: 'Libera no Marco 3. Cada árvore dá fruta 3 vezes sem replantar. Depois murcha, e um amigo pode reviver ela.', texto: 'O Pomar abriu! Cada árvore dá fruta 3 vezes sem replantar. Depois murcha, e um amigo pode reviver ela.',
+    quando: e => R.marcoFazenda(e) >= 3 && !e.arvores?.length },
   // Dinheiro
-  { id: 'cofre', grupo: 'Dinheiro', titulo: 'Cofre', alvo: '.cassino-coletar', texto: 'O bar enche o cofre de coins. Clica nele pra pegar: cheio, ele para de juntar.',
+  { id: 'cofre', grupo: 'Dinheiro e bônus', titulo: 'Cofre', alvo: '.cassino-coletar', texto: 'O bar enche o cofre de coins. Clica nele pra pegar: cheio, ele para de juntar.',
     quando: (e, x) => x.cofre >= .5 },
-  { id: 'cardapio', grupo: 'Dinheiro', titulo: 'Cardápio do bar', cena: 'cassino', alvo: '.ck-sin-chip[data-ck-cardapio]', texto: 'Mais itens no cardápio fazem o cassino render mais, e cada andar tem suas comidas favoritas.',
+  { id: 'cardapio', grupo: 'Dinheiro e bônus', titulo: 'Cardápio do bar', cena: 'cassino', alvo: '.ck-sin-chip[data-ck-cardapio]', texto: 'Mais itens no cardápio fazem o cassino render mais, e cada andar tem suas comidas favoritas.',
     quando: e => Object.keys(e.despensa || {}).some(id => e.despensa[id] >= 1) },
-  { id: 'cambio', grupo: 'Dinheiro', titulo: 'Câmbio', cena: 'cassino', loja: 'cambio', alvo: '[data-ck-cambio]', texto: 'Na aba Economia o F$ vira coins. As primeiras trocas do dia são as mais baratas, faça sempre que der.',
+  { id: 'cambio', grupo: 'Dinheiro e bônus', titulo: 'Câmbio', cena: 'cassino', loja: 'cambio', alvo: '[data-ck-cambio]', texto: 'Na aba Economia o F$ vira coins. As primeiras trocas do dia são as mais baratas, faça sempre que der.',
     quando: (e, x) => K.comprasHoje(e.clicker, R.diaDe(x.t)) === 0 && x.fat >= 5000 },
-  { id: 'patrocinio', grupo: 'Dinheiro', titulo: 'Patrocínios', cena: 'cassino', loja: 'patrociniosF', alvo: '[data-ck-pat]', texto: 'O F$ do cassino também acelera a fazenda: planta mais rápida, fábrica em turno extra e entrega pagando mais.',
+  { id: 'patrocinio', grupo: 'Dinheiro e bônus', titulo: 'Patrocínios', cena: 'cassino', loja: 'patrociniosF', alvo: '[data-ck-pat]', texto: 'O F$ do cassino também acelera a fazenda: planta mais rápida, fábrica em turno extra e entrega pagando mais.',
     quando: (e, x) => R.marcoFazenda(e) >= 2 && Object.keys(R.PATROCINIOS).some(id => R.custoPatrocinio(e, id, x.t) <= x.fat * .3) },
-  { id: 'estrelas', grupo: 'Dinheiro', titulo: 'Estrelas', cena: 'cassino', loja: 'estrelas', alvo: '.arv-janela', caderno: 'Você ganha no fim de cada temporada. Na árvore elas viram bônus que continuam valendo nas próximas.', texto: 'Você tem estrela sobrando! Na árvore ela vira bônus que continua valendo nas próximas temporadas.',
+  { id: 'estrelas', grupo: 'Dinheiro e bônus', titulo: 'Estrelas', cena: 'cassino', loja: 'estrelas', alvo: '.arv-janela', caderno: 'Você ganha no fim de cada temporada. Na árvore elas viram bônus que continuam valendo nas próximas.', texto: 'Você tem estrela sobrando! Na árvore ela vira bônus que continua valendo nas próximas temporadas.',
     quando: e => e.estrelas > 0 },
-  { id: 'amigos', grupo: 'Dinheiro', titulo: 'Amigos', alvo: '.hud-amigos-btn', texto: 'Visite um amigo e ajude: os dois ganham coins, uma vez por dia com cada um.',
+  { id: 'amigos', grupo: 'Dinheiro e bônus', titulo: 'Amigos', alvo: '.hud-amigos-btn', texto: 'Visite um amigo e ajude: os dois ganham coins, uma vez por dia com cada um.',
     quando: e => (e.clicker.stats.dias || 0) >= 2 },
+  { id: 'vales', grupo: 'Dinheiro e bônus', titulo: 'Vales', cena: 'roca', solta: true, alvo: '.faz-obj[data-faz-tipo="correio"]', caderno: 'Você ganha vales ajudando os amigos. No Correio eles viram pacotes com coins, materiais e turbo. Também servem pra contratar os Mestres das fábricas.', texto: 'Esses vales que te dei são de agradecimento: você ganha mais ajudando os amigos. No Correio da fazenda eles viram pacotes, e com 2 já dá pra pagar a parte em vales do primeiro Mestre.',
+    quando: e => e.vales > 0 },
+  { id: 'missao', grupo: 'Dinheiro e bônus', titulo: 'Missão do dia', cena: 'cassino', alvo: '.ck-missao', texto: `Todo dia tem uma missão nova pra fazer nos jogos. Cumpriu, ganha ${R.MISSAO_HORAS} hora de produção em F$.`,
+    quando: (e, x) => K.andarAberto(e.clicker, 'a1') && !R.verMissao(e, x.t).pronta },
+  { id: 'diaria', grupo: 'Dinheiro e bônus', titulo: 'Presente diário', cena: 'roca', alvo: '.cassino-checkin-btn', texto: 'Entre todo dia e pegue o presente do calendário da fazenda. No dia 7 tem um baú.' },
+  { id: 'equipe', grupo: 'Dinheiro e bônus', titulo: 'Equipe', cena: 'cassino', loja: 'equipe', alvo: '.cassino-loja-lista .loja-item, .cassino-loja-lista li', texto: `Cada pessoa da equipe melhora uma coisa no cassino. O Barman é o mais barato e faz o bar vender ${Math.round((R.BARMAN - 1) * 100)}% mais caro.`,
+    quando: (e, x) => !e.funcionarios.neves && x.saldo >= R.FUNCIONARIOS.neves.custo },
 ];
 const DICA = Object.fromEntries(DICAS.map(d => [d.id, d]));
 const ESPERA_DICA = 40e3, SOME_DICA = 30e3; // entre uma dica e outra, e quanto ela fica na tela
@@ -67,9 +81,9 @@ export function criarTutorial({ raiz, area, estado, saldo, agora, fat, cofre, ac
   const camada = document.createElement('div');
   camada.className = 'tut'; camada.hidden = true;
   camada.innerHTML = `<div class="tut-foco" hidden></div><div class="tut-mao" aria-hidden="true" hidden>${sprite('dedo', 48)}</div>
-    <section class="tut-balao" role="dialog" aria-label="Barman">
+    <section class="tut-balao" role="dialog" aria-label="Doorman">
       <span class="tut-retrato" aria-hidden="true"><i></i></span>
-      <div class="tut-corpo"><b class="tut-nome">Barman</b><p class="tut-fala" aria-live="polite"></p><div class="tut-meio"></div><div class="tut-pe"></div></div>
+      <div class="tut-corpo"><b class="tut-nome">Doorman</b><p class="tut-fala" aria-live="polite"></p><div class="tut-meio"></div><div class="tut-pe"></div></div>
     </section>`;
   const caderno = document.createElement('div');
   caderno.className = 'tut-caderno'; caderno.hidden = true;
@@ -88,7 +102,7 @@ export function criarTutorial({ raiz, area, estado, saldo, agora, fat, cofre, ac
 
   // O passo a passo. feito() avança sozinho; com botão, quem avança é a pessoa.
   const PASSOS = [
-    { id: 'oi', fala: () => 'Opa, chefia! Eu cuido do balcão. Esse boteco agora é seu, e a fazenda lá no fundo também. Em 2 minutinhos te mostro como tudo funciona.',
+    { id: 'oi', fala: () => 'Opa, chefia! Eu cuido da porta. Esse boteco agora é seu, e a fazenda lá no fundo também. Em 2 minutinhos te mostro como tudo funciona.',
       botoes: [['seguir', 'Bora!', 'verde'], ['pular', 'Já sei jogar', '']] },
     { id: 'alavanca', cena: 'cassino', alvo: '.ck-slot', meta: 10, conta: () => puxadas, fala: () => 'Primeiro, dá uns tapas nessa máquina! Cada puxada cai F$, que é a ficha do cassino.' },
     { id: 'mesa', cena: 'cassino', feito: e => totalMesas(e) > base.mesas,
@@ -101,7 +115,7 @@ export function criarTutorial({ raiz, area, estado, saldo, agora, fat, cofre, ac
       fala: () => 'Toca num canteiro vazio e escolhe o Trigo. Planta em 3.' },
     { id: 'colher', cena: 'roca', meta: 3, conta: e => (e.stats.colheitas || 0) - base.colheitas, aoEntrar: adubar, feito: () => refazendo && adubou && !prontos(),
       alvo: () => el('.faz-canteiro.pronto'), fala: () => refazendo ? 'O que estiver pronto é só clicar pra colher. Segura e arrasta pra colher vários.' : 'Joguei um adubo do bom e já cresceu tudo! Clica pra colher, ou segura e arrasta. Ele planta de novo sozinho.' },
-    { id: 'bar', cena: 'cassino', terreo: true, alvo: '.obj-bar', fala: () => 'O que você colhe vem direto pro meu balcão. Eu vendo e vira coins, a moeda que vale em todos os jogos daqui. Com bar cheio, o cassino também rende mais.', botoes: [['seguir', 'Entendi', 'verde']] },
+    { id: 'bar', cena: 'cassino', terreo: true, alvo: '.obj-bar', fala: () => 'O que você colhe vem direto pro bar. Ele vende e vira coins, a moeda que vale em todos os jogos daqui. Com bar cheio, o cassino também rende mais.', botoes: [['seguir', 'Entendi', 'verde']] },
     { id: 'cofre', cena: 'cassino', alvo: '.cassino-coletar', fala: () => 'As coins caem nesse cofre. Passa aqui de vez em quando e clica nele, porque cheio ele para de juntar.', botoes: [['seguir', 'Pode deixar', 'verde']] },
     { id: 'premio', bau: true, fala: () => refazendo ? 'Pronto, é isso! Se esquecer de algo, tá tudo no meu caderninho, no botão "?".' : 'Você leva jeito! Toma uma ajuda de custo. Se esquecer de algo, tá tudo no meu caderninho, no botão "?".', botoes: () => refazendo ? [['fim', 'Valeu!', 'verde']] : [['fim', 'Abrir o baú', 'ouro']] },
   ];
@@ -135,6 +149,7 @@ export function criarTutorial({ raiz, area, estado, saldo, agora, fat, cofre, ac
     if (!ganhou) return; // o servidor não respondeu: o botão continua ali
     if (ganhou.premioF) festa(ganhou, balao.getBoundingClientRect());
     fechar();
+    ultimaDica -= ESPERA_DICA - 5e3; // a primeira dica (os vales do baú) vem logo depois
   }
   function fechar() { modo = null; dica = null; mostrando = null; refazendo = false; ultimaDica = performance.now(); camada.hidden = true; clearInterval(timer); timer = 0; clearInterval(escrita); falaAtual = chaveTela = ''; }
   function ligar(qual) { modo = qual; camada.hidden = false; falaAtual = chaveTela = ''; if (!timer) timer = setInterval(passar, 90); }
@@ -166,7 +181,7 @@ export function criarTutorial({ raiz, area, estado, saldo, agora, fat, cofre, ac
     let texto, meio = '', pe, chave;
     if (modo === 'dica') {
       texto = mostrando ? dica.caderno || dica.texto : dica.texto; chave = 'd' + dica.id + (mostrando ? 'm' : '');
-      pe = `<span class="tut-etiqueta">Dica: ${esc(dica.titulo)}</span>${dica.loja && !mostrando ? '<button type="button" class="cassino-botao pequeno" data-tut="mostrar">Me mostra</button>' : ''}<button type="button" class="cassino-botao pequeno verde" data-tut="valeu">Valeu!</button>`;
+      pe = `<span class="tut-etiqueta">Dica: ${esc(dica.titulo)}</span>${(dica.loja || dica.solta) && !mostrando ? '<button type="button" class="cassino-botao pequeno" data-tut="mostrar">Me mostra</button>' : ''}<button type="button" class="cassino-botao pequeno verde" data-tut="valeu">Valeu!</button>`;
     } else {
       const p = passos[indice], fora = p.cena && cena() !== p.cena;
       texto = fora ? `Volta pro ${p.cena === 'roca' ? 'campo' : 'cassino'} que eu te mostro o resto.` : p.fala(e);
@@ -189,7 +204,7 @@ export function criarTutorial({ raiz, area, estado, saldo, agora, fat, cofre, ac
   }
 
   function alvoDaVez() {
-    if (modo === 'dica') return mostrando || !dica.loja ? el(dica.alvo || '') : null;
+    if (modo === 'dica') return mostrando || !(dica.loja || dica.solta) ? el(dica.alvo || '') : null;
     const p = passos[indice];
     if (p.cena && cena() !== p.cena) return el(`[data-cena-aba="${p.cena}"]`);
     return typeof p.alvo === 'function' ? p.alvo() : p.alvo ? el(p.alvo) : null;
@@ -204,13 +219,19 @@ export function criarTutorial({ raiz, area, estado, saldo, agora, fat, cofre, ac
     }
     return { topo, chao, esq, dir };
   }
+  // "fixed" aqui dentro conta a partir do painel da atividade, não da janela: mede e corrige.
+  function encaixar(no, x, y, larg, alt) {
+    Object.assign(no.style, { width: `${larg}px`, height: `${alt}px`, translate: '0 0' });
+    const c = no.getBoundingClientRect();
+    no.style.translate = `${x - c.left}px ${y - c.top}px`;
+  }
+  const encaixarCaderno = () => { if (!caderno.hidden) encaixar(caderno, 0, 0, innerWidth, innerHeight); };
+  addEventListener('resize', encaixarCaderno);
   function posicionar() {
     // A camada cobre só o jogo. As contas saem do próprio retângulo dela, então servem em tela cheia e no celular.
     const a = area.getBoundingClientRect(), vista = recorte(area), topo = Math.max(vista.topo, a.top), esq = Math.max(vista.esq, a.left);
     const larg = Math.min(vista.dir, a.right) - esq, alt = Math.min(vista.chao, a.bottom) - topo;
-    Object.assign(camada.style, { width: `${larg}px`, height: `${alt}px`, translate: '0 0' });
-    const c = camada.getBoundingClientRect();
-    camada.style.translate = `${esq - c.left}px ${topo - c.top}px`;
+    encaixar(camada, esq, topo, larg, alt);
     const alvo = alvoDaVez(), caixa = alvo?.foco || alvo, dedo = alvo?.mao || caixa;
     const centro = modo === 'passos' && !passos[indice].alvo && !(passos[indice].cena && cena() !== passos[indice].cena);
     camada.classList.toggle('centro', centro);
@@ -257,7 +278,7 @@ export function criarTutorial({ raiz, area, estado, saldo, agora, fat, cofre, ac
     if (!pode) { if (modo === 'dica' && !mostrando) fechar(); return; }
     if (modo === 'dica') {
       const alvo = alvoDaVez();
-      if ((!mostrando && !dica.loja && !alvo) || performance.now() - dicaEm > SOME_DICA) return fechar();
+      if ((!mostrando && !dica.loja && !dica.solta && !alvo) || performance.now() - dicaEm > SOME_DICA) return fechar();
       return desenhar();
     }
     const p = passos[indice];
@@ -296,7 +317,7 @@ export function criarTutorial({ raiz, area, estado, saldo, agora, fat, cofre, ac
     if (e.tutorial.semDicas || t - ultimaDica < ESPERA_DICA || t - ultimaOlhada < 1000) return;
     ultimaOlhada = t;
     const x = { t: agora(), fat: fat(), saldo: saldo(), cofre: cofre() };
-    const d = DICAS.find(q => q.quando && !e.tutorial.dicas.includes(q.id) && (!q.cena || q.cena === cena()) && q.quando(e, x) && (q.loja || el(q.alvo)));
+    const d = [DICA.vales, ...DICAS].find(q => q.quando && !e.tutorial.dicas.includes(q.id) && (q.solta || !q.cena || q.cena === cena()) && q.quando(e, x) && (q.loja || q.solta || el(q.alvo)));
     if (d) abrirDica(d);
   }
 
@@ -304,13 +325,14 @@ export function criarTutorial({ raiz, area, estado, saldo, agora, fat, cofre, ac
   function abrirCaderno() {
     if (modo) { if (modo === 'passos' && !refazendo) return; fechar(); }
     const e = estado();
-    const grupos = [...new Set(DICAS.map(d => d.grupo))];
+    const grupos = [...new Set(DICAS.map(d => d.grupo))], linhas = Math.max(...grupos.map(g => DICAS.filter(d => d.grupo === g).length));
     caderno.innerHTML = `<div class="tut-cad-caixa" role="dialog" aria-modal="true" aria-labelledby="tut-cad-titulo">
-      <header><span class="tut-retrato" aria-hidden="true"><i></i></span><div><h3 id="tut-cad-titulo">Caderninho do Barman</h3><small>Tudo que você precisa saber, sem enrolação.</small></div><button type="button" class="cassino-loja-fechar" data-tut="fechar-caderno" aria-label="Fechar">×</button></header>
-      <div class="tut-cad-lista">${grupos.map(g => `<section><h4>${g}</h4>${DICAS.filter(d => d.grupo === g).map(d => `<article><div><b>${d.titulo}</b><p>${esc(d.caderno || d.texto)}</p></div><button type="button" class="cassino-botao pequeno" data-tut-ver="${d.id}">Me mostra</button></article>`).join('')}</section>`).join('')}</div>
+      <header><span class="tut-retrato" aria-hidden="true"><i></i></span><div><h3 id="tut-cad-titulo">Caderninho do Doorman</h3><small>Tudo que você precisa saber, sem enrolação.</small></div><button type="button" class="cassino-loja-fechar" data-tut="fechar-caderno" aria-label="Fechar">×</button></header>
+      <div class="tut-cad-lista" style="--linhas:${linhas}">${grupos.map(g => `<section><h4>${g}</h4>${DICAS.filter(d => d.grupo === g).map(d => `<article><div><b>${d.titulo}</b><p>${esc(d.caderno || d.texto)}</p></div><button type="button" class="cassino-botao pequeno" data-tut-ver="${d.id}">Me mostra</button></article>`).join('')}</section>`).join('')}</div>
       <footer><button type="button" class="cassino-botao pequeno" data-tut="refazer">Refazer o tutorial</button><button type="button" class="cassino-botao pequeno" data-tut="dicas" aria-pressed="${!e?.tutorial?.semDicas}">Dicas na tela: ${e?.tutorial?.semDicas ? 'desligadas' : 'ligadas'}</button></footer>
     </div>`;
     caderno.hidden = false;
+    encaixarCaderno();
     caderno.querySelector('.cassino-loja-fechar').focus();
   }
   function fecharCaderno() { caderno.hidden = true; caderno.innerHTML = ''; }

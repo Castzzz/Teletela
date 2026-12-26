@@ -74,6 +74,10 @@ app.whenReady().then(async () => {
       return { fora: b.left < 0 || b.top < 0 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1, bate: Boolean(f && b.left < f.right - 2 && b.right > f.left + 2 && b.top < f.bottom - 2 && b.bottom > f.top + 2) }; })()`);
     if (r.fora || r.bate) throw Error(`Balão ${r.fora ? 'fora da tela' : 'em cima do alvo'}: ${onde}`);
   }
+  async function cadernoInteiro(win) {
+    const r = await js(win, `(() => { const b = document.querySelector('.tut-cad-caixa').getBoundingClientRect(); return [b.left, b.top, innerWidth - b.right, innerHeight - b.bottom].map(Math.round); })()`);
+    if (r.some(n => n < 0)) throw Error('Caderninho fora da janela: ' + r.join());
+  }
   async function fazer(win, nome) {
     await click(win, '.salao-cartao[data-jogo="cassino"]');
     await espera(win, 'Opa, chefia'); await wait(1500); await balaoLivre(win, nome + ' oi'); await print(win, nome + '-1-oi');
@@ -100,7 +104,7 @@ app.whenReady().then(async () => {
     for (let i = 0; i < 3; i++) { await mouse(win, '.faz-canteiro.pronto'); await wait(450); }
     await espera(win, 'Volta pro cassino'); await balaoLivre(win, nome + ' volta');
     await mouse(win, '[data-cena-aba="cassino"]');
-    await espera(win, 'direto pro meu balcão'); await wait(1500); await balaoLivre(win, nome + ' bar'); await print(win, nome + '-9-bar');
+    await espera(win, 'direto pro bar'); await wait(1500); await balaoLivre(win, nome + ' bar'); await print(win, nome + '-9-bar');
     await mouse(win, '.tut [data-tut="seguir"]');
     await espera(win, 'caem nesse cofre'); await wait(900); await balaoLivre(win, nome + ' cofre'); await print(win, nome + '-10-cofre');
     await mouse(win, '.tut [data-tut="seguir"]');
@@ -113,9 +117,18 @@ app.whenReady().then(async () => {
   if (parte('grande')) {
   const a = await open('Cast');
   await fazer(a, 'grande');
+  // Logo depois do baú vem a dica dos vales, e o "Me mostra" leva até o Correio
+  await espera(a, 'vales que te dei'); await wait(500); await balaoLivre(a, 'vales'); await print(a, 'dica-vales');
+  await mouse(a, '.tut [data-tut="mostrar"]');
+  await until(a, '!document.querySelector(".tut-foco").hidden && Boolean(document.querySelector(\'.faz-obj[data-faz-tipo="correio"]\'))'); await balaoLivre(a, 'correio'); await print(a, 'dica-correio');
+  await mouse(a, '.tut [data-tut="valeu"]'); await until(a, 'document.querySelector(".tut").hidden');
   // Caderninho: tudo em português, leva até o lugar e fecha no Esc
   await mouse(a, '.cassino-caderninho');
-  await until(a, 'document.querySelectorAll(".tut-caderno article").length >= 20'); await print(a, 'caderninho');
+  await until(a, 'document.querySelectorAll(".tut-caderno article").length >= 20'); await wait(400); await cadernoInteiro(a); await print(a, 'caderninho');
+  // As três colunas são cheias e terminam na mesma linha
+  const colunas = await js(a, `[...document.querySelectorAll('.tut-cad-lista section')].map(s => [s.querySelectorAll('article').length, Math.round(s.lastElementChild.getBoundingClientRect().bottom)].join())`);
+  if (colunas.length !== 3 || new Set(colunas).size !== 1) throw Error('Caderninho com coluna sobrando: ' + colunas.join(' | '));
+  await js(a, `{ const l = document.querySelector('.tut-cad-lista'); l.scrollTop = l.scrollHeight; } void 0`); await print(a, 'caderninho-fim');
   await click(a, '[data-tut-ver="cambio"]');
   await until(a, '!document.querySelector(".cassino-loja-modal").hidden && document.querySelector(".tut").classList.contains("dica") && !document.querySelector(".tut").hidden && !document.querySelector(".tut-foco").hidden');
   await balaoLivre(a, 'câmbio'); await print(a, 'dica-cambio');
@@ -130,7 +143,7 @@ app.whenReady().then(async () => {
   a.destroy();
   }
   // Janela pequena
-  if (parte('nota')) { const b = await open('Bia', 1280, 720); await fazer(b, 'nota'); b.destroy(); }
+  if (parte('nota')) { const b = await open('Bia', 1280, 720); await fazer(b, 'nota'); await mouse(b, '.cassino-caderninho'); await wait(400); await cadernoInteiro(b); await print(b, 'nota-caderninho'); b.destroy(); }
   // Já sei jogar: ganha a ajuda e as dicas ficam desligadas
   if (parte('claro')) {
   const c = await open('Cid', 1920, 1080, 'claro');
@@ -138,7 +151,7 @@ app.whenReady().then(async () => {
   await mouse(c, '.tut [data-tut="pular"]');
   await until(c, 'document.querySelector(".tut").hidden && Number(document.querySelector(".ck-fat").textContent.replace(/\\D/g, "")) >= 1850');
   await mouse(c, '.cassino-caderninho'); await until(c, '/desligadas/.test(document.querySelector("[data-tut=dicas]").textContent)');
-  await print(c, 'claro-caderninho');
+  await wait(400); await cadernoInteiro(c); await print(c, 'claro-caderninho');
   await click(c, '[data-tut="dicas"]'); await until(c, '/: ligadas/.test(document.querySelector("[data-tut=dicas]").textContent)');
   await click(c, '[data-tut="fechar-caderno"]');
   // Com as dicas ligadas, a primeira que couber aparece sozinha e não volta depois do Valeu
