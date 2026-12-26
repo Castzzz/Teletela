@@ -25,8 +25,9 @@ chmod 700 "$BACKUP_DIR"
 file="$BACKUP_DIR/teletela-dados-$(date +%Y-%m-%d_%H-%M-%S).tar.gz"
 tmp="$file.parcial"
 
-# O systemd define INVOCATION_ID. Depois de ESPERA_MAX faz mesmo assim: ficar sem backup é pior.
-if [ -n "${INVOCATION_ID:-}" ]; then
+# SYSTEMD_EXEC_PID só bate com o nosso PID quando foi o timer que chamou (o terminal herda as
+# variáveis do systemd, então só conferir se existem faria o backup à mão esperar). Depois de ESPERA_MAX faz mesmo assim: ficar sem backup é pior.
+if [ "${SYSTEMD_EXEC_PID:-}" = "$$" ]; then
   limite=$((SECONDS + ${ESPERA_MAX:-21600}))
   while curl -fsS -m 10 "${SAUDE_URL:-https://$DOMAIN/api/health}" 2>/dev/null | grep -q '"voiceOccupied":true' && [ "$SECONDS" -lt "$limite" ]; do
     echo "   Tem gente na call: espero pra não atrapalhar o ping."
