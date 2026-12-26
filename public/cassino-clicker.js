@@ -34,7 +34,7 @@ export const MAQ = {
   poker:      { nome: 'Mesa de poker',      libera: 2,     custo: 500e9,  fps: 580e3, pecas: [1, 10, 20, 35, 60] },
   bacara:     { nome: 'Bacará',             libera: 'vip', custo: 3e12,   fps: 4e6,   pecas: [1, 8, 20, 40], vip: true },
   roletavip:  { nome: 'Roleta VIP',         libera: 'vip', custo: 40e12,  fps: 28e6,  pecas: [1, 15, 35], vip: true },
-  pokervip:   { nome: 'Poker VIP',          libera: 'vip', custo: 400e12, fps: 180e6, pecas: [1, 12, 30], vip: true },
+  pokervip:   { nome: 'Poker VIP',          libera: 'vip', custo: 300e12, fps: 180e6, pecas: [1, 12, 30], vip: true },
 };
 export const IDS = Object.keys(MAQ);
 export const CRESCE = 1.15;

@@ -696,3 +696,20 @@ test('Pirots 3: Chave libera o Urubu multi-cor, acumula recompensa, duela com am
   assert.ok(recompensasPagas >= 20, `esperava >= 20 recompensas pagas em duelos (teve ${recompensasPagas})`);
   assert.ok(jogosMoedas >= 1, `esperava pelo menos 1 Jogo das Moedas em 1600 giros com chave alta (teve ${jogosMoedas})`);
 });
+
+test('bônus do dia: vem depois do presente, na aposta dele, sem cobrar e fora do ranking', () => {
+  let agora = 1e12, guardado = true; const ouvintes = {}, acertos = [], fichas = new FichasStore();
+  const c = criarComilanca({ fichas, aleatorio: semente(9), agora: () => agora, aoAcertar: (...a) => acertos.push(a),
+    bonusDia: { aposta: 1000, tem: () => guardado, usar: () => { guardado = false; return true; } } });
+  c.conectar({ on(ev, fn) { ouvintes[ev] = fn; } }, { name: 'Ana', accessId: 'Ana', accountId: 'Ana' });
+  const ana = pedido => { let r; ouvintes.comilanca(pedido, x => { r = x; }); agora += 10 * 60e3; return r; };
+  assert.equal(ana({ acao: 'ver' }).presenteDia, false, 'o presente da versão vem primeiro');
+  let r = ana({ acao: 'presente' });
+  assert.ok(guardado); assert.deepEqual([r.presente, r.presenteDia, r.presenteAposta], [true, true, 1000]);
+  const saldo = fichas.resumo('Ana').saldo, n = acertos.length;
+  r = ana({ acao: 'presente' });
+  assert.equal(guardado, false); assert.equal(r.presente, false);
+  assert.equal(fichas.resumo('Ana').saldo, saldo + r.premio);
+  assert.equal(acertos.length, n);
+  assert.ok(ana({ acao: 'presente' }).erro);
+});
