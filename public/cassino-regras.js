@@ -275,7 +275,8 @@ export const FUNCIONARIOS = {
 // aprende uma vez e o preço vem da camada dele: 1, 2 ou 3 estrelas, e 5 nas copas. `liga` são os
 // vizinhos no mapa (vale pros dois lados): o caminho abre com UM vizinho aprendido, e os poderes com
 // `raiz` saem direto do tronco. As copas são o fim de cada galho: pedem COPA_ESTRELAS gastas nele, só
-// dá pra ter uma por galho e cada uma tira alguma coisa em troca do que dá.
+// dá pra ter uma por galho e cada uma tira alguma coisa em troca do que dá. Mexeu nelas, confira com
+// COPAS=1 node scripts/simular-temporada.mjs: nenhuma pode ser a pior pra todo tipo de jogador.
 // `da` é o que o poder muda: arvore(e, chave) soma tudo que a pessoa aprendeu. Pra crescer a árvore basta
 // pôr mais linhas aqui (x/y no mapa de MAPA_ARVORE) e o ícone em scripts/arte-arvore.py.
 // Os ids não podem mudar depois de lançados: estão nos saves.
@@ -299,8 +300,8 @@ export const LEGADO = {
   baleia:     no('cassino', 2, 165, 500, ['fiado', 'bairro'], 'Tapete vermelho', 'A Baleia fica 25% mais tempo', { baleia: 0.25 }),
   heranca:    no('cassino', 3, 290, 420, ['socio', 'baleia'], 'Herança', 'Começa cada temporada com 1 milhão de F$', { heranca: 1e6 }),
   lustre:     no('cassino', 3, 110, 380, ['baleia'], 'Lustre de cristal', 'Os jogos do 2º andar faturam +15%', { fps_a2: 0.15 }),
-  copa_mao:   no('cassino', 'copa', 400, 320, ['heranca'], 'Rei da alavanca', 'Cada puxada vale +60%, mas as máquinas faturam 10% menos', { clique: 0.60, fps: -0.10 }),
-  copa_casa:  no('cassino', 'copa', 200, 260, ['heranca', 'lustre'], 'A casa sempre ganha', 'As máquinas faturam +20%, mas cada puxada vale 40% menos', { fps: 0.20, clique: -0.40 }),
+  copa_mao:   no('cassino', 'copa', 400, 320, ['heranca'], 'Rei da alavanca', 'Cada puxada vale +300%, mas as máquinas faturam 3% menos', { clique: 3, fps: -0.03 }),
+  copa_casa:  no('cassino', 'copa', 200, 260, ['heranca', 'lustre'], 'A casa sempre ganha', 'As máquinas faturam +10%, mas cada puxada vale 40% menos', { fps: 0.10, clique: -0.40 }),
 
   // Império (o meio: o bar, as vendas e o que liga os dois lados)
   fama:       no('imperio', 1, 800, 690, [], 'Fama', '+3% de coins em tudo que o cassino e a fazenda vendem', { coins: 0.03 }, { raiz: true }),
@@ -316,8 +317,8 @@ export const LEGADO = {
   pechincha:  no('imperio', 2, 1000, 390, ['feirante'], 'Pechincha', 'Os patrocínios custam 20% menos F$', { pechincha: 0.20 }),
   cardapio:   no('imperio', 3, 720, 270, ['cozinha'], 'Receita da Selma', '+1 vaga no cardápio do bar', { cardapio: 1 }),
   contrato:   no('imperio', 3, 880, 270, ['padrinho', 'cardapio'], 'Contrato assinado', 'Balcão e cargas pagam +12%', { vendas: 0.12 }),
-  copa_banco: no('imperio', 'copa', 690, 150, ['cardapio'], 'Magnata', 'O câmbio paga +12% de coins, mas o bar vende 10% mais barato', { cambio: 0.12, bar: -0.10 }),
-  copa_bar:   no('imperio', 'copa', 910, 150, ['contrato'], 'Taberneiro', 'O bar vende 25% mais caro, mas o câmbio paga 6% menos', { bar: 0.25, cambio: -0.06 }),
+  copa_banco: no('imperio', 'copa', 690, 150, ['cardapio'], 'Magnata', 'O câmbio paga +35% de coins, mas o bar vende 5% mais barato', { cambio: 0.35, bar: -0.05 }),
+  copa_bar:   no('imperio', 'copa', 910, 150, ['contrato'], 'Taberneiro', 'O bar vende 12% mais caro, mas o câmbio paga 5% menos', { bar: 0.12, cambio: -0.05 }),
 
   // Fazenda (galho da direita)
   canteiros:  no('fazenda', 1, 1010, 750, [], 'Terra boa', '+1 canteiro, além do máximo da loja', { canteiros: 1 }, { raiz: true }),

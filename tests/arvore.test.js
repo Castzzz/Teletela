@@ -75,12 +75,12 @@ test('árvore: caminho, copa só com 10 estrelas no galho, uma por galho e sem s
 test('árvore: cada poder mexe no que promete', () => {
   const zero = com({}), ctx0 = R.ctxClicker(zero, T0);
   const cas = com({ alavanca: 1, calo: 1, mesas: 1, copa_mao: 1, socio: 1, boteco: 1 }), ctx = R.ctxClicker(cas, T0);
-  perto(K.fpsBase(cas.clicker, ctx), K.fpsBase(zero.clicker, ctx0) * (1 + 0.03 - 0.10) * 1.10);
-  perto(K.valorClique(cas.clicker, { ...ctx, arvoreFps: 0, arvoreAndar: null }, T0), K.valorClique(zero.clicker, ctx0, T0) * 1.85);
+  perto(K.fpsBase(cas.clicker, ctx), K.fpsBase(zero.clicker, ctx0) * (1 + 0.03 - 0.03) * 1.10);
+  perto(K.valorClique(cas.clicker, { ...ctx, arvoreFps: 0, arvoreAndar: null }, T0), K.valorClique(zero.clicker, ctx0, T0) * 4.25);
   perto(ctx.bonusFazenda - ctx0.bonusFazenda, 0.04);
   assert.equal(com({ heranca: 1 }).clicker.fat, 1e6);
   assert.equal(com({ heranca: 1 }).clicker.total, 0, 'herança não conta como faturamento');
-  perto(R.precoBar(com({ bar: 1, copa_bar: 1 }), 'trigo'), R.precoBar(zero, 'trigo') * 1.30);
+  perto(R.precoBar(com({ bar: 1, copa_bar: 1 }), 'trigo'), R.precoBar(zero, 'trigo') * 1.17);
   perto(R.precoPrato(com({ cozinha: 1 }), 'pao'), R.precoPrato(zero, 'pao') * 1.10);
   perto(R.multiplicadorGeral(com({ fama: 1, cartaz: 1, praca: 1 })), 1.09);
   assert.equal(R.vagasCardapio(com({ cardapio: 1 })), R.vagasCardapio(zero) + 1);
@@ -103,6 +103,20 @@ test('árvore: cada poder mexe no que promete', () => {
   const noite = com({ turno: 1 }), dorme = com({});
   for (const e of [noite, dorme]) K.avancarClicker(e.clicker, T0 + 4 * R.HORA, R.ctxClicker(e, T0), T0);
   perto(noite.clicker.total, dorme.clicker.total * 1.5);
+});
+
+// As fatias vêm do simulador (COPAS=1): a alavanca dá de 0% a 10% do F$ do dia, e o câmbio de 20% a 100% das coins.
+test('árvore: nenhuma copa é sempre pior que a rival', () => {
+  const galho = { alavanca: 1, calo: 1, mesas: 1, bar: 1 }, tem = k => R.arvore({ legado: galho }, k), da = (id, k) => R.LEGADO[id].da[k] || 0;
+  const cassino = (id, mao) => (1 + tem('fps') + da(id, 'fps')) * ((1 - mao) + mao * (1 + tem('clique') + da(id, 'clique')) / (1 + tem('clique')));
+  const imperio = (id, bar, cambio) => 1 + bar * da(id, 'bar') / (1 + tem('bar')) + cambio * da(id, 'cambio') / 1.5;
+  assert.ok(cassino('copa_mao', .10) > cassino('copa_casa', .10), 'quem vive na alavanca');
+  assert.ok(cassino('copa_casa', .01) > cassino('copa_mao', .01), 'quem deixa as máquinas trabalhando');
+  assert.ok(imperio('copa_banco', .50, .46) > imperio('copa_bar', .50, .46), 'quem vive do câmbio');
+  assert.ok(imperio('copa_bar', .67, .20) > imperio('copa_banco', .67, .20), 'quem vive do bar');
+  // e pro jogador normal a diferença é pequena: escolher "errado" não estraga a temporada
+  assert.ok(Math.abs(cassino('copa_mao', .04) / cassino('copa_casa', .04) - 1) < .05);
+  assert.ok(Math.abs(imperio('copa_bar', .67, .25) - imperio('copa_banco', .67, .25)) < .06);
 });
 
 test('árvore: replantar devolve tudo só na virada, sem dobrar nada', () => {

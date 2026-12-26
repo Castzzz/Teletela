@@ -5,10 +5,13 @@
 //   SETE=min,espera,porDia   regra do 7-7-7 na fazenda: minutos por 7-7-7, segundos entre um e outro,
 //                            teto de minutos por dia (0 = sem). SETE=atual usa a regra do jogo.
 //   VIP=…, PRATO=…          outros preços da Sala VIP e outra velocidade da cozinha do bar (ver abaixo)
+//   COPAS=1                 compara as copas do Cassino e do Império: quanto cada uma muda o F$ ou as coins de um dia
+//   DA=copa_mao.clique=0.9,…    troca o número de um poder, pra testar antes de mexer nas regras
 //   DETALHE=1                mostra o que ficou faltando em cada conta
 //   FASES=1                  começo, meio e fim: quanto dura cada fase e quanta coisa nova aparece nela
 //   TESTE='{…}'              outras regras sem mexer no jogo: precos {poker: 9e11}, marcos {"4": {"Cargas": 12}},
 //                            maestria [h, h, h] e aposta (quantas vezes o ganho do dia passa pelos jogos)
+import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import * as R from '../public/cassino-regras.js';
 
@@ -37,6 +40,7 @@ for (const [nivel, metas] of Object.entries(TESTE.marcos || {})) for (const [k, 
   if (!r || !v) throw Error(`Marco ${nivel} sem ${k}`);
   Object.assign(r, { ok: e => v(e) >= n, rotulo: e => `${k} (${Math.min(n, v(e))}/${n})`, prog: e => [Math.min(n, v(e)), n] });
 }
+for (const x of process.env.DA?.split(',') || []) { const [onde, v] = x.split('='), [id, chave] = onde.split('.'); R.LEGADO[id].da[chave] = Number(v); }
 // sessoes: [hora, minutos]; clique: parte do tempo na alavanca; aposta: quantas vezes o que ganhou no dia
 // passa pelos jogos (na temporada 1 foi de 2× a 15×), antes: aposta primeiro e compra com o que sobrar; ficha: parte da carteira em cada rodada.
 const PERFIS = {
@@ -66,7 +70,7 @@ const JEITOS = {
   aposta: { falha: 0.3, aposta: 2, ficha: 0.03 },
   ideal:  { abusa: true, aposta: 20, ficha: 0.02, antes: true, mesas: ['vinte', 'bacara', 'mesadados', 'roleta', 'cavalos'] },
 };
-async function jogar({ perfil, semente, sete, seteAtual }) {
+async function jogar({ perfil, semente, sete, seteAtual, legado = {} }) {
   const [nome, jeito] = perfil.split(':');
   const p = { ...PERFIS[nome], ...JEITOS[jeito] };
   if (jeito === 'ideal') { p.cps += 2; p.clique = Math.min(0.8, p.clique + 0.3); }
@@ -74,7 +78,7 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
   const agenda = [];
   for (let d = 0; d < DIAS; d++) for (const [hora, minutos] of p.dias ? p.dias[d % p.dias.length] : p.sessoes) agenda.push([d, hora, minutos]);
   const t0 = Date.UTC(2027, 0, 10, 6) + semente * 7919e3;
-  const e = R.novoEstado(t0);
+  const e = Object.keys(legado).length ? R.novoEstado(t0, 0, 4, legado) : R.novoEstado(t0);
   const A = R.acoes;
   let t = t0;
   const ganhos = {}, dias = {}, porDia = [];
@@ -238,7 +242,14 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
       compras++;
     }
   }
+  const partes = []; let maoHoje = 0, fatOntem = 0, ganhosOntem = {};
   function puxar(n) {
+    K.avancarClicker(e.clicker, t, R.ctxClicker(e, t), t); // o que as máquinas fizeram até aqui não é da alavanca
+    const antes = e.clicker.total;
+    puxarAlavanca(n);
+    maoHoje += e.clicker.total - antes;
+  }
+  function puxarAlavanca(n) {
     if (sete === 'atual') { const r = A.clicker(e, 'cliques', [n], t); minSete += r.fazendaMin || 0; return; }
     const c = e.clicker, ctx = R.ctxClicker(e, t);
     K.avancarClicker(c, t, ctx, t);
@@ -380,24 +391,52 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
       const c = e.clicker, x = R.ctxClicker(e, t), h = Object.values(x.harm);
       console.log(perfil.padEnd(9), 'dia', d + 1, 'geral ×' + K.multGeral(c, x).toFixed(1), '= casa', (1 + K.bonusCasa(c)).toFixed(2), 'conq', (1 + K.bonusConquistas(c)).toFixed(2), 'marcos ×' + (K.MARCO_GERAL ** K.marcosGerais(c)).toFixed(1), 'bar', (1 + x.cardapioBonus).toFixed(2), 'império', (1 + x.imperioFps).toFixed(2), '| favoritos', h.map(v => v.toFixed(2)).join(' '), '| lugar', (Object.values(x.lugar).reduce((a, b) => a + b, 0) / 12).toFixed(2), '| marco', R.marcoFazenda(e), '| falta', (R.MARCOS_FAZENDA[R.marcoFazenda(e)]?.reqs || []).filter(r => !r.ok(e)).map(r => r.rotulo ? r.rotulo(e) : r.texto).join(', '), '| coins', e.fichas, JSON.stringify(e.materiais), '| equipe', Object.keys(e.funcionarios).filter(k => e.funcionarios[k]).join(','), '| F$/s', K.fpsBase(c, x).toExponential(1));
     }
+    if (agenda[k + 1]?.[0] !== d) {
+      const ctx = R.ctxClicker(e, t);
+      const hoje = c => (ganhos[c] || 0) - (ganhosOntem[c] || 0), coins = Object.keys(ganhos).reduce((x, c) => x + hoje(c), 0);
+      partes.push({ mao: maoHoje, fat: e.clicker.total - fatOntem, bar: hoje('bar'), cambio: hoje('câmbio'), coins, bonus: 1 + (ctx.famaTotal || 0) * K.CAMBIO.famaPorNivel + ctx.bonusFazenda });
+      maoHoje = 0; fatOntem = e.clicker.total; ganhosOntem = { ...ganhos };
+    }
     porDia[d] = Object.values(ganhos).reduce((a, b) => a + b, 0); totais[d] = e.clicker.total;
   }
   const f = R.faltamPorLado(e);
-  return { perfil, extra, novas, jogados, compras, totais, fama: Object.fromEntries(Object.keys(R.FAMA).map(id => [id, R.nivelFama(e, id)])), dias, ganhos, vendas, porDia, apostado, voltou, saldo: e.fichas, gastoTotal, estrelas: R.estrelasGanhas(e), faltam: f, total: e.clicker.total, minSete,
+  return { perfil, partes, extra, novas, jogados, compras, totais, fama: Object.fromEntries(Object.keys(R.FAMA).map(id => [id, R.nivelFama(e, id)])), dias, ganhos, vendas, porDia, apostado, voltou, saldo: e.fichas, gastoTotal, estrelas: R.estrelasGanhas(e), faltam: f, total: e.clicker.total, minSete,
     prox: (R.MARCOS_FAZENDA[R.marcoFazenda(e)]?.reqs || []).filter(r => !r.ok(e)).map(r => r.rotulo ? r.rotulo(e) : r.texto),
     marco: R.marcoFazenda(e), conq: Object.keys(e.conquistas).length, vila: e.vilaNivel || 0,
     resto: opcoes().map(o => o.nome + (o.blq ? ' (travado)' : !R.temMateriais(e, o.mat) ? ' (material)' : '')), semConq: R.CONQUISTAS.filter(c => !e.conquistas[c.id]).map(c => `${c.nome} ${c.prog(e)}/${c.meta}`) };
 }
 
+// Compara as copas pela conta do dia. Jogar o mês com cada uma não serve: o F$ cresce em bola de neve e a
+// sorte muda o resultado muito mais que a copa. Então o simulador só mede quanto do F$ vem da alavanca e
+// quanto das coins vem do bar e do câmbio, já com o galho inteiro, e a copa entra por cima.
+async function compararCopas(perfis, contas, rodar) {
+  const galho = ramos => Object.fromEntries(Object.entries(R.LEGADO).filter(([, l]) => ramos.includes(l.ramo) && !l.copa).map(([id]) => [id, 1]));
+  const legado = galho(['cassino', 'imperio']), tem = k => R.arvore({ legado }, k), da = (id, k) => R.LEGADO[id].da[k] || 0;
+  const res = await rodar(perfis.flatMap(perfil => Array.from({ length: contas }, (_, semente) => ({ perfil, semente, sete: SETE, legado }))));
+  const meio = l => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)], pct = v => (v >= 1 ? '+' : '') + ((v - 1) * 100).toFixed(1) + '%';
+  const tabela = {};
+  for (const perfil of perfis) {
+    const dias = res.filter(r => r.perfil === perfil).flatMap(r => r.partes.slice(5)); // no começo ainda não tem bar nem jogo
+    const mao = meio(dias.map(d => d.mao / d.fat)), bar = meio(dias.map(d => d.bar / d.coins)), cambio = meio(dias.map(d => d.cambio / d.coins)), bonus = meio(dias.map(d => d.bonus));
+    const cassino = id => { const fps = (1 + tem('fps') + da(id, 'fps')) / (1 + tem('fps')), clique = (1 + tem('clique') + da(id, 'clique')) / (1 + tem('clique')); return fps * (1 - mao + mao * clique); };
+    const imperio = id => 1 + bar * da(id, 'bar') / (1 + tem('bar')) + cambio * da(id, 'cambio') / bonus;
+    tabela[perfil] = { 'F$ da alavanca': (mao * 100).toFixed(0) + '%', Rei: pct(cassino('copa_mao')), Casa: pct(cassino('copa_casa')),
+      'coins do bar': (bar * 100).toFixed(0) + '%', 'do câmbio': (cambio * 100).toFixed(0) + '%', Magnata: pct(imperio('copa_banco')), Taberneiro: pct(imperio('copa_bar')) };
+  }
+  console.table(tabela);
+}
+
 if (!isMainThread) parentPort.on('message', async m => parentPort.postMessage(await jogar(m)));
 else {
   const perfis = (process.argv[2] || Object.keys(PERFIS).join(',')).split(','), contas = Number(process.argv[3]) || 6;
-  const fila = perfis.flatMap(perfil => Array.from({ length: contas }, (_, semente) => ({ perfil, semente, sete: SETE }))), res = [];
-  await Promise.all(Array.from({ length: Math.min(8, fila.length) }, () => new Promise((ok, erro) => {
+  const fila = perfis.flatMap(perfil => Array.from({ length: contas }, (_, semente) => ({ perfil, semente, sete: SETE })));
+  const rodar = async (fila, res = []) => { await Promise.all(Array.from({ length: Math.min(Math.max(2, availableParallelism() - 2), fila.length) }, () => new Promise((ok, erro) => {
     const w = new Worker(new URL(import.meta.url));
     const vai = () => { const m = fila.shift(); if (m) w.postMessage(m); else { w.terminate(); ok(); } };
     w.on('message', r => { res.push(r); vai(); }).on('error', erro); vai();
-  })));
+  }))); return res; };
+  if (process.env.COPAS) { await compararCopas(perfis, contas, rodar); process.exit(); }
+  const res = await rodar(fila);
   const meio = l => l.sort((a, b) => a - b)[Math.floor(l.length / 2)];
   // dia do meio entre as contas; "—" quando menos da metade chegou lá em 30 dias
   const dia = (l, k) => { const v = meio(l.map(r => r.dias[k] ?? 99)); return v > DIAS + 1 ? '—' : (v + 1).toFixed(0); };
