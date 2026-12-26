@@ -20,7 +20,23 @@ app.setDesktopName('telinha.desktop');
 
 // Habilita suporte nativo a PipeWire e loopback de áudio de tela no Linux/Wayland/X11
 // GlobalShortcutsPortal: atalhos globais (mutar com o app em segundo plano) no Wayland
-app.commandLine.appendSwitch('enable-features', 'WebRTCPipeWireCapturer,PulseaudioLoopbackForScreenShare,GlobalShortcutsPortal');
+const enableFeatures = ['WebRTCPipeWireCapturer', 'PulseaudioLoopbackForScreenShare', 'GlobalShortcutsPortal'];
+if (process.platform === 'linux') {
+  // No Linux com NVIDIA + Wayland, libva-nvidia-driver + Ozone Wayland costuma travar streams WebRTC.
+  // Usar XWayland (--ozone-platform=x11) quando NVIDIA + Wayland + aceleração ativa, e limpar LIBVA_DRIVER_NAME=nvidia.
+  const nvidiaWayland = Boolean(process.env.WAYLAND_DISPLAY) && (process.env.GBM_BACKEND === 'nvidia-drm' || process.env.LIBVA_DRIVER_NAME === 'nvidia');
+  if (process.env.TELINHA_OZONE_X11 === '1' || (nvidiaWayland && process.env.TELINHA_FORCE_WAYLAND !== '1')) {
+    if (process.env.LIBVA_DRIVER_NAME === 'nvidia' && process.env.TELINHA_KEEP_NV_VAAPI !== '1') {
+      delete process.env.LIBVA_DRIVER_NAME;
+    }
+    app.commandLine.appendSwitch('ozone-platform', 'x11');
+  }
+  if (process.env.TELINHA_VAAPI === '1') {
+    enableFeatures.push('VaapiVideoEncoder', 'VaapiVideoDecoder', 'VaapiIgnoreDriverChecks', 'AcceleratedVideoEncoder', 'AcceleratedVideoDecodeLinuxGL');
+    app.commandLine.appendSwitch('ignore-gpu-blocklist');
+  }
+}
+app.commandLine.appendSwitch('enable-features', enableFeatures.join(','));
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 // Aceleração por hardware desligável: em algumas placas/drivers o vídeo fica melhor sem ela

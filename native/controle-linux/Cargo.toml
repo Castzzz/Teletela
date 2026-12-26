@@ -1,0 +1,12 @@
+[package]
+name = "teletela-controle"
+version = "0.2.0"
+edition = "2021"
+description = "Binário auxiliar Linux (/dev/uinput + Hyprland IPC) para o 'Passar o controle' do Teletela"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

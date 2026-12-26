@@ -14,12 +14,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Som de um app só (Windows): PCM 16-bit 48 kHz estéreo vindo do telinha-audio.exe
   startWinAudio: (sourceId) => ipcRenderer.invoke('start-win-audio', sourceId),
   stopWinAudio: () => ipcRenderer.invoke('stop-win-audio'),
-  // Passar o controle: o amigo joga por este PC (só Windows; quem joga pode estar em qualquer app de PC)
+  // Passar o controle: amigos jogam por este PC (Windows ViGEmBus e Linux /dev/uinput; até 4 jogadores)
   controleChecar: () => ipcRenderer.invoke('controle-checar'),
   controleIniciar: (opcoes) => ipcRenderer.invoke('controle-iniciar', opcoes),
-  controleParar: () => ipcRenderer.invoke('controle-parar'),
+  controleParar: (slot) => ipcRenderer.invoke('controle-parar', slot),
   controleDriver: () => ipcRenderer.invoke('controle-driver'),
-  controleDados: (pacote) => ipcRenderer.send('controle-dados', pacote),
+  controleDados: (pacote, slot) => ipcRenderer.send('controle-dados', pacote, slot),
   onControleAviso: (callback) => {
     ipcRenderer.removeAllListeners('controle-aviso');
     ipcRenderer.on('controle-aviso', (_event, aviso) => callback(aviso));
