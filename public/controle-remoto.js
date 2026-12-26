@@ -1,6 +1,6 @@
-// Passar o controle (estilo Parsec): o amigo joga pelo PC de quem transmite. Só no app de PC;
-// quem empresta precisa estar no Windows. Vídeo, som e comandos vão direto entre os dois PCs, pra ter
-// o menor atraso possível. Se a internet deles não deixar, o ICE cai sozinho no repasse do servidor.
+// Passar o controle (estilo Parsec): até 4 amigos jogam pelo PC de quem transmite (Windows ou Linux).
+// Vídeo, som e comandos vão direto entre os PCs, pra ter o menor atraso possível. Se a internet
+// deles não deixar, o ICE cai sozinho no repasse do servidor.
 import {
   pacoteTecla, pacoteMouse, pacoteMouseRel, pacoteBotao, pacoteRoda, pacoteSoltar, pacoteVivo, pacotePad,
   pacoteValido, seqDe, maisNovo, pontoNaImagem, SCANCODES, TIPO
@@ -9,19 +9,22 @@ import {
 const ICONE = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10a5 5 0 0 1 5 5l-1 5a2.5 2.5 0 0 1-4.5 1L15 16H9l-1.5 2A2.5 2.5 0 0 1 3 17l-1-5a5 5 0 0 1 5-5Z"/><path d="M7 10v4M5 12h4M16 11h.01M18 13h.01"/></svg>';
 const FIM = {
   parou: 'A partida acabou.', tempo: 'Ninguém respondeu o pedido.', nao: 'Agora não: o pedido foi recusado.',
-  sistema: 'Essa pessoa precisa estar no app do Windows pra passar o controle.', ocupado: 'Essa pessoa já está passando o controle.',
+  sistema: 'Essa pessoa precisa estar no app de PC (Windows ou Linux) pra passar o controle.', ocupado: 'Essa pessoa já está passando o controle.',
   erro: 'O controle não ligou no PC dela.', conexao: 'Não consegui ligar no PC dela, nem direto nem pelo servidor.'
 };
 const LIGAR_MS = 15000;
 const MAX_BITRATE = 20_000_000;
+const MAX_JOGADORES = 4;
 
 export function setupControleRemoto({ socket, streamKind, streamOwner, localStreamFor, naCall, unwatchScreen, openStream, showToast, tocarAviso, rtcConfig, servidorUrl, preferirCodecVideo, setInitialVideoDescription, applySenderBitrates, bitrateAtual }) {
   const api = window.electronAPI;
   const noApp = typeof api?.controleDados === 'function';
+  const ehLinux = api?.platform === 'linux';
+  const atalhoTexto = ehLinux ? 'Ctrl+Shift+F12' : 'Ctrl+Alt+F12';
   const $ = id => document.getElementById(id);
   let suportado = false; // o servidor já sabe apresentar os dois?
   let jogo = null;       // eu jogando no PC de alguém
-  let emprestando = null; // alguém jogando no meu
+  const emprestando = new Map(); // jogadorId -> sessão ativa no meu PC (até 4)
   let pedido = null, recebido = null;
 
   const enviar = dados => socket.timeout(7000).emitWithAck('controle-remoto', dados).catch(() => ({ success: false, error: 'O servidor não respondeu.' }));
@@ -32,7 +35,7 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     const host = new URL(servidorUrl).hostname;
     return { ...base, iceServers: [...rtcConfig.iceServers, { urls: ['udp', 'tcp'].map(t => `turn:${host}:${repasse.porta}?transport=${t}`), username: repasse.usuario, credential: repasse.senha }] };
   }
-  const sinal = dados => enviar({ acao: 'sinal', dados });
+  const sinal = (dados, para = null) => enviar(para ? { acao: 'sinal', para, dados } : { acao: 'sinal', dados });
 
   document.body.insertAdjacentHTML('beforeend', `
     <dialog id="controle-pedir" class="acesso-transmissao controle-dialogo" aria-labelledby="controle-pedir-titulo"><form method="dialog">
@@ -45,26 +48,38 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
       <div class="acesso-titulo"><h3 id="controle-recebido-titulo"></h3></div>
       <p id="controle-recebido-texto"></p>
       <p class="controle-alerta" id="controle-recebido-alerta" hidden></p>
-      <div id="controle-sem-driver" hidden><p>Pro controle funcionar, instale uma vez o ViGEmBus, o driver gratuito do controle virtual. Depois peça de novo.</p>
+      <div id="controle-sem-driver" hidden><p id="controle-sem-driver-texto">Pro controle funcionar, instale uma vez o ViGEmBus, o driver gratuito do controle virtual. Depois peça de novo.</p>
         <button type="button" class="btn-secondary" id="controle-driver">Abrir a página do ViGEmBus</button></div>
       <button type="button" class="btn-primary" data-deixar="0">Deixar, só com controle</button>
       <button type="button" class="btn-secondary" data-deixar="1">Deixar com teclado e mouse</button>
       <button type="button" class="btn-secondary" data-deixar="nao">Não deixar</button></form></dialog>
     <div id="controle-emprestando" class="controle-emprestando" role="status" hidden>${ICONE}<span></span><button type="button">Tomar de volta</button></div>
     <section id="controle-jogo" class="controle-jogo" aria-label="Jogando no PC de outra pessoa" tabindex="-1" hidden>
-      <header><strong></strong><span class="controle-modo"></span><span class="controle-medida" title="Atraso estimado: rede, codificação, espera e decodificação"></span>
+      <header><strong></strong><span class="controle-modo"></span><span class="controle-medida" title="Atraso estimado: rede, codificação, jitter buffer e decodificação"></span>
         <label>Volume <input type="range" min="0" max="100" value="100" aria-label="Volume do jogo"></label>
         <button type="button" data-cheia>Tela cheia</button><button type="button" data-sair>Sair do jogo</button></header>
       <div class="controle-tela"><video playsinline autoplay muted></video><audio autoplay></audio><p class="controle-aviso" role="status"></p></div></section>`);
   const dPedir = $('controle-pedir'), dRecebido = $('controle-recebido'), faixa = $('controle-emprestando'), tela = $('controle-jogo');
   const video = tela.querySelector('video'), audio = tela.querySelector('audio'), aviso = tela.querySelector('.controle-aviso');
 
+  function atualizarFaixa() {
+    if (!emprestando.size) { faixa.hidden = true; return; }
+    const nomes = [...emprestando.values()].map(s => s.nome);
+    const temAtalho = [...emprestando.values()].some(s => s.atalho);
+    const plural = nomes.length > 1;
+    const texto = plural
+      ? `${nomes.join(', ')} estão jogando no seu PC (${nomes.length}/${MAX_JOGADORES})`
+      : `${nomes[0]} está jogando no seu PC`;
+    faixa.querySelector('span').textContent = `${texto}${temAtalho ? ` · ${atalhoTexto} toma de volta` : ''}`;
+    faixa.hidden = false;
+  }
+
   // ---------- Quem joga ----------
   const pads = () => [...(navigator.getGamepads?.() || [])].filter(p => p?.connected);
   const padAtual = () => pads().find(p => p.mapping === 'standard') || null;
 
   function pedirPara(key, nome) {
-    if (jogo || pedido?.enviado || emprestando) return showToast('Você já está em outra partida.', 'error');
+    if (jogo || pedido?.enviado || emprestando.size) return showToast('Você já está em outra partida.', 'error');
     pedido = { key, nome, enviado: false };
     $('controle-pedir-titulo').textContent = `Jogar no PC de ${nome}`;
     $('controle-pedir-pad').textContent = padAtual() ? 'Controle encontrado.' : 'Nenhum controle encontrado ainda. Ligue o seu e aperte um botão.';
@@ -118,11 +133,12 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     };
     pc.onconnectionstatechange = () => {
       if (jogo !== meu) return;
-      if (pc.connectionState === 'connected') { meu.ligou = true; dizer(teclado ? 'Ctrl+Alt+F12 sai do jogo' : ''); setTimeout(() => jogo === meu && meu.foco && dizer(''), 5000); }
+      if (pc.connectionState === 'connected') { meu.ligou = true; dizer(teclado ? `${atalhoTexto} sai do jogo` : ''); setTimeout(() => jogo === meu && meu.foco && dizer(''), 5000); }
       if (pc.connectionState === 'failed') sair(meu.ligou ? 'A conexão com o PC caiu.' : FIM.conexao);
     };
     meu.timers.push(setTimeout(() => { if (jogo === meu && !meu.ligou) sair(FIM.conexao); }, LIGAR_MS));
-    meu.timers.push(setInterval(lerPad, 8), setInterval(medir, 1000));
+    // 250 Hz (4 ms) pra diminuir latência de entrada do controle
+    meu.timers.push(setInterval(lerPad, 4), setInterval(medir, 1000));
   }
   function noticia(meu, texto) {
     let n; try { n = JSON.parse(texto); } catch { return; }
@@ -158,9 +174,11 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     meu.antes = v;
     const espera = d('jitterBufferEmittedCount') > 0 ? d('jitterBufferDelay') / d('jitterBufferEmittedCount') * 1000 : 0;
     const abrir = d('framesDecoded') > 0 ? d('totalDecodeTime') / d('framesDecoded') * 1000 : 0;
+    const enc = meu.codificar || 0;
     meu.peloServidor = st.get(par?.localCandidateId)?.candidateType === 'relay';
-    meu.atraso = Math.round(ida + espera + abrir + (meu.codificar || 0));
-    tela.querySelector('.controle-medida').textContent = `~${meu.atraso} ms · ${Math.round(v.framesPerSecond || 0)} qps · ${v.frameHeight || 0}p · ${meu.peloServidor ? 'pelo servidor' : 'direto'}`;
+    meu.atraso = Math.round(ida + espera + abrir + enc);
+    const detalhe = `rede ${Math.round(ida)} · enc ${Math.round(enc)} · buf ${Math.round(espera)} · dec ${Math.round(abrir)}`;
+    tela.querySelector('.controle-medida').textContent = `${detalhe} · ~${meu.atraso} ms · ${Math.round(v.framesPerSecond || 0)} qps · ${v.frameHeight || 0}p · ${meu.peloServidor ? 'pelo servidor' : 'direto'}`;
   }
   function soltarTudo() { if (jogo) { jogo.apertadas.clear(); comandos(pacoteSoltar()); } }
   function prender() { if (jogo?.teclado && document.hasFocus()) Promise.resolve(tela.requestPointerLock({ unadjustedMovement: true })).catch(() => dizer('Clique na imagem pra prender o mouse no jogo.')); }
@@ -196,7 +214,7 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
   function naTecla(e) {
     if (!jogo) return;
     const desce = e.type === 'keydown';
-    if (desce && e.code === 'F12' && e.ctrlKey && e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); return sair('Você saiu do jogo.'); }
+    if (desce && e.code === 'F12' && e.ctrlKey && (ehLinux ? e.shiftKey : e.altKey)) { e.preventDefault(); e.stopImmediatePropagation(); return sair('Você saiu do jogo.'); }
     // Os botões do cabeçalho ficam com estas teclas, menos ao soltar uma que já foi pro jogo: ela ficaria presa lá.
     if ((desce || !jogo.apertadas.has(e.code)) && e.target.closest?.('#controle-jogo header') && ['Tab', 'Enter', 'Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) return e.stopImmediatePropagation();
     e.stopImmediatePropagation();
@@ -242,26 +260,39 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     jogo.euSoltei = false;
   });
 
-  // ---------- Quem empresta ----------
-  async function chegouPedido({ nome, kind, teclado }) {
-    const recusar = motivo => enviar({ acao: 'responder', aceitar: false, motivo });
+  // ---------- Quem empresta (até 4 jogadores) ----------
+  async function chegouPedido({ de, nome, kind, teclado }) {
+    const recusar = motivo => enviar({ acao: 'responder', de, aceitar: false, motivo });
     const fonte = localStreamFor(kind);
-    if (!noApp || jogo || emprestando || !fonte) return recusar(noApp && fonte ? 'ocupado' : 'sistema');
-    const meu = recebido = { nome, kind, teclado };
-    const { suportado: windows, driver } = await api.controleChecar();
+    if (!noApp || jogo || recebido || emprestando.size >= MAX_JOGADORES || !fonte) {
+      return recusar(noApp && fonte ? 'ocupado' : 'sistema');
+    }
+    const meu = recebido = { de: de || 'default', nome, kind, teclado };
+    const { suportado: sistemaOk, driver } = await api.controleChecar();
     if (recebido !== meu) return;
-    if (!windows) { recebido = null; return recusar('sistema'); }
+    if (!sistemaOk) { recebido = null; return recusar('sistema'); }
+    const jaTemTeclado = [...emprestando.values()].some(s => s.teclado);
+    const podeTeclado = teclado && !jaTemTeclado;
     const janela = String(fonte.fonteId || '').startsWith('window:');
-    const temAlvo = /^(window|screen):/.test(fonte.fonteId || '');
-    $('controle-recebido-titulo').textContent = `${nome} quer jogar no seu PC`;
-    $('controle-recebido-texto').textContent = `Você continua vendo tudo e toma de volta com Ctrl+Alt+F12.${teclado ? '' : ' O controle só mexe no jogo.'}`;
+    const temAlvo = api.isWayland || /^(window|screen):/.test(fonte.fonteId || '');
+    const slotNum = emprestando.size + 1;
+    $('controle-recebido-titulo').textContent = emprestando.size
+      ? `${nome} quer entrar como Jogador ${slotNum}`
+      : `${nome} quer jogar no seu PC`;
+    $('controle-recebido-texto').textContent = `Você continua vendo tudo e toma de volta com ${atalhoTexto}.${podeTeclado ? '' : ' O controle só mexe no jogo.'}`;
     const alerta = $('controle-recebido-alerta');
-    alerta.hidden = !(teclado && temAlvo);
+    alerta.hidden = !(podeTeclado && temAlvo);
     alerta.textContent = janela ? 'Teclado e mouse só funcionam no programa da janela que você está transmitindo, enquanto ele estiver na frente.'
       : 'Você está transmitindo a tela inteira: com teclado e mouse, a pessoa pode abrir e mexer em qualquer coisa do seu PC. Só deixe se confiar, ou transmita só a janela do jogo.';
     $('controle-sem-driver').hidden = driver;
+    if (ehLinux) {
+      $('controle-sem-driver-texto').textContent = 'Pro controle funcionar no Linux, seu usuário precisa de permissão de leitura/escrita em /dev/uinput.';
+      $('controle-driver').hidden = true;
+    } else {
+      $('controle-driver').hidden = false;
+    }
     dRecebido.querySelector('[data-deixar="0"]').hidden = !driver;
-    dRecebido.querySelector('[data-deixar="1"]').hidden = !(teclado && temAlvo);
+    dRecebido.querySelector('[data-deixar="1"]').hidden = !(podeTeclado && temAlvo);
     dRecebido.showModal();
     tocarAviso(`${nome} quer jogar no seu PC`, 'Abra o Teletela pra deixar ou não.');
   }
@@ -273,16 +304,17 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     if (!meu) return dRecebido.close();
     recebido = null;
     dRecebido.close();
-    if (escolha === 'nao') return enviar({ acao: 'responder', aceitar: false, motivo: 'nao' });
+    if (escolha === 'nao') return enviar({ acao: 'responder', de: meu.de, aceitar: false, motivo: 'nao' });
     const fonte = localStreamFor(meu.kind), teclado = escolha === '1' && meu.teclado;
-    const ligado = fonte ? await api.controleIniciar({ sourceId: fonte.fonteId, teclado }) : { ok: false, erro: 'A transmissão já terminou.' };
-    if (!ligado.ok) { showToast(ligado.erro, 'error'); return enviar({ acao: 'responder', aceitar: false, motivo: 'erro' }); }
-    const sessao = emprestando = { ...meu, teclado, seq: null, conta: 0, contaDesde: 0, gelo: [], timers: [] };
-    const r = await enviar({ acao: 'responder', aceitar: true, teclado, controle: ligado.controle });
-    if (emprestando !== sessao) return; // tomou de volta (ou a pessoa saiu) antes da resposta
-    if (!r.success) return devolver(r.error);
-    faixa.querySelector('span').textContent = `${meu.nome} está jogando no seu PC${ligado.atalho ? ' · Ctrl+Alt+F12 toma de volta' : ''}`;
-    faixa.hidden = false;
+    const slot = meu.de;
+    const ligado = fonte ? await api.controleIniciar({ sourceId: fonte.fonteId, teclado, slot }) : { ok: false, erro: 'A transmissão já terminou.' };
+    if (!ligado.ok) { showToast(ligado.erro, 'error'); return enviar({ acao: 'responder', de: meu.de, aceitar: false, motivo: 'erro' }); }
+    const sessao = { ...meu, slot, teclado, atalho: ligado.atalho, seq: null, conta: 0, contaDesde: 0, gelo: [], timers: [] };
+    emprestando.set(slot, sessao);
+    const r = await enviar({ acao: 'responder', de: meu.de, aceitar: true, teclado, controle: ligado.controle });
+    if (emprestando.get(slot) !== sessao) return; // tomou de volta (ou a pessoa saiu) antes da resposta
+    if (!r.success) return devolverUm(slot, r.error);
+    atualizarFaixa();
     await transmitirDireto(sessao, fonte, r.repasse);
   }
   async function transmitirDireto(meu, fonte, repasse) {
@@ -292,74 +324,89 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
       const pad = pc.createDataChannel('controle', { ordered: false, maxRetransmits: 0 });
       const cmd = meu.comandos = pc.createDataChannel('comandos', { ordered: true });
       for (const canal of [pad, cmd]) { canal.binaryType = 'arraybuffer'; canal.onmessage = e => chegouComando(meu, e.data); }
-      cmd.onopen = () => { if (meu.mouse) contar(meu.mouse); if (meu.foco) contar(meu.foco); };
+      cmd.onopen = () => { if (meu.mouse) contar(meu, meu.mouse); if (meu.foco) contar(meu, meu.foco); };
       // Cada faixa num stream próprio: juntas, o navegador atrasa a imagem pra casar com o som.
       meu.faixas = fonte.getTracks().map(t => t.clone());
       for (const t of meu.faixas) { if (t.kind === 'video') t.contentHint = 'motion'; pc.addTrack(t, new MediaStream([t])); }
-      pc.onicecandidate = e => { if (e.candidate) sinal({ candidate: e.candidate.toJSON() }); };
+      pc.onicecandidate = e => { if (e.candidate) sinal({ candidate: e.candidate.toJSON() }, meu.slot); };
       pc.onconnectionstatechange = () => {
-        if (emprestando !== meu) return;
+        if (emprestando.get(meu.slot) !== meu) return;
         if (pc.connectionState === 'connected') meu.ligou = true;
-        if (pc.connectionState === 'failed') devolver('A conexão caiu. O controle voltou pra você.');
+        if (pc.connectionState === 'failed') devolverUm(meu.slot, `A conexão com ${meu.nome} caiu.`);
       };
-      meu.timers.push(setTimeout(() => { if (emprestando === meu && !meu.ligou) devolver(`Não consegui ligar com ${meu.nome}, nem direto nem pelo servidor.`); }, LIGAR_MS));
+      meu.timers.push(setTimeout(() => { if (emprestando.get(meu.slot) === meu && !meu.ligou) devolverUm(meu.slot, `Não consegui ligar com ${meu.nome}, nem direto nem pelo servidor.`); }, LIGAR_MS));
       meu.timers.push(setInterval(() => medirCodificador(meu), 1000));
       await preferirCodecVideo(pc);
       const bitrate = Math.min(MAX_BITRATE, Math.round(bitrateAtual() * 1.8));
       await setInitialVideoDescription(pc, await pc.createOffer(), bitrate, { effectiveType: navigator.connection?.effectiveType });
       await applySenderBitrates(pc, bitrate, 160000);
-      // Rede apertou: perde qualidade, não resolução. O padrão começava em 180p e levava uns 13 s pra subir.
-      for (const s of pc.getSenders()) if (s.track.kind === 'video') { const p = s.getParameters(); p.degradationPreference = 'maintain-resolution'; await s.setParameters(p).catch(() => {}); }
-      if (emprestando === meu) sinal({ sdp: pc.localDescription.toJSON() });
+      // Rede apertou: perde qualidade, não resolução, e marca prioridade alta nos pacotes de vídeo.
+      for (const s of pc.getSenders()) if (s.track.kind === 'video') {
+        const p = s.getParameters();
+        p.degradationPreference = 'maintain-resolution';
+        if (p.encodings?.[0]) p.encodings[0].networkPriority = 'high';
+        await s.setParameters(p).catch(() => {});
+      }
+      if (emprestando.get(meu.slot) === meu) sinal({ sdp: pc.localDescription.toJSON() }, meu.slot);
     } catch (err) {
       console.error('[Controle] Não montei a conexão direta:', err);
-      if (emprestando === meu) devolver('Não consegui começar. O controle voltou pra você.');
+      if (emprestando.get(meu.slot) === meu) devolverUm(meu.slot, 'Não consegui começar. O controle voltou pra você.');
     }
   }
   function chegouComando(meu, bruto) {
-    if (emprestando !== meu || !(bruto instanceof ArrayBuffer)) return;
+    if (emprestando.get(meu.slot) !== meu || !(bruto instanceof ArrayBuffer)) return;
     const dados = new Uint8Array(bruto);
     if (!pacoteValido(dados, { teclado: meu.teclado })) return;
     const agora = performance.now();
     if (agora - meu.contaDesde > 1000) { meu.contaDesde = agora; meu.conta = 0; }
     if (++meu.conta > 3000 && dados[0] !== TIPO.SOLTAR) return;
     if (dados[0] === TIPO.PAD) { const seq = seqDe(dados); if (!maisNovo(seq, meu.seq)) return; meu.seq = seq; }
-    api.controleDados(dados);
+    api.controleDados(dados, meu.slot);
   }
-  function contar(n) { if (emprestando?.comandos?.readyState === 'open') emprestando.comandos.send(JSON.stringify(n)); }
+  function contar(meu, n) { if (meu?.comandos?.readyState === 'open') meu.comandos.send(JSON.stringify(n)); }
   async function medirCodificador(meu) {
     const st = await meu.pc.getStats().catch(() => null);
-    if (!st || emprestando !== meu) return;
+    if (!st || emprestando.get(meu.slot) !== meu) return;
     st.forEach(s => {
       if (s.type !== 'outbound-rtp' || s.kind !== 'video') return;
       const a = meu.antes || {}, quadros = (s.framesEncoded || 0) - (a.framesEncoded || 0);
-      if (quadros > 0) contar({ tipo: 'codificar', ms: ((s.totalEncodeTime || 0) - (a.totalEncodeTime || 0)) / quadros * 1000 });
+      if (quadros > 0) contar(meu, { tipo: 'codificar', ms: ((s.totalEncodeTime || 0) - (a.totalEncodeTime || 0)) / quadros * 1000 });
       meu.antes = s;
     });
   }
-  function devolver(motivo, { avisar = true } = {}) {
-    const meu = emprestando;
+  function devolverUm(slot, motivo, { avisar = true } = {}) {
+    const meu = emprestando.get(slot);
     if (!meu) return;
-    emprestando = null;
-    api.controleParar(); // primeiro solta tudo, depois arruma o resto
+    emprestando.delete(slot);
+    api.controleParar(slot); // primeiro solta tudo, depois arruma o resto
     meu.timers.forEach(t => { clearTimeout(t); clearInterval(t); });
     meu.faixas?.forEach(t => t.stop());
     meu.pc?.close();
-    faixa.hidden = true;
+    atualizarFaixa();
+    if (avisar) enviar({ acao: 'parar', para: slot });
+    if (motivo) showToast(motivo);
+  }
+  function devolver(motivo, { avisar = true } = {}) {
+    if (!emprestando.size) return;
+    for (const slot of [...emprestando.keys()]) devolverUm(slot, null, { avisar: false });
+    api.controleParar();
     if (avisar) enviar({ acao: 'parar' });
     showToast(motivo || 'O controle voltou pra você.');
   }
   faixa.querySelector('button').onclick = () => devolver();
   api?.onControleAviso?.(n => {
-    if (!emprestando) return;
-    if (n.tipo === 'tomar') { devolver(); tocarAviso('O controle voltou pra você', '', { so: 'som' }); }
-    else if (n.tipo === 'fim') devolver('A janela do jogo fechou. O controle voltou pra você.');
-    else { if (n.tipo === 'mouse' || n.tipo === 'foco') emprestando[n.tipo] = n; contar(n); }
+    if (!emprestando.size) return;
+    if (n.tipo === 'tomar') { devolver(); tocarAviso('O controle voltou pra você', '', { so: 'som' }); return; }
+    const alvo = n.slot ? emprestando.get(n.slot) : [...emprestando.values()][0];
+    if (!alvo) return;
+    if (n.tipo === 'fim') devolverUm(alvo.slot, 'A janela do jogo fechou. O controle voltou pra você.');
+    else { if (n.tipo === 'mouse' || n.tipo === 'foco') alvo[n.tipo] = n; contar(alvo, n); }
   });
 
   // ---------- Os dois ----------
-  async function chegouSinal(dados) {
-    const lado = jogo || emprestando, pc = lado?.pc;
+  async function chegouSinal(dados, de) {
+    const lado = jogo || (de ? emprestando.get(de) : [...emprestando.values()][0]);
+    const pc = lado?.pc;
     if (!pc) return;
     try {
       if (dados.sdp) {
@@ -375,12 +422,13 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
   socket.on('controle-remoto', m => {
     if (m.acao === 'pedido') chegouPedido(m);
     else if (m.acao === 'aceito' && pedido) comecarJogo(m);
-    else if (m.acao === 'sinal') chegouSinal(m.dados);
+    else if (m.acao === 'sinal') chegouSinal(m.dados, m.de);
     else if (m.acao === 'fim') {
-      if (recebido) { recebido = null; dRecebido.close(); }
+      if (recebido && (!m.de || recebido.de === m.de)) { recebido = null; dRecebido.close(); }
       if (pedido) { pedido = null; showToast(FIM[m.motivo] || FIM.parou, m.motivo === 'parou' ? 'normal' : 'error', 6000); }
       sair(FIM[m.motivo] || FIM.parou, { avisar: false });
-      devolver(null, { avisar: false });
+      if (m.de && emprestando.has(m.de)) devolverUm(m.de, `${emprestando.get(m.de).nome} saiu do jogo.`, { avisar: false });
+      else devolver(null, { avisar: false });
     }
   });
   socket.on('room-info', info => { suportado = info?.controleRemoto === true; document.querySelectorAll('[data-controle-jogar]').forEach(b => { b.hidden = !suportado; }); });
@@ -414,6 +462,9 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
       b.addEventListener('click', () => pedirPara(key, nome));
       return b;
     },
-    get estado() { return { jogando: Boolean(jogo), emprestando: Boolean(emprestando), ligou: Boolean((jogo || emprestando)?.ligou), atraso: jogo?.atraso, preso: jogo?.preso }; }
+    get estado() {
+      const ativo = jogo || [...emprestando.values()][0];
+      return { jogando: Boolean(jogo), emprestando: emprestando.size > 0, jogadores: emprestando.size, ligou: Boolean(ativo?.ligou), atraso: jogo?.atraso, preso: jogo?.preso };
+    }
   };
 }

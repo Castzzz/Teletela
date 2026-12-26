@@ -1,12 +1,18 @@
-// Passar o controle, lado de quem empresta o PC (só Windows): liga o teletela-controle.exe,
-// que cria o controle de Xbox virtual e repete teclado e mouse. Só roda depois do "deixar" na tela.
+// Passar o controle, lado de quem empresta o PC (Windows e Linux): liga o teletela-controle,
+// que cria controles de Xbox virtuais (ViGEmBus no Windows, /dev/uinput no Linux) e repete
+// teclado e mouse. Suporta até 4 jogadores simultâneos (slots independentes).
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, execFile } = require('node:child_process');
 
-const EXE = path.join(__dirname, 'bin', 'teletela-controle.exe');
-const ATALHO = 'Control+Alt+F12';
+const EXE_WIN = path.join(__dirname, 'bin', 'teletela-controle.exe');
+const EXE_LINUX = path.join(__dirname, 'bin', 'teletela-controle');
+const EXE = process.platform === 'linux' ? EXE_LINUX : EXE_WIN;
+const ATALHO_WIN = 'Control+Alt+F12';
+const ATALHO_LINUX = 'Control+Shift+F12'; // no Linux Ctrl+Alt+F12 troca pro TTY12!
+const ATALHO = process.platform === 'linux' ? ATALHO_LINUX : ATALHO_WIN;
 const DRIVER_URL = 'https://github.com/nefarius/ViGEmBus/releases/latest';
+const MAX_SLOTS = 4;
 
 // Aceita só os dois formatos do seletor de tela do Electron
 function alvoDaFonte(sourceId, monitores) {
@@ -25,32 +31,63 @@ function enquadrar(dados) {
   return quadro;
 }
 
-function createControleRemoto({ ipcMain, screen, desktopCapturer, globalShortcut, shell, confiavel, plataforma = process.platform, exe = EXE, comando = [] }) {
-  const suportado = plataforma === 'win32' && fs.existsSync(exe);
-  let proc = null, dono = null, vez = 0; // vez: muda a cada ligar ou parar
-  const abrir = args => [comando[0] || exe, [...comando.slice(1), ...args]];
-  const mandar = dados => { if (dono && !dono.isDestroyed()) dono.send('controle-aviso', dados); };
+function createControleRemoto({ ipcMain, screen, desktopCapturer, globalShortcut, shell, confiavel, plataforma = process.platform, exe, comando = [] }) {
+  const binario = exe || (plataforma === 'linux' ? EXE_LINUX : EXE_WIN);
+  const atalhoKey = plataforma === 'linux' ? ATALHO_LINUX : ATALHO_WIN;
+  const suportado = (plataforma === 'win32' || plataforma === 'linux') && fs.existsSync(binario);
+  const slots = new Map(); // slotId -> { proc, dono, vez }
+  let vezGlobal = 0;
 
-  function parar() {
-    const p = proc;
-    vez++;
-    proc = null; dono = null;
-    try { globalShortcut.unregister(ATALHO); } catch {}
-    if (!p) return;
-    p.stdin.end(); // ao fechar a entrada, ele solta tudo e sai sozinho
-    setTimeout(() => { if (p.exitCode === null) p.kill(); }, 1500).unref();
+  const abrir = args => [comando[0] || binario, [...comando.slice(1), ...args]];
+  const mandar = (dono, slot, dados) => {
+    if (dono && !dono.isDestroyed()) {
+      dono.send('controle-aviso', slot === 'default' ? dados : { ...dados, slot });
+    }
+  };
+
+  function pararSlot(slotKey) {
+    const s = slots.get(slotKey);
+    if (!s) return;
+    slots.delete(slotKey);
+    const p = s.proc;
+    if (p) {
+      p.stdin.end(); // ao fechar a entrada, ele solta tudo e sai sozinho
+      setTimeout(() => { if (p.exitCode === null) p.kill(); }, 1500).unref();
+    }
+    if (slots.size === 0) {
+      try { globalShortcut.unregister(atalhoKey); } catch {}
+    }
   }
+
+  function parar(slot) {
+    vezGlobal++;
+    if (slot != null && slot !== '') {
+      pararSlot(String(slot));
+      return;
+    }
+    for (const key of [...slots.keys()]) pararSlot(key);
+    try { globalShortcut.unregister(atalhoKey); } catch {}
+  }
+
   // setGlobalHotkeys limpa todos os atalhos; este volta enquanto alguém estiver jogando.
   function atalho() {
-    if (!proc) return true;
-    try { return globalShortcut.isRegistered(ATALHO) || globalShortcut.register(ATALHO, () => { mandar({ tipo: 'tomar' }); parar(); }); } catch { return false; }
+    if (slots.size === 0) return true;
+    try {
+      return globalShortcut.isRegistered(atalhoKey) || globalShortcut.register(atalhoKey, () => {
+        const donos = new Set([...slots.values()].map(s => s.dono));
+        for (const dono of donos) mandar(dono, 'default', { tipo: 'tomar' });
+        parar();
+      });
+    } catch { return false; }
   }
+
   function checar() {
     if (!suportado) return Promise.resolve({ suportado: false, driver: false });
     const [cmd, args] = abrir(['--checar']);
     return new Promise(resolve => execFile(cmd, args, { windowsHide: true, timeout: 5000 },
       (_erro, saida) => resolve({ suportado: true, driver: /^vigem 1/m.test(saida || '') })));
   }
+
   async function monitores() {
     const fontes = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
     const telas = screen.getAllDisplays();
@@ -59,22 +96,35 @@ function createControleRemoto({ ipcMain, screen, desktopCapturer, globalShortcut
       return [f.id, tela && (screen.dipToScreenRect ? screen.dipToScreenRect(null, tela.bounds) : tela.bounds)];
     }));
   }
-  async function iniciar(sender, { sourceId, teclado } = {}) {
-    if (!suportado) return { ok: false, erro: 'Passar o controle só funciona com quem transmite no Windows.' };
-    parar();
-    const minha = vez, args = ['--controle'];
+
+  async function iniciar(sender, { sourceId, teclado, slot = 'default' } = {}) {
+    if (!suportado) return { ok: false, erro: 'Passar o controle só funciona no Windows ou Linux (com /dev/uinput).' };
+    const slotKey = String(slot || 'default');
+    if (slots.has(slotKey)) pararSlot(slotKey);
+    if (slots.size >= MAX_SLOTS) return { ok: false, erro: `Já existem ${MAX_SLOTS} controles virtuais ativos.` };
+
+    const minha = vezGlobal, args = ['--controle'];
     if (teclado === true) {
       const alvo = alvoDaFonte(sourceId, String(sourceId).startsWith('screen:') ? await monitores() : new Map());
-      if (vez !== minha) return { ok: false, erro: 'O controle foi cancelado.' }; // pararam enquanto procurava a tela
-      if (!alvo) return { ok: false, erro: 'Não achei a tela transmitida pra passar o mouse.' };
-      args.push('--teclado', ...alvo);
+      if (vezGlobal !== minha) return { ok: false, erro: 'O controle foi cancelado.' }; // pararam enquanto procurava a tela
+      if (alvo) args.push('--teclado', ...alvo);
+      else if (plataforma === 'linux') args.push('--teclado');
+      else return { ok: false, erro: 'Não achei a tela transmitida pra passar o mouse.' };
     }
+
     const [cmd, todos] = abrir(args);
     return new Promise(resolve => {
       let resto = '', controle = false, pronto = false;
       const p = spawn(cmd, todos, { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
-      const falhou = erro => { if (!pronto) { pronto = true; if (proc === p) parar(); resolve({ ok: false, erro }); } };
-      proc = p; dono = sender;
+      const entrada = { proc: p, dono: sender };
+      slots.set(slotKey, entrada);
+      const falhou = erro => {
+        if (!pronto) {
+          pronto = true;
+          if (slots.get(slotKey) === entrada) pararSlot(slotKey);
+          resolve({ ok: false, erro });
+        }
+      };
       const limite = setTimeout(() => falhou('O controle demorou demais pra ligar.'), 6000);
       p.stdin.on('error', () => {});
       p.stdout.on('data', pedaco => {
@@ -83,37 +133,49 @@ function createControleRemoto({ ipcMain, screen, desktopCapturer, globalShortcut
         for (const linha of linhas) {
           const [nome, a, b] = linha.split(' ');
           if (nome === 'vigem') controle = a === '1';
-          else if (nome === 'error:') falhou(a === 'sem' ? 'Falta instalar o driver do controle virtual.' : 'Não achei a tela transmitida.');
+          else if (nome === 'error:') falhou(a === 'sem'
+            ? (plataforma === 'linux' ? 'Sem permissão no /dev/uinput para o controle virtual.' : 'Falta instalar o driver do controle virtual.')
+            : 'Não achei a tela transmitida.');
           else if (nome === 'ready' && !pronto) {
             pronto = true; clearTimeout(limite);
             resolve({ ok: true, controle, atalho: atalho() });
-          } else if (proc !== p) continue;
-          else if (nome === 'mouse') mandar({ tipo: 'mouse', preso: a === 'preso' });
-          else if (nome === 'foco') mandar({ tipo: 'foco', foco: a === '1' });
-          else if (nome === 'vibra') mandar({ tipo: 'vibra', forte: Number(a) || 0, fraco: Number(b) || 0 });
-          else if (nome === 'fim') { mandar({ tipo: 'fim' }); parar(); }
+          } else if (slots.get(slotKey) !== entrada) continue;
+          else if (nome === 'mouse') mandar(sender, slotKey, { tipo: 'mouse', preso: a === 'preso' });
+          else if (nome === 'foco') mandar(sender, slotKey, { tipo: 'foco', foco: a === '1' });
+          else if (nome === 'vibra') mandar(sender, slotKey, { tipo: 'vibra', forte: Number(a) || 0, fraco: Number(b) || 0 });
+          else if (nome === 'fim') { mandar(sender, slotKey, { tipo: 'fim' }); pararSlot(slotKey); }
         }
       });
       p.on('error', () => falhou('Não consegui abrir o controle virtual.'));
       p.on('exit', () => {
         clearTimeout(limite);
         falhou('O controle virtual fechou sozinho.');
-        if (proc === p) { mandar({ tipo: 'fim' }); parar(); }
+        if (slots.get(slotKey) === entrada) { mandar(sender, slotKey, { tipo: 'fim' }); pararSlot(slotKey); }
       });
     });
   }
-  function dados(sender, pacote) {
-    if (!proc || sender !== dono || !(pacote instanceof Uint8Array) || !pacote.length || pacote.length > 64) return;
-    if (proc.stdin.writableLength > 65536) return; // travou: melhor perder do que repetir tudo atrasado
-    proc.stdin.write(enquadrar(pacote));
+
+  function dados(sender, pacote, slot = 'default') {
+    const s = slots.get(String(slot || 'default'));
+    if (!s || !s.proc || sender !== s.dono || !(pacote instanceof Uint8Array) || !pacote.length || pacote.length > 64) return;
+    if (s.proc.stdin.writableLength > 65536) return; // travou: melhor perder do que repetir tudo atrasado
+    s.proc.stdin.write(enquadrar(pacote));
   }
+
   function setup() {
     ipcMain.handle('controle-checar', event => confiavel(event) ? checar() : { suportado: false, driver: false });
     ipcMain.handle('controle-iniciar', (event, opcoes) => confiavel(event) ? iniciar(event.sender, opcoes || {}) : { ok: false, erro: 'Não permitido.' });
-    ipcMain.handle('controle-parar', event => { if (event.sender === dono) parar(); });
+    ipcMain.handle('controle-parar', (event, slot) => {
+      if (slot != null && slot !== '') {
+        const s = slots.get(String(slot));
+        if (s && event.sender === s.dono) parar(slot);
+        return;
+      }
+      if ([...slots.values()].some(s => s.dono === event.sender)) parar();
+    });
     ipcMain.handle('controle-driver', event => { if (confiavel(event)) shell.openExternal(DRIVER_URL); });
-    ipcMain.on('controle-dados', (event, pacote) => dados(event.sender, pacote));
+    ipcMain.on('controle-dados', (event, pacote, slot) => dados(event.sender, pacote, slot));
   }
-  return { setup, parar, atalho, iniciar, checar, dados };
+  return { setup, parar, atalho, iniciar, checar, dados, slots };
 }
-module.exports = { createControleRemoto, alvoDaFonte, enquadrar, ATALHO };
+module.exports = { createControleRemoto, alvoDaFonte, enquadrar, ATALHO, ATALHO_WIN, ATALHO_LINUX, MAX_SLOTS };

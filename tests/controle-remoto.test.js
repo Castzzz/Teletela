@@ -59,8 +59,8 @@ test('servidor: pedido, resposta e sinal só entre os dois', () => {
   const s = sala(), dono = s.entrar('dono', { isSharing: true }), joga = s.entrar('joga'), outro = s.entrar('outro');
   assert.equal(joga({ acao: 'sinal', dados: {} }).success, false);
   assert.ok(joga({ acao: 'pedir', ownerId: 'dono', kind: 'screen', teclado: true }).success);
-  assert.deepEqual(s.ultimos(), [['dono', { acao: 'pedido', de: 'joga', nome: 'JOGA', kind: 'screen', teclado: true }]]);
-  assert.match(outro({ acao: 'pedir', ownerId: 'dono', kind: 'screen' }).error, /já está passando/);
+  assert.deepEqual(s.ultimos(), [['dono', { acao: 'pedido', de: 'joga', nome: 'JOGA', kind: 'screen', teclado: true, ativos: 0, max: 4 }]]);
+  assert.match(outro({ acao: 'pedir', ownerId: 'dono', kind: 'screen' }).error, /respondendo/);
   assert.equal(joga({ acao: 'sinal', dados: {} }).success, false, 'antes do sim não passa nada');
   assert.equal(joga({ acao: 'responder', aceitar: true, teclado: true }).success, false, 'quem pede não se autoriza');
   assert.equal(outro({ acao: 'responder', aceitar: true }).success, false);
@@ -71,7 +71,36 @@ test('servidor: pedido, resposta e sinal só entre os dois', () => {
   assert.equal(outro({ acao: 'sinal', dados: {} }).success, false);
   assert.equal(joga({ acao: 'sinal', dados: { x: 'a'.repeat(70000) } }).success, false);
   assert.ok(joga({ acao: 'parar' }).success);
-  assert.deepEqual(s.ultimos(), [['dono', { acao: 'fim', motivo: 'parou' }]]);
+  assert.deepEqual(s.ultimos(), [['dono', { acao: 'fim', motivo: 'parou', de: 'joga' }]]);
+  assert.equal(s.servidor.sessoes.size, 0);
+});
+
+test('servidor: multiplayer até 4 jogadores simultâneos, só 1 teclado e sinalização isolada', () => {
+  const s = sala(), dono = s.entrar('dono', { isSharing: true });
+  const js = ['p1', 'p2', 'p3', 'p4', 'p5'].map(id => s.entrar(id));
+  // p1 entra com teclado
+  assert.ok(js[0]({ acao: 'pedir', ownerId: 'dono', kind: 'screen', teclado: true }).success);
+  assert.equal(dono({ acao: 'responder', de: 'p1', aceitar: true, teclado: true, controle: true }).teclado, true);
+  // p2 pede teclado mas só ganha controle (limite de 1 teclado por host)
+  assert.ok(js[1]({ acao: 'pedir', ownerId: 'dono', kind: 'screen', teclado: true }).success);
+  assert.equal(dono({ acao: 'responder', de: 'p2', aceitar: true, teclado: true, controle: true }).teclado, false);
+  // p3 e p4 entram com controle
+  assert.ok(js[2]({ acao: 'pedir', ownerId: 'dono', kind: 'screen' }).success);
+  assert.ok(dono({ acao: 'responder', de: 'p3', aceitar: true, controle: true }).success);
+  assert.ok(js[3]({ acao: 'pedir', ownerId: 'dono', kind: 'screen' }).success);
+  assert.ok(dono({ acao: 'responder', de: 'p4', aceitar: true, controle: true }).success);
+  // 5o jogador é recusado (máximo 4)
+  assert.match(js[4]({ acao: 'pedir', ownerId: 'dono', kind: 'screen' }).error, /já está passando/);
+  assert.equal(s.servidor.sessoes.size, 4);
+  s.ultimos();
+  // Sinalização direcionada chega só no jogador certo
+  assert.ok(dono({ acao: 'sinal', para: 'p2', dados: { ok: 2 } }).success);
+  assert.deepEqual(s.ultimos(), [['p2', { acao: 'sinal', dados: { ok: 2 } }]]);
+  // Parar 1 jogador mantém os outros 3
+  assert.ok(dono({ acao: 'parar', para: 'p2' }).success);
+  assert.equal(s.servidor.sessoes.size, 3);
+  // Parar sem alvo encerra todos os restantes
+  assert.ok(dono({ acao: 'parar' }).success);
   assert.equal(s.servidor.sessoes.size, 0);
 });
 
@@ -138,7 +167,22 @@ test('app: liga o ajudante, só aceita comando de quem ligou e o atalho toma de 
   p.atalhos.get('Control+Alt+F12')();
   assert.deepEqual(p.avisos.at(-1), { tipo: 'tomar' });
   assert.equal(p.atalhos.size, 0);
-  assert.equal((await ponte({ plataforma: 'linux' }).controle.iniciar(p.sender, {})).ok, false);
+  assert.equal((await ponte({ plataforma: 'darwin' }).controle.iniciar(p.sender, {})).ok, false);
+});
+
+test('app: Linux usa Ctrl+Shift+F12, aceita Wayland sem sourceId e suporta múltiplos slots', async () => {
+  const p = ponte({ plataforma: 'linux' });
+  const r1 = await p.controle.iniciar(p.sender, { sourceId: '', teclado: true, slot: 'p1' });
+  const r2 = await p.controle.iniciar(p.sender, { sourceId: '', teclado: false, slot: 'p2' });
+  assert.ok(r1.ok && r1.controle && r2.ok && r2.controle);
+  assert.equal(p.controle.slots.size, 2);
+  assert.ok(p.atalhos.has('Control+Shift+F12'), 'Linux não pode usar Ctrl+Alt+F12 (troca TTY)');
+  p.controle.dados(p.sender, new Uint8Array([8]), 'p2');
+  await espera(() => p.avisos.some(a => a.tipo === 'vibra' && a.slot === 'p2'));
+  p.controle.parar('p1');
+  assert.equal(p.controle.slots.size, 1);
+  p.atalhos.get('Control+Shift+F12')();
+  assert.equal(p.controle.slots.size, 0);
 });
 
 test('app: parar enquanto procura a tela não deixa o ajudante ligar depois', async () => {
