@@ -3743,7 +3743,8 @@ body.theme-light .cassino-jornal-caixa {
 }
 .faz-hud-tl > *, .faz-hud-bl > *, .faz-hud-br > * { pointer-events: auto; }
 .faz-hud-tl[hidden], .faz-hud-bl[hidden], .faz-hud-br[hidden] { display: none; }
-.faz-hud-tl { left: .65rem; top: .65rem; flex-direction: column; align-items: flex-start; }
+/* Embaixo, logo acima do Estoque: em cima a lista do Marco tapava os primeiros canteiros. */
+.faz-hud-tl { left: .65rem; bottom: 3.6rem; flex-direction: column; align-items: flex-start; }
 .faz-hud-bl { left: .65rem; bottom: .65rem; }
 .faz-hud-br { right: .65rem; bottom: .65rem; }
 
@@ -4832,8 +4833,26 @@ body.theme-light .cassino-jornal-caixa {
   font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: 1.3rem !important; letter-spacing: .02em;
 }
 
-/* Todos os cards internos (Classificados, Ajudas, Trocas, Vila, Mutirão) em 9-slice */
-.jornal-card,
+/* Vila e Medalhas vieram do painel escuro: aqui dentro usam a tinta e o papel escolhidos,
+   senão no creme ficava letra clara no claro ou escura no verde. */
+.cassino-jornal-caixa :is(.faz-conq-card, .faz-conq-resumo) {
+  border: 1.5px solid var(--linha) !important; border-image: none !important;
+  background: var(--papel-card) !important; color: var(--tinta);
+}
+.cassino-jornal-caixa .faz-conq-card.pronta { border-color: var(--selo-ouro) !important; box-shadow: 0 0 0 1.5px var(--selo-ouro), 3px 3px 0 rgb(0 0 0 / 24%) !important; }
+.cassino-jornal-caixa :is(.faz-conq-resumo-topo strong, .faz-conq-resumo-topo small, .faz-conq-card small b) { color: var(--tinta); }
+.cassino-jornal-caixa :is(.faz-conq-premio, .faz-conq-prontas, .vila-tag, .vila-max-txt) { color: color-mix(in srgb, var(--selo-ouro) 62%, var(--tinta)); }
+.cassino-jornal-caixa :is(.faz-conq-barra, .faz-conq-prog, .vila-prog-trilha) { background: color-mix(in srgb, var(--tinta) 22%, var(--papel-esc)); }
+.cassino-jornal-caixa .vila-coop-info :is(h4, b) { color: var(--tinta); }
+.cassino-jornal-caixa .vila-coop-info small { color: var(--tinta-suave); }
+.cassino-jornal-caixa :is(.vila-estagio, .vila-mural-item, .vila-bolha) {
+  background: var(--papel-esc); border: 1px solid var(--linha); color: var(--tinta);
+}
+.cassino-jornal-caixa .vila-estagio b, .cassino-jornal-caixa :is(.vila-mural-txt, .vila-mural-txt b, .vila-bolha b, .vila-aplauso-cnt) { color: var(--tinta); }
+.cassino-jornal-caixa .vila-mural-txt small { color: var(--tinta-suave); }
+
+/* Cards internos de Vila, Mutirão e Trocas em 9-slice. Os .jornal-card ficam de fora: moram no papel
+   do Jornal, com tinta escura, e a moldura verde deixava a letra ilegível. */
 .vila-secao,
 .vila-card,
 .mutirao-card,
@@ -4844,20 +4863,6 @@ body.theme-light .cassino-jornal-caixa {
   background: none !important;
   box-shadow: 3px 3px 0 rgb(0 0 0 / 38%) !important;
   image-rendering: pixelated;
-}
-.jornal-card.destaque,
-.jornal-card.ajuda {
-  border-image-source: var(--px-card-pode) !important;
-}
-.jornal-card .mini-moldura {
-  width: 46px !important; height: 46px !important;
-  border-radius: 0 !important;
-  border: 5px solid transparent !important;
-  border-image: url(cassino/ui/card-placar.png) 6 fill / 5px stretch !important;
-  background: none !important;
-}
-:root[data-theme="claro"] .jornal-card .mini-moldura {
-  border-image-source: url(cassino/ui/card-jogo-claro.png) !important;
 }
 .jornal-info strong {
   font-family: var(--px-fonte) !important; font-weight: 400 !important; font-size: 1.12rem !important;

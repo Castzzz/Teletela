@@ -472,11 +472,12 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   const por = (el, html) => { if (cache.get(el) !== html) { el.innerHTML = html; cache.set(el, html); } };
   // Temporada 2: o clicker mora no painel da direita (placar, alavanca, compras) e em volta do
   // salão (elevador, eventos). Cada andar é um salão com as mesmas regras (R.vistaAndar).
-  let andarVisto = 'terreo';
+  let andarVisto = 'terreo', meuAndar = 'terreo'; // meuAndar: onde você estava antes de visitar alguém
   const clickerUI = criarClickerUI({ painel: $('.ck-painel'), cenaEl: $('.cassino-cena[data-cena="cassino"]'), estado: () => e, agora, acao, showToast, voar, tocar,
     fx: { estourarTela, voarCoinsHud },
     teste: () => teste, visivel: () => ativo() && cena === 'cassino' && !visitando, editando: () => editando,
-    abrirLoja: aba => abrirLoja(aba), abrirCardapio: () => abrirAjudaBar(), andar: () => andarVisto, irAndar: id => irAndar(id) });
+    abrirLoja: aba => abrirLoja(aba), abrirCardapio: () => abrirAjudaBar(), andar: () => andarVisto, irAndar: id => irAndar(id),
+    visita: () => (visitando && ativo() && cena === 'cassino' ? visitando : null) });
   function irAndar(id) {
     const novo = R.ehAndar(id) ? id : 'terreo';
     if (novo === andarVisto) return;
@@ -491,7 +492,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   let vistaCache = null;
   function salaVista() {
     const base = vendo();
-    if (visitando || !base?.clicker || !R.ehAndar(andarVisto)) return base;
+    if (!base?.clicker || !R.ehAndar(andarVisto) || !CK.andarAberto(base.clicker, andarVisto)) return base;
     if (vistaCache?.base !== base || vistaCache.andar !== andarVisto) vistaCache = { base, andar: andarVisto, v: R.vistaAndar(base, andarVisto) };
     return vistaCache.v;
   }
@@ -5546,6 +5547,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const r = await pedir('visitar', { chave });
     if (r.erro) return showToast(r.erro, 'error');
     fecharLoja(); fecharJornal();
+    if (!visitando) meuAndar = andarVisto;
+    if (visitando?.chave !== r.amigo.chave) irAndar('terreo'); // toda visita entra pela porta
     visitando = r.amigo;
     $('.cassino-visitando').hidden = false;
     const tit = $('.cassino-visitando .visita-titulo') || $('.cassino-visitando span');
@@ -5562,6 +5565,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (r.amigo && visitando?.chave === chave) { visitando = r.amigo; desenhar(); }
   }
   function sairDaVisita() {
+    if (visitando) andarVisto = meuAndar;
     visitando = null; assinatura = ''; assinaturaFaz = '';
     editandoFaz = false; rascunhoFaz = null; fecharPainelFaz();
     $('.cassino-visitando').hidden = true;

@@ -2483,6 +2483,16 @@ test('barraquinha P2P: selo Artesanal (Maestria) rende bônus ao comprador e rec
   assert.equal(R.maiorNivelArtesanal(comp, 'pao'), 3);
   assert.ok(Math.abs(R.precoPrato(comp, 'pao') - precoNormal * 1.5) < 0.01, 'prato artesanal rende +50% no Bar');
 
+  // O selo vai embora com o item: revender por outro caminho não deixa selo pros pães comuns
+  {
+    const x = R.novoEstado(t0); x.fichas = 1e4; x.despensa = { pao: 0 };
+    R.acoes.comprarDaBarraca(x, { item: 'pao', qtd: 10, preco: 50, artesanal: 3 });
+    assert.ok(R.acoes.porNaBarraca(x, 0, 'pao', 8, 50, t0).ok);
+    R.avancar(x, t0 + 1000);
+    assert.equal(R.qtdArtesanal(x, 'pao'), 2, 'sobram só os selos dos 2 pães que ficaram');
+    x.despensa.pao = 0; R.avancar(x, t0 + 2000); x.despensa.pao = 10;
+    assert.equal(R.maiorNivelArtesanal(x, 'pao'), 0);
+  }
   // Encher caixa da Carga consome artesanal e paga +50%
   comp.carga = { destino: 'porto', vence: t0 + R.HORA, caixas: [{ item: 'pao', qtd: 2, paga: 100, cheia: false, ajuda: false }] };
   const rCx = R.acoes.encherCaixa(comp, 0, t0);

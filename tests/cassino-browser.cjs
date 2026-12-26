@@ -212,6 +212,8 @@ app.whenReady().then(async () => {
   await click(a, '[data-friend-dock-toggle]');
   await until(a, 'Boolean(document.querySelector(".friend-dock [data-visitar=demo-gg]"))');
   await print(a, '4-amigos');
+  await click(a, '[data-cena-aba="cassino"]');
+  await click(a, '.ck-pisos [data-ck-andar-ir="a1"]'); // sai do 1º andar e tem que voltar pra ele
   await click(a, '.friend-dock [data-visitar="demo-gg"]');
   await until(a, '!document.querySelector(".cassino-visitando").hidden && document.querySelectorAll(".obj-sinuca").length >= 2');
   const antesAjuda = await saldo();
@@ -219,7 +221,15 @@ app.whenReady().then(async () => {
   await until(a, 'document.querySelector(".cassino-ajudar").disabled');
   await until(a, `Number(document.querySelector("#carteira-21").lastElementChild.textContent.replace(/\\D/g, "")) > ${antesAjuda}`);
   await print(a, '5-visita-gg');
+  // Na visita dá pra subir nos andares que o amigo abriu, sem o painel nem os eventos de quem visita
+  if (await js(a, 'document.querySelectorAll(".ck-pisos .ck-piso").length') !== 3) throw Error('A visita não mostra os 3 andares do GG');
+  if (!await js(a, 'document.querySelector(".ck-painel").hidden')) throw Error('O painel da alavanca apareceu na visita');
+  await click(a, '.ck-pisos [data-andar="a2"]');
+  await until(a, 'document.querySelector(".ck-placa-andar").dataset.andar === "a2" && document.querySelectorAll(".obj-poker").length >= 1 && !document.querySelector(".obj-sinuca")');
+  await print(a, '5-visita-gg-andar2');
   await click(a, '.cassino-voltar');
+  await until(a, 'document.querySelector(".ck-placa-andar").dataset.andar === "a1" && !document.querySelector(".ck-painel").hidden'); // volta pro andar em que você estava
+  await click(a, '.ck-pisos [data-ck-andar-ir="terreo"]');
   await until(a, 'document.querySelector(".cassino-visitando").hidden');
   await click(a, '[data-friend-dock-toggle]'); // aberta, a barra de amigos tapa o salão
 

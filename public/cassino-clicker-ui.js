@@ -52,7 +52,7 @@ const bonusPct = v => `+${Math.round(v * 100)}%`;
 const listaNomes = ids => ids.map(id => K.MAQ[id].nome).join(ids.length > 2 ? ', ' : ' e ').replace(/, ([^,]*)$/, ' e $1');
 const TOTAL_CONQ = Object.keys(K.CONQUISTAS).length;
 
-export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast, voar, tocar, fx, teste, visivel, editando, abrirLoja, abrirCardapio, andar, irAndar }) {
+export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast, voar, tocar, fx, teste, visivel, editando, abrirLoja, abrirCardapio, andar, irAndar, visita = () => null }) {
   // cliques ainda não mandados e os que estão a caminho (somam no contador até a resposta chegar)
   let pend = 0, pendValor = 0, enviando = 0, enviandoN = 0, timerLote = 0, sementeVista = null;
   let qtd = 1; // 1, 10, 100 ou 'max' nas compras do painel
@@ -638,9 +638,12 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
         const dica = `${a.nome} (${a.tema}): à venda por ${fmtF(a.custo)} F$ (libera ${listaNomes(liberaDo(a))})`;
         return `<li><button type="button" class="ck-piso proximo${pode ? ' pode' : ''}" data-andar="${a.id}" data-ck-loja="predioF" title="${esc(dica)}" aria-label="${esc(dica)}"><span class="ck-sigla">${a.sigla}</span><small>${pode ? 'Abrir' : fmtF(a.custo)}</small></button></li>`;
       }
-      const n = nNoAndar(e, a.id), dica = `${a.nome} — ${a.tema}: ${n} ${n === 1 ? 'mesa' : 'mesas'}`;
-      return `<li><button type="button" class="ck-piso${a.vip ? ' vip' : ''}" data-andar="${a.id}" data-ck-andar-ir="${a.id}" aria-pressed="${a.id === atual}" title="${esc(dica)}" aria-label="${esc(dica)}"><span class="ck-sigla">${a.sigla}</span><small>${n}</small></button></li>`;
+      return pisoAberto(e, a, atual);
     }).join('');
+  }
+  function pisoAberto(e, a, atual) {
+    const n = nNoAndar(e, a.id), dica = `${a.nome} — ${a.tema}: ${n} ${n === 1 ? 'mesa' : 'mesas'}`;
+    return `<li><button type="button" class="ck-piso${a.vip ? ' vip' : ''}" data-andar="${a.id}" data-ck-andar-ir="${a.id}" aria-pressed="${a.id === atual}" title="${esc(dica)}" aria-label="${esc(dica)}"><span class="ck-sigla">${a.sigla}</span><small>${n}</small></button></li>`;
   }
 
   const marcoInfo = n => {
@@ -759,7 +762,22 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     return partes.length ? partes.join(' · ') : 'Ganhe conquistas e ative o cardápio do bar pra multiplicar!';
   }
 
+  // Na casa de um amigo: só o elevador (dos andares que essa pessoa já abriu) e a placa.
+  function desenharVisita(e) {
+    painel.hidden = true; camada.hidden = !e.clicker;
+    cenaEl.classList.toggle('com-clicker', Boolean(e.clicker));
+    if (!e.clicker) return;
+    const abertos = K.andaresAbertos(e.clicker), aqui = abertos.find(a => a.id === andar()) || K.ANDAR.terreo;
+    por($('.ck-pisos'), [...abertos].reverse().map(a => pisoAberto(e, a, aqui.id)).join(''));
+    const placa = $('.ck-placa-andar');
+    placa.dataset.andar = aqui.id; placa.hidden = false;
+    por(placa, `<span class="ck-sigla">${aqui.sigla}</span><span class="ck-placa-txt"><b>${esc(aqui.nome)}</b><small>${esc(aqui.tema)}</small></span>`);
+  }
+
   function desenhar() {
+    const amigo = visita();
+    camada.classList.toggle('visita', Boolean(amigo));
+    if (amigo) return desenharVisita(amigo.estado);
     const e = estado();
     const ligado = Boolean(e?.clicker) && visivel();
     painel.hidden = !ligado; camada.hidden = !ligado;

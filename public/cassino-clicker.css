@@ -170,6 +170,7 @@
 .ck-camada { position: absolute; inset: 0; z-index: 3000; pointer-events: none; }
 .ck-camada[hidden] { display: none; }
 .ck-camada > * { pointer-events: auto; }
+.ck-camada.visita > :not(.ck-elevador, .ck-placa-andar) { display: none; }
 .ck-elevador {
   position: absolute; left: .5rem; top: 50%; translate: 0 -50%; display: grid; gap: .32rem; padding: .4rem;
   border-radius: 12px; background: linear-gradient(180deg, rgb(28 21 44 / 94%), rgb(17 13 28 / 94%));

@@ -1710,6 +1710,7 @@ function avancarMinutos(e, agora) {
   garantirCarga(e, agora);
   garantirBanquete(e, agora);
   avancarBarracaNpc(e, agora);
+  apararArtesanais(e);
   const mAtual = marcoFazenda(e);
   if (mAtual > (e.marcoMax || 1)) e.marcoMax = mAtual;
   return e;
@@ -3482,6 +3483,15 @@ export function consumirArtesanal(e, item, qtd) {
   }
   if ((a[0] || 0) <= 0 && (a[1] || 0) <= 0 && (a[2] || 0) <= 0) delete e.artesanais[item];
   return bonusSoma / qtd;
+}
+// O selo sai junto com o item: o que foi embora por um caminho que não paga bônus (feira, barraquinha,
+// receita) não pode deixar selo sobrando pros itens comuns que chegarem depois.
+export function apararArtesanais(e) {
+  for (const [item, a] of Object.entries(e.artesanais || {})) {
+    let sobra = (a[0] || 0) + (a[1] || 0) + (a[2] || 0) - (e.despensa?.[item] || 0);
+    for (let i = 0; i < 3 && sobra > 1e-6; i++) { const sai = Math.min(a[i] || 0, sobra); a[i] -= sai; sobra -= sai; }
+    if (!(a[0] > 0.01 || a[1] > 0.01 || a[2] > 0.01)) delete e.artesanais[item];
+  }
 }
 export function recompensaSocialBarraca(vendedor, comprador, oferta, vendedorChave, compradorChave, agora) {
   virarDia(vendedor, agora);
