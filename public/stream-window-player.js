@@ -43,7 +43,7 @@ window.addEventListener('keydown', event => {
     toggleFullscreen();
   }
 });
-for (const name of ['pointermove', 'pointerdown', 'focusin', 'focusout']) stage.addEventListener(name, revealControls);
+for (const name of ['pointermove', 'pointerdown', 'wheel', 'focusin', 'focusout']) stage.addEventListener(name, revealControls);
 window.addEventListener('pagehide', () => {
   clearTimeout(idleTimer);
   // Libera só o player: fechar a janela não encerra a transmissão na sala.

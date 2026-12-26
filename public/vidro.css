@@ -1044,12 +1044,12 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
 @media (min-width: 761px) {
   :root[data-vidro] .stage-controls-bar { height: auto; border-radius: 30px; padding: 8px 14px; }
   :root[data-vidro] .stage-controls-bar .reactions-bar { background: transparent; border: 0; box-shadow: none; }
-  :root[data-vidro] .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) {
+  :root[data-vidro] .stage-controls-bar :is(.reaction-trigger, .btn-control-icon:has(.control-label), #stage-more > summary) {
     flex-direction: column; gap: 5px; width: auto; height: auto; min-width: 58px; padding: 2px 4px;
-    background: transparent; border-radius: 14px; color: var(--text-normal); font-size: 11.5px; font-weight: 600;
+    background: transparent; border-radius: 14px; color: var(--text-normal); font-size: 11.5px; font-weight: 600; line-height: 16px;
   }
-  :root[data-vidro] .stage-controls-bar .stage-controls-right .control-label { font-size: 11.5px; }
-  :root[data-vidro] .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) .icon-svg {
+  :root[data-vidro] .stage-controls-bar .control-label { font-size: 11.5px; }
+  :root[data-vidro] .stage-controls-bar :is(.reaction-trigger, .btn-control-icon:has(.control-label), #stage-more > summary) .icon-svg {
     box-sizing: content-box; width: 20px; height: 20px; padding: 11px; border-radius: 50%;
     background: var(--vidro-peca); box-shadow: inset 0 1px 0 var(--vidro-brilho);
     transition: background-color 200ms var(--vidro-curva), color 200ms var(--vidro-curva);
@@ -1057,15 +1057,21 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   /* Com uma atividade aberta a mesa precisa da altura: a barra fica compacta, só os ícones
      (o nome continua no title). Na tela de escolha sobra altura, então os nomes ficam. Com os nomes, o fim do poker ia pra trás da borda da mesa. */
   :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])):not(:has(#salao-jogos:not([hidden]))) .stage-controls-bar { padding: 6px 12px; margin-bottom: 10px; }
-  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])):not(:has(#salao-jogos:not([hidden]))) .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) { gap: 0; min-width: 0; font-size: 0; }
+  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])):not(:has(#salao-jogos:not([hidden]))) .stage-controls-bar :is(.reaction-trigger, .btn-control-icon:has(.control-label), #stage-more > summary) { gap: 0; min-width: 0; font-size: 0; }
   :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])):not(:has(#salao-jogos:not([hidden]))) .stage-controls-bar .control-label { display: none; }
-  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])):not(:has(#salao-jogos:not([hidden]))) .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) .icon-svg { padding: 9px; }
+  :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])):not(:has(#salao-jogos:not([hidden]))) .stage-controls-bar :is(.reaction-trigger, .btn-control-icon:has(.control-label), #stage-more > summary) .icon-svg { padding: 9px; }
   /* Tela baixa (1366×768): compacta também na escolha, senão cobre os cartões. */
   @media (max-height: 860px) {
     :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar { padding: 6px 12px; margin-bottom: 10px; }
-    :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) { gap: 0; min-width: 0; font-size: 0; }
+    :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar :is(.reaction-trigger, .btn-control-icon:has(.control-label), #stage-more > summary) { gap: 0; min-width: 0; font-size: 0; }
     :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar .control-label { display: none; }
-    :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar :is(.reaction-trigger, .stage-controls-right .btn-control-icon:has(.control-label), #stage-more > summary) .icon-svg { padding: 9px; }
+    :root[data-vidro] .stage-section:has(#mesa-21:not([hidden])) .stage-controls-bar :is(.reaction-trigger, .btn-control-icon:has(.control-label), #stage-more > summary) .icon-svg { padding: 9px; }
+  }
+  /* Palco apertado (chat aberto numa janela pequena): todos só com o ícone. */
+  @container (max-width: 600px) {
+    :root[data-vidro] .stage-controls-bar.has-streams :is(.reaction-trigger, .btn-control-icon:has(.control-label), #stage-more > summary) { gap: 0; min-width: 0; font-size: 0; line-height: 0; }
+    :root[data-vidro] .stage-controls-bar.has-streams .control-label { display: none; }
+    :root[data-vidro] .stage-controls-bar.has-streams #stage-more > summary::after { content: none; }
   }
   /* #stage-controls-bar (id) nos estados: a regra base leva o peso do #stage-more e ganhava deles. */
   :root[data-vidro] #stage-controls-bar :is(.reaction-trigger, .btn-control-icon, #stage-more > summary):hover .icon-svg { background: var(--vidro-peca-hover); }
@@ -1073,6 +1079,15 @@ html.has-personal-wallpaper[data-vidro][data-theme="claro"] { --vidro-a: .72; --
   :root[data-vidro] #stage-controls-bar #stage-more[open] > summary .icon-svg { background: var(--text-header); color: rgb(var(--vidro-base)); }
   :root[data-vidro] .stage-controls-bar #stage-more > summary::after { content: 'Mais'; }
   :root[data-vidro] .stage-controls-bar :is(.reaction-trigger, .btn-control-icon, #stage-more > summary):hover { background: transparent; color: var(--text-header); }
+}
+
+/* Volume da transmissão: mesmo vidro denso do menu Mais, crescendo do botão. */
+@container (min-width: 640.02px) {
+  :root[data-vidro] .stage-volume .stream-volume-control {
+    bottom: calc(100% + 14px); padding: 6px 10px; border: 1px solid var(--vidro-borda);
+    background: var(--vidro-reflexo), rgb(var(--vidro-base) / .9);
+    box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 16px 40px rgb(0 0 0 / .35);
+  }
 }
 
 /* Barras de rolagem finas e arredondadas. */

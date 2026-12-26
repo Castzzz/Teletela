@@ -23,7 +23,23 @@ async function until(win, code) {
   }
   throw new Error('Estado esperado: ' + code);
 }
+// Sem monitor (npm run teste:tela) tudo roda offscreen; COM_TELA=1 num compositor confere também a tela cheia nativa.
+const SEM_TELA = process.env.COM_TELA !== '1';
 const timeout = setTimeout(() => { console.error('Tempo esgotado'); app.exit(1); }, 90000);
+// Sem monitor a janela filha não obedece ao tamanho: abre a mesma página direto e mede.
+async function conferirTamanhos() {
+  for (const [largura, altura] of [[960, 580], [500, 340], [320, 240]]) {
+    const win = new BrowserWindow({ width: largura, height: altura, webPreferences: { offscreen: true, backgroundThrottling: false } });
+    await win.loadURL('telinha://app/stream-window.html');
+    win.setContentSize(largura - 1, altura); await pause(200); win.setContentSize(largura, altura);
+    await until(win, `innerWidth === ${largura}`);
+    const r = await js(win, `(() => { document.querySelector('#stream-name').textContent = 'Um nome muito comprido para testar a transmissão em janela pequena'; document.querySelector('#pin-on-top').hidden = false;
+      const q = s => document.querySelector(s).getBoundingClientRect(), c = q('#player-controls'), v = q('#player-volume'), a = q('.player-actions');
+      return { dentro: c.left >= 0 && c.right <= innerWidth && v.left >= c.left && a.right <= c.right && document.documentElement.scrollWidth <= innerWidth, bate: v.right > a.left && v.bottom > a.top && a.bottom > v.top, barra: Math.round(q('#player-volume input').width) }; })()`);
+    assert(r.dentro && !r.bate && r.barra >= 40, `Controles apertados em ${largura}: ${JSON.stringify(r)}`);
+    win.destroy();
+  }
+}
 let call;
 app.whenReady().then(async () => {
   handleAppProtocol();
@@ -44,9 +60,17 @@ app.whenReady().then(async () => {
   async function open(name) {
     const win = new BrowserWindow({ width: 1100, height: 780, show: true, webPreferences: {
       preload: path.join(__dirname, '../electron/preload.cjs'), contextIsolation: true,
-      nodeIntegration: false, backgroundThrottling: false, partition: name
+      nodeIntegration: false, backgroundThrottling: false, partition: name, offscreen: SEM_TELA
     } });
     handleAppProtocol(win.webContents.session);
+    if (SEM_TELA) { // a janela filha também precisa ser desenhada só na memória, senão o Electron cai
+      const original = win.webContents.setWindowOpenHandler.bind(win.webContents);
+      win.webContents.setWindowOpenHandler = fn => original(args => {
+        const r = fn(args);
+        if (r.overrideBrowserWindowOptions) r.overrideBrowserWindowOptions.webPreferences.offscreen = true;
+        return r;
+      });
+    }
     setupStreamWindow(win, shell);
     await win.loadURL(roomUrl(call.url));
     await until(win, 'Boolean(window.appState?.myId)');
@@ -95,10 +119,37 @@ app.whenReady().then(async () => {
   await until(viewer, 'originalMixer.volumePercent === 175');
   await click(viewer, '#stream-volume-text');
   await until(viewer, `originalMixer.volumePercent === 100 && document.getElementById('tile-volume-${key}').value === '100'`);
+  // O volume é um botão como os outros; o controle abre em cima dele, dentro da janela, e fecha no Esc.
+  const pasta = process.env.PRINTS || '/tmp';
+  for (const visual of ['classico', 'terminal', 'vidro']) {
+    await js(viewer, `window.aplicarVisual('${visual}');void 0`);
+    await until(viewer, visual === 'vidro' ? "'vidro' in document.documentElement.dataset" : `document.documentElement.dataset.visual === '${visual}'`);
+    for (const largura of [1100, 1920]) {
+      viewer.setSize(largura, 900); await pause(500);
+      const estreito = await js(viewer, "getComputedStyle(document.querySelector('#btn-stage-volume')).display === 'none'");
+      if (!estreito) {
+        await click(viewer, '#btn-stage-volume');
+        await until(viewer, "document.querySelector('#btn-stage-volume').getAttribute('aria-expanded') === 'true' && document.querySelector('#stream-volume-control').checkVisibility()");
+        await pause(300);
+      }
+      fs.writeFileSync(path.join(pasta, `barra-${visual}-${largura}.png`), (await viewer.webContents.capturePage()).toPNG());
+      const medida = await js(viewer, `(() => { const r = s => document.querySelector(s).getBoundingClientRect(), p = r('#stage-section'), c = r('#stream-volume-control'), b = [...document.querySelectorAll('#stage-controls-bar :is(.btn-control-icon, .reaction-trigger)')].filter(x => x.checkVisibility()).map(x => x.getBoundingClientRect());
+        return { fora: [c, ...b].some(x => x.left < p.left - 1 || x.right > p.right + 1), bate: b.some((x, i) => b.some((y, j) => j > i && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1)), alturas: [...new Set(b.map(x => Math.round(x.height)))] }; })()`);
+      assert(!medida.fora && !medida.bate, `Barra apertada em ${visual} ${largura}: ${JSON.stringify(medida)}`);
+      if (visual === 'vidro' && !estreito) assert(medida.alturas.length === 1, 'No Vidro todos os botões da barra têm a mesma altura: ' + medida.alturas);
+      if (!estreito) {
+        await js(viewer, "document.querySelector('#input-stream-volume').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));void 0");
+        await until(viewer, "!document.querySelector('#stream-volume-control').checkVisibility()");
+      }
+    }
+  }
+  viewer.setSize(1100, 780);
+  await js(viewer, "window.aplicarVisual('classico');void 0");
   const created = new Promise(resolve => viewer.webContents.once('did-create-window', resolve));
   await click(viewer, '#btn-stage-pip');
   const player = await created;
   await until(player, 'Boolean(document.querySelector("video")?.videoWidth)');
+  if (SEM_TELA) await player.webContents.insertCSS('* { transition: none !important; animation: none !important; }'); // offscreen sem foco não anda
   await js(viewer, "window.aplicarVisual('terminal');void 0");
   await until(player, "document.documentElement.dataset.visual === 'terminal' && getComputedStyle(document.querySelector('#player-controls')).borderRadius === '2px'");
   await js(viewer, "window.aplicarVisual('classico');void 0");
@@ -106,6 +157,18 @@ app.whenReady().then(async () => {
   // Um visual que saiu (Roda) cai no padrão também na janela de transmissão.
   await js(viewer, "window.aplicarVisual('roda');void 0");
   await until(player, "document.documentElement.dataset.visual === 'classico'");
+  // Volume dentro da janelinha: é o mesmo da sala, nos dois sentidos.
+  await until(player, 'document.querySelector("#player-volume input").value === "100"');
+  await js(player, 'const v=document.querySelector("#player-volume input");v.value="60";v.dispatchEvent(new Event("input",{bubbles:true}));void 0');
+  await until(viewer, "originalMixer.volumePercent === 60 && document.getElementById('input-stream-volume').value === '60'");
+  await js(player, 'document.querySelector("video").dispatchEvent(new WheelEvent("wheel",{deltaY:-100,bubbles:true,cancelable:true}));void 0');
+  await until(viewer, 'originalMixer.volumePercent === 65');
+  await js(player, 'window.dispatchEvent(new KeyboardEvent("keydown",{key:"m"}));void 0');
+  await until(viewer, "originalMixer.volumePercent === 0 && /silenciado/.test(document.querySelector('#btn-stage-volume').title)");
+  await click(player, '#player-volume [data-volume-mute]');
+  await until(player, 'document.querySelector("#player-volume input").value === "65"');
+  await js(viewer, "document.querySelector('#stream-volume-text').click();void 0");
+  await until(player, 'document.querySelector("#player-volume [data-volume-reset]").textContent === "100%"');
   assert(player.isResizable() && player.isMaximizable() && player.isFullScreenable(), 'Janela precisa permitir tamanho e tela cheia');
   assert(await js(player, 'document.querySelector("video").muted'), 'Player deve manter o áudio no mixer original');
   assert(await js(viewer, `appState.activeStreams.get('${key}').stream === originalStream`), 'Abrir janela não pode substituir o stream recebido');
@@ -119,7 +182,7 @@ app.whenReady().then(async () => {
   await click(player, '#fullscreen');
   await until(player, 'Boolean(document.fullscreenElement)');
   await pause(400);
-  assert(player.isFullScreen(), 'Tela cheia deve ocupar a janela nativa');
+  if (!SEM_TELA) assert(player.isFullScreen(), 'Tela cheia deve ocupar a janela nativa');
   await js(player, 'document.querySelector("#fullscreen").focus();void 0');
   const buttonPoint = await js(player, '(()=>{const r=document.querySelector("#fullscreen").getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()');
   player.webContents.sendInputEvent({ type: 'mouseMove', ...buttonPoint });
@@ -142,18 +205,21 @@ app.whenReady().then(async () => {
     await until(player, `document.documentElement.dataset.theme==='${theme}'`);
     await js(player, 'document.querySelector("#stream-player").dispatchEvent(new Event("pointermove"));void 0');
     await pause(150);
-    fs.writeFileSync(`/tmp/teletela-stream-${theme}.png`, (await player.webContents.capturePage()).toPNG());
+    fs.writeFileSync(path.join(pasta, `teletela-stream-${theme}.png`), (await player.webContents.capturePage()).toPNG());
     await js(viewer, "document.body.dataset.mobileView='sala';void 0");
     fs.writeFileSync(`/tmp/teletela-volume-${theme}.png`, (await viewer.webContents.capturePage()).toPNG());
   }
-  const larguraOriginal = await js(player, 'innerWidth');
-  player.webContents.setZoomFactor(Math.max(2, larguraOriginal / 500));
-  await until(player, 'innerWidth <= 540');
-  await js(player, 'document.querySelector("#stream-name").textContent="Um nome muito comprido para testar a transmissão em janela pequena";document.querySelector("#stream-player").dispatchEvent(new Event("pointermove"));void 0');
-  assert(await js(player, 'getComputedStyle(document.querySelector("#fullscreen span")).display === "none"'), 'Janela compacta deve mostrar botões só com ícones');
-  assert(await js(player, '(()=>{const r=document.querySelector("#player-controls").getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && document.documentElement.scrollWidth<=innerWidth})()'), 'Controles não podem transbordar em janela compacta');
-  fs.writeFileSync('/tmp/teletela-stream-compacto.png', (await player.webContents.capturePage()).toPNG());
-  player.webContents.setZoomFactor(1);
+  if (SEM_TELA) await conferirTamanhos();
+  else {
+    const larguraOriginal = await js(player, 'innerWidth');
+    player.webContents.setZoomFactor(Math.max(2, larguraOriginal / 500));
+    await until(player, 'innerWidth <= 540');
+    await js(player, 'document.querySelector("#stream-name").textContent="Um nome muito comprido para testar a transmissão em janela pequena";document.querySelector("#stream-player").dispatchEvent(new Event("pointermove"));void 0');
+    assert(await js(player, 'getComputedStyle(document.querySelector("#fullscreen span")).display === "none"'), 'Janela compacta deve mostrar botões só com ícones');
+    assert(await js(player, '(()=>{const r=document.querySelector("#player-controls").getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && document.documentElement.scrollWidth<=innerWidth})()'), 'Controles não podem transbordar em janela compacta');
+    fs.writeFileSync(path.join(pasta, 'teletela-stream-compacto.png'), (await player.webContents.capturePage()).toPNG());
+    player.webContents.setZoomFactor(1);
+  }
   player.close();
   await pause(250);
   assert(await js(viewer, `appState.activeStreams.get('${key}').stream === originalStream && originalStream.getVideoTracks()[0].readyState === 'live'`), 'Fechar player deve manter a transmissão');

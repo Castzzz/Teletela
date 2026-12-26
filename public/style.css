@@ -1210,9 +1210,18 @@ ul {
   white-space: nowrap;
 }
 
-.stream-volume-control {
-  flex-shrink: 0;
+.stage-volume { position: relative; flex-shrink: 0; }
+.stage-volume-icone { display: contents; }
+/* O controle abre em cima do botão. No palco estreito não tem botão: ele fica sempre na linha de cima. */
+@container (min-width: 640.02px) {
+  .stage-volume .stream-volume-control {
+    position: absolute; z-index: 50; bottom: calc(100% + 10px); left: 50%; translate: -50% 0;
+    padding: 6px 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 24%);
+  }
+  .stage-volume .stream-volume-control input[type="range"] { width: 150px; }
+  .stage-volume:not(.aberto) .stream-volume-control { display: none; }
 }
+@container (max-width: 640px) { .stage-volume #btn-stage-volume { display: none; } }
 
 .transmission-volume {
   --volume-color: var(--accent-brand);

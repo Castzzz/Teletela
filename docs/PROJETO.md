@@ -258,6 +258,11 @@ player está aberto, o vídeo do palco recebe apenas as tracks de áudio (ou fic
 O palco mostra um aviso de transmissão no popup. Trocar a transmissão do player restaura
 a anterior no palco; o áudio do popup continua audível mesmo ao focar outra aba.
 Navegador e Android mantêm o PiP anterior.
+
+**Volume da transmissão.** Na barra da call é um botão como os outros (`#btn-stage-volume`), que abre o controle em
+cima dele; no palco com menos de 640 px o controle fica direto na barra. A rodinha em cima do botão muda de 5 em 5%.
+A janela separada tem o mesmo controle (barra, rodinha no vídeo, setas e M): quem mexe no som é a sala
+(`lerVolume`/`mudarVolume` em `createStreamWindow`), então os dois lados andam juntos.
 Os controles do player somem após 3 segundos sem interação, inclusive com foco ou
 ponteiro parado nos botões. Eventos de mouse, foco e teclado revelam a barra novamente.
 **Fixar por cima** (5.5.0): botão de alfinete (`#pin-on-top`) na barra do player. O player
@@ -1640,12 +1645,11 @@ Coisas que já deram problema e o motivo:
     sem reconstruir canais ou fotos. Uma geração de consulta descarta detecções pendentes
     ao desligar o compartilhamento. O preload não expõe a lista de processos.
 
-- **Teste da janela de transmissão sem tela.** `tests/stream-window-browser.cjs` termina com
-  falha de segmentação (código 139) no prefixo headless (`--ozone-platform=headless`), mesmo no
-  código antigo: a janela destacada com vídeo precisa de um compositor. Rode com uma tela de verdade
-  (combinando com o dono) ou com um compositor virtual. Causa geral (19/12/2026): no Electron 42 com
-  `--ozone-platform=headless`, **qualquer** `BrowserWindow` sem `offscreen: true` dá core dump (até com
-  página em branco). Nos testes, toda janela leva `offscreen: true` (`voice-clips-browser` caía por isso).
+- **Teste da janela de transmissão sem tela.** No Electron 42 com `--ozone-platform=headless`, qualquer
+  `BrowserWindow` sem `offscreen: true` dá core dump (código 139), inclusive a janela filha aberta por
+  `window.open`. O `tests/stream-window-browser.cjs` põe `offscreen` também nela e roda em `npm run teste:tela`;
+  tela cheia nativa e tamanho da janela filha só com `COM_TELA=1` num compositor. Precisa do
+  `.cache/music-lab/` (`npm run music:build`).
 - **Animação de entrada com o app em segundo plano.** Com "Pausar animações em segundo plano" ligado,
   `animation-play-state: paused` congela as animações no primeiro quadro. Uma entrada que começa
   com opacidade baixa (a `chegada-na-call` de `sala.css`) deixa o cartão apagado até o app ganhar foco.

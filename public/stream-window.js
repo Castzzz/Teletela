@@ -1,4 +1,5 @@
 import { acompanharAparencia } from './window-appearance.js';
+import { setupStreamVolumeControl, syncStreamVolumeControl, volumeNaRodinha } from './stream-volume-control.js';
 
 const FIXADA = 'teletela_transmissao_fixada';
 
@@ -38,12 +39,33 @@ function ligarFixar(janela) {
   if (salva) aplicar(true); else mostrar(false);
 }
 
-// O vídeo compartilha o MediaStream recebido. O áudio continua no mixer da sala.
-export function createStreamWindow(onChange = () => {}) {
+// O vídeo compartilha o MediaStream recebido. O áudio continua no mixer da sala: o volume daqui é o mesmo de lá.
+export function createStreamWindow(onChange = () => {}, { lerVolume = () => 100, mudarVolume = () => {} } = {}) {
   let player = null;
   let currentId = null;
   let currentInfo = null;
   const isOpen = () => Boolean(player && !player.closed);
+
+  function syncVolume(userId) {
+    if (!isOpen() || currentId !== userId) return;
+    const controle = player.document.querySelector('#player-volume');
+    if (!controle) return; // a janela ainda está carregando
+    controle.classList.toggle('hidden', Boolean(currentInfo?.isLocal)); // a sua não toca som pra você
+    syncStreamVolumeControl(controle, lerVolume(userId), userId);
+  }
+  // Barra, rodinha em cima do vídeo e teclado (setas e M).
+  function ligarVolume(janela) {
+    const controle = janela.document.querySelector('#player-volume'), palco = janela.document.querySelector('#stream-player');
+    const mudar = pct => { if (currentId && !currentInfo?.isLocal) mudarVolume(currentId, pct); };
+    setupStreamVolumeControl(controle, mudar);
+    volumeNaRodinha(palco, controle, mudar);
+    janela.addEventListener('keydown', event => {
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+      const passo = { ArrowUp: 5, ArrowDown: -5 }[event.key];
+      if (passo && event.target.type !== 'range') { event.preventDefault(); mudar(Math.max(0, Math.min(300, lerVolume(currentId) + passo))); }
+      else if (event.key.toLowerCase() === 'm' && !event.repeat) controle.querySelector('[data-volume-mute]').click();
+    });
+  }
 
   function update(userId, info) {
     if (!isOpen() || currentId !== userId) return;
@@ -56,6 +78,7 @@ export function createStreamWindow(onChange = () => {}) {
     video.muted = true;
     if (video.srcObject !== info.stream) video.srcObject = info.stream;
     video.play().catch(() => {});
+    syncVolume(userId);
   }
 
   function close(userId = currentId) {
@@ -86,6 +109,7 @@ export function createStreamWindow(onChange = () => {}) {
       if (player !== opened || opened.closed) return;
       acompanharAparencia(opened);
       ligarFixar(opened);
+      ligarVolume(opened);
       update(currentId, currentInfo);
       opened.addEventListener('pagehide', () => {
         if (player !== opened) return;
@@ -100,5 +124,5 @@ export function createStreamWindow(onChange = () => {}) {
   }
 
   window.addEventListener('pagehide', () => close());
-  return { toggle, update, close, contains: userId => isOpen() && currentId === userId };
+  return { toggle, update, close, syncVolume, contains: userId => isOpen() && currentId === userId };
 }

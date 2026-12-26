@@ -19,7 +19,7 @@ import { setupSettingsLayout } from './settings-layout.js';
 import { createStreamWindow } from './stream-window.js';
 import { setInitialVideoDescription } from './stream-start-bitrate.js';
 import { preferirCodecVideo } from './video-codec.js';
-import { setupStreamVolumeControl, syncStreamVolumeControl, forgetStreamVolumeControl } from './stream-volume-control.js';
+import { setupStreamVolumeControl, syncStreamVolumeControl, syncVolumeButton, volumeNaRodinha, forgetStreamVolumeControl } from './stream-volume-control.js';
 import { profileIdentity, profileProof } from './profile-identity.js';
 import { criarSaudeConexao } from './saude-conexao.js';
 /**
@@ -4344,9 +4344,9 @@ function setupModals() {
     }
   });
 
-  setupStreamVolumeControl($('#stream-volume-control'), pct => {
-    if (appState.focusedStreamUserId) setStreamVolume(appState.focusedStreamUserId, pct);
-  });
+  const mudarVolumeAberta = pct => { if (appState.focusedStreamUserId) setStreamVolume(appState.focusedStreamUserId, pct); };
+  setupStreamVolumeControl($('#stream-volume-control'), mudarVolumeAberta);
+  volumeNaRodinha($('#stage-volume'), $('#stream-volume-control'), mudarVolumeAberta);
 
   $('#btn-stage-fullscreen')?.addEventListener('click', () => toggleStageFullscreen());
   $('#btn-stage-pip')?.addEventListener('click', toggleStagePip);
@@ -4517,7 +4517,7 @@ function toggleStageFullscreen(customTarget = null) {
 }
 
 // No desktop abre uma janela normal; nos outros clientes mantém o PiP nativo.
-const streamWindow = createStreamWindow(() => updateStageLayout());
+const streamWindow = createStreamWindow(() => updateStageLayout(), { lerVolume: getStreamVolume, mudarVolume: setStreamVolume });
 async function toggleStagePip() {
   if (document.pictureInPictureElement) {
     document.exitPictureInPicture().catch(() => {});
@@ -6334,12 +6334,14 @@ function setStreamVolume(userId, percent, { save = true } = {}) {
   syncStreamVolumeUi(userId);
 }
 
-// Deixa o slider da tela e o da barra de baixo (se ela estiver aberta) com o mesmo valor
+// Deixa o slider da tela, o da janela separada e o da barra de baixo com o mesmo valor
 function syncStreamVolumeUi(userId) {
   const pct = getStreamVolume(userId);
   syncStreamVolumeControl(document.getElementById(`tile-volume-control-${userId}`), pct, userId);
+  streamWindow.syncVolume(userId);
   if (userId === appState.focusedStreamUserId) {
     syncStreamVolumeControl($('#stream-volume-control'), pct, userId);
+    syncVolumeButton($('#btn-stage-volume'), pct);
   }
 }
 
@@ -6895,7 +6897,7 @@ function updateStageLayout() {
     if (appState.browsingHome || !appState.currentChannelId) renderServerHome();
     if (watchingLabel) watchingLabel.textContent = '';
     if (streamTabs) streamTabs.innerHTML = '';
-    $('#stream-volume-control')?.classList.add('hidden');
+    $('#stage-volume')?.classList.add('hidden');
     return;
   }
 
@@ -6969,7 +6971,7 @@ function updateStageLayout() {
   if (appState.activeStreams.has(appState.focusedStreamUserId)) syncStreamVolumeUi(appState.focusedStreamUserId);
   // Volume da barra de baixo só com uma transmissão de outra pessoa aberta (a sua não toca som pra você)
   const focused = appState.activeStreams.get(appState.focusedStreamUserId);
-  $('#stream-volume-control')?.classList.toggle('hidden', !focused || focused.isLocal);
+  $('#stage-volume')?.classList.toggle('hidden', !focused || focused.isLocal);
 }
 
 function cleanupUserConnections(userId) {
