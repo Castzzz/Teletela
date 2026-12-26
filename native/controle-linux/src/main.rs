@@ -5,6 +5,7 @@ mod protocol;
 mod uinput;
 
 use std::env;
+use std::ffi::c_void;
 use std::io::{self, Write};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,7 +28,7 @@ const MAX_FRAME_LEN: usize = 64;
 static SHUTDOWN: AtomicBool = AtomicBool::new(false);
 
 extern "C" {
-    fn read(fd: i32, buf: *mut u8, count: usize) -> isize;
+    fn read(fd: i32, buf: *mut c_void, count: usize) -> isize;
     fn signal(sig: i32, handler: extern "C" fn(i32)) -> usize;
     fn setpriority(which: i32, who: u32, prio: i32) -> i32;
 }
@@ -91,7 +92,7 @@ impl FrameReader {
 
     fn fill(&mut self) -> io::Result<bool> {
         let mut tmp = [0u8; 256];
-        let n = unsafe { read(STDIN_FD, tmp.as_mut_ptr(), tmp.len()) };
+        let n = unsafe { read(STDIN_FD, tmp.as_mut_ptr().cast(), tmp.len()) };
         if n < 0 {
             let err = io::Error::last_os_error();
             if err.kind() == io::ErrorKind::Interrupted || err.kind() == io::ErrorKind::WouldBlock {
