@@ -241,14 +241,17 @@ test('portais-motor: o bônus começa sem Portal nenhum e nenhum Portal passa do
   assert.ok(vistos >= 200);
 });
 
-test('portais-motor: a compra de 100× devolve quase o que custa na média e paga o custo 1 em cada 3 vezes', () => {
+test('portais-motor: a compra de 100× devolve perto do que custa quase sempre, sem passar de 100% na média', () => {
   const m = criarMotor({ aleatorio: semente(2027) });
-  const v = Array.from({ length: 6000 }, () => m.jogar(100, 'bonus').total / 100).sort((a, b) => a - b);
+  const v = Array.from({ length: 2000 }, () => m.jogar(100, 'bonus').total / 100).sort((a, b) => a - b);
   const media = v.reduce((a, b) => a + b, 0) / v.length;
   assert.ok(media > 85 && media < 100, `média de ${media.toFixed(1)}× numa compra de 100×`);
-  assert.ok(v[3000] > 50, `metade das compras paga menos de ${v[3000]}×`);
+  assert.ok(v[1000] > 70, `metade das compras paga menos de ${v[1000]}×`);
+  assert.ok(v[200] > 28, `1 em cada 10 compras paga menos de ${v[200]}×`);
+  const metade = v.filter(x => x >= 50).length / v.length;
+  assert.ok(metade > 0.75, `só ${(metade * 100).toFixed(0)}% das compras devolvem metade do custo`);
   const pagam = v.filter(x => x >= 100).length / v.length;
-  assert.ok(pagam > 0.29, `só ${(pagam * 100).toFixed(0)}% das compras devolvem o custo`);
+  assert.ok(pagam > 0.27, `só ${(pagam * 100).toFixed(0)}% das compras devolvem o custo`);
 });
 
 test('portais: a comemoração compara o prêmio com o que foi pago, não com a aposta', () => {

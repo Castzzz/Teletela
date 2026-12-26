@@ -58,12 +58,13 @@ export const ABERTURA_RAROS = [6, 4, 3];
 // precisam acertar o bastante pra eles nascerem, crescerem e se juntarem até o fim.
 export const ABERTURA_BONUS = [26, 20, 15, 12];
 
-// Somar antes de multiplicar faz os Portais crescerem bem mais no bônus. Pra compra pagar mais vezes
-// sem passar de 100% na média, os grupos do bônus pagam uma parte da tabela (a tela avisa) e o bônus
-// que rende menos que BONUS_FRACO × a aposta é sorteado de novo, até SORTEIOS_BONUS vezes ao todo.
-export const PAGA_BONUS = 0.275;
-export const BONUS_FRACO = 40;
-export const SORTEIOS_BONUS = 2;
+// O prêmio do bônus fica perto do que a compra custa (pedido do dono): o bônus que rende menos que
+// BONUS_FRACO × a aposta é sorteado de novo, até SORTEIOS_BONUS vezes ao todo, e vale o melhor deles.
+// Pra média não passar de 100%, os grupos do bônus pagam uma parte da tabela (a tela avisa).
+// Mexeu em um dos três, meça de novo com scripts/simular-portais.mjs.
+export const PAGA_BONUS = 0.135;
+export const BONUS_FRACO = 60;
+export const SORTEIOS_BONUS = 8;
 // 1 em 40 bônus é dourado: paga a tabela cheia. É dele que saem os prêmios enormes.
 export const CHANCE_DOURADO = 1 / 40;
 
@@ -469,7 +470,8 @@ export function criarMotor({ aleatorio = Math.random, ajustes = {} } = {}) {
       let ganho = 0;
       dourado = aleatorio() < aj.chanceDourado;
       for (let n = 0; n < aj.sorteiosBonus && (n === 0 || ganho < aposta * aj.bonusFraco); n++) {
-        ({ ganho, giros: bonus } = rodarBonus(aposta, base.girosGanhos, +(tetoValor - base.total).toFixed(2), dourado ? 1 : aj.pagaBonus));
+        const r = rodarBonus(aposta, base.girosGanhos, +(tetoValor - base.total).toFixed(2), dourado ? 1 : aj.pagaBonus);
+        if (n === 0 || r.ganho > ganho) ({ ganho, giros: bonus } = r);
       }
       total = +(total + ganho).toFixed(2);
     }
