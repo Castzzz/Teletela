@@ -19,6 +19,7 @@ function simularPerfil(nome, { sessoesDia, cargasPorDiaMax, horasFabricaDia, pro
   const passoMs = Math.round(R.DIA / sessoesDia);
   for (let dia = 0; dia < 30; dia++) {
     let cargasHoje = 0;
+    if (e.clicker) e.clicker.stats.dias = dia + 1; // entra todo dia
     for (let s = 0; s < sessoesDia; s++) {
       t += passoMs;
       const m = R.marcoFazenda(e);

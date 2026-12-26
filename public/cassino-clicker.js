@@ -11,14 +11,14 @@ export const ANDARES = [
   { id: 'terreo', nome: 'Térreo',   sigla: 'T',   tema: 'Boteco',            custo: 0 },
   { id: 'a1',     nome: '1º andar', sigla: '1',   tema: 'Cassino de bairro', custo: 67e3 },
   { id: 'a2',     nome: '2º andar', sigla: '2',   tema: 'Grande Salão',      custo: 2e9 },
-  { id: 'vip',    nome: 'Sala VIP', sigla: 'VIP', tema: 'Salão Imperial',    custo: 14e12,  vip: true },
+  { id: 'vip',    nome: 'Sala VIP', sigla: 'VIP', tema: 'Salão Imperial',    custo: 3e12,   vip: true },
 ];
 export const ANDAR = Object.fromEntries(ANDARES.map(a => [a.id, a]));
 export const COMUNS = ANDARES.filter(a => !a.vip).length - 1; // andares comuns compráveis
 
 // 12 jogos. custo/fps são da 1ª unidade; o boteco e o 1º andar sobem rápido (~16 a 30×) e o
-// Grande Salão e a VIP esticam a temporada: o último jogo sai perto do dia 13 pra quem joga 8 h por dia e
-// do dia 27 pra quem joga 15 min (scripts/simular-ritmo.mjs). Cada andar custa o mesmo que o 1º jogo que
+// Grande Salão e a VIP esticam a temporada: o último jogo sai perto do dia 13 pra quem joga 8 h por dia, 15 pra
+// 2 h e 23 pra quem joga 15 min, sem passar de uns 5 dias sem nada novo (RESUMO=1 em scripts/simular-temporada.mjs). Cada andar custa o mesmo que o 1º jogo que
 // libera. libera = andares comuns comprados que ele pede (ou 'vip'). O id é também a peça do salão (PECAS em cassino-regras.js).
 // pecas: com quantas unidades aparece cada mesa no salão (a 1ª com 1, a 2ª com…). Depois disso a
 // compra melhora o material das que já estão lá (materialDe).
@@ -30,11 +30,11 @@ export const MAQ = {
   vinte:      { nome: 'Mesa de 21',         libera: 1,     custo: 2e6,    fps: 240,   pecas: [1, 8, 20, 40] },
   roleta:     { nome: 'Roleta',             libera: 1,     custo: 60e6,   fps: 1.7e3, pecas: [1, 15, 40] },
   mesadados:  { nome: 'Mesa de dados',      libera: 2,     custo: 2e9,    fps: 12e3,  pecas: [1, 8, 20, 40] },
-  cavalos:    { nome: 'Corrida de cavalos', libera: 2,     custo: 40e9,   fps: 82e3,  pecas: [1, 20] },
-  poker:      { nome: 'Mesa de poker',      libera: 2,     custo: 900e9,  fps: 580e3, pecas: [1, 10, 20, 35, 60] },
-  bacara:     { nome: 'Bacará',             libera: 'vip', custo: 14e12,  fps: 4e6,   pecas: [1, 8, 20, 40], vip: true },
-  roletavip:  { nome: 'Roleta VIP',         libera: 'vip', custo: 130e12, fps: 28e6,  pecas: [1, 15, 35], vip: true },
-  pokervip:   { nome: 'Poker VIP',          libera: 'vip', custo: 900e12, fps: 180e6, pecas: [1, 12, 30], vip: true },
+  cavalos:    { nome: 'Corrida de cavalos', libera: 2,     custo: 60e9,   fps: 82e3,  pecas: [1, 20] },
+  poker:      { nome: 'Mesa de poker',      libera: 2,     custo: 500e9,  fps: 580e3, pecas: [1, 10, 20, 35, 60] },
+  bacara:     { nome: 'Bacará',             libera: 'vip', custo: 3e12,   fps: 4e6,   pecas: [1, 8, 20, 40], vip: true },
+  roletavip:  { nome: 'Roleta VIP',         libera: 'vip', custo: 40e12,  fps: 28e6,  pecas: [1, 15, 35], vip: true },
+  pokervip:   { nome: 'Poker VIP',          libera: 'vip', custo: 400e12, fps: 180e6, pecas: [1, 12, 30], vip: true },
 };
 export const IDS = Object.keys(MAQ);
 export const CRESCE = 1.15;
@@ -175,8 +175,8 @@ export function eventosInteiros(c, agora) {
 }
 
 // Fila na porta: enquanto você está fora junta freguês, e na volta tudo rende o dobro por um tempo
-// (10 min por hora fora, até 4 h). Vale mesmo que você saia de novo, até em jogo sem supervisor.
-export const FILA = { mult: 2, porHora: 10 * MIN, minimo: HORA, teto: 4 * HORA };
+// (15 min por hora fora, até 6 h). Vale mesmo que você saia de novo, até em jogo sem supervisor.
+export const FILA = { mult: 2, porHora: 15 * MIN, minimo: HORA, teto: 6 * HORA };
 export function chegar(c, fora, agora) {
   const dia = diaBrasilia(agora);
   if (c.ultDia !== dia) { c.ultDia = dia; c.stats.dias = (c.stats.dias || 0) + 1; conferirConquistas(c); }

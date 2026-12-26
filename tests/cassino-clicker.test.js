@@ -534,6 +534,7 @@ test('integração 6.0: cardápio por tier, harmonização rotativa (2 dias), te
   // Nível do Império (Marco 5 + Sala VIP -> Império Fartus, +3 vagas, +1 estrela)
   const vagasAntes = R.vagasCardapio(e);
   e.stats = { colheitas: 50, fabricas: 500, cargas: 50 };
+  e.clicker.stats.dias = 12;
   e.fabricas = { moinho: { fila: [] }, padaria: { fila: [] }, cafeteria: { fila: [] }, laticinio: { fila: [] }, confeitaria: { fila: [] } };
   e.arvores = [{ tipo: 'laranjeira' }, { tipo: 'laranjeira' }];
   e.bichos = { galinha: [{}, {}], vaca: [{}, {}, {}, {}] };
@@ -712,13 +713,13 @@ test('personagens: 15 prêmios inteiros por dia, depois 1/10, e o que sobra fica
   assert.equal(atender('fiado', T0 + 21 * K.HORA).menor, false);
 });
 
-test('fila na porta: 10 min de ×2 por hora fora, até 4 h, vale junto com a baleia e sem supervisor', () => {
+test('fila na porta: 15 min de ×2 por hora fora, até 6 h, vale junto com a baleia e sem supervisor', () => {
   const novo = () => { const c = K.novoClicker(T0); c.maq.domino = 20; return c; };
   const c = novo();
   assert.equal(K.chegar(c, 30 * K.MIN, T0), 0, 'saiu rapidinho: nada');
-  assert.equal(K.chegar(c, 6 * K.HORA, T0), K.HORA);
+  assert.equal(K.chegar(c, 4 * K.HORA, T0), K.HORA);
   assert.equal(K.chegar(c, 2 * K.HORA, T0 + K.MIN), 0, 'fila menor não corta a maior');
-  assert.equal(K.chegar(novo(), 200 * K.HORA, T0), 4 * K.HORA);
+  assert.equal(K.chegar(novo(), 200 * K.HORA, T0), 6 * K.HORA);
   // 2 h depois: 1 h em dobro e 1 h normal
   const fps = K.fpsBase(c, {});
   perto(K.fpsAgora(c, {}, T0), fps * 2);
@@ -727,9 +728,9 @@ test('fila na porta: 10 min de ×2 por hora fora, até 4 h, vale junto com a bal
   // com a baleia: ×8 só enquanto as duas valem
   const d = novo(); K.chegar(d, 6 * K.HORA, T0); d.buff = { tipo: 'baleia', mult: 4, ate: T0 + 100e3 };
   perto(K.avancarClicker(d, T0 + 200e3, {}, T0 + 200e3), fps * (100 * 8 + 100 * 2), 1e-6);
-  // fechou o app logo depois de chegar: a casa segue aberta as 4 h da fila, e não só as 2 h de sempre
+  // fechou o app logo depois de chegar: a casa segue aberta as 6 h da fila, e não só as 2 h de sempre
   const f = novo(); K.chegar(f, 24 * K.HORA, T0);
-  perto(K.avancarClicker(f, T0 + 10 * K.HORA, {}, T0), fps * 2 * 4 * 3600, 1e-6);
+  perto(K.avancarClicker(f, T0 + 10 * K.HORA, {}, T0), fps * 2 * 6 * 3600, 1e-6);
 });
 
 test('servidor: voltar depois de horas junta fila e conta o dia', () => {
@@ -738,7 +739,7 @@ test('servidor: voltar depois de horas junta fila e conta o dia', () => {
   assert.equal(c.stats.dias, 1); assert.ok(!c.fila);
   sala.passar(12 * K.HORA);
   c = ana.pedir('ver').estado.clicker;
-  assert.equal(c.fila.dura, 2 * K.HORA);
+  assert.equal(c.fila.dura, 3 * K.HORA);
   assert.equal(c.stats.dias, 1, 'ainda é o mesmo dia');
   sala.passar(24 * K.HORA);
   assert.equal(ana.pedir('ver').estado.clicker.stats.dias, 2);

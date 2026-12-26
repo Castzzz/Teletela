@@ -1,7 +1,8 @@
 // Ritmo da temporada no cassino com quatro jeitos de jogar: em que dia cada jogo abre.
 // 8h = o dia inteiro; 2h = todo dia; irregular = 3 h, nada, 40 min, 7 h, nada, 1 h; 15min = uma vez por dia.
 // Uso: node scripts/simular-ritmo.mjs [contas por perfil]   (PRECOS='{"poker":9e11}' testa outros preços)
-// Na 6.0.1 dava 6, 12, 14 e 24 dias pra abrir os 12 jogos; o alvo é perto de 13, 17, 20 e 27.
+// Só o cassino, com bônus da fazenda supostos: serve pra comparar preços rápido. O ritmo de verdade, com a
+// fazenda junto, sai de RESUMO=1 node scripts/simular-temporada.mjs 8h,2h,irregular,15min
 
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import * as K from '../public/cassino-clicker.js';

@@ -5,6 +5,9 @@
 //                            teto de minutos por dia (0 = sem). SETE=atual usa a regra do jogo.
 //   VIP=…, PRATO=…          outros preços da Sala VIP e outra velocidade da cozinha do bar (ver abaixo)
 //   DETALHE=1                mostra o que ficou faltando em cada conta
+//   FASES=1                  começo, meio e fim: quanto dura cada fase e quanta coisa nova aparece nela
+//   TESTE='{…}'              outras regras sem mexer no jogo: precos {poker: 9e11}, marcos {"4": {"Cargas": 12}},
+//                            maestria [h, h, h] e aposta (quantas vezes o ganho do dia passa pelos jogos)
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import * as R from '../public/cassino-regras.js';
 
@@ -16,6 +19,23 @@ if (process.env.VIP) {
   for (const m of Object.values(K.MELHORIAS)) if (ids.includes(m.maq)) m.custo = K.MAQ[m.maq].custo * K.TIERS.find(x => x.tem === m.tem).custo;
 }
 if (process.env.PRATO) process.env.PRATO.split(',').forEach((x, i) => { R.TETO_COZINHA[i] = Number(x); });
+const TESTE = JSON.parse(process.env.TESTE || '{}');
+for (const [id, v] of Object.entries(TESTE.precos || {})) {
+  if (K.ANDAR[id]) { K.ANDAR[id].custo = v; continue; }
+  const f = v / K.MAQ[id].custo; K.MAQ[id].custo = v;
+  for (const m of Object.values(K.MELHORIAS)) if (m.maq === id && m.tipo === 'maq') m.custo *= f;
+}
+for (const [k, v] of Object.entries(TESTE.k || {})) Object.assign(K[k], v); // ex.: {"k": {"FILA": {"teto": 2.16e7}}}
+(TESTE.maestria || []).forEach((h, i) => { R.MAESTRIA_METAS[i] = h * R.HORA; });
+const CONTA_MARCO = { dias: e => e.clicker?.stats?.dias || 0, Cargas: e => e.stats?.cargas || 0, produ: e => e.stats?.fabricas || 0, colheitas: e => e.stats?.colheitas || 0, canteiros: e => e.canteiros?.length || 0, terreno: e => e.niveis?.terreno || 0,
+  Vacas: e => e.bichos?.vaca?.length || 0, 'Maestria ★★': e => Object.keys(R.FABRICAS).filter(f => R.nivelMaestria(e, f) >= 2).length };
+for (const [nivel, metas] of Object.entries(TESTE.marcos || {})) for (const [k, n] of Object.entries(metas)) {
+  const reqs = R.MARCOS_FAZENDA[nivel - 1].reqs, v = CONTA_MARCO[k];
+  let r = reqs.find(x => x.texto.includes(k));
+  if (!r && k === 'dias') reqs.push(r = { texto: 'dias diferentes' });
+  if (!r || !v) throw Error(`Marco ${nivel} sem ${k}`);
+  Object.assign(r, { ok: e => v(e) >= n, rotulo: e => `${k} (${Math.min(n, v(e))}/${n})`, prog: e => [Math.min(n, v(e)), n] });
+}
 // sessoes: [hora, minutos]; clique: parte do tempo na alavanca; aposta: quantas vezes o que ganhou no dia
 // passa pelos jogos (na temporada 1 foi de 2× a 15×), antes: aposta primeiro e compra com o que sobrar; ficha: parte da carteira em cada rodada.
 const PERFIS = {
@@ -27,11 +47,19 @@ const PERFIS = {
   apostador:  { sessoes: [[12, 20], [19, 20], [22, 20]], cps: 5, clique: 0.25, fazenda: true, social: true, aposta: 3, ficha: 0.03 },
   // planta o que demora mais e fica na alavanca pra adiantar: o pior caso do 7-7-7
   esperto:    { sessoes: [[9, 30], [13, 30], [18, 30], [22, 30]], cps: 9, clique: 0.75, fazenda: true, social: true, abusa: true },
+  // os quatro jeitos que o dono pediu pra equilibrar; dias = sessões de cada dia, em rodízio
+  '8h':       { dias: [[[10, 150], [15, 150], [21, 180]]], cps: 6, clique: 0.5, fazenda: true, social: true },
+  '2h':       { dias: [[[12, 30], [18, 45], [22, 45]]], cps: 5, clique: 0.4, fazenda: true, social: true },
+  irregular:  { dias: [[[19, 180]], [], [[21, 40]], [[13, 240], [20, 180]], [], [[20, 60]]], cps: 5, clique: 0.4, fazenda: true, social: true },
+  '15min':    { dias: [[[20, 17]]], cps: 5, clique: 0.3, fazenda: true, social: false },
   viciado:    { sessoes: [[13, 30], [22, 40]], cps: 5, clique: 0.2, fazenda: true, social: false, aposta: 12, ficha: 0.08, antes: true },
 };
 
 async function jogar({ perfil, semente, sete, seteAtual }) {
-  const p = PERFIS[perfil];
+  const p = { ...PERFIS[perfil] };
+  if (TESTE.aposta && !p.aposta) Object.assign(p, { aposta: TESTE.aposta, ficha: 0.02 });
+  const agenda = [];
+  for (let d = 0; d < DIAS; d++) for (const [hora, minutos] of p.dias ? p.dias[d % p.dias.length] : p.sessoes) agenda.push([d, hora, minutos]);
   const t0 = Date.UTC(2027, 0, 10, 6) + semente * 7919e3;
   const e = R.novoEstado(t0);
   const A = R.acoes;
@@ -159,7 +187,9 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
   function comprasCoins() {
     const pula = new Set();
     for (let v = 0; v < 60; v++) {
-      const l = opcoes().filter(o => !o.blq && !pula.has(o.nome) && R.temMateriais(e, o.mat))
+      const todas = opcoes().filter(o => !o.blq && !pula.has(o.nome)), meta = todas.find(o => o.pede && o.mat);
+      // material é pouco: guarda pro que o Marco está pedindo, como a loja sugere
+      const l = todas.filter(o => R.temMateriais(e, o.mat) && !(meta && o.mat && !o.pede))
         .sort((a, b) => a.custo * (a.pede ? 0.3 : a.extra ? 1.5 : 1) - b.custo * (b.pede ? 0.3 : b.extra ? 1.5 : 1));
       if (!l.length || l[0].custo > e.fichas) return;
       const antes = e.fichas;
@@ -191,6 +221,7 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
       // com tudo aberto falta só a coleção: junta pra 1ª unidade de cada jogo
       const [, custo, op, args] = ops.sort((a, b) => a[0] - b[0])[0];
       if (custo > c.fat || !A.clicker(e, op, args, t).ok) return;
+      compras++;
     }
   }
   function puxar(n) {
@@ -207,21 +238,52 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
   }
 
   // ---------- Apostas ----------
-  const FICHAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
+  const FICHAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10e3, 50e3, 100e3, 500e3];
+  // chance de dobrar a ficha em cada mesa, pela vantagem da casa (docs/PROJETO.md)
+  const CHANCE = { roleta: 18 / 37, vinte: 0.4975, mesadados: 0.493, bacara: 0.4945, cavalos: 0.475 };
   function rodada(tipo, ficha) {
     if (ficha > e.fichas) return false;
+    if (tipo === 'caca') ficha = Math.min(ficha, 10e3); // teto dos slots
     e.fichas -= ficha; apostado += ficha;
     let volta = 0;
-    if (tipo === 'caca') volta = Math.round(motores[Math.random() < 0.5 ? 0 : 1].jogar(ficha, 'girar').total);
-    else volta = Math.random() < (tipo === 'roleta' ? 18 / 37 : 0.4975) ? ficha * 2 : 0; // cor na roleta; 21 jogado direito
+    if (tipo === 'caca') volta = Math.round(motores[Math.random() < 0.5 ? 0 : 1].jogar(Math.min(ficha, 10e3), 'girar').total);
+    else volta = Math.random() < CHANCE[tipo] ? ficha * 2 : 0;
     e.fichas += volta; voltou += volta;
-    R.registrarFama(e, tipo, ficha, t); R.registrarMissao(e, tipo, t);
+    R.registrarFama(e, tipo, ficha, t); R.registrarMissao(e, tipo, t); extra.rodadas++; fimDeJogo();
     return true;
   }
+  // Ideias de fim de jogo pra comparar (TESTE.fim): lenda = +% na casa a cada vez que o apostado num jogo dobra
+  // depois do último nível de fama; cheia = cada rodada segura a casa a ×mult por `seg`, até `teto` min por dia;
+  // brinde = 1 bônus de slot por dia pago com F$ (horas de produção), com aposta de `ficha`.
+  const FIM = TESTE.fim || {}, extra = { lenda: 0, cheiaMin: 0, brindes: 0, ganhoBrinde: 0, rodadas: 0 };
+  let cheiaHoje = 0, diaCheia = null, diaBrinde = null, limite = 4000;
+  const lendaDe = id => { const m = R.FAMA[id].metas.at(-1), v = e.fama?.[id] || 0; return R.FAMA[id].maos || v < m * 2 ? 0 : Math.floor(Math.log2(v / m)); };
+  function fimDeJogo() {
+    const c = e.clicker, hoje = R.diaDe(t);
+    if (FIM.lenda) {
+      extra.lenda = Object.keys(R.FAMA).reduce((x, id) => x + lendaDe(id), 0);
+      K.CONQUISTAS.lenda ??= { nome: 'lenda', teste: () => false, bonus: 0 }; c.conq.lenda = true;
+      K.CONQUISTAS.lenda.bonus = 0; K.CONQUISTAS.lenda.bonus = extra.lenda * FIM.lenda * (1 + K.bonusConquistas(c));
+    }
+    if (FIM.cheia) {
+      if (diaCheia !== hoje) { diaCheia = hoje; cheiaHoje = 0; }
+      const min = Math.min(FIM.cheia.seg / 60, FIM.cheia.teto - cheiaHoje);
+      if (min > 0) { cheiaHoje += min; extra.cheiaMin += min; K.receber(c, K.fpsBase(c, R.ctxClicker(e, t)) * min * 60 * (FIM.cheia.mult - 1)); }
+    }
+  }
+  const motorBrinde = FIM.brinde ? (await import('../public/portais-motor.js')).criarMotor() : null;
+  function brinde() {
+    const c = e.clicker, hoje = R.diaDe(t);
+    if (!FIM.brinde || diaBrinde === hoje || !c.maq[FIM.brinde.desde || 'pokervip']) return;
+    const custo = K.fpsBase(c, R.ctxClicker(e, t)) * 3600 * FIM.brinde.horas;
+    if (custo > c.fat) return;
+    diaBrinde = hoje; c.fat -= custo; const v = motorBrinde.jogar(FIM.brinde.ficha, 'bonus').total; e.fichas += v; extra.brindes++; extra.ganhoBrinde += v;
+  }
   function apostar(orcamento) {
-    for (let i = 0; orcamento > 0 && i < 4000; i++) {
+    brinde();
+    for (let i = 0; orcamento > 0 && i < limite; i++) {
       const alvo = e.fichas * p.ficha, ficha = FICHAS.findLast(f => f <= Math.max(5, alvo));
-      if (!rodada(['caca', 'roleta', 'vinte'][i % 3], ficha)) return;
+      if (!rodada(['caca', 'roleta', 'vinte', 'mesadados', 'cavalos', 'bacara'][i % 6], ficha)) return;
       orcamento -= ficha;
     }
   }
@@ -245,9 +307,26 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
       e.vilaNivel = Math.max(e.vilaNivel || 0, R.estagioVila(e.vilaPontos || 0, 1, e.vilaNivel || 0).nivel); // cada amigo doando igual a você
     }
   }
-  for (let d = 0; d < DIAS; d++) for (const [k, [hora, minutos]] of p.sessoes.entries()) {
+  // Novidades: o que apareceu de novo em cada dia. Grande = jogo, andar, Marco, fábrica, bicho ou cultura.
+  const vistos = new Set(), novas = [], apostas = {}; let jogados = 0, compras = 0;
+  function anotarNovas() {
+    const c = e.clicker, l = [];
+    for (const id of K.IDS) if (c.maq[id]) l.push(['G', 'jogo ' + id]);
+    for (let x = 2; x <= R.marcoFazenda(e); x++) l.push(['G', 'marco ' + x]);
+    for (const id of Object.keys(e.fabricas)) l.push(['G', 'fábrica ' + id]);
+    for (const id of Object.keys(e.bichos)) if (e.bichos[id].length) l.push(['G', 'bicho ' + id]);
+    for (const id of Object.keys(e.culturas)) if (e.culturas[id]) l.push(['G', 'cultura ' + id]);
+    for (const id of Object.keys(c.mel)) l.push(['m', 'melhoria ' + id]);
+    for (const id of Object.keys(c.conq)) l.push(['m', 'conquista ' + id]);
+    for (const id of Object.keys(e.conquistas)) l.push(['m', 'medalha ' + id]);
+    for (const id of Object.keys(R.FAMA)) for (let n = 1; n <= R.nivelFama(e, id); n++) l.push(['f', `fama ${id} ${n}`]);
+    for (const [g, nome] of l) if (!vistos.has(nome)) { vistos.add(nome); novas.push([g, nome, (t - t0) / R.DIA + 1, jogados]); }
+  }
+  let ultDia = -1; const totais = [];
+  for (const [k, [d, hora, minutos]] of agenda.entries()) {
     t = t0 + d * R.DIA + (hora - 3) * R.HORA;
-    const prox = t0 + (k + 1 < p.sessoes.length ? d : d + 1) * R.DIA + (p.sessoes[(k + 1) % p.sessoes.length][0] - 3) * R.HORA;
+    const px = agenda[k + 1], prox = px ? t0 + px[0] * R.DIA + (px[1] - 3) * R.HORA : t + R.DIA;
+    while (ultDia < d - 1) { ultDia++; porDia[ultDia] ??= porDia[ultDia - 1] ?? 0; totais[ultDia] ??= e.clicker.total; }
     // tempo fora em passos de meia hora, pra separar o que o bar vendeu de pratos e de colheita
     while (e.ultimo < t) {
       const passo = Math.min(t, e.ultimo + 30 * R.MIN), h = (passo - e.ultimo) / R.HORA;
@@ -258,7 +337,7 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
     if (gastosDoDia !== d) { gastosDoDia = d; novoDia(); }
     faz('bar', () => A.coletar(e));
     if (d > 0 && (e.stats?.colheitas || 0) && p.fazenda && R.marcoFazenda(e) >= 5) A.contratarMinistro(e, 'lucro', t);
-    let resto = 0;
+    let resto = 0; limite = minutos * 2; // umas 2 rodadas por minuto de sessão
     if (p.antes) apostar((ganhoSessao + sobraDeOntem) * p.aposta);
     for (let m = 0; m < minutos; m += 2) {
       const ini = t;
@@ -274,6 +353,7 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
         if (s <= puxando) { resto += p.cps * 3; const n = Math.floor(resto); resto -= n; if (n) puxar(n); }
         if (s % 12 === 0) for (const ev of K.eventosEm(e.clicker, t)) A.clicker(e, 'evento', [ev.id, 'auto'], t);
       }
+      jogados += 2; anotarNovas();
       ritmo = 1 + (minSete - setesAntes) / 2;
       const c = e.clicker, f = R.faltamPorLado(e);
       for (const a of ['a1', 'a2', 'vip']) marcar(a, K.andarAberto(c, a));
@@ -289,10 +369,14 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
     sobraDeOntem = ganhoSessao;
     comprasCoins();
     e.visto = t;
-    if (k === p.sessoes.length - 1) porDia.push(Object.values(ganhos).reduce((a, b) => a + b, 0));
+    if (process.env.FATORES && [8, 12, 16, 20, 24].includes(d)) {
+      const c = e.clicker, x = R.ctxClicker(e, t), h = Object.values(x.harm);
+      console.log(perfil.padEnd(9), 'dia', d + 1, 'geral ×' + K.multGeral(c, x).toFixed(1), '= casa', (1 + K.bonusCasa(c)).toFixed(2), 'conq', (1 + K.bonusConquistas(c)).toFixed(2), 'marcos ×' + (K.MARCO_GERAL ** K.marcosGerais(c)).toFixed(1), 'bar', (1 + x.cardapioBonus).toFixed(2), 'império', (1 + x.imperioFps).toFixed(2), '| favoritos', h.map(v => v.toFixed(2)).join(' '), '| lugar', (Object.values(x.lugar).reduce((a, b) => a + b, 0) / 12).toFixed(2), '| marco', R.marcoFazenda(e), '| falta', (R.MARCOS_FAZENDA[R.marcoFazenda(e)]?.reqs || []).filter(r => !r.ok(e)).map(r => r.rotulo ? r.rotulo(e) : r.texto).join(', '), '| coins', e.fichas, JSON.stringify(e.materiais), '| equipe', Object.keys(e.funcionarios).filter(k => e.funcionarios[k]).join(','), '| F$/s', K.fpsBase(c, x).toExponential(1));
+    }
+    porDia[d] = Object.values(ganhos).reduce((a, b) => a + b, 0); totais[d] = e.clicker.total;
   }
   const f = R.faltamPorLado(e);
-  return { perfil, dias, ganhos, vendas, porDia, apostado, voltou, saldo: e.fichas, gastoTotal, estrelas: R.estrelasGanhas(e), faltam: f, total: e.clicker.total, minSete,
+  return { perfil, extra, novas, jogados, compras, totais, fama: Object.fromEntries(Object.keys(R.FAMA).map(id => [id, R.nivelFama(e, id)])), dias, ganhos, vendas, porDia, apostado, voltou, saldo: e.fichas, gastoTotal, estrelas: R.estrelasGanhas(e), faltam: f, total: e.clicker.total, minSete,
     prox: (R.MARCOS_FAZENDA[R.marcoFazenda(e)]?.reqs || []).filter(r => !r.ok(e)).map(r => r.rotulo ? r.rotulo(e) : r.texto),
     marco: R.marcoFazenda(e), conq: Object.keys(e.conquistas).length, vila: e.vilaNivel || 0,
     resto: opcoes().map(o => o.nome + (o.blq ? ' (travado)' : !R.temMateriais(e, o.mat) ? ' (material)' : '')), semConq: R.CONQUISTAS.filter(c => !e.conquistas[c.id]).map(c => `${c.nome} ${c.prog(e)}/${c.meta}`) };
@@ -325,5 +409,36 @@ else {
       vem: Object.entries(g).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${mil(v)}`).join(', ') };
     if (process.env.DETALHE) console.log(p, 'faltou:', l[0].resto.join(', ') || 'nada', '| conquistas:', l[0].semConq.join(', ') || 'todas', '| lados', JSON.stringify(l[0].faltam), '| próximo marco:', l[0].prox.join(', ') || 'nenhum');
   }
-  console.table(t1); console.table(t2);
+  if (process.env.RESUMO) { // uma linha por perfil, pra comparar muitas regras de uma vez
+    for (const p of perfis) {
+      const l = res.filter(r => r.perfil === p), q = nome => { const v = meio(l.map(r => r.novas.find(n => n[1] === nome)?.[2] ?? 99)); return v > 31 ? '--' : v.toFixed(0); };
+      const buraco = meio(l.map(r => { const ds = [1, ...r.novas.filter(n => n[0] === 'G').map(n => n[2])], fim = r.novas.find(n => n[1] === 'jogo pokervip')?.[2] ?? 31; return Math.max(...[...ds.filter(x => x <= fim), fim].map((x, i, v) => i ? x - v[i - 1] : 0)); }));
+      console.log(p.padEnd(9), 'jogos', K.IDS.slice(3).map(id => q('jogo ' + id).padStart(2)).join(' '), '| marcos', [2, 3, 4, 5].map(x => q('marco ' + x).padStart(2)).join(' '), '| buraco', buraco.toFixed(1).padStart(4), '| ★', meio(l.map(r => r.estrelas)),
+        '| coins', (meio(l.map(r => r.porDia.at(-1))) / 1e6).toFixed(1).padStart(4) + 'mi', '| F$', meio(l.map(r => r.total)).toExponential(0), '| ×/dia no fim', meio(l.map(r => (r.totais[29] / r.totais[20]) ** (1 / 9))).toFixed(2), '| fama', Object.values(l[0].fama).join(''), '| perdeu', (meio(l.map(r => r.apostado - r.voltou)) / 1e6).toFixed(2) + 'mi de ' + (meio(l.map(r => r.apostado)) / 1e6).toFixed(0), '| sobrou', (meio(l.map(r => r.saldo)) / 1e6).toFixed(1), '| fama cheia', q('fama caca 5'), q('fama bacara 5'), '|', JSON.stringify(l[0].extra, (k, v) => typeof v === 'number' ? Math.round(v) : v), '| falta', l[0].prox.join(', ') || 'nada');
+    }
+  }
+  else console.table(t1); if (!process.env.FASES && !process.env.RESUMO) console.table(t2);
+  if (process.env.FASES) {
+    // Começo: até ter os 3 jogos do 1º andar. Meio: até o último jogo (Poker VIP). Fim: o resto do mês.
+    const t3 = {};
+    for (const p of perfis) {
+      const l = res.filter(r => r.perfil === p), linha = {};
+      const quando = (r, nome) => r.novas.find(n => n[1] === nome);
+      const med = f => { const v = l.map(f).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; };
+      const fases = r => { const a = quando(r, 'jogo roleta'), b = quando(r, 'jogo pokervip'); return [[1, a?.[2] ?? 31, 0, a?.[3] ?? r.jogados], [a?.[2] ?? 31, b?.[2] ?? 31, a?.[3] ?? r.jogados, b?.[3] ?? r.jogados], [b?.[2] ?? 31, 31, b?.[3] ?? r.jogados, r.jogados]]; };
+      ['começo', 'meio', 'fim'].forEach((nome, i) => {
+        const dur = med(r => fases(r)[i][1] - fases(r)[i][0]), dentro = (r, g) => r.novas.filter(n => n[0] === g && n[2] > fases(r)[i][0] - (i ? 0 : 1) && n[2] <= fases(r)[i][1]);
+        const buraco = r => { const [de, ate] = fases(r)[i], ds = [de, ...dentro(r, 'G').map(n => n[2]), ate]; return Math.max(0, ...ds.slice(1).map((x, j) => x - ds[j])); };
+        linha[nome] = `${dur.toFixed(1)} d · ${(med(r => fases(r)[i][3] - fases(r)[i][2]) / 60).toFixed(0)} h`;
+        linha['novo ' + nome] = `${med(r => dentro(r, 'G').length)} + ${med(r => dentro(r, 'm').length)} + ${med(r => dentro(r, 'f').length)}`;
+        linha['parado ' + nome] = med(buraco).toFixed(1);
+      });
+      const g = (r, a, b) => (r.totais[b] / Math.max(1, r.totais[a])) ** (1 / (b - a));
+      linha['×/dia 5-10'] = med(r => g(r, 5, 10)).toFixed(2); linha['×/dia 20-29'] = med(r => g(r, 20, 29)).toFixed(2);
+      linha.fama = Object.values(l[0].fama).join('');
+      t3[p] = linha;
+    }
+    console.log('Novo = grandes (jogo, Marco, fábrica, bicho, cultura) + melhorias e conquistas + níveis de fama. Parado = maior espera sem novidade grande, em dias.');
+    console.table(t3);
+  }
 }

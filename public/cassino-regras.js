@@ -70,8 +70,11 @@ export const MELHORIAS = {
 export const HORTA_CANTEIROS = 10;
 
 // ---- Marcos de progressão da fazenda (5 estágios calibrados para ~21 dias na temporada de 30 dias) ----
-// Curva: M2 ~Dia 1 (45 min) · M3 ~Dia 3-4 · M4 ~Dia 9-11 · M5 ~Dia 16-18 · 100% ~Dia 21.
+// O ritmo vem dos dias de presença, que são iguais pra quem joga 8 h ou 15 min. Só com quantidade (cargas,
+// produções) quem jogava muito fechava em 5 dias e quem jogava pouco não chegava no Marco 5.
+// Simulado: Marco 5 no dia 12 (8 h e 2 h por dia), 15 (15 min por dia) e uns 20 (dia sim, dia não).
 // Derivado do estado real (infra + ações reais) + e.marcoMax (nunca regride um Marco já atingido na temporada).
+const diasDe = e => e.clicker?.stats?.dias || 0;
 const qtdMaestrias = (e, niv) => Object.keys(FABRICAS).filter(f => nivelMaestria(e, f) >= niv).length;
 export const MARCOS_FAZENDA = [
   {
@@ -93,10 +96,11 @@ export const MARCOS_FAZENDA = [
     nivel: 3, nome: 'Estância',
     libera: 'Laranja, Cafeteria & Sucos, Tratador e Pomar (Laranjeira)',
     reqs: [
+      { texto: 'Aparecer em 3 dias diferentes', prog: e => [Math.min(3, diasDe(e)), 3], rotulo: e => `Aparecer em 3 dias (${Math.min(3, diasDe(e))}/3)`, ok: e => diasDe(e) >= 3 },
       { texto: 'Construir a Padaria', atalho: 'loja:construcoes', ok: e => Boolean(e.fabricas?.padaria) },
-      { texto: '120 produções nas fábricas', prog: e => [Math.min(120, e.stats?.fabricas || 0), 120], rotulo: e => `120 produções (${Math.min(120, e.stats?.fabricas || 0)}/120)`, ok: e => (e.stats?.fabricas || 0) >= 120 },
+      { texto: '60 produções nas fábricas', prog: e => [Math.min(60, e.stats?.fabricas || 0), 60], rotulo: e => `60 produções (${Math.min(60, e.stats?.fabricas || 0)}/60)`, ok: e => (e.stats?.fabricas || 0) >= 60 },
       { texto: 'Ter 10 canteiros', atalho: 'loja:melhorias', prog: e => [Math.min(10, e.canteiros?.length || 0), 10], rotulo: e => `10 canteiros (${Math.min(10, e.canteiros?.length || 0)}/10)`, ok: e => (e.canteiros?.length || 0) >= 10 },
-      { texto: 'Despachar 6 Cargas', atalho: 'carga', prog: e => [Math.min(6, e.stats?.cargas || 0), 6], rotulo: e => `6 Cargas (${Math.min(6, e.stats?.cargas || 0)}/6)`, ok: e => (e.stats?.cargas || 0) >= 6 },
+      { texto: 'Despachar 3 Cargas', atalho: 'carga', prog: e => [Math.min(3, e.stats?.cargas || 0), 3], rotulo: e => `3 Cargas (${Math.min(3, e.stats?.cargas || 0)}/3)`, ok: e => (e.stats?.cargas || 0) >= 3 },
       { texto: 'Maestria ★ em 1 fábrica', prog: e => [Math.min(1, qtdMaestrias(e, 1)), 1], rotulo: e => `Maestria ★ (${Math.min(1, qtdMaestrias(e, 1))}/1)`, ok: e => qtdMaestrias(e, 1) >= 1 },
     ],
   },
@@ -104,11 +108,12 @@ export const MARCOS_FAZENDA = [
     nivel: 4, nome: 'Fazenda',
     libera: 'Café, Vaca, Laticínio, Confeitaria, Supervisor, Croissant e Cappuccino',
     reqs: [
+      { texto: 'Aparecer em 6 dias diferentes', prog: e => [Math.min(6, diasDe(e)), 6], rotulo: e => `Aparecer em 6 dias (${Math.min(6, diasDe(e))}/6)`, ok: e => diasDe(e) >= 6 },
       { texto: 'Construir a Cafeteria', atalho: 'loja:construcoes', ok: e => Boolean(e.fabricas?.cafeteria) },
       { texto: 'Plantar 2 árvores no Pomar', atalho: 'loja:pomar', prog: e => [Math.min(2, e.arvores?.length || 0), 2], rotulo: e => `2 árvores (${Math.min(2, e.arvores?.length || 0)}/2)`, ok: e => (e.arvores?.length || 0) >= 2 },
-      { texto: 'Ampliar terreno (Nv. 2)', atalho: 'loja:melhorias', prog: e => [Math.min(2, e.niveis?.terreno || 0), 2], rotulo: e => `Terreno Nv.2 (${Math.min(2, e.niveis?.terreno || 0)}/2)`, ok: e => (e.niveis?.terreno || 0) >= 2 },
-      { texto: 'Despachar 20 Cargas', atalho: 'carga', prog: e => [Math.min(20, e.stats?.cargas || 0), 20], rotulo: e => `20 Cargas (${Math.min(20, e.stats?.cargas || 0)}/20)`, ok: e => (e.stats?.cargas || 0) >= 20 },
-      { texto: '450 produções nas fábricas', prog: e => [Math.min(450, e.stats?.fabricas || 0), 450], rotulo: e => `450 produções (${Math.min(450, e.stats?.fabricas || 0)}/450)`, ok: e => (e.stats?.fabricas || 0) >= 450 },
+      { texto: 'Ampliar terreno (Nv. 1)', atalho: 'loja:melhorias', prog: e => [Math.min(1, e.niveis?.terreno || 0), 1], rotulo: e => `Terreno Nv.1 (${Math.min(1, e.niveis?.terreno || 0)}/1)`, ok: e => (e.niveis?.terreno || 0) >= 1 },
+      { texto: 'Despachar 6 Cargas', atalho: 'carga', prog: e => [Math.min(6, e.stats?.cargas || 0), 6], rotulo: e => `6 Cargas (${Math.min(6, e.stats?.cargas || 0)}/6)`, ok: e => (e.stats?.cargas || 0) >= 6 },
+      { texto: '200 produções nas fábricas', prog: e => [Math.min(200, e.stats?.fabricas || 0), 200], rotulo: e => `200 produções (${Math.min(200, e.stats?.fabricas || 0)}/200)`, ok: e => (e.stats?.fabricas || 0) >= 200 },
       { texto: 'Maestria ★★ em 1 fábrica', prog: e => [Math.min(1, qtdMaestrias(e, 2)), 1], rotulo: e => `Maestria ★★ (${Math.min(1, qtdMaestrias(e, 2))}/1)`, ok: e => qtdMaestrias(e, 2) >= 1 },
     ],
   },
@@ -116,12 +121,13 @@ export const MARCOS_FAZENDA = [
     nivel: 5, nome: 'Fazenda Fartus',
     libera: 'Uva, Abacaxi, Porco, Cozinha Rústica, Ministro, Banquete Gourmet e receitas de topo',
     reqs: [
+      { texto: 'Aparecer em 12 dias diferentes', prog: e => [Math.min(12, diasDe(e)), 12], rotulo: e => `Aparecer em 12 dias (${Math.min(12, diasDe(e))}/12)`, ok: e => diasDe(e) >= 12 },
       { texto: 'Laticínio e Confeitaria', atalho: 'loja:construcoes', prog: e => [(e.fabricas?.laticinio ? 1 : 0) + (e.fabricas?.confeitaria ? 1 : 0), 2], rotulo: e => `Laticínio + Confeitaria (${(e.fabricas?.laticinio ? 1 : 0) + (e.fabricas?.confeitaria ? 1 : 0)}/2)`, ok: e => Boolean(e.fabricas?.laticinio && e.fabricas?.confeitaria) },
       { texto: 'Ter 4 Vacas', atalho: 'loja:bichos', prog: e => [Math.min(4, e.bichos?.vaca?.length || 0), 4], rotulo: e => `4 Vacas (${Math.min(4, e.bichos?.vaca?.length || 0)}/4)`, ok: e => (e.bichos?.vaca?.length || 0) >= 4 },
-      { texto: 'Ter 18 canteiros', atalho: 'loja:melhorias', prog: e => [Math.min(18, e.canteiros?.length || 0), 18], rotulo: e => `18 canteiros (${Math.min(18, e.canteiros?.length || 0)}/18)`, ok: e => (e.canteiros?.length || 0) >= 18 },
-      { texto: 'Ampliar terreno (Nv. 3)', atalho: 'loja:melhorias', prog: e => [Math.min(3, e.niveis?.terreno || 0), 3], rotulo: e => `Terreno Nv.3 (${Math.min(3, e.niveis?.terreno || 0)}/3)`, ok: e => (e.niveis?.terreno || 0) >= 3 },
-      { texto: 'Despachar 45 Cargas', atalho: 'carga', prog: e => [Math.min(45, e.stats?.cargas || 0), 45], rotulo: e => `45 Cargas (${Math.min(45, e.stats?.cargas || 0)}/45)`, ok: e => (e.stats?.cargas || 0) >= 45 },
-      { texto: 'Maestria ★★ em 3 fábricas', prog: e => [Math.min(3, qtdMaestrias(e, 2)), 3], rotulo: e => `Maestria ★★ (${Math.min(3, qtdMaestrias(e, 2))}/3)`, ok: e => qtdMaestrias(e, 2) >= 3 },
+      { texto: 'Ter 16 canteiros', atalho: 'loja:melhorias', prog: e => [Math.min(16, e.canteiros?.length || 0), 16], rotulo: e => `16 canteiros (${Math.min(16, e.canteiros?.length || 0)}/16)`, ok: e => (e.canteiros?.length || 0) >= 16 },
+      { texto: 'Ampliar terreno (Nv. 2)', atalho: 'loja:melhorias', prog: e => [Math.min(2, e.niveis?.terreno || 0), 2], rotulo: e => `Terreno Nv.2 (${Math.min(2, e.niveis?.terreno || 0)}/2)`, ok: e => (e.niveis?.terreno || 0) >= 2 },
+      { texto: 'Despachar 10 Cargas', atalho: 'carga', prog: e => [Math.min(10, e.stats?.cargas || 0), 10], rotulo: e => `10 Cargas (${Math.min(10, e.stats?.cargas || 0)}/10)`, ok: e => (e.stats?.cargas || 0) >= 10 },
+      { texto: 'Maestria ★★ em 2 fábricas', prog: e => [Math.min(2, qtdMaestrias(e, 2)), 2], rotulo: e => `Maestria ★★ (${Math.min(2, qtdMaestrias(e, 2))}/2)`, ok: e => qtdMaestrias(e, 2) >= 2 },
     ],
   },
 ];
@@ -2593,7 +2599,7 @@ export const fazDe = (e, receita) => {
 };
 
 // ---- Maestria de fábricas (★ / ★★ / ★★★) ----
-export const MAESTRIA_METAS = [12 * HORA, 48 * HORA, 120 * HORA];
+export const MAESTRIA_METAS = [6 * HORA, 20 * HORA, 60 * HORA];
 export const nivelMaestria = (e, id) => MAESTRIA_METAS.filter(m => (e.maestria?.[id] || 0) >= m).length;
 export const tempoReceita = (e, receita, agora = null) => {
   const r = RECEITAS[receita];
