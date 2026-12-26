@@ -516,8 +516,8 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     const msg = r.tipo === 'baleia'
       ? (r.pratoServido
         ? `Serviu ${nomePrato} pra Baleia! Tudo rende ×10 e ganhou +${(r.coinsPrato || 0).toLocaleString('pt-BR')} coins!`
-        : 'A baleia sentou pra jogar! Tudo rende ×7 enquanto ela ficar.')
-      : r.tipo === 'azarao' ? 'O azarão apostou tudo: alavanca ×77 por 13 s!'
+        : `A baleia sentou pra jogar! Tudo rende ×${r.buff.mult} enquanto ela ficar.`)
+      : r.tipo === 'azarao' ? `O azarão apostou tudo: alavanca ×${r.buff.mult} por ${K.EVENTOS.azarao.dura / 1000} s!`
       : r.tipo === 'fiado' ? `O freguês pagou o fiado: +${fmtF(r.valor)} F$${r.fazendaMin ? ` e +${r.fazendaMin} min na Fazenda!` : '.'}`
       : r.tipo === 'trapaceiro' ? `Pegou o trapaceiro! +${fmtF(r.valor)} F$${r.fazendaMin ? ` e +${r.fazendaMin} min na Fazenda!` : '.'}`
       : r.jeitinho ? `${r.pratoServido ? `Serviu ${nomePrato}: o ` : 'O '}fiscal deu um jeitinho: +${fmtF(r.valor)} F$.`

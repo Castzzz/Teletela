@@ -122,7 +122,7 @@ Object.assign(MELHORIAS, {
   sete2:  { nome: 'Sete de ouro',           tipo: 'sete', mult: 3,      setes: 50,  custo: 777.777e3, efeito: '7-7-7 vale o triplo (em vez do dobro)' },
   sete3:  { nome: 'Rolo da sorte grande',   tipo: 'sete', chance: 0.04, setes: 200, custo: 77.777e6, efeito: '7-7-7 sai mais vezes' },
   sorte1: { nome: 'Ferradura no tapete',    tipo: 'sorte', eventos: 3,  custo: 7.777e3,  efeito: 'Eventos aparecem 30% mais' },
-  sorte2: { nome: 'Baleia fiel',            tipo: 'sorte', eventos: 10, custo: 777.777e3, efeito: 'Eventos duram o dobro na tela e a baleia fica o dobro' },
+  sorte2: { nome: 'Cadeira cativa',         tipo: 'sorte', eventos: 10, custo: 777.777e3, efeito: 'Clientes especiais esperam o dobro do tempo, e a Baleia joga o dobro' },
   sorte3: { nome: 'Trevo de cinco folhas',  tipo: 'sorte', eventos: 30, custo: 77.777e6, efeito: 'Eventos aparecem 30% mais' },
 });
 export const melhoriaLiberada = (c, id) => {
@@ -141,14 +141,16 @@ export const custoGerente = id => MAQ[id].custo * GERENTE_CUSTO;
 
 // Eventos: clientes especiais que entram andando no salão; clicar neles antes de irem embora vale o
 // prêmio. Sorteados com semente, como as gorjetas: o app mostra e o servidor confere. `abre` = só
-// aparecem depois que aquele andar abriu.
+// aparecem depois que aquele andar abriu: cada andar traz gente nova, e a Baleia, rica demais pra
+// boteco, é rara e só vem do Grande Salão pra cima (pedido do dono em 26/12/2026).
 export const EVENTO = { intervalo: 60e3, chance: 0.2, dura: 22e3, folga: 3e3 };
 export const EVENTOS = {
-  fiado:      { nome: 'Freguês do fiado',  peso: 35, minutos: 15, tetoSaldo: 0.15 },
-  baleia:     { nome: 'Baleia',            peso: 45, mult: 7, dura: 77e3 },
+  fiado:      { nome: 'Freguês do fiado',  peso: 45, minutos: 15, tetoSaldo: 0.15 },
   trapaceiro: { nome: 'Trapaceiro',        peso: 25, abre: 'a1', minutos: 25, tetoSaldo: 0.25 },
-  azarao:     { nome: 'Azarão',            peso: 15, abre: 'a2', clique: 77, dura: 13e3 },
-  fiscal:     { nome: 'Fiscal da Receita', peso: 10, leva: 0.05, levaHoras: 1, jeitinho: 0.4, premioMin: 30 },
+  // a sorte dele cresce com a casa: ×7 no boteco, ×21 com o 1º andar, ×77 com o 2º
+  azarao:     { nome: 'Azarão',            peso: 30, clique: [7, 21, 77], dura: 13e3 },
+  baleia:     { nome: 'Baleia',            peso: 10, abre: 'a2', mult: 7, dura: 77e3 },
+  fiscal:     { nome: 'Fiscal da Receita', peso: 15, abre: 'a1', leva: 0.05, levaHoras: 1, jeitinho: 0.4, premioMin: 30 },
 };
 
 // Câmbio: troca F$ por pacotes de coins. O n-ésimo pacote do dia (n = 0, 1, 2…) custa
@@ -181,7 +183,7 @@ ANDARES.slice(1).forEach(a => conq(`andar_${a.id}`, `Abriu: ${a.nome}`, c => and
   .forEach(([v, nome, desc], i) => conq(`clique${i + 1}`, nome, c => (c.stats.cliques || 0) >= v, 'alavanca', desc));
 [[1, 'Sete, sete, sete!', 'Tire 7-7-7 pela primeira vez'], [100, 'Caçador de setes', 'Tire 7-7-7 cem vezes'], [1e3, 'O sete mora aqui', 'Tire 7-7-7 mil vezes']]
   .forEach(([v, nome, desc], i) => conq(`sete${i + 1}`, nome, c => (c.stats.setes || 0) >= v, 'alavanca', desc));
-[[1, 'Avistou uma baleia', 'Atenda 1 baleia'], [25, 'Pescador de baleia', 'Atenda 25 baleias'], [100, 'Arpão de ouro', 'Atenda 100 baleias']]
+[[1, 'Avistou uma baleia', 'Atenda 1 baleia'], [10, 'Pescador de baleia', 'Atenda 10 baleias'], [30, 'Arpão de ouro', 'Atenda 30 baleias']]
   .forEach(([v, nome, desc], i) => conq(`baleia${i + 1}`, nome, c => (c.stats.baleias || 0) >= v, 'eventos', desc));
 [[10, 'Casa de câmbio', 'Faça 10 trocas no Câmbio'], [100, 'Doleiro', 'Faça 100 trocas no Câmbio']]
   .forEach(([v, nome, desc], i) => conq(`cambio${i + 1}`, nome, c => (c.stats.cambios || 0) >= v, 'eventos', desc));
@@ -340,13 +342,14 @@ function sorteador(semente) {
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 export const chanceEvento = c => EVENTO.chance * (c.mel.sorte1 ? 1.3 : 1) * (c.mel.sorte3 ? 1.3 : 1);
+export const cliqueAzarao = c => EVENTOS.azarao.clique[Math.min(c.andares || 0, EVENTOS.azarao.clique.length - 1)];
 export const duraEvento = c => EVENTO.dura * (c.mel.sorte2 ? 2 : 1);
 export function sorteioEvento(c, s) {
   const rnd = sorteador(c.semente ^ Math.imul(s, 2654435761));
   if (rnd() >= chanceEvento(c)) return null;
   const podem = Object.entries(EVENTOS).filter(([, x]) => !x.abre || andarAberto(c, x.abre));
   let r = rnd() * podem.reduce((t, [, x]) => t + x.peso, 0);
-  let tipo = 'baleia';
+  let tipo = 'fiado';
   for (const [k, x] of podem) { if (r < x.peso) { tipo = k; break; } r -= x.peso; }
   return { id: s, tipo, lugar: rnd(), sorte: rnd(), de: s * EVENTO.intervalo, ate: s * EVENTO.intervalo + duraEvento(c) };
 }
@@ -453,7 +456,7 @@ export const acoesClicker = {
       c.buff = { tipo: 'baleia', mult, ate: agora + x.dura * (c.mel.sorte2 ? 2 : 1) * (ctx?.baleiaDura || 1) };
       c.stats.baleias = (c.stats.baleias || 0) + 1;
     } else if (ev.tipo === 'azarao') {
-      c.buff = { tipo: 'azarao', mult: x.clique, ate: agora + x.dura };
+      c.buff = { tipo: 'azarao', mult: cliqueAzarao(c), ate: agora + x.dura };
     } else if (ev.tipo === 'fiado' || ev.tipo === 'trapaceiro') {
       valor = 13 + Math.min(fps * x.minutos * 60, c.fat * x.tetoSaldo) * (1 + (ctx?.arvoreEventos || 0));
       receber(c, valor);

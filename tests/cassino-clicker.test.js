@@ -116,12 +116,16 @@ test('cliques: até 12 por segundo desde o último lote (no máx. 3 s), azarão 
 test('eventos: sorteio fixo pela semente, pega uma vez só, dentro do tempo; fiscal leva no máx. 1 h', () => {
   const c = K.novoClicker(T0);
   c.maq.domino = 50;
-  // só com o boteco, trapaceiro e azarão ainda não aparecem
+  // cada andar traz gente nova: a baleia é rica demais pro boteco
   const s0 = Math.floor(T0 / K.EVENTO.intervalo);
   const tipos = () => new Set(Array.from({ length: 2000 }, (_, i) => K.sorteioEvento(c, s0 + i)?.tipo).filter(Boolean));
-  assert.deepEqual([...tipos()].sort(), ['baleia', 'fiado', 'fiscal']);
-  c.andares = 1; assert.ok(tipos().has('trapaceiro') && !tipos().has('azarao'));
+  assert.deepEqual([...tipos()].sort(), ['azarao', 'fiado']);
+  c.andares = 1; assert.deepEqual([...tipos()].sort(), ['azarao', 'fiado', 'fiscal', 'trapaceiro']);
   c.andares = 2; assert.equal(tipos().size, 5);
+  const sorteados = Array.from({ length: 40000 }, (_, i) => K.sorteioEvento(c, s0 + i)?.tipo).filter(Boolean);
+  const parte = sorteados.filter(t => t === 'baleia').length / sorteados.length;
+  assert.ok(parte > 0.05 && parte < 0.11, `a baleia é ${(parte * 100).toFixed(1)}% dos eventos`);
+  assert.deepEqual([0, 1, 2].map(andares => K.cliqueAzarao({ andares })), [7, 21, 77], 'a sorte do azarão cresce com a casa');
   // acha um evento de cada tipo
   const achados = {};
   for (let s = Math.floor(T0 / K.EVENTO.intervalo); Object.keys(achados).length < 5; s++) {
