@@ -138,14 +138,22 @@ test('eventos: sorteio fixo pela semente, pega uma vez só, dentro do tempo; fis
   assert.ok(r.ok && c.buff.tipo === 'baleia' && c.buff.mult === 7);
   assert.equal(K.acoesClicker.evento(c, achados.baleia.id, {}, achados.baleia.de + 2000).ok, false, 'uma vez só');
   assert.ok(K.eventosEm(c, achados.baleia.de + 1000).every(ev => ev.id !== achados.baleia.id));
-  // fiscal: leva 5% do saldo, no máximo 1 h de produção; ou dá um jeitinho e paga 30 min
+  // fiscal: leva 5% do saldo, no máximo 1 h de produção; ou dá um jeitinho e paga 15 min, até 15% do saldo
   const fis = achados.fiscal;
   c.fat = 1e12;
   const fps = K.fpsBase(c, {});
   const antes = c.fat;
   const rf = K.acoesClicker.evento(c, fis.id, {}, fis.de);
-  if (rf.jeitinho) perto(c.fat - antes, fps * 1800);
+  if (rf.jeitinho) perto(c.fat - antes, Math.min(fps * 900, antes * 0.15));
   else perto(antes - c.fat, Math.min(antes * 0.05, fps * 3600));
+  // sem nada guardado o jeitinho não paga nada: antes dava meia hora de renda sem risco nenhum
+  for (let s = fis.id + 1, vistos = 0; vistos < 3; s++) {
+    const ev = K.sorteioEvento(c, s);
+    if (ev?.tipo !== 'fiscal') continue;
+    vistos++; c.fat = 0;
+    const r0 = K.acoesClicker.evento(c, ev.id, {}, ev.de, { jeitinhoChance: 1 });
+    assert.ok(r0.ok && r0.jeitinho); assert.equal(r0.valor, 0);
+  }
   // fiado: 15 min de produção, no máximo 15% do saldo
   const ch = achados.fiado;
   c.fat = 100;
@@ -647,4 +655,19 @@ test('onboarding Dia 1: bar já aberto, Alavanca Quente (×2), 7-7-7 adianta pla
   const res = R.acoes.resgatarRoteiro(e, T0);
   assert.ok(res.ok && res.passo === 1 && res.premioF === 50);
   assert.ok(e.clicker.fat >= fatAntes + 50);
+});
+
+test('mesas antigas: as três últimas melhorias do boteco e do 1º andar também melhoram a casa toda', () => {
+  const c = K.novoClicker(T0);
+  c.andares = 2; Object.assign(c.maq, { truco: 100, poker: 5 });
+  assert.equal(K.bonusCasa(c), 0);
+  const poker = K.fpsMaquina(c, 'poker', {}), truco = K.fpsMaquina(c, 'truco', {});
+  c.mel.truco5 = true;
+  perto(K.bonusCasa(c), 0.05);
+  perto(K.fpsMaquina(c, 'poker', {}), poker * 1.05);
+  perto(K.fpsMaquina(c, 'truco', {}), truco * 2 * 1.05);
+  assert.match(K.MELHORIAS.truco5.efeito, /casa toda, \+5%/);
+  // só os 6 jogos de baixo, e só do 4º nível em diante
+  const comCasa = Object.keys(K.MELHORIAS).filter(id => K.MELHORIAS[id].casa);
+  assert.deepEqual(comCasa.sort(), ['domino', 'truco', 'sinuca', 'caca', 'vinte', 'roleta'].flatMap(id => [`${id}4`, `${id}5`, `${id}6`]).sort());
 });

@@ -74,6 +74,9 @@ export const TIERS = [
   { tem: 1, custo: 10 }, { tem: 5, custo: 50 }, { tem: 25, custo: 500 },
   { tem: 50, custo: 5e4 }, { tem: 100, custo: 5e6 }, { tem: 150, custo: 5e8 },
 ];
+// Nos jogos do boteco e do 1º andar, as três últimas também melhoram a casa inteira: sozinho, o dobro
+// de uma mesa antiga vira troco perto das novas e a melhoria demorava dias pra se pagar.
+export const CASA_TIER = [0, 0, 0, 0.03, 0.05, 0.08];
 const NOMES_TIER = {
   caca:       ['Alavanca lubrificada', 'Moeda de chocolate', 'Luzinha piscando', 'Paraguaio original', 'Trevo no painel', 'Caça-níquel que fala'],
   roleta:     ['Bolinha de gude', 'Pano verde novinho', 'Crupiê de bigode', 'Roleta sem o zero', 'Roleta de duas bolas', 'Roleta que gira sozinha'],
@@ -105,8 +108,9 @@ export const GIRO = { chance777: 0.08, mult777: 2 };
 export const MELHORIAS = {};
 for (const id of IDS) {
   TIERS.forEach((t, i) => {
-    MELHORIAS[`${id}${i + 1}`] = { nome: NOMES_TIER[id][i], tipo: 'maq', maq: id, tem: t.tem, custo: MAQ[id].custo * t.custo,
-      efeito: `${MAQ[id].nome} rende o dobro` };
+    const casa = MAQ[id].libera <= 1 ? CASA_TIER[i] : 0; // 'vip' <= 1 é falso
+    MELHORIAS[`${id}${i + 1}`] = { nome: NOMES_TIER[id][i], tipo: 'maq', maq: id, tem: t.tem, custo: MAQ[id].custo * t.custo, casa,
+      efeito: `${MAQ[id].nome} rende o dobro${casa ? ` e a casa toda, +${Math.round(casa * 100)}%` : ''}` };
   });
 }
 Object.assign(MELHORIAS, {
@@ -150,7 +154,7 @@ export const EVENTOS = {
   // a sorte dele cresce com a casa: ×7 no boteco, ×21 com o 1º andar, ×77 com o 2º
   azarao:     { nome: 'Azarão',            peso: 30, clique: [7, 21, 77], dura: 13e3 },
   baleia:     { nome: 'Baleia',            peso: 10, abre: 'a2', mult: 7, dura: 77e3 },
-  fiscal:     { nome: 'Fiscal da Receita', peso: 15, abre: 'a1', leva: 0.05, levaHoras: 1, jeitinho: 0.4, premioMin: 30 },
+  fiscal:     { nome: 'Fiscal da Receita', peso: 15, abre: 'a1', leva: 0.05, levaHoras: 1, jeitinho: 0.4, minutos: 15, tetoSaldo: 0.15 },
 };
 
 // Câmbio: troca F$ por pacotes de coins. O n-ésimo pacote do dia (n = 0, 1, 2…) custa
@@ -249,9 +253,11 @@ export function multMaquina(c, id, ctx = {}) {
   return m;
 }
 export const GERENTE_GERAL = 1.1; // o Gerente da equipe (coins) dá +10% em tudo, F$ incluído
+const MEL_CASA = Object.entries(MELHORIAS).filter(([, m]) => m.casa);
+export const bonusCasa = c => MEL_CASA.reduce((t, [id, m]) => t + (c.mel[id] ? m.casa : 0), 0);
 export const multGeral = (c, ctx = {}) => {
   const bCard = ctx.cardapioBonus != null ? ctx.cardapioBonus : (ctx.cardapio || 0) * CARDAPIO_MULT;
-  return (1 + Object.keys(c.conq).length * CONQ_BONUS) * MARCO_GERAL ** marcosGerais(c)
+  return (1 + bonusCasa(c)) * (1 + Object.keys(c.conq).length * CONQ_BONUS) * MARCO_GERAL ** marcosGerais(c)
     * (1 + bCard) * (1 + (ctx.imperioFps || 0)) * (1 + (ctx.arvoreFps || 0)) * (ctx.cast ? GERENTE_GERAL : 1);
 };
 export const fpsMaquina = (c, id, ctx, geral = multGeral(c, ctx)) => (c.maq[id] || 0) * MAQ[id].fps * multMaquina(c, id, ctx) * geral;
@@ -464,7 +470,8 @@ export const acoesClicker = {
       const chance = opts?.jeitinhoChance ?? x.jeitinho;
       if (ev.sorte < chance) {
         jeitinho = true;
-        valor = fps * x.premioMin * 60 * (1 + (ctx?.arvoreEventos || 0));
+        // mesmo teto do freguês: sem ele, quem gastava tudo antes de clicar levava meia hora de renda sem risco
+        valor = Math.min(fps * x.minutos * 60, c.fat * x.tetoSaldo) * (1 + (ctx?.arvoreEventos || 0));
         receber(c, valor);
         c.stats.jeitinhos = (c.stats.jeitinhos || 0) + 1;
       } else {

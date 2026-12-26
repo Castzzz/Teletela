@@ -734,6 +734,8 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     const partes = [];
     const nConq = Object.keys(c.conq || {}).length;
     if (nConq) partes.push(`Conquistas: +${Math.round(nConq * K.CONQ_BONUS * 100)}%`);
+    const casa = K.bonusCasa(c);
+    if (casa) partes.push(`Mesas antigas: +${Math.round(casa * 100)}%`);
     const mg = K.marcosGerais(c);
     if (mg) partes.push(`Marcos gerais: ×${(K.MARCO_GERAL ** mg).toFixed(2).replace('.', ',')}`);
     const bCard = ctx.cardapioBonus != null ? ctx.cardapioBonus : (ctx.cardapio || 0) * K.CARDAPIO_MULT;
@@ -864,7 +866,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       }
       if (escondidas) html += `<li class="ck-loja-nota">E mais ${escondidas} ${escondidas > 1 ? 'jogos' : 'jogo'} nos andares de cima.</li>`;
     } else if (aba === 'melhoriasF') {
-      faixa += '<span class="ck-faixa-dica">Compra única. As de máquina dobram aquela máquina; as da alavanca valem pro clique.</span></div>';
+      faixa += '<span class="ck-faixa-dica">Compra única. As de máquina dobram aquela máquina (as últimas do boteco e do 1º andar melhoram a casa toda); as da alavanca valem pro clique.</span></div>';
       const todas = Object.keys(K.MELHORIAS).filter(id => !c.mel[id]);
       const ordem = (a, b) => K.MELHORIAS[a].custo - K.MELHORIAS[b].custo;
       for (const id of todas.filter(id => K.melhoriaLiberada(c, id)).sort(ordem)) {
