@@ -205,8 +205,8 @@ impl VirtualGamepad {
         let hat_y = i32::from((b & 0x0002) != 0) - i32::from((b & 0x0001) != 0);
 
         // XInput Y axis is positive-UP; Linux evdev ABS_Y/ABS_RY is negative-UP.
-        let ly = -i32::from(state.ly);
-        let ry = -i32::from(state.ry);
+        let ly = (-i32::from(state.ly)).min(32767);
+        let ry = (-i32::from(state.ry)).min(32767);
 
         let events = [
             ev(EV_KEY, BTN_SOUTH, i32::from((b & 0x1000) != 0)),

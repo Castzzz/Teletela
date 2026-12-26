@@ -1,3 +1,4 @@
+mod alvo;
 mod devices;
 mod hyprland;
 mod protocol;
@@ -10,21 +11,20 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use alvo::{Alvo, Area};
 use devices::{uinput_available, VirtualGamepad, VirtualKeyboard, VirtualMouse};
-use hyprland::{active_window_address, spawn_watcher, HyprEvent};
-use protocol::{parse_packet, Packet};
+use hyprland::Hyprland;
+use protocol::{parse_packet, Packet, TIPO_MOUSE};
 use uinput::poll_fd;
 
 const STDIN_FD: i32 = 0;
 const SIGINT: i32 = 2;
-const SIGUSR1: i32 = 10;
 const SIGTERM: i32 = 15;
 const PRIO_PROCESS: i32 = 0;
 const WATCHDOG_TIMEOUT: Duration = Duration::from_millis(1000);
 const MAX_FRAME_LEN: usize = 64;
 
 static SHUTDOWN: AtomicBool = AtomicBool::new(false);
-static TOGGLE_POINTER_LOCK: AtomicBool = AtomicBool::new(false);
 
 extern "C" {
     fn read(fd: i32, buf: *mut u8, count: usize) -> isize;
@@ -36,17 +36,19 @@ extern "C" fn handle_signal(_sig: i32) {
     SHUTDOWN.store(true, Ordering::Relaxed);
 }
 
-extern "C" fn handle_usr1(_sig: i32) {
-    TOGGLE_POINTER_LOCK.store(true, Ordering::Relaxed);
-}
-
 #[derive(Default)]
 struct Config {
     checar: bool,
     controle: bool,
     teclado: bool,
-    tela: Option<(i32, i32, i32, i32)>,
-    janela: Option<String>,
+    tela: Option<Area>,
+    mesa: Option<Area>,
+}
+
+fn ler_area(args: &mut impl Iterator<Item = String>) -> Result<Area, &'static str> {
+    let mut n = || args.next().and_then(|v| v.parse::<i32>().ok()).ok_or("alvo");
+    let a = Area { x: n()?, y: n()?, w: n()?, h: n()? };
+    if a.w > 0 && a.h > 0 { Ok(a) } else { Err("alvo") }
 }
 
 fn parse_args() -> Result<Config, &'static str> {
@@ -57,25 +59,14 @@ fn parse_args() -> Result<Config, &'static str> {
             "--checar" => cfg.checar = true,
             "--controle" => cfg.controle = true,
             "--teclado" => cfg.teclado = true,
-            "--tela" => {
-                let x = args.next().and_then(|v| v.parse::<i32>().ok()).ok_or("alvo")?;
-                let y = args.next().and_then(|v| v.parse::<i32>().ok()).ok_or("alvo")?;
-                let w = args.next().and_then(|v| v.parse::<i32>().ok()).ok_or("alvo")?;
-                let h = args.next().and_then(|v| v.parse::<i32>().ok()).ok_or("alvo")?;
-                if w <= 0 || h <= 0 {
-                    return Err("alvo");
-                }
-                cfg.tela = Some((x, y, w, h));
-            }
-            "--janela" => {
-                let id = args.next().ok_or("alvo")?;
-                if id.is_empty() {
-                    return Err("alvo");
-                }
-                cfg.janela = Some(id);
-            }
-            _ => {}
+            "--tela" => cfg.tela = Some(ler_area(&mut args)?),
+            "--mesa" => cfg.mesa = Some(ler_area(&mut args)?),
+            // Opção que este programa não conhece pode ser um limite que não daria pra cumprir.
+            _ => return Err("alvo"),
         }
+    }
+    if cfg.teclado && (cfg.tela.is_none() || cfg.mesa.is_none()) {
+        return Err("alvo");
     }
     Ok(cfg)
 }
@@ -115,6 +106,13 @@ impl FrameReader {
         Ok(true)
     }
 
+    /// Já chegou inteiro outro pacote deste tipo logo atrás?
+    fn proximo_e(&self, tipo: u8) -> bool {
+        self.buf.len() > 2
+            && self.buf[2] == tipo
+            && self.buf.len() >= 2 + u16::from_le_bytes([self.buf[0], self.buf[1]]) as usize
+    }
+
     fn next_frame(&mut self) -> Result<Option<Vec<u8>>, ()> {
         if self.buf.len() < 2 {
             return Ok(None);
@@ -132,11 +130,23 @@ impl FrameReader {
     }
 }
 
+fn mover(m: &VirtualMouse, alvo: Option<Alvo>, hypr: &mut Option<Hyprland>, x: u16, y: u16) {
+    let Some(a) = alvo else { return };
+    let p = a.ponto(x, y);
+    if let Some(h) = hypr {
+        if h.mover(p.0, p.1) {
+            return;
+        }
+        *hypr = None; // não aceitou: segue no ponteiro absoluto
+    }
+    let (ax, ay) = a.absoluto(p);
+    m.move_abs(ax, ay);
+}
+
 fn main() -> ExitCode {
     unsafe {
         signal(SIGINT, handle_signal);
         signal(SIGTERM, handle_signal);
-        signal(SIGUSR1, handle_usr1);
         // Best-effort higher scheduling priority to reduce input jitter under 100% CPU load
         setpriority(PRIO_PROCESS, 0, -5);
     }
@@ -181,7 +191,10 @@ fn main() -> ExitCode {
     let (mut keyboard, mut mouse) = if want_teclado {
         match (VirtualKeyboard::new(), VirtualMouse::new()) {
             (Ok(k), Ok(m)) => (Some(k), Some(m)),
-            _ => (None, None),
+            _ => {
+                emit_line(&stdout, "error: sem driver do controle");
+                return ExitCode::FAILURE;
+            }
         }
     } else {
         (None, None)
@@ -192,63 +205,16 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    // Optional Hyprland IPC focus / window-close watcher when `--janela` is provided
-    // (or when `TELINHA_HYPR_LOCK_WINDOW=1` is set on Hyprland).
-    let focused = Arc::new(AtomicBool::new(true));
-    let hypr_stop = Arc::new(AtomicBool::new(false));
-    let hypr_target = if want_teclado {
-        cfg.janela.clone().or_else(|| {
-            if env::var("TELINHA_HYPR_LOCK_WINDOW").ok().as_deref() == Some("1") {
-                active_window_address()
-            } else {
-                None
-            }
-        })
-    } else {
-        None
-    };
-    if let Some(addr) = hypr_target {
-        let out_h = Arc::clone(&stdout);
-        let focused_h = Arc::clone(&focused);
-        let stop_h = Arc::clone(&hypr_stop);
-        spawn_watcher(addr, stop_h, move |ev| match ev {
-            HyprEvent::Focus(is_focused) => {
-                focused_h.store(is_focused, Ordering::Relaxed);
-                emit_line(&out_h, if is_focused { "foco 1" } else { "foco 0" });
-            }
-            HyprEvent::WindowClosed => {
-                focused_h.store(false, Ordering::Relaxed);
-                emit_line(&out_h, "fim janela");
-                SHUTDOWN.store(true, Ordering::Relaxed);
-            }
-        });
-    }
+    let alvo = cfg.tela.zip(cfg.mesa).map(|(tela, mesa)| Alvo { tela, mesa });
+    let mut hypr = if want_teclado { Hyprland::achar() } else { None };
 
     emit_line(&stdout, "ready");
 
     let mut reader = FrameReader::new();
     let mut last_activity = Instant::now();
     let mut active = false;
-    let mut was_focused = true;
-    let mut pointer_locked = false;
 
     while !SHUTDOWN.load(Ordering::Relaxed) {
-        if TOGGLE_POINTER_LOCK.swap(false, Ordering::Relaxed) {
-            pointer_locked = !pointer_locked;
-            emit_line(&stdout, if pointer_locked { "mouse preso" } else { "mouse livre" });
-        }
-
-        let is_focused = focused.load(Ordering::Relaxed);
-        if was_focused && !is_focused {
-            if let Some(k) = &mut keyboard {
-                k.release_all();
-            }
-            if let Some(m) = &mut mouse {
-                m.release_all();
-            }
-        }
-        was_focused = is_focused;
-
         match poll_fd(STDIN_FD, 100) {
             Ok(true) => match reader.fill() {
                 Ok(true) => {
@@ -266,42 +232,35 @@ fn main() -> ExitCode {
                                         }
                                         Packet::Key { evdev_code, pressed } => {
                                             if let Some(k) = &mut keyboard {
-                                                if !pressed || focused.load(Ordering::Relaxed) {
-                                                    k.key(evdev_code, pressed);
-                                                    active = true;
-                                                }
+                                                k.key(evdev_code, pressed);
+                                                active = true;
                                             }
                                         }
                                         Packet::MouseAbs { x, y } => {
                                             if let Some(m) = &mouse {
-                                                if focused.load(Ordering::Relaxed) {
-                                                    m.move_abs(x, y);
-                                                    active = true;
+                                                // Só o último ponto do lote interessa; os outros já passaram.
+                                                if !reader.proximo_e(TIPO_MOUSE) {
+                                                    mover(m, alvo, &mut hypr, x, y);
                                                 }
+                                                active = true;
                                             }
                                         }
                                         Packet::MouseRel { dx, dy } => {
                                             if let Some(m) = &mouse {
-                                                if focused.load(Ordering::Relaxed) {
-                                                    m.move_rel(dx, dy);
-                                                    active = true;
-                                                }
+                                                m.move_rel(dx, dy);
+                                                active = true;
                                             }
                                         }
                                         Packet::MouseButton { evdev_btn, pressed } => {
                                             if let Some(m) = &mut mouse {
-                                                if !pressed || focused.load(Ordering::Relaxed) {
-                                                    m.button(evdev_btn, pressed);
-                                                    active = true;
-                                                }
+                                                m.button(evdev_btn, pressed);
+                                                active = true;
                                             }
                                         }
                                         Packet::Wheel { dy, dx } => {
                                             if let Some(m) = &mut mouse {
-                                                if focused.load(Ordering::Relaxed) {
-                                                    m.wheel(dy, dx);
-                                                    active = true;
-                                                }
+                                                m.wheel(dy, dx);
+                                                active = true;
                                             }
                                         }
                                         Packet::ReleaseAll => {
@@ -349,9 +308,25 @@ fn main() -> ExitCode {
         }
     }
 
-    hypr_stop.store(true, Ordering::Relaxed);
     drop(mouse);
     drop(keyboard);
     drop(gamepad);
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn so_o_ultimo_ponto_do_lote() {
+        let mut r = FrameReader::new();
+        for q in [&[5u8, 0, 3, 1, 0, 1, 0][..], &[5, 0, 3, 2, 0, 2, 0], &[3, 0, 5, 0, 1]] {
+            r.buf.extend_from_slice(q);
+        }
+        assert_eq!(r.next_frame().unwrap().unwrap()[0], TIPO_MOUSE);
+        assert!(r.proximo_e(TIPO_MOUSE));
+        r.next_frame().unwrap();
+        assert!(!r.proximo_e(TIPO_MOUSE)); // agora vem um clique: a posição tem que sair antes
+    }
 }

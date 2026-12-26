@@ -11,7 +11,7 @@ mais pra consulta do que pra contribuição.
 
 - 🔊 Canais de voz e de texto, com cargos e canais privados
 - 🖥️ Transmissão de tela com o som do PC separado do microfone (dá pra mandar só o som de um app)
-- 🎮 Passar o controle: um amigo joga pelo seu PC, com controle ou teclado e mouse (só no app; quem empresta precisa do Windows)
+- 🎮 Passar o controle: um amigo joga pelo seu PC, com controle ou teclado e mouse (só no app, Windows ou Linux; até 4 pessoas no mesmo PC)
 - 📌 Transmissão ou câmera numa janela à parte que pode ficar fixada por cima das outras (Windows), com o volume da transmissão ali mesmo
 - 🧠 Cancelamento de ruído (RNNoise) e volume de cada amigo só pra você
 - 🎵 K7, o bot de música da call (YouTube e Spotify, com fila compartilhada)
@@ -93,7 +93,20 @@ compositor. No Hyprland:
 bindn = , F8, exec, curl -s --unix-socket $XDG_RUNTIME_DIR/telinha.sock http://telinha/mute
 ```
 
-(`/deafen` no lugar de `/mute` pra ensurdecer.)
+(`/deafen` no lugar de `/mute` pra ensurdecer, `/clip` pra clipar e `/tomar` pra tomar o PC de volta
+quando um amigo está jogando nele.)
+
+### Emprestar o PC no Linux
+
+Pra um amigo jogar no seu PC, seu usuário precisa poder usar o `/dev/uinput`. Uma vez só:
+
+```bash
+echo 'KERNEL=="uinput", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-teletela-uinput.rules
+echo uinput | sudo tee /etc/modules-load.d/teletela-uinput.conf
+```
+
+Reinicie o PC depois. Isso deixa qualquer programa do seu usuário criar teclado, mouse e controle
+virtuais. Só o AppImage consegue: o Flatpak não enxerga o `/dev/uinput`.
 
 ## 🛠️ Deu problema?
 

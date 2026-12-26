@@ -14,6 +14,7 @@ const FIM = {
 };
 const LIGAR_MS = 15000;
 const MAX_BITRATE = 20_000_000;
+const MIN_BITRATE = 3_000_000;
 const MAX_JOGADORES = 4;
 
 export function setupControleRemoto({ socket, streamKind, streamOwner, localStreamFor, naCall, unwatchScreen, openStream, showToast, tocarAviso, rtcConfig, servidorUrl, preferirCodecVideo, setInitialVideoDescription, applySenderBitrates, bitrateAtual }) {
@@ -21,6 +22,8 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
   const noApp = typeof api?.controleDados === 'function';
   const ehLinux = api?.platform === 'linux';
   const atalhoTexto = ehLinux ? 'Ctrl+Shift+F12' : 'Ctrl+Alt+F12';
+  // No Wayland a tecla global é do compositor e pode não estar ligada: não promete o que talvez não funcione.
+  const comoTomar = api?.isWayland ? 'pelo botão do Teletela' : `com ${atalhoTexto}`;
   const $ = id => document.getElementById(id);
   let suportado = false; // o servidor já sabe apresentar os dois?
   let jogo = null;       // eu jogando no PC de alguém
@@ -50,6 +53,7 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
       <p class="controle-alerta" id="controle-recebido-alerta" hidden></p>
       <div id="controle-sem-driver" hidden><p id="controle-sem-driver-texto">Pro controle funcionar, instale uma vez o ViGEmBus, o driver gratuito do controle virtual. Depois peça de novo.</p>
         <button type="button" class="btn-secondary" id="controle-driver">Abrir a página do ViGEmBus</button></div>
+      <label class="controle-qual-tela" id="controle-qual-tela" hidden>Qual monitor você está transmitindo? <select></select></label>
       <button type="button" class="btn-primary" data-deixar="0">Deixar, só com controle</button>
       <button type="button" class="btn-secondary" data-deixar="1">Deixar com teclado e mouse</button>
       <button type="button" class="btn-secondary" data-deixar="nao">Não deixar</button></form></dialog>
@@ -57,10 +61,11 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     <section id="controle-jogo" class="controle-jogo" aria-label="Jogando no PC de outra pessoa" tabindex="-1" hidden>
       <header><strong></strong><span class="controle-modo"></span><span class="controle-medida" title="Atraso estimado: rede, codificação, jitter buffer e decodificação"></span>
         <label>Volume <input type="range" min="0" max="100" value="100" aria-label="Volume do jogo"></label>
+        <button type="button" data-prender aria-pressed="false" title="Pra jogos em que o mouse gira a câmera (Ctrl+Shift+M)" hidden>Prender mouse</button>
         <button type="button" data-cheia>Tela cheia</button><button type="button" data-sair>Sair do jogo</button></header>
       <div class="controle-tela"><video playsinline autoplay muted></video><audio autoplay></audio><p class="controle-aviso" role="status"></p></div></section>`);
   const dPedir = $('controle-pedir'), dRecebido = $('controle-recebido'), faixa = $('controle-emprestando'), tela = $('controle-jogo');
-  const video = tela.querySelector('video'), audio = tela.querySelector('audio'), aviso = tela.querySelector('.controle-aviso');
+  const video = tela.querySelector('video'), audio = tela.querySelector('audio'), aviso = tela.querySelector('.controle-aviso'), botaoPrender = tela.querySelector('[data-prender]');
 
   function atualizarFaixa() {
     if (!emprestando.size) { faixa.hidden = true; return; }
@@ -70,7 +75,7 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     const texto = plural
       ? `${nomes.join(', ')} estão jogando no seu PC (${nomes.length}/${MAX_JOGADORES})`
       : `${nomes[0]} está jogando no seu PC`;
-    faixa.querySelector('span').textContent = `${texto}${temAtalho ? ` · ${atalhoTexto} toma de volta` : ''}`;
+    faixa.querySelector('span').textContent = `${texto}${temAtalho && !api?.isWayland ? ` · ${atalhoTexto} toma de volta` : ''}`;
     faixa.hidden = false;
   }
 
@@ -111,6 +116,7 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     tela.querySelector('strong').textContent = `PC de ${nome}`;
     tela.querySelector('.controle-modo').textContent = teclado ? (controle ? 'Controle, teclado e mouse' : 'Teclado e mouse') : 'Só controle';
     tela.classList.toggle('com-mouse', teclado);
+    botaoPrender.hidden = true; botaoPrender.textContent = 'Prender mouse'; botaoPrender.setAttribute('aria-pressed', 'false');
     tela.hidden = false;
     tela.focus();
     dizer('Ligando no PC…');
@@ -143,7 +149,8 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
   function noticia(meu, texto) {
     let n; try { n = JSON.parse(texto); } catch { return; }
     if (jogo !== meu) return;
-    if (n.tipo === 'mouse') { meu.preso = n.preso === true; meu.preso ? prender() : document.pointerLockElement === tela && soltarMouse(); }
+    if (n.tipo === 'mouse') prenderOuSoltar(n.preso === true);
+    if (n.tipo === 'mouse-manual') { meu.manual = true; botaoPrender.hidden = false; }
     if (n.tipo === 'foco') { meu.foco = n.foco === true; dizer(meu.foco ? '' : `${meu.nome} saiu da janela do jogo. Teclado e mouse voltam quando ela estiver na frente.`); }
     if (n.tipo === 'codificar') meu.codificar = Number(n.ms) || 0;
     if (n.tipo === 'vibra') padAtual()?.vibrationActuator?.playEffect?.('dual-rumble', { duration: 400, strongMagnitude: Math.min(1, n.forte / 255), weakMagnitude: Math.min(1, n.fraco / 255) }).catch(() => {});
@@ -180,6 +187,21 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     const detalhe = `rede ${Math.round(ida)} · enc ${Math.round(enc)} · buf ${Math.round(espera)} · dec ${Math.round(abrir)}`;
     tela.querySelector('.controle-medida').textContent = `${detalhe} · ~${meu.atraso} ms · ${Math.round(v.framesPerSecond || 0)} qps · ${v.frameHeight || 0}p · ${meu.peloServidor ? 'pelo servidor' : 'direto'}`;
   }
+  function prenderOuSoltar(preso) {
+    jogo.preso = preso;
+    botaoPrender.setAttribute('aria-pressed', String(preso));
+    botaoPrender.textContent = preso ? 'Soltar mouse' : 'Prender mouse';
+    preso ? prender() : document.pointerLockElement === tela && soltarMouse();
+  }
+  // O Windows avisa sozinho quando o jogo prende o mouse. No Linux não dá pra saber: quem joga escolhe.
+  function trocarPreso() {
+    if (!jogo?.manual) return;
+    soltarTudo(); // o Ctrl e o Shift do atalho já tinham ido pro jogo
+    prenderOuSoltar(!jogo.preso);
+    dizer(jogo.preso ? 'Mouse preso no jogo. Ctrl+Shift+M solta.' : '');
+    const meu = jogo; setTimeout(() => jogo === meu && dizer(''), 4000);
+    tela.focus();
+  }
   function soltarTudo() { if (jogo) { jogo.apertadas.clear(); comandos(pacoteSoltar()); } }
   function prender() { if (jogo?.teclado && document.hasFocus()) Promise.resolve(tela.requestPointerLock({ unadjustedMovement: true })).catch(() => dizer('Clique na imagem pra prender o mouse no jogo.')); }
   function soltarMouse() { if (jogo) jogo.euSoltei = true; document.exitPointerLock(); }
@@ -202,6 +224,7 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     if (naCall(key)) openStream(key).catch(() => {}); // volta a assistir, se ainda estiver ao vivo
   }
   tela.querySelector('[data-sair]').onclick = () => sair('Você saiu do jogo.');
+  botaoPrender.onclick = trocarPreso;
   tela.querySelector('[data-cheia]').onclick = async () => {
     if (document.fullscreenElement === tela) return document.exitFullscreen();
     await tela.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
@@ -215,6 +238,7 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     if (!jogo) return;
     const desce = e.type === 'keydown';
     if (desce && e.code === 'F12' && e.ctrlKey && (ehLinux ? e.shiftKey : e.altKey)) { e.preventDefault(); e.stopImmediatePropagation(); return sair('Você saiu do jogo.'); }
+    if (desce && e.code === 'KeyM' && e.ctrlKey && e.shiftKey && jogo.manual) { e.preventDefault(); e.stopImmediatePropagation(); return e.repeat || trocarPreso(); }
     // Os botões do cabeçalho ficam com estas teclas, menos ao soltar uma que já foi pro jogo: ela ficaria presa lá.
     if ((desce || !jogo.apertadas.has(e.code)) && e.target.closest?.('#controle-jogo header') && ['Tab', 'Enter', 'Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) return e.stopImmediatePropagation();
     e.stopImmediatePropagation();
@@ -268,21 +292,26 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
       return recusar(noApp && fonte ? 'ocupado' : 'sistema');
     }
     const meu = recebido = { de: de || 'default', nome, kind, teclado };
-    const { suportado: sistemaOk, driver } = await api.controleChecar();
+    const { suportado: sistemaOk, driver, telas = [] } = await api.controleChecar();
     if (recebido !== meu) return;
     if (!sistemaOk) { recebido = null; return recusar('sistema'); }
     const jaTemTeclado = [...emprestando.values()].some(s => s.teclado);
     const podeTeclado = teclado && !jaTemTeclado;
-    const janela = String(fonte.fonteId || '').startsWith('window:');
-    const temAlvo = api.isWayland || /^(window|screen):/.test(fonte.fonteId || '');
+    // No Linux não dá pra prender teclado e mouse numa janela: ou é o PC inteiro, ou só controle.
+    const janela = String(fonte.fonteId || '').startsWith('window:') || (ehLinux && fonte.getVideoTracks()[0]?.getSettings().displaySurface === 'window');
+    const temAlvo = ehLinux ? !janela && telas.length > 0 : /^(window|screen):/.test(fonte.fonteId || '');
+    const escolherTela = ehLinux && podeTeclado && temAlvo && telas.length > 1 && !fonte.fonteId;
+    $('controle-qual-tela').hidden = !escolherTela;
+    if (escolherTela) $('controle-qual-tela').querySelector('select').replaceChildren(...telas.map(t => new Option(t.nome, t.id)));
     const slotNum = emprestando.size + 1;
     $('controle-recebido-titulo').textContent = emprestando.size
       ? `${nome} quer entrar como Jogador ${slotNum}`
       : `${nome} quer jogar no seu PC`;
-    $('controle-recebido-texto').textContent = `Você continua vendo tudo e toma de volta com ${atalhoTexto}.${podeTeclado ? '' : ' O controle só mexe no jogo.'}`;
+    $('controle-recebido-texto').textContent = `Você continua vendo tudo e toma de volta ${comoTomar}.${podeTeclado && temAlvo ? '' : ' O controle só mexe no jogo.'}${ehLinux && podeTeclado && janela ? ' Teclado e mouse, no Linux, só transmitindo a tela inteira.' : ''}`;
     const alerta = $('controle-recebido-alerta');
     alerta.hidden = !(podeTeclado && temAlvo);
     alerta.textContent = janela ? 'Teclado e mouse só funcionam no programa da janela que você está transmitindo, enquanto ele estiver na frente.'
+      : ehLinux ? 'Com teclado e mouse, a pessoa pode abrir e mexer em qualquer coisa do seu PC, mesmo que você só mostre uma janela. Só deixe se confiar.'
       : 'Você está transmitindo a tela inteira: com teclado e mouse, a pessoa pode abrir e mexer em qualquer coisa do seu PC. Só deixe se confiar, ou transmita só a janela do jogo.';
     $('controle-sem-driver').hidden = driver;
     if (ehLinux) {
@@ -306,14 +335,15 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     dRecebido.close();
     if (escolha === 'nao') return enviar({ acao: 'responder', de: meu.de, aceitar: false, motivo: 'nao' });
     const fonte = localStreamFor(meu.kind), teclado = escolha === '1' && meu.teclado;
-    const slot = meu.de;
-    const ligado = fonte ? await api.controleIniciar({ sourceId: fonte.fonteId, teclado, slot }) : { ok: false, erro: 'A transmissão já terminou.' };
+    const slot = meu.de, tela = $('controle-qual-tela').hidden ? null : $('controle-qual-tela').querySelector('select').value;
+    const ligado = fonte ? await api.controleIniciar({ sourceId: fonte.fonteId, teclado, tela, slot }) : { ok: false, erro: 'A transmissão já terminou.' };
     if (!ligado.ok) { showToast(ligado.erro, 'error'); return enviar({ acao: 'responder', de: meu.de, aceitar: false, motivo: 'erro' }); }
     const sessao = { ...meu, slot, teclado, atalho: ligado.atalho, seq: null, conta: 0, contaDesde: 0, gelo: [], timers: [] };
     emprestando.set(slot, sessao);
     const r = await enviar({ acao: 'responder', de: meu.de, aceitar: true, teclado, controle: ligado.controle });
     if (emprestando.get(slot) !== sessao) return; // tomou de volta (ou a pessoa saiu) antes da resposta
     if (!r.success) return devolverUm(slot, r.error);
+    sessao.teclado = teclado && r.teclado !== false; // o servidor pode ter liberado só o controle
     atualizarFaixa();
     await transmitirDireto(sessao, fonte, r.repasse);
   }
@@ -324,7 +354,7 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
       const pad = pc.createDataChannel('controle', { ordered: false, maxRetransmits: 0 });
       const cmd = meu.comandos = pc.createDataChannel('comandos', { ordered: true });
       for (const canal of [pad, cmd]) { canal.binaryType = 'arraybuffer'; canal.onmessage = e => chegouComando(meu, e.data); }
-      cmd.onopen = () => { if (meu.mouse) contar(meu, meu.mouse); if (meu.foco) contar(meu, meu.foco); };
+      cmd.onopen = () => { if (ehLinux && meu.teclado) contar(meu, { tipo: 'mouse-manual' }); if (meu.mouse) contar(meu, meu.mouse); if (meu.foco) contar(meu, meu.foco); };
       // Cada faixa num stream próprio: juntas, o navegador atrasa a imagem pra casar com o som.
       meu.faixas = fonte.getTracks().map(t => t.clone());
       for (const t of meu.faixas) { if (t.kind === 'video') t.contentHint = 'motion'; pc.addTrack(t, new MediaStream([t])); }
@@ -337,20 +367,29 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
       meu.timers.push(setTimeout(() => { if (emprestando.get(meu.slot) === meu && !meu.ligou) devolverUm(meu.slot, `Não consegui ligar com ${meu.nome}, nem direto nem pelo servidor.`); }, LIGAR_MS));
       meu.timers.push(setInterval(() => medirCodificador(meu), 1000));
       await preferirCodecVideo(pc);
-      const bitrate = Math.min(MAX_BITRATE, Math.round(bitrateAtual() * 1.8));
+      const bitrate = taxaPorJogador();
       await setInitialVideoDescription(pc, await pc.createOffer(), bitrate, { effectiveType: navigator.connection?.effectiveType });
-      await applySenderBitrates(pc, bitrate, 160000);
+      meu.ofertou = true;
+      await repartirTaxa();
+      if (emprestando.get(meu.slot) === meu) sinal({ sdp: pc.localDescription.toJSON() }, meu.slot);
+    } catch (err) {
+      console.error('[Controle] Não montei a conexão direta:', err);
+      if (emprestando.get(meu.slot) === meu) devolverUm(meu.slot, 'Não consegui começar. O controle voltou pra você.');
+    }
+  }
+  // Cada jogador recebe um vídeo próprio: a taxa é dividida, senão 4 pessoas pediriam 4 vezes o upload.
+  const taxaPorJogador = () => Math.max(MIN_BITRATE, Math.round(Math.min(MAX_BITRATE, bitrateAtual() * 1.8) / Math.max(1, emprestando.size)));
+  async function repartirTaxa() {
+    for (const { pc, ofertou } of [...emprestando.values()]) {
+      if (!ofertou || pc.connectionState === 'closed') continue;
+      await applySenderBitrates(pc, taxaPorJogador(), 160000);
       // Rede apertou: perde qualidade, não resolução, e marca prioridade alta nos pacotes de vídeo.
-      for (const s of pc.getSenders()) if (s.track.kind === 'video') {
+      for (const s of pc.getSenders()) if (s.track?.kind === 'video') {
         const p = s.getParameters();
         p.degradationPreference = 'maintain-resolution';
         if (p.encodings?.[0]) p.encodings[0].networkPriority = 'high';
         await s.setParameters(p).catch(() => {});
       }
-      if (emprestando.get(meu.slot) === meu) sinal({ sdp: pc.localDescription.toJSON() }, meu.slot);
-    } catch (err) {
-      console.error('[Controle] Não montei a conexão direta:', err);
-      if (emprestando.get(meu.slot) === meu) devolverUm(meu.slot, 'Não consegui começar. O controle voltou pra você.');
     }
   }
   function chegouComando(meu, bruto) {
@@ -383,6 +422,7 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
     meu.faixas?.forEach(t => t.stop());
     meu.pc?.close();
     atualizarFaixa();
+    repartirTaxa(); // sobrou upload pra quem ficou
     if (avisar) enviar({ acao: 'parar', para: slot });
     if (motivo) showToast(motivo);
   }
@@ -427,8 +467,9 @@ export function setupControleRemoto({ socket, streamKind, streamOwner, localStre
       if (recebido && (!m.de || recebido.de === m.de)) { recebido = null; dRecebido.close(); }
       if (pedido) { pedido = null; showToast(FIM[m.motivo] || FIM.parou, m.motivo === 'parou' ? 'normal' : 'error', 6000); }
       sair(FIM[m.motivo] || FIM.parou, { avisar: false });
-      if (m.de && emprestando.has(m.de)) devolverUm(m.de, `${emprestando.get(m.de).nome} saiu do jogo.`, { avisar: false });
-      else devolver(null, { avisar: false });
+      // Com nome, é só aquela pessoa: um pedido que venceu não tira quem já está jogando.
+      if (!m.de) devolver(null, { avisar: false });
+      else if (emprestando.has(m.de)) devolverUm(m.de, `${emprestando.get(m.de).nome} saiu do jogo.`, { avisar: false });
     }
   });
   socket.on('room-info', info => { suportado = info?.controleRemoto === true; document.querySelectorAll('[data-controle-jogar]').forEach(b => { b.hidden = !suportado; }); });

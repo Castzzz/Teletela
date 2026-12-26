@@ -1,120 +1,101 @@
-//! Hyprland IPC integration (zero dependencies, uses `UnixStream`).
-//! Watches `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock`
-//! to report window focus (`foco 0/1`) and target window close (`fim janela`).
+//! Cursor no Hyprland. Lá um ponteiro absoluto vale pro monitor em foco, não pra mesa toda, então o
+//! mouse cairia na tela errada com dois monitores. Pelo socket dele a posição é exata.
 
 use std::env;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
-use std::thread;
 use std::time::Duration;
 
-fn socket_path(name: &str) -> Option<PathBuf> {
-    let sig = env::var("HYPRLAND_INSTANCE_SIGNATURE").ok()?;
-    let runtime = env::var("XDG_RUNTIME_DIR").ok()?;
-    let path = PathBuf::from(runtime).join("hypr").join(sig).join(name);
-    if path.exists() {
-        Some(path)
-    } else {
-        None
+const LIMITE: Duration = Duration::from_millis(100);
+
+pub struct Hyprland {
+    socket: PathBuf,
+    lua: bool, // configuração nova (hyprland.lua): o dispatch recebe uma expressão
+}
+
+impl Hyprland {
+    pub fn achar() -> Option<Self> {
+        let sig = env::var("HYPRLAND_INSTANCE_SIGNATURE").ok()?;
+        let runtime = env::var("XDG_RUNTIME_DIR").ok()?;
+        let socket = PathBuf::from(runtime).join("hypr").join(sig).join(".socket.sock");
+        socket.exists().then_some(Self { socket, lua: false })
     }
-}
 
-/// Queries `j/activewindow` on `.socket.sock` and extracts the `"address"` hex string (without `0x`).
-pub fn active_window_address() -> Option<String> {
-    let path = socket_path(".socket.sock")?;
-    let mut stream = UnixStream::connect(path).ok()?;
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
-    stream.write_all(b"j/activewindow").ok()?;
-    let mut out = String::new();
-    let _ = stream.read_to_string(&mut out);
-    extract_json_address(&out)
-}
-
-fn extract_json_address(json: &str) -> Option<String> {
-    let key = "\"address\":";
-    let idx = json.find(key)?;
-    let rest = json[idx + key.len()..].trim_start();
-    let rest = rest.strip_prefix('"')?;
-    let end = rest.find('"')?;
-    let addr = rest[..end].trim_start_matches("0x").trim();
-    if addr.is_empty() || addr == "0" {
-        None
-    } else {
-        Some(addr.to_string())
+    fn pedir(&self, x: i32, y: i32) -> Option<bool> {
+        let mut s = UnixStream::connect(&self.socket).ok()?;
+        s.set_read_timeout(Some(LIMITE)).ok()?;
+        s.set_write_timeout(Some(LIMITE)).ok()?;
+        let cmd = if self.lua {
+            format!("dispatch hl.dsp.cursor.move({{ x = {x}, y = {y} }})")
+        } else {
+            format!("dispatch movecursor {x} {y}")
+        };
+        s.write_all(cmd.as_bytes()).ok()?;
+        let mut resposta = String::new();
+        s.read_to_string(&mut resposta).ok()?;
+        Some(resposta.trim() == "ok")
     }
-}
 
-pub enum HyprEvent {
-    Focus(bool),
-    WindowClosed,
-}
-
-/// Spawns a background thread watching Hyprland's `.socket2.sock` for focus/close events
-/// on `target_addr` (hex address without `0x`). Returns `true` if connected.
-pub fn spawn_watcher<F>(
-    target_addr: String,
-    stop: Arc<AtomicBool>,
-    on_event: F,
-) -> bool
-where
-    F: Fn(HyprEvent) + Send + 'static,
-{
-    let Some(path) = socket_path(".socket2.sock") else {
-        return false;
-    };
-    let Ok(stream) = UnixStream::connect(path) else {
-        return false;
-    };
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(300)));
-    let target = target_addr.trim_start_matches("0x").to_string();
-
-    thread::spawn(move || {
-        let mut reader = BufReader::new(stream);
-        let mut line = String::new();
-        let mut last_focus: Option<bool> = None;
-
-        while !stop.load(Ordering::Relaxed) {
-            line.clear();
-            match reader.read_line(&mut line) {
-                Ok(0) => break,
-                Ok(_) => {
-                    let trimmed = line.trim_end_matches(&['\r', '\n'][..]);
-                    if let Some(addr) = trimmed.strip_prefix("activewindowv2>>") {
-                        let focused = addr.trim_start_matches("0x") == target;
-                        if last_focus != Some(focused) {
-                            last_focus = Some(focused);
-                            on_event(HyprEvent::Focus(focused));
-                        }
-                    } else if let Some(addr) = trimmed.strip_prefix("closewindow>>") {
-                        if addr.trim_start_matches("0x") == target {
-                            on_event(HyprEvent::WindowClosed);
-                            break;
-                        }
-                    }
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {
-                    continue;
-                }
-                Err(_) => break,
+    /// `false`: não aceitou de nenhum dos dois jeitos (quem chama usa o ponteiro absoluto).
+    pub fn mover(&mut self, x: i32, y: i32) -> bool {
+        match self.pedir(x, y) {
+            Some(true) => true,
+            Some(false) => {
+                self.lua = !self.lua;
+                self.pedir(x, y) == Some(true)
             }
+            None => false,
         }
-    });
-
-    true
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::net::UnixListener;
+    use std::sync::{Arc, Mutex};
+
+    fn falso(nome: &str, aceita: &'static str) -> (Hyprland, Arc<Mutex<Vec<String>>>) {
+        let socket = env::temp_dir().join(format!("teletela-hypr-{}-{nome}.sock", std::process::id()));
+        let _ = std::fs::remove_file(&socket);
+        let ouvinte = UnixListener::bind(&socket).unwrap();
+        let vistos = Arc::new(Mutex::new(Vec::new()));
+        let v = Arc::clone(&vistos);
+        std::thread::spawn(move || {
+            for s in ouvinte.incoming() {
+                let mut s = s.unwrap();
+                let mut b = [0u8; 256];
+                let n = s.read(&mut b).unwrap();
+                let cmd = String::from_utf8_lossy(&b[..n]).to_string();
+                let r = if cmd.contains(aceita) { "ok" } else { "Invalid dispatcher" };
+                v.lock().unwrap().push(cmd);
+                s.write_all(r.as_bytes()).unwrap();
+            }
+        });
+        (Hyprland { socket, lua: false }, vistos)
+    }
 
     #[test]
-    fn extracts_hyprland_window_address() {
-        let sample = r#"{"address": "0x55a1b2c3d4e0", "mapped": true, "class": "steam_app_123"}"#;
-        assert_eq!(extract_json_address(sample), Some("55a1b2c3d4e0".to_string()));
-        assert_eq!(extract_json_address(r#"{"address": "0x0"}"#), None);
-        assert_eq!(extract_json_address("{}"), None);
+    fn fala_o_jeito_antigo() {
+        let (mut h, vistos) = falso("antigo", "movecursor");
+        assert!(h.mover(-10, 20));
+        assert_eq!(*vistos.lock().unwrap(), ["dispatch movecursor -10 20"]);
+    }
+
+    #[test]
+    fn descobre_o_jeito_novo_e_nao_pergunta_de_novo() {
+        let (mut h, vistos) = falso("lua", "hl.dsp.cursor.move");
+        assert!(h.mover(1, 2) && h.mover(3, 4));
+        assert_eq!(vistos.lock().unwrap().len(), 3);
+        assert_eq!(vistos.lock().unwrap()[2], "dispatch hl.dsp.cursor.move({ x = 3, y = 4 })");
+    }
+
+    #[test]
+    fn recusado_dos_dois_jeitos() {
+        let (mut h, _) = falso("nenhum", "nunca");
+        assert!(!h.mover(1, 2));
+        h.socket = "/nao/existe".into();
+        assert!(!h.mover(1, 2));
     }
 }

@@ -377,6 +377,7 @@ electron/
   bin/                     telinha-audio.exe compilado (FORA DO GIT, gerado no build)
 
 native/win-audio/          Auxiliar do Windows que captura o som de UM programa só (C++)
+native/controle-linux/     O mesmo no Linux, por /dev/uinput (Rust, sem dependências)
 native/controle/           Auxiliar do Windows que repete controle, teclado e mouse do amigo (C++; vigem/ é o ViGEmClient, MIT)
 android/                  APK Android (WebView local, permissões e serviço da call)
 scripts/build-android.sh  Gera somente o APK de teste, sem publicar nem alterar a VM
@@ -2675,13 +2676,26 @@ por pessoa por hora (12 h com 7 ≈ 2,7 GB), SFU ~69 MB e ~9% de um núcleo, zip
 
 ### Passar o controle (jogar no PC do amigo)
 
-Estilo Parsec, só no app de PC. Quem empresta precisa estar no **Windows** e transmitindo; quem joga usa Windows ou Linux.
+Estilo Parsec, só no app de PC. Quem empresta precisa estar transmitindo; os dois lados usam Windows ou Linux.
+Até **4 jogadores** no mesmo PC (cada um com seu controle), e só um deles com teclado e mouse.
 O botão aparece em cima da transmissão (`controleRemoto.botao`) quando o servidor manda `controleRemoto: true` no `room-info`.
 
-- **Servidor** (`server/controle-remoto.js`, evento `controle-remoto`): só apresenta os dois (`pedir`, `responder`, `sinal`, `parar`). Uma pessoa por vez; pedido vale 30 s; teclado só se foi pedido **e** liberado; acaba sozinho se alguém sai, para de transmitir ou perde o acesso (`conferir`).
+- **Servidor** (`server/controle-remoto.js`, evento `controle-remoto`): só apresenta os dois (`pedir`, `responder`, `sinal`, `parar`). Um pedido por vez, que vale 30 s. O `fim` com `de` é só daquela pessoa: um pedido vencido não pode tirar quem já joga; teclado só se foi pedido **e** liberado; acaba sozinho se alguém sai, para de transmitir ou perde o acesso (`conferir`).
 - **Mídia** (`public/controle-remoto.js`): conexão WebRTC própria, direta entre os PCs. Reserva de imagem zerada (`jitterBufferTarget = 0`), som e vídeo em streams separados (juntos, o navegador atrasa a imagem pra casar com o som) e `maintain-resolution` (com o padrão, começava em 180p e levava uns 13 s pra subir). O topo da tela diz se está `direto` ou `pelo servidor`.
 - **Plano B** (`sfu/repasse.go`): se os PCs não se ligam direto, o ICE cai sozinho num TURN dentro do SFU, na **mesma porta 50000** UDP/TCP (não precisa abrir outra). `ehTurn` separa os pacotes; voz e transmissões continuam lidas direto. Não é TURN aberto: o lado de fora só existe na memória e uma partida só alcança a si mesma. A senha (`HMAC(SFU_SECRET, "repasse|validade:partida")`) sai do `server.js` depois do "deixar" e vale 5 min pra abrir. Sem `SFU_SECRET` não existe plano B. `SFU_MEDIA_PORT` no Node só muda em teste (padrão 50000, a `MEDIA_PORT` do SFU). Limites: a senha abre por 5 min e renova por até 12 h; conexão TCP calada cai em 11 min (`tcpCalado`) e há teto de 256 abertas (`repasseMaxTCP`).
 - **Comandos** (`public/controle-protocolo.js`): dois canais, `controle` (sem ordem nem reenvio, com número de sequência) e `comandos` (na ordem). O app de quem empresta confere tipo, tamanho e permissão antes de repassar.
+- **Taxa** (`taxaPorJogador`): cada jogador recebe um vídeo próprio, então a taxa é dividida entre eles (piso de 3 Mb/s) e refeita quando alguém entra ou sai.
+- **Linux** (`native/controle-linux`):
+  - Precisa de permissão no `/dev/uinput` (regra no README). Flatpak não tem acesso.
+  - **Não prende teclado e mouse a uma janela**: valem pro PC inteiro, e o aviso do pedido diz isso. Transmitindo só uma janela pelo seletor do app, só o controle é oferecido.
+  - O programa recebe `--tela` (monitor transmitido) e `--mesa` (todos juntos). No Hyprland o cursor vai pelo socket dele (`movecursor` ou, na config em Lua, `hl.dsp.cursor.move`), porque lá um ponteiro absoluto cai no monitor em foco. Nos outros, pelo ponteiro absoluto escalado na mesa.
+  - No Wayland o portal não conta qual monitor foi escolhido: com mais de um, o pedido pergunta.
+  - Não dá pra saber quando o jogo prende o mouse. O app avisa quem joga (`mouse-manual`), que ganha o botão **Prender mouse** (Ctrl+Shift+M).
+  - No Wayland a tecla global é do compositor: a volta é pelo botão do app ou por `http://telinha/tomar` no `telinha.sock`.
+  - Opção desconhecida encerra o programa, pra nunca ligar ignorando um limite.
+  - Compilar exige `cargo`. Sem ele, `release` e `dist` avisam e saem **sem** emprestar no Linux; o Windows não é afetado.
+  - `TELINHA_OZONE_X11=1` abre o app pelo XWayland, pra quem tem NVIDIA e a transmissão trava. Não é automático.
+- Teste de tela: `tests/controle-remoto-browser.cjs` (`EMPRESTA=linux` faz o lado do Linux, com dois monitores). O programa de verdade não roda em teste, porque criaria mouse e teclado na sessão.
 - **Windows** (`electron/controle-remoto.cjs` → `teletela-controle.exe`): controle de Xbox virtual pelo ViGEmBus, que a pessoa instala uma vez, e `SendInput` pra teclado e mouse. Transmitindo uma **janela**, tudo fica preso ao programa dela; com a **tela inteira**, a pessoa mexe no PC todo (o aviso diz isso). Tecla Windows nunca passa. Um segundo sem sinal solta tudo.
 - **Tomar de volta:** botão ou `Ctrl+Alt+F12`, que funciona com o jogo na frente. `setGlobalHotkeys` limpa os atalhos, por isso chama `controleRemoto.atalho()`.
 - **Limites:** jogo aberto como administrador ignora o teclado e mouse simulados; antitrapaça pode recusar; o ViGEmBus foi arquivado pelo autor (funciona, sem versões novas).
