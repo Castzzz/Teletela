@@ -576,6 +576,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       const t = agora();
       const marcoAntes = R.marcoFazenda(j.estado);
       // o dono passou por aqui: o fazendeiro volta a trabalhar por mais as horas do cofre
+      if (j.estado.clicker && R.CK.chegar(j.estado.clicker, t - (j.estado.visto ?? t), t)) salvar(); // juntou fila na porta
       j.estado.visto = t;
       const rodar = (fn, opcoes) => comFichas(chave, nome, j, fn, opcoes);
       let r = { ok: true };

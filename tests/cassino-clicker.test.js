@@ -33,7 +33,7 @@ test('estado novo: 1 mesa de dominó no boteco, F$ entra e as máquinas não dã
   assert.equal(e.decoracao.chao, 'caquinho');
   assert.equal(R.taxaBase(e), 0, 'máquina não dá coin');
   const fps = K.fpsBase(e.clicker, R.ctxClicker(e));
-  perto(fps, 0.1 * (1 + K.CONQ_BONUS), 1e-9); // a conquista da 1ª máquina já dá +1%
+  perto(fps, 0.1 * 1.01, 1e-9); // a conquista da 1ª máquina já dá +1%
   R.avancar(e, T0 + 3600e3);
   perto(e.clicker.fat, fps * 3600, 1e-9);
   assert.equal(e.cofre, 0, 'sem bar, o cofre fica parado');
@@ -60,7 +60,7 @@ test('compra: preço sobe 15% por unidade, lote de 10 é a soma, "max" gasta o q
   d.maq.domino = 24;
   const antes = K.fpsMaquina(d, 'domino', {}) / 24;
   d.maq.domino = 25;
-  perto(K.fpsMaquina(d, 'domino', {}) / 25, antes * 2 * (1 + K.CONQ_BONUS * 0)); // sem conquista ainda
+  perto(K.fpsMaquina(d, 'domino', {}) / 25, antes * 2); // sem conquista ainda
   assert.equal(K.acoesClicker.comprar(d, 'nada', 1).erro, '?');
 });
 
@@ -672,7 +672,7 @@ test('mesas antigas: as três últimas melhorias do boteco e do 1º andar també
   assert.deepEqual(comCasa.sort(), ['domino', 'truco', 'sinuca', 'caca', 'vinte', 'roleta'].flatMap(id => [`${id}4`, `${id}5`, `${id}6`]).sort());
 });
 
-test('personagens: os 15 primeiros do dia valem inteiro, depois 1/5, e a conta volta no dia seguinte', () => {
+test('personagens: 15 prêmios inteiros por dia, depois 1/10, e o que sobra fica guardado até 45', () => {
   const c = K.novoClicker(T0);
   c.andares = 2; Object.assign(c.maq, { roleta: 20 });
   c.total = 1e18; K.conferirConquistas(c); // conquista no meio mudaria a renda
@@ -682,17 +682,65 @@ test('personagens: os 15 primeiros do dia valem inteiro, depois 1/5, e a conta v
     return K.acoesClicker.evento(c, c.eventoTeste.id, {}, em);
   };
   const cheio = atender('fiado', T0).valor;
-  for (let n = 2; n <= K.EVENTOS_CHEIOS; n++) {
+  for (let n = 2; n <= K.EVENTOS_DIA; n++) {
     const r = atender('fiado', T0 + n * 1e3);
-    assert.deepEqual([r.doDia, r.menor], [n, false]); perto(r.valor, cheio, 1e-3);
+    assert.deepEqual([r.restam, r.menor], [K.EVENTOS_DIA - n, false]); perto(r.valor, cheio, 1e-3);
   }
   const depois = T0 + 60e3, r16 = atender('fiado', depois);
-  assert.deepEqual([r16.doDia, r16.menor], [16, true]);
-  perto(r16.valor - 13, (cheio - 13) / 5, 1e-3);
+  assert.deepEqual([r16.restam, r16.menor], [0, true]);
+  perto(r16.valor - 13, (cheio - 13) / 10, 1e-3);
   const bal = atender('baleia', depois).buff;
-  perto(bal.ate - depois, K.EVENTOS.baleia.dura / 5); assert.equal(bal.mult, 4);
+  perto(bal.ate - depois, K.EVENTOS.baleia.dura / 10); assert.equal(bal.mult, 4);
   // o dia vira à meia-noite de Brasília (T0 são 3h)
-  assert.equal(K.eventosHoje(c, T0 + 20 * K.HORA), 17);
-  assert.equal(K.eventosHoje(c, T0 + 21 * K.HORA), 0);
+  assert.equal(K.eventosInteiros(c, T0 + 20 * K.HORA), 0);
+  assert.equal(K.eventosInteiros(c, T0 + 21 * K.HORA), 15);
+  assert.equal(K.eventosInteiros(c, T0 + 45 * K.HORA), 30, 'faltou um dia: guarda');
+  assert.equal(K.eventosInteiros(c, T0 + 300 * K.HORA), 45, 'até o teto');
   assert.equal(atender('fiado', T0 + 21 * K.HORA).menor, false);
+});
+
+test('fila na porta: 10 min de ×2 por hora fora, até 4 h, vale junto com a baleia e sem supervisor', () => {
+  const novo = () => { const c = K.novoClicker(T0); c.maq.domino = 20; return c; };
+  const c = novo();
+  assert.equal(K.chegar(c, 30 * K.MIN, T0), 0, 'saiu rapidinho: nada');
+  assert.equal(K.chegar(c, 6 * K.HORA, T0), K.HORA);
+  assert.equal(K.chegar(c, 2 * K.HORA, T0 + K.MIN), 0, 'fila menor não corta a maior');
+  assert.equal(K.chegar(novo(), 200 * K.HORA, T0), 4 * K.HORA);
+  // 2 h depois: 1 h em dobro e 1 h normal
+  const fps = K.fpsBase(c, {});
+  perto(K.fpsAgora(c, {}, T0), fps * 2);
+  perto(K.avancarClicker(c, T0 + 2 * K.HORA, {}, T0 + 2 * K.HORA), fps * 3 * 3600);
+  assert.equal(c.fila, null);
+  // com a baleia: ×8 só enquanto as duas valem
+  const d = novo(); K.chegar(d, 6 * K.HORA, T0); d.buff = { tipo: 'baleia', mult: 4, ate: T0 + 100e3 };
+  perto(K.avancarClicker(d, T0 + 200e3, {}, T0 + 200e3), fps * (100 * 8 + 100 * 2), 1e-6);
+  // fechou o app logo depois de chegar: a casa segue aberta as 4 h da fila, e não só as 2 h de sempre
+  const f = novo(); K.chegar(f, 24 * K.HORA, T0);
+  perto(K.avancarClicker(f, T0 + 10 * K.HORA, {}, T0), fps * 2 * 4 * 3600, 1e-6);
+});
+
+test('servidor: voltar depois de horas junta fila e conta o dia', () => {
+  const sala = montar(), ana = sala.conectar('Ana');
+  let c = ana.pedir('ver').estado.clicker;
+  assert.equal(c.stats.dias, 1); assert.ok(!c.fila);
+  sala.passar(12 * K.HORA);
+  c = ana.pedir('ver').estado.clicker;
+  assert.equal(c.fila.dura, 2 * K.HORA);
+  assert.equal(c.stats.dias, 1, 'ainda é o mesmo dia');
+  sala.passar(24 * K.HORA);
+  assert.equal(ana.pedir('ver').estado.clicker.stats.dias, 2);
+});
+
+test('velha guarda e conquistas: mesa do boteco puxa a casa e conquista difícil vale mais', () => {
+  const c = K.novoClicker(T0);
+  c.andares = 2; Object.assign(c.maq, { domino: 100, poker: 5 });
+  assert.ok(K.melhoriaLiberada(c, 'guarda1') && !K.melhoriaLiberada(c, 'guarda2'));
+  const antes = K.fpsMaquina(c, 'poker', {});
+  c.mel.guarda1 = true;
+  perto(K.fpsMaquina(c, 'poker', {}), antes * 1.1);
+  c.conq = { fat1: true, fat6: true, dias4: true };
+  perto(K.bonusConquistas(c), 0.01 + 0.08 + 0.08);
+  for (const q of Object.values(K.CONQUISTAS)) assert.ok(q.bonus >= 0.01 && q.bonus <= 0.08);
+  c.stats.dias = 7; c.conq = {}; K.conferirConquistas(c);
+  assert.ok(c.conq.dias1 && c.conq.dias2 && !c.conq.dias3);
 });

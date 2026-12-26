@@ -10,15 +10,16 @@ export const SEG = 1e3, MIN = 60e3, HORA = 3600e3;
 export const ANDARES = [
   { id: 'terreo', nome: 'Térreo',   sigla: 'T',   tema: 'Boteco',            custo: 0 },
   { id: 'a1',     nome: '1º andar', sigla: '1',   tema: 'Cassino de bairro', custo: 67e3 },
-  { id: 'a2',     nome: '2º andar', sigla: '2',   tema: 'Grande Salão',      custo: 300e6 },
-  { id: 'vip',    nome: 'Sala VIP', sigla: 'VIP', tema: 'Salão Imperial',    custo: 4e12,   vip: true },
+  { id: 'a2',     nome: '2º andar', sigla: '2',   tema: 'Grande Salão',      custo: 2e9 },
+  { id: 'vip',    nome: 'Sala VIP', sigla: 'VIP', tema: 'Salão Imperial',    custo: 14e12,  vip: true },
 ];
 export const ANDAR = Object.fromEntries(ANDARES.map(a => [a.id, a]));
 export const COMUNS = ANDARES.filter(a => !a.vip).length - 1; // andares comuns compráveis
 
-// 12 jogos. custo/fps são da 1ª unidade; cada tipo custa ~16,5× o anterior e rende ~7×
-// (scripts/simular-clicker.mjs). Cada andar custa o mesmo que o 1º jogo que libera. libera = andares
-// comuns comprados que ele pede (ou 'vip'). O id é também a peça do salão (PECAS em cassino-regras.js).
+// 12 jogos. custo/fps são da 1ª unidade; o boteco e o 1º andar sobem rápido (~16 a 30×) e o
+// Grande Salão e a VIP esticam a temporada: o último jogo sai perto do dia 13 pra quem joga 8 h por dia e
+// do dia 27 pra quem joga 15 min (scripts/simular-ritmo.mjs). Cada andar custa o mesmo que o 1º jogo que
+// libera. libera = andares comuns comprados que ele pede (ou 'vip'). O id é também a peça do salão (PECAS em cassino-regras.js).
 // pecas: com quantas unidades aparece cada mesa no salão (a 1ª com 1, a 2ª com…). Depois disso a
 // compra melhora o material das que já estão lá (materialDe).
 export const MAQ = {
@@ -26,14 +27,14 @@ export const MAQ = {
   truco:      { nome: 'Truco',              libera: 0,     custo: 250,    fps: 0.7,   pecas: [1, 8, 20, 40] },
   sinuca:     { nome: 'Sinuca',             libera: 0,     custo: 4.1e3,  fps: 4.9,   pecas: [1, 10, 20, 35, 60] },
   caca:       { nome: 'Caça-níquel',        libera: 1,     custo: 67e3,   fps: 34,    pecas: [1, 2, 3, 4, 6, 8, 10, 12, 15, 18, 21, 24, 28, 32, 36, 40, 45, 50, 55, 60, 65, 70, 75, 80] },
-  vinte:      { nome: 'Mesa de 21',         libera: 1,     custo: 1.1e6,  fps: 240,   pecas: [1, 8, 20, 40] },
-  roleta:     { nome: 'Roleta',             libera: 1,     custo: 18e6,   fps: 1.7e3, pecas: [1, 15, 40] },
-  mesadados:  { nome: 'Mesa de dados',      libera: 2,     custo: 300e6,  fps: 12e3,  pecas: [1, 8, 20, 40] },
-  cavalos:    { nome: 'Corrida de cavalos', libera: 2,     custo: 5e9,    fps: 82e3,  pecas: [1, 20] },
-  poker:      { nome: 'Mesa de poker',      libera: 2,     custo: 82e9,   fps: 580e3, pecas: [1, 10, 20, 35, 60] },
-  bacara:     { nome: 'Bacará',             libera: 'vip', custo: 4e12,   fps: 4e6,   pecas: [1, 8, 20, 40], vip: true },
-  roletavip:  { nome: 'Roleta VIP',         libera: 'vip', custo: 65e12,  fps: 28e6,  pecas: [1, 15, 35], vip: true },
-  pokervip:   { nome: 'Poker VIP',          libera: 'vip', custo: 300e12, fps: 180e6, pecas: [1, 12, 30], vip: true },
+  vinte:      { nome: 'Mesa de 21',         libera: 1,     custo: 2e6,    fps: 240,   pecas: [1, 8, 20, 40] },
+  roleta:     { nome: 'Roleta',             libera: 1,     custo: 60e6,   fps: 1.7e3, pecas: [1, 15, 40] },
+  mesadados:  { nome: 'Mesa de dados',      libera: 2,     custo: 2e9,    fps: 12e3,  pecas: [1, 8, 20, 40] },
+  cavalos:    { nome: 'Corrida de cavalos', libera: 2,     custo: 40e9,   fps: 82e3,  pecas: [1, 20] },
+  poker:      { nome: 'Mesa de poker',      libera: 2,     custo: 900e9,  fps: 580e3, pecas: [1, 10, 20, 35, 60] },
+  bacara:     { nome: 'Bacará',             libera: 'vip', custo: 14e12,  fps: 4e6,   pecas: [1, 8, 20, 40], vip: true },
+  roletavip:  { nome: 'Roleta VIP',         libera: 'vip', custo: 130e12, fps: 28e6,  pecas: [1, 15, 35], vip: true },
+  pokervip:   { nome: 'Poker VIP',          libera: 'vip', custo: 900e12, fps: 180e6, pecas: [1, 12, 30], vip: true },
 };
 export const IDS = Object.keys(MAQ);
 export const CRESCE = 1.15;
@@ -125,13 +126,18 @@ Object.assign(MELHORIAS, {
   sete1:  { nome: 'Rolo calibrado',         tipo: 'sete', chance: 0.04, setes: 10,  custo: 7.777e3,  efeito: '7-7-7 sai mais vezes' },
   sete2:  { nome: 'Sete de ouro',           tipo: 'sete', mult: 3,      setes: 50,  custo: 777.777e3, efeito: '7-7-7 vale o triplo (em vez do dobro)' },
   sete3:  { nome: 'Rolo da sorte grande',   tipo: 'sete', chance: 0.04, setes: 200, custo: 77.777e6, efeito: '7-7-7 sai mais vezes' },
+  // Velha guarda (as "vovós" do Cookie Clicker): a mesa barata do boteco empurra a casa inteira, então
+  // comprar mais dominó continua valendo no fim da temporada.
+  guarda1: { nome: 'Dominó da velha guarda',  tipo: 'guarda', maq: 'domino', tem: 60, custo: 20e6,  efeito: 'Cada mesa de dominó melhora a casa toda em 0,1%' },
+  guarda2: { nome: 'Truco da velha guarda',   tipo: 'guarda', maq: 'truco',  tem: 60, custo: 5e9,   efeito: 'Cada mesa de truco melhora a casa toda em 0,1%' },
+  guarda3: { nome: 'Sinuca da velha guarda',  tipo: 'guarda', maq: 'sinuca', tem: 60, custo: 500e9, efeito: 'Cada mesa de sinuca melhora a casa toda em 0,1%' },
   sorte1: { nome: 'Ferradura no tapete',    tipo: 'sorte', eventos: 3,  custo: 7.777e3,  efeito: 'Eventos aparecem 30% mais' },
   sorte2: { nome: 'Cadeira cativa',         tipo: 'sorte', eventos: 10, custo: 777.777e3, efeito: 'Clientes especiais esperam o dobro do tempo, e a Baleia joga o dobro' },
   sorte3: { nome: 'Trevo de cinco folhas',  tipo: 'sorte', eventos: 30, custo: 77.777e6, efeito: 'Eventos aparecem 30% mais' },
 });
 export const melhoriaLiberada = (c, id) => {
   const m = MELHORIAS[id];
-  if (m.tipo === 'maq') return (c.maq[m.maq] || 0) >= m.tem;
+  if (m.tipo === 'maq' || m.tipo === 'guarda') return (c.maq[m.maq] || 0) >= m.tem;
   if (m.tipo === 'clique') return (c.stats.cliques || 0) >= m.cliques;
   if (m.tipo === 'sete') return (c.stats.setes || 0) >= m.setes;
   if (m.tipo === 'sorte') return (c.stats.eventos || 0) >= m.eventos;
@@ -140,7 +146,7 @@ export const melhoriaLiberada = (c, id) => {
 
 // Gerente: sem ele, a máquina só fatura até OFFLINE_BASE depois da sua última visita.
 export const OFFLINE_BASE = 2 * HORA;
-export const GERENTE_CUSTO = 1000; // × o custo base da máquina
+export const GERENTE_CUSTO = 300; // × o custo base da máquina
 export const custoGerente = id => MAQ[id].custo * GERENTE_CUSTO;
 
 // Eventos: clientes especiais que entram andando no salão; clicar neles antes de irem embora vale o
@@ -157,11 +163,29 @@ export const EVENTOS = {
   fiscal:     { nome: 'Fiscal da Receita', peso: 15, abre: 'a1', leva: 0.05, levaHoras: 1, jeitinho: 0.4, minutos: 5, tetoSaldo: 0.08 },
 };
 
-// Os 15 primeiros do dia (de Brasília) valem inteiro; depois, 1/5. Cada prêmio vira mesa nova, que
+// Todo dia (de Brasília) dá direito a 15 prêmios inteiros; depois, 1/10. Cada prêmio vira mesa nova, que
 // aumenta o prêmio seguinte: quem ficava 6 h seguidas atendendo todo mundo fechava o cassino em dias.
-export const EVENTOS_CHEIOS = 15, EVENTO_MENOR = 0.2;
+// O que sobrou fica guardado até 45, pra quem joga um dia sim e outro não não sair perdendo.
+export const EVENTOS_DIA = 15, EVENTOS_GUARDA = 45, EVENTO_MENOR = 0.1;
 const diaBrasilia = t => Math.floor((t - 3 * HORA) / (24 * HORA));
-export const eventosHoje = (c, agora) => c.eventosDia?.dia === diaBrasilia(agora) ? c.eventosDia.n : 0;
+export function eventosInteiros(c, agora) {
+  const dia = diaBrasilia(agora), g = c.eventosDia;
+  if (!Number.isFinite(g?.resta)) return EVENTOS_DIA;
+  return Math.min(EVENTOS_GUARDA, g.resta + EVENTOS_DIA * Math.max(0, dia - g.dia));
+}
+
+// Fila na porta: enquanto você está fora junta freguês, e na volta tudo rende o dobro por um tempo
+// (10 min por hora fora, até 4 h). Vale mesmo que você saia de novo, até em jogo sem supervisor.
+export const FILA = { mult: 2, porHora: 10 * MIN, minimo: HORA, teto: 4 * HORA };
+export function chegar(c, fora, agora) {
+  const dia = diaBrasilia(agora);
+  if (c.ultDia !== dia) { c.ultDia = dia; c.stats.dias = (c.stats.dias || 0) + 1; conferirConquistas(c); }
+  if (!(fora >= FILA.minimo)) return 0;
+  const dura = Math.min(FILA.teto, fora / HORA * FILA.porHora), resta = Math.max(0, (c.fila?.ate || 0) - agora);
+  if (dura <= resta) return 0;
+  c.fila = { dura, ate: agora + dura };
+  return dura;
+}
 
 // Câmbio: troca F$ por pacotes de coins. O n-ésimo pacote do dia (n = 0, 1, 2…) custa
 // base × cresce^n F$ e dá coins × (n + 1). Volta ao começo todo dia. Sem limite: só fica caro,
@@ -171,34 +195,38 @@ export const precoCambio = n => CAMBIO.base * CAMBIO.cresce ** n;
 export const coinsCambio = (n, famaTotal = 0, bonusFazenda = 0) => Math.round(CAMBIO.coins * (n + 1) * (1 + famaTotal * CAMBIO.famaPorNivel + bonusFazenda));
 export const comprasHoje = (c, dia) => c.cambio?.dia === dia ? c.cambio.n : 0;
 
-// Conquistas: cada uma +1% no F$/s.
-export const CONQ_BONUS = 0.01;
+// Conquistas: cada uma melhora o F$/s, e a mais difícil vale mais (de +1% a +8%).
 export const CONQ_CATS = [
   { id: 'fat',      nome: 'Faturamento' },
   { id: 'predio',   nome: 'Prédio e equipe' },
   { id: 'maquinas', nome: 'Máquinas' },
   { id: 'alavanca', nome: 'Alavanca e 7-7-7' },
   { id: 'eventos',  nome: 'Eventos e câmbio' },
+  { id: 'dias',     nome: 'Freguesia fiel' },
 ];
 export const CONQUISTAS = {};
-const conq = (id, nome, teste, cat = 'fat', desc = '') => { CONQUISTAS[id] = { nome, teste, cat, desc }; };
+const conq = (id, nome, teste, cat = 'fat', desc = '', bonus = 0.01) => { CONQUISTAS[id] = { nome, teste, cat, desc, bonus }; };
 [[1e3, 'Mil conto', 'Fature 1.000 F$ na temporada'], [1e6, 'Milionário', 'Fature 1 mi F$ na temporada'], [1e9, 'Bilionário', 'Fature 1 bi F$ na temporada'], [1e12, 'Trilionário', 'Fature 1 tri F$ na temporada'], [1e15, 'Quatrilionário', 'Fature 1 quatri F$ na temporada'], [1e18, 'Dono do dinheiro', 'Fature 1 quinti F$ na temporada']]
-  .forEach(([v, nome, desc], i) => conq(`fat${i + 1}`, nome, c => c.total >= v, 'fat', desc));
+  .forEach(([v, nome, desc], i) => conq(`fat${i + 1}`, nome, c => c.total >= v, 'fat', desc, [0.01, 0.01, 0.02, 0.03, 0.05, 0.08][i]));
 for (const id of IDS) {
-  conq(`${id}_1`, `Estreia: ${MAQ[id].nome}`, c => (c.maq[id] || 0) >= 1, 'maquinas', `Tenha pelo menos 1 ${MAQ[id].nome}`);
-  conq(`${id}_100`, `100× ${MAQ[id].nome}`, c => (c.maq[id] || 0) >= 100, 'maquinas', `Chegue a 100 unidades de ${MAQ[id].nome}`);
+  conq(`${id}_1`, `Estreia: ${MAQ[id].nome}`, c => (c.maq[id] || 0) >= 1, 'maquinas', `Tenha pelo menos 1 ${MAQ[id].nome}`, MAQ[id].vip ? 0.03 : 0.01);
+  conq(`${id}_100`, `100× ${MAQ[id].nome}`, c => (c.maq[id] || 0) >= 100, 'maquinas', `Chegue a 100 unidades de ${MAQ[id].nome}`, 0.02);
 }
-ANDARES.slice(1).forEach(a => conq(`andar_${a.id}`, `Abriu: ${a.nome}`, c => andarAberto(c, a.id), 'predio', `Abra o ${a.nome} (${a.tema})`));
+ANDARES.slice(1).forEach(a => conq(`andar_${a.id}`, `Abriu: ${a.nome}`, c => andarAberto(c, a.id), 'predio', `Abra o ${a.nome} (${a.tema})`, { a1: 0.01, a2: 0.02, vip: 0.05 }[a.id]));
 [[100, 'Dedo nervoso', 'Puxe a alavanca 100 vezes'], [1e3, 'Tendinite', 'Puxe a alavanca 1.000 vezes'], [10e3, 'Alavanca gasta', 'Puxe a alavanca 10.000 vezes'], [50e3, 'Braço biônico', 'Puxe a alavanca 50.000 vezes']]
-  .forEach(([v, nome, desc], i) => conq(`clique${i + 1}`, nome, c => (c.stats.cliques || 0) >= v, 'alavanca', desc));
+  .forEach(([v, nome, desc], i) => conq(`clique${i + 1}`, nome, c => (c.stats.cliques || 0) >= v, 'alavanca', desc, [0.01, 0.01, 0.02, 0.02][i]));
 [[1, 'Sete, sete, sete!', 'Tire 7-7-7 pela primeira vez'], [100, 'Caçador de setes', 'Tire 7-7-7 cem vezes'], [1e3, 'O sete mora aqui', 'Tire 7-7-7 mil vezes']]
-  .forEach(([v, nome, desc], i) => conq(`sete${i + 1}`, nome, c => (c.stats.setes || 0) >= v, 'alavanca', desc));
+  .forEach(([v, nome, desc], i) => conq(`sete${i + 1}`, nome, c => (c.stats.setes || 0) >= v, 'alavanca', desc, [0.01, 0.01, 0.02][i]));
 [[1, 'Avistou uma baleia', 'Atenda 1 baleia'], [10, 'Pescador de baleia', 'Atenda 10 baleias'], [30, 'Arpão de ouro', 'Atenda 30 baleias']]
-  .forEach(([v, nome, desc], i) => conq(`baleia${i + 1}`, nome, c => (c.stats.baleias || 0) >= v, 'eventos', desc));
+  .forEach(([v, nome, desc], i) => conq(`baleia${i + 1}`, nome, c => (c.stats.baleias || 0) >= v, 'eventos', desc, [0.01, 0.02, 0.03][i]));
 [[10, 'Casa de câmbio', 'Faça 10 trocas no Câmbio'], [100, 'Doleiro', 'Faça 100 trocas no Câmbio']]
-  .forEach(([v, nome, desc], i) => conq(`cambio${i + 1}`, nome, c => (c.stats.cambios || 0) >= v, 'eventos', desc));
+  .forEach(([v, nome, desc], i) => conq(`cambio${i + 1}`, nome, c => (c.stats.cambios || 0) >= v, 'eventos', desc, [0.01, 0.02][i]));
 conq('fiscal1', 'Deu um jeitinho', c => (c.stats.jeitinhos || 0) >= 1, 'eventos', 'Saia no lucro ao clicar no Fiscal da Receita');
-conq('gerentes', 'Toda máquina tem chefe', c => IDS.every(id => c.ger[id]), 'predio', 'Contrate supervisor pros 12 jogos');
+conq('gerentes', 'Toda máquina tem chefe', c => IDS.every(id => c.ger[id]), 'predio', 'Contrate supervisor pros 12 jogos', 0.05);
+// Aparecer vale tanto quanto passar o dia jogando.
+[[3, 'Já é de casa', 'Passe no cassino em 3 dias diferentes'], [7, 'Freguês de carteirinha', 'Passe no cassino em 7 dias diferentes'], [14, 'Cadeira com o nome', 'Passe no cassino em 14 dias diferentes'], [21, 'Patrimônio da casa', 'Passe no cassino em 21 dias diferentes']]
+  .forEach(([v, nome, desc], i) => conq(`dias${i + 1}`, nome, c => (c.stats.dias || 0) >= v, 'dias', desc, [0.03, 0.05, 0.06, 0.08][i]));
+export const bonusConquistas = c => { let t = 0; for (const id in c.conq) t += CONQUISTAS[id]?.bonus || 0; return t; };
 
 // ★ extras na virada da temporada pelo faturamento total.
 export const ESTRELAS_FATURAMENTO = [1e12, 1e15];
@@ -260,10 +288,13 @@ export function multMaquina(c, id, ctx = {}) {
 }
 export const GERENTE_GERAL = 1.1; // o Gerente da equipe (coins) dá +10% em tudo, F$ incluído
 const MEL_CASA = Object.entries(MELHORIAS).filter(([, m]) => m.casa);
-export const bonusCasa = c => MEL_CASA.reduce((t, [id, m]) => t + (c.mel[id] ? m.casa : 0), 0);
+export const GUARDA_MULT = 0.001;
+const MEL_GUARDA = Object.entries(MELHORIAS).filter(([, m]) => m.tipo === 'guarda');
+export const bonusGuarda = c => MEL_GUARDA.reduce((t, [id, m]) => t + (c.mel[id] ? (c.maq[m.maq] || 0) * GUARDA_MULT : 0), 0);
+export const bonusCasa = c => MEL_CASA.reduce((t, [id, m]) => t + (c.mel[id] ? m.casa : 0), 0) + bonusGuarda(c);
 export const multGeral = (c, ctx = {}) => {
   const bCard = ctx.cardapioBonus != null ? ctx.cardapioBonus : (ctx.cardapio || 0) * CARDAPIO_MULT;
-  return (1 + bonusCasa(c)) * (1 + Object.keys(c.conq).length * CONQ_BONUS) * MARCO_GERAL ** marcosGerais(c)
+  return (1 + bonusCasa(c)) * (1 + bonusConquistas(c)) * MARCO_GERAL ** marcosGerais(c)
     * (1 + bCard) * (1 + (ctx.imperioFps || 0)) * (1 + (ctx.arvoreFps || 0)) * (ctx.cast ? GERENTE_GERAL : 1);
 };
 export const fpsMaquina = (c, id, ctx, geral = multGeral(c, ctx)) => (c.maq[id] || 0) * MAQ[id].fps * multMaquina(c, id, ctx) * geral;
@@ -275,7 +306,8 @@ export function fpsBase(c, ctx) {
   return t;
 }
 const buffAtivo = (c, tipo, t) => c.buff && c.buff.tipo === tipo && t < c.buff.ate;
-export const fpsAgora = (c, ctx, t) => fpsBase(c, ctx) * (buffAtivo(c, 'baleia', t) ? c.buff.mult : 1);
+export const temFila = (c, t) => Boolean(c.fila && t < c.fila.ate);
+export const fpsAgora = (c, ctx, t) => fpsBase(c, ctx) * (buffAtivo(c, 'baleia', t) ? c.buff.mult : 1) * (temFila(c, t) ? FILA.mult : 1);
 
 // Valor de um clique sem os rolos (o 7-7-7 multiplica por cima).
 export function valorClique(c, ctx, t) {
@@ -301,11 +333,11 @@ export function giro(c, k) {
 export const eh777 = r => r.every(s => s === 'sete');
 
 // Até quando cada máquina fatura sem você: com gerente, sempre; sem, OFFLINE_BASE depois da visita.
-const ativaAte = (c, id, visto, ctx) => c.ger[id] ? Infinity : visto + OFFLINE_BASE + (ctx.arvoreOffline || 0);
+const ativaAte = (c, id, visto, ctx) => c.ger[id] ? Infinity : Math.max(visto + OFFLINE_BASE + (ctx.arvoreOffline || 0), c.fila?.ate || 0);
 const sobra = (a, b, ini, fim) => Math.max(0, Math.min(b, fim) - Math.max(a, ini));
 
 // Avança o faturamento de c.ultimo até agora (fórmula fechada: nada muda entre duas ações,
-// só o fim do efeito da baleia e o fim do expediente de quem não tem gerente).
+// só o fim do efeito da baleia e da fila na porta e o fim do expediente de quem não tem gerente).
 export function avancarClicker(c, agora, ctx = {}, visto = c.ultimo) {
   if (!(agora > c.ultimo)) return 0;
   const a = c.ultimo;
@@ -318,10 +350,15 @@ export function avancarClicker(c, agora, ctx = {}, visto = c.ultimo) {
     const fim = Math.min(agora, ativaAte(c, id, visto, ctx));
     let s = sobra(a, fim, a, agora);
     if (baleia) s += (baleia.mult - 1) * sobra(a, fim, a, baleia.ate);
+    if (c.fila) { // as duas juntas se multiplicam só enquanto as duas valem
+      s += (FILA.mult - 1) * sobra(a, fim, a, c.fila.ate);
+      if (baleia) s += (baleia.mult - 1) * (FILA.mult - 1) * sobra(a, fim, a, Math.min(baleia.ate, c.fila.ate));
+    }
     ganho += r * s / SEG;
   }
   c.ultimo = agora;
   if (c.buff && agora >= c.buff.ate) c.buff = null;
+  if (c.fila && agora >= c.fila.ate) c.fila = null;
   receber(c, ganho);
   conferirConquistas(c);
   return ganho;
@@ -460,8 +497,8 @@ export const acoesClicker = {
     if (ehTeste) c.eventoTeste = null;
     c.eventosPegos = [...c.eventosPegos.slice(-11), id];
     c.stats.eventos = (c.stats.eventos || 0) + 1;
-    const doDia = eventosHoje(c, agora) + 1, menor = doDia > EVENTOS_CHEIOS, parte = menor ? EVENTO_MENOR : 1;
-    c.eventosDia = { dia: diaBrasilia(agora), n: doDia };
+    const tinha = eventosInteiros(c, agora), menor = tinha < 1, parte = menor ? EVENTO_MENOR : 1, restam = Math.max(0, tinha - 1);
+    c.eventosDia = { dia: diaBrasilia(agora), resta: restam };
     const fps = fpsBase(c, ctx);
     const x = EVENTOS[ev.tipo];
     let valor = 0, perdeu = 0, jeitinho = false;
@@ -489,6 +526,6 @@ export const acoesClicker = {
         c.fat -= perdeu;
       }
     }
-    return { ok: true, tipo: ev.tipo, valor, perdeu, jeitinho, buff: c.buff, doDia, menor, novas: conferirConquistas(c) };
+    return { ok: true, tipo: ev.tipo, valor, perdeu, jeitinho, buff: c.buff, restam, menor, novas: conferirConquistas(c) };
   },
 };

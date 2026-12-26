@@ -28,7 +28,7 @@ const ICONE_TROCA = '<img class="px-ic" src="cassino/ui/ic-troca.png" alt="" dra
 const ICONE_TROFEU = sprite('trofeu', 16, 'ck-px');
 const TIPO_EVENTO = Object.keys(K.EVENTOS);
 const arteEvento = (tipo, tam = 38) => sprite(TIPO_EVENTO.includes(tipo) ? tipo : 'fs', tam);
-const arteMelhoria = (m, tam) => m.tipo === 'maq' ? sprite(m.maq, tam)
+const arteMelhoria = (m, tam) => m.tipo === 'maq' || m.tipo === 'guarda' ? sprite(m.maq, tam)
   : m.tipo === 'sete' ? `<img class="ck-px" src="${simbolo('sete')}" width="${tam}" height="${tam}" alt="" draggable="false">`
   : sprite(m.tipo === 'clique' ? 'dedo' : 'trevo', tam);
 
@@ -127,6 +127,8 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
   conqEl.addEventListener('click', () => { abrirLoja('conquistasF'); esconderConqBanner(); });
   cenaEl.closest('#jogo-cassino')?.append(conqEl);
   let filaConq = [], timerConq = 0;
+  let filaVista = 0; // a fila na porta que já foi avisada
+  const tempoFila = ms => { const m = Math.max(1, Math.ceil(ms / 60e3)); return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
   function iconeConquista(id, tam = 36) {
     if (id.startsWith('andar_')) return `<span class="ck-andar-arte${id === 'andar_vip' ? ' vip' : ''}" data-andar="${id.slice(6)}"><span class="ck-sigla">${K.ANDAR[id.slice(6)]?.sigla || '?'}</span></span>`;
     if (id.includes('_')) return sprite(id.split('_')[0], tam);
@@ -157,7 +159,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       + `<strong class="ck-cb-nome">${esc(q.nome)}</strong>`
       + `<span class="ck-cb-desc">${esc(q.desc)}</span>`
       + `</span>`
-      + `<span class="ck-cb-bonus">+1% F$/s</span>`;
+      + `<span class="ck-cb-bonus">+${Math.round(q.bonus * 100)}% F$/s</span>`;
     conqEl.hidden = false;
     conqEl.classList.remove('mostra'); void conqEl.offsetWidth; conqEl.classList.add('mostra');
     som.conquista();
@@ -513,8 +515,8 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     const r = await acao('clicker', { op: 'evento', id, prato: 'auto' });
     if (!r) return;
     const nomePrato = r.pratoServido ? (R.COZINHA[r.pratoServido]?.nome || R.ITENS[r.pratoServido]?.nome || r.pratoServido) : '';
-    const limite = r.menor ? ` (valeu menos: já passaram ${K.EVENTOS_CHEIOS} hoje)`
-      : r.doDia === K.EVENTOS_CHEIOS ? ` Foi o ${K.EVENTOS_CHEIOS}º de hoje: até meia-noite os próximos valem menos.` : '';
+    const limite = r.menor ? ' (valeu menos: os prêmios inteiros de hoje acabaram)'
+      : r.restam === 0 ? ` Foi o último prêmio inteiro de hoje: amanhã tem mais ${K.EVENTOS_DIA}.` : '';
     const msg = (r.tipo === 'baleia'
       ? (r.pratoServido
         ? `Serviu ${nomePrato} pra Baleia! Tudo rende ×${r.buff.mult} e ganhou +${(r.coinsPrato || 0).toLocaleString('pt-BR')} coins!`
@@ -593,7 +595,12 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       placarEl.classList.toggle('em-chamas', calorEfetivo >= 0.45);
     }
     const buff = $('.ck-buff');
-    buff.hidden = !b && !aqMs;
+    const fila = K.temFila(c, t) ? c.fila : null;
+    if (fila && fila.ate !== filaVista) {
+      if (fila.dura - (fila.ate - t) < 15e3) showToast(`Juntou fila na porta enquanto você esteve fora: tudo rende ×${K.FILA.mult} por ${tempoFila(fila.dura)}!`, 'success', 5000);
+      filaVista = fila.ate;
+    }
+    buff.hidden = !b && !aqMs && !fila;
     if (b) {
       const s = Math.ceil((b.ate - t) / 1000);
       const total = b.dura || K.EVENTOS[b.tipo].dura; // sem dura: efeito de antes da atualização
@@ -607,6 +614,9 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       const pct = Math.max(0, Math.min(100, aqMs / R.ALAVANCA_QUENTE_MAX * 100));
       buff.style.setProperty('--pct', `${pct.toFixed(1)}%`);
       por(buff, `<img class="px-ic" src="cassino/ui/ic-fazenda.png" alt="" draggable="false"><span>Alavanca Quente (da Fazenda): clique <b>×2</b> · ${s}s</span><span class="ck-buff-barra" aria-hidden="true"><i></i></span>`);
+    } else if (fila) {
+      buff.style.setProperty('--pct', `${Math.max(0, Math.min(100, (fila.ate - t) / fila.dura * 100)).toFixed(1)}%`);
+      por(buff, `${sprite('fiado', 22)}<span>Fila na porta: tudo <b>×${K.FILA.mult}</b> · ${tempoFila(fila.ate - t)}</span><span class="ck-buff-barra" aria-hidden="true"><i></i></span>`);
     }
     painel.classList.toggle('ck-com-baleia', b?.tipo === 'baleia');
     painel.classList.toggle('ck-com-jackpot', b?.tipo === 'azarao');
@@ -686,6 +696,8 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     }
     const missao = R.verMissao(e, agora());
     h += `<p class="ck-missao${missao.pronta ? ' pronta' : ''}"><b>Missão do dia</b> ${esc(missao.texto)} <span>${missao.pronta ? `feita, +${fmtF(missao.premio)} F$` : `${missao.feito}/${missao.meta}`}</span></p>`;
+    const inteiros = K.eventosInteiros(c, agora());
+    h += `<p class="ck-obra" title="Todo dia chegam mais ${K.EVENTOS_DIA}; o que sobra fica guardado, até ${K.EVENTOS_GUARDA}">Personagens com prêmio inteiro: ${inteiros}${inteiros ? '' : ' (amanhã tem mais)'}</p>`;
     const obra = K.REFORMA[K.reformas(c)];
     if (obra && andar() === 'terreo') h += `<p class="ck-obra" title="O boteco se conserta conforme cresce">Reforma do boteco ${K.reformas(c)}/${K.REFORMA.length} · com mais ${obra.em - K.unidadesBoteco(c)}: ${esc(obra.nome)}</p>`;
     const trancada = K.IDS.find(id => !K.maqLiberada(c, id));
@@ -735,7 +747,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
   function detalheMult(c, ctx) {
     const partes = [];
     const nConq = Object.keys(c.conq || {}).length;
-    if (nConq) partes.push(`Conquistas: +${Math.round(nConq * K.CONQ_BONUS * 100)}%`);
+    if (nConq) partes.push(`Conquistas: +${Math.round(K.bonusConquistas(c) * 100)}%`);
     const casa = K.bonusCasa(c);
     if (casa) partes.push(`Mesas antigas: +${Math.round(casa * 100)}%`);
     const mg = K.marcosGerais(c);
@@ -868,7 +880,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       }
       if (escondidas) html += `<li class="ck-loja-nota">E mais ${escondidas} ${escondidas > 1 ? 'jogos' : 'jogo'} nos andares de cima.</li>`;
     } else if (aba === 'melhoriasF') {
-      faixa += '<span class="ck-faixa-dica">Compra única. As de máquina dobram aquela máquina (as últimas do boteco e do 1º andar melhoram a casa toda); as da alavanca valem pro clique.</span></div>';
+      faixa += '<span class="ck-faixa-dica">Compra única. As de máquina dobram aquela máquina (as últimas do boteco e do 1º andar melhoram a casa toda); as da velha guarda fazem cada mesa do boteco puxar a casa; as da alavanca valem pro clique.</span></div>';
       const todas = Object.keys(K.MELHORIAS).filter(id => !c.mel[id]);
       const ordem = (a, b) => K.MELHORIAS[a].custo - K.MELHORIAS[b].custo;
       for (const id of todas.filter(id => K.melhoriaLiberada(c, id)).sort(ordem)) {
@@ -879,7 +891,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       // as 3 próximas que ainda não liberaram, pra saber o que vem
       for (const id of todas.filter(id => !K.melhoriaLiberada(c, id)).sort(ordem).slice(0, 3)) {
         const m = K.MELHORIAS[id];
-        const falta = m.tipo === 'maq' ? `Libera com ${m.tem} ${K.MAQ[m.maq].nome.toLowerCase()}` : m.tipo === 'clique' ? `Libera com ${m.cliques.toLocaleString('pt-BR')} giros`
+        const falta = m.tipo === 'maq' || m.tipo === 'guarda' ? `Libera com ${m.tem} ${K.MAQ[m.maq].nome.toLowerCase()}` : m.tipo === 'clique' ? `Libera com ${m.cliques.toLocaleString('pt-BR')} giros`
           : m.tipo === 'sete' ? `Libera com ${m.setes} vezes 7-7-7` : `Libera com ${m.eventos} eventos pegos`;
         html += linhaLoja({ arte: arteMelhoria(m, 40), nome: m.nome, texto: m.efeito, extra: `<p class="loja-dica-estado">${falta}</p>`, classe: ' bloqueado' });
       }
@@ -904,7 +916,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       }
     } else if (aba === 'conquistasF') {
       const feitas = Object.keys(c.conq || {}).length;
-      const bonus = Math.round(feitas * K.CONQ_BONUS * 100);
+      const bonus = Math.round(K.bonusConquistas(c) * 100);
       const est = K.estrelasFaturamento(c);
       faixa += `<span><b>${feitas} de ${TOTAL_CONQ}</b> conquistas (+${bonus}% F$/s)</span>`
         + `<span class="ck-faixa-dica">Multiplicador geral: <b>×${geral.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b> (${detalheMult(c, ctx)}).</span></div>`;
@@ -924,7 +936,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
           const icone = ok ? iconeConquista(id, 34) : sprite('fs', 34);
           html += linhaLoja({
             arte: icone, nome: q.nome, texto: q.desc,
-            selo: ok ? '+1% F$' : '',
+            selo: `+${Math.round(q.bonus * 100)}% F$`,
             classe: ok ? ' concluido ck-conq-ok' : ' bloqueado',
             botoes: ok ? '<span class="ck-sup-ok">Feita ✓</span>' : '<span class="loja-dica-estado">Pendente</span>',
           });

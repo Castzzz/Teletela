@@ -254,7 +254,7 @@ async function jogar({ perfil, semente, sete, seteAtual }) {
       vendas.pratos += R.rendaCozinha(e) * h; vendas.colheita += R.rendaBar(e) * h;
       R.avancar(e, passo);
     }
-    e.visto = t; ganhoSessao = 0;
+    K.chegar(e.clicker, t - e.visto, t); e.visto = t; ganhoSessao = 0;
     if (gastosDoDia !== d) { gastosDoDia = d; novoDia(); }
     faz('bar', () => A.coletar(e));
     if (d > 0 && (e.stats?.colheitas || 0) && p.fazenda && R.marcoFazenda(e) >= 5) A.contratarMinistro(e, 'lucro', t);

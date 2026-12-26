@@ -110,7 +110,7 @@ function simular(nome, p) {
     for (const h of p.sessoes) {
       const ini = t0 + d * DIA + (h - 9) * K.HORA;
       // tempo fora: só rende quem tem gerente depois de 2 h
-      if (ini > c.ultimo) K.avancarClicker(c, ini, ctx, visto);
+      if (ini > c.ultimo) { K.avancarClicker(c, ini, ctx, visto); K.chegar(c, ini - visto, ini); }
       visto = ini;
       for (let s = 0; s < p.minutos * 60; s++) {
         const t = ini + s * 1000;

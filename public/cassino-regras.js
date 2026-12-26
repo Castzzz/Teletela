@@ -2268,7 +2268,7 @@ export function recuarTempo(e, ms) {
   if (e.alavancaQuenteAte != null) e.alavancaQuenteAte -= ms;
   if (e.seteFazendaAte != null) e.seteFazendaAte -= ms;
   if (e.patrocinios) for (const p of Object.values(e.patrocinios)) { if (p.ate) p.ate -= ms; if (p.prox) p.prox -= ms; }
-  if (e.clicker) { e.clicker.ultimo -= ms; e.clicker.ultLote -= ms; if (e.clicker.buff) e.clicker.buff.ate -= ms; }
+  if (e.clicker) { e.clicker.ultimo -= ms; e.clicker.ultLote -= ms; if (e.clicker.buff) e.clicker.buff.ate -= ms; if (e.clicker.fila) e.clicker.fila.ate -= ms; }
 }
 
 // ==== Fazenda 6.0: cadeias completas, drops assimétricos, cargas coop, pomar e trocas ====

@@ -1386,7 +1386,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       melhoriasF: '“Melhorias únicas pra multiplicar suas fichas do cassino.”',
       predioF: '“Cada andar novo libera 3 jogos e harmonização própria.”',
       cambio: '“Troque F$ por coins ou patrocine sua Fazenda pra turbinar tudo!”',
-      conquistasF: '“Cada conquista dá +1% de F$/s pro resto da temporada.”',
+      conquistasF: '“Conquista melhora o F$/s até o fim da temporada, e a mais difícil vale mais.”',
       salao: '“O bar vende seu cardápio e abastece o cofre de coins!”',
       equipe: '“Uma boa equipe faz o salão e o bar renderem muito mais.”',
       decoracao: '“Deixe cada andar do seu jeito com pisos e paredes novas.”',
