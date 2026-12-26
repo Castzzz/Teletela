@@ -41,7 +41,7 @@ export const PESO_SCATTER_BONUS = 0.42;
 // Compras / modos especiais (em múltiplo da aposta).
 export const COMPRAS = {
   ante:  { nome: 'Aposta Ante',    mult: 1.25, desc: '+25% na aposta: a chance de abrir os Giros Grátis mais que dobra.' },
-  bonus: { nome: 'Comprar Bônus',  mult: 100,  desc: '10 giros grátis com 3 Chaves (12 a 18 giros se cair 4 a 7 Chaves). Paga até 5.000× a aposta.' },
+  bonus: { nome: 'Comprar Bônus',  mult: 100,  desc: '10 giros grátis com 3 Chaves (12 a 18 giros se cair 4 a 7 Chaves). Devolve pelo menos 40% do preço e paga até 5.000× a aposta.' },
 };
 export const precoCompra = (modo, aposta) => COMPRAS[modo] ? Math.round(COMPRAS[modo].mult * aposta) : null;
 
@@ -60,13 +60,17 @@ export const ABERTURA_BONUS = [26, 20, 15, 12];
 
 // O prêmio do bônus fica perto do que a compra custa (pedido do dono): o bônus que rende menos que
 // BONUS_FRACO × a aposta é sorteado de novo, até SORTEIOS_BONUS vezes ao todo, e vale o melhor deles.
+// Abaixo de PISO_BONUS não vale nunca: sorteia até passar (500 coins voltarem 3 não pode acontecer).
 // Pra média não passar de 100%, os grupos do bônus pagam uma parte da tabela (a tela avisa).
-// Mexeu em um dos três, meça de novo com scripts/simular-portais.mjs.
-export const PAGA_BONUS = 0.135;
+// Mexeu em um deles, meça de novo com scripts/simular-portais.mjs.
+export const PAGA_BONUS = 0.107;
 export const BONUS_FRACO = 60;
 export const SORTEIOS_BONUS = 8;
-// 1 em 40 bônus é dourado: paga a tabela cheia. É dele que saem os prêmios enormes.
-export const CHANCE_DOURADO = 1 / 40;
+export const PISO_BONUS = 40;
+const MAX_SORTEIOS = 200; // só trava de segurança: na prática quase sempre passa do piso em até 60
+// 1 em 20 bônus é dourado: paga a tabela cheia. É dele que saem os prêmios enormes (~1 em 90
+// compras passa de 5× o que custou).
+export const CHANCE_DOURADO = 1 / 20;
 
 const MAX_TUMBLES = 40;
 const CHAVE = (c, l) => `${c},${l}`;
@@ -101,7 +105,7 @@ export function faixaDoPremio(premio, custo, { modo = 'girar', aposta = custo } 
 }
 
 export function criarMotor({ aleatorio = Math.random, ajustes = {} } = {}) {
-  const aj = { aberturaBonus: ABERTURA_BONUS, pesoScatterBonus: PESO_SCATTER_BONUS, bonusFraco: BONUS_FRACO, sorteiosBonus: SORTEIOS_BONUS, pagaBonus: PAGA_BONUS, chanceDourado: CHANCE_DOURADO, ...ajustes };
+  const aj = { aberturaBonus: ABERTURA_BONUS, pesoScatterBonus: PESO_SCATTER_BONUS, bonusFraco: BONUS_FRACO, sorteiosBonus: SORTEIOS_BONUS, pagaBonus: PAGA_BONUS, chanceDourado: CHANCE_DOURADO, pisoBonus: PISO_BONUS, ...ajustes };
   const somaPagantes = IDS_PAGANTES.reduce((s, id) => s + SIMBOLOS[id].peso, 0);
 
   const pesosNormais = Object.fromEntries(IDS_PAGANTES.map(id => [id, SIMBOLOS[id].peso]));
@@ -469,7 +473,8 @@ export function criarMotor({ aleatorio = Math.random, ajustes = {} } = {}) {
     if (base.girosGanhos > 0 && total < tetoValor && !base.cortou) {
       let ganho = 0;
       dourado = aleatorio() < aj.chanceDourado;
-      for (let n = 0; n < aj.sorteiosBonus && (n === 0 || ganho < aposta * aj.bonusFraco); n++) {
+      const fraco = n => (n < aj.sorteiosBonus && ganho < aposta * aj.bonusFraco) || ganho < aposta * aj.pisoBonus;
+      for (let n = 0; n === 0 || (n < MAX_SORTEIOS && fraco(n)); n++) {
         const r = rodarBonus(aposta, base.girosGanhos, +(tetoValor - base.total).toFixed(2), dourado ? 1 : aj.pagaBonus);
         if (n === 0 || r.ganho > ganho) ({ ganho, giros: bonus } = r);
       }

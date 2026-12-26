@@ -11,9 +11,9 @@ export const APOSTAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 export const INTERVALO = 250; // ms entre giros da mesma conta
 export const PITY_SECOS = 5;  // após 5 giros normais secos seguidos na mesma aposta, evita giro morto
 
-// Presente da 6.0: um bônus de graça por conta (aposta 5, vale 500), uma vez só. Trocar o
-// nome dá outro pra todo mundo, como nos Paraguaios.
-export const PRESENTE = { nome: '6.0', modo: 'bonus', aposta: 5 };
+// Presente: um bônus de graça por conta (aposta 5, vale 500), uma vez só. Trocar o nome dá outro
+// pra todo mundo, como nos Paraguaios. Refeito na 6.0.1 porque o da 6.0 podia voltar quase nada.
+export const PRESENTE = { nome: '6.0.1', modo: 'bonus', aposta: 5 };
 
 const aleatorioSeguro = () => randomInt(2 ** 47) / 2 ** 47;
 

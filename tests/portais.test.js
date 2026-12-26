@@ -248,10 +248,11 @@ test('portais-motor: a compra de 100× devolve perto do que custa quase sempre, 
   assert.ok(media > 85 && media < 100, `média de ${media.toFixed(1)}× numa compra de 100×`);
   assert.ok(v[1000] > 70, `metade das compras paga menos de ${v[1000]}×`);
   assert.ok(v[200] > 28, `1 em cada 10 compras paga menos de ${v[200]}×`);
+  assert.ok(v[0] >= 40, `uma compra voltou só ${v[0]}×`);
   const metade = v.filter(x => x >= 50).length / v.length;
   assert.ok(metade > 0.75, `só ${(metade * 100).toFixed(0)}% das compras devolvem metade do custo`);
   const pagam = v.filter(x => x >= 100).length / v.length;
-  assert.ok(pagam > 0.27, `só ${(pagam * 100).toFixed(0)}% das compras devolvem o custo`);
+  assert.ok(pagam > 0.21, `só ${(pagam * 100).toFixed(0)}% das compras devolvem o custo`);
 });
 
 test('portais: a comemoração compara o prêmio com o que foi pago, não com a aposta', () => {
@@ -272,6 +273,8 @@ test('presente: um bônus grátis por conta nos Portais, uma vez só, mesmo rein
     const p = criarPortais({ fichas, diretorio, aleatorio: semente(3), agora: () => 1e12, aoApostar: (...a) => fama.push(a) });
     return nome => { const s = socketFalso(); p.conectar(s, { name: nome, accessId: nome, accountId: nome }); return d => s.pedir('portais', d); };
   };
+  // quem já abriu o presente da 6.0 ganha outro
+  fs.writeFileSync(path.join(diretorio, 'portais.json'), JSON.stringify({ version: 1, presente: '6.0', usaram: ['Ana'] }));
   const ana = abrir()('Ana');
   assert.equal((await ana({ acao: 'ver' })).presente, true);
   const antes = fichas.pegar('Ana').saldo;
@@ -280,6 +283,7 @@ test('presente: um bônus grátis por conta nos Portais, uma vez só, mesmo rein
   assert.equal(r.erro, undefined);
   assert.equal(r.jogada.modo, 'bonus');
   assert.ok(r.jogada.bonus.length >= 10);
+  assert.ok(r.premio >= 200, `o presente de 500 voltou só ${r.premio}`);
   assert.equal(fichas.pegar('Ana').saldo, antes + r.premio, 'não cobra nada');
   assert.deepEqual(fama, [], 'não sobe a fama');
   assert.equal(r.presente, false);

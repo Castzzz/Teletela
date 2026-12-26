@@ -2,7 +2,7 @@
 // O servidor sorteia a jogada inteira (server/jogos/portais.js) e devolve os eventos;
 // aqui animamos queda por coluna, clusters 5+ com popup no centro, explosão, nascimento/salto
 // físico/fusão de Fire Portal Wilds com raios convergentes, gravidade real (tumble) e Giros Grátis.
-import { COLS, LINS, SIMBOLOS, IDS_PAGANTES, SCATTER, WILD, COMPRAS, precoCompra, pagaCluster, faixaDoPremio, MAX_WILD_MULT, PAGA_BONUS } from './portais-motor.js';
+import { COLS, LINS, SIMBOLOS, IDS_PAGANTES, SCATTER, WILD, COMPRAS, precoCompra, pagaCluster, faixaDoPremio, MAX_WILD_MULT, PAGA_BONUS, CHANCE_DOURADO } from './portais-motor.js';
 import { prenderCarteira } from './carteira-segura.js';
 
 const APOSTAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
@@ -307,7 +307,7 @@ export function configurarPortais({ socket, appState, showToast }) {
     [WILD, 'Se o grupo não tinha Portal, nasce um <b>Portal ×1</b> no lugar. Ele serve como qualquer símbolo.', '×1'],
     [WILD, 'Cada tipo de símbolo que se liga ao Portal soma <b>+1×</b> nele, e o Portal salta pra outra casa.', '×3'],
     [WILD, `Portais no mesmo grupo <b>somam +1× cada um e depois se multiplicam</b>: 4× com 5× vira 5 · 6 = 30×. Vão até ${MAX_WILD_MULT}×.`, '×30'],
-    [SCATTER, '<b>3 Chaves</b> abrem 10 giros grátis, e 7 ou mais abrem 18. Neles, os Portais que nascem ficam até o fim, e mais 3 Chaves num giro dão outros 10. 1 em 40 bônus é <b>dourado</b> e paga a tabela cheia.'],
+    [SCATTER, `<b>3 Chaves</b> abrem 10 giros grátis, e 7 ou mais abrem 18. Neles, os Portais que nascem ficam até o fim, e mais 3 Chaves num giro dão outros 10. 1 em ${Math.round(1 / CHANCE_DOURADO)} bônus é <b>dourado</b> e paga a tabela cheia.`],
   ];
   function montarInfo() {
     const passos = $('.portais-passos');
