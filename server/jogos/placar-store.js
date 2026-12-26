@@ -177,6 +177,13 @@ export class PlacarStore {
     return mudou;
   }
 
+  // A temporada voltou do zero: some o que foi feito nela. Pódios e medalhas das que acabaram ficam.
+  recomecar(numero) {
+    this.temporadas.delete(String(numero));
+    this.semanas.clear();
+    this.salvar();
+  }
+
   // [{ temporada, lugar }], a mais nova primeiro; lugar 0 = participou da temporada 1.
   medalhas(chave) {
     const lista = [];

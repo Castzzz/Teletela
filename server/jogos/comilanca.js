@@ -883,6 +883,7 @@ export function criarComilanca({
     umaVez,
     encerrarVaquinhas: () => { for (const sala of salas.values()) estornarVaquinha(sala, 'A temporada virou. Cotas devolvidas!'); },
     usaramPresente: () => [...usaram],
+    renovarPresente: () => { usaram.clear(); gravar(); }, // a temporada recomeçou
     horarioBugado: t => (emHorarioBugado(t), { ...bugado }),
     salasAtivas: () => listarSalasAbertas(),
     estadoSala: hostChave => resumoSala(salas.get(hostChave)),

@@ -315,6 +315,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (r.temporada) temporada = r.temporada;
     if (r.vilaResumo) vilaResumo = r.vilaResumo;
     avisarFimDaTemporada(r.fimTemporada);
+    avisarRecomeco(r.recomeco);
     diferenca = r.agora - Date.now();
     if (r.teste !== teste) { teste = Boolean(r.teste); $('.cassino-teste').hidden = !teste; }
     if (r.carteira) {
@@ -559,6 +560,14 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (visto === String(fim.numero)) return;
     try { localStorage.setItem(chave, String(fim.numero)); } catch {}
     showToast(`A temporada ${fim.numero} acabou: você juntou ${fmt(fim.ganho)} coins e ganhou ★ ${fim.novas}. Seu cassino e sua fazenda recomeçaram, e a carteira voltou pra 5.000.`, 'success', 12000);
+  }
+
+  // 01/01/2027: a semana de teste acabou e a temporada voltou do zero.
+  function avisarRecomeco(novo) {
+    if (!novo) return;
+    const chave = 'teletela-cassino-recomeco-visto';
+    try { if (localStorage.getItem(chave) === novo.id) return; localStorage.setItem(chave, novo.id); } catch {}
+    showToast(`Agora é pra valer: a temporada recomeçou do zero pra todo mundo. Você está com ★ ${novo.estrelas} pra gastar na árvore, uma delas de presente, e tem um bônus grátis nos Portais e outro nos Paraguaios.`, 'success', 14000);
   }
 
   function desenharTopo() {

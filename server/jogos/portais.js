@@ -109,5 +109,6 @@ export function criarPortais({
     });
   }
 
-  return { conectar };
+  // Presente de novo pra todo mundo (a temporada recomeçou)
+  return { conectar, renovarPresente: () => { usaram.clear(); gravar(); } };
 }
