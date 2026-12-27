@@ -110,7 +110,7 @@
 }
 .cassino-abas { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .35rem; padding: .4rem .5rem; border-bottom: 1px solid var(--border-subtle); }
 .cassino-abas-acoes { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; margin-left: auto; }
-.cassino-editar[hidden], .cassino-editar-faz[hidden], .cassino-abrir-loja[hidden] { display: none; }
+.cassino-editar[hidden], .cassino-editar-faz[hidden], .cassino-lado-faz[hidden], .cassino-abrir-loja[hidden] { display: none; }
 .cassino-abrir-loja { display: inline-flex; align-items: center; gap: .35rem; }
 .cassino-abrir-loja .icon-svg { width: 15px; height: 15px; flex: none; }
 .cassino-abas > button {
@@ -2385,15 +2385,15 @@ body.theme-light .cassino-jornal-caixa {
 .bar-tag.travado { background: color-mix(in srgb, var(--px-ouro, #e6b422) 18%, transparent); color: var(--px-ouro, #e6b422); }
 
 /* ---- Estações do ano na fazenda ---- arte própria de cada uma (scripts/arte-estacoes.py) */
-.cassino-cena[data-cena="roca"][data-estacao="verao"] {
+:is(.cassino-cena[data-cena="roca"], .fz-palco)[data-estacao="verao"] {
   --chao: #b0c955 url(cassino-local/fazenda/estacoes/grama-verao.png); --mata: #2a5c2e; --terra: #e6b071; --lado-chao: 96px;
   --pinho-a: url(cassino-local/fazenda/estacoes/pinheiro-verao-a.png); --pinho-b: url(cassino-local/fazenda/estacoes/pinheiro-verao-b.png);
 }
-.cassino-cena[data-cena="roca"][data-estacao="outono"] {
+:is(.cassino-cena[data-cena="roca"], .fz-palco)[data-estacao="outono"] {
   --chao: #c4ad5c url(cassino-local/fazenda/estacoes/grama-outono.png); --mata: #79391d; --terra: #cf9160; --lado-chao: 96px;
   --pinho-a: url(cassino-local/fazenda/estacoes/pinheiro-outono-a.png); --pinho-b: url(cassino-local/fazenda/estacoes/pinheiro-outono-b.png);
 }
-.cassino-cena[data-cena="roca"][data-estacao="inverno"] {
+:is(.cassino-cena[data-cena="roca"], .fz-palco)[data-estacao="inverno"] {
   --chao: #e7eff7 url(cassino-local/fazenda/estacoes/grama-inverno.png); --mata: #31545c; --terra: #b69380; --lado-chao: 96px;
   --pinho-a: url(cassino-local/fazenda/estacoes/pinheiro-inverno-a.png); --pinho-b: url(cassino-local/fazenda/estacoes/pinheiro-inverno-b.png);
 }
@@ -3948,6 +3948,8 @@ body.theme-light .cassino-jornal-caixa {
   --px-card-pode: url(cassino/ui/card-jogo-pode-claro.png);
 }
 .px-ic { width: 16px; height: 16px; image-rendering: pixelated; flex: none; display: block; }
+/* ícone do lado do texto (era em cima e deixava o topo mais alto) */
+.cassino-abas-acoes > :is(.cassino-editar, .cassino-editar-faz, .cassino-lado-faz):not([hidden]) { display: inline-flex; align-items: center; gap: .35rem; }
 
 /* ---- TODOS OS BOTÕES EM 9-SLICE PIXEL ART REAL (com estado prensado) ---- */
 #jogo-cassino .cassino-botao,
@@ -5125,7 +5127,7 @@ body.theme-light .cassino-jornal-caixa {
   #jogo-cassino .hud-recursos { order: 0; flex: 1 1 auto; width: auto; flex-wrap: nowrap; justify-content: flex-start; }
   .hud-cofre { flex: 0 1 8rem; min-width: 5.6rem; }
   .cassino-abas-acoes { flex-wrap: nowrap; }
-  .cassino-abas-acoes :is(.cassino-editar, .cassino-editar-faz, .cassino-abrir-loja) > span { display: none; }
+  .cassino-abas-acoes :is(.cassino-editar, .cassino-editar-faz, .cassino-lado-faz, .cassino-abrir-loja) > span { display: none; }
   /* só cabe um texto: fica o que diz o que fazer, não o título */
   :is(.edicao-salao-dica, .edicao-faz-dica) { display: none; }
   .cassino-vila-widget { flex-wrap: nowrap; padding-block: .2rem; }

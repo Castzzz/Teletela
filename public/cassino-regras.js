@@ -215,7 +215,8 @@ export function registrarFama(e, id, quanto, agora) {
 export const MESA_CHEIA = { pessoas: 3, mult: 1.5 };
 
 // Missão do dia: a mesma pra turma toda, pra call jogar junta. Conta rodada, não valor (ficha de 5
-// serve). O prêmio é em F$: uma hora do que o cassino fatura, na hora em que a missão termina.
+// serve). O prêmio é em F$: uma hora do que o cassino fatura, na hora em que a missão termina, até 10%
+// de tudo que ele já faturou. Sem o teto, no dia 1 ela sozinha valia 4× o resto do dia (27/12/2026).
 // O poker fica de fora porque não dá pra jogar sozinho. Seis missões: o dia da semana vai mudando.
 export const MISSOES = [
   { tipo: 'cavalos',   meta: 5,  texto: 'Aposte em 5 páreos nos Cavalos' },
@@ -225,7 +226,7 @@ export const MISSOES = [
   { tipo: 'mesadados', meta: 6,  texto: 'Aposte em 6 rodadas de Dados' },
   { tipo: 'roleta',    meta: 6,  texto: 'Aposte em 6 giros da Roleta' },
 ];
-export const MISSAO_HORAS = 1, MISSAO_PISO = 300;
+export const MISSAO = { minutos: 60, teto: 0.1, piso: 300 };
 export const missaoDoDia = dia => MISSOES[dia % MISSOES.length];
 // Como está a missão de hoje pra essa conta (e pode ser null: conta sem cassino ainda).
 export function verMissao(e, agora) {
@@ -238,7 +239,8 @@ export function registrarMissao(e, tipo, agora) {
   if (antes.tipo !== tipo || antes.pronta) return null;
   e.missao = { dia: diaDe(agora), feito: antes.feito + 1, premio: 0 };
   if (e.missao.feito >= antes.meta && e.clicker) {
-    e.missao.premio = Math.max(MISSAO_PISO, Math.floor(CK.fpsBase(e.clicker, ctxClicker(e, agora)) * 3600 * MISSAO_HORAS * (1 + arvore(e, 'missao'))));
+    const c = e.clicker, producao = CK.fpsBase(c, ctxClicker(e, agora)) * 60 * MISSAO.minutos;
+    e.missao.premio = Math.max(MISSAO.piso, Math.floor(Math.min(producao, c.total * MISSAO.teto) * (1 + arvore(e, 'missao'))));
     CK.receber(e.clicker, e.missao.premio);
     CK.conferirConquistas(e.clicker);
   }

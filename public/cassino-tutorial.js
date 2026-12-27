@@ -33,7 +33,7 @@ const DICAS = [
     quando: e => R.bonusDiaLiberado(e) },
   // Fazenda
   { id: 'plantar', grupo: 'Fazenda', titulo: 'Plantar e colher', cena: 'roca', alvo: '.cassino-fazenda-canteiros', texto: 'Toque na terra, escolha a semente e volte quando crescer. Segure e arraste pra colher vários de uma vez. Colheu, ele planta de novo sozinho.' },
-  { id: 'marco', grupo: 'Fazenda', titulo: 'Marcos', cena: 'roca', alvo: '.faz-hud-tl', texto: 'Essa é a lista pro próximo Marco. Cada Marco libera plantas, bichos e fábricas novas.',
+  { id: 'marco', grupo: 'Fazenda', titulo: 'Marcos', cena: 'roca', alvo: '.faz-hud-tl:not([hidden]), .faz-com-menu .fz-marco', texto: 'Essa é a lista pro próximo Marco. Cada Marco libera plantas, bichos e fábricas novas.',
     quando: e => (e.stats?.colheitas || 0) >= 6 },
   { id: 'moinho', grupo: 'Fazenda', titulo: 'Fábricas', cena: 'roca', loja: 'construcoes', alvo: '.cassino-loja-lista .loja-item, .cassino-loja-lista li', caderno: 'Fábrica transforma colheita em coisa que vale bem mais no bar. O Moinho é a primeira.', texto: 'Dá pra construir o Moinho! Fábrica transforma colheita em coisa que vale bem mais no bar.',
     quando: (e, x) => !e.fabricas?.moinho && x.saldo >= R.FABRICAS.moinho.custo && (e.stats?.colheitas || 0) >= 8 },
@@ -66,7 +66,7 @@ const DICAS = [
     quando: e => (e.clicker.stats.dias || 0) >= 2 },
   { id: 'vales', grupo: 'Dinheiro e bônus', titulo: 'Vales', cena: 'roca', solta: true, alvo: '.faz-obj[data-faz-tipo="correio"]', caderno: 'Você ganha vales ajudando os amigos. No Correio eles viram pacotes com coins, materiais e turbo. Também servem pra contratar os Mestres das fábricas.', texto: 'Esses vales que te dei são de agradecimento: você ganha mais ajudando os amigos. No Correio da fazenda eles viram pacotes, e com 2 já dá pra pagar a parte em vales do primeiro Mestre.',
     quando: e => e.vales > 0 },
-  { id: 'missao', grupo: 'Dinheiro e bônus', titulo: 'Missão do dia', cena: 'cassino', alvo: '.ck-missao', texto: `Todo dia tem uma missão nova pra fazer nos jogos. Cumpriu, ganha ${R.MISSAO_HORAS} hora de produção em F$.`,
+  { id: 'missao', grupo: 'Dinheiro e bônus', titulo: 'Missão do dia', cena: 'cassino', alvo: '.ck-missao', texto: `Todo dia tem uma missão nova pra fazer nos jogos. Cumpriu, ganha uma hora de produção em F$ (no começo da temporada, no máximo ${Math.round(R.MISSAO.teto * 100)}% do que a casa já faturou).`,
     quando: (e, x) => K.andarAberto(e.clicker, 'a1') && !R.verMissao(e, x.t).pronta },
   { id: 'diaria', grupo: 'Dinheiro e bônus', titulo: 'Presente diário', cena: 'roca', alvo: '.cassino-checkin-btn', texto: 'Entre todo dia e pegue o presente do calendário da fazenda. No dia 7 tem um baú.' },
   { id: 'equipe', grupo: 'Dinheiro e bônus', titulo: 'Equipe', cena: 'cassino', loja: 'equipe', alvo: '.cassino-loja-lista .loja-item, .cassino-loja-lista li', texto: `Cada pessoa da equipe melhora uma coisa no cassino. O Barman é o mais barato e faz o bar vender ${Math.round((R.BARMAN - 1) * 100)}% mais caro.`,

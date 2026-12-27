@@ -159,7 +159,7 @@ test('missão do dia: igual pra todo mundo, conta rodada, paga F$ uma vez e troc
   for (let i = 0; i < 5; i++) cassino.fama('Ana', m.tipo, 5);
   assert.equal(a.missao().pronta, true);
   assert.equal(a.ver().clicker.fat, antes + a.missao().premio);
-  assert.ok(a.missao().premio >= R.MISSAO_PISO);
+  assert.ok(a.missao().premio >= R.MISSAO.piso);
   assert.equal(a.avisos.filter(([ev, d]) => ev === 'cassino-missao' && d.pronta).length, 1);
   passar(R.DIA);
   assert.notEqual(a.missao().tipo, m.tipo);
@@ -167,14 +167,19 @@ test('missão do dia: igual pra todo mundo, conta rodada, paga F$ uma vez e troc
   assert.equal(R.diaDe(agora()) % R.MISSOES.length, R.MISSOES.indexOf(R.missaoDoDia(R.diaDe(agora()))));
 });
 
-test('missão do dia: o prêmio é uma hora do que o cassino fatura', () => {
+test('missão do dia: o prêmio é uma hora do que o cassino fatura, até 10% do que ele já fez', () => {
   const e = R.novoEstado(Date.UTC(2027, 0, 12, 15)), t = Date.UTC(2027, 0, 12, 15), m = R.missaoDoDia(R.diaDe(t));
   e.clicker.maq.domino = 200;
+  e.clicker.total = 1e15; // casa velha: o teto não pega
   const hora = R.CK.fpsBase(e.clicker, R.ctxClicker(e)) * 3600, antes = e.clicker.fat;
   let r;
   for (let i = 0; i < m.meta; i++) r = R.registrarMissao(e, m.tipo, t);
   assert.equal(r.premio, Math.floor(hora));
   assert.equal(e.clicker.fat, antes + r.premio);
+  // casa nova que acabou de crescer: uma hora valeria mais que tudo que ela já fez
+  const fazer = total => { const n = R.novoEstado(t); n.clicker.maq.domino = 200; n.clicker.total = total; let x; for (let i = 0; i < m.meta; i++) x = R.registrarMissao(n, m.tipo, t); return x.premio; };
+  assert.equal(fazer(hora / 2), Math.floor(hora / 2 * R.MISSAO.teto));
+  assert.equal(fazer(0), R.MISSAO.piso);
 });
 
 test('as fichas da tela são as mesmas que o servidor aceita', async () => {

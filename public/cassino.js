@@ -6,6 +6,7 @@ import * as CK from './cassino-clicker.js';
 import { criarTutorial } from './cassino-tutorial.js';
 import { criarClickerUI, ABAS_F, linhaLoja, fmtF } from './cassino-clicker-ui.js';
 import { sprite } from './cassino-clicker-arte.js';
+import { criarPainelFazenda } from './cassino-fazenda-painel.js';
 import { criarSons, somDeFicha } from './sons-mesa.js';
 import { confirmar } from './confirmar.js';
 
@@ -594,7 +595,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const dicaEl = $('.cassino-cofre-dica');
     if (dicaEl) dicaEl.textContent = dicaCofre;
     raiz.dataset.mundo = cena;
-    if (cena === 'roca') desenharHudFazenda(vendo(), t);
+    if (cena === 'roca') desenharHudFazenda(vendo(), t); else ajustarLadoFaz();
     desenharBadgesMundo(t);
     cofrePct = pct;
     tutorial.conferir();
@@ -628,14 +629,34 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     ? localStorage.getItem(LS_MARCO_WIDGET) === '1'
     : (typeof window !== 'undefined' ? window.innerWidth >= 680 : true);
 
+  // Menu do lado da fazenda: opcional, cada aparelho lembra a sua escolha. Visitando ou arrumando a fazenda
+  // ele sai da frente e a cena volta a ocupar tudo.
+  const LS_LADO_FAZ = 'teletela-fazenda-menu';
+  let ladoFaz = false, painelFazenda = null;
+  try { ladoFaz = localStorage.getItem(LS_LADO_FAZ) === '1'; } catch {}
+  const comLadoFaz = () => ladoFaz && cena === 'roca' && !visitando && !editandoFaz && Boolean(e);
+  function ajustarLadoFaz() {
+    const liga = comLadoFaz(), bt = $('.cassino-lado-faz');
+    raiz.classList.toggle('faz-com-menu', liga);
+    $('.fz-painel').hidden = !liga;
+    bt.hidden = cena !== 'roca' || Boolean(visitando) || editandoFaz;
+    bt.setAttribute('aria-pressed', String(ladoFaz));
+    bt.title = ladoFaz ? 'Fechar o menu e deixar a fazenda em tela cheia' : 'Abrir o menu da fazenda aqui do lado';
+    bt.querySelector('span').textContent = ladoFaz ? 'Tela cheia' : 'Menu';
+    if (liga) painelFazenda ??= criarPainelFazenda({ el: $('.fz-painel'), por, esc, fmt, fmtTempo, iconeItem, icones: ICONE_CONSTRUCAO, npcBalcaoDe });
+    return liga;
+  }
+
   function desenharHudFazenda(x, t) {
     if (!x) return;
+    const lado = ajustarLadoFaz();
     const esconder = Boolean(visitando) || editandoFaz;
     const tl = $('.faz-hud-tl'), bl = $('.faz-hud-bl'), br = $('.faz-hud-br');
-    if (bl) bl.hidden = esconder;
+    if (lado) painelFazenda.desenhar(x, t, { saldo, taxa: prev(x, t).total, estacao: estacaoDe(x) });
+    if (bl) bl.hidden = esconder || lado; // com o menu aberto, estoque e Marco moram nele
     if (br) br.hidden = esconder;
     if (tl) {
-      tl.hidden = esconder;
+      tl.hidden = esconder || lado;
       if (!esconder) {
         const atual = R.marcoFazenda(x);
         const cur = R.MARCOS_FAZENDA[atual - 1];
@@ -690,7 +711,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
             + `<div class="marco-w-lista">${reqsHtml}</div>`
             + `</div>`;
         }
-        por(tl, marcoHtml + patsHtml);
+        por(lado ? painelFazenda.marco : tl, marcoHtml + patsHtml);
       }
     }
     if (!esconder) {
@@ -3037,6 +3058,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   function desenharRoca() {
     const x = vendo(), t = agora();
     if (!x) return; // abrir outro jogo antes de chegarem os dados do cassino passa por aqui
+    ajustarLadoFaz(); // entrar e sair do Editar também passa por aqui
     const el = fazEl(), ter = terrenoAtual(x);
     el.style.setProperty('--fw-grid', ter.w);
     el.style.setProperty('--fh-grid', ter.h);
@@ -4664,7 +4686,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           el.remove();
           if (i === vezes - 1) {
             pulsarCartao(ehMat ? '.cassino-materiais' : destinoTipo === 'despensa' ? '.cassino-despensa' : '.cassino-celeiro');
-            pulsarHud('[data-faz-estoque]');
+            pulsarHud(comLadoFaz() ? `.fz-grupo-cab[data-faz-estoque="${ehMat ? 'materiais' : destinoTipo === 'despensa' ? 'despensa' : 'colheita'}"]` : '[data-faz-estoque]');
           }
         }, ehMat ? 980 : 760);
       }, i * 75);
@@ -6352,7 +6374,15 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       }
     }
     if (d.abrirConstrucao) return abrirPainelFaz(d.abrirConstrucao, raiz.querySelector(`.faz-obj[data-faz-tipo="${d.abrirConstrucao}"]`) || b, d.abrirAba);
-    if (d.fazEstoque != null) return abrirPainelFaz('celeiro', b, 'colheita');
+    if (d.fazEstoque != null) return abrirPainelFaz('celeiro', b, d.fazEstoque || 'colheita');
+    if (d.fazLado != null) {
+      ladoFaz = !ladoFaz;
+      try { localStorage.setItem(LS_LADO_FAZ, ladoFaz ? '1' : '0'); } catch {}
+      fecharPainelFaz();
+      desenhar();
+      medirFazenda();
+      return;
+    }
     if (d.fazMarco != null) return abrirLoja('construcoes');
     if (d.marcoWidgetToggle != null) {
       marcoWidgetAberto = !marcoWidgetAberto;

@@ -757,8 +757,14 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) .ck-chamado { animation
 .ck-compra.pode-comprar {
   border-image-source: var(--px-card-pode) !important;
 }
-.ck-compra-nome b { font-family: var(--ck-num) !important; font-weight: 400 !important; font-size: 1.05rem !important; }
-.ck-compra-nome small { font-size: .76rem; }
+.ck-compra-nome b { font-family: var(--ck-num) !important; font-weight: 400 !important; font-size: 1.15rem !important; }
+.ck-compra-nome small { font: 400 1rem/1.1 var(--ck-num); white-space: normal; }
+/* Quantas você tem: o número que mais se procura aqui, do lado do nome */
+.ck-compra-topo { display: flex; align-items: baseline; gap: .45rem; min-width: 0; }
+.ck-compra-topo b { min-width: 0; }
+.ck-compra-topo .ck-qtd-tem { flex: none; font: 400 1.5rem/1 var(--ck-num); color: var(--ck-ouro-claro); font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 #120e16; }
+.ck-compra .ck-marco-linha small { font: 400 .95rem/1 var(--ck-num); }
+.ck-compra .ck-preco-v { font: 400 1.05rem/1 var(--ck-num); }
 .ck-marco {
   border-radius: 0 !important; height: 6px !important; border: 1.5px solid #120e16;
   background: #0d1411 !important;

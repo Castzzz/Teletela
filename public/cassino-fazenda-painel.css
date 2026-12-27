@@ -1,0 +1,152 @@
+/* Menu do lado da fazenda (cassino-fazenda-painel.js): o par do painel do cassino, em madeira. Fica desligado
+   até a pessoa abrir no botão Menu. Arte dos cartões: scripts/arte-painel-fazenda.py. */
+#jogo-cassino {
+  --px-card-faz: url(cassino/ui/card-faz.png);
+  --px-card-faz-pode: url(cassino/ui/card-faz-pode.png);
+  --fz-texto: #fff3dc; --fz-suave: #d3b894; --fz-ouro: #ffd45c; --fz-verde: #a6e07c; --fz-risco: #120e16;
+}
+:root[data-theme="claro"] #jogo-cassino {
+  --px-card-faz: url(cassino/ui/card-faz-claro.png);
+  --px-card-faz-pode: url(cassino/ui/card-faz-pode-claro.png);
+  --fz-texto: #3a2210; --fz-suave: #6f5030; --fz-ouro: #8a5200; --fz-verde: #2f6420;
+}
+
+/* Os #jogo-cassino.faz-com-menu ganham da fazenda em tela cheia e da barra de teste solta (cassino.css) */
+#jogo-cassino.faz-com-menu[data-mundo="roca"] .cassino { grid-template-columns: minmax(0, 1fr) clamp(17.5rem, 20vw, 25rem); }
+#jogo-cassino.faz-com-menu.faz-com-menu[data-mundo="roca"] .cassino .cassino-lado {
+  display: flex; flex-flow: column nowrap; align-items: stretch;
+  position: static; translate: none; z-index: auto; max-width: none; overflow: auto;
+}
+#jogo-cassino.faz-com-menu[data-mundo="roca"] .cassino-lado > .cassino-teste h3 { display: block; }
+
+.fz-painel {
+  display: grid; gap: .6rem; flex: none; min-width: 0; padding: .5rem;
+  border: 8px solid transparent; border-image: var(--px-painel-faz) 8 fill / 8px stretch;
+  box-shadow: 4px 4px 0 rgb(0 0 0 / 50%); image-rendering: pixelated; color: var(--fz-texto);
+  font-size: .84rem; line-height: 1.2;
+}
+.fz-painel[hidden], .fz-marco:empty { display: none; }
+.fz-painel :is(ul, h3, p) { margin: 0; padding: 0; list-style: none; }
+.fz-painel :is(b, em, h3, .fz-abre, .fz-saldo, .fz-rotulo, .fz-grupo-cab, .fz-ver) { font-family: var(--px-fonte); font-weight: 400; font-style: normal; }
+.fz-painel small { font-size: .8rem; color: var(--fz-suave); }
+.fz-painel h3 { display: flex; align-items: center; justify-content: space-between; margin-bottom: .35rem; font-size: 1.15rem; line-height: 1; color: var(--fz-ouro); }
+.fz-painel ul { display: grid; gap: .35rem; }
+.fz-vazio { padding: .2rem .1rem; font-size: .82rem; color: var(--fz-suave); }
+.fz-painel button:focus-visible { outline: 2px solid var(--fz-ouro); outline-offset: 1px; }
+
+/* Lousa da venda: as coins, em giz (escura nos três temas, como o placar do cassino) */
+.fz-placar { display: grid; gap: .4rem; }
+.fz-lousa { display: grid; gap: .15rem; padding: .35rem .5rem .4rem; border: 6px solid transparent; border-image: url(cassino/ui/card-lousa.png) 6 fill / 6px stretch; }
+.fz-rotulo { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .6rem; font-size: 1rem; color: #cfe0d2; }
+.fz-lousa .fz-rotulo small { font-family: var(--px-fonte); font-size: .95rem; color: #ffd45c; }
+.fz-saldo { display: flex; align-items: center; gap: .4rem; font-size: 2.2rem; line-height: 1; color: #fffbe9; text-shadow: 0 3px 0 var(--fz-risco); font-variant-numeric: tabular-nums; }
+.fz-saldo img { width: 26px; height: 26px; }
+.fz-taxa { font-size: .82rem; color: #b9cdbd; }
+.fz-taxa b { font-size: 1.1rem; color: #a6e07c; }
+.fz-painel .fz-turbo { display: flex; align-items: center; gap: .4rem; padding: .2rem .35rem; border: 5px solid transparent; border-image: var(--px-card-faz-pode) 6 fill / 5px stretch; }
+.fz-turbo img, .fz-presente img { width: 20px; height: 20px; image-rendering: pixelated; }
+.fz-turbo b { font-size: 1.1rem; color: var(--fz-verde); }
+#jogo-cassino .fz-presente { display: flex; align-items: center; justify-content: center; gap: .4rem; }
+
+/* A cena: mesmo lugar da alavanca do cassino */
+.fz-cena { margin-bottom: -.6rem; }
+.fz-palco {
+  --chao: #97c25d url(cassino-local/fazenda/grama.png); --mata: #2e5a2b; --lado-chao: 48px;
+  --pinho-a: url(cassino-local/fazenda/pinheiro.png); --pinho-b: url(cassino-local/fazenda/pinheiro.png);
+  position: relative; height: 164px; overflow: hidden; border: 2px solid var(--fz-risco); background: var(--chao); background-size: var(--lado-chao); image-rendering: pixelated;
+}
+.fz-palco > * { position: absolute; image-rendering: pixelated; }
+.fz-mata { inset: 0 0 auto; height: 47px; background: var(--pinho-a) 0 0 / 32px 47px repeat-x, var(--pinho-b) 16px -9px / 32px 47px repeat-x, linear-gradient(var(--mata), var(--mata)) 0 0 / 100% 26px no-repeat; }
+.fz-celeiro { right: 6%; top: 8px; width: 112px; height: 128px; }
+.fz-moinho { left: 7%; top: 32px; width: 60px; height: 96px; }
+.fz-moinho img { display: block; }
+.fz-moinho i { position: absolute; left: -2px; top: -16px; width: 64px; height: 64px; background: url(cassino-local/fazenda/moinho-pas.png) 0 0 / 64px 256px no-repeat; animation: fz-pas 1.2s steps(4) infinite; }
+.fz-feno { left: 10%; top: 92px; width: 32px; height: 30px; }
+.fz-cerca { inset: auto 0 0; height: 47px; background: url(cassino-local/fazenda/cerca-frente.png) 50% 0 / 112px 47px repeat-x; }
+.fz-palco[data-estacao="inverno"] .fz-cerca { background-image: url(cassino-local/fazenda/estacoes/cerca-frente-neve.png); }
+/* fazendeiro: anda de um lado pro outro na frente do celeiro */
+.fz-gente { left: 30%; top: 108px; width: 32px; height: 32px; background: url(cassino-local/fazenda/fazendeiro-andar.png) 0 -64px / 96px 128px no-repeat; animation: fz-passo .56s steps(1) infinite, fz-anda 14s linear infinite; }
+.fz-galinha { right: 14%; top: 130px; width: 16px; height: 16px; background: url(cassino-local/fazenda/galinha.png) 0 -16px / 48px 64px no-repeat; animation: fz-cisca 1.6s steps(1) infinite; }
+.fz-galinha.g1 { right: 30%; top: 127px; background-position-y: -32px; animation-delay: -.7s; }
+@keyframes fz-pas { to { background-position-y: -256px; } }
+@keyframes fz-passo { 0%, 50% { background-position-x: -32px; } 25% { background-position-x: 0; } 75% { background-position-x: -64px; } }
+@keyframes fz-cisca { 0%, 70% { background-position-x: -16px; } 40% { background-position-x: 0; } 85% { background-position-x: -32px; } }
+@keyframes fz-anda { 0% { translate: 0; background-position-y: -64px; } 46% { translate: 70px; background-position-y: -64px; } 50% { translate: 70px; background-position-y: -32px; } 96% { translate: 0; background-position-y: -32px; } 100% { translate: 0; } }
+
+/* Placa pregada no pé da cena: a próxima coisa a fazer */
+.fz-placa {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 3.2rem; padding: .2rem .4rem;
+  border: 6px solid transparent; border-image: url(cassino/ui/bt-madeira.png) 6 fill / 6px stretch; color: #fff6e0; text-shadow: 0 2px 0 #2b1406;
+}
+.fz-placa > span { display: grid; min-width: 0; }
+.fz-placa b { font-size: 1.15rem; line-height: 1.05; }
+.fz-painel .fz-placa small { color: #ffe7bd; }
+.fz-placa .cassino-botao { flex: none; }
+
+/* Marco: a mesma lista da cena, sem a moldura dela */
+.fz-marco { display: grid; gap: .35rem; }
+.fz-marco .faz-marco-widget { width: auto; padding: .3rem .4rem .4rem; border-image-source: var(--px-card-faz); box-shadow: none; }
+.fz-marco .faz-hud-marco { justify-self: stretch; box-shadow: none !important; border-image-source: var(--px-card-faz) !important; }
+.fz-marco .faz-hud-marco-info { display: grid; flex: 1; }
+.fz-marco .faz-hud-marco-bar { width: 100%; }
+.fz-marco :is(.marco-w-titulo b) { font: 400 1.1rem/1.1 var(--px-fonte); }
+.fz-marco :is(.marco-w-libera, .marco-w-titulo small) { font-size: .8rem; }
+.fz-marco .marco-w-item { padding: .22rem .3rem; font-size: .82rem; }
+
+/* Linhas: o cartão dos jogos, em madeira. Verde quando tem o que pegar. */
+.fz-linha {
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: "foto nome acao" "foto texto acao" "barra barra barra"; align-items: center; gap: .05rem .5rem;
+  padding: .25rem .35rem; border: 6px solid transparent; border-image: var(--px-card-faz) 6 fill / 6px stretch;
+}
+.fz-linha.pode { border-image-source: var(--px-card-faz-pode); }
+.fz-foto { grid-area: foto; position: relative; display: grid; place-items: center; width: 34px; height: 34px; background-position: center; background-repeat: no-repeat; image-rendering: pixelated; }
+.fz-foto > i { width: 32px; height: 32px; image-rendering: pixelated; }
+.fz-foto.npc { overflow: hidden; border: 2px solid var(--fz-risco); }
+.fz-foto > b {
+  position: absolute; right: -5px; bottom: -4px; min-width: 1.15rem; padding: 0 .2rem; text-align: center; font-size: 1rem; line-height: 1.05rem;
+  background: #ffd45c; color: #2b1500; border: 2px solid var(--fz-risco);
+}
+.fz-nome { grid-area: nome; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.1; }
+.fz-nome :is(b, .fz-abre) { font-size: 1.12rem; color: var(--fz-texto); }
+.fz-nome em { font-size: 1.12rem; color: var(--fz-ouro); }
+.fz-est { letter-spacing: -.12em; font-size: .85rem; }
+.fz-abre { padding: 0; border: 0; background: none; cursor: pointer; }
+.fz-abre:hover { text-decoration: underline; }
+.fz-texto { grid-area: texto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fz-linha.pode small.fz-texto { color: var(--fz-verde); }
+.fz-linha.parada small.fz-texto { opacity: .8; }
+.fz-acao { grid-area: acao; }
+.fz-itens { display: flex; flex-wrap: wrap; gap: .1rem .5rem; white-space: normal; }
+.fz-item { display: inline-flex; align-items: center; gap: .2rem; font: 400 1rem/1 var(--px-fonte); color: var(--fz-suave); }
+.fz-item.ok { color: var(--fz-verde); }
+.fz-ic { display: inline-block; flex: none; width: 18px; height: 18px; image-rendering: pixelated; }
+.fz-barra { grid-area: barra; display: block; height: 6px; margin-top: .25rem; border: 1px solid var(--fz-risco); background: rgb(0 0 0 / 45%); }
+.fz-barra i { display: block; height: 100%; background: linear-gradient(#ffe08a 50%, #e0a12e 50%); }
+.fz-barra.cheia i { background: linear-gradient(#b8ec8c 50%, #5fa83a 50%); }
+.fz-barra.lotada i { background: linear-gradient(#ff9a86 50%, #cf3f34 50%); }
+
+/* Estoque em caixotes */
+.fz-grupo + .fz-grupo { margin-top: .5rem; }
+.fz-grupo-cab { display: flex; align-items: baseline; justify-content: space-between; width: 100%; padding: 0; border: 0; background: none; color: var(--fz-texto); font-size: 1.05rem; cursor: pointer; }
+.fz-grupo-cab:hover span { text-decoration: underline; }
+.fz-grupo-cab small { font-variant-numeric: tabular-nums; }
+.fz-painel small.cheio { color: #ff8d7e; }
+:root[data-theme="claro"] .fz-painel small.cheio { color: #b3261e; }
+.fz-vagas { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.1rem, 1fr)); gap: .25rem; margin-top: .3rem; }
+.fz-vagas > .fz-vazio { grid-column: 1 / -1; }
+.fz-vaga { display: grid; justify-items: center; gap: .1rem; padding: .1rem 0 0; border: 5px solid transparent; border-image: var(--px-card-faz) 6 fill / 5px stretch; background: none; color: var(--fz-texto); cursor: pointer; }
+.fz-vaga:hover { border-image-source: var(--px-card-faz-pode); }
+.fz-vaga .fz-ic { width: 24px; height: 24px; }
+.fz-vaga b { font-size: 1.05rem; line-height: 1; }
+.fz-ver { padding: 0; border: 0; background: none; font-size: 1rem; color: var(--fz-suave); text-decoration: underline; cursor: pointer; }
+.fz-pe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; }
+
+@media (prefers-reduced-motion: reduce) { .fz-palco :is(i, .fz-gente) { animation: none; } }
+@container cassino (max-width: 680px) {
+  #jogo-cassino.faz-com-menu[data-mundo="roca"] .cassino { grid-template-columns: 1fr; }
+  #jogo-cassino.faz-com-menu.faz-com-menu[data-mundo="roca"] .cassino .cassino-lado { overflow: visible; }
+}
+
+/* Com o menu aberto o topo tem menos largura: o presente do dia já está no menu, e na janela menor ficam só os ícones */
+#jogo-cassino.faz-com-menu .cassino-checkin-btn { display: none; }
+@container cassino (max-width: 1250px) { .faz-com-menu .cassino-abas-acoes > :is(.cassino-lado-faz, .cassino-editar-faz, .cassino-abrir-loja) > span { display: none; } }

@@ -10,7 +10,7 @@
 //   DETALHE=1                mostra o que ficou faltando em cada conta
 //   FASES=1                  começo, meio e fim: quanto dura cada fase e quanta coisa nova aparece nela
 //   TESTE='{…}'              outras regras sem mexer no jogo: precos {poker: 9e11}, marcos {"4": {"Cargas": 12}},
-//                            maestria [h, h, h] e aposta (quantas vezes o ganho do dia passa pelos jogos)
+//                            maestria [h, h, h], missao {minutos, teto}, semMissao e aposta (quantas vezes o ganho do dia passa pelos jogos)
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import * as R from '../public/cassino-regras.js';
@@ -24,6 +24,7 @@ if (process.env.VIP) {
 }
 if (process.env.PRATO) process.env.PRATO.split(',').forEach((x, i) => { R.TETO_COZINHA[i] = Number(x); });
 const TESTE = JSON.parse(process.env.TESTE || '{}');
+Object.assign(R.MISSAO, TESTE.missao);
 for (const [id, v] of Object.entries(TESTE.precos || {})) {
   if (K.ANDAR[id]) { K.ANDAR[id].custo = v; continue; }
   const f = v / K.MAQ[id].custo; K.MAQ[id].custo = v;
@@ -307,12 +308,19 @@ async function jogar({ perfil, semente, sete, seteAtual, legado = {} }) {
   }
 
   // ---------- O dia ----------
+  // A missão paga o que a casa rende na hora em que termina. Fazer no primeiro minuto do dia escondia o
+  // tamanho dela no dia 1 (casa parada, só o piso): conta no fim da 1ª sessão, como todo mundo joga.
+  const missoes = [];
+  function missaoDoDia() {
+    const m = R.missaoDoDia(R.diaDe(t)), antes = e.clicker.total;
+    if (!(p.social || p.aposta) || TESTE.semMissao || R.verMissao(e, t).pronta) return;
+    for (let i = 0; i < m.meta; i++) R.registrarMissao(e, m.tipo, t);
+    missoes.push((e.missao?.premio || 0) / Math.max(1, antes));
+  }
   const vendas = { pratos: 0, colheita: 0 };
   let gastosDoDia = -1, sobraDeOntem = 0;
   function novoDia() {
     faz('check-in', () => A.resgatarCheckin(e, t));
-    const m = R.missaoDoDia(R.diaDe(t));
-    if (p.social || p.aposta) for (let i = 0; i < m.meta; i++) R.registrarMissao(e, m.tipo, t);
     if (!p.social) return;
     for (const a of ['amigo1', 'amigo2', 'amigo3']) faz('amigos', () => A.ajudar(e, a, t));
     if (p.fazenda) {
@@ -381,6 +389,7 @@ async function jogar({ perfil, semente, sete, seteAtual, legado = {} }) {
       const n = Object.keys(e.conquistas).length; marcar('conq15', n >= 15); marcar('conq20', n >= R.CONQUISTAS.length);
       marcar('tudo', f.cassino + f.fazenda === 0 && !opcoes().some(o => o.nome !== 'árvore'));
     }
+    missaoDoDia(); comprasCassino();
     faz('bar', () => A.coletar(e));
     while (K.precoCambio(K.comprasHoje(e.clicker, R.diaDe(t))) <= e.clicker.fat * 0.1) if (!faz('câmbio', () => A.clicker(e, 'cambio', [], t)).ok) break;
     if (p.aposta && !p.antes) apostar(ganhoSessao * p.aposta);
@@ -400,7 +409,7 @@ async function jogar({ perfil, semente, sete, seteAtual, legado = {} }) {
     porDia[d] = Object.values(ganhos).reduce((a, b) => a + b, 0); totais[d] = e.clicker.total;
   }
   const f = R.faltamPorLado(e);
-  return { perfil, partes, extra, novas, jogados, compras, totais, fama: Object.fromEntries(Object.keys(R.FAMA).map(id => [id, R.nivelFama(e, id)])), dias, ganhos, vendas, porDia, apostado, voltou, saldo: e.fichas, gastoTotal, estrelas: R.estrelasGanhas(e), faltam: f, total: e.clicker.total, minSete,
+  return { perfil, partes, missoes, extra, novas, jogados, compras, totais, fama: Object.fromEntries(Object.keys(R.FAMA).map(id => [id, R.nivelFama(e, id)])), dias, ganhos, vendas, porDia, apostado, voltou, saldo: e.fichas, gastoTotal, estrelas: R.estrelasGanhas(e), faltam: f, total: e.clicker.total, minSete,
     prox: (R.MARCOS_FAZENDA[R.marcoFazenda(e)]?.reqs || []).filter(r => !r.ok(e)).map(r => r.rotulo ? r.rotulo(e) : r.texto),
     marco: R.marcoFazenda(e), conq: Object.keys(e.conquistas).length, vila: e.vilaNivel || 0,
     resto: opcoes().map(o => o.nome + (o.blq ? ' (travado)' : !R.temMateriais(e, o.mat) ? ' (material)' : '')), semConq: R.CONQUISTAS.filter(c => !e.conquistas[c.id]).map(c => `${c.nome} ${c.prog(e)}/${c.meta}`) };
@@ -460,6 +469,8 @@ else {
       const l = res.filter(r => r.perfil === p), q = nome => { const v = meio(l.map(r => r.novas.find(n => n[1] === nome)?.[2] ?? 99)); return v > 31 ? '--' : v.toFixed(0); };
       const buraco = meio(l.map(r => { const ds = [1, ...r.novas.filter(n => n[0] === 'G').map(n => n[2])], fim = r.novas.find(n => n[1] === 'jogo pokervip')?.[2] ?? 31; return Math.max(...[...ds.filter(x => x <= fim), fim].map((x, i, v) => i ? x - v[i - 1] : 0)); }));
       console.log(p.padEnd(16), 'jogos', K.IDS.slice(3).map(id => q('jogo ' + id).padStart(2)).join(' '), '| marcos', [2, 3, 4, 5].map(x => q('marco ' + x).padStart(2)).join(' '), '| buraco', buraco.toFixed(1).padStart(4), '| ★', meio(l.map(r => r.estrelas)),
+        // quanto a missão pagou perto de tudo que a casa já tinha faturado, nos dias 1, 2, 4 e 8, e o F$ do dia 1
+        '| missão', [0, 1, 3, 7].map(i => { const v = meio(l.map(r => r.missoes[i] ?? 0)); return (v * 100).toFixed(0).padStart(3) + '%'; }).join(''), '| dia 1', meio(l.map(r => r.totais[0])).toExponential(1),
         '| coins', (meio(l.map(r => r.porDia.at(-1))) / 1e6).toFixed(1).padStart(4) + 'mi', '| F$', meio(l.map(r => r.total)).toExponential(0), '| ×/dia no fim', meio(l.map(r => (r.totais[29] / r.totais[20]) ** (1 / 9))).toFixed(2), '| fama', Object.values(l[0].fama).join(''), '| perdeu', (meio(l.map(r => r.apostado - r.voltou)) / 1e6).toFixed(2) + 'mi de ' + (meio(l.map(r => r.apostado)) / 1e6).toFixed(0), '| sobrou', (meio(l.map(r => r.saldo)) / 1e6).toFixed(1), '| fama cheia', q('fama caca 5'), q('fama bacara 5'), '|', JSON.stringify(l[0].extra, (k, v) => typeof v === 'number' ? Math.round(v) : v), '| falta', l[0].prox.join(', ') || 'nada');
     }
   }

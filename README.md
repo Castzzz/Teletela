@@ -20,7 +20,7 @@ mais pra consulta do que pra contribuição.
   - Nos Dados, a call aposta na soma (baixo, sete, alto, par, ímpar, dupla ou o número certo) e alguém da call joga. Quem está com os dados continua até sair um 7.
   - Nos Cavalos são seis por páreo, com cotação nova a cada corrida: aposte em quem vence ou em quem chega no pódio, e todo mundo da call vê a mesma corrida.
   - No Bacará a call aposta no jogador, na banca, no empate ou nos pares, e as cartas saem sozinhas: ganha quem chegar mais perto de 9. No empate, quem apostou no jogador ou na banca recebe a ficha de volta.
-  - Todo dia tem uma missão, a mesma pra turma toda (ex.: apostar em 5 páreos). Vale com qualquer ficha e paga em F$ o que o seu cassino fatura em 1 hora.
+  - Todo dia tem uma missão, a mesma pra turma toda (ex.: apostar em 5 páreos). Vale com qualquer ficha e paga em F$ o que o seu cassino fatura em 1 hora, até 10% de tudo que ele já faturou.
   - No 21 contra a banca dá pra dividir um par (duas cartas do mesmo valor) em duas mãos, pagando outra aposta igual; dá até pra dobrar depois.
   - Cada call pode ter até 4 mesas de 21 ao mesmo tempo: se alguém fica parado numa, os outros abrem outra nas abas embaixo da mesa.
   - No 21 contra a banca, ás + carta de valor 10 na mão inicial paga 3:2 quando vence, arredondado pra cima.
@@ -31,6 +31,7 @@ mais pra consulta do que pra contribuição.
   - Depois das 5 estrelas a fama continua: cada vez que o total apostado dobra, a casa toda rende +3%. Com o Poker VIP, dá pra trocar 1 hora de produção por um bônus por dia nos Portais ou nos Paraguaios.
   - Quem começa ganha um tutorial curto com o Doorman, que passa pelo cassino e pela fazenda. Depois ele dá dicas na hora certa, e tudo fica no Caderninho, no botão "?".
   - Na fazenda do Seu cassino, o fazendeiro colhe e replanta sozinho e o Tratador, contratado, cuida dos bichos (galinha, vaca, abelha e porco). Tem pomar e seis fábricas, do moinho à cozinha, e ela cresce em cinco Marcos, cada um com metas e coisas novas pra liberar. Canteiros, cercados e enfeites mudam de lugar no editor.
+  - A fazenda pode ficar em tela cheia ou com um menu do lado, pelo botão Menu: coins, próxima coisa a fazer, Marco, produção, pedidos e estoque, com os botões de colher, produzir e atender. O app lembra a sua escolha.
   - O bar vende o que você põe no cardápio (de 3 a 20 itens), da colheita e dos pratos da despensa. O coin/h mostrado é a média das próximas 3 horas.
   - Dá pra jogar a fazenda junto: cargas do comboio que os amigos ajudam a encher, trocas 1 por 1, barraquinha com o preço que você escolher, balcão com pedidos dos vizinhos, mutirão da semana e a Vila, tudo no Jornal. No salão, clientes deixam gorjetas em cima das máquinas (às vezes um VIP).
   - Nos Paraguaios (caça-níquel), quatro amigos seguem as pedras da sua cor pelo tabuleiro; três trevos dão 5 giros grátis (o 4º trevo em diante enche um baú, e no bônus cada trevo dá mais um giro), o Bônus e o Super terminam com uma saideira se pagarem pouco, e dá pra comprar giros especiais de 3× a 500× a aposta. Ganho grande toca música dos amigos. Cada conta tem um Super bônus grátis (aposta 5), uma vez só, no botão dourado ao lado de Comprar.

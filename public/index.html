@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="salao.css" />
   <link rel="stylesheet" href="cassino.css" />
   <link rel="stylesheet" href="cassino-clicker.css" />
+  <link rel="stylesheet" href="cassino-fazenda-painel.css" />
   <link rel="stylesheet" href="cassino-tutorial.css" />
   <link rel="stylesheet" href="roleta.css" />
   <link rel="stylesheet" href="aviaozinho.css" />
@@ -1073,6 +1074,7 @@
                 <div class="cassino-abas-acoes">
                   <span class="cassino-acoes-fazenda" hidden><button type="button" class="cassino-botao pequeno ouro cassino-checkin-btn" data-abrir-checkin hidden title="Calendário de bônus diário (7 dias)">Dia 1</button><button type="button" class="cassino-botao pequeno cassino-ministro-btn" data-abrir-ministro hidden title="Renovar contrato diário do Ministro da Colheita"></button></span>
                   <button type="button" class="cassino-botao pequeno cassino-editar"><img class="px-ic" src="cassino/ui/ic-editar.png" alt="" draggable="false"><span>Editar</span></button>
+                  <button type="button" class="cassino-botao pequeno cassino-lado-faz" data-faz-lado aria-pressed="false" hidden><img class="px-ic" src="cassino/ui/ic-painel.png" alt="" draggable="false"><span>Menu</span></button>
                   <button type="button" class="cassino-botao pequeno cassino-editar-faz" hidden><img class="px-ic" src="cassino/ui/ic-editar.png" alt="" draggable="false"><span>Editar</span></button>
                   <button type="button" class="cassino-botao pequeno ouro cassino-abrir-loja" data-abrir-loja aria-haspopup="dialog"><img class="px-ic" src="cassino/ui/ic-loja.png" alt="" draggable="false"><span>Loja</span></button>
                   <button type="button" class="cassino-botao pequeno so-icone cassino-caderninho" data-tut="ajuda" title="Caderninho do Doorman: como tudo funciona" aria-label="Ajuda do jogo">?</button><span class="cassino-musica-ctrl" title="Música de fundo"><button type="button" class="cassino-botao pequeno so-icone" data-musica-toggle aria-label="Ligar ou silenciar a música de fundo" aria-pressed="true"><img class="px-ic" src="cassino/ui/ic-som.png" alt="" draggable="false"></button><span class="cassino-musica-pop"><input type="range" class="cassino-musica-vol" min="0" max="100" step="1" value="22" aria-label="Volume da música de fundo"></span></span>
@@ -1089,6 +1091,7 @@
             </section>
             <aside class="cassino-lado">
               <section class="ck-painel" hidden aria-label="Fichas do cassino e alavanca"></section>
+              <section class="fz-painel" hidden aria-label="Menu da fazenda"></section>
               <!-- Fazenda 5.2 / 6.0: celeiro, despensa e materiais/vales -->
               <div class="cassino-cartao cassino-celeiro" hidden></div>
               <div class="cassino-cartao cassino-despensa" hidden></div>
