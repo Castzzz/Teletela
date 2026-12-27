@@ -5541,7 +5541,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       return;
     }
     if (!lista.length) {
-      por(dock, `<div class="fd-cab"><strong>Amigos & Vizinhos</strong><button type="button" class="cassino-botao pequeno" data-friend-dock-fechar aria-label="Fechar barra de amigos">×</button></div><p class="fd-vazio">Ninguém mais abriu o cassino ainda. Chama A Colheita!</p>`);
+      por(dock, `<div class="fd-cab"><strong>Amigos & Vizinhos</strong><button type="button" class="cassino-botao pequeno" data-friend-dock-fechar aria-label="Fechar barra de amigos">×</button></div><p class="fd-vazio">Ninguém mais jogou por aqui ainda. Chama a turma!</p>`);
       return;
     }
     const cards = lista.map(a => {
@@ -5570,7 +5570,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const cont = $('.cassino-cena[data-cena="amigos"]');
     if (!cont) return;
     if (!listaAmigos) { por(cont, '<p class="cassino-vazio">Carregando…</p>'); return; }
-    if (!listaAmigos.length) { por(cont, '<p class="cassino-vazio">Ninguém mais abriu o cassino ainda. Chama A Colheita!</p>'); return; }
+    if (!listaAmigos.length) { por(cont, '<p class="cassino-vazio">Ninguém mais jogou por aqui ainda. Chama a turma!</p>'); return; }
     const lista = amigosOrdenados();
     const totalAjuda = lista.filter(a => (a.temAjuda || 0) > 0).length;
     const cab = `<header class="amigos-aba-topo"><div><h3>Amigos & Vizinhos <small>(${lista.length})</small></h3>`

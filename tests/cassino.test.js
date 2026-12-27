@@ -185,7 +185,7 @@ test('alavanca tem limite por segundo e por dia', () => {
 test('ajudar um amigo dá fichas pros dois, uma vez por dia, e avisa quem recebeu', () => {
   const { conectar } = montar();
   const a = conectar('Ana'), b = conectar('Bia');
-  a.pedir('ver'); b.pedir('ver');
+  a.pedir('ver'); b.pedir('plantar', { i: 0, cultura: 'milho' });
   const lista = a.pedir('amigos').amigos;
   assert.deepEqual(lista.map(x => x.nome), ['Bia']);
   const [sa, sb] = [a.saldo, b.saldo];
@@ -198,6 +198,17 @@ test('ajudar um amigo dá fichas pros dois, uma vez por dia, e avisa quem recebe
   assert.equal(a.pedir('ajudar', { chave: 'Bia' }).erro, 'Você já ajudou hoje.');
   assert.ok(a.pedir('ajudar', { chave: 'Ana' }).erro, 'não ajuda a si mesmo');
   assert.equal(a.pedir('visitar', { chave: 'Bia' }).amigo.nome, 'Bia');
+});
+
+test('aba Amigos: só quem joga, abrir o cassino não basta', () => {
+  const { conectar, passar } = montar({ teste: true });
+  const a = conectar('Ana'), b = conectar('Bia'), c = conectar('Caio');
+  const nomes = () => a.pedir('amigos').amigos.filter(x => !x.chave.startsWith('demo-')).map(x => x.nome);
+  c.pedir('ver'); b.pedir('ver');
+  passar(R.DIA); // a mesa de dominó de presente fatura sozinha: não vale como jogar
+  assert.deepEqual(nomes(), [], 'só abrir não põe ninguém na lista');
+  assert.equal(b.pedir('plantar', { i: 0, cultura: 'milho' }).erro, undefined);
+  assert.deepEqual(nomes(), ['Bia']);
 });
 
 test('servidor de teste: amigos de mentira, pular o tempo e encerrar a temporada', () => {
@@ -1404,6 +1415,7 @@ test('amigos() inclui cor e dados do avatar quando perfilDe devolve, sem incluir
   const { conectar } = montar({ perfilDe: chave => perfis[chave] || null });
   const a = conectar('Ana'), b = conectar('Bia'), c = conectar('Caio'), d = conectar('Duda');
   a.pedir('ver'); b.pedir('ver'); c.pedir('ver'); d.pedir('ver');
+  for (const p of [b, c, d]) assert.equal(p.pedir('plantar', { i: 0, cultura: 'milho' }).erro, undefined);
   const lista = a.pedir('amigos').amigos;
   assert.equal(lista.some(x => x.chave === 'Ana'), false, 'não devolve a própria conta');
   const bia = lista.find(x => x.chave === 'Bia');

@@ -440,6 +440,13 @@ export function novoEstado(agora, estrelas = 0, temporada = 1, legado = {}, cult
   }))), agora);
 }
 
+// Mexeu mesmo no cassino ou na fazenda nesta temporada? Toda conta é recriada na virada, com uma mesa de dominó
+// que fatura sozinha, então ter F$ ou coins não quer dizer que a pessoa jogou.
+export const jogouNaTemporada = e => (e.clicker?.stats?.cliques || 0) > 0
+  || Object.values(e.clicker?.maq || {}).reduce((t, n) => t + n, 0) > 1
+  || Object.values(e.stats || {}).some(n => n > 0)
+  || (e.canteiros || []).some(Boolean);
+
 export const nivel = (e, id) => MELHORIAS[id].valores[e.niveis[id]];
 
 // ---- Layout do salão ----

@@ -197,12 +197,17 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   // Fim da temporada: cada um fecha o cofre até a hora do fim, ganha as estrelas (3 com
   // tudo no máximo, senão 1) e recomeça com o que comprou na lojinha; toda carteira de
   // conta volta pra 5.000. Os amigos de mentira do servidor de teste ficam como estão.
+  // A virada zera o estado: guarda fora dele quando a pessoa jogou pela última vez, pra aba Amigos não esvaziar.
+  function lembrarQueJogou(j) {
+    if (R.jogouNaTemporada(j.estado)) j.jogouEm = Math.max(j.jogouEm || 0, j.estado.visto || 0);
+  }
   function encerrarTemporada() {
     antesDeVirar(); // devolve o que está nas mesas, pra nada da temporada velha passar pra nova
     const fim = temporada.fim, t = agora();
     const reais = [];
     for (const [chave, j] of jogadores) {
       if (Object.hasOwn(DEMOS, chave)) continue;
+      lembrarQueJogou(j);
       sincronizarVilaNoEstado(chave, j.estado);
       R.avancar(j.estado, fim);
       const ganho = Math.floor(j.estado.ganhoTemporada);
@@ -238,6 +243,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     const t = agora(), reais = [];
     for (const [chave, j] of jogadores) {
       if (Object.hasOwn(DEMOS, chave)) continue;
+      lembrarQueJogou(j);
       const velho = j.estado, estrelas = velho.estrelas + R.estrelasNaArvore(velho) + presente;
       j.estado = R.novoEstado(t, estrelas, temporada.numero);
       delete j.estado.fichas;
@@ -524,10 +530,13 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     return r;
   }
 
+  // Só quem joga: nesta temporada ou nos últimos 30 dias. Conta parada ficava na lista com a fazenda vazia.
+  const AMIGO_SOME = 30 * R.DIA;
   function amigos(chave) {
     const eu = pegar(chave);
     const t = agora();
-    return [...jogadores].filter(([k]) => k !== chave).map(([k, j]) => {
+    const joga = (k, j) => Object.hasOwn(DEMOS, k) || R.jogouNaTemporada(j.estado) || t - (j.jogouEm || 0) < AMIGO_SOME;
+    return [...jogadores].filter(([k, j]) => k !== chave && joga(k, j)).map(([k, j]) => {
       // Só lê a fazenda em memória (sem rodar R.avancar em todas as fazendas)
       const e = j.estado;
       const p = perfilDe(k);

@@ -45,7 +45,11 @@ function abrir(dir, relogio, extra = {}) {
     let ouvir, r; cassino.conectar({ id: nome, on(ev, f) { if (ev === 'cassino') ouvir = f; }, emit() {} }, { name: nome, accessId: nome, accountId: nome });
     ouvir({ acao: 'ver' }, x => { r = x; }); return r;
   };
-  return { cassino, fichas, placar, portais, chamadas, ver, ler: () => JSON.parse(fs.readFileSync(path.join(dir, 'cassino.json'), 'utf8')) };
+  const amigos = nome => {
+    let ouvir, r; cassino.conectar({ id: nome, on(ev, f) { if (ev === 'cassino') ouvir = f; }, emit() {} }, { name: nome, accessId: nome, accountId: nome });
+    ouvir({ acao: 'amigos' }, x => { r = x.amigos.map(y => y.chave).sort(); }); return r;
+  };
+  return { amigos, cassino, fichas, placar, portais, chamadas, ver, ler: () => JSON.parse(fs.readFileSync(path.join(dir, 'cassino.json'), 'utf8')) };
 }
 
 test('recomeço: na hora marcada zera tudo, devolve as estrelas com mais uma e só acontece uma vez', () => comPasta(dir => {
@@ -141,4 +145,26 @@ test('presente dos Portais volta pra quem já usou, e continua um só', () => co
   assert.equal(abre().pedir({ acao: 'ver' }).presente, true, 'vale depois de religar');
   assert.ok(a.pedir({ acao: 'presente' }).jogada);
   assert.equal(abre().pedir({ acao: 'ver' }).presente, false);
+}));
+
+test('aba Amigos: a virada zera todo mundo, mas quem jogou nos últimos 30 dias continua na lista', () => comPasta(dir => {
+  semear(dir);
+  const arq = path.join(dir, 'cassino.json'), d = JSON.parse(fs.readFileSync(arq, 'utf8'));
+  d.jogadores.bia.estado.stats.colheitas = 5; // a cris nunca mexeu em nada
+  fs.writeFileSync(arq, JSON.stringify(d));
+  const relogio = { t: EM - 1000 }, a = abrir(dir, relogio);
+  assert.deepEqual(a.amigos('ana'), ['bia']);
+  relogio.t = VALENDO.em + 30e3; a.cassino.verificarTemporada(); // recomeço
+  assert.equal(a.ler().jogadores.bia.estado.stats.colheitas, 0);
+  assert.deepEqual(a.amigos('ana'), ['bia']);
+  assert.deepEqual(abrir(dir, relogio).amigos('ana'), ['bia'], 'vale depois de religar o servidor');
+  relogio.t = T0 + 31 * R.DIA;
+  assert.deepEqual(a.amigos('ana'), [], 'parou há mais de 30 dias');
+  // virada normal, de uma temporada pra outra
+  semear(dir, { numero: 3, inicio: T0, fim: FIM });
+  const n = JSON.parse(fs.readFileSync(arq, 'utf8')); n.jogadores.bia.estado.stats.colheitas = 5; n.jogadores.bia.estado.visto = FIM - R.DIA;
+  fs.writeFileSync(arq, JSON.stringify(n));
+  const b = abrir(dir, { t: FIM + 60e3 });
+  assert.equal(b.ler().temporada.numero, 4);
+  assert.deepEqual(b.amigos('ana'), ['bia']);
 }));
