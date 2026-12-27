@@ -89,6 +89,7 @@ app.whenReady().then(async () => {
   // fazenda completa, nos tamanhos e nos temas
   await click(win, '.cassino-maximizar');
   await until(win, 'Boolean(document.querySelector(".faz-obj.obj-cozinha")) && !document.querySelector(".cassino-marco-modal").hidden');
+  await print(win, '2-marco');
   await click(win, '[data-fechar-marco]');
   for (const [w, h] of [[1920, 1080], [1576, 810], [1280, 720], [2560, 1440]]) { await tamanho(w, h); await cabe(`2-cheia-${w}`); }
   // no celular o menu vai pra baixo da fazenda

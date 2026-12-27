@@ -2261,7 +2261,7 @@ for (const nome of ['mover', 'girar', 'removerDecoracao', 'melhorar']) {
 // Estrelas da temporada: 1 pra todo mundo, 2 com um dos lados no máximo (cassino ou
 // fazenda) e 3 com os dois. Os lados custam parecido (~230 mil e ~255 mil), então
 // especializar vale tanto num quanto no outro.
-// Teto de 8 por temporada (1 base, 2 dos lados, Marco 5, 15 conquistas, Vila e 2 do faturamento): fazendo
+// Teto de 8 por temporada (1 base, 2 dos lados, Marco 5, 30 conquistas, Vila e 2 do faturamento): fazendo
 // tudo, todo mês, a árvore leva umas 10 temporadas; o combinado com o dono é nunca menos de 6.
 export const ESTRELAS_TETO = 8;
 export const ESTRELAS_MAXIMO = 3, ESTRELAS_LADO = 2, ESTRELAS_BASE = 1;
@@ -3481,7 +3481,7 @@ export const CONQUISTAS = [
   { id: 'canteiros_20',   cat: 'roca',     nome: 'Latifúndio',           desc: 'Alcance 20 canteiros na fazenda',                 meta: 20,    coins: 1000, vales: 4,  prog: e => (e.canteiros || []).length },
   { id: 'imperio_roca',   cat: 'roca',     nome: 'Império da Roça',      desc: 'Alcance 30 canteiros na fazenda',                 meta: 30,    coins: 2500, vales: 8,  prog: e => (e.canteiros || []).length },
   { id: 'sementes_5',     cat: 'roca',     nome: 'Variedade no Campo',   desc: 'Libere 5 culturas diferentes na fazenda',         meta: 5,     coins: 450,  vales: 2,  prog: e => Object.keys(CULTURAS).filter(k => e.culturas?.[k]).length },
-  { id: 'sementes_todas', cat: 'roca',     nome: 'Catálogo Completo',    desc: 'Libere todas as 9 culturas da fazenda',           meta: 9,     coins: 1800, vales: 6,  prog: e => Object.keys(CULTURAS).filter(k => e.culturas?.[k]).length },
+  { id: 'sementes_todas', cat: 'roca',     nome: 'Catálogo Completo',    desc: 'Libere todas as culturas da fazenda',             meta: Object.keys(CULTURAS).length,     coins: 1800, vales: 6,  prog: e => Object.keys(CULTURAS).filter(k => e.culturas?.[k]).length },
 
   // ---- Fábricas & Maestria (13) ----
   { id: 'fab_1',          cat: 'fabricas', nome: 'Primeira Fornada',     desc: 'Produza 15 receitas nas fábricas',                meta: 15,    coins: 200,  vales: 1,  prog: e => e.stats?.fabricas || 0 },
@@ -3541,7 +3541,7 @@ export const CONQUISTAS = [
   { id: 'decorador_1',    cat: 'imperio',  nome: 'Toque Pessoal',        desc: 'Coloque 1 decoração na fazenda',                  meta: 1,     coins: 250,  vales: 1,  prog: e => Object.keys(e.fazendaDecor || {}).filter(k => e.fazendaDecor[k]).length },
   { id: 'decorador',      cat: 'imperio',  nome: 'Fazenda Decorada',     desc: 'Coloque 4 decorações diferentes na fazenda',      meta: 4,     coins: 1000, vales: 4,  prog: e => Object.keys(e.fazendaDecor || {}).filter(k => e.fazendaDecor[k]).length },
   { id: 'estacoes',       cat: 'imperio',  nome: 'Quatro Estações',      desc: 'Libere todas as 4 estações do ano',               meta: 4,     coins: 1500, vales: 5,  prog: e => Object.keys(TEMAS_FAZENDA).filter(t => e.fazendaTemas?.[t]).length },
-  { id: 'checkin_7',      cat: 'imperio',  nome: 'Semana Completa',      desc: 'Chegue ao Dia 7 no Calendário Diário',            meta: 7,     coins: 1200, vales: 4,  prog: e => e.checkin?.seq || 0 },
+  { id: 'checkin_7',      cat: 'imperio',  nome: 'Semana Completa',      desc: 'Chegue ao Dia 7 no Calendário Diário',            meta: 7,     coins: 1200, vales: 4,  prog: e => Math.max(e.stats?.checkin || 0, e.checkin?.seq || 0) },
 ];
 export function conquistasProntas(e) {
   if (!e) return 0;
@@ -4006,6 +4006,7 @@ Object.assign(acoes, {
     const ganhos = novoSeq === 1 ? {} : { ...(st.ganhos || {}) };
     ganhos[novoSeq] = { ...p, mats };
     e.checkin = { ultimoDia: st.hoje, seq: novoSeq, ganhos };
+    e.stats ??= {}; e.stats.checkin = Math.max(e.stats.checkin || 0, novoSeq); // o dia 8 volta pro 1, e a conquista não pode voltar junto
     return {
       ok: true, dia: novoSeq, nome: p.nome, titulo: p.titulo, desc: p.desc,
       coins: p.coins, vales: p.vales, materiais: mats, turboMin: p.turboMin,

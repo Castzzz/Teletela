@@ -2034,6 +2034,16 @@ test('6.0: receitas por Marco (toda fábrica nasce com 2-4 receitas ativas, bloq
   assert.match(R.acoes.produzir(e1, 'cappuccino', t).erro, /Marco 4/);
 });
 
+test('conquistas da fazenda: todas dão pra fazer e a Semana Completa não some no dia 8', () => {
+  const culturas = R.CONQUISTAS.find(c => c.id === 'sementes_todas'), semana = R.CONQUISTAS.find(c => c.id === 'checkin_7');
+  assert.equal(culturas.meta, Object.keys(R.CULTURAS).length);
+  let t = Date.UTC(2027, 0, 2, 15);
+  const e = R.novoEstado(t);
+  for (let d = 0; d < 8; d++, t += 24 * R.HORA) assert.equal(R.acoes.resgatarCheckin(e, t).ok, true);
+  assert.equal(e.checkin.seq, 1);
+  assert.ok(semana.prog(e) >= semana.meta);
+});
+
 test('6.0: Banquete Gourmet da Vila (Marco 5) e 60 conquistas', () => {
   assert.equal(R.CONQUISTAS.length, 60);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cassino-banquete-'));

@@ -62,7 +62,7 @@ const DICAS = [
     quando: (e, x) => R.marcoFazenda(e) >= 2 && Object.keys(R.PATROCINIOS).some(id => R.custoPatrocinio(e, id, x.t) <= x.fat * .3) },
   { id: 'estrelas', grupo: 'Dinheiro e bônus', titulo: 'Estrelas', cena: 'cassino', loja: 'estrelas', alvo: '.arv-janela', caderno: 'Você ganha no fim de cada temporada. Na árvore elas viram bônus que continuam valendo nas próximas.', texto: 'Você tem estrela sobrando! Na árvore ela vira bônus que continua valendo nas próximas temporadas.',
     quando: e => e.estrelas > 0 },
-  { id: 'amigos', grupo: 'Dinheiro e bônus', titulo: 'Amigos', alvo: '.hud-amigos-btn', texto: 'Visite um amigo e ajude: os dois ganham coins, uma vez por dia com cada um.',
+  { id: 'amigos', grupo: 'Dinheiro e bônus', titulo: 'Amigos', alvo: '[data-cena-aba="amigos"]', texto: 'Visite um amigo e ajude: os dois ganham coins, uma vez por dia com cada um.',
     quando: e => (e.clicker.stats.dias || 0) >= 2 },
   { id: 'vales', grupo: 'Dinheiro e bônus', titulo: 'Vales', cena: 'roca', solta: true, alvo: '.faz-obj[data-faz-tipo="correio"]', caderno: 'Você ganha vales ajudando os amigos. No Correio eles viram pacotes com coins, materiais e turbo. Também servem pra contratar os Mestres das fábricas.', texto: 'Esses vales que te dei são de agradecimento: você ganha mais ajudando os amigos. No Correio da fazenda eles viram pacotes, e com 2 já dá pra pagar a parte em vales do primeiro Mestre.',
     quando: e => e.vales > 0 },

@@ -138,10 +138,11 @@ app.whenReady().then(async () => {
   await print(a, '1-cassino');
 
   // Amigos aberto direto do salão, antes de passar pela fazenda: a lista tem que chegar sozinha
-  await click(a, '.hud-amigos-btn');
-  await until(a, 'Boolean(document.querySelector(".friend-dock [data-visitar=demo-gg]"))');
-  await click(a, '.hud-amigos-btn');
-  await until(a, 'document.querySelector(".friend-dock").hidden');
+  await click(a, '[data-cena-aba="amigos"]');
+  await until(a, 'Boolean(document.querySelector(".cassino-cena[data-cena=amigos] [data-visitar=demo-gg]"))');
+  if (!await js(a, 'document.querySelector(".fz-painel").hidden')) throw Error('O menu da fazenda apareceu nos Amigos');
+  await print(a, '1-amigos');
+  await click(a, '[data-cena-aba="cassino"]');
 
   // Fazenda 6.0: começa no Marco 1 com 5 canteiros livres; planta, pula 1 h, colhe e testa barraquinha/balcão/celeiro.
   await click(a, '[data-cena-aba="roca"]');

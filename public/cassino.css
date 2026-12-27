@@ -3865,13 +3865,6 @@ body.theme-light .cassino-jornal-caixa {
 /* ==========================================================================
    FASE D — Friend Dock Retrátil (estilo Hay Day) & Tour de Visitas
    ========================================================================== */
-.hud-amigos-btn { position: relative; }
-.hud-amigos-btn[aria-expanded="true"] {
-  color: #fff !important;
-  background: linear-gradient(180deg, #4b6fd4, #334fa6) !important;
-  border-color: #9bb8ff !important;
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 24%), 0 2px 0 #1e316c !important;
-}
 .fd-badge {
   display: inline-grid; place-items: center; min-width: 1.15rem; height: 1.15rem; padding: 0 .25rem;
   border-radius: 999px; background: #e43b44; color: #fff;

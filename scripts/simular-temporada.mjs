@@ -386,7 +386,7 @@ async function jogar({ perfil, semente, sete, seteAtual, legado = {} }) {
       marcar('pokervip', c.maq.pokervip > 0);
       for (let x = 2; x <= 5; x++) marcar('marco' + x, R.marcoFazenda(e) >= x);
       marcar('cassino', f.cassino === 0); marcar('fazenda', f.fazenda === 0);
-      const n = Object.keys(e.conquistas).length; marcar('conq15', n >= 15); marcar('conq20', n >= R.CONQUISTAS.length);
+      const n = Object.keys(e.conquistas).length; marcar('conq15', n >= R.CONQUISTAS_META_ESTRELA); marcar('conq20', n >= R.CONQUISTAS.length);
       marcar('tudo', f.cassino + f.fazenda === 0 && !opcoes().some(o => o.nome !== 'árvore'));
     }
     missaoDoDia(); comprasCassino();
