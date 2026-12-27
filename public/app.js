@@ -19,8 +19,9 @@ import { setupSettingsLayout } from './settings-layout.js';
 import { createStreamWindow } from './stream-window.js';
 import { setInitialVideoDescription } from './stream-start-bitrate.js';
 import { preferirCodecVideo } from './video-codec.js';
-import { setupStreamVolumeControl, syncStreamVolumeControl, forgetStreamVolumeControl } from './stream-volume-control.js';
+import { setupStreamVolumeControl, syncStreamVolumeControl, syncVolumeButton, volumeNaRodinha, forgetStreamVolumeControl } from './stream-volume-control.js';
 import { profileIdentity, profileProof } from './profile-identity.js';
+import { criarSaudeConexao } from './saude-conexao.js';
 /**
  * public/app.js - Telinha Client Controller
  * Milestone 1: Discord/TeamSpeak Core Signaling & Channel Sidebar Architecture
@@ -481,7 +482,7 @@ const controleRemoto = setupControleRemoto({ socket, streamKind, streamOwner, lo
   bitrateAtual: () => (QUALITY_PRESETS[appState.myUser.streamQuality] || QUALITY_PRESETS['1080p60']).maxBitrate,
   // Quem está no jogo não vê o app: toca um som e manda aviso do sistema.
   tocarAviso(titulo, body, { so } = {}) {
-    playMentionPing();
+    playPing([880, 1320]); // o mesmo som de quando marcam você
     if (so === 'som' || document.hasFocus() || window.Notification?.permission !== 'granted') return;
     const n = new Notification(titulo, { body, icon: 'icon.png', silent: true });
     n.onclick = () => { window.focus(); n.close(); };
@@ -551,6 +552,9 @@ function setupConnectionTooltip() {
   window.addEventListener('blur', close);
 }
 
+const saudeConexao = criarSaudeConexao({ enviar: relato => socket.emit('conexao-relato', relato) });
+saudeConexao.ligar();
+
 function syncConnectionMonitor() {
   if (!appState.currentChannelId || !socket.connected) {
     clearTimeout(connectionProbeTimer);
@@ -578,8 +582,10 @@ function syncConnectionMonitor() {
       // Resposta da call anterior ou de uma conexão que já caiu não altera o painel.
       if (run !== connectionProbeRun) return;
       if (err || !result?.success) {
+        saudeConexao.pingFalhou();
         showConnectionQuality('bad', 'Conexão instável', 'O servidor não respondeu em 4 segundos. Tentando novamente…');
       } else {
+        saudeConexao.pingVoltou();
         const ping = Math.round(performance.now() - started);
         const quality = ping < 150 ? 'good' : ping < 300 ? 'fair' : 'bad';
         const description = quality === 'good' ? 'Boa' : quality === 'fair' ? 'Regular' : 'Ruim';
@@ -725,6 +731,7 @@ socket.on('connect', () => {
 
   // Texto e perfil funcionam mesmo antes de entrar em qualquer chamada.
   if (!accountSession(prefs, SERVER_URL)) socket.emit('update-profile', profilePayload());
+  saudeConexao.voltou(); // depois do perfil, pra ir com o nome certo
   publishGameActivity(true);
   // Uma senha de admin salva nunca reivindica a propriedade automaticamente.
 
@@ -738,6 +745,7 @@ socket.on('disconnect', (reason) => {
   pendingChannelJoin = null;
   syncConnectionMonitor();
   renderServerHome();
+  saudeConexao.caiu(reason);
   console.warn(`[Socket.IO] Desconectado: ${reason}`);
   showToast('Desconectado do servidor. Reconectando...', 'error');
 });
@@ -1277,17 +1285,26 @@ socket.on('channel-created', (payload) => {
   }
 });
 
-// Chat message receiving
+// Chat message receiving. Call de muitas horas: guarda só as últimas, senão a página vai pesando.
+const MAX_CHAT_DA_CALL = 300;
 socket.on('chat-message', (msg) => {
   if (!appState.channelChats.has(msg.channelId)) {
     appState.channelChats.set(msg.channelId, []);
   }
-  appState.channelChats.get(msg.channelId).push(msg);
+  const conversa = appState.channelChats.get(msg.channelId);
+  conversa.push(msg);
+  if (conversa.length > MAX_CHAT_DA_CALL) conversa.splice(0, conversa.length - MAX_CHAT_DA_CALL);
 
   clearTyping(msg.userId);
   if (mentionsMe(msg)) notifyMention(msg, 'chat da call', openCallChat);
   if (msg.channelId === appState.currentChannelId) {
-    if (!appState.textView) { appendChatMessage(msg, chatAtEnd(), true); requestAnimationFrame(recordVisibleMessages); }
+    if (!appState.textView) {
+      const noFim = chatAtEnd();
+      appendChatMessage(msg, noFim, true);
+      // Só poda lendo o fim: tirar mensagem de cima com a pessoa rolada faria o texto pular.
+      if (noFim) { const antigas = $('#chat-messages').querySelectorAll('.chat-msg[data-msg-id]'); for (let i = 0; i < antigas.length - MAX_CHAT_DA_CALL; i++) antigas[i].remove(); }
+      requestAnimationFrame(recordVisibleMessages);
+    }
     // Chat da call fora da vista: acende a bolinha no balão do canal
     if ((appState.textView || $('#chat-drawer')?.classList.contains('collapsed')) && msg.userId !== appState.myId) {
       if (!callReadAt.has(msg.channelId)) callReadAt.set(msg.channelId, msg.timestamp - 1);
@@ -4336,9 +4353,9 @@ function setupModals() {
     }
   });
 
-  setupStreamVolumeControl($('#stream-volume-control'), pct => {
-    if (appState.focusedStreamUserId) setStreamVolume(appState.focusedStreamUserId, pct);
-  });
+  const mudarVolumeAberta = pct => { if (appState.focusedStreamUserId) setStreamVolume(appState.focusedStreamUserId, pct); };
+  setupStreamVolumeControl($('#stream-volume-control'), mudarVolumeAberta);
+  volumeNaRodinha($('#stage-volume'), $('#stream-volume-control'), mudarVolumeAberta);
 
   $('#btn-stage-fullscreen')?.addEventListener('click', () => toggleStageFullscreen());
   $('#btn-stage-pip')?.addEventListener('click', toggleStagePip);
@@ -4509,7 +4526,7 @@ function toggleStageFullscreen(customTarget = null) {
 }
 
 // No desktop abre uma janela normal; nos outros clientes mantém o PiP nativo.
-const streamWindow = createStreamWindow(() => updateStageLayout());
+const streamWindow = createStreamWindow(() => updateStageLayout(), { lerVolume: getStreamVolume, mudarVolume: setStreamVolume });
 async function toggleStagePip() {
   if (document.pictureInPictureElement) {
     document.exitPictureInPicture().catch(() => {});
@@ -5884,7 +5901,7 @@ function setupPerformanceSelect() {
 }
 
 // Novidades da versão: mostra uma vez só (quem abre o app pela primeira vez vê o perfil, não isso)
-const WHATS_NEW_VERSION = '6.0.1';
+const WHATS_NEW_VERSION = '6.1.0';
 let whatsNewReturnFocus = null;
 
 function openWhatsNew(seen = 0, returnFocus = document.activeElement) {
@@ -6326,12 +6343,14 @@ function setStreamVolume(userId, percent, { save = true } = {}) {
   syncStreamVolumeUi(userId);
 }
 
-// Deixa o slider da tela e o da barra de baixo (se ela estiver aberta) com o mesmo valor
+// Deixa o slider da tela, o da janela separada e o da barra de baixo com o mesmo valor
 function syncStreamVolumeUi(userId) {
   const pct = getStreamVolume(userId);
   syncStreamVolumeControl(document.getElementById(`tile-volume-control-${userId}`), pct, userId);
+  streamWindow.syncVolume(userId);
   if (userId === appState.focusedStreamUserId) {
     syncStreamVolumeControl($('#stream-volume-control'), pct, userId);
+    syncVolumeButton($('#btn-stage-volume'), pct);
   }
 }
 
@@ -6887,7 +6906,7 @@ function updateStageLayout() {
     if (appState.browsingHome || !appState.currentChannelId) renderServerHome();
     if (watchingLabel) watchingLabel.textContent = '';
     if (streamTabs) streamTabs.innerHTML = '';
-    $('#stream-volume-control')?.classList.add('hidden');
+    $('#stage-volume')?.classList.add('hidden');
     return;
   }
 
@@ -6961,7 +6980,7 @@ function updateStageLayout() {
   if (appState.activeStreams.has(appState.focusedStreamUserId)) syncStreamVolumeUi(appState.focusedStreamUserId);
   // Volume da barra de baixo só com uma transmissão de outra pessoa aberta (a sua não toca som pra você)
   const focused = appState.activeStreams.get(appState.focusedStreamUserId);
-  $('#stream-volume-control')?.classList.toggle('hidden', !focused || focused.isLocal);
+  $('#stage-volume')?.classList.toggle('hidden', !focused || focused.isLocal);
 }
 
 function cleanupUserConnections(userId) {

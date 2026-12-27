@@ -25,6 +25,7 @@ export function criarPortais({
   agora = Date.now,
   aoApostar = () => {},
   aoAcertar = () => {},
+  bonusDia = { aposta: 0, tem: () => false, usar: () => false }, // comprado com F$ no Seu cassino
 } = {}) {
   const motor = criarMotor({ aleatorio });
   const ultimoGiro = new Map();
@@ -49,10 +50,15 @@ export function criarPortais({
       if (typeof cb !== 'function') return;
       if (!chave) return cb({ erro: 'Entre na sua conta pra jogar.' });
       const carteira = () => fichas.resumo(chave, user.name);
-      if (pedido?.acao === 'ver') return cb({ carteira: carteira(), presente: !usaram.has(chave) });
+      // Bônus grátis guardado: primeiro o presente da versão, depois o bônus do dia
+      const guardado = () => {
+        const doDia = usaram.has(chave) && bonusDia.tem(chave);
+        return { presente: !usaram.has(chave) || doDia, presenteDia: doDia, presenteAposta: doDia ? bonusDia.aposta : PRESENTE.aposta };
+      };
+      if (pedido?.acao === 'ver') return cb({ carteira: carteira(), ...guardado() });
 
-      const brinde = pedido?.acao === 'presente';
-      if (brinde && usaram.has(chave)) return cb({ erro: 'Você já abriu o seu presente.', presente: false });
+      const brinde = pedido?.acao === 'presente' ? guardado() : null;
+      if (brinde && !brinde.presente) return cb({ erro: 'Você já abriu o seu presente.', ...brinde });
       const modo = brinde ? PRESENTE.modo
         : pedido?.acao === 'girar' ? 'girar'
         : pedido?.acao === 'comprar' ? pedido.modo
@@ -60,7 +66,7 @@ export function criarPortais({
       if (modo !== 'girar' && !Object.hasOwn(COMPRAS, modo ?? '')) {
         return cb({ erro: 'Ação desconhecida.' });
       }
-      const aposta = brinde ? PRESENTE.aposta : pedido.aposta;
+      const aposta = brinde ? brinde.presenteAposta : pedido.aposta;
       if (!APOSTAS.includes(aposta)) return cb({ erro: 'Escolha a aposta.' });
 
       const custo = brinde ? 0 : modo === 'girar' ? aposta : precoCompra(modo, aposta);
@@ -73,7 +79,8 @@ export function criarPortais({
       }
 
       ultimoGiro.set(chave, t);
-      if (brinde) { usaram.add(chave); gravar(); }
+      if (brinde?.presenteDia) bonusDia.usar(chave);
+      else if (brinde) { usaram.add(chave); gravar(); }
       const secos = secosSeguidos.get(chave)?.aposta === aposta ? secosSeguidos.get(chave).n : 0;
       const semMorto = modo === 'girar' && secos >= PITY_SECOS;
       const jogada = motor.jogar(aposta, modo, { semMorto });
@@ -84,13 +91,13 @@ export function criarPortais({
 
       fichas.mover(chave, premio - custo);
       if (!brinde) aoApostar(chave, 'caca', custo); // sobe a fama dos caça-níqueis no Seu cassino
-      aoAcertar(chave, 'portais', custo, premio);
+      if (!brinde?.presenteDia) aoAcertar(chave, 'portais', custo, premio); // o do dia é produção, não sorte
       aoMudarFichas();
 
       cb({
         carteira: carteira(),
         premio,
-        presente: !usaram.has(chave),
+        ...guardado(),
         jogada: {
           base: { eventos: jogada.base.eventos },
           bonus: jogada.bonus.map(r => ({ eventos: r.eventos })),
@@ -102,5 +109,6 @@ export function criarPortais({
     });
   }
 
-  return { conectar };
+  // Presente de novo pra todo mundo (a temporada recomeçou)
+  return { conectar, renovarPresente: () => { usaram.clear(); gravar(); } };
 }

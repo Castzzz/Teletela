@@ -441,6 +441,7 @@ export function criarMesasXadrez({
         // Os dois fora: ninguém perde.
         finalizarMesa(m, m.assentos[rival]?.caiuEm != null ? null : rival, 'abandono');
       }, VOLTA_MS);
+      a.timerVolta?.unref?.(); // não segura o servidor na hora de fechar
     }
     difundir(m);
   }
@@ -675,6 +676,7 @@ export function criarMesasXadrez({
       }
       if (acao === 'recusar-empate') {
         if (m.fase !== 'jogando') return cb({ erro: 'Nenhuma partida em andamento.' });
+        if (!corDoSocket(m, socket.id)) return cb({ erro: 'Você não está jogando.' });
         m.empatePropostoPor = null;
         difundir(m);
         return cb({ mesa: resumoMesa(m, socket.id) });
@@ -689,5 +691,15 @@ export function criarMesasXadrez({
     for (const b of botJogos.values()) if (b.valendo) encerrarBot(b, null, 'interrompida');
   }
 
-  return { conectar, sairDaCall, infoBot, encerrarRodadas };
+  // Canal apagado: ninguém perde, a aposta volta e a mesa some.
+  function encerrarCanal(canal) {
+    const m = mesas.get(canal);
+    if (!m) return;
+    finalizarMesa(m, null, 'interrompida');
+    for (const cor of ['w', 'b']) esvaziar(m, cor);
+    limparTimer(m);
+    mesas.delete(canal);
+  }
+
+  return { conectar, sairDaCall, infoBot, encerrarRodadas, encerrarCanal };
 }

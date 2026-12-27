@@ -21,6 +21,18 @@ export function setupStageControls({ fullscreen, delay = 3000 }) {
     mais.open = false;
     if (mais.contains(document.activeElement)) gatilho.focus();
   });
+  // Volume: o botão abre o controle em cima dele (no palco estreito o controle fica sempre à vista).
+  const volume = document.getElementById('stage-volume');
+  const botaoVolume = document.getElementById('btn-stage-volume');
+  const abrirVolume = aberto => { volume.classList.toggle('aberto', aberto); botaoVolume.setAttribute('aria-expanded', String(aberto)); };
+  botaoVolume.addEventListener('click', () => abrirVolume(!volume.classList.contains('aberto')));
+  document.addEventListener('pointerdown', event => { if (!volume.contains(event.target)) abrirVolume(false); }, true);
+  volume.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !volume.classList.contains('aberto')) return;
+    event.preventDefault(); event.stopPropagation();
+    abrirVolume(false); botaoVolume.focus();
+  });
+  volume.addEventListener('focusout', event => { if (event.relatedTarget && !volume.contains(event.relatedTarget)) abrirVolume(false); });
   let timer, hovering = false, pressing = false;
   const reveal = () => {
     clearTimeout(timer);

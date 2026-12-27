@@ -124,8 +124,17 @@
 [data-visual="classico"] .user-dock.in-call #btn-dock-leave .control-label { display: inline; font-size: 12.5px; font-weight: 700; }
 [data-visual="classico"] .user-dock.in-call .dock-btn { width: 30px; }
 [data-visual="classico"] .voice-panel-status { white-space: nowrap; }
-[data-visual="classico"] .stage-controls-right .btn-control-icon:has(.control-label) { width: auto; gap: 7px; padding: 0 12px; }
-[data-visual="classico"] .stage-controls-right .control-label { display: inline; font-size: 13.5px; font-weight: 600; }
+[data-visual="classico"] .stage-controls-bar .btn-control-icon:has(.control-label) { width: auto; gap: 7px; padding: 0 12px; }
+[data-visual="classico"] .stage-controls-bar .control-label { display: inline; font-size: 13.5px; font-weight: 600; }
+/* Palco apertado: os botões da transmissão ficam só com o ícone. */
+@container (max-width: 1000px) {
+  [data-visual="classico"] .stage-controls-bar :is(#btn-stage-volume, #btn-stage-pip, #btn-stage-fullscreen) { padding: 0 9px; }
+  [data-visual="classico"] .stage-controls-bar :is(#btn-stage-volume, #btn-stage-pip, #btn-stage-fullscreen) .control-label { display: none; }
+}
+@container (max-width: 600px) {
+  [data-visual="classico"] .stage-controls-bar.has-streams .btn-control-icon:has(.control-label) { padding: 0 9px; }
+  [data-visual="classico"] .stage-controls-bar.has-streams .control-label { display: none; }
+}
 
 /* O botão de transmitir continua sendo o principal, mas sem degradê e sem brilho aceso o tempo todo. */
 [data-visual="classico"] .btn-share-primary { background: var(--accent-brand); box-shadow: none; }

@@ -105,7 +105,12 @@ export function configurarComilanca({ socket, appState, showToast }) {
   let carteira = null, iAposta = 1, turbo = false, rodando = false, auto = 0, pular = null;
   let fator = 1; // a escala das pedras depende do modo de compra
   let armado = null; // { modo, timer }: primeiro toque numa compra (confirmação)
-  let presente = false; // ainda tem o Bônus grátis (o servidor diz no 'ver')
+  let presente = false; // ainda tem um Bônus grátis (o servidor diz no 'ver'): o presente ou o bônus do dia
+  let presenteAposta = 5, presenteDia = false;
+  function lerPresente(r) {
+    if (typeof r?.presente !== 'boolean') return;
+    presente = r.presente; presenteDia = Boolean(r.presenteDia); presenteAposta = r.presenteAposta || 5;
+  }
   let niveis = Object.fromEntries(CORES.map(c => [c, 0]));
   // Estado social: salas ao vivo, espectador sincronizado, carona e vaquinha
   let euChave = null, salasAbertas = [], salaAtual = null, assistindo = null;
@@ -156,7 +161,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     if (comConta()) {
       pedirSocial({ acao: 'ver' }).then(r => {
         if (r?.carteira) novaCarteira(r.carteira);
-        presente = Boolean(r?.presente);
+        lerPresente(r);
         if (r?.minhaChave) euChave = r.minhaChave;
         if (r?.sala) salaAtual = r.sala;
         if (Array.isArray(r?.salas)) salasAbertas = r.salas;
@@ -211,6 +216,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     girar.textContent = auto > 0 ? `Parar · ${auto}` : semCoins && !rodando ? 'Sem coins' : 'Girar';
     const btPresente = $('.comilanca-presente');
     btPresente.hidden = !presente || !comConta();
+    btPresente.innerHTML = presenteDia ? `Bônus do dia<small>aposta de ${presenteAposta.toLocaleString('pt-BR')}, já pago</small>` : 'Bônus grátis<small>presente da casa</small>';
     btPresente.disabled = auto > 0 || rodando;
     const parado = auto === 0 && !rodando && comConta();
     if (!parado && armado) { clearTimeout(armado.timer); armado = null; }
@@ -1896,7 +1902,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     const trava = prenderCarteira();
     const r = await new Promise(resolve => socket.timeout(8000).emit('comilanca', pedido,
       (erro, x) => resolve(erro ? { erro: 'O servidor não respondeu.' } : x || {})));
-    if (brinde && r.presente === false) presente = false;
+    if (brinde) lerPresente(r);
     if (r.erro) {
       showToast(r.erro, 'error'); tocar('bater', 0, .25);
       trava.soltar();
@@ -2012,12 +2018,13 @@ export function configurarComilanca({ socket, appState, showToast }) {
     e.preventDefault();
     const b = abas[(abas.indexOf(e.target) + 1) % abas.length]; abrirPagina(b); b.focus();
   });
-  // Presente: gira o Bônus na aposta de 5 (a turma mostra os valores dessa aposta).
+  // Presente: gira o Bônus na aposta dele (a turma mostra os valores dessa aposta).
   $('.comilanca-presente').addEventListener('click', () => {
     if (rodando || auto > 0 || !presente) return;
-    iAposta = APOSTAS.indexOf(5);
+    const antes = iAposta; // volta pra aposta de antes: o próximo giro não pode sair caro sem querer
+    iAposta = APOSTAS.indexOf(presenteAposta);
     desenharTurma();
-    girar('bonus', true);
+    girar('bonus', true).finally(() => { iAposta = antes; desenharTurma(); desenharControles(); });
   });
   $('.comilanca-girar').addEventListener('click', () => {
     if (auto > 0) { auto = 0; desenharControles(); return; }

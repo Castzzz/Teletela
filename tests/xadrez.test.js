@@ -295,3 +295,16 @@ test('xadrez servidor: sem Stockfish o bolão fica fechado e o treino aberto', a
   assert.equal(ana.saldo(), saldo);
   assert.ok(!(await ana.pedir({ acao: 'iniciar-bot', valendo: false, cor: 'w' })).erro);
 });
+
+test('só quem joga recusa o empate, e apagar o canal devolve a aposta e some com a mesa', async () => {
+  const mundo = montar();
+  const { ana, bob } = await partida(mundo);
+  const plateia = mundo.conectar('s3', 'Caio');
+  await ana.pedir({ acao: 'propor-empate' });
+  assert.match((await plateia.pedir({ acao: 'recusar-empate' })).erro, /não está jogando/);
+  assert.equal((await bob.pedir({ acao: 'recusar-empate' })).erro, undefined);
+  const antes = [ana.saldo(), bob.saldo()];
+  mundo.xadrez.encerrarCanal('geral');
+  assert.deepEqual([ana.saldo() - antes[0], bob.saldo() - antes[1]], [100, 100]);
+  assert.equal((await ana.pedir({ acao: 'ver' })).mesa.fase, 'espera');
+});

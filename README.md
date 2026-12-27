@@ -11,8 +11,8 @@ mais pra consulta do que pra contribuição.
 
 - 🔊 Canais de voz e de texto, com cargos e canais privados
 - 🖥️ Transmissão de tela com o som do PC separado do microfone (dá pra mandar só o som de um app)
-- 🎮 Passar o controle: um amigo joga pelo seu PC, com controle ou teclado e mouse (só no app; quem empresta precisa do Windows)
-- 📌 Transmissão ou câmera numa janela à parte que pode ficar fixada por cima das outras (Windows)
+- 🎮 Passar o controle: um amigo joga pelo seu PC, com controle ou teclado e mouse (só no app, Windows ou Linux; até 4 pessoas no mesmo PC)
+- 📌 Transmissão ou câmera numa janela à parte que pode ficar fixada por cima das outras (Windows), com o volume da transmissão ali mesmo
 - 🧠 Cancelamento de ruído (RNNoise) e volume de cada amigo só pra você
 - 🎵 K7, o bot de música da call (YouTube e Spotify, com fila compartilhada)
 - 🎲 Atividades: 21, Poker, Roleta, Aviãozinho, Dados, Cavalos, Bacará, Xadrez, Paraguaios, Portais, Apostas da call e o Seu cassino, com Colheita Coins (o Seu cassino, os caça-níqueis e o Desafio do Chefão no Xadrez também abrem fora da call, pelo botão Atividades da barra lateral)
@@ -28,6 +28,8 @@ mais pra consulta do que pra contribuição.
   - O 21 contra a banca, a roleta, os Dados, os Cavalos e o Bacará mostram quanto a casa ganhou ou perdeu hoje (horário de Brasília) e no total, separado por jogo.
   - O Ranking das Atividades tem abas de **Temporada**, **Semana** (zera toda segunda às 00h de Brasília) e **Carteira**. São três disputas de até 1.000 pontos: a renda do Seu cassino, os ganhos nas rodadas vencidas e a maior sorte, que é quantas vezes a aposta voltou numa jogada (a partir de 100 coins). O 21 entre amigos, as apostas da call e os palpites no xadrez valem coins, mas não pontos. No fim da temporada, os três primeiros levam medalha pro perfil e o primeiro (o Colhedor) usa a coroa ao lado do nome até a próxima.
   - Apostar no 21 contra a banca, na roleta, no poker, nos Dados, nos Cavalos, no Bacará ou nos caça-níqueis dá fama àquele jogo no Seu cassino: cada nível rende +25% de F$. Com 3 pessoas ou mais apostando na mesma mesa, a fama sobe 1,5× mais rápido. Nas mesas de fichas conta o que você arrisca de verdade (vermelho e preto juntos quase não contam).
+  - Depois das 5 estrelas a fama continua: cada vez que o total apostado dobra, a casa toda rende +3%. Com o Poker VIP, dá pra trocar 1 hora de produção por um bônus por dia nos Portais ou nos Paraguaios.
+  - Quem começa ganha um tutorial curto com o Doorman, que passa pelo cassino e pela fazenda. Depois ele dá dicas na hora certa, e tudo fica no Caderninho, no botão "?".
   - Na fazenda do Seu cassino, o fazendeiro colhe e replanta sozinho e o Tratador, contratado, cuida dos bichos (galinha, vaca, abelha e porco). Tem pomar e seis fábricas, do moinho à cozinha, e ela cresce em cinco Marcos, cada um com metas e coisas novas pra liberar. Canteiros, cercados e enfeites mudam de lugar no editor.
   - O bar vende o que você põe no cardápio (de 3 a 20 itens), da colheita e dos pratos da despensa. O coin/h mostrado é a média das próximas 3 horas.
   - Dá pra jogar a fazenda junto: cargas do comboio que os amigos ajudam a encher, trocas 1 por 1, barraquinha com o preço que você escolher, balcão com pedidos dos vizinhos, mutirão da semana e a Vila, tudo no Jornal. No salão, clientes deixam gorjetas em cima das máquinas (às vezes um VIP).
@@ -91,7 +93,20 @@ compositor. No Hyprland:
 bindn = , F8, exec, curl -s --unix-socket $XDG_RUNTIME_DIR/telinha.sock http://telinha/mute
 ```
 
-(`/deafen` no lugar de `/mute` pra ensurdecer.)
+(`/deafen` no lugar de `/mute` pra ensurdecer, `/clip` pra clipar e `/tomar` pra tomar o PC de volta
+quando um amigo está jogando nele.)
+
+### Emprestar o PC no Linux
+
+Pra um amigo jogar no seu PC, seu usuário precisa poder usar o `/dev/uinput`. Uma vez só:
+
+```bash
+echo 'KERNEL=="uinput", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-teletela-uinput.rules
+echo uinput | sudo tee /etc/modules-load.d/teletela-uinput.conf
+```
+
+Reinicie o PC depois. Isso deixa qualquer programa do seu usuário criar teclado, mouse e controle
+virtuais. Só o AppImage consegue: o Flatpak não enxerga o `/dev/uinput`.
 
 ## 🛠️ Deu problema?
 

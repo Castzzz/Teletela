@@ -33,7 +33,7 @@ test('estado novo: 1 mesa de dominó no boteco, F$ entra e as máquinas não dã
   assert.equal(e.decoracao.chao, 'caquinho');
   assert.equal(R.taxaBase(e), 0, 'máquina não dá coin');
   const fps = K.fpsBase(e.clicker, R.ctxClicker(e));
-  perto(fps, 0.1 * (1 + K.CONQ_BONUS), 1e-9); // a conquista da 1ª máquina já dá +1%
+  perto(fps, 0.1 * 1.01, 1e-9); // a conquista da 1ª máquina já dá +1%
   R.avancar(e, T0 + 3600e3);
   perto(e.clicker.fat, fps * 3600, 1e-9);
   assert.equal(e.cofre, 0, 'sem bar, o cofre fica parado');
@@ -60,7 +60,7 @@ test('compra: preço sobe 15% por unidade, lote de 10 é a soma, "max" gasta o q
   d.maq.domino = 24;
   const antes = K.fpsMaquina(d, 'domino', {}) / 24;
   d.maq.domino = 25;
-  perto(K.fpsMaquina(d, 'domino', {}) / 25, antes * 2 * (1 + K.CONQ_BONUS * 0)); // sem conquista ainda
+  perto(K.fpsMaquina(d, 'domino', {}) / 25, antes * 2); // sem conquista ainda
   assert.equal(K.acoesClicker.comprar(d, 'nada', 1).erro, '?');
 });
 
@@ -135,22 +135,30 @@ test('eventos: sorteio fixo pela semente, pega uma vez só, dentro do tempo; fis
   assert.deepEqual(K.sorteioEvento(c, achados.baleia.id), achados.baleia, 'mesmo resultado no app e no servidor');
   assert.equal(K.acoesClicker.evento(c, achados.baleia.id, {}, achados.baleia.ate + 10e3).ok, false, 'já foi');
   const r = K.acoesClicker.evento(c, achados.baleia.id, {}, achados.baleia.de + 1000);
-  assert.ok(r.ok && c.buff.tipo === 'baleia' && c.buff.mult === 7);
+  assert.ok(r.ok && c.buff.tipo === 'baleia' && c.buff.mult === 4);
   assert.equal(K.acoesClicker.evento(c, achados.baleia.id, {}, achados.baleia.de + 2000).ok, false, 'uma vez só');
   assert.ok(K.eventosEm(c, achados.baleia.de + 1000).every(ev => ev.id !== achados.baleia.id));
-  // fiscal: leva 5% do saldo, no máximo 1 h de produção; ou dá um jeitinho e paga 30 min
+  // fiscal: leva 5% do saldo, no máximo 1 h de produção; ou dá um jeitinho e paga 5 min, até 8% do saldo
   const fis = achados.fiscal;
   c.fat = 1e12;
   const fps = K.fpsBase(c, {});
   const antes = c.fat;
   const rf = K.acoesClicker.evento(c, fis.id, {}, fis.de);
-  if (rf.jeitinho) perto(c.fat - antes, fps * 1800);
+  if (rf.jeitinho) perto(c.fat - antes, Math.min(fps * 300, antes * 0.08));
   else perto(antes - c.fat, Math.min(antes * 0.05, fps * 3600));
-  // fiado: 15 min de produção, no máximo 15% do saldo
+  // sem nada guardado o jeitinho não paga nada: antes dava meia hora de renda sem risco nenhum
+  for (let s = fis.id + 1, vistos = 0; vistos < 3; s++) {
+    const ev = K.sorteioEvento(c, s);
+    if (ev?.tipo !== 'fiscal') continue;
+    vistos++; c.fat = 0;
+    const r0 = K.acoesClicker.evento(c, ev.id, {}, ev.de, { jeitinhoChance: 1 });
+    assert.ok(r0.ok && r0.jeitinho); assert.equal(r0.valor, 0);
+  }
+  // fiado: 5 min de produção, no máximo 8% do saldo
   const ch = achados.fiado;
   c.fat = 100;
   const rc = K.acoesClicker.evento(c, ch.id, {}, ch.de);
-  perto(rc.valor, 13 + Math.min(fps * 900, 100 * 0.15));
+  perto(rc.valor, 13 + Math.min(fps * 300, 100 * 0.08));
 });
 
 test('melhorias: liberam com N máquinas, dobram a máquina e não compram duas vezes', () => {
@@ -526,6 +534,7 @@ test('integração 6.0: cardápio por tier, harmonização rotativa (2 dias), te
   // Nível do Império (Marco 5 + Sala VIP -> Império Fartus, +3 vagas, +1 estrela)
   const vagasAntes = R.vagasCardapio(e);
   e.stats = { colheitas: 50, fabricas: 500, cargas: 50 };
+  e.clicker.stats.dias = 12;
   e.fabricas = { moinho: { fila: [] }, padaria: { fila: [] }, cafeteria: { fila: [] }, laticinio: { fila: [] }, confeitaria: { fila: [] } };
   e.arvores = [{ tipo: 'laranjeira' }, { tipo: 'laranjeira' }];
   e.bichos = { galinha: [{}, {}], vaca: [{}, {}, {}, {}] };
@@ -560,13 +569,13 @@ test('integração 6.0: patrocínios em F$ (buffs na Fazenda e recarga) e evento
   assert.ok(R.acoes.patrocinio(e, 'fabricas', T0).ok);
   assert.equal(R.tempoReceita(e, 'pao', T0 + R.MIN), Math.round(tRecBase * 0.75));
 
-  // Baleia servida com prato gourmet da despensa: ×10 F$/s e paga 3× o valor em coins
+  // Baleia servida com prato gourmet da despensa: ×6 F$/s e paga 3× o valor em coins
   e.despensa = { sopa_trufa: 2 };
   e.fichas = 0;
   e.clicker.eventoTeste = { id: 9991, tipo: 'baleia', lugar: 0.5, sorte: 0.5, de: T0, ate: T0 + 20e3 };
   const rBal = R.acoes.clicker(e, 'evento', [9991, 'auto'], T0 + 1000);
   assert.ok(rBal.ok && rBal.pratoServido === 'sopa_trufa');
-  assert.equal(rBal.buff.mult, 10);
+  assert.equal(rBal.buff.mult, 6);
   assert.equal(rBal.coinsPrato, R.ITENS.sopa_trufa.valor * 3);
   assert.equal(e.despensa.sopa_trufa, 1);
   assert.equal(e.fichas, R.ITENS.sopa_trufa.valor * 3);
@@ -614,7 +623,7 @@ test('editor do salão em rascunho: conflitosLayoutSalao, autoOrganizarSalao e s
   assert.ok(R.acoes.salvarLayoutSalao(e, orgA1, 'a1').ok);
 });
 
-test('onboarding Dia 1: bar já aberto, Alavanca Quente (×2), 7-7-7 adianta plantações e Roteiro de Inauguração', () => {
+test('onboarding Dia 1: bar já aberto, Alavanca Quente (×2), 7-7-7 adianta plantações', () => {
   const e = R.novoEstado(T0);
   assert.equal(e.niveis.bar, 1, 'Balcão do Boteco já começa aberto no modo clicker');
 
@@ -647,17 +656,184 @@ test('onboarding Dia 1: bar já aberto, Alavanca Quente (×2), 7-7-7 adianta pla
   e.canteiros[0].plantado = T0; e.seteFazendaAte = 0;
   for (let t = T0 + R.HORA; t < T0 + R.HORA + 30e3; t += 3000) assert.equal(R.acoes.clicker(e, 'cliques', [36], t).fazendaMin, undefined);
   assert.equal(e.seteFazendaAte, 0);
+});
 
-  // Roteiro de Inauguração: passo 1 exige 3 colheitas e paga +50 F$
-  let rot = R.estadoRoteiro(e, T0);
-  assert.equal(rot.indice, 0);
-  assert.equal(rot.pronto, false);
-  assert.ok(R.acoes.resgatarRoteiro(e, T0).erro);
-  e.stats.colheitas = 3;
-  rot = R.estadoRoteiro(e, T0);
-  assert.equal(rot.pronto, true);
-  const fatAntes = e.clicker.fat;
-  const res = R.acoes.resgatarRoteiro(e, T0);
-  assert.ok(res.ok && res.passo === 1 && res.premioF === 50);
-  assert.ok(e.clicker.fat >= fatAntes + 50);
+test('mesas antigas: as três últimas melhorias do boteco e do 1º andar também melhoram a casa toda', () => {
+  const c = K.novoClicker(T0);
+  c.andares = 2; Object.assign(c.maq, { truco: 100, poker: 5 });
+  assert.equal(K.bonusCasa(c), 0);
+  const poker = K.fpsMaquina(c, 'poker', {}), truco = K.fpsMaquina(c, 'truco', {});
+  c.mel.truco5 = true;
+  perto(K.bonusCasa(c), 0.05);
+  perto(K.fpsMaquina(c, 'poker', {}), poker * 1.05);
+  perto(K.fpsMaquina(c, 'truco', {}), truco * 2 * 1.05);
+  assert.match(K.MELHORIAS.truco5.efeito, /casa toda, \+5%/);
+  // só os 6 jogos de baixo, e só do 4º nível em diante
+  const comCasa = Object.keys(K.MELHORIAS).filter(id => K.MELHORIAS[id].casa);
+  assert.deepEqual(comCasa.sort(), ['domino', 'truco', 'sinuca', 'caca', 'vinte', 'roleta'].flatMap(id => [`${id}4`, `${id}5`, `${id}6`]).sort());
+});
+
+test('personagens: 15 prêmios inteiros por dia, depois 1/10, e o que sobra fica guardado até 45', () => {
+  const c = K.novoClicker(T0);
+  c.andares = 2; Object.assign(c.maq, { roleta: 20 });
+  c.total = 1e18; K.conferirConquistas(c); // conquista no meio mudaria a renda
+  const atender = (tipo, em) => {
+    c.eventoTeste = { id: 1e6 + Math.random() * 1e6 | 0, tipo, lugar: 0.5, sorte: 0, de: em, ate: em + 20e3 };
+    c.fat = 1e15; c.buff = null;
+    return K.acoesClicker.evento(c, c.eventoTeste.id, {}, em);
+  };
+  const cheio = atender('fiado', T0).valor;
+  for (let n = 2; n <= K.EVENTOS_DIA; n++) {
+    const r = atender('fiado', T0 + n * 1e3);
+    assert.deepEqual([r.restam, r.menor], [K.EVENTOS_DIA - n, false]); perto(r.valor, cheio, 1e-3);
+  }
+  const depois = T0 + 60e3, r16 = atender('fiado', depois);
+  assert.deepEqual([r16.restam, r16.menor], [0, true]);
+  perto(r16.valor - 13, (cheio - 13) / 10, 1e-3);
+  const bal = atender('baleia', depois).buff;
+  perto(bal.ate - depois, K.EVENTOS.baleia.dura / 10); assert.equal(bal.mult, 4);
+  // o dia vira à meia-noite de Brasília (T0 são 3h)
+  assert.equal(K.eventosInteiros(c, T0 + 20 * K.HORA), 0);
+  assert.equal(K.eventosInteiros(c, T0 + 21 * K.HORA), 15);
+  assert.equal(K.eventosInteiros(c, T0 + 45 * K.HORA), 30, 'faltou um dia: guarda');
+  assert.equal(K.eventosInteiros(c, T0 + 300 * K.HORA), 45, 'até o teto');
+  assert.equal(atender('fiado', T0 + 21 * K.HORA).menor, false);
+});
+
+test('fila na porta: 15 min de ×2 por hora fora, até 6 h, vale junto com a baleia e sem supervisor', () => {
+  const novo = () => { const c = K.novoClicker(T0); c.maq.domino = 20; return c; };
+  const c = novo();
+  assert.equal(K.chegar(c, 30 * K.MIN, T0), 0, 'saiu rapidinho: nada');
+  assert.equal(K.chegar(c, 4 * K.HORA, T0), K.HORA);
+  assert.equal(K.chegar(c, 2 * K.HORA, T0 + K.MIN), 0, 'fila menor não corta a maior');
+  assert.equal(K.chegar(novo(), 200 * K.HORA, T0), 6 * K.HORA);
+  // 2 h depois: 1 h em dobro e 1 h normal
+  const fps = K.fpsBase(c, {});
+  perto(K.fpsAgora(c, {}, T0), fps * 2);
+  perto(K.avancarClicker(c, T0 + 2 * K.HORA, {}, T0 + 2 * K.HORA), fps * 3 * 3600);
+  assert.equal(c.fila, null);
+  // com a baleia: ×8 só enquanto as duas valem
+  const d = novo(); K.chegar(d, 6 * K.HORA, T0); d.buff = { tipo: 'baleia', mult: 4, ate: T0 + 100e3 };
+  perto(K.avancarClicker(d, T0 + 200e3, {}, T0 + 200e3), fps * (100 * 8 + 100 * 2), 1e-6);
+  // fechou o app logo depois de chegar: a casa segue aberta as 6 h da fila, e não só as 2 h de sempre
+  const f = novo(); K.chegar(f, 24 * K.HORA, T0);
+  perto(K.avancarClicker(f, T0 + 10 * K.HORA, {}, T0), fps * 2 * 6 * 3600, 1e-6);
+});
+
+test('servidor: voltar depois de horas junta fila e conta o dia', () => {
+  const sala = montar(), ana = sala.conectar('Ana');
+  let c = ana.pedir('ver').estado.clicker;
+  assert.equal(c.stats.dias, 1); assert.ok(!c.fila);
+  sala.passar(12 * K.HORA);
+  c = ana.pedir('ver').estado.clicker;
+  assert.equal(c.fila.dura, 3 * K.HORA);
+  assert.equal(c.stats.dias, 1, 'ainda é o mesmo dia');
+  sala.passar(24 * K.HORA);
+  assert.equal(ana.pedir('ver').estado.clicker.stats.dias, 2);
+});
+
+test('velha guarda e conquistas: mesa do boteco puxa a casa e conquista difícil vale mais', () => {
+  const c = K.novoClicker(T0);
+  c.andares = 2; Object.assign(c.maq, { domino: 100, poker: 5 });
+  assert.ok(K.melhoriaLiberada(c, 'guarda1') && !K.melhoriaLiberada(c, 'guarda2'));
+  const antes = K.fpsMaquina(c, 'poker', {});
+  c.mel.guarda1 = true;
+  perto(K.fpsMaquina(c, 'poker', {}), antes * 1.1);
+  c.conq = { fat1: true, fat6: true, dias4: true };
+  perto(K.bonusConquistas(c), 0.01 + 0.08 + 0.08);
+  for (const q of Object.values(K.CONQUISTAS)) assert.ok(q.bonus >= 0.01 && q.bonus <= 0.08);
+  c.stats.dias = 7; c.conq = {}; K.conferirConquistas(c);
+  assert.ok(c.conq.dias1 && c.conq.dias2 && !c.conq.dias3);
+});
+
+test('tutorial: ajuda de custo uma vez por temporada, adubo só no primeiro e quem já fez não repete', () => {
+  const e = R.novoEstado(T0), fat = e.clicker.fat, coins = e.fichas, vales = e.vales || 0;
+  assert.deepEqual([e.tutorial.visto, e.tutorial.premio], [false, false]);
+  for (let i = 0; i < 3; i++) assert.ok(R.acoes.plantar(e, i, 'trigo', T0).ok);
+  assert.equal(R.acoes.tutorial(e, 'adubo', null, T0).prontos, 3);
+  assert.equal(R.acoes.colher(e, 0, T0).erro, undefined, 'já dá pra colher');
+  assert.equal(e.stats.colheitas, 1); assert.ok(e.canteiros[0], 'replanta sozinho');
+  assert.equal(R.acoes.tutorial(e, 'adubo', null, T0).prontos, 0, 'só uma vez');
+  assert.ok(R.acoes.tutorial(e, 'fim', null, T0).premioF);
+  assert.equal(e.clicker.fat - fat, R.TUTORIAL.premioF); assert.equal(e.fichas - coins, R.TUTORIAL.premioCoins); assert.equal(e.vales - vales, R.TUTORIAL.vales);
+  assert.equal(R.acoes.tutorial(e, 'pular', null, T0).premioF, undefined, 'não paga de novo');
+  // dicas vistas: só nomes simples e sem repetir
+  R.acoes.tutorial(e, 'dica', 'cofre', T0); R.acoes.tutorial(e, 'dica', 'cofre', T0);
+  assert.deepEqual(e.tutorial.dicas, ['cofre']);
+  for (const ruim of [null, 7, '__proto__', 'x'.repeat(50)]) assert.ok(R.acoes.tutorial(e, 'dica', ruim, T0).erro);
+  assert.ok(R.acoes.tutorial(e, 'outra', null, T0).erro);
+  // temporada nova: já viu, lembra das dicas e a ajuda de custo volta
+  const { estado } = R.fimTemporada(e, T0 + 30 * 24 * K.HORA);
+  assert.deepEqual([estado.tutorial.visto, estado.tutorial.premio, estado.tutorial.dicas], [true, false, ['cofre']]);
+  assert.equal(R.acoes.tutorial(estado, 'adubo', null, T0).prontos, 0);
+  // conta de antes do tutorial: não aparece nem paga
+  const velha = R.novoEstado(T0); delete velha.tutorial; R.garantirFazenda(velha, T0);
+  assert.equal(velha.tutorial.premio, true);
+});
+
+test('fama sem limite: depois das 5 estrelas, cada vez que o total dobra a casa toda ganha +3%', () => {
+  const e = R.novoEstado(T0);
+  R.registrarFama(e, 'roleta', 1e6, T0);
+  assert.deepEqual([R.nivelFama(e, 'roleta'), R.nivelLenda(e, 'roleta'), R.metaLenda(e, 'roleta')], [5, 0, 2e6]);
+  const antes = K.fpsBase(e.clicker, R.ctxClicker(e, T0));
+  assert.equal(R.registrarFama(e, 'roleta', 999999, T0), 0);
+  assert.equal(R.registrarFama(e, 'roleta', 1, T0), 6, 'avisa como nível 6');
+  perto(K.fpsBase(e.clicker, R.ctxClicker(e, T0)), antes * 1.03);
+  R.registrarFama(e, 'roleta', 14e6, T0);
+  assert.equal(R.nivelLenda(e, 'roleta'), 4, '16 milhões = dobrou 4 vezes');
+  // poker conta mãos: 1.000 fecha as estrelas e 2.000 dá o primeiro nível
+  e.fama.poker = 1999; assert.equal(R.nivelLenda(e, 'poker'), 0);
+  R.registrarFama(e, 'poker', 1, T0); assert.equal(R.nivelLenda(e, 'poker'), 1);
+  perto(R.ctxClicker(e, T0).lenda, 5 * R.LENDA_BONUS);
+});
+
+test('bônus do dia: só com o Poker VIP, 1 h de produção em F$, um por dia e guardado até abrir', () => {
+  const sala = montar(), ana = sala.conectar('Ana');
+  assert.match(ana.pedir('bonusDia').erro, /Poker VIP/);
+  const e = ana.pedir('ver').estado;
+  e.clicker.andares = 2; e.clicker.vip = true; e.clicker.maq.pokervip = 1; e.clicker.maq.domino = 0;
+  const T1 = e.ultimo, fps = K.fpsBase(e.clicker, R.ctxClicker(e, T1)), custo = R.custoBonusDia(e, T1);
+  assert.ok(Math.abs(custo / (fps * 3600) - 1) < 0.05);
+  e.clicker.fat = 0; assert.match(R.acoes.bonusDia(e, T1).erro, /insuficiente/);
+  e.clicker.fat = custo * 3;
+  assert.ok(R.acoes.bonusDia(e, T1).ok); perto(e.clicker.fat, custo * 2, custo / 100);
+  assert.match(R.acoes.bonusDia(e, T1 + 24 * K.HORA).erro, /guardado/, 'não acumula');
+  e.bonusDia.guardado = false;
+  assert.match(R.acoes.bonusDia(e, T1).erro, /Amanhã/);
+  assert.ok(R.acoes.bonusDia(e, T1 + 24 * K.HORA).ok);
+});
+
+test('tutorial em duas janelas: pular depois de terminar não desliga as dicas', () => {
+  const e = R.novoEstado(T0);
+  R.acoes.tutorial(e, 'fim', null, T0); R.acoes.tutorial(e, 'pular', null, T0);
+  assert.equal(e.tutorial.semDicas, false);
+  const outra = R.novoEstado(T0); R.acoes.tutorial(outra, 'pular', null, T0);
+  assert.equal(outra.tutorial.semDicas, true, 'pular de verdade desliga');
+});
+
+test('preço do bônus do dia e dos patrocínios não cai esvaziando o cardápio', () => {
+  const e = R.novoEstado(T0);
+  e.clicker.andares = 2; e.clicker.vip = true; e.clicker.maq.pokervip = 1; e.clicker.maq.domino = 50;
+  e.niveis.bar = 3; e.niveis.cardapio = 3; e.cardapio = ['trigo', 'milho']; e.estoque.trigo = e.estoque.milho = 50;
+  R.avancar(e, T0 + 1000);
+  const fps = () => K.fpsBase(e.clicker, R.ctxClicker(e, e.ultimo));
+  const pat = Object.keys(R.PATROCINIOS)[0], cheio = fps(), bonus = R.custoBonusDia(e, e.ultimo), patro = R.custoPatrocinio(e, pat, e.ultimo);
+  assert.ok(R.acoes.cardapio(e, []).ok);
+  assert.ok(fps() < cheio, 'sem cardápio a produção cai');
+  assert.deepEqual([R.custoBonusDia(e, e.ultimo), R.custoPatrocinio(e, pat, e.ultimo)], [bonus, patro]);
+  assert.ok(R.custoBonusDia(e, e.ultimo + 25 * K.HORA) < bonus, 'depois de um dia vale a produção nova');
+});
+
+test('conta de antes de janeiro mantém o Marco que já tinha; conta nova segue as exigências novas', () => {
+  const infra = e => {
+    e.stats.colheitas = 15; e.stats.fabricas = 20; e.stats.cargas = 4;
+    e.fabricas = { moinho: {}, padaria: {}, cafeteria: {} }; e.bichos.galinha = [{}]; e.niveis.terreno = 1;
+    while (e.canteiros.length < 8) e.canteiros.push(null);
+    e.maestria = { moinho: 1e6 };
+  };
+  const velha = R.novoEstado(T0); delete velha.tutorial; infra(velha);
+  const nova = R.novoEstado(T0); infra(nova);
+  R.garantirFazenda(velha, T0); R.garantirFazenda(nova, T0);
+  assert.ok(R.marcoFazenda(velha) >= 3, `ficou no ${R.marcoFazenda(velha)}`);
+  assert.equal(R.marcoFazenda(nova), 1);
 });

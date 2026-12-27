@@ -13,6 +13,25 @@ export function setupStreamVolumeControl(root, onChange) {
   root.querySelector('[data-volume-reset]').addEventListener('click', () => onChange(100));
 }
 
+// Rodinha do mouse: 5% por passo, sem rolar a página.
+export function volumeNaRodinha(alvo, root, onChange) {
+  const input = root.querySelector('input');
+  alvo.addEventListener('wheel', event => {
+    if (!event.deltaY || event.ctrlKey) return;
+    event.preventDefault();
+    onChange(Math.max(0, Math.min(300, Number(input.value) + (event.deltaY < 0 ? 5 : -5))));
+  }, { passive: false });
+}
+
+// O botão da barra só mostra o estado; quem mexe é o controle que ele abre.
+export function syncVolumeButton(button, percent) {
+  if (!button) return;
+  const mudo = String(percent === 0);
+  if (button.dataset.mudo !== mudo) { button.dataset.mudo = mudo; button.querySelector('.stage-volume-icone').innerHTML = icon(percent === 0); }
+  button.title = percent === 0 ? 'Volume da transmissão: silenciado' : `Volume da transmissão: ${percent}%`;
+  button.setAttribute('aria-label', button.title);
+}
+
 export function syncStreamVolumeControl(root, percent, key) {
   if (!root) return;
   root.dataset.volumeKey = key;

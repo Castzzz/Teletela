@@ -8,6 +8,7 @@ import { createStreamAccess } from './stream-access.js';
 import { createControleRemoto } from './controle-remoto.js';
 import { getLinkPreview } from './link-previews.js';
 import { createPrivateCalls } from './private-calls.js';
+import { linhaQueda, linhaRelato } from './quedas.js';
 import { installDirectMessages } from './direct-messages.js';
 import { ChannelExtras } from './channel-extras.js';
 import { DailyCallStore } from './daily-call-store.js';
@@ -35,7 +36,7 @@ import { criarMesasBacara } from './jogos/bacara.js';
 import { criarComilanca } from './jogos/comilanca.js';
 import { criarPortais } from './jogos/portais.js';
 import { criarMesasXadrez } from './jogos/xadrez.js';
-import { criarCassino } from './jogos/cassino.js';
+import { criarCassino, RECOMECOS } from './jogos/cassino.js';
 import { installWatchTogether } from './watch-together.js';
 import { normalizePresence, effectivePresence, presencePriority, PRESENCE_IDLE_MS } from '../public/presence.js';
 import { SERVER_NAME, MAX_SERVER_ICON_BYTES, SERVER_ICON_RE, validServerIcon } from '../public/server-branding.js';
@@ -1838,9 +1839,11 @@ const perfilUsuarioComilanca = (memberId) => {
     avatarCrop: avatarV ? normalizeImageCrop(profile?.avatarCrop || archived?.crop) : null,
   };
 };
-const comilanca = criarComilanca({ io, fichas, diretorio: DATA_DIR, perfilDe: perfilUsuarioComilanca, aoApostar, aoAcertar, aoMudarFichas: atualizarMesas });
+// O cassino nasce depois dos slots: por isso as funções, e não o objeto.
+const bonusDia = { get aposta() { return cassino.bonusDia.aposta; }, tem: chave => cassino.bonusDia.tem(chave), usar: chave => cassino.bonusDia.usar(chave) };
+const comilanca = criarComilanca({ io, bonusDia, fichas, diretorio: DATA_DIR, perfilDe: perfilUsuarioComilanca, aoApostar, aoAcertar, aoMudarFichas: atualizarMesas });
 const PORTAIS_LIGADO = process.env.TELINHA_PORTAIS !== '0';
-const portais = criarPortais({ fichas, diretorio: DATA_DIR, aoApostar, aoAcertar, aoMudarFichas: atualizarMesas });
+const portais = criarPortais({ bonusDia, fichas, diretorio: DATA_DIR, aoApostar, aoAcertar, aoMudarFichas: atualizarMesas });
 // Apostas estilo Twitch nos canais de voz (apostas.json)
 const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.isOwner(u), diretorio: DATA_DIR, aoAcertar,
   // Saldo mudou na aposta: as mesas de 21 abertas mostram o valor novo nos assentos.
@@ -1852,11 +1855,12 @@ const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.i
 // Cada jogo devolve o que está em jogo. Um que falhe não pode segurar a virada nem o desligamento.
 const semTravar = lista => { for (const fn of lista) try { fn(); } catch (err) { console.error('[Jogos] Não devolveu uma rodada:', err); } };
 const devolverRodadas = () => semTravar([mesas21, mesasPoker, mesasRoleta, aviaozinho, mesasDados, mesasCavalos, mesasBacara, mesasXadrez].map(jogo => () => jogo.encerrarRodadas()));
-const cassino = criarCassino({ io, fichas, diretorio: DATA_DIR, teste: process.env.TELINHA_CASSINO_TESTE === '1', relancamento: '5.2.0',
+const cassino = criarCassino({ io, fichas, diretorio: DATA_DIR, teste: process.env.TELINHA_CASSINO_TESTE === '1', relancamento: '5.2.0', recomecos: RECOMECOS,
   aoGanhar: (chave, valor) => placar.registrarCassino(chave, valor),
   antesDeVirar: () => { devolverRodadas(); semTravar([() => apostas.encerrarTodas(), () => comilanca.encerrarVaquinhas()]); },
   // Fecha o pódio na hora e mostra as medalhas pra quem está com o app aberto.
   aoVirarTemporada: numero => { placar.premiar(numero); if (io.sockets.sockets.size) broadcastChannels(); },
+  aoRecomecar: numero => { placar.recomecar(numero); comilanca.renovarPresente(); portais.renovarPresente(); },
   // Foto e cor do perfil pra mostrar o amigo no balcão da fazenda (sem expor dados da conta).
   perfilDe: (memberId) => {
     if (!/^[a-f0-9-]{36}$/.test(memberId)) return null;
@@ -2401,6 +2405,7 @@ io.on('connection', (socket) => {
     channels.delete(channel.id);
     saveChannels();
     apostas.encerrarCanal(channel.id);
+    mesasXadrez.encerrarCanal(channel.id);
     dailyCalls.removeChannel(channel.id);
     broadcastChannels();
     cb({ success: true });
@@ -3168,7 +3173,7 @@ io.on('connection', (socket) => {
     cb({ success: true });
   }));
 
-  // Fixar mensagem (só canal de texto): qualquer um fixa e desfixa
+  // Fixar mensagem (só canal de texto): qualquer um que escreve no canal fixa e desfixa
   const MAX_PINS_PER_CHANNEL = 50;
   socket.on('message-pin', safeHandler((rawPayload, maybeCallback) => {
     const cb = safeCallback(maybeCallback);
@@ -3178,6 +3183,7 @@ io.on('connection', (socket) => {
     if (msg.whisperTo?.length || msg.expiresAt) {
       return cb({ success: false, error: 'Mensagens temporárias ou privadas não podem ser fixadas.' });
     }
+    if (!permissions.canWrite(user, target.ch) && !permissions.has(user, 'manageMessages')) return cb({ success: false, error: 'Você só pode ler este canal.' });
     const pin = payload.pinned === true;
     if (pin && !msg.pinned && readTextMessages(target.ch.id).filter((m) => m.pinned).length >= MAX_PINS_PER_CHANNEL) {
       return cb({ success: false, error: `Esse canal já tem ${MAX_PINS_PER_CHANNEL} fixadas: desfixe alguma.` });
@@ -3652,7 +3658,15 @@ io.on('connection', (socket) => {
   }));
 
   // Disconnect Handling
-  socket.on('disconnect', () => {
+  socket.on('conexao-relato', safeHandler(relato => {
+    if (accountLimit(`conexao-relato:${user.accessId || socket.id}`, 20, 3600e3)) return;
+    const linha = linhaRelato(user.name, relato);
+    if (linha) console.log(linha);
+  }));
+
+  socket.on('disconnect', razao => {
+    const queda = linhaQueda(user.name, razao, Date.now() - user.joinedAt, Boolean(user.channelId));
+    if (queda) console.log(queda);
     scheduleMembers();
     if (accountSession) queueMicrotask(broadcastFriends);
     try {

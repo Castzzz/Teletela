@@ -39,7 +39,7 @@ app.whenReady().then(async () => {
   await until(win, '!document.querySelector(".cassino-jogo").hidden && !document.querySelector(".cassino-teste").hidden');
   // compra pela loja, como todo mundo, e fecha
   const naLoja = async (...alvos) => {
-    await click(win, '.cassino-cena[data-cena="roca"] [data-abrir-loja]');
+    await click(win, '.cassino-abrir-loja');
     await click(win, '[data-loja-aba="decoracao_faz"]');
     for (const [clicar, pronto] of alvos) { await until(win, `Boolean(document.querySelector('${clicar}.pode'))`); await click(win, clicar); await until(win, pronto); }
     await click(win, '[data-fechar-loja]');
@@ -77,7 +77,7 @@ app.whenReady().then(async () => {
   await until(win, '!document.querySelector(".cassino-marco-modal").hidden');
   await click(win, '[data-fechar-marco]');
   for (const est of ['inverno', 'outono', 'verao']) { await estacao(est); await conferir(est, '3'); }
-  await click(win, '.cassino-cena[data-cena="roca"] [data-abrir-loja]');
+  await click(win, '.cassino-abrir-loja');
   await click(win, '[data-loja-aba="decoracao_faz"]');
   await until(win, 'document.querySelectorAll("img.vitrine-estacao").length === 4');
   await wait(300);

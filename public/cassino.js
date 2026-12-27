@@ -3,6 +3,7 @@
 // pra mostrar o cofre enchendo e as plantas crescendo entre uma resposta e outra.
 import * as R from './cassino-regras.js';
 import * as CK from './cassino-clicker.js';
+import { criarTutorial } from './cassino-tutorial.js';
 import { criarClickerUI, ABAS_F, linhaLoja, fmtF } from './cassino-clicker-ui.js';
 import { sprite } from './cassino-clicker-arte.js';
 import { criarSons, somDeFicha } from './sons-mesa.js';
@@ -314,6 +315,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (r.temporada) temporada = r.temporada;
     if (r.vilaResumo) vilaResumo = r.vilaResumo;
     avisarFimDaTemporada(r.fimTemporada);
+    avisarRecomeco(r.recomeco);
     diferenca = r.agora - Date.now();
     if (r.teste !== teste) { teste = Boolean(r.teste); $('.cassino-teste').hidden = !teste; }
     if (r.carteira) {
@@ -472,11 +474,25 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   const por = (el, html) => { if (cache.get(el) !== html) { el.innerHTML = html; cache.set(el, html); } };
   // Temporada 2: o clicker mora no painel da direita (placar, alavanca, compras) e em volta do
   // salão (elevador, eventos). Cada andar é um salão com as mesmas regras (R.vistaAndar).
-  let andarVisto = 'terreo';
+  let andarVisto = 'terreo', meuAndar = 'terreo'; // meuAndar: onde você estava antes de visitar alguém
   const clickerUI = criarClickerUI({ painel: $('.ck-painel'), cenaEl: $('.cassino-cena[data-cena="cassino"]'), estado: () => e, agora, acao, showToast, voar, tocar,
     fx: { estourarTela, voarCoinsHud },
     teste: () => teste, visivel: () => ativo() && cena === 'cassino' && !visitando, editando: () => editando,
-    abrirLoja: aba => abrirLoja(aba), abrirCardapio: () => abrirAjudaBar(), andar: () => andarVisto, irAndar: id => irAndar(id) });
+    abrirLoja: aba => abrirLoja(aba), abrirCardapio: () => abrirAjudaBar(), andar: () => andarVisto, irAndar: id => irAndar(id),
+    visita: () => (visitando && ativo() && cena === 'cassino' ? visitando : null) });
+  let cofrePct = 0; // quanto do cofre está cheio (0 a 100)
+  const tutorial = criarTutorial({
+    raiz, area: raiz.querySelector('.cassino-jogo'), estado: () => e, saldo: () => saldo || 0, agora, fat: () => clickerUI.fatAgora(), cofre: () => cofrePct / 100, acao,
+    cena: () => cena, trocarCena: nova => trocarCena(nova), abrirLoja: aba => abrirLoja(aba), fecharLoja: () => fecharLoja(), irTerreo: () => irAndar('terreo'),
+    // Nada por cima: visita, edição e janelas abertas escondem o tutorial até fechar.
+    livre: comLoja => ativo() && !visitando && !editando && !editandoFaz && cena !== 'amigos' && (comLoja || !lojaAberta) && !jornalAberto && !marcoModalAberto && !checkinModalAberto && $('.cassino-ajuda-modal')?.hidden !== false,
+    som: qual => { if (qual === 'passo') tocar.tom([[784, 0], [1175, .07]], { onda: 'triangle', dura: .16, volume: .045 }); else tocar.tom([[988, 0]], { onda: 'sine', dura: .12, volume: .035 }); },
+    festa: (g, r) => {
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      tocarFaz('marco_subiu', .6); estourarTela(x, y, 'confete', 26); voarCoinsHud(x, y, 6);
+      showToast(`+${fmtF(g.premioF)} F$, +${fmt(g.premioCoins)} coins e +${g.vales} vales. Boa sorte, chefia!`, 'success', 4500);
+    },
+  });
   function irAndar(id) {
     const novo = R.ehAndar(id) ? id : 'terreo';
     if (novo === andarVisto) return;
@@ -491,7 +507,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   let vistaCache = null;
   function salaVista() {
     const base = vendo();
-    if (visitando || !base?.clicker || !R.ehAndar(andarVisto)) return base;
+    if (!base?.clicker || !R.ehAndar(andarVisto) || !CK.andarAberto(base.clicker, andarVisto)) return base;
     if (vistaCache?.base !== base || vistaCache.andar !== andarVisto) vistaCache = { base, andar: andarVisto, v: R.vistaAndar(base, andarVisto) };
     return vistaCache.v;
   }
@@ -546,6 +562,16 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     showToast(`A temporada ${fim.numero} acabou: você juntou ${fmt(fim.ganho)} coins e ganhou ★ ${fim.novas}. Seu cassino e sua fazenda recomeçaram, e a carteira voltou pra 5.000.`, 'success', 12000);
   }
 
+  // A temporada voltou do zero: em 27/12 pra testar a 6.1, em 01/01/2027 pra valer.
+  function avisarRecomeco(novo) {
+    if (!novo) return;
+    const chave = 'teletela-cassino-recomeco-visto';
+    try { if (localStorage.getItem(chave) === novo.id) return; localStorage.setItem(chave, novo.id); } catch {}
+    const mao = `Você está com ★ ${novo.estrelas} pra gastar na árvore e tem um bônus grátis nos Portais e outro nos Paraguaios.`;
+    showToast(novo.teste ? `Semana de teste: tudo voltou do zero pra todo mundo experimentar a 6.1. ${mao} No dia 1º, às 3h, zera de novo e começa pra valer.`
+      : `Agora é pra valer: a temporada recomeçou do zero pra todo mundo. ${mao}`, 'success', 14000);
+  }
+
   function desenharTopo() {
     const t = agora(), taxa = R.taxaHora(e, t), horas = R.cofreHoras(e), limite = taxa * horas;
     const pct = limite ? Math.min(100, e.cofre / limite * 100) : 0;
@@ -570,7 +596,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     raiz.dataset.mundo = cena;
     if (cena === 'roca') desenharHudFazenda(vendo(), t);
     desenharBadgesMundo(t);
-    desenharRoteiro(t);
+    cofrePct = pct;
+    tutorial.conferir();
   }
 
   function desenharBadgesMundo(t) {
@@ -594,36 +621,6 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       dotCas.hidden = cena === 'cassino' || totalCas === 0;
       if (!dotCas.hidden) { dotCas.textContent = evAtivos ? '!' : String(totalCas); dotCas.title = evAtivos ? 'Cliente especial no salão!' : `${upProntos} melhoria(s) pronta(s) no Cassino!`; }
     }
-  }
-
-  let roteiroRecolhido = false;
-  function desenharRoteiro(t) {
-    const el = $('.hud-roteiro');
-    if (!el) return;
-    const rot = !visitando && e ? R.estadoRoteiro(e, t) : null;
-    el.hidden = !rot;
-    if (!rot) return;
-    const premios = [
-      rot.premioF ? `+${fmtF(rot.premioF)} F$` : '',
-      rot.premioCoins ? `+${fmt(rot.premioCoins)} coins` : '',
-      rot.vales ? `+${rot.vales}V` : '',
-    ].filter(Boolean).join(' · ');
-    if (roteiroRecolhido) {
-      por(el, `<button type="button" class="hud-rot-mini${rot.pronto ? ' pronto' : ''}" data-roteiro-toggle>`
-        + `<span>Passo ${rot.indice + 1}/${rot.total}: <b>${esc(rot.titulo)}</b></span>${rot.pronto ? '<em>Resgatar!</em>' : ''}</button>`);
-      return;
-    }
-    const irBtn = rot.mundo !== cena && !rot.pronto
-      ? `<button type="button" class="cassino-botao pequeno" data-cena-aba="${rot.mundo}">Ir pra ${rot.mundo === 'roca' ? 'Fazenda' : 'Cassino'}</button>`
-      : rot.id === 'eco' && !rot.pronto ? '<button type="button" class="cassino-botao pequeno" data-ck-loja="cambio">Abrir Economia</button>' : '';
-    const resgBtn = rot.pronto
-      ? `<button type="button" class="cassino-botao pequeno ouro" data-resgatar-roteiro>Resgatar (${premios})</button>`
-      : `<span class="hud-rot-premio">${premios}</span>`;
-    por(el, `<div class="hud-rot-caixa${rot.pronto ? ' pronto' : ''}">`
-      + `<span class="hud-rot-passo">${rot.indice + 1}/${rot.total}</span>`
-      + `<div class="hud-rot-info"><strong>${esc(rot.titulo)}</strong><small>${esc(rot.desc)}</small></div>`
-      + `<div class="hud-rot-acoes">${irBtn}${resgBtn}<button type="button" class="hud-rot-min" data-roteiro-toggle title="Recolher">−</button></div>`
-      + `</div>`);
   }
 
   const LS_MARCO_WIDGET = 'teletela-marco-widget';
@@ -1225,7 +1222,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     }
   }
   function tentarAbrirCheckinAuto(x) {
-    if (!x || visitando || aba !== 'roca' || !ativo() || marcoModalAberto || checkinModalAberto) return;
+    if (!x || visitando || tutorial.naFrente() || !x.tutorial?.premio || aba !== 'roca' || !ativo() || marcoModalAberto || checkinModalAberto) return;
     const ck = R.statusCheckin(x, agora());
     if (!ck.disponivel) return;
     const chaveSessao = `teletela_checkin_visto_${ck.hoje}`;
@@ -1280,13 +1277,13 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     } else if (prox.nivel === 4) {
       if (!x.fabricas?.cafeteria) chaves.add('fabrica:cafeteria');
       if ((x.arvores?.length || 0) < 2) chaves.add('pomar');
-      if ((x.niveis?.terreno || 0) < 2) chaves.add('melhoria:terreno');
+      if ((x.niveis?.terreno || 0) < 1) chaves.add('melhoria:terreno');
     } else if (prox.nivel === 5) {
       if (!x.fabricas?.laticinio) chaves.add('fabrica:laticinio');
       if (!x.fabricas?.confeitaria) chaves.add('fabrica:confeitaria');
       if ((x.bichos?.vaca?.length || 0) < 4) chaves.add('bicho:vaca');
-      if ((x.canteiros?.length || 0) < 18) { chaves.add('melhoria:canteiros'); chaves.add('melhoria:horta'); }
-      if ((x.niveis?.terreno || 0) < 3) chaves.add('melhoria:terreno');
+      if ((x.canteiros?.length || 0) < 16) { chaves.add('melhoria:canteiros'); chaves.add('melhoria:horta'); }
+      if ((x.niveis?.terreno || 0) < 2) chaves.add('melhoria:terreno');
     }
     return { nivel: prox.nivel, chaves };
   }
@@ -1515,7 +1512,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       melhoriasF: '“Melhorias únicas pra multiplicar suas fichas do cassino.”',
       predioF: '“Cada andar novo libera 3 jogos e harmonização própria.”',
       cambio: '“Troque F$ por coins ou patrocine sua Fazenda pra turbinar tudo!”',
-      conquistasF: '“Cada conquista dá +1% de F$/s pro resto da temporada.”',
+      conquistasF: '“Conquista melhora o F$/s até o fim da temporada, e a mais difícil vale mais.”',
       salao: '“O bar vende seu cardápio e abastece o cofre de coins!”',
       equipe: '“Uma boa equipe faz o salão e o bar renderem muito mais.”',
       decoracao: '“Deixe cada andar do seu jeito com pisos e paredes novas.”',
@@ -1981,7 +1978,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     rafMedir = requestAnimationFrame(() => { rafMedir = 0; medirEscala(); medirFazenda(); });
   };
   const obsCena = new ResizeObserver(agendarMedir);
-  for (const el of [raiz, ...raiz.querySelectorAll('.cassino-abas, .cassino-vila-widget, .cassino-visitando, .hud-roteiro, .cassino-edicao-salao-bar, .cassino-edicao-faz-bar, .friend-dock')]) obsCena.observe(el);
+  for (const el of [raiz, ...raiz.querySelectorAll('.cassino-abas, .cassino-vila-widget, .cassino-visitando, .cassino-edicao-salao-bar, .cassino-edicao-faz-bar, .friend-dock')]) obsCena.observe(el);
 
   function htmlPeca(x, tipo, i, pos) {
     const [px, py, gRaw = 0] = pos;
@@ -2176,7 +2173,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     for (let i = 0; i < clientes; i++) gente.push(pessoa(corpo(`cliente${1 + (de + i * 5) % FREGUESES}`), 'cliente'));
   }
   // Clientes especiais (eventos do clicker): entram pela porta, circulam e vão embora no fim do
-  // tempo. O botão em cima deles atende (cassino-clicker-ui.js). A baleia fica enquanto o ×7 dura.
+  // tempo. O botão em cima deles atende (cassino-clicker-ui.js). A baleia fica enquanto o efeito dela dura.
   const especiais = new Map(); // id do evento → pessoa
   const FALA_ESPECIAL = { fiado: 'Cobrar o fiado', baleia: 'Atender a baleia', trapaceiro: 'Pegar o trapaceiro!', azarao: 'Aceitar a aposta', fiscal: 'Falar com o fiscal' };
   function atualizarEspeciais() {
@@ -2556,6 +2553,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     arrasto = { o, tipo, i, px, py, nx: px, ny: py, dx: (ev.clientX - caixa.left) / celula - px, dy: (ev.clientY - caixa.top) / celula - py };
     o.setPointerCapture(ev.pointerId);
     o.classList.add('arrastando');
+    $('.cassino-jogo')?.classList.add('arrastando-mesa');
   });
   $('.cassino-pecas').addEventListener('click', ev => {
     const btn = ev.target.closest('.cassino-btn-girar');
@@ -2593,6 +2591,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (!arrasto) return;
     const a = arrasto; arrasto = null;
     a.o.classList.remove('arrastando', 'nao-cabe');
+    $('.cassino-jogo')?.classList.remove('arrastando-mesa');
     if (rascunhoSalao) {
       const g = R.giroValido(R.PECAS[a.tipo], rascunhoSalao[a.tipo][a.i][2] ?? 0);
       rascunhoSalao[a.tipo][a.i] = g ? [a.nx, a.ny, g] : [a.nx, a.ny];
@@ -3133,6 +3132,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     }
     let h = '';
     const conj = R.conjuntosCanteiros(x);
+    const relogios = new Map(); // o tempo entra depois, só no texto: recriar todos os canteiros a cada segundo pesava
     const renderCanteiro = (i, px, py) => {
       const pos = `style="--fx:${px};--fy:${py}"`;
       const c = x.canteiros[i];
@@ -3146,9 +3146,10 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       if (vis && !segurando) visualCanteiro.delete(i);
       const cultVis = segurando ? vis.cultura : c.cultura;
       const col = segurando || falta <= 0 ? 1 : p < 0.15 ? 5 : p < 0.4 ? 4 : p < 0.7 ? 3 : 2;
+      if (!segurando && falta > 0) relogios.set(i, fmtTempo(falta).replace(/ h /, 'h').replace(/ (min|s)$/, '$1'));
       const [lin, lado] = R.CULTURAS[cultVis].folha;
-      return `<button type="button" class="faz-canteiro${segurando ? ' colhendo' : falta <= 0 ? ' pronto' : ''}${popCls}${selCls}" data-canteiro="${i}" ${pos} aria-label="${R.CULTURAS[cultVis].nome}${segurando ? ', colhendo' : falta <= 0 ? ', pronto' : ', falta ' + fmtTempo(falta)}${c.proxima ? ', depois ' + R.CULTURAS[c.proxima].nome : ''}">`
-        + `<span class="planta" style="--tx:${lado * 6 + col};--ty:${lin}"></span><span class="tempo">${segurando ? 'colhendo' : falta > 0 ? fmtTempo(falta).replace(/ h /, 'h').replace(/ (min|s)$/, '$1') : 'colher'}</span>`
+      return `<button type="button" class="faz-canteiro${segurando ? ' colhendo' : falta <= 0 ? ' pronto' : ''}${popCls}${selCls}" data-canteiro="${i}" ${pos} aria-label="${R.CULTURAS[cultVis].nome}${segurando ? ', colhendo' : falta <= 0 ? ', pronto' : ', crescendo'}${c.proxima ? ', depois ' + R.CULTURAS[c.proxima].nome : ''}">`
+        + `<span class="planta" style="--tx:${lado * 6 + col};--ty:${lin}"></span><span class="tempo">${segurando ? 'colhendo' : falta > 0 ? '' : 'colher'}</span>`
         + (c.proxima ? `<span class="proxima" title="Depois: ${R.CULTURAS[c.proxima].nome}" style="${iconePlanta(c.proxima, 1.25)}"></span>` : '') + '</button>';
     };
     conj.blocos.forEach((bloco, b) => {
@@ -3160,6 +3161,12 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       }
     });
     por($('.cassino-fazenda-canteiros'), h);
+    for (const b of $('.cassino-fazenda-canteiros').children) {
+      const falta = relogios.get(Number(b.dataset.canteiro)), tempo = falta && b.querySelector('.tempo');
+      if (!tempo || tempo.textContent === falta) continue;
+      tempo.textContent = falta;
+      b.setAttribute('aria-label', b.getAttribute('aria-label').replace(/crescendo|falta [^,]+/, `falta ${falta}`));
+    }
     // Atualiza o estado visual de cada bicho no cercado (pronto pra recolher / com fome)
     for (const b of bichos) {
       if (!b.dono) continue;
@@ -5546,6 +5553,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const r = await pedir('visitar', { chave });
     if (r.erro) return showToast(r.erro, 'error');
     fecharLoja(); fecharJornal();
+    if (!visitando) meuAndar = andarVisto;
+    if (visitando?.chave !== r.amigo.chave) irAndar('terreo'); // toda visita entra pela porta
     visitando = r.amigo;
     $('.cassino-visitando').hidden = false;
     const tit = $('.cassino-visitando .visita-titulo') || $('.cassino-visitando span');
@@ -5562,6 +5571,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (r.amigo && visitando?.chave === chave) { visitando = r.amigo; desenhar(); }
   }
   function sairDaVisita() {
+    if (visitando) andarVisto = meuAndar;
     visitando = null; assinatura = ''; assinaturaFaz = '';
     editandoFaz = false; rascunhoFaz = null; fecharPainelFaz();
     $('.cassino-visitando').hidden = true;
@@ -5592,7 +5602,9 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   // Subiu a fama de um tipo de máquina apostando no jogo dele.
   socket.on('cassino-fama', d => {
     if (!R.CK.MAQ[d.tipo]) return;
-    showToast(`Fama ${'★'.repeat(d.nivel)}: ${R.CK.MAQ[d.tipo].nome} fatura +${Math.round(d.nivel * R.CK.FAMA_MULT * 100)}% de F$ no Seu cassino.`, 'success', 5000);
+    const topo = R.FAMA[d.tipo].metas.length;
+    if (d.nivel > topo) showToast(`Fama ★★★★★ +${d.nivel - topo}: ${R.CK.MAQ[d.tipo].nome} dá mais +${Math.round(R.LENDA_BONUS * 100)}% de F$ na casa toda.`, 'success', 5000);
+    else showToast(`Fama ${'★'.repeat(d.nivel)}: ${R.CK.MAQ[d.tipo].nome} fatura +${Math.round(d.nivel * R.CK.FAMA_MULT * 100)}% de F$ no Seu cassino.`, 'success', 5000);
     ver();
   });
   socket.on('cassino-missao', m => {
@@ -6353,19 +6365,6 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       if (d.marcoAtalho.startsWith('loja:')) return abrirLoja(d.marcoAtalho.slice(5));
       if (d.marcoAtalho === 'carga') return abrirPainelFaz('carga');
       return abrirLoja('construcoes');
-    }
-    if (d.roteiroToggle != null) { roteiroRecolhido = !roteiroRecolhido; desenharRoteiro(agora()); return; }
-    if (d.resgatarRoteiro != null) {
-      const r = await acao('resgatarRoteiro', {}, ev);
-      if (r) {
-        SOM.legado?.();
-        const cx = ev?.clientX || window.innerWidth / 2, cy = ev?.clientY || 120;
-        estourarTela(cx, cy, r.fim ? 'confete' : 'ouro', r.fim ? 22 : 12);
-        if (r.premioCoins > 0) voarCoinsHud(cx, cy, 4);
-        showToast(r.fim ? 'Inauguração concluída! Seu Império Cassino + Fazenda está a todo vapor!' : 'Passo concluído! Recompensa resgatada.', 'success', 3600);
-        desenharRoteiro(agora());
-      }
-      return;
     }
     if (d.friendDockToggle != null) {
       friendDockAberto = d.friendDockToggle === 'abrir' ? true : !friendDockAberto;

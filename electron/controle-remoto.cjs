@@ -31,12 +31,19 @@ function enquadrar(dados) {
   return quadro;
 }
 
-function createControleRemoto({ ipcMain, screen, desktopCapturer, globalShortcut, shell, confiavel, plataforma = process.platform, exe, comando = [] }) {
+// Linux: o programa precisa do monitor transmitido e da mesa inteira pra saber onde o mouse cai.
+function alvoLinux(tela, telas) {
+  const x = Math.min(...telas.map(t => t.x)), y = Math.min(...telas.map(t => t.y));
+  const w = Math.max(...telas.map(t => t.x + t.width)) - x, h = Math.max(...telas.map(t => t.y + t.height)) - y;
+  const n = (...v) => v.map(x => String(Math.round(x)));
+  return ['--tela', ...n(tela.x, tela.y, tela.width, tela.height), '--mesa', ...n(x, y, w, h)];
+}
+
+function createControleRemoto({ ipcMain, screen, desktopCapturer, globalShortcut, shell, confiavel, plataforma = process.platform, wayland = Boolean(process.env.WAYLAND_DISPLAY), exe, comando = [] }) {
   const binario = exe || (plataforma === 'linux' ? EXE_LINUX : EXE_WIN);
   const atalhoKey = plataforma === 'linux' ? ATALHO_LINUX : ATALHO_WIN;
   const suportado = (plataforma === 'win32' || plataforma === 'linux') && fs.existsSync(binario);
-  const slots = new Map(); // slotId -> { proc, dono, vez }
-  let vezGlobal = 0;
+  const slots = new Map(); // slotId -> { proc, dono }; proc null = ainda procurando a tela
 
   const abrir = args => [comando[0] || binario, [...comando.slice(1), ...args]];
   const mandar = (dono, slot, dados) => {
@@ -60,7 +67,6 @@ function createControleRemoto({ ipcMain, screen, desktopCapturer, globalShortcut
   }
 
   function parar(slot) {
-    vezGlobal++;
     if (slot != null && slot !== '') {
       pararSlot(String(slot));
       return;
@@ -73,11 +79,7 @@ function createControleRemoto({ ipcMain, screen, desktopCapturer, globalShortcut
   function atalho() {
     if (slots.size === 0) return true;
     try {
-      return globalShortcut.isRegistered(atalhoKey) || globalShortcut.register(atalhoKey, () => {
-        const donos = new Set([...slots.values()].map(s => s.dono));
-        for (const dono of donos) mandar(dono, 'default', { tipo: 'tomar' });
-        parar();
-      });
+      return globalShortcut.isRegistered(atalhoKey) || globalShortcut.register(atalhoKey, tomar);
     } catch { return false; }
   }
 
@@ -85,7 +87,25 @@ function createControleRemoto({ ipcMain, screen, desktopCapturer, globalShortcut
     if (!suportado) return Promise.resolve({ suportado: false, driver: false });
     const [cmd, args] = abrir(['--checar']);
     return new Promise(resolve => execFile(cmd, args, { windowsHide: true, timeout: 5000 },
-      (_erro, saida) => resolve({ suportado: true, driver: /^vigem 1/m.test(saida || '') })));
+      (_erro, saida) => resolve({ suportado: true, driver: /^vigem 1/m.test(saida || ''), ...(plataforma === 'linux' && { telas: telasLinux().map(({ id, nome }) => ({ id, nome })) }) })));
+  }
+  // No Wayland o portal não conta qual monitor foi escolhido: com mais de um, a pessoa diz no pedido.
+  function telasLinux() {
+    return screen.getAllDisplays().map((t, i) => ({
+      id: String(t.id), nome: `${t.label || `Monitor ${i + 1}`} (${t.bounds.width}×${t.bounds.height})`,
+      area: !wayland && screen.dipToScreenRect ? screen.dipToScreenRect(null, t.bounds) : t.bounds
+    }));
+  }
+  async function acharAlvo(sourceId, tela) {
+    if (plataforma !== 'linux') return alvoDaFonte(sourceId, String(sourceId).startsWith('screen:') ? await monitores() : new Map());
+    if (String(sourceId || '').startsWith('window:')) return null; // aqui não dá pra prender o teclado numa janela só
+    const telas = telasLinux();
+    let certa = telas.length === 1 ? telas[0] : telas.find(t => t.id === String(tela));
+    if (String(sourceId || '').startsWith('screen:')) {
+      const area = (await monitores()).get(sourceId);
+      certa = area && { area };
+    }
+    return certa ? alvoLinux(certa.area, telas.map(t => t.area)) : null;
   }
 
   async function monitores() {
@@ -97,27 +117,26 @@ function createControleRemoto({ ipcMain, screen, desktopCapturer, globalShortcut
     }));
   }
 
-  async function iniciar(sender, { sourceId, teclado, slot = 'default' } = {}) {
+  async function iniciar(sender, { sourceId, teclado, tela, slot = 'default' } = {}) {
     if (!suportado) return { ok: false, erro: 'Passar o controle só funciona no Windows ou Linux (com /dev/uinput).' };
     const slotKey = String(slot || 'default');
     if (slots.has(slotKey)) pararSlot(slotKey);
     if (slots.size >= MAX_SLOTS) return { ok: false, erro: `Já existem ${MAX_SLOTS} controles virtuais ativos.` };
 
-    const minha = vezGlobal, args = ['--controle'];
+    const entrada = { proc: null, dono: sender }, args = ['--controle'];
+    slots.set(slotKey, entrada); // guarda a vaga já: parar enquanto procura a tela cancela só esta
     if (teclado === true) {
-      const alvo = alvoDaFonte(sourceId, String(sourceId).startsWith('screen:') ? await monitores() : new Map());
-      if (vezGlobal !== minha) return { ok: false, erro: 'O controle foi cancelado.' }; // pararam enquanto procurava a tela
-      if (alvo) args.push('--teclado', ...alvo);
-      else if (plataforma === 'linux') args.push('--teclado');
-      else return { ok: false, erro: 'Não achei a tela transmitida pra passar o mouse.' };
+      const alvo = await acharAlvo(sourceId, tela).catch(() => null);
+      if (slots.get(slotKey) !== entrada) return { ok: false, erro: 'O controle foi cancelado.' };
+      if (!alvo) { pararSlot(slotKey); return { ok: false, erro: 'Não achei a tela transmitida pra passar o mouse.' }; }
+      args.push('--teclado', ...alvo);
     }
 
     const [cmd, todos] = abrir(args);
     return new Promise(resolve => {
       let resto = '', controle = false, pronto = false;
       const p = spawn(cmd, todos, { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
-      const entrada = { proc: p, dono: sender };
-      slots.set(slotKey, entrada);
+      entrada.proc = p;
       const falhou = erro => {
         if (!pronto) {
           pronto = true;
@@ -176,6 +195,13 @@ function createControleRemoto({ ipcMain, screen, desktopCapturer, globalShortcut
     ipcMain.handle('controle-driver', event => { if (confiavel(event)) shell.openExternal(DRIVER_URL); });
     ipcMain.on('controle-dados', (event, pacote, slot) => dados(event.sender, pacote, slot));
   }
-  return { setup, parar, atalho, iniciar, checar, dados, slots };
+  // Tomar de volta sem o atalho do Electron (no Hyprland a tecla é do compositor).
+  function tomar() {
+    if (!slots.size) return false;
+    for (const dono of new Set([...slots.values()].map(s => s.dono))) mandar(dono, 'default', { tipo: 'tomar' });
+    parar();
+    return true;
+  }
+  return { setup, parar, tomar, atalho, iniciar, checar, dados, slots };
 }
-module.exports = { createControleRemoto, alvoDaFonte, enquadrar, ATALHO, ATALHO_WIN, ATALHO_LINUX, MAX_SLOTS };
+module.exports = { createControleRemoto, alvoDaFonte, alvoLinux, enquadrar, ATALHO, ATALHO_WIN, ATALHO_LINUX, MAX_SLOTS };

@@ -1944,6 +1944,7 @@ test('6.0: maximizarTeste só funciona no servidor de teste e coloca fazenda + c
 test('6.0: Marcos da fazenda (1 -> 2 -> 3 -> 4 -> 5) guiam a progressão com 5 canteiros iniciais', () => {
   const t = Date.UTC(2026, 11, 6, 16);
   const e = R.novoEstado(t);
+  e.clicker ??= R.CK.novoClicker(t); // é ele que conta os dias de presença
   e.fichas = 200000;
   e.materiais = { tabua: 30, prego: 30, corda: 30 };
   // Começa com 5 canteiros no Marco 1 (Roça Inicial)
@@ -1963,22 +1964,24 @@ test('6.0: Marcos da fazenda (1 -> 2 -> 3 -> 4 -> 5) guiam a progressão com 5 c
   assert.equal(R.acoes.liberar(e, 'morango').ok, true);
   assert.equal(R.acoes.construir(e, 'padaria').ok, true);
   assert.match(R.acoes.construir(e, 'cafeteria').erro, /Marco 3/);
-  // Cumpre Marco 3 (Estância): Padaria + 120 produções + 10 canteiros + 6 Cargas + Maestria ★ (1 fábrica)
-  e.stats.fabricas = 120;
-  e.stats.cargas = 6;
+  // Cumpre Marco 3 (Estância): 3 dias + Padaria + 60 produções + 10 canteiros + 3 Cargas + Maestria ★ (1 fábrica)
+  e.stats.fabricas = 60;
+  e.stats.cargas = 3;
   e.maestria.moinho = R.MAESTRIA_METAS[0];
   for (let k = 0; k < 5; k++) assert.equal(R.acoes.melhorar(e, 'canteiros').ok, true);
+  assert.equal(R.marcoFazenda(e), 2, 'com tudo feito no 1º dia ainda faltam os dias de presença');
+  e.clicker.stats.dias = 3;
   assert.equal(R.marcoFazenda(e), 3);
   assert.equal(R.acoes.liberar(e, 'laranja').ok, true);
   assert.equal(R.acoes.construir(e, 'cafeteria').ok, true);
   assert.match(R.acoes.comprarBicho(e, 'vaca').erro, /Marco 4/);
-  // Cumpre Marco 4 (Fazenda): Cafeteria + 2 árvores + Terreno Nv.2 + 20 Cargas + 450 produções + Maestria ★★ (1 fábrica)
+  // Cumpre Marco 4 (Fazenda): 6 dias + Cafeteria + 2 árvores + Terreno Nv.1 + 6 Cargas + 200 produções + Maestria ★★ (1 fábrica)
   assert.equal(R.acoes.plantarArvore(e, 'laranjeira', t).ok, true);
   assert.equal(R.acoes.plantarArvore(e, 'laranjeira', t).ok, true);
   assert.equal(R.acoes.melhorar(e, 'terreno').ok, true);
-  assert.equal(R.acoes.melhorar(e, 'terreno').ok, true);
-  e.stats.cargas = 20;
-  e.stats.fabricas = 450;
+  e.stats.cargas = 6;
+  e.stats.fabricas = 200;
+  e.clicker.stats.dias = 6;
   e.maestria.moinho = R.MAESTRIA_METAS[1];
   assert.equal(R.marcoFazenda(e), 4);
   assert.equal(R.acoes.construir(e, 'laticinio').ok, true);
@@ -1986,12 +1989,12 @@ test('6.0: Marcos da fazenda (1 -> 2 -> 3 -> 4 -> 5) guiam a progressão com 5 c
   for (let k = 0; k < 4; k++) assert.equal(R.acoes.comprarBicho(e, 'vaca').ok, true);
   assert.equal(R.acoes.melhorar(e, 'tratador').ok, true);
   assert.match(R.acoes.comprarBicho(e, 'porco').erro, /Marco 5/);
-  // Cumpre Marco 5 (Fazenda Fartus): Laticínio + Confeitaria + 4 Vacas + 18 canteiros + Terreno Nv.3 + 45 Cargas + Maestria ★★ (3 fábricas)
-  for (let k = 0; k < 8; k++) assert.equal(R.acoes.melhorar(e, 'canteiros').ok, true);
+  // Cumpre Marco 5 (Fazenda Fartus): 12 dias + Laticínio + Confeitaria + 4 Vacas + 16 canteiros + Terreno Nv.2 + 10 Cargas + Maestria ★★ (2 fábricas)
+  for (let k = 0; k < 6; k++) assert.equal(R.acoes.melhorar(e, 'canteiros').ok, true);
   assert.equal(R.acoes.melhorar(e, 'terreno').ok, true);
-  e.stats.cargas = 45;
+  e.stats.cargas = 10;
   e.maestria.padaria = R.MAESTRIA_METAS[1];
-  e.maestria.cafeteria = R.MAESTRIA_METAS[1];
+  e.clicker.stats.dias = 12;
   assert.equal(R.marcoFazenda(e), 5);
   assert.equal(R.acoes.comprarBicho(e, 'porco').ok, true);
   assert.equal(R.acoes.construir(e, 'cozinha').ok, true);
@@ -2483,6 +2486,16 @@ test('barraquinha P2P: selo Artesanal (Maestria) rende bônus ao comprador e rec
   assert.equal(R.maiorNivelArtesanal(comp, 'pao'), 3);
   assert.ok(Math.abs(R.precoPrato(comp, 'pao') - precoNormal * 1.5) < 0.01, 'prato artesanal rende +50% no Bar');
 
+  // O selo vai embora com o item: revender por outro caminho não deixa selo pros pães comuns
+  {
+    const x = R.novoEstado(t0); x.fichas = 1e4; x.despensa = { pao: 0 };
+    R.acoes.comprarDaBarraca(x, { item: 'pao', qtd: 10, preco: 50, artesanal: 3 });
+    assert.ok(R.acoes.porNaBarraca(x, 0, 'pao', 8, 50, t0).ok);
+    R.avancar(x, t0 + 1000);
+    assert.equal(R.qtdArtesanal(x, 'pao'), 2, 'sobram só os selos dos 2 pães que ficaram');
+    x.despensa.pao = 0; R.avancar(x, t0 + 2000); x.despensa.pao = 10;
+    assert.equal(R.maiorNivelArtesanal(x, 'pao'), 0);
+  }
   // Encher caixa da Carga consome artesanal e paga +50%
   comp.carga = { destino: 'porto', vence: t0 + R.HORA, caixas: [{ item: 'pao', qtd: 2, paga: 100, cheia: false, ajuda: false }] };
   const rCx = R.acoes.encherCaixa(comp, 0, t0);

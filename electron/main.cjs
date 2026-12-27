@@ -22,13 +22,9 @@ app.setDesktopName('telinha.desktop');
 // GlobalShortcutsPortal: atalhos globais (mutar com o app em segundo plano) no Wayland
 const enableFeatures = ['WebRTCPipeWireCapturer', 'PulseaudioLoopbackForScreenShare', 'GlobalShortcutsPortal'];
 if (process.platform === 'linux') {
-  // No Linux com NVIDIA + Wayland, libva-nvidia-driver + Ozone Wayland costuma travar streams WebRTC.
-  // Usar XWayland (--ozone-platform=x11) quando NVIDIA + Wayland + aceleração ativa, e limpar LIBVA_DRIVER_NAME=nvidia.
-  const nvidiaWayland = Boolean(process.env.WAYLAND_DISPLAY) && (process.env.GBM_BACKEND === 'nvidia-drm' || process.env.LIBVA_DRIVER_NAME === 'nvidia');
-  if (process.env.TELINHA_OZONE_X11 === '1' || (nvidiaWayland && process.env.TELINHA_FORCE_WAYLAND !== '1')) {
-    if (process.env.LIBVA_DRIVER_NAME === 'nvidia' && process.env.TELINHA_KEEP_NV_VAAPI !== '1') {
-      delete process.env.LIBVA_DRIVER_NAME;
-    }
+  // Só pra quem pedir: com NVIDIA + Wayland, em alguns PCs a transmissão trava e o XWayland resolve.
+  if (process.env.TELINHA_OZONE_X11 === '1') {
+    if (process.env.LIBVA_DRIVER_NAME === 'nvidia') delete process.env.LIBVA_DRIVER_NAME;
     app.commandLine.appendSwitch('ozone-platform', 'x11');
   }
   if (process.env.TELINHA_VAAPI === '1') {
@@ -202,7 +198,7 @@ function setGlobalHotkeys(sender, hotkeys) {
 
 // No Wayland o atalho global de verdade é do compositor (o portal do Electron dá o mesmo
 // id pra todos os atalhos e o Hyprland nem liga a tecla sozinho). O compositor chama:
-//   curl -s --unix-socket "$XDG_RUNTIME_DIR/telinha.sock" http://telinha/mute   (ou /deafen)
+//   curl -s --unix-socket "$XDG_RUNTIME_DIR/telinha.sock" http://telinha/mute   (ou /deafen, /clip, /tomar)
 let hotkeySocketServer = null;
 
 function hotkeySocketPath() {
@@ -215,9 +211,10 @@ function startHotkeySocket() {
   try { fs.unlinkSync(sock); } catch {}
   hotkeySocketServer = http.createServer((req, res) => {
     const action = (req.url || '').replace(/^\/+/, '');
+    if (action === 'tomar') { controleRemoto?.tomar(); return res.writeHead(200).end('ok\n'); } // passar o controle: o PC volta pra você
     const ok = ['mute', 'deafen', 'clip'].includes(action) && mainWindow && !mainWindow.isDestroyed();
     if (ok) mainWindow.webContents.send('global-hotkey', action);
-    res.writeHead(ok ? 200 : 404).end(ok ? 'ok\n' : 'ação desconhecida (use /mute, /deafen ou /clip)\n');
+    res.writeHead(ok ? 200 : 404).end(ok ? 'ok\n' : 'ação desconhecida (use /mute, /deafen, /clip ou /tomar)\n');
   });
   hotkeySocketServer.on('error', (err) => console.warn('[Electron] Socket de atalhos:', err.message));
   hotkeySocketServer.listen(sock);

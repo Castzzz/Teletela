@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { EventEmitter } from 'node:events';
 import * as P from '../public/controle-protocolo.js';
 import { createControleRemoto as criarServidor } from '../server/controle-remoto.js';
-const { createControleRemoto, alvoDaFonte, enquadrar } = createRequire(import.meta.url)('../electron/controle-remoto.cjs');
+const { createControleRemoto, alvoDaFonte, alvoLinux, enquadrar } = createRequire(import.meta.url)('../electron/controle-remoto.cjs');
 
 test('protocolo: teclas viram scancode e a tecla Windows fica de fora', () => {
   assert.deepEqual([...P.pacoteTecla('KeyW', true)], [2, 0x11, 1]);
@@ -199,4 +199,31 @@ test('app: só aceita janela ou tela no formato do seletor', () => {
   assert.deepEqual(alvoDaFonte('screen:1:0', telas), ['--tela', '-1920', '0', '1920', '1080']);
   for (const ruim of ['screen:2:0', 'window:1 --tela:0', '', null, 'window:abc:0']) assert.equal(alvoDaFonte(ruim, telas), null);
   assert.deepEqual([...enquadrar(new Uint8Array([2, 17, 1]))], [3, 0, 2, 17, 1]);
+});
+
+const DOIS = [{ id: 1, label: 'DP-1', bounds: { x: 0, y: 0, width: 1920, height: 1080 } }, { id: 2, label: 'HDMI-A-1', bounds: { x: 1920, y: 0, width: 2560, height: 1440 } }];
+// O ajudante de mentira conta os argumentos que recebeu no "vibra": aqui interessa o texto inteiro.
+const linux = (extra = {}) => ponte({ plataforma: 'linux', wayland: true, screen: { getAllDisplays: () => DOIS }, ...extra });
+
+test('app no Linux: mouse sabe o monitor certo, e janela não leva teclado e mouse', async () => {
+  assert.deepEqual(alvoLinux(DOIS[1].bounds, DOIS.map(t => t.bounds)), ['--tela', '1920', '0', '2560', '1440', '--mesa', '0', '0', '4480', '1440']);
+  const p = linux();
+  assert.deepEqual((await p.controle.checar()).telas, [{ id: '1', nome: 'DP-1 (1920×1080)' }, { id: '2', nome: 'HDMI-A-1 (2560×1440)' }]);
+  for (const opcoes of [{ sourceId: 'window:42:0' }, { sourceId: null }, { sourceId: null, tela: '9' }]) {
+    assert.equal((await p.controle.iniciar(p.sender, { ...opcoes, teclado: true })).ok, false, JSON.stringify(opcoes));
+    assert.equal(p.controle.slots.size, 0, 'não deixa vaga presa');
+  }
+  assert.ok((await p.controle.iniciar(p.sender, { sourceId: 'window:42:0', slot: 'so-controle' })).ok, 'só controle pode em janela');
+  assert.ok((await p.controle.iniciar(p.sender, { teclado: true, tela: '2' })).ok);
+  assert.equal(p.controle.tomar(), true);
+  assert.deepEqual([p.controle.slots.size, p.avisos.at(-1).tipo, p.controle.tomar()], [0, 'tomar', false]);
+});
+
+test('app: tirar um jogador não cancela outro que ainda está ligando', async () => {
+  let achar; const p = ponte({ desktopCapturer: { getSources: () => new Promise(r => { achar = () => r([{ id: 'screen:0:0', display_id: '7' }]); }) } });
+  assert.ok((await p.controle.iniciar(p.sender, { slot: 'p1' })).ok);
+  const ligando = p.controle.iniciar(p.sender, { sourceId: 'screen:0:0', teclado: true, slot: 'p2' });
+  p.controle.parar('p1'); achar();
+  assert.ok((await ligando).ok);
+  p.controle.parar();
 });

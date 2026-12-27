@@ -293,3 +293,22 @@ test('presente: um bônus grátis por conta nos Portais, uma vez só, mesmo rein
   assert.equal((await conectar('Bia')({ acao: 'ver' })).presente, true);
   fs.rmSync(diretorio, { recursive: true });
 });
+
+test('bônus do dia: depois do presente, gasta o guardado na aposta dele e fica fora do ranking', async () => {
+  const fichas = new FichasStore(''), s = socketFalso(), acertos = [];
+  let guardado = true, relogio = 1e6;
+  const bonusDia = { aposta: 1000, tem: () => guardado, usar: () => { guardado = false; return true; } };
+  const portais = criarPortais({ fichas, bonusDia, agora: () => (relogio += 1000), aoAcertar: (...a) => acertos.push(a), aleatorio: semente(5) });
+  portais.conectar(s, { name: 'Ana', accessId: 'Ana', accountId: 'Ana' });
+  const pedir = d => s.pedir('portais', d);
+  assert.deepEqual((({ presente, presenteDia, presenteAposta }) => [presente, presenteDia, presenteAposta])(await pedir({ acao: 'ver' })), [true, false, 5]);
+  let r = await pedir({ acao: 'presente' }); // primeiro o presente da versão
+  assert.ok(guardado); assert.deepEqual([r.presente, r.presenteDia, r.presenteAposta], [true, true, 1000]);
+  const antes = fichas.resumo('Ana').saldo, n = acertos.length;
+  r = await pedir({ acao: 'presente' });
+  assert.equal(guardado, false); assert.equal(r.presente, false);
+  assert.ok(r.premio >= 40000, `piso de 40% de 100 mil: ${r.premio}`);
+  assert.equal(fichas.resumo('Ana').saldo, antes + r.premio, 'sem cobrar nada');
+  assert.equal(acertos.length, n);
+  assert.ok((await pedir({ acao: 'presente' })).erro);
+});

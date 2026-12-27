@@ -1,6 +1,6 @@
 //! Low-level Linux `/dev/uinput` and `evdev` FFI definitions (zero external crates).
 
-use std::ffi::CStr;
+use std::ffi::{c_char, c_void, CStr};
 use std::io;
 use std::os::fd::RawFd;
 
@@ -246,10 +246,10 @@ pub struct PollFd {
 }
 
 extern "C" {
-    fn open(path: *const i8, oflag: i32) -> i32;
+    fn open(path: *const c_char, oflag: i32, ...) -> i32;
     fn close(fd: i32) -> i32;
-    fn read(fd: i32, buf: *mut u8, count: usize) -> isize;
-    fn write(fd: i32, buf: *const u8, count: usize) -> isize;
+    fn read(fd: i32, buf: *mut c_void, count: usize) -> isize;
+    fn write(fd: i32, buf: *const c_void, count: usize) -> isize;
     fn ioctl(fd: i32, request: u64, ...) -> i32;
     fn poll(fds: *mut PollFd, nfds: u64, timeout: i32) -> i32;
 }
@@ -305,7 +305,7 @@ pub fn write_events(fd: RawFd, events: &[InputEvent]) -> io::Result<()> {
         return Ok(());
     }
     let bytes = std::mem::size_of_val(events);
-    let ptr = events.as_ptr() as *const u8;
+    let ptr = events.as_ptr().cast();
     let written = unsafe { write(fd, ptr, bytes) };
     if written < 0 {
         Err(io::Error::last_os_error())
@@ -317,7 +317,7 @@ pub fn write_events(fd: RawFd, events: &[InputEvent]) -> io::Result<()> {
 pub fn read_event(fd: RawFd) -> io::Result<Option<InputEvent>> {
     let mut ev = InputEvent::default();
     let size = std::mem::size_of::<InputEvent>();
-    let n = unsafe { read(fd, (&mut ev as *mut InputEvent).cast::<u8>(), size) };
+    let n = unsafe { read(fd, (&mut ev as *mut InputEvent).cast(), size) };
     if n < 0 {
         let err = io::Error::last_os_error();
         if err.kind() == io::ErrorKind::WouldBlock {

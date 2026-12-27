@@ -58,7 +58,12 @@ export function configurarPortais({ socket, appState, showToast }) {
   let iAposta = 0;
   const aposta = () => APOSTAS[iAposta];
   let ante = false;
-  let presente = false; // ainda tem o bônus grátis (o servidor diz)
+  let presente = false; // ainda tem um bônus grátis (o servidor diz): o presente ou o bônus do dia
+  let presenteAposta = 5, presenteDia = false;
+  function lerPresente(r) {
+    if (typeof r?.presente !== 'boolean') return;
+    presente = r.presente; presenteDia = Boolean(r.presenteDia); presenteAposta = r.presenteAposta || 5;
+  }
   let rodando = false;
   let turbo = false;
   let autoRestantes = 0;
@@ -390,6 +395,8 @@ export function configurarPortais({ socket, appState, showToast }) {
     if (presenteBtn) {
       presenteBtn.hidden = !presente || !logado;
       presenteBtn.disabled = rodando || autoRestantes > 0;
+      presenteBtn.querySelector('strong').textContent = presenteDia ? 'Bônus do dia' : 'Bônus grátis';
+      presenteBtn.querySelector('small').textContent = presenteDia ? `aposta de ${fmt(presenteAposta)}, já pago` : 'presente da casa';
     }
     if (apostaValBtn) {
       apostaValBtn.textContent = fmt(ap);
@@ -576,7 +583,7 @@ export function configurarPortais({ socket, appState, showToast }) {
       socket.timeout(10000).emit('portais', pedido, (err, resp) => resolve(err ? { erro: 'Servidor não respondeu.' } : resp));
     });
 
-    if (typeof r?.presente === 'boolean') presente = r.presente;
+    lerPresente(r);
     if (!r || r.erro) {
       rodando = false;
       autoRestantes = 0;
@@ -666,11 +673,12 @@ export function configurarPortais({ socket, appState, showToast }) {
     fecharMenus();
     atualizarBotoes();
   });
-  // Presente: abre o bônus na aposta de 5, sem cobrar.
+  // Presente: abre o bônus na aposta dele, sem cobrar.
   presenteBtn?.addEventListener('click', () => {
     if (rodando || autoRestantes > 0 || !presente) return;
-    iAposta = APOSTAS.indexOf(5);
-    jogar('bonus', true);
+    const antes = iAposta; // volta pra aposta de antes: o próximo giro não pode sair caro sem querer
+    iAposta = APOSTAS.indexOf(presenteAposta);
+    jogar('bonus', true).finally(() => { iAposta = antes; atualizarBotoes(); });
   });
   comprarBtn?.addEventListener('click', () => {
     const abrir = comprasMenu.hidden;
@@ -756,7 +764,7 @@ export function configurarPortais({ socket, appState, showToast }) {
       socket.timeout(6000).emit('portais', { acao: 'ver' }, (err, r) => {
         if (err || !r) return;
         if (r.carteira) atualizarCarteira(r.carteira);
-        presente = Boolean(r.presente);
+        lerPresente(r);
         atualizarBotoes();
       });
     }
