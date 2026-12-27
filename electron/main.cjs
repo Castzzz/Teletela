@@ -118,6 +118,7 @@ const preferences = createPreferences(app.getPath('userData'));
 const loadPrefs = preferences.load;
 const savePrefs = preferences.save;
 const autostart = require('./autostart.cjs').createAutostart({ app });
+const { criarPedidoDeTela } = require('./pedido-de-tela.cjs');
 
 // Atalhos que funcionam mesmo com o Telinha em segundo plano (ex: mutar no meio do jogo)
 // Teclas sozinhas que o globalShortcut não aceita (Ctrl da direita, Shift, Alt...): quem
@@ -605,25 +606,11 @@ function setupPermissionsAndCapture() {
 
   // Handler moderno para navigator.mediaDevices.getDisplayMedia no Electron
   if (typeof ses.setDisplayMediaRequestHandler === 'function') {
-    ses.setDisplayMediaRequestHandler(async (request, callback) => {
-      try {
-        const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
-        if (!sources || sources.length === 0) {
-          return callback({});
-        }
-        const chosen =
-          (selectedDesktopSourceId && sources.find((s) => s.id === selectedDesktopSourceId)) ||
-          sources[0];
-        selectedDesktopSourceId = null;
-        // Windows/macOS: loopback pega o som do PC inteiro.
-        // Linux: o som vem do "som_do_pc" (PipeWire/PulseAudio), anexado pela interface.
-        if (process.platform === 'linux' || !request.audioRequested) callback({ video: chosen });
-        else callback({ video: chosen, audio: 'loopback' });
-      } catch (err) {
-        console.error('[Electron] Erro no setDisplayMediaRequestHandler:', err);
-        callback({});
-      }
-    });
+    ses.setDisplayMediaRequestHandler(criarPedidoDeTela({
+      desktopCapturer,
+      wayland: process.platform === 'linux' && Boolean(process.env.WAYLAND_DISPLAY),
+      pegarEscolhida: () => { const id = selectedDesktopSourceId; selectedDesktopSourceId = null; return id; }
+    }));
   }
 
   ipcMain.handle('get-desktop-sources', async () => {

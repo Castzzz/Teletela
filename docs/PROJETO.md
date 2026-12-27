@@ -2614,6 +2614,14 @@ A pasta da extensão foi trocada atomicamente, com cópia do código anterior em
   O botão **Baixar extensão** dos apps já instalados agora entrega a versão 0.2.0.
   As instruções novas dentro do app instalado dependem de uma release futura.
 
+### Janelinha de escolher a tela aparecendo duas vezes no Wayland (27/12/2026)
+
+`desktopCapturer.getSources()` no Wayland já é uma captura: abre o seletor do portal, e a transmissão de
+verdade abria outro. Por isso `electron/pedido-de-tela.cjs` não lista nada no Wayland: responde ao
+`getDisplayMedia` com um id de tela qualquer, diferente a cada pedido (com id repetido, a opção de lembrar a
+escolha poderia fazer a 2ª tela copiar a 1ª), e o portal pergunta uma vez. Não chamar `getSources` nesse caminho.
+Conferido com um portal de mentira em D-Bus e PipeWire isolados: antes 2 perguntas, agora 1, com imagem.
+
 ### Captura de janela ao entrar em tela cheia no Linux (14/11/2026)
 
 Firefox continua reproduzindo YouTube, mas a captura no Teletela congela ao entrar em
