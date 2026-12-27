@@ -31,11 +31,15 @@ function semanaDe(ms) {
   return d.getTime();
 }
 
-// A 6.0 passou a primeira semana em teste: em 01/01/2027, às 03h, a temporada 2 começa de novo pra todos.
-export const RECOMECO = { id: '2027-01-01', em: Date.UTC(2027, 0, 1, 6), temporada: 2, estrelas: 1 };
+// A temporada 2 volta do zero duas vezes, às 03h: em 27/12, pra testar a 6.1 desde o começo, e em 01/01/2027,
+// pra valer. A estrela de presente vem na primeira; na segunda ela volta pra mão com as outras.
+export const RECOMECOS = [
+  { id: '2026-12-27', em: Date.UTC(2026, 11, 27, 6), temporada: 2, estrelas: 1, teste: true },
+  { id: '2027-01-01', em: Date.UTC(2027, 0, 1, 6), temporada: 2, estrelas: 0 },
+];
 const FIM_TEMPORADA_1 = Date.UTC(2027, 0, 10, 6); // 10/01/2027, 03h de Brasília
 
-export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, relancamento = null, recomeco = null, aoMudarFichas = () => {}, aoGanhar = () => {}, antesDeVirar = () => {}, aoVirarTemporada = () => {}, aoRecomecar = () => {}, perfilDe = () => null }) {
+export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, teste = false, relancamento = null, recomecos = [], aoMudarFichas = () => {}, aoGanhar = () => {}, antesDeVirar = () => {}, aoVirarTemporada = () => {}, aoRecomecar = () => {}, perfilDe = () => null }) {
   const arquivo = diretorio ? path.join(diretorio, 'cassino.json') : null;
   const jogadores = new Map(); // chave da conta -> { nome, estado }
   const conectados = new Map(); // chave -> Set de sockets (pra avisar de ajuda)
@@ -52,7 +56,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   // Relançamento feito (ex.: '5.2.0'): fica gravado pra não rodar de novo.
   let relancado = null;
   let relancar = false;
-  let recomecou = null; // id do último recomeço feito (RECOMECO), pelo mesmo motivo
+  let recomecou = null; // id do último recomeço feito (RECOMECOS), pelo mesmo motivo
   let migrou = false, mudouArvore = false;
 
   if (arquivo && fs.existsSync(arquivo)) {
@@ -185,7 +189,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     // Primeira temporada (lançamento): ninguém perde coins, quem tem menos sobe pra 5.000.
     temporada = { numero: 1, inicio: agora(), fim: fimDaTemporada(agora()) };
     fichas.garantirMinimo(R.FICHAS_TEMPORADA);
-    recomecou = recomeco?.id ?? null; // instalação nova não tem semana de teste pra apagar
+    recomecou = recomecos.at(-1)?.id ?? null; // instalação nova não tem semana de teste pra apagar
     gravar();
   }
   let cacheJornal = null; // { em, ofertas, ajudas, trocas }
@@ -226,18 +230,20 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   }
   // Recomeço marcado: a mesma temporada volta do zero, sem pódio nem estrela pelo que foi feito nela. As estrelas
   // que cada um já tinha (na mão ou na árvore) voltam pra mão, com o presente. O tutorial aparece pra todos.
-  const vaiRecomecar = () => Boolean(recomeco) && recomecou !== recomeco.id && temporada.numero === recomeco.temporada;
-  function recomecarTemporada() {
+  const faltaRecomecar = () => recomecos.slice(recomecos.findIndex(r => r.id === recomecou) + 1).filter(r => r.temporada === temporada.numero);
+  function recomecarTemporada(vencidos) {
+    // Servidor desligado por dois recomeços: vale o último, com os presentes dos dois.
+    const recomeco = vencidos.at(-1), presente = vencidos.reduce((n, r) => n + r.estrelas, 0);
     antesDeVirar();
     const t = agora(), reais = [];
     for (const [chave, j] of jogadores) {
       if (Object.hasOwn(DEMOS, chave)) continue;
-      const velho = j.estado, estrelas = velho.estrelas + R.estrelasNaArvore(velho) + recomeco.estrelas;
+      const velho = j.estado, estrelas = velho.estrelas + R.estrelasNaArvore(velho) + presente;
       j.estado = R.novoEstado(t, estrelas, temporada.numero);
       delete j.estado.fichas;
       if (Number.isInteger(velho.harmSeed)) j.estado.harmSeed = velho.harmSeed;
       delete j.fimTemporada;
-      j.recomeco = { id: recomeco.id, estrelas };
+      j.recomeco = { id: recomeco.id, estrelas, teste: Boolean(recomeco.teste) };
       reais.push(j.estado);
     }
     reais.forEach((est, i) => { est.perfilDrop = [...R.PERFIS_DROP[(temporada.numero - 1 + i * 2) % R.PERFIS_DROP.length]]; });
@@ -256,7 +262,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     for (const sockets of conectados.values()) for (const s of sockets) s.emit('cassino-temporada');
   }
   function verificarTemporada() {
-    if (vaiRecomecar() && agora() >= recomeco.em) recomecarTemporada();
+    const vencidos = faltaRecomecar().filter(r => agora() >= r.em);
+    if (vencidos.length) recomecarTemporada(vencidos);
     if (agora() >= temporada.fim) encerrarTemporada();
   }
   verificarTemporada();
@@ -493,7 +500,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   function resposta(chave, nome) {
     const j = pegar(chave, nome);
     return { estado: visao(j), carteira: fichas.resumo(chave, nome), agora: agora(), teste,
-      temporada: { numero: temporada.numero, fim: vaiRecomecar() ? recomeco.em : temporada.fim }, fimTemporada: j.fimTemporada || null, recomeco: j.recomeco || null,
+      temporada: { numero: temporada.numero, fim: faltaRecomecar()[0]?.em ?? temporada.fim }, fimTemporada: j.fimTemporada || null, recomeco: j.recomeco || null,
       vilaResumo: vilaWidgetResumo(chave) };
   }
 

@@ -1,16 +1,16 @@
-// 01/01/2027, 03h: a temporada 2 volta do zero depois da semana de teste.
+// A temporada 2 volta do zero em 27/12/2026 (teste da 6.1) e em 01/01/2027 (pra valer), às 03h.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { criarCassino, RECOMECO } from '../server/jogos/cassino.js';
+import { criarCassino, RECOMECOS } from '../server/jogos/cassino.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
 import { PlacarStore } from '../server/jogos/placar-store.js';
 import { criarPortais } from '../server/jogos/portais.js';
 import * as R from '../public/cassino-regras.js';
 
-const EM = RECOMECO.em, FIM = Date.UTC(2027, 1, 1, 6), T0 = EM - 6 * R.DIA;
+const [TESTE, VALENDO] = RECOMECOS, EM = TESTE.em, FIM = Date.UTC(2027, 1, 1, 6), T0 = EM - R.DIA;
 const NAMES = ['ana', 'bia', 'cris'];
 function comPasta(fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'recomeco-'));
@@ -37,7 +37,7 @@ function abrir(dir, relogio, extra = {}) {
   const placar = new PlacarStore(dir, { agora, temporada: () => cassino.temporada().numero });
   const portais = criarPortais({ fichas, diretorio: dir });
   const chamadas = [];
-  const cassino = criarCassino({ io: {}, fichas, diretorio: dir, agora, relancamento: '5.2.0', recomeco: RECOMECO,
+  const cassino = criarCassino({ io: {}, fichas, diretorio: dir, agora, relancamento: '5.2.0', recomecos: RECOMECOS,
     antesDeVirar: () => chamadas.push('devolve'),
     aoRecomecar: n => { chamadas.push('recomeca'); placar.recomecar(n); portais.renovarPresente(); }, ...extra });
   cassino.parar();
@@ -75,7 +75,7 @@ test('recomeço: na hora marcada zera tudo, devolve as estrelas com mais uma e s
     assert.equal(a.fichas.pegar(n, n).saldo, 5000);
   }
   const r = a.ver('ana');
-  assert.deepEqual([r.temporada.fim, r.recomeco], [FIM, { id: RECOMECO.id, estrelas: 2 + naArvore }]);
+  assert.deepEqual([r.temporada.fim, r.recomeco], [VALENDO.em, { id: TESTE.id, estrelas: 2 + naArvore, teste: true }], 'o relógio passa a contar até o dia 1º');
   assert.equal(a.placar.temporadas.has('2'), false);
   assert.equal(a.placar.semanas.size, 0);
   assert.deepEqual([a.placar.campeao, a.placar.medalhas('bia').map(m => m.temporada)], ['bia', [1, 1]], 'medalhas e coroa da temporada 1 ficam');
@@ -85,10 +85,30 @@ test('recomeço: na hora marcada zera tudo, devolve as estrelas com mais uma e s
   const b = abrir(dir, relogio);
   assert.deepEqual(b.chamadas, [], 'religar o servidor não zera de novo');
   assert.equal(b.fichas.pegar('ana', 'ana').saldo, 5777);
+
+  // Dia 1º: zera de novo, e a estrela de presente não soma outra vez
+  const d2 = b.ler(); d2.jogadores.ana.estado.legado = { fama: 1 }; d2.jogadores.ana.estado.estrelas -= R.LEGADO.fama.custo ?? 1;
+  const total = d2.jogadores.ana.estado.estrelas + R.estrelasNaArvore(d2.jogadores.ana.estado);
+  fs.writeFileSync(path.join(dir, 'cassino.json'), JSON.stringify(d2));
+  b.fichas.mover('ana', 1e5); b.placar.registrarCassino('ana', 50);
+  relogio.t = VALENDO.em - 1000;
+  const c = abrir(dir, relogio);
+  assert.deepEqual(c.chamadas, []);
+  relogio.t = VALENDO.em + 30e3;
+  c.cassino.verificarTemporada(); c.cassino.verificarTemporada();
+  assert.deepEqual(c.chamadas, ['devolve', 'recomeca']);
+  const f = c.ler();
+  assert.deepEqual([f.temporada, f.recomeco], [{ numero: 2, inicio: VALENDO.em, fim: FIM }, VALENDO.id]);
+  assert.deepEqual([f.jogadores.ana.estado.estrelas, f.jogadores.ana.estado.legado, f.jogadores.bia.estado.estrelas], [total, {}, 2]);
+  assert.deepEqual(c.ver('ana').recomeco, { id: VALENDO.id, estrelas: total, teste: false });
+  assert.equal(c.ver('ana').temporada.fim, FIM);
+  assert.equal(c.fichas.pegar('ana', 'ana').saldo, 5000);
+  assert.equal(c.placar.temporadas.has('2'), false);
+  assert.deepEqual(abrir(dir, relogio).chamadas, []);
 }));
 
 test('recomeço: servidor desligado às 03h recomeça ao ligar, e a temporada segue até 1º de fevereiro', () => comPasta(dir => {
-  for (const atraso of [2 * R.HORA, 3 * R.DIA]) {
+  for (const atraso of [20 * 60e3, 3 * R.DIA, 7 * R.DIA]) { // o deploy só termina depois das 03h; no último, passaram os dois
     semear(dir);
     const { temporada, jogadores } = abrir(dir, { t: EM + atraso }).ler();
     assert.deepEqual([temporada.numero, temporada.fim], [2, FIM]);
@@ -105,7 +125,7 @@ test('recomeço: outra temporada e instalação nova não são tocadas', () => c
   assert.deepEqual(abrir(dir, { t: FIM + R.DIA }).chamadas, []);
   fs.rmSync(path.join(dir, 'cassino.json'));
   const nova = abrir(dir, { t: EM - R.DIA });
-  assert.equal(nova.ler().recomeco, RECOMECO.id);
+  assert.equal(nova.ler().recomeco, VALENDO.id);
 }));
 
 test('presente dos Portais volta pra quem já usou, e continua um só', () => comPasta(dir => {

@@ -36,7 +36,7 @@ import { criarMesasBacara } from './jogos/bacara.js';
 import { criarComilanca } from './jogos/comilanca.js';
 import { criarPortais } from './jogos/portais.js';
 import { criarMesasXadrez } from './jogos/xadrez.js';
-import { criarCassino, RECOMECO } from './jogos/cassino.js';
+import { criarCassino, RECOMECOS } from './jogos/cassino.js';
 import { installWatchTogether } from './watch-together.js';
 import { normalizePresence, effectivePresence, presencePriority, PRESENCE_IDLE_MS } from '../public/presence.js';
 import { SERVER_NAME, MAX_SERVER_ICON_BYTES, SERVER_ICON_RE, validServerIcon } from '../public/server-branding.js';
@@ -1855,7 +1855,7 @@ const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.i
 // Cada jogo devolve o que está em jogo. Um que falhe não pode segurar a virada nem o desligamento.
 const semTravar = lista => { for (const fn of lista) try { fn(); } catch (err) { console.error('[Jogos] Não devolveu uma rodada:', err); } };
 const devolverRodadas = () => semTravar([mesas21, mesasPoker, mesasRoleta, aviaozinho, mesasDados, mesasCavalos, mesasBacara, mesasXadrez].map(jogo => () => jogo.encerrarRodadas()));
-const cassino = criarCassino({ io, fichas, diretorio: DATA_DIR, teste: process.env.TELINHA_CASSINO_TESTE === '1', relancamento: '5.2.0', recomeco: RECOMECO,
+const cassino = criarCassino({ io, fichas, diretorio: DATA_DIR, teste: process.env.TELINHA_CASSINO_TESTE === '1', relancamento: '5.2.0', recomecos: RECOMECOS,
   aoGanhar: (chave, valor) => placar.registrarCassino(chave, valor),
   antesDeVirar: () => { devolverRodadas(); semTravar([() => apostas.encerrarTodas(), () => comilanca.encerrarVaquinhas()]); },
   // Fecha o pódio na hora e mostra as medalhas pra quem está com o app aberto.
