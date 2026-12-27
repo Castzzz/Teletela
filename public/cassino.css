@@ -2542,63 +2542,92 @@ body.theme-light .cassino-jornal-caixa {
   100% { transform: translate3d(28px, 105vh, 0) rotate(540deg); opacity: 0; }
 }
 .cassino-marco-caixa {
-  position: relative; z-index: 1; width: min(500px, 94vw);
-  padding: 2.7rem 1.4rem 1.35rem; border-radius: 20px; text-align: center;
-  border: 2.5px solid var(--faz-madeira-borda);
+  position: relative; z-index: 1; width: min(560px, 95vw);
+  padding: 2.85rem 1.35rem 1.25rem; border-radius: 0; text-align: center;
+  border: 14px solid transparent;
+  border-image: url(cassino/jornal/capa-9slice.png) 16 fill / 16px stretch;
   background: var(--faz-papel);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 60%), inset 0 0 0 1px color-mix(in srgb, var(--faz-ouro) 35%, transparent), inset 0 1px 0 rgb(255 245 200 / 22%);
+  background-image: url(cassino/jornal/papel-noturno.png);
+  background-size: 128px 128px;
+  image-rendering: pixelated;
+  box-shadow: 0 26px 64px rgb(0 0 0 / 72%), inset 0 0 0 2px rgb(245 197 66 / 16%);
   transform: scale(.86) translateY(16px); opacity: 0;
   transition: transform .42s cubic-bezier(.34, 1.56, .64, 1), opacity .28s ease;
 }
+:root[data-theme="claro"] .cassino-marco-caixa {
+  background-image: url(cassino/jornal/papel-creme.png);
+}
 .cassino-marco-modal.aberto .cassino-marco-caixa { transform: scale(1) translateY(0); opacity: 1; }
+.cassino-marco-fechar {
+  position: absolute; top: -12px; right: -12px; z-index: 4;
+  width: 34px; height: 34px; padding: 0; border: 0; background: transparent; cursor: pointer;
+  transition: transform .12s ease;
+}
+.cassino-marco-fechar img { width: 34px; height: 34px; display: block; image-rendering: pixelated; filter: drop-shadow(0 3px 0 rgb(0 0 0 / 45%)); }
+.cassino-marco-fechar:hover { transform: scale(1.08); }
+.cassino-marco-fechar:active { transform: scale(.96) translateY(1px); }
+
 .cassino-marco-raios {
-  position: absolute; top: -72px; left: 50%; width: 220px; height: 220px; margin-left: -110px;
+  position: absolute; top: -78px; left: 50%; width: 240px; height: 240px; margin-left: -120px;
   border-radius: 50%; pointer-events: none; z-index: -1;
-  background: repeating-conic-gradient(from 0deg, rgb(245 197 66 / 26%) 0deg 15deg, transparent 15deg 30deg);
+  background: repeating-conic-gradient(from 0deg, rgb(245 197 66 / 30%) 0deg 14deg, transparent 14deg 28deg);
   mask-image: radial-gradient(circle, #000 18%, transparent 70%);
   -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 70%);
   animation: marcoRaios 18s linear infinite;
 }
 @keyframes marcoRaios { to { transform: rotate(360deg); } }
 .cassino-marco-brasao {
-  position: absolute; top: -40px; left: 50%; transform: translateX(-50%);
-  width: 78px; height: 78px; border-radius: 50%;
+  position: absolute; top: -44px; left: 50%; transform: translateX(-50%);
+  width: 78px; height: 78px; border-radius: 0;
   display: grid; place-items: center;
-  background: radial-gradient(circle at 35% 28%, #fff1b8, #f5c542 52%, #b87300 100%);
-  border: 3px solid #fff8dc;
-  box-shadow: 0 10px 24px rgb(0 0 0 / 45%), 0 0 22px rgb(245 197 66 / 45%);
-  color: #3d2400;
+  border: 6px solid transparent;
+  border-image: url(cassino/ui/bt-ouro.png) 6 fill / 6px stretch;
+  filter: drop-shadow(0 6px 0 rgb(0 0 0 / 50%)) drop-shadow(0 0 18px rgb(245 197 66 / 45%));
+  color: #2b1600;
 }
 .cassino-marco-modal.aberto .cassino-marco-brasao { animation: marcoBrasaoPop .55s cubic-bezier(.34, 1.56, .64, 1) both; }
 @keyframes marcoBrasaoPop {
-  0%   { transform: translateX(-50%) scale(.35) rotate(-18deg); }
-  70%  { transform: translateX(-50%) scale(1.12) rotate(4deg); }
+  0%   { transform: translateX(-50%) scale(.35) rotate(-14deg); }
+  70%  { transform: translateX(-50%) scale(1.1) rotate(3deg); }
   100% { transform: translateX(-50%) scale(1) rotate(0deg); }
 }
-.cassino-marco-estrela {
-  position: absolute; top: -11px; font-size: 1.15rem; color: #ffe58f;
-  text-shadow: 0 2px 4px #6b3f00;
+.cassino-marco-coroa {
+  position: absolute; top: -22px; left: 50%; transform: translateX(-50%);
+  width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated;
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 55%));
 }
-.cassino-marco-num { font: 900 2rem/1 var(--fonte-titulo, inherit); }
+.cassino-marco-num {
+  font: 400 2.5rem/1 var(--px-fonte, inherit);
+  color: #2b1600; text-shadow: 0 2px 0 rgb(255 244 196 / 65%);
+}
 .cassino-marco-etiqueta {
-  margin: 0; font-size: .74rem; font-weight: 850; letter-spacing: .12em;
-  color: var(--loja-destaque-texto);
+  margin: 0; font: 400 1.05rem/1.1 var(--px-fonte, inherit); letter-spacing: .08em;
+  color: #f5c542; text-shadow: 0 2px 0 rgb(0 0 0 / 55%);
 }
+:root[data-theme="claro"] .cassino-marco-etiqueta { color: #9c6306; text-shadow: none; }
 .cassino-marco-titulo {
-  margin: .18rem 0 .35rem; color: var(--text-header);
-  font: 850 1.55rem/1.15 var(--fonte-titulo, inherit);
+  margin: .18rem 0 .25rem; color: var(--text-header);
+  font: 400 1.95rem/1.08 var(--px-fonte, inherit);
+  text-shadow: 0 2px 0 rgb(0 0 0 / 45%);
 }
-.cassino-marco-sub { margin: 0 0 .85rem; color: var(--text-muted); font-size: .86rem; }
+:root[data-theme="claro"] .cassino-marco-titulo { text-shadow: none; }
+.cassino-marco-orn {
+  display: block; height: 12px; width: auto; margin: .1rem auto .5rem;
+  image-rendering: pixelated; opacity: .82;
+}
+.cassino-marco-sub { margin: 0 0 .85rem; color: var(--text-muted); font-size: .92rem; font-weight: 600; }
 .cassino-marco-desbloqueios {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: .6rem;
-  margin: 0 0 .95rem; padding: 0; list-style: none;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: .55rem;
+  margin: 0 0 .9rem; padding: 0; list-style: none;
 }
 .marco-card {
-  display: flex; flex-direction: column; align-items: center; gap: .25rem;
-  padding: .45rem .35rem .55rem; border-radius: 12px;
-  border: 1px solid var(--loja-borda, var(--border-subtle));
-  background: var(--loja-cartao, var(--bg-tertiary));
+  display: flex; flex-direction: column; align-items: center; gap: .26rem;
+  padding: .46rem .4rem .54rem; border-radius: 0;
+  border: 6px solid transparent;
+  border-image: var(--px-card-pode) 8 fill / 8px stretch;
+  background: transparent;
   opacity: 0; transform: translateY(10px) scale(.88);
+  box-shadow: 0 3px 0 rgb(0 0 0 / 28%);
 }
 .cassino-marco-modal.aberto .marco-card {
   animation: marcoItemPop .38s cubic-bezier(.34, 1.56, .64, 1) var(--stagger, 0ms) forwards;
@@ -2607,30 +2636,67 @@ body.theme-light .cassino-jornal-caixa {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .marco-card-vitrine {
-  width: 100%; height: 64px; border-radius: 8px;
+  width: 100%; height: 68px; border-radius: 4px;
   display: grid; place-items: center; overflow: hidden; image-rendering: pixelated;
-  background: linear-gradient(180deg, #74a85a 0%, #5c8f47 70%, #477136 100%);
+  border: 2px solid color-mix(in srgb, var(--faz-madeira-borda, #5c3a1a) 85%, #2b1806);
+  background: linear-gradient(180deg, #87be69 0%, #639c4c 62%, #4a7838 100%);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 22%), inset 0 -3px 0 rgb(0 0 0 / 22%);
 }
 .marco-card-vitrine img, .marco-card-vitrine .loja-sprite {
   max-width: 54px; max-height: 54px; object-fit: contain; image-rendering: pixelated;
+  filter: drop-shadow(0 3px 0 rgb(0 0 0 / 32%));
 }
 .marco-card-vitrine .loja-sprite-folha {
   width: 54px !important; height: 54px !important; image-rendering: pixelated;
+  filter: drop-shadow(0 3px 0 rgb(0 0 0 / 32%));
 }
-.marco-card-tipo { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); font-weight: 700; }
-.marco-card strong { font-size: .78rem; color: var(--text-header); line-height: 1.2; }
-.cassino-marco-prox { margin: 0 0 .9rem; font-size: .82rem; color: var(--text-muted); }
+.marco-card-tipo {
+  padding: .08rem .42rem; border-radius: 4px;
+  background: color-mix(in srgb, var(--faz-papel, #261b12) 85%, transparent);
+  border: 1px solid color-mix(in srgb, var(--faz-madeira-borda, #6b4927) 60%, transparent);
+  font: 400 .86rem/1.1 var(--px-fonte, inherit); text-transform: uppercase; letter-spacing: .04em;
+  color: var(--text-muted);
+}
+.marco-card strong { font: 400 1.12rem/1.12 var(--px-fonte, inherit); color: var(--text-header); }
+.cassino-marco-prox {
+  margin: 0 0 .9rem; padding: .4rem .75rem; display: inline-block;
+  border: 1px dashed color-mix(in srgb, var(--faz-madeira-borda, #6b4927) 65%, transparent);
+  background: color-mix(in srgb, var(--faz-papel, #261b12) 70%, transparent);
+  font-size: .88rem; color: var(--text-muted);
+}
 .cassino-marco-prox b { color: var(--text-header); }
-.cassino-marco-ok {
-  min-width: 168px; padding: .62rem 1.4rem; border-radius: 12px; cursor: pointer;
-  border: 2px solid #fff0b3;
-  background: linear-gradient(180deg, #f5c542 0%, #d48806 100%);
-  color: #2b1800; font: 850 .95rem/1 var(--fonte-titulo, inherit);
-  box-shadow: 0 4px 0 #8c5500, 0 8px 18px rgb(0 0 0 / 35%);
-  transition: transform .1s ease, box-shadow .1s ease;
+.cassino-marco-acoes {
+  display: flex; align-items: center; justify-content: center; gap: .6rem; flex-wrap: wrap;
 }
-.cassino-marco-ok:hover { filter: brightness(1.06); }
-.cassino-marco-ok:active { transform: translateY(2px); box-shadow: 0 2px 0 #8c5500, 0 4px 10px rgb(0 0 0 / 35%); }
+.cassino-marco-ok,
+.cassino-marco-loja {
+  min-width: 152px; padding: .48rem 1.15rem; border-radius: 0; cursor: pointer;
+  font: 400 1.18rem/1.05 var(--px-fonte, inherit); letter-spacing: .02em;
+  image-rendering: pixelated;
+  transition: transform .08s ease, filter .12s ease;
+}
+.cassino-marco-ok {
+  border: 6px solid transparent;
+  border-image: url(cassino/ui/bt-ouro.png) 6 fill / 6px stretch;
+  background: transparent; color: #2b1600;
+  text-shadow: 0 1px 0 rgb(255 245 200 / 55%);
+}
+.cassino-marco-ok:hover { filter: brightness(1.07); }
+.cassino-marco-ok:active {
+  border-image: url(cassino/ui/bt-ouro-press.png) 6 fill / 6px stretch;
+  transform: translateY(2px);
+}
+.cassino-marco-loja {
+  border: 6px solid transparent;
+  border-image: url(cassino/ui/bt-madeira.png) 6 fill / 6px stretch;
+  background: transparent; color: #fff6e0;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 55%);
+}
+.cassino-marco-loja:hover { filter: brightness(1.1); }
+.cassino-marco-loja:active {
+  border-image: url(cassino/ui/bt-madeira-press.png) 6 fill / 6px stretch;
+  transform: translateY(2px);
+}
 
 /* ==== Pomar aprimorado (cena viva + painel estilo Hay Day) ==== */
 .pomar-arv {
@@ -5219,24 +5285,24 @@ body.theme-light .cassino-jornal-caixa {
 }
 .loja-aba-badge {
   display: inline-flex; align-items: center; justify-content: center;
-  min-width: 18px; height: 18px; padding: 0 .32rem;
+  min-width: 20px; height: 20px; padding: 0 .35rem;
   border-radius: 999px;
   background: #3ba55c; color: #fff;
-  font: 800 .7rem/1 var(--px-fonte, inherit);
+  font: 400 .92rem/1 var(--px-fonte, inherit);
   box-shadow: 0 1px 0 rgb(0 0 0 / 40%), inset 0 1px 0 rgb(255 255 255 / 28%);
 }
 
 /* Barra compacta de materiais e vales no cabeçalho da Loja da Fazenda */
 .loja-mats-cabeca {
-  display: inline-flex; align-items: center; gap: .3rem; flex-wrap: wrap;
-  padding: .2rem .45rem; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: .32rem; flex-wrap: wrap;
+  padding: .22rem .5rem; border-radius: 999px;
   border: 1px solid var(--loja-borda);
   background: color-mix(in srgb, var(--loja-cartao) 85%, transparent);
 }
 .loja-mat-chip {
-  display: inline-flex; align-items: center; gap: .18rem;
-  font-size: .76rem; color: var(--text-header); font-variant-numeric: tabular-nums;
-  padding: 0 .15rem;
+  display: inline-flex; align-items: center; gap: .2rem;
+  font-size: .84rem; color: var(--text-header); font-variant-numeric: tabular-nums;
+  padding: 0 .16rem;
 }
 .loja-mat-chip .mini { width: 16px; height: 16px; flex: none; }
 .loja-mat-chip b { font-weight: 800; }
@@ -5255,7 +5321,7 @@ body.theme-light .cassino-jornal-caixa {
 
 /* Subtítulos de seção (Plantio & Pomar, Equipe & Fazenda, Visual & Estações) */
 .loja-grupo-meta {
-  font-size: .74rem; font-weight: 600; color: var(--text-muted);
+  font-size: .82rem; font-weight: 600; color: var(--text-muted);
   margin-left: .2rem;
 }
 
@@ -5266,26 +5332,26 @@ body.theme-light .cassino-jornal-caixa {
 }
 .loja-meta-marco {
   position: absolute; top: 6px; left: 6px; z-index: 2;
-  padding: .16rem .46rem; border-radius: 6px;
+  padding: .16rem .5rem; border-radius: 6px;
   background: linear-gradient(180deg, #f7d35c 0%, #c98a18 100%);
   border: 1px solid #5c3a06; color: #2b1802;
-  font: 800 .68rem/1.15 var(--px-fonte, inherit); letter-spacing: .01em;
+  font: 400 .94rem/1.05 var(--px-fonte, inherit); letter-spacing: .02em;
   box-shadow: 0 2px 0 rgb(0 0 0 / 35%), inset 0 1px 0 rgb(255 255 255 / 55%);
 }
 
 /* Chips de produtos em Fábricas e chips de dados em Sementes / Pomar / Bichos */
 .loja-chips-prod,
 .loja-chips-dados {
-  display: flex; align-items: center; flex-wrap: wrap; gap: .28rem;
+  display: flex; align-items: center; flex-wrap: wrap; gap: .3rem;
   margin-top: .38rem;
 }
 .loja-chip-prod,
 .loja-chip-dado {
-  display: inline-flex; align-items: center; gap: .22rem;
-  padding: .14rem .42rem; border-radius: 6px;
+  display: inline-flex; align-items: center; gap: .24rem;
+  padding: .16rem .46rem; border-radius: 6px;
   border: 1px solid var(--loja-borda);
   background: color-mix(in srgb, var(--bg-tertiary) 75%, transparent);
-  color: var(--text-header); font-size: .73rem; font-weight: 650; line-height: 1.2;
+  color: var(--text-header); font-size: .82rem; font-weight: 650; line-height: 1.2;
 }
 .loja-chip-prod .mini,
 .loja-chip-dado .mini {
@@ -5307,10 +5373,10 @@ body.theme-light .cassino-jornal-caixa {
   display: flex; align-items: center; justify-content: space-between; gap: .4rem; flex-wrap: wrap;
 }
 .loja-atalho-mini {
-  padding: .18rem .48rem; border-radius: 6px;
+  padding: .2rem .52rem; border-radius: 6px;
   border: 1px solid color-mix(in srgb, var(--px-ouro, #e6b422) 55%, var(--loja-borda));
   background: color-mix(in srgb, var(--px-ouro, #e6b422) 16%, var(--bg-tertiary));
-  color: var(--text-header); font-size: .72rem; font-weight: 750;
+  color: var(--text-header); font-size: .8rem; font-weight: 750;
   cursor: pointer; transition: filter .12s, transform .1s;
 }
 .loja-atalho-mini:hover { filter: brightness(1.12); }
@@ -5357,8 +5423,8 @@ body.theme-light .cassino-jornal-caixa {
 }
 .correio-checkin-topo > .correio-checkin-tit { display: flex; flex-direction: row; align-items: center; gap: .48rem; min-width: 0; }
 .correio-checkin-tit > div { display: flex; flex-direction: column; gap: .08rem; min-width: 0; }
-.correio-checkin-tit strong { font-family: var(--px-fonte, inherit); font-size: .78rem; color: var(--text-header); }
-.correio-checkin-tit small { font-size: .72rem; color: var(--text-muted); line-height: 1.25; }
+.correio-checkin-tit strong { font: 400 1.14rem/1.08 var(--px-fonte, inherit); color: var(--text-header); }
+.correio-checkin-tit small { font-size: .8rem; color: var(--text-muted); line-height: 1.25; }
 .correio-sec-ic { width: 28px; height: 28px; flex: none; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 2px 0 rgb(0 0 0 / 40%)); }
 
 .cassino-correio .checkin-grade { gap: .26rem; margin-top: .15rem; }
@@ -5368,7 +5434,7 @@ body.theme-light .cassino-jornal-caixa {
   background: color-mix(in srgb, var(--faz-papel, #261b12) 85%, transparent);
   box-shadow: inset 0 2px 0 rgb(0 0 0 / 22%);
 }
-.cassino-correio .checkin-dia b { font-family: var(--px-fonte, inherit); font-size: .64rem; line-height: 1; }
+.cassino-correio .checkin-dia b { font: 400 .92rem/1 var(--px-fonte, inherit); }
 .cassino-correio .checkin-dia small { display: grid; place-items: center; height: 18px; margin-top: .08rem; }
 .cassino-correio .checkin-dia .ck-ok { color: #52d96c; font-weight: 900; font-size: .82rem; }
 .cassino-correio .checkin-dia .ck-q { color: var(--text-muted); font-weight: 800; font-size: .76rem; }
@@ -5398,11 +5464,11 @@ body.theme-light .cassino-jornal-caixa {
 }
 .correio-vales-saldo { display: flex; align-items: center; gap: .48rem; }
 .correio-vales-saldo img { width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 2px 0 rgb(0 0 0 / 40%)); }
-.correio-vales-saldo b { display: block; font-family: var(--px-fonte, inherit); font-size: .86rem; color: var(--px-ouro, #f5c542); line-height: 1.15; }
+.correio-vales-saldo b { display: block; font: 400 1.24rem/1.08 var(--px-fonte, inherit); color: var(--px-ouro, #f5c542); }
 :root[data-theme="claro"] .correio-vales-saldo b { color: #8c5a08; }
-.correio-vales-saldo small { display: block; font-size: .7rem; color: var(--text-muted); }
+.correio-vales-saldo small { display: block; font-size: .78rem; color: var(--text-muted); }
 
-.correio-vales-dia { display: flex; flex-direction: column; align-items: flex-end; gap: .2rem; font-size: .72rem; color: var(--text-muted); }
+.correio-vales-dia { display: flex; flex-direction: column; align-items: flex-end; gap: .2rem; font-size: .8rem; color: var(--text-muted); }
 .correio-vales-dia b { color: var(--text-header); font-variant-numeric: tabular-nums; }
 .correio-vales-prog {
   width: 82px; height: 7px; border-radius: 3px; overflow: hidden;
@@ -5413,12 +5479,12 @@ body.theme-light .cassino-jornal-caixa {
   display: flex; align-items: center; justify-content: space-between; gap: .45rem; flex-wrap: wrap;
   padding-top: .34rem; border-top: 1px dashed color-mix(in srgb, var(--faz-madeira-borda, #6b4927) 55%, transparent);
 }
-.correio-vales-rodape small { font-size: .71rem; color: var(--text-muted); }
+.correio-vales-rodape small { font-size: .78rem; color: var(--text-muted); }
 .correio-vales-rodape b { color: var(--text-header); }
 
 .correio-sec-titulo {
   display: flex; align-items: center; gap: .5rem; margin-top: .1rem;
-  font-family: var(--px-fonte, inherit); font-size: .72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em;
+  font: 400 .98rem/1.1 var(--px-fonte, inherit); color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em;
 }
 .correio-sec-titulo::after { content: ''; flex: 1; height: 1px; background: color-mix(in srgb, var(--faz-madeira-borda, #6b4927) 55%, transparent); }
 
@@ -5456,30 +5522,30 @@ body.theme-light .cassino-jornal-caixa {
 
 .correio-info { min-width: 0; display: flex; flex-direction: column; gap: .26rem; }
 .correio-nome-row { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
-.correio-info strong { font-family: var(--px-fonte, inherit); font-size: .76rem; color: var(--text-header); line-height: 1.15; }
+.correio-info strong { font: 400 1.12rem/1.1 var(--px-fonte, inherit); color: var(--text-header); }
 .correio-tag-topo {
-  padding: .08rem .32rem; border-radius: 4px;
+  padding: .08rem .36rem; border-radius: 4px;
   background: linear-gradient(180deg, #f7d35c, #c98a18); color: #2b1802;
-  font: 800 .6rem/1.1 var(--px-fonte, inherit); border: 1px solid #5c3a06;
+  font: 400 .84rem/1 var(--px-fonte, inherit); border: 1px solid #5c3a06;
 }
 
-.correio-premios { display: flex; align-items: center; flex-wrap: wrap; gap: .24rem; }
+.correio-premios { display: flex; align-items: center; flex-wrap: wrap; gap: .26rem; }
 .correio-chip {
-  display: inline-flex; align-items: center; gap: .2rem;
-  padding: .1rem .34rem; border-radius: 5px;
+  display: inline-flex; align-items: center; gap: .22rem;
+  padding: .12rem .38rem; border-radius: 5px;
   border: 1px solid color-mix(in srgb, var(--faz-madeira-borda, #6b4927) 55%, transparent);
   background: color-mix(in srgb, var(--faz-papel, #261b12) 82%, transparent);
-  color: var(--text-header); font-size: .69rem; font-weight: 700; line-height: 1.2;
+  color: var(--text-header); font-size: .78rem; font-weight: 700; line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
-.correio-chip img { width: 13px; height: 13px; object-fit: contain; image-rendering: pixelated; flex: none; }
+.correio-chip img { width: 14px; height: 14px; object-fit: contain; image-rendering: pixelated; flex: none; }
 .correio-chip.turbo {
   border-color: color-mix(in srgb, #3ba55c 52%, transparent);
   background: color-mix(in srgb, #3ba55c 16%, var(--faz-papel, #261b12));
 }
 
 .correio-acao { display: flex; flex-direction: column; align-items: center; gap: .18rem; }
-.correio-falta { font-size: .64rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.correio-falta { font-size: .74rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 /* =====================================================================
    BARRAQUINHA — RADAR DE DEMANDA, SELO ARTESANAL E COMPRA RÁPIDA
@@ -5492,19 +5558,19 @@ body.theme-light .cassino-jornal-caixa {
   background: transparent;
 }
 .barraca-radar-topo { display: flex; align-items: baseline; justify-content: space-between; gap: .4rem; flex-wrap: wrap; }
-.barraca-radar-topo b { font-family: var(--px-fonte, inherit); font-size: .72rem; color: var(--text-header); }
-.barraca-radar-topo small { font-size: .68rem; color: var(--text-muted); }
-.barraca-radar-chips { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem; }
+.barraca-radar-topo b { font: 400 1.04rem/1.1 var(--px-fonte, inherit); color: var(--text-header); }
+.barraca-radar-topo small { font-size: .78rem; color: var(--text-muted); }
+.barraca-radar-chips { display: flex; align-items: center; flex-wrap: wrap; gap: .32rem; }
 .radar-chip {
-  display: inline-flex; align-items: center; gap: .24rem;
-  padding: .18rem .42rem; border-radius: 6px;
+  display: inline-flex; align-items: center; gap: .26rem;
+  padding: .2rem .46rem; border-radius: 6px;
   border: 1px solid color-mix(in srgb, var(--faz-madeira-borda, #6b4927) 60%, transparent);
   background: color-mix(in srgb, var(--faz-papel, #261b12) 82%, transparent);
-  color: var(--text-muted); font-size: .72rem; line-height: 1.2;
+  color: var(--text-muted); font-size: .8rem; line-height: 1.2;
 }
 .radar-chip .mini { width: 16px; height: 16px; flex: none; }
 .radar-chip b { color: var(--text-header); font-weight: 750; }
-.radar-chip small { font-size: .66rem; opacity: .82; }
+.radar-chip small { font-size: .74rem; opacity: .86; }
 .radar-chip.pode {
   cursor: pointer;
   border-color: color-mix(in srgb, var(--px-ouro, #e6b422) 75%, #5c3a06);
@@ -5515,10 +5581,10 @@ body.theme-light .cassino-jornal-caixa {
 
 .selo-artesanal {
   display: inline-flex; align-items: center; gap: .15rem;
-  padding: .08rem .34rem; border-radius: 4px;
+  padding: .1rem .38rem; border-radius: 4px;
   background: linear-gradient(180deg, #f7d35c 0%, #c98a18 100%);
   border: 1px solid #5c3a06; color: #2b1802;
-  font: 800 .62rem/1.15 var(--px-fonte, inherit);
+  font: 400 .86rem/1.05 var(--px-fonte, inherit);
   box-shadow: 0 1px 0 rgb(0 0 0 / 32%);
 }
 .banca-vaga.artesanal { position: relative; }
@@ -5526,12 +5592,26 @@ body.theme-light .cassino-jornal-caixa {
 
 .hd-art-badge {
   position: absolute; top: 4px; left: 4px; z-index: 2;
-  padding: .06rem .26rem; border-radius: 4px;
+  padding: .06rem .3rem; border-radius: 4px;
   background: linear-gradient(180deg, #f7d35c, #c98a18);
   border: 1px solid #5c3a06; color: #2b1802;
-  font: 800 .6rem/1.1 var(--px-fonte, inherit);
+  font: 400 .84rem/1.05 var(--px-fonte, inherit);
 }
 
 .falta-acoes-inline { display: inline-flex; align-items: center; gap: .28rem; flex-wrap: wrap; }
 .btn-comprar-rapido { white-space: nowrap; }
-.btn-comprar-rapido.compacto { font-size: .7rem !important; padding: .16rem .42rem !important; min-height: 24px !important; }
+.btn-comprar-rapido.compacto { font-size: .8rem !important; padding: .18rem .46rem !important; min-height: 26px !important; }
+
+/* Legibilidade geral da HUD superior (Cassino + Fazenda) e tags compactas */
+.hud-cofre-lbl { font-size: .78rem; }
+.hud-cofre-topo .cassino-cofre-horas { font-size: .78rem; }
+.hud-taxa-wrap small { font-size: .8rem; }
+.hud-temp { font-size: .86rem; }
+.bar-tag { font-size: .78rem; }
+.vila-tag { font-size: .8rem; }
+.vila-widget-cta { font-size: .84rem; }
+.faz-hud-marco-cnt { font-size: .84rem; }
+.faz-hud-estoque-meta { font-size: .82rem; }
+.hud-rot-info small { font-size: .84rem; }
+.edicao-salao-dica { font-size: .84rem; }
+.arv-ganho { font-size: .86rem; }

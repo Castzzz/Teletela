@@ -5885,6 +5885,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (d.ajudaBar != null) return abrirAjudaBar(b);
     if (d.fecharAjuda != null) return fecharAjudaBar();
     if (d.fecharMarco != null) return fecharModalMarco();
+    if (d.marcoLoja != null) { fecharModalMarco(); return abrirLoja('construcoes'); }
     if (d.abrirCheckin != null) return abrirModalCheckin();
     if (d.fecharCheckin != null) return fecharModalCheckin();
     if (d.abrirLoja != null) return abrirLoja();

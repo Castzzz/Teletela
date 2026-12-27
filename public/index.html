@@ -1192,17 +1192,22 @@
             <div class="cassino-marco-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cassino-marco-titulo">
               <div class="cassino-marco-confete" aria-hidden="true"></div>
               <div class="cassino-marco-caixa">
+                <button type="button" class="cassino-marco-fechar" data-fechar-marco aria-label="Fechar aviso de marco"><img src="cassino/jornal/selo-fechar.png" alt="×" draggable="false"></button>
                 <div class="cassino-marco-raios" aria-hidden="true"></div>
                 <div class="cassino-marco-brasao">
-                  <span class="cassino-marco-estrela" aria-hidden="true">★</span>
+                  <img class="cassino-marco-coroa" src="cassino/ui/ic-coroa.png" alt="" draggable="false">
                   <b class="cassino-marco-num">2</b>
                 </div>
                 <p class="cassino-marco-etiqueta">NOVO MARCO ALCANÇADO!</p>
                 <h3 id="cassino-marco-titulo" class="cassino-marco-titulo">Sítio</h3>
+                <img class="cassino-marco-orn" src="cassino/jornal/ornamento-cabeca.png" alt="" draggable="false">
                 <p class="cassino-marco-sub">Novos itens desbloqueados na Loja da fazenda:</p>
                 <ul class="cassino-marco-desbloqueios"></ul>
                 <p class="cassino-marco-prox"></p>
-                <button type="button" class="cassino-marco-ok" data-fechar-marco>Continuar!</button>
+                <div class="cassino-marco-acoes">
+                  <button type="button" class="cassino-marco-loja" data-marco-loja>Ver na Loja</button>
+                  <button type="button" class="cassino-marco-ok" data-fechar-marco>Continuar!</button>
+                </div>
               </div>
             </div>
             <div class="cassino-checkin-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cassino-checkin-titulo">
