@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarMotor, faixaDoPremio, MAX_WILD_MULT, COLS, LINS, TETO, CONSOLO_MAX, precoCompra, pagaCluster, girosPorScatter, WILD } from '../public/portais-motor.js';
+import { criarMotor, faixaDoPremio, MAX_WILD_MULT, COLS, LINS, TETO, CONSOLO_MAX, precoCompra, pagaCluster, IDS_PAGANTES, PISO_BONUS, PISO_GIRO, girosPorScatter, WILD } from '../public/portais-motor.js';
 import { criarPortais, APOSTAS, INTERVALO, PITY_SECOS } from '../server/jogos/portais.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
 
@@ -44,6 +44,10 @@ test('portais-motor: tabelas de cluster 5..15+ e giros grátis por 3..7+ scatter
   assert.ok(pagaCluster('pocao', 5) > 0);
   assert.ok(pagaCluster('pocao', 10) > pagaCluster('pocao', 5));
   assert.ok(pagaCluster('pocao', 15) > pagaCluster('pocao', 10));
+  // tabela oficial do Fire Portals: 15 ou mais paga de 20× a 150× a aposta
+  assert.deepEqual([5, 10, 15, 30].map(n => pagaCluster('pocao', n)), [0.2, 0.6, 20, 20]);
+  assert.deepEqual([5, 10, 15, 49].map(n => pagaCluster('ceifador', n)), [0.75, 5, 150, 150]);
+  for (const id of IDS_PAGANTES) for (let n = 6; n <= 15; n++) assert.ok(pagaCluster(id, n) > pagaCluster(id, n - 1), `${id} ${n}`);
   assert.equal(girosPorScatter(2), 0);
   assert.equal(girosPorScatter(3), 10);
   assert.equal(girosPorScatter(4), 12);
@@ -241,18 +245,31 @@ test('portais-motor: o bônus começa sem Portal nenhum e nenhum Portal passa do
   assert.ok(vistos >= 200);
 });
 
-test('portais-motor: a compra de 100× devolve perto do que custa quase sempre, sem passar de 100% na média', () => {
+test('portais-motor: Portal de 500× é raro e paga muito; nenhuma compra volta menos que o piso', () => {
   const m = criarMotor({ aleatorio: semente(2027) });
-  const v = Array.from({ length: 2000 }, () => m.jogar(100, 'bonus').total / 100).sort((a, b) => a - b);
-  const media = v.reduce((a, b) => a + b, 0) / v.length;
-  assert.ok(media > 85 && media < 100, `média de ${media.toFixed(1)}× numa compra de 100×`);
-  assert.ok(v[1000] > 70, `metade das compras paga menos de ${v[1000]}×`);
-  assert.ok(v[200] > 28, `1 em cada 10 compras paga menos de ${v[200]}×`);
-  assert.ok(v[0] >= 40, `uma compra voltou só ${v[0]}×`);
-  const metade = v.filter(x => x >= 50).length / v.length;
-  assert.ok(metade > 0.75, `só ${(metade * 100).toFixed(0)}% das compras devolvem metade do custo`);
-  const pagam = v.filter(x => x >= 100).length / v.length;
-  assert.ok(pagam > 0.21, `só ${(pagam * 100).toFixed(0)}% das compras devolvem o custo`);
+  const maior = j => Math.max(0, ...j.bonus.flatMap(g => g.eventos.flatMap(e => e.wilds?.map(w => w.mult) || [])));
+  const v = Array.from({ length: 3000 }, () => { const j = m.jogar(100, 'bonus'); return { paga: j.total / 100, portal: maior(j) }; });
+  const parte = f => v.filter(f).length / v.length, mediana = v.map(x => x.paga).sort((a, b) => a - b)[1500];
+  const media = v.reduce((s, x) => s + x.paga, 0) / v.length;
+  assert.ok(media > 75 && media < 112, `média de ${media.toFixed(1)}× numa compra de 100×`); // a cauda grande faz a média oscilar
+  assert.ok(Math.min(...v.map(x => x.paga)) >= PISO_BONUS);
+  assert.ok(mediana > 50, `metade das compras paga menos de ${mediana}×`);
+  const limite = v.filter(x => x.portal >= MAX_WILD_MULT);
+  assert.ok(limite.length && limite.length / v.length < 0.025, `Portal no limite em ${(limite.length / v.length * 100).toFixed(1)}% dos bônus`);
+  assert.ok(limite.every(x => x.paga >= 100), 'chegar em 500× paga pelo menos o preço da compra');
+  assert.ok(parte(x => x.portal >= 100) < 0.16, 'Portal de 3 dígitos é exceção');
+});
+
+test('portais-motor: todo giro devolve pelo menos o piso, sem mexer no que saiu maior', () => {
+  const m = criarMotor({ aleatorio: semente(99) });
+  let soma = 0, acima = 0;
+  for (let i = 0; i < 6000; i++) {
+    const j = m.jogar(100, i % 2 ? 'girar' : 'ante');
+    if (!j.base.girosGanhos) assert.ok(j.total >= 100 * PISO_GIRO, String(j.total));
+    soma += j.base.total; acima += j.base.total >= 100;
+  }
+  assert.ok(soma / 6000 > 65 && soma / 6000 < 90, `grade devolve ${(soma / 6000).toFixed(1)}%`);
+  assert.ok(acima / 6000 > 0.1);
 });
 
 test('portais: a comemoração compara o prêmio com o que foi pago, não com a aposta', () => {
@@ -283,7 +300,7 @@ test('presente: um bônus grátis por conta nos Portais, uma vez só, mesmo rein
   assert.equal(r.erro, undefined);
   assert.equal(r.jogada.modo, 'bonus');
   assert.ok(r.jogada.bonus.length >= 10);
-  assert.ok(r.premio >= 200, `o presente de 500 voltou só ${r.premio}`);
+  assert.ok(r.premio >= 175, `o presente de 500 voltou só ${r.premio}`);
   assert.equal(fichas.pegar('Ana').saldo, antes + r.premio, 'não cobra nada');
   assert.deepEqual(fama, [], 'não sobe a fama');
   assert.equal(r.presente, false);

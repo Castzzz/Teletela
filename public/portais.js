@@ -2,7 +2,7 @@
 // O servidor sorteia a jogada inteira (server/jogos/portais.js) e devolve os eventos;
 // aqui animamos queda por coluna, clusters 5+ com popup no centro, explosão, nascimento/salto
 // físico/fusão de Fire Portal Wilds com raios convergentes, gravidade real (tumble) e Giros Grátis.
-import { COLS, LINS, SIMBOLOS, IDS_PAGANTES, SCATTER, WILD, COMPRAS, precoCompra, pagaCluster, faixaDoPremio, MAX_WILD_MULT, PAGA_BONUS, CHANCE_DOURADO } from './portais-motor.js';
+import { COLS, LINS, SIMBOLOS, IDS_PAGANTES, SCATTER, WILD, COMPRAS, precoCompra, pagaCluster, faixaDoPremio, MAX_WILD_MULT } from './portais-motor.js';
 import { prenderCarteira } from './carteira-segura.js';
 
 const APOSTAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
@@ -312,7 +312,7 @@ export function configurarPortais({ socket, appState, showToast }) {
     [WILD, 'Se o grupo não tinha Portal, nasce um <b>Portal ×1</b> no lugar. Ele serve como qualquer símbolo.', '×1'],
     [WILD, 'Cada tipo de símbolo que se liga ao Portal soma <b>+1×</b> nele, e o Portal salta pra outra casa.', '×3'],
     [WILD, `Portais no mesmo grupo <b>somam +1× cada um e depois se multiplicam</b>: 4× com 5× vira 5 · 6 = 30×. Vão até ${MAX_WILD_MULT}×.`, '×30'],
-    [SCATTER, `<b>3 Chaves</b> abrem 10 giros grátis, e 7 ou mais abrem 18. Neles, os Portais que nascem ficam até o fim, e mais 3 Chaves num giro dão outros 10. 1 em ${Math.round(1 / CHANCE_DOURADO)} bônus é <b>dourado</b> e paga a tabela cheia.`],
+    [SCATTER, `<b>3 Chaves</b> abrem 10 giros grátis, e 7 ou mais abrem 18. Neles, os Portais que nascem ficam até o fim, e mais 3 Chaves num giro dão outros 10.`],
   ];
   function montarInfo() {
     const passos = $('.portais-passos');
@@ -336,7 +336,7 @@ export function configurarPortais({ socket, appState, showToast }) {
     const ap = aposta();
     if (!corpo || apostaNaTabela === ap) return;
     apostaNaTabela = ap;
-    $('.portais-pag-nota').textContent = `Em coins, na aposta de ${fmt(ap)}. Um Portal no grupo multiplica o valor. Nos giros grátis os grupos pagam ${Math.round(PAGA_BONUS * 100)}% disto (no bônus dourado, tudo).`;
+    $('.portais-pag-nota').textContent = `Em coins, na aposta de ${fmt(ap)}. Um Portal no grupo multiplica o valor. Nos giros grátis vale esta mesma tabela.`;
     const valor = (id, n) => fmtDec(+(pagaCluster(id, n) * ap).toFixed(2));
     corpo.innerHTML = IDS_PAGANTES.slice().reverse().map(id =>
       `<tr><th scope="row" title="${SIMBOLOS[id].nome}"><span class="portais-mini-ic">${htmlArte(id)}</span></th>`
@@ -603,8 +603,7 @@ export function configurarPortais({ socket, appState, showToast }) {
         // As Chaves do meio do bônus só somam na tela quando caem: contar tudo na abertura entregava a sorte
         let totalGiros = r.jogada.base.eventos.at(-1).girosGanhos;
         painel.classList.add('em-bonus');
-        painel.classList.toggle('bonus-dourado', Boolean(r.jogada.dourado));
-        await mostrarAviso(r.jogada.dourado ? 'Bônus dourado!' : 'Giros grátis!', r.jogada.dourado ? `São ${totalGiros} giros pagando a tabela cheia. Boa sorte!` : `São ${totalGiros} giros. Os Portais que nascerem ficam na grade até o fim.`, 1600);
+        await mostrarAviso('Giros grátis!', `São ${totalGiros} giros. Os Portais que nascerem ficam na grade até o fim.`, 1600);
         girosEl.hidden = false;
         for (let i = 0; i < r.jogada.bonus.length; i++) {
           girosEl.textContent = `Grátis ${i + 1}/${totalGiros}`;
@@ -626,7 +625,7 @@ export function configurarPortais({ socket, appState, showToast }) {
     } finally {
       rodando = false;
       trava.soltar(); // só depois da contagem do prêmio grande
-      painel.classList.remove('em-bonus', 'bonus-dourado');
+      painel.classList.remove('em-bonus');
       atualizarBotoes();
     }
 

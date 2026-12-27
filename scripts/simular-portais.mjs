@@ -3,15 +3,16 @@
 // O bônus é raro e varia muito, então medir só girando oscila uns 5 pontos. Aqui metade dos processos
 // gira (retorno da grade + chance de abrir cada bônus) e a outra metade só compra bônus (quanto cada
 // tamanho rende). O retorno do giro e da Ante sai da soma das duas partes.
+// Pra testar outros números sem mexer no motor: AJUSTES='{"repetir":0.03}' node scripts/simular-portais.mjs
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { criarMotor, precoCompra, TETO } from '../public/portais-motor.js';
+import { criarMotor, precoCompra, TETO, MAX_WILD_MULT } from '../public/portais-motor.js';
 import { PITY_SECOS } from '../server/jogos/portais.js';
 
 const pc = x => (x * 100).toFixed(1) + '%';
 
 if (!isMainThread) {
   const { modo, A, fim } = workerData;
-  const motor = criarMotor(), r = { modo, n: 0, base: 0, base2: 0, zeros: 0, lucro: 0, giros: {}, valores: [] };
+  const motor = criarMotor({ ajustes: JSON.parse(process.env.AJUSTES || '{}') }), r = { portais: [], modo, n: 0, base: 0, base2: 0, zeros: 0, lucro: 0, giros: {}, valores: [] };
   const custo = modo === 'girar' ? A : precoCompra(modo, A);
   let secos = 0;
   while (Date.now() < fim) {
@@ -25,6 +26,7 @@ if (!isMainThread) {
       const g = r.giros[j.base.girosGanhos] ??= { n: 0, soma: 0 };
       g.n++; g.soma += j.total - j.base.total;
     }
+    if (modo === 'bonus') r.portais.push([Math.max(0, ...j.bonus.flatMap(g => g.eventos.flatMap(e => (e.wilds || []).map(w => w.mult)))), premio / A]);
     if (modo === 'bonus' || r.n % 10 === 0) r.valores.push(premio / A);
   }
   parentPort.postMessage(r);
@@ -37,9 +39,10 @@ if (!isMainThread) {
   })));
   const junto = {};
   for (const p of partes) {
-    const t = junto[p.modo] ??= { n: 0, base: 0, base2: 0, zeros: 0, lucro: 0, giros: {}, valores: [] };
+    const t = junto[p.modo] ??= { n: 0, base: 0, base2: 0, zeros: 0, lucro: 0, giros: {}, valores: [], portais: [] };
     for (const k of ['n', 'base', 'base2', 'zeros', 'lucro']) t[k] += p[k];
     for (const v of p.valores) t.valores.push(v);
+    for (const v of p.portais) t.portais.push(v);
     for (const [g, x] of Object.entries(p.giros)) { const y = t.giros[g] ??= { n: 0, soma: 0 }; y.n += x.n; y.soma += x.soma; }
   }
   const rende = g => junto.bonus.giros[g].soma / junto.bonus.giros[g].n; // coins de um bônus de g giros
@@ -61,5 +64,11 @@ if (!isMainThread) {
     }
     console.log(`${modo} aposta ${A}: ${t.n} jogadas · RTP ${pc(rtp)} ± ${pc(margem)} · paga o custo ou mais ${pc(t.lucro / t.n)} · p10 ${q(.1)} · mediana ${q(.5)} · p90 ${q(.9)} · p99 ${q(.99)} · maior ${v.at(-1).toFixed(0)}×`);
     if (modo === 'bonus') console.log('bonus: ' + [500, 1000, 2500, TETO].map(x => { const n = v.filter(y => y >= x).length; return `${x}× ou mais ${n ? '1 em ' + Math.round(v.length / n) : 'nenhum'}`; }).join(' · '));
+    if (modo === 'bonus') {
+      for (const [de, ate] of [[0, 10], [10, 50], [50, 100], [100, MAX_WILD_MULT], [MAX_WILD_MULT, Infinity]]) {
+        const x = t.portais.filter(([m]) => m >= de && m < ate).map(([, p]) => p).sort((a, b) => a - b);
+        if (x.length) console.log(`  maior Portal ${ate === Infinity ? 'no limite de ' + de : de + ' a ' + (ate - 1)}×: ${pc(x.length / t.portais.length)} dos bônus · menor ${x[0].toFixed(0)}× · mediana ${x[x.length >> 1].toFixed(0)}×`);
+      }
+    }
   }
 }

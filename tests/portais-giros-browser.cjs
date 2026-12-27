@@ -58,7 +58,7 @@ app.whenReady().then(async () => {
   for (; ; n++) {
     semente = { v: n };
     jogada = motor.jogar(5, 'bonus');
-    if (jogada.base.girosGanhos === 10 && jogada.bonus.length === 20 && jogada.bonus.findIndex(g => g.girosGanhos) < 3 && !jogada.dourado) break;
+    if (jogada.base.girosGanhos === 10 && jogada.bonus.length === 20 && jogada.bonus.findIndex(g => g.girosGanhos) < 3) break;
     if (n > 60000) throw Error('Nenhuma semente deu giro extra');
   }
   semente = null;

@@ -15,33 +15,34 @@ export const LINS = 7;
 export const TETO = 5000; // prêmio máximo = 5.000× a aposta
 export const MAX_WILD_MULT = 500; // limite de um Portal só
 
-// 7 símbolos pagantes. O giro normal foi calibrado (pedido do dono) pra quase sempre devolver um
-// pouco menos que a aposta: ~97% dos giros pagam algo e a mediana é ~0,6×. O prêmio grande fica no
-// bônus. RTP ~94% em todos os modos; conferir com scripts/simular-portais.mjs.
+// 7 símbolos pagantes, com a tabela oficial do Fire Portals: grupos de 5, 6, 7… até 15 ou mais, em
+// múltiplo da aposta. É a mesma tabela no giro normal e nos giros grátis.
 export const SIMBOLOS = {
-  pocao:     { nome: 'Poção',     peso: 16, paga5: 0.17, paga15: 0.25 },
-  ampulheta:  { nome: 'Ampulheta',      peso: 16, paga5: 0.17, paga15: 0.25 },
-  livro: { nome: 'Livro Arcano',     peso: 15, paga5: 0.18, paga15: 0.26 },
-  anel:       { nome: 'Anel',    peso: 14, paga5: 0.18, paga15: 0.27 },
-  borboleta:     { nome: 'Borboleta',    peso: 13, paga5: 0.22, paga15: 0.5 },
-  cristal:     { nome: 'Cristal',   peso: 13, paga5: 0.26, paga15: 0.95 },
-  ceifador:    { nome: 'Ceifador', peso: 12,  paga5: 0.38, paga15: 1.9 },
+  pocao:     { nome: 'Poção',        paga: [0.2, 0.25, 0.3, 0.35, 0.5, 0.6, 1.25, 2.5, 5, 10, 20] },
+  ampulheta: { nome: 'Ampulheta',    paga: [0.25, 0.3, 0.35, 0.5, 0.6, 0.75, 1.5, 3, 10, 20, 40] },
+  livro:     { nome: 'Livro Arcano', paga: [0.3, 0.35, 0.5, 0.6, 0.75, 1.5, 2.5, 3.5, 15, 30, 60] },
+  anel:      { nome: 'Anel',         paga: [0.35, 0.5, 0.6, 0.75, 1.25, 2, 3, 5, 20, 40, 80] },
+  borboleta: { nome: 'Borboleta',    paga: [0.5, 0.6, 0.75, 1, 1.5, 3, 4.5, 10, 25, 50, 90] },
+  cristal:   { nome: 'Cristal',      paga: [0.6, 0.75, 1, 1.5, 2, 4, 6, 12.5, 30, 60, 100] },
+  ceifador:  { nome: 'Ceifador',     paga: [0.75, 1, 1.5, 2, 2.5, 5, 7.5, 15, 35, 70, 150] },
 };
 export const IDS_PAGANTES = Object.keys(SIMBOLOS);
 export const SCATTER = 'chave';
 export const WILD = 'portal';
 
-// O bônus vale ~95× a aposta: quanto mais fácil ele abre, mais o giro normal devolve.
-export const PESO_SCATTER_BASE = 0.36;
-export const PESO_SCATTER_ANTE = 0.5; // Aposta Ante (+25%): bônus ~2,3× mais frequente
-// Dentro do bônus a Chave é mais rara: ganhar +10 giros com os Portais já crescidos é o que mais
-// inflava a média, e segurar isso deixa a compra típica render mais sem cortar o prêmio grande.
-export const PESO_SCATTER_BONUS = 0.42;
+// Peso da Chave contra 100 dos símbolos somados. Mexeu em qualquer número daqui até o PISO_GIRO,
+// meça de novo com scripts/simular-portais.mjs: o retorno tem que ficar abaixo de 100%.
+export const PESO_SCATTER_BASE = 0.5;
+export const PESO_SCATTER_ANTE = 0.67; // Aposta Ante (+25%): bônus mais frequente
+export const PESO_SCATTER_BONUS = 0.7;
+// Na grade que abre o giro, a peça repete a de cima de vez em quando. É o ajuste fino de quanto os
+// Portais nascem e se encontram: cada ponto a mais sobe bastante o prêmio médio do bônus.
+export const CHANCE_REPETIR = 0.022;
 
 // Compras / modos especiais (em múltiplo da aposta).
 export const COMPRAS = {
   ante:  { nome: 'Aposta Ante',    mult: 1.25, desc: '+25% na aposta: a chance de abrir os Giros Grátis mais que dobra.' },
-  bonus: { nome: 'Comprar Bônus',  mult: 100,  desc: '10 giros grátis com 3 Chaves (12 a 18 giros se cair 4 a 7 Chaves). Devolve pelo menos 40% do preço e paga até 5.000× a aposta.' },
+  bonus: { nome: 'Comprar Bônus',  mult: 100,  desc: '10 giros grátis com 3 Chaves (12 a 18 giros se cair 4 a 7 Chaves). Devolve pelo menos 35% do preço e paga até 5.000× a aposta.' },
 };
 export const precoCompra = (modo, aposta) => COMPRAS[modo] ? Math.round(COMPRAS[modo].mult * aposta) : null;
 
@@ -49,28 +50,14 @@ export const precoCompra = (modo, aposta) => COMPRAS[modo] ? Math.round(COMPRAS[
 // "qualquer giro que pague" valia ~300% em média e levava o RTP total pra ~105%.
 export const CONSOLO_MAX = 2;
 
-// Grade de abertura do giro normal: vem com mais repetidos que as peças que caem depois. Assim
-// quase todo giro acerta alguma coisa e devolve perto da aposta, sem virar avalanche.
-export const ABERTURA_COMUNS = [48, 18, 13, 10];
-export const ABERTURA_RAROS = [6, 4, 3];
-
-// Mesma ideia nos giros grátis, mais espalhada: o bônus começa sem Portal, então os giros
-// precisam acertar o bastante pra eles nascerem, crescerem e se juntarem até o fim.
-export const ABERTURA_BONUS = [26, 20, 15, 12];
-
-// O prêmio do bônus fica perto do que a compra custa (pedido do dono): o bônus que rende menos que
-// BONUS_FRACO × a aposta é sorteado de novo, até SORTEIOS_BONUS vezes ao todo, e vale o melhor deles.
-// Abaixo de PISO_BONUS não vale nunca: sorteia até passar (500 coins voltarem 3 não pode acontecer).
-// Pra média não passar de 100%, os grupos do bônus pagam uma parte da tabela (a tela avisa).
-// Mexeu em um deles, meça de novo com scripts/simular-portais.mjs.
-export const PAGA_BONUS = 0.107;
-export const BONUS_FRACO = 60;
-export const SORTEIOS_BONUS = 8;
-export const PISO_BONUS = 40;
-const MAX_SORTEIOS = 200; // só trava de segurança: na prática quase sempre passa do piso em até 60
-// 1 em 20 bônus é dourado: paga a tabela cheia. É dele que saem os prêmios enormes (~1 em 90
-// compras passa de 5× o que custou).
-export const CHANCE_DOURADO = 1 / 20;
+// O original deixa metade dos bônus abaixo de 10× a aposta. Aqui tem piso (pedido do dono): a jogada
+// que sai abaixo dele é trocada por outra dentro da FAIXA. Quem passa do piso fica como saiu, então
+// os Portais grandes continuam raros e pagando o que valem.
+export const PISO_BONUS = 35;
+export const FAIXA_BONUS = 130;
+export const PISO_GIRO = 0.3;
+export const FAIXA_GIRO = 1.1;
+const MAX_SORTEIOS = 300; // só trava de segurança: a troca costuma sair em menos de 10
 
 const MAX_TUMBLES = 40;
 const CHAVE = (c, l) => `${c},${l}`;
@@ -79,10 +66,7 @@ const CHAVE = (c, l) => `${c},${l}`;
 export function pagaCluster(id, qtd) {
   const s = SIMBOLOS[id];
   if (!s || qtd < 5) return 0;
-  const n = Math.min(15, qtd);
-  const t = (n - 5) / 10; // 0 em 5, 1 em 15+
-  const v = s.paga5 * Math.pow(s.paga15 / s.paga5, t);
-  return +v.toFixed(2);
+  return s.paga[Math.min(15, qtd) - 5];
 }
 
 // 3 a 7+ Scatters = 10, 12, 14, 16, 18 Giros Grátis (regra oficial do Fire Portals).
@@ -105,40 +89,23 @@ export function faixaDoPremio(premio, custo, { modo = 'girar', aposta = custo } 
 }
 
 export function criarMotor({ aleatorio = Math.random, ajustes = {} } = {}) {
-  const aj = { aberturaBonus: ABERTURA_BONUS, pesoScatterBonus: PESO_SCATTER_BONUS, bonusFraco: BONUS_FRACO, sorteiosBonus: SORTEIOS_BONUS, pagaBonus: PAGA_BONUS, chanceDourado: CHANCE_DOURADO, pisoBonus: PISO_BONUS, ...ajustes };
-  const somaPagantes = IDS_PAGANTES.reduce((s, id) => s + SIMBOLOS[id].peso, 0);
+  const aj = { pesoScatterBase: PESO_SCATTER_BASE, pesoScatterAnte: PESO_SCATTER_ANTE, pesoScatterBonus: PESO_SCATTER_BONUS, repetir: CHANCE_REPETIR, pisoBonus: PISO_BONUS, faixaBonus: FAIXA_BONUS, ...ajustes };
 
-  const pesosNormais = Object.fromEntries(IDS_PAGANTES.map(id => [id, SIMBOLOS[id].peso]));
-
-  // Pesos da grade que abre o giro: um símbolo comum sorteado vem em maioria.
-  function pesosDaAbertura(doMaisComum = ABERTURA_COMUNS) {
-    const comuns = IDS_PAGANTES.slice(0, doMaisComum.length);
-    const pesos = {};
-    for (const peso of doMaisComum) pesos[comuns.splice(Math.floor(aleatorio() * comuns.length), 1)[0]] = peso;
-    IDS_PAGANTES.slice(doMaisComum.length).forEach((id, i) => { pesos[id] = ABERTURA_RAROS[i]; });
-    return pesos;
-  }
-
-  function sortearSimbolo(pesoScatter, pesos = pesosNormais) {
-    let soma = 0;
-    for (const id of IDS_PAGANTES) soma += pesos[id];
-    // O peso da Chave é relativo à soma normal: a grade de abertura não muda a chance dela.
-    let r = aleatorio() * soma * (1 + pesoScatter / somaPagantes);
-    for (const id of IDS_PAGANTES) {
-      r -= pesos[id];
-      if (r < 0) return id;
-    }
-    return SCATTER;
+  function sortearSimbolo(pesoScatter) {
+    const r = aleatorio() * (1 + pesoScatter / 100);
+    return r < 1 ? IDS_PAGANTES[Math.floor(r * IDS_PAGANTES.length)] : SCATTER;
   }
 
   // Cria grade 7×7 mantendo eventuais Portal Wilds persistentes nas suas casas.
-  function novaGrade(pesoScatter, wildsFixos, scattersForcados = 0, pesos = pesosNormais) {
-    const g = Array.from({ length: COLS }, (_, c) =>
-      Array.from({ length: LINS }, (_, l) => {
-        if (wildsFixos && wildsFixos.has(CHAVE(c, l))) return WILD;
-        return sortearSimbolo(scattersForcados > 0 ? 0 : pesoScatter, pesos);
-      })
-    );
+  function novaGrade(pesoScatter, wildsFixos, scattersForcados = 0) {
+    const g = Array.from({ length: COLS }, (_, c) => {
+      let acima = null;
+      return Array.from({ length: LINS }, (_, l) => {
+        if (wildsFixos && wildsFixos.has(CHAVE(c, l))) { acima = null; return WILD; }
+        const repete = aleatorio() < aj.repetir && acima && acima !== SCATTER;
+        return acima = repete ? acima : sortearSimbolo(scattersForcados > 0 ? 0 : pesoScatter);
+      });
+    });
     if (scattersForcados > 0) {
       const livres = [];
       for (let c = 0; c < COLS; c++) {
@@ -204,9 +171,9 @@ export function criarMotor({ aleatorio = Math.random, ajustes = {} } = {}) {
   }
 
   // Roda um giro completo (queda inicial + todos os tumbles + nascimento/movimento/fusão de Portais).
-  function rodarGiro(aposta, { pesoScatter = PESO_SCATTER_BASE, wilds = new Map(), nextWildIdRef = { v: 1 }, scattersForcados = 0, tetoRestante = Infinity, gradeInicial = null, pesosInicio = pesosNormais, paga = 1 } = {}) {
+  function rodarGiro(aposta, { pesoScatter = aj.pesoScatterBase, wilds = new Map(), nextWildIdRef = { v: 1 }, scattersForcados = 0, tetoRestante = Infinity, gradeInicial = null } = {}) {
     const eventos = [];
-    const g = gradeInicial ? copiarGrade(gradeInicial) : novaGrade(pesoScatter, wilds, scattersForcados, pesosInicio);
+    const g = gradeInicial ? copiarGrade(gradeInicial) : novaGrade(pesoScatter, wilds, scattersForcados);
 
     eventos.push({
       tipo: 'inicio',
@@ -230,7 +197,7 @@ export function criarMotor({ aleatorio = Math.random, ajustes = {} } = {}) {
 
       // Calcula prêmio de cada cluster com os multiplicadores dos Portais participantes
       for (const cl of clusters) {
-        const base = pagaCluster(cl.simbolo, cl.casas.length) * paga;
+        const base = pagaCluster(cl.simbolo, cl.casas.length);
         let mult = 1;
         const wIds = [];
         for (const [wc, wl] of cl.wilds) {
@@ -425,16 +392,14 @@ export function criarMotor({ aleatorio = Math.random, ajustes = {} } = {}) {
     return 7;
   }
 
-  function rodarBonus(aposta, girosRestantes, teto, paga) {
+  function rodarBonus(aposta, girosRestantes, teto) {
     const giros = [], wilds = new Map(), nextWildIdRef = { v: 1 };
     let ganho = 0;
     while (girosRestantes > 0 && giros.length < 60 && ganho < teto) {
       girosRestantes--;
       const r = rodarGiro(aposta, {
         pesoScatter: aj.pesoScatterBonus,
-        paga,
         wilds,
-        pesosInicio: pesosDaAbertura(aj.aberturaBonus),
         nextWildIdRef,
         tetoRestante: +(teto - ganho).toFixed(2),
       });
@@ -446,43 +411,45 @@ export function criarMotor({ aleatorio = Math.random, ajustes = {} } = {}) {
     return { ganho, giros };
   }
 
+  const maiorPortal = giros => Math.max(0, ...giros.flatMap(g => g.eventos.flatMap(e => (e.wilds || []).map(w => w.mult))));
+
+  // Portal no limite sempre vale pelo menos o preço da compra: chegar em 500× e receber pouco é frustrante.
+  const bonusServe = (r, aposta) => r.ganho >= aposta * aj.pisoBonus
+    && (r.ganho >= aposta * COMPRAS.bonus.mult || maiorPortal(r.giros) < MAX_WILD_MULT);
+
   function jogar(aposta, modo = 'girar', { semMorto = false } = {}) {
     const tetoValor = aposta * TETO;
-    const pesoScatter = modo === 'ante' ? PESO_SCATTER_ANTE : PESO_SCATTER_BASE;
+    const pesoScatter = modo === 'ante' ? aj.pesoScatterAnte : aj.pesoScatterBase;
     const scattersForcados = modo === 'bonus' ? sortearScattersCompra() : 0;
+    const girar = () => rodarGiro(aposta, { pesoScatter, scattersForcados, tetoRestante: tetoValor });
 
-    let base, nextWildIdRef;
-    let tentativas = 0;
-    do {
-      tentativas++;
-      nextWildIdRef = { v: 1 };
-      base = rodarGiro(aposta, {
-        pesoScatter,
-        wilds: new Map(),
-        nextWildIdRef,
-        scattersForcados,
-        tetoRestante: tetoValor,
-        pesosInicio: modo === 'bonus' ? pesosNormais : pesosDaAbertura(),
-      });
-    } while (semMorto && modo === 'girar' && !(Math.round(base.total) > 0 && base.total <= aposta * CONSOLO_MAX && !base.girosGanhos) && tentativas < 60);
+    let base = girar();
+    // Giro sem bônus que paga menos que o piso (ou o giro garantido) vira um que paga dentro da faixa.
+    if (modo !== 'bonus' && (semMorto || (!base.girosGanhos && base.total < aposta * PISO_GIRO))) {
+      const max = aposta * (semMorto ? CONSOLO_MAX : FAIXA_GIRO);
+      const serve = r => !r.girosGanhos && r.total >= aposta * PISO_GIRO && r.total <= max;
+      for (let n = 0; n < MAX_SORTEIOS && !serve(base); n++) base = girar();
+    }
 
     let total = base.total;
-    let bonus = [], dourado = false;
+    let bonus = [];
 
     // O bônus começa sem Portal nenhum (pedido do dono). Os que nascem nele ficam até o fim.
     if (base.girosGanhos > 0 && total < tetoValor && !base.cortou) {
-      let ganho = 0;
-      dourado = aleatorio() < aj.chanceDourado;
-      const fraco = n => (n < aj.sorteiosBonus && ganho < aposta * aj.bonusFraco) || ganho < aposta * aj.pisoBonus;
-      for (let n = 0; n === 0 || (n < MAX_SORTEIOS && fraco(n)); n++) {
-        const r = rodarBonus(aposta, base.girosGanhos, +(tetoValor - base.total).toFixed(2), dourado ? 1 : aj.pagaBonus);
-        if (n === 0 || r.ganho > ganho) ({ ganho, giros: bonus } = r);
+      const sortear = () => rodarBonus(aposta, base.girosGanhos, +(tetoValor - base.total).toFixed(2));
+      let r = sortear();
+      if (!bonusServe(r, aposta)) {
+        for (let n = 0; n < MAX_SORTEIOS; n++) {
+          r = sortear();
+          if (bonusServe(r, aposta) && r.ganho <= aposta * aj.faixaBonus) break;
+        }
       }
-      total = +(total + ganho).toFixed(2);
+      bonus = r.giros;
+      total = +(total + r.ganho).toFixed(2);
     }
 
     const fator = aposta > 0 ? +(total / aposta).toFixed(2) : 0;
-    return { base, bonus, total: +total.toFixed(2), fator, modo, dourado };
+    return { base, bonus, total: +total.toFixed(2), fator, modo };
   }
 
   return { jogar, rodarGiro };

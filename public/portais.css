@@ -125,7 +125,6 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) #jogo-portais :not(.por
 /* Fora do turbo as peças andam mais devagar (mesmo 1,25 do RITMO em portais.js) */
 #jogo-portais { --ritmo: 1.25; }
 #jogo-portais.turbo { --ritmo: 1; }
-#jogo-portais.bonus-dourado .portais-grade { box-shadow: inset 0 0 0 calc(2 * var(--px)) #ffd45c; }
 
 /* Queda inicial (stagger por coluna) e gravidade real (distância --queda em casas) */
 .portais-cel.caindo .portais-sym { animation: portais-pousa calc(.32s * var(--ritmo, 1)) cubic-bezier(.22, 1.24, .36, 1) var(--atraso, 0ms) both; }
