@@ -5578,3 +5578,64 @@ body.theme-light .cassino-jornal-caixa {
 .hud-rot-info small { font-size: .84rem; }
 .edicao-salao-dica { font-size: .84rem; }
 .arv-ganho { font-size: .86rem; }
+
+/* Aba dedicada de Amigos (grade completa pra 15+ jogadores em 16-bit) */
+.cassino-cena[data-cena="amigos"] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr));
+  gap: .75rem; padding: .95rem 1.05rem;
+  overflow-y: auto; flex: 1; min-height: 0;
+}
+.amigos-aba-topo {
+  grid-column: 1 / -1;
+  display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap;
+  padding-bottom: .5rem;
+  border-bottom: 1px dashed color-mix(in srgb, var(--faz-madeira-borda, #6b4927) 60%, transparent);
+}
+.amigos-aba-topo h3 {
+  margin: 0; font: 400 1.35rem/1.05 var(--px-fonte, inherit); color: var(--text-header);
+}
+.amigos-aba-topo h3 small { font-size: 1rem; color: var(--text-muted); }
+.amigos-aba-topo p { margin: .16rem 0 0; font-size: .84rem; color: var(--text-muted); }
+.amigos-aba-topo p b { color: var(--px-ouro, #f5c542); }
+.cassino-cena[data-cena="amigos"] .cassino-amigo {
+  border-radius: 0; padding: .72rem .78rem;
+  border: 6px solid transparent;
+  border-image: var(--px-card-jogo) 8 fill / 8px stretch;
+  background: transparent;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 26%);
+}
+.cassino-cena[data-cena="amigos"] .cassino-amigo.precisa-ajuda {
+  border-image: var(--px-card-pode) 8 fill / 8px stretch;
+}
+.cassino-cena[data-cena="amigos"] .cassino-amigo-topo strong {
+  font: 400 1.15rem/1.1 var(--px-fonte, inherit); color: var(--text-header);
+}
+.cassino-cena[data-cena="amigos"] .cassino-amigo-topo span,
+.cassino-cena[data-cena="amigos"] .cassino-amigo-info { font-size: .82rem; }
+.cassino-cena[data-cena="amigos"] .cassino-fileira { gap: .4rem; margin-top: .15rem; }
+
+/* Filtros de categoria no Álbum de Medalhas (Jornal) */
+.faz-conq-filtros {
+  display: flex; flex-wrap: wrap; gap: .3rem; margin: .45rem 0 .55rem;
+}
+.faz-conq-filtro {
+  display: inline-flex; align-items: center; gap: .25rem;
+  padding: .22rem .52rem; border-radius: 6px; cursor: pointer;
+  border: 1.5px solid color-mix(in srgb, var(--faz-madeira-borda, #6b4927) 65%, transparent);
+  background: color-mix(in srgb, var(--faz-papel, #261b12) 80%, transparent);
+  color: var(--text-header); font-size: .78rem; font-weight: 700;
+  transition: filter .12s, border-color .12s;
+}
+.faz-conq-filtro small { opacity: .78; font-variant-numeric: tabular-nums; }
+.faz-conq-filtro:hover { filter: brightness(1.1); }
+.faz-conq-filtro.ativo {
+  border-color: var(--px-ouro, #e6b422);
+  background: color-mix(in srgb, var(--px-ouro, #e6b422) 24%, var(--faz-papel, #261b12));
+}
+.faz-conq-filtro.pronta,
+.faz-conq-filtro.tem-pronta:not(.ativo) {
+  border-color: color-mix(in srgb, #42b862 75%, transparent);
+}
+.faz-conq-filtro.pronta {
+  background: color-mix(in srgb, #42b862 22%, var(--faz-papel, #261b12));
+}

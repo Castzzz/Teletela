@@ -1054,6 +1054,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     fecharPainelFaz();
     fecharModalCheckin();
     marcoModalAberto = true;
+    desenharWidgetVila();
     modal.querySelector('.cassino-marco-num').textContent = String(m.nivel);
     modal.querySelector('.cassino-marco-titulo').textContent = m.nome;
     const itens = itensDesbloqueadosMarco(nivel);
@@ -1643,7 +1644,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         const f = R.faltamPorLado(e);
         const lado = (nome, n) => n ? `${nome}: faltam ${n}` : `${nome}: no máximo!`;
         const ganho = `<li class="arv-ganho"><button type="button" class="cassino-botao pequeno" data-replantar="${e.replantar ? 0 : 1}" aria-pressed="${Boolean(e.replantar)}" title="Na virada da temporada a árvore volta vazia e você recebe de volta tudo que gastou">${e.replantar ? 'Vai replantar na virada (cancelar)' : 'Replantar na virada'}</button>`
-          + `<span>Fica pra sempre. Até ★ ${R.ESTRELAS_TETO} por temporada: 1 de todo mundo, 1 no Marco 5, 1 com 15 conquistas, 1 por lado completo (${lado('Cassino', f.cassino)}; ${lado('Fazenda', f.fazenda)}), 1 com a Vila no Nv. 5 (e ${R.VILA_MIN_ESTRELA}+ pontos seus) e ${CK.ESTRELAS_FATURAMENTO.length} pelo faturamento em F$. Você ganharia agora: <b>★ ${R.estrelasGanhas(e)}</b>.</span></li>`;
+          + `<span>Fica pra sempre. Até ★ ${R.ESTRELAS_TETO} por temporada: 1 de todo mundo, 1 no Marco 5, 1 com ${R.CONQUISTAS_META_ESTRELA} conquistas, 1 por lado completo (${lado('Cassino', f.cassino)}; ${lado('Fazenda', f.fazenda)}), 1 com a Vila no Nv. 5 (e ${R.VILA_MIN_ESTRELA}+ pontos seus) e ${CK.ESTRELAS_FATURAMENTO.length} pelo faturamento em F$. Você ganharia agora: <b>★ ${R.estrelasGanhas(e)}</b>.</span></li>`;
         h += htmlArvore() + ganho;
       }
     } else {
@@ -5054,7 +5055,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   function desenharWidgetVila() {
     const el = $('.cassino-vila-widget');
     if (!el) return;
-    const mostrar = cena === 'roca' && !visitando && Boolean(vilaResumo);
+    const mostrar = cena === 'roca' && !visitando && Boolean(e && R.marcoFazenda(e) >= R.VILA_MARCO) && Boolean(vilaResumo);
     el.hidden = !mostrar;
     if (!mostrar) return;
     const v = vilaResumo;
@@ -5323,13 +5324,25 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
 
     return { esq, dir };
   }
+  let filtroMedalhas = 'todas';
   function htmlCadernoMedalhas() {
     const feitas = R.CONQUISTAS.filter(c => e.conquistas?.[c.id]).length;
     const prontas = R.CONQUISTAS.filter(c => !e.conquistas?.[c.id] && c.prog(e) >= c.meta).length;
     const pctTotal = Math.round((feitas / R.CONQUISTAS.length) * 100);
-    const ordenadas = [...R.CONQUISTAS].sort((a, b) => {
+    if (filtroMedalhas === 'prontas' && prontas === 0) filtroMedalhas = 'todas';
+    const filtradas = R.CONQUISTAS.filter(c => {
+      if (filtroMedalhas === 'todas') return true;
+      if (filtroMedalhas === 'prontas') return !e.conquistas?.[c.id] && c.prog(e) >= c.meta;
+      return c.cat === filtroMedalhas;
+    });
+    const ordenadas = [...filtradas].sort((a, b) => {
       const st = x => e.conquistas?.[x.id] ? 2 : x.prog(e) >= x.meta ? 0 : 1;
-      return st(a) - st(b);
+      const dSt = st(a) - st(b);
+      if (dSt !== 0) return dSt;
+      // Efeito Zeigarnik: as mais perto de completar aparecem primeiro!
+      const pA = Math.min(1, a.prog(e) / a.meta);
+      const pB = Math.min(1, b.prog(e) / b.meta);
+      return pB - pA;
     });
     const renderMedalha = c => {
       const atual = Math.min(c.meta, c.prog(e));
@@ -5347,17 +5360,27 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           : `<span class="jornal-tag">${pct}%</span>`)
         + '</div></li>';
     };
+    const filtrosHtml = `<div class="faz-conq-filtros" role="tablist" aria-label="Filtrar medalhas">`
+      + `<button type="button" class="faz-conq-filtro${filtroMedalhas === 'todas' ? ' ativo' : ''}" data-filtro-medalha="todas">Todas <small>${feitas}/${R.CONQUISTAS.length}</small></button>`
+      + (prontas > 0 ? `<button type="button" class="faz-conq-filtro pronta${filtroMedalhas === 'prontas' ? ' ativo' : ''}" data-filtro-medalha="prontas">Prontas <small>${prontas}</small></button>` : '')
+      + R.CONQ_FAZ_CATS.map(cat => {
+        const list = R.CONQUISTAS.filter(c => c.cat === cat.id);
+        const ok = list.filter(c => e.conquistas?.[c.id]).length;
+        const temPronta = list.some(c => !e.conquistas?.[c.id] && c.prog(e) >= c.meta);
+        return `<button type="button" class="faz-conq-filtro${filtroMedalhas === cat.id ? ' ativo' : ''}${temPronta ? ' tem-pronta' : ''}" data-filtro-medalha="${cat.id}">${cat.nome} <small>${ok}/${list.length}</small></button>`;
+      }).join('') + `</div>`;
     const meio = Math.ceil(ordenadas.length / 2);
     const esqList = ordenadas.slice(0, meio).map(renderMedalha).join('');
     const dirList = ordenadas.slice(meio).map(renderMedalha).join('');
+    const faltaEstrela = Math.max(0, R.CONQUISTAS_META_ESTRELA - feitas);
     const resumo = `<div class="faz-conq-resumo"><div class="faz-conq-resumo-topo"><strong>${feitas}/${R.CONQUISTAS.length} Medalhas</strong>`
       + (prontas >= 2 ? `<button type="button" class="catalogo-etiqueta ouro" data-resgatar-todas-conquistas><b>Resgatar tudo (${prontas})</b></button>`
         : prontas === 1 ? `<span class="faz-conq-prontas">1 pronta!</span>`
-        : `<small>${pctTotal}%</small>`)
-      + `</div><div class="faz-conq-barra"><i style="width:${pctTotal}%"></i></div></div>`;
+        : `<small>${faltaEstrela ? `Faltam ${faltaEstrela} pra ★` : '★ Estrela garantida!'} · ${pctTotal}%</small>`)
+      + `</div><div class="faz-conq-barra"><i style="width:${pctTotal}%"></i></div></div>${filtrosHtml}`;
     return {
       esq: `<div class="catalogo-pag-cab"><h4>Álbum de Medalhas</h4><small>Temporada ${temporada?.numero || 1}</small></div>${resumo}<ul class="catalogo-lista-1">${esqList}</ul>`,
-      dir: `<div class="catalogo-pag-cab"><h4>Mais Medalhas</h4><small>Concluídas & desafios</small></div><ul class="catalogo-lista-1">${dirList}</ul>`,
+      dir: `<div class="catalogo-pag-cab"><h4>Mais Medalhas</h4><small>${ordenadas.length} exibidas · mais perto no topo</small></div><ul class="catalogo-lista-1">${dirList}</ul>`,
     };
   }
   function abrirJornal(abaInicial) {
@@ -5522,19 +5545,27 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   }
   function desenharAmigos() {
     desenharFriendDock();
-    if (!listaAmigos) { por($('.cassino-cena[data-cena="amigos"]'), '<p class="cassino-vazio">Carregando…</p>'); return; }
-    if (!listaAmigos.length) { por($('.cassino-cena[data-cena="amigos"]'), '<p class="cassino-vazio">Ninguém mais abriu o cassino ainda. Chama A Colheita!</p>'); return; }
-    por($('.cassino-cena[data-cena="amigos"]'), amigosOrdenados().map(a => {
+    const cont = $('.cassino-cena[data-cena="amigos"]');
+    if (!cont) return;
+    if (!listaAmigos) { por(cont, '<p class="cassino-vazio">Carregando…</p>'); return; }
+    if (!listaAmigos.length) { por(cont, '<p class="cassino-vazio">Ninguém mais abriu o cassino ainda. Chama A Colheita!</p>'); return; }
+    const lista = amigosOrdenados();
+    const totalAjuda = lista.filter(a => (a.temAjuda || 0) > 0).length;
+    const cab = `<header class="amigos-aba-topo"><div><h3>Amigos & Vizinhos <small>(${lista.length})</small></h3>`
+      + `<p>${totalAjuda ? `<b>${totalAjuda}</b> ${totalAjuda === 1 ? 'amigo precisa' : 'amigos precisam'} de ajuda (!) — ordenados no topo` : 'Visite o Cassino ou a Fazenda de qualquer amigo abaixo'}</p></div>`
+      + `<button type="button" class="cassino-botao pequeno madeira" data-friend-dock-atualizar title="Atualizar lista de amigos">↻ Atualizar</button></header>`;
+    const cards = lista.map(a => {
       const ajudou = e.ajudasHoje[a.chave] || a.ajudouHoje;
       const tags = [];
       if (a.temAjuda) tags.push(`<span class="amigo-tag ajuda">! ${a.temAjuda} ajuda</span>`);
       if (a.temBarraca) tags.push(`<span class="amigo-tag feira">${a.temBarraca} à venda</span>`);
       if (a.temTroca) tags.push(`<span class="amigo-tag troca">⇄ ${a.temTroca} troca</span>`);
-      return `<article class="cassino-amigo"><div class="cassino-amigo-topo">${avatarVizinhoHtml(a, 'fd-av')}<div><strong>${esc(a.nome)}</strong><span>${fmt(a.taxa)} coins/h · dia ${a.dia}</span></div></div>`
+      return `<article class="cassino-amigo${a.temAjuda ? ' precisa-ajuda' : ''}"><div class="cassino-amigo-topo">${avatarVizinhoHtml(a, 'fd-av')}<div><strong>${esc(a.nome)}</strong><span>${fmt(a.taxa)} coins/h · dia ${a.dia}</span></div></div>`
         + `<span class="cassino-amigo-info">${a.maquinas} máquinas · ${a.canteiros} canteiros · ${fmt(a.ganho)} ganhas na temporada</span>`
         + (tags.length ? `<div class="amigo-tags">${tags.join('')}</div>` : '')
-        + `<div class="cassino-fileira"><button type="button" class="cassino-botao" data-visitar="${esc(a.chave)}">Cassino</button><button type="button" class="cassino-botao verde" data-visitar-faz="${esc(a.chave)}">Fazenda</button><button type="button" class="cassino-botao${ajudou ? '' : ' ouro'}" data-ajudar="${esc(a.chave)}" ${ajudou ? 'disabled' : ''}>${ajudou ? 'Ajudou hoje' : 'Ajudar'}</button></div></article>`;
-    }).join(''));
+        + `<div class="cassino-fileira"><button type="button" class="cassino-botao pequeno" data-visitar="${esc(a.chave)}">Cassino</button><button type="button" class="cassino-botao pequeno verde" data-visitar-faz="${esc(a.chave)}">Fazenda</button><button type="button" class="cassino-botao pequeno${ajudou ? '' : ' ouro'}" data-ajudar="${esc(a.chave)}" ${ajudou ? 'disabled' : ''}>${ajudou ? 'Ajudou hoje' : 'Ajudar'}</button></div></article>`;
+    }).join('');
+    por(cont, cab + cards);
   }
   let carregandoAmigos = false;
   async function carregarAmigos(silencioso = false) {
@@ -5682,7 +5713,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if ($('.cassino-materiais')) $('.cassino-materiais').hidden = nova !== 'roca' || Boolean(visitando);
     raiz.querySelectorAll('[data-cena-aba]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.cenaAba === nova)));
     raiz.querySelectorAll('.cassino-cena').forEach(c => { c.hidden = c.dataset.cena !== nova; });
-    if (nova === 'amigos') { if (visitando) sairDaVisita(); carregarAmigos(); }
+    if (nova === 'amigos') { friendDockAberto = false; if (visitando) sairDaVisita(); carregarAmigos(); }
     else if (!visitando) { carregarAmigos(true); if (nova === 'roca') { carregarJornal(true); tentarAbrirCheckinAuto(e); } }
     desenharWidgetVila();
     desenharFriendDock();
@@ -6005,6 +6036,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       }
       return;
     }
+    if (d.filtroMedalha) { filtroMedalhas = d.filtroMedalha; desenharJornal(); return; }
     if (d.resgatarTodasConquistas != null) {
       const prontas = R.CONQUISTAS.filter(c => !e.conquistas?.[c.id] && c.prog(e) >= c.meta);
       let totalCoins = 0, totalVales = 0, qtd = 0;
