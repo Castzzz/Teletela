@@ -2288,6 +2288,7 @@ export function faltamProMaximo(e) {
   const f = faltamPorLado(e);
   return f.cassino + f.fazenda;
 }
+export const CONQUISTAS_META_ESTRELA = 30;
 export function estrelasGanhas(e) {
   const f = faltamPorLado(e);
   const conqs = Object.keys(e.conquistas || {}).length;
@@ -2295,7 +2296,7 @@ export function estrelasGanhas(e) {
     + (f.cassino === 0 ? 1 : 0)
     + (f.fazenda === 0 ? 1 : 0)
     + (marcoFazenda(e) >= 5 ? 1 : 0)
-    + (conqs >= 15 ? 1 : 0)
+    + (conqs >= CONQUISTAS_META_ESTRELA ? 1 : 0)
     + ((e.vilaNivel || 0) >= 5 && (e.vilaPontos || 0) >= VILA_MIN_ESTRELA ? 1 : 0)
     + CK.estrelasFaturamento(e.clicker));
 }
@@ -3461,27 +3462,86 @@ export function bauVisitaEm(eVisitado, chaveVisitado, dia) {
 }
 
 // ---- Conquistas / Medalhas da Fazenda ----
+export const CONQ_FAZ_CATS = [
+  { id: 'roca',     nome: 'Roça' },
+  { id: 'fabricas', nome: 'Fábricas' },
+  { id: 'bichos',   nome: 'Bichos' },
+  { id: 'cargas',   nome: 'Entregas' },
+  { id: 'social',   nome: 'Social' },
+  { id: 'imperio',  nome: 'Império' },
+];
 export const CONQUISTAS = [
-  { id: 'safra',        nome: 'Primeira Safra',      desc: 'Colha 500 vezes na fazenda',                  meta: 500,   coins: 400,  vales: 2,  prog: e => e.stats?.colheitas || 0 },
-  { id: 'bichos',       nome: 'Amigo dos Bichos',    desc: 'Alimente ou recolha 20 vezes nos cercados',   meta: 20,    coins: 500,  vales: 2,  prog: e => e.stats?.bichos || 0 },
-  { id: 'fabricas',     nome: 'Mão na Massa',        desc: 'Produza 100 receitas nas fábricas',           meta: 100,   coins: 700,  vales: 3,  prog: e => e.stats?.fabricas || 0 },
-  { id: 'cargas',       nome: 'Despachante da Roça', desc: 'Despache 3 Cargas Cooperativas completas',    meta: 3,     coins: 1200, vales: 5,  prog: e => e.stats?.cargas || 0 },
-  { id: 'ajudas',       nome: 'Bom Vizinho',         desc: 'Ajude 4 caixas (!) ou árvores de amigos',     meta: 4,     coins: 1000, vales: 5,  prog: e => e.stats?.ajudas || 0 },
-  { id: 'baus',         nome: 'Caçador de Baús',     desc: 'Abra 15 Baús Misteriosos em visitas',         meta: 15,    coins: 900,  vales: 4,  prog: e => e.stats?.baus || 0 },
-  { id: 'trocas',         nome: 'Rei do Escambo',      desc: 'Conclua 6 trocas 1:1 no Jornal',                      meta: 6,     coins: 900,  vales: 4,  prog: e => e.stats?.trocas || 0 },
-  { id: 'maestria',     nome: 'Mestre Artesão',      desc: 'Alcance Maestria ★ em qualquer fábrica',      meta: 1,     coins: 1000, vales: 5,  prog: e => Object.keys(FABRICAS).some(f => nivelMaestria(e, f) >= 1) ? 1 : 0 },
-  { id: 'pomar_farto',    nome: 'Pomar Farto',         desc: 'Tenha 6 árvores plantadas no Pomar',                  meta: 6,     coins: 1200, vales: 4,  prog: e => (e.arvores || []).length },
-  { id: 'decorador',      nome: 'Fazenda Decorada',    desc: 'Coloque 4 decorações diferentes na fazenda',          meta: 4,     coins: 1000, vales: 4,  prog: e => Object.keys(e.fazendaDecor || {}).filter(k => e.fazendaDecor[k]).length },
-  { id: 'estacoes',       nome: 'Quatro Estações',     desc: 'Libere todas as 4 estações do ano',                   meta: 4,     coins: 1500, vales: 5,  prog: e => Object.keys(TEMAS_FAZENDA).filter(t => e.fazendaTemas?.[t]).length },
-  { id: 'bicharada',      nome: 'Bicharada Completa',  desc: 'Tenha Galinha, Abelha, Vaca e Porco na fazenda',      meta: 4,     coins: 1500, vales: 5,  prog: e => Object.keys(BICHOS).filter(b => (e.bichos?.[b]?.length || 0) > 0).length },
-  { id: 'bar_caprichado', nome: 'Bar Caprichado',      desc: 'Melhore o Bar até o nível 2 (Cozinha caprichada)',    meta: 2,     coins: 1800, vales: 6,  prog: e => e.niveis?.bar || 0 },
-  { id: 'fartus',         nome: 'Fazenda Fartus',      desc: 'Alcance o Marco 5 (Fazenda Fartus)',                  meta: 5,     coins: 2500, vales: 8,  prog: e => marcoFazenda(e) },
-  { id: 'imperio_roca',   nome: 'Império da Roça',     desc: 'Alcance 30 canteiros na fazenda',                     meta: 30,    coins: 2500, vales: 8,  prog: e => (e.canteiros || []).length },
-  { id: 'mestres',        nome: 'Equipe de Elite',     desc: 'Contrate 3 Mestres de Fábrica',                       meta: 3,     coins: 2000, vales: 6,  prog: e => Object.keys(e.especialistas || {}).length },
-  { id: 'lenda',          nome: 'Lenda da Roça',       desc: 'Alcance Maestria ★★★ em qualquer fábrica',           meta: 1,     coins: 3000, vales: 10, prog: e => Object.keys(FABRICAS).some(f => nivelMaestria(e, f) >= 3) ? 1 : 0 },
-  { id: 'mestre_tudo',    nome: 'Mestre de Tudo',      desc: 'Alcance Maestria ★ em todas as 6 fábricas',           meta: 6,     coins: 3500, vales: 10, prog: e => Object.keys(FABRICAS).filter(f => nivelMaestria(e, f) >= 1).length },
-  { id: 'colheita_10k',   nome: 'Grande Colheita',     desc: 'Colha 10.000 vezes na fazenda',                       meta: 10000, coins: 2500, vales: 8,  prog: e => e.stats?.colheitas || 0 },
-  { id: 'gourmet',        nome: 'Chef Gourmet',        desc: 'Complete 3 Banquetes Gourmet da Vila',                meta: 3,     coins: 3000, vales: 10, prog: e => e.stats?.banquetes || 0 },
+  // ---- Roça & Colheita (10) ----
+  { id: 'safra_1',        cat: 'roca',     nome: 'Mãos na Terra',        desc: 'Colha 25 vezes na fazenda',                       meta: 25,    coins: 150,  vales: 1,  prog: e => e.stats?.colheitas || 0 },
+  { id: 'safra_2',        cat: 'roca',     nome: 'Roça Produtiva',       desc: 'Colha 150 vezes na fazenda',                      meta: 150,   coins: 250,  vales: 1,  prog: e => e.stats?.colheitas || 0 },
+  { id: 'safra',          cat: 'roca',     nome: 'Primeira Safra',       desc: 'Colha 500 vezes na fazenda',                      meta: 500,   coins: 400,  vales: 2,  prog: e => e.stats?.colheitas || 0 },
+  { id: 'safra_4',        cat: 'roca',     nome: 'Colheitadeira Humana', desc: 'Colha 2.500 vezes na fazenda',                    meta: 2500,  coins: 1200, vales: 4,  prog: e => e.stats?.colheitas || 0 },
+  { id: 'colheita_10k',   cat: 'roca',     nome: 'Grande Colheita',      desc: 'Colha 10.000 vezes na fazenda',                   meta: 10000, coins: 2500, vales: 8,  prog: e => e.stats?.colheitas || 0 },
+  { id: 'canteiros_10',   cat: 'roca',     nome: 'Horta Dobrada',        desc: 'Alcance 10 canteiros na fazenda',                 meta: 10,    coins: 350,  vales: 2,  prog: e => (e.canteiros || []).length },
+  { id: 'canteiros_20',   cat: 'roca',     nome: 'Latifúndio',           desc: 'Alcance 20 canteiros na fazenda',                 meta: 20,    coins: 1000, vales: 4,  prog: e => (e.canteiros || []).length },
+  { id: 'imperio_roca',   cat: 'roca',     nome: 'Império da Roça',      desc: 'Alcance 30 canteiros na fazenda',                 meta: 30,    coins: 2500, vales: 8,  prog: e => (e.canteiros || []).length },
+  { id: 'sementes_5',     cat: 'roca',     nome: 'Variedade no Campo',   desc: 'Libere 5 culturas diferentes na fazenda',         meta: 5,     coins: 450,  vales: 2,  prog: e => Object.keys(CULTURAS).filter(k => e.culturas?.[k]).length },
+  { id: 'sementes_todas', cat: 'roca',     nome: 'Catálogo Completo',    desc: 'Libere todas as 9 culturas da fazenda',           meta: 9,     coins: 1800, vales: 6,  prog: e => Object.keys(CULTURAS).filter(k => e.culturas?.[k]).length },
+
+  // ---- Fábricas & Maestria (13) ----
+  { id: 'fab_1',          cat: 'fabricas', nome: 'Primeira Fornada',     desc: 'Produza 15 receitas nas fábricas',                meta: 15,    coins: 200,  vales: 1,  prog: e => e.stats?.fabricas || 0 },
+  { id: 'fabricas',       cat: 'fabricas', nome: 'Mão na Massa',         desc: 'Produza 100 receitas nas fábricas',               meta: 100,   coins: 700,  vales: 3,  prog: e => e.stats?.fabricas || 0 },
+  { id: 'fab_400',        cat: 'fabricas', nome: 'Linha de Produção',    desc: 'Produza 400 receitas nas fábricas',               meta: 400,   coins: 1400, vales: 5,  prog: e => e.stats?.fabricas || 0 },
+  { id: 'fab_1200',       cat: 'fabricas', nome: 'Indústria Rural',      desc: 'Produza 1.200 receitas nas fábricas',             meta: 1200,  coins: 2500, vales: 8,  prog: e => e.stats?.fabricas || 0 },
+  { id: 'const_2',        cat: 'fabricas', nome: 'Obra a Todo Vapor',    desc: 'Construa 2 fábricas na fazenda',                  meta: 2,     coins: 350,  vales: 2,  prog: e => Object.keys(FABRICAS).filter(f => e.fabricas?.[f]).length },
+  { id: 'const_4',        cat: 'fabricas', nome: 'Polo Artesanal',       desc: 'Construa 4 fábricas na fazenda',                  meta: 4,     coins: 1000, vales: 4,  prog: e => Object.keys(FABRICAS).filter(f => e.fabricas?.[f]).length },
+  { id: 'const_todas',    cat: 'fabricas', nome: 'Parque Industrial',    desc: 'Construa todas as 6 fábricas da fazenda',         meta: 6,     coins: 2200, vales: 7,  prog: e => Object.keys(FABRICAS).filter(f => e.fabricas?.[f]).length },
+  { id: 'maestria',       cat: 'fabricas', nome: 'Mestre Artesão',       desc: 'Alcance Maestria ★ em qualquer fábrica',          meta: 1,     coins: 1000, vales: 5,  prog: e => Object.keys(FABRICAS).some(f => nivelMaestria(e, f) >= 1) ? 1 : 0 },
+  { id: 'maestria_2',     cat: 'fabricas', nome: 'Artesão Experiente',   desc: 'Alcance Maestria ★★ em qualquer fábrica',         meta: 1,     coins: 1800, vales: 6,  prog: e => Object.keys(FABRICAS).some(f => nivelMaestria(e, f) >= 2) ? 1 : 0 },
+  { id: 'lenda',          cat: 'fabricas', nome: 'Lenda da Roça',        desc: 'Alcance Maestria ★★★ em qualquer fábrica',        meta: 1,     coins: 3000, vales: 10, prog: e => Object.keys(FABRICAS).some(f => nivelMaestria(e, f) >= 3) ? 1 : 0 },
+  { id: 'mestre_tudo',    cat: 'fabricas', nome: 'Mestre de Tudo',       desc: 'Alcance Maestria ★ em todas as 6 fábricas',       meta: 6,     coins: 3500, vales: 10, prog: e => Object.keys(FABRICAS).filter(f => nivelMaestria(e, f) >= 1).length },
+  { id: 'mestres_1',      cat: 'fabricas', nome: 'Primeiro Especialista',desc: 'Contrate 1 Mestre de Fábrica',                    meta: 1,     coins: 600,  vales: 3,  prog: e => Object.keys(e.especialistas || {}).length },
+  { id: 'mestres',        cat: 'fabricas', nome: 'Equipe de Elite',      desc: 'Contrate 3 Mestres de Fábrica',                   meta: 3,     coins: 2000, vales: 6,  prog: e => Object.keys(e.especialistas || {}).length },
+
+  // ---- Bichos & Pomar (8) ----
+  { id: 'bichos_5',       cat: 'bichos',   nome: 'Bicho Feliz',          desc: 'Alimente ou recolha 5 vezes nos cercados',        meta: 5,     coins: 150,  vales: 1,  prog: e => e.stats?.bichos || 0 },
+  { id: 'bichos',         cat: 'bichos',   nome: 'Amigo dos Bichos',     desc: 'Alimente ou recolha 20 vezes nos cercados',       meta: 20,    coins: 500,  vales: 2,  prog: e => e.stats?.bichos || 0 },
+  { id: 'bichos_100',     cat: 'bichos',   nome: 'Pecuarista',           desc: 'Alimente ou recolha 100 vezes nos cercados',      meta: 100,   coins: 1200, vales: 4,  prog: e => e.stats?.bichos || 0 },
+  { id: 'bichos_350',     cat: 'bichos',   nome: 'Rei do Curral',        desc: 'Alimente ou recolha 350 vezes nos cercados',      meta: 350,   coins: 2200, vales: 7,  prog: e => e.stats?.bichos || 0 },
+  { id: 'bicharada_2',    cat: 'bichos',   nome: 'Bicharada Crescendo',  desc: 'Tenha 2 tipos diferentes de animais na fazenda',  meta: 2,     coins: 450,  vales: 2,  prog: e => Object.keys(BICHOS).filter(b => (e.bichos?.[b]?.length || 0) > 0).length },
+  { id: 'bicharada',      cat: 'bichos',   nome: 'Bicharada Completa',   desc: 'Tenha Galinha, Abelha, Vaca e Porco na fazenda',  meta: 4,     coins: 1500, vales: 5,  prog: e => Object.keys(BICHOS).filter(b => (e.bichos?.[b]?.length || 0) > 0).length },
+  { id: 'pomar_2',        cat: 'bichos',   nome: 'Sombra e Água Fresca', desc: 'Tenha 2 árvores plantadas no Pomar',              meta: 2,     coins: 500,  vales: 2,  prog: e => (e.arvores || []).length },
+  { id: 'pomar_farto',    cat: 'bichos',   nome: 'Pomar Farto',          desc: 'Tenha 6 árvores plantadas no Pomar',              meta: 6,     coins: 1200, vales: 4,  prog: e => (e.arvores || []).length },
+
+  // ---- Cargas, Balcão & Banquete (9) ----
+  { id: 'carga_1',        cat: 'cargas',   nome: 'Primeira Entrega',     desc: 'Despache 1 Carga Cooperativa completa',           meta: 1,     coins: 450,  vales: 2,  prog: e => e.stats?.cargas || 0 },
+  { id: 'cargas',         cat: 'cargas',   nome: 'Despachante da Roça',  desc: 'Despache 3 Cargas Cooperativas completas',        meta: 3,     coins: 1200, vales: 5,  prog: e => e.stats?.cargas || 0 },
+  { id: 'cargas_12',      cat: 'cargas',   nome: 'Rota Expressa',        desc: 'Despache 12 Cargas Cooperativas completas',       meta: 12,    coins: 1800, vales: 6,  prog: e => e.stats?.cargas || 0 },
+  { id: 'cargas_30',      cat: 'cargas',   nome: 'Barão da Logística',   desc: 'Despache 30 Cargas Cooperativas completas',       meta: 30,    coins: 2800, vales: 9,  prog: e => e.stats?.cargas || 0 },
+  { id: 'balcao_5',       cat: 'cargas',   nome: 'Bom Atendimento',      desc: 'Atenda 5 vizinhos no Balcão da fazenda',          meta: 5,     coins: 250,  vales: 1,  prog: e => e.stats?.balcao || 0 },
+  { id: 'balcao_25',      cat: 'cargas',   nome: 'Balcão Movimentado',   desc: 'Atenda 25 vizinhos no Balcão da fazenda',         meta: 25,    coins: 800,  vales: 3,  prog: e => e.stats?.balcao || 0 },
+  { id: 'balcao_80',      cat: 'cargas',   nome: 'Queridinho da Vila',   desc: 'Atenda 80 vizinhos no Balcão da fazenda',         meta: 80,    coins: 1800, vales: 6,  prog: e => e.stats?.balcao || 0 },
+  { id: 'gourmet_1',      cat: 'cargas',   nome: 'Primeiro Banquete',    desc: 'Complete 1 Banquete Gourmet da Vila',             meta: 1,     coins: 1500, vales: 5,  prog: e => e.stats?.banquetes || 0 },
+  { id: 'gourmet',        cat: 'cargas',   nome: 'Chef Gourmet',         desc: 'Complete 3 Banquetes Gourmet da Vila',            meta: 3,     coins: 3000, vales: 10, prog: e => e.stats?.banquetes || 0 },
+
+  // ---- Social, Comércio & Visitas (9) ----
+  { id: 'ajudas_1',       cat: 'social',   nome: 'Mão Amiga',            desc: 'Ajude 1 caixa (!) ou árvore de um amigo',         meta: 1,     coins: 250,  vales: 1,  prog: e => e.stats?.ajudas || 0 },
+  { id: 'ajudas',         cat: 'social',   nome: 'Bom Vizinho',          desc: 'Ajude 4 caixas (!) ou árvores de amigos',         meta: 4,     coins: 1000, vales: 5,  prog: e => e.stats?.ajudas || 0 },
+  { id: 'ajudas_12',      cat: 'social',   nome: 'Pilar da Vizinhança',  desc: 'Ajude 12 caixas (!) ou árvores de amigos',        meta: 12,    coins: 1800, vales: 6,  prog: e => e.stats?.ajudas || 0 },
+  { id: 'baus_3',         cat: 'social',   nome: 'Olho Vivo',            desc: 'Abra 3 Baús Misteriosos em visitas',              meta: 3,     coins: 300,  vales: 1,  prog: e => e.stats?.baus || 0 },
+  { id: 'baus',           cat: 'social',   nome: 'Caçador de Baús',      desc: 'Abra 15 Baús Misteriosos em visitas',             meta: 15,    coins: 900,  vales: 4,  prog: e => e.stats?.baus || 0 },
+  { id: 'baus_40',        cat: 'social',   nome: 'Explorador Nato',      desc: 'Abra 40 Baús Misteriosos em visitas',             meta: 40,    coins: 1800, vales: 6,  prog: e => e.stats?.baus || 0 },
+  { id: 'trocas_1',       cat: 'social',   nome: 'Primeiro Escambo',     desc: 'Conclua 1 troca 1:1 no Jornal',                   meta: 1,     coins: 300,  vales: 2,  prog: e => e.stats?.trocas || 0 },
+  { id: 'trocas',         cat: 'social',   nome: 'Rei do Escambo',       desc: 'Conclua 6 trocas 1:1 no Jornal',                  meta: 6,     coins: 900,  vales: 4,  prog: e => e.stats?.trocas || 0 },
+  { id: 'barraca_5',      cat: 'social',   nome: 'Feirante de Sucesso',  desc: 'Faça 5 vendas na sua Barraquinha',                meta: 5,     coins: 700,  vales: 3,  prog: e => e.stats?.vendasBarraca || 0 },
+
+  // ---- Marcos, Império & Estilo (11) ----
+  { id: 'marco_2',        cat: 'imperio',  nome: 'Sítio Inaugurado',     desc: 'Alcance o Marco 2 (Sítio)',                       meta: 2,     coins: 300,  vales: 2,  prog: e => marcoFazenda(e) },
+  { id: 'marco_3',        cat: 'imperio',  nome: 'Estância Próspera',    desc: 'Alcance o Marco 3 (Estância)',                    meta: 3,     coins: 800,  vales: 3,  prog: e => marcoFazenda(e) },
+  { id: 'marco_4',        cat: 'imperio',  nome: 'Grande Fazenda',       desc: 'Alcance o Marco 4 (Fazenda)',                     meta: 4,     coins: 1500, vales: 5,  prog: e => marcoFazenda(e) },
+  { id: 'fartus',         cat: 'imperio',  nome: 'Fazenda Fartus',       desc: 'Alcance o Marco 5 (Fazenda Fartus)',              meta: 5,     coins: 2500, vales: 8,  prog: e => marcoFazenda(e) },
+  { id: 'terreno_2',      cat: 'imperio',  nome: 'Mais Espaço',          desc: 'Amplie o terreno da fazenda pro Nível 2',         meta: 2,     coins: 600,  vales: 2,  prog: e => e.niveis?.terreno || 0 },
+  { id: 'terreno_4',      cat: 'imperio',  nome: 'Estância Monumental',  desc: 'Amplie o terreno da fazenda pro Nível 4',         meta: 4,     coins: 2000, vales: 6,  prog: e => e.niveis?.terreno || 0 },
+  { id: 'bar_caprichado', cat: 'imperio',  nome: 'Bar Caprichado',       desc: 'Melhore o Bar até o nível 2 (Cozinha caprichada)',meta: 2,     coins: 1800, vales: 6,  prog: e => e.niveis?.bar || 0 },
+  { id: 'decorador_1',    cat: 'imperio',  nome: 'Toque Pessoal',        desc: 'Coloque 1 decoração na fazenda',                  meta: 1,     coins: 250,  vales: 1,  prog: e => Object.keys(e.fazendaDecor || {}).filter(k => e.fazendaDecor[k]).length },
+  { id: 'decorador',      cat: 'imperio',  nome: 'Fazenda Decorada',     desc: 'Coloque 4 decorações diferentes na fazenda',      meta: 4,     coins: 1000, vales: 4,  prog: e => Object.keys(e.fazendaDecor || {}).filter(k => e.fazendaDecor[k]).length },
+  { id: 'estacoes',       cat: 'imperio',  nome: 'Quatro Estações',      desc: 'Libere todas as 4 estações do ano',               meta: 4,     coins: 1500, vales: 5,  prog: e => Object.keys(TEMAS_FAZENDA).filter(t => e.fazendaTemas?.[t]).length },
+  { id: 'checkin_7',      cat: 'imperio',  nome: 'Semana Completa',      desc: 'Chegue ao Dia 7 no Calendário Diário',            meta: 7,     coins: 1200, vales: 4,  prog: e => e.checkin?.seq || 0 },
 ];
 export function conquistasProntas(e) {
   if (!e) return 0;
@@ -3803,6 +3863,7 @@ Object.assign(acoes, {
     ganhar(e, paga);
     e.balcao[i] = { volta: agora + BALCAO.espera };
     const drop = tentarDropMaterial(e, agora, 0.12, false, 'balcao', 5 * MIN);
+    contarStat(e, 'balcao', 1);
     ativarAlavancaQuente(e, 60, agora);
     return { ok: true, valor: paga, drop };
   },
@@ -4291,6 +4352,7 @@ export function venderDaBarraca(e, vaga) {
   e.barraca[vaga] = null;
   if (e.barracaDestaque?.vaga === vaga) e.barracaDestaque = null;
   ganhar(e, o.preco);
+  contarStat(e, 'vendasBarraca', 1);
   return o;
 }
 // No dono da carga, marca a caixa como cheia pelo amigo.

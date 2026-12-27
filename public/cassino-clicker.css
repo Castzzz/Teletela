@@ -1130,3 +1130,44 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) .ck-chamado { animation
   75%  { opacity: 1; transform: translateY(-22px) scale(1); }
   100% { opacity: 0; transform: translateY(-36px) scale(.9); }
 }
+
+/* ============================================================================
+   LEGIBILIDADE NO CASSINO — ESCALA CONFORTÁVEL EM LABELS E COMPONENTES COMPACTOS
+   ============================================================================ */
+.ck-placar-rotulo { font-size: .82rem; }
+.ck-placar-rotulo .ck-badge { font-size: .76rem; }
+.ck-fps, .ck-mult { font-size: .84rem; }
+.ck-slot-dica { font-size: .84rem; }
+.ck-compras-cab { font-size: .86rem; }
+.ck-lote button { font-size: .82rem; }
+.ck-compra-nome small { font-size: .84rem; }
+.ck-marco-linha small { font-size: .78rem; }
+.ck-preco-q { font-size: .8rem; }
+
+/* Elevador e placa de andar */
+.ck-elevador-titulo { font-size: .76rem; }
+.ck-piso small { font-size: .78rem; }
+.ck-piso .ck-sigla { font-size: .86rem; }
+.ck-piso.vip .ck-sigla { font-size: .74rem; }
+.ck-placa-txt small { font-size: .82rem; }
+.ck-placa-andar .ck-sigla { font-size: .78rem; }
+
+/* Melhorias rápidas, sinergias, harmonização e guardadas */
+.ck-up-cab { font-size: .82rem; }
+.ck-up-ver { font-size: .8rem; }
+.ck-up-slot small { font-size: .76rem; }
+.ck-ph-pct { font-size: .78rem; }
+.ck-guardadas li b { font-size: .86rem; }
+.ck-guardadas li small { font-size: .82rem; }
+.ck-missao, .ck-obra, .ck-sup-ok, .loja-linha .loja-dica-estado { font-size: .84rem; }
+.ck-harm-dica, .ck-cb-desc { font-size: .84rem; }
+.ck-harm-sigla { font-size: .8rem; }
+.ck-harm-pill { font-size: .82rem; }
+.ck-fb-txt small { font-size: .82rem; }
+
+/* Cardápio do Bar e tags */
+.cardapio-col-titulo small { font-size: .84rem; }
+.cardapio-nome small, .cardapio-conta small, .cardapio-opcao small { font-size: .82rem; }
+.cardapio-conta, .cardapio-harm { font-size: .86rem; }
+.cardapio-tier, .cardapio-fav { font-size: .78rem; }
+.loja-marco-sinergia { font-size: .84rem; }

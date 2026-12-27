@@ -2034,8 +2034,8 @@ test('6.0: receitas por Marco (toda fábrica nasce com 2-4 receitas ativas, bloq
   assert.match(R.acoes.produzir(e1, 'cappuccino', t).erro, /Marco 4/);
 });
 
-test('6.0: Banquete Gourmet da Vila (Marco 5) e 20 conquistas', () => {
-  assert.equal(R.CONQUISTAS.length, 20);
+test('6.0: Banquete Gourmet da Vila (Marco 5) e 60 conquistas', () => {
+  assert.equal(R.CONQUISTAS.length, 60);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cassino-banquete-'));
   try {
     const srv = montar({ diretorio: dir, teste: true });
@@ -2139,8 +2139,8 @@ test('6.0: check-in diário 7 dias, Festa na Roça, estrelas intermediárias e B
   eEst.culturas.cana = eEst.culturas.morango = eEst.culturas.laranja = eEst.culturas.cafe = true;
   assert.equal(R.marcoFazenda(eEst), 5);
   assert.equal(R.estrelasGanhas(eEst), 2, 'Marco 5 dá +1 estrela');
-  for (let i = 0; i < 15; i++) eEst.conquistas[R.CONQUISTAS[i].id] = true;
-  assert.equal(R.estrelasGanhas(eEst), 3, '15 conquistas dão +1 estrela');
+  for (let i = 0; i < R.CONQUISTAS_META_ESTRELA; i++) eEst.conquistas[R.CONQUISTAS[i].id] = true;
+  assert.equal(R.estrelasGanhas(eEst), 3, `${R.CONQUISTAS_META_ESTRELA} conquistas dão +1 estrela`);
 
   // 4) Banquete 24h e sem exigir pratos de fábrica ainda não construída (ex: sem Cozinha/Confeitaria)
   assert.equal(R.BANQUETE.prazo, 24 * R.HORA);
