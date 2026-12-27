@@ -1,4 +1,4 @@
-/* Aviso geral do dono: uma faixa da largura dos painéis, embaixo da barra de cima. O resto do app
+/* Avisos gerais do dono: uma faixa da largura dos painéis, embaixo da barra de cima. O resto do app
    encolhe a altura dela (--aviso-h, medida no aviso-geral.js), então nada fica tapado. */
 .aviso-faixa {
   --tom: var(--accent-brand);
@@ -25,6 +25,39 @@
 .aviso-fechar .icon-svg { width: 16px; height: 16px; }
 .aviso-fechar:hover { background: var(--bg-hover); color: var(--text-header); }
 .aviso-fechar:focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 1px; }
+
+/* "+2" na faixa: abre a lista com todos. */
+.aviso-mais { flex: none; min-width: 32px; padding: 4px 9px; border-radius: var(--radius-pill); color: var(--text-header); font-size: 13px; font-weight: 650; }
+.aviso-mais[hidden] { display: none; }
+.aviso-mais:hover { background: var(--bg-hover); }
+.aviso-mais:focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 1px; }
+
+/* ---------- Ícone na barra e lista ---------- */
+.btn-avisos { position: relative; }
+.btn-avisos.tem-novo::after { content: ''; position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent-brand); box-shadow: 0 0 0 2px var(--bg-primary); }
+.btn-avisos[aria-expanded="true"] { color: var(--accent-brand); }
+.avisos-lista {
+  position: fixed; inset: auto; margin: 0; width: 360px; max-height: min(480px, calc(100vh - 90px)); overflow-y: auto; padding: 14px 16px;
+  border: 1px solid var(--border-medium); border-radius: 14px; background: var(--bg-secondary); color: var(--text-normal); box-shadow: 0 14px 40px rgb(0 0 0 / .35);
+}
+.avisos-lista header { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
+.avisos-lista h2 { margin: 0; color: var(--text-header); font-size: 15px; }
+#avisos-lista-editar { padding: 4px 8px; margin-right: -8px; border-radius: 8px; color: var(--text-link, var(--accent-brand)); font-size: 13px; font-weight: 600; }
+#avisos-lista-editar:hover { background: var(--bg-hover); }
+#avisos-lista-editar[hidden], #avisos-lista-vazia[hidden] { display: none; }
+#avisos-lista-vazia { margin: 8px 0 2px; color: var(--text-muted); font-size: 14px; }
+#avisos-lista-itens { margin: 0; padding: 0; list-style: none; }
+#avisos-lista-itens li { --tom: var(--accent-brand); display: flex; gap: 12px; padding: 13px 0; }
+#avisos-lista-itens li[data-tipo="atualizacao"] { --tom: var(--accent-yellow); }
+#avisos-lista-itens li + li { border-top: 1px solid var(--border-subtle); }
+#avisos-lista-itens div { flex: 1; min-width: 0; }
+#avisos-lista-itens li[data-tipo="aviso"] .aviso-titulo { display: none; }
+#avisos-lista-itens li[data-tipo="aviso"] p { margin-top: 0; }
+#avisos-lista-itens li:last-child, .sug-item:last-child { padding-bottom: 0; }
+#avisos-lista-itens p { margin: 5px 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+#avisos-lista-itens small { color: var(--text-muted); font-size: 12px; }
+:root[data-vidro] .avisos-lista { border-color: var(--vidro-borda); border-radius: 18px; background: var(--vidro-reflexo), rgb(var(--vidro-base) / .96); box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 14px 40px rgb(0 0 0 / .45); }
+:root[data-visual="terminal"] .avisos-lista { border-radius: 2px; font-family: var(--term-fonte); }
 
 /* Em cima de um jogo ou transmissão em tela cheia: solta, no alto e opaca. */
 .aviso-faixa[popover] {
@@ -57,13 +90,18 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) .aviso-faixa { animatio
 :root[data-visual="terminal"] :is(.aviso-quando, .aviso-fechar) { border-radius: 2px; }
 
 /* ---------- Aba Avisos ---------- */
-.form-group.aviso-no-ar { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
 .form-group.aviso-no-ar[hidden], .aviso-form [hidden] { display: none; }
-.aviso-no-ar > div { min-width: 0; }
-.aviso-no-ar strong { color: var(--text-header); font-size: 13px; }
-.aviso-no-ar p { margin: 4px 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
-.aviso-no-ar small { color: var(--text-muted); font-size: 12px; }
-.aviso-no-ar .btn-secondary { flex: none; }
+.aviso-rotulo strong { color: var(--text-header); font-size: 14px; }
+#aviso-no-ar-conta { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+#aviso-no-ar-lista { margin: 0; padding: 0; list-style: none; }
+#aviso-no-ar-lista li { --tom: var(--accent-brand); display: flex; align-items: center; gap: 14px; padding: 12px 0; }
+#aviso-no-ar-lista li[data-tipo="atualizacao"] { --tom: var(--accent-yellow); }
+#aviso-no-ar-lista li + li { border-top: 1px solid var(--border-subtle); }
+#aviso-no-ar-lista li:last-child { padding-bottom: 0; }
+#aviso-no-ar-lista div { flex: 1; min-width: 0; }
+#aviso-no-ar-lista p { margin: 0 0 4px; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+#aviso-no-ar-lista small { color: var(--text-muted); font-size: 12px; }
+#aviso-no-ar-lista .btn-secondary { flex: none; }
 .aviso-form { display: flex; flex-direction: column; gap: 18px; }
 .aviso-tipos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; padding: 0; border: 0; }
 .aviso-tipos legend, .aviso-legenda { display: block; margin-bottom: 8px; padding: 0; color: var(--text-muted); font-size: 13px; font-weight: 600; }
@@ -78,12 +116,38 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) .aviso-faixa { animatio
 .aviso-campo > label { display: block; margin-bottom: 8px; }
 .aviso-campo :is(select, input) { width: 100%; }
 .aviso-rotulo { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
-#aviso-letras { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-#aviso-texto { width: 100%; min-height: 84px; resize: vertical; font-family: inherit; line-height: 1.45; }
+.aviso-letras { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+:is(#aviso-texto, #sug-texto) { width: 100%; min-height: 84px; resize: vertical; font-family: inherit; line-height: 1.45; }
 .aviso-linha { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .aviso-previa { margin: 0; padding-right: 16px; }
-#aviso-publicar { align-self: flex-start; }
-#aviso-status:empty { display: none; }
+:is(#aviso-publicar, #sug-enviar) { align-self: flex-start; }
+:is(#aviso-status, #sug-status, #sug-vazia):empty { display: none; }
+
+/* ---------- Bugs e ideias ---------- */
+#sug-quem { margin: -6px 0 0; }
+.sug-conta { display: grid; place-items: center; min-width: 20px; height: 20px; margin-left: auto; padding: 0 6px; border-radius: 10px; background: var(--accent-red); color: #fff; font-size: 12px; font-weight: 700; }
+.sug-conta[hidden] { display: none; }
+#btn-open-settings { position: relative; }
+#btn-open-settings.tem-novas::after { content: ''; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent-red); }
+/* Quem lê a caixa entra aqui pra ler: a lista vem antes do formulário. */
+[data-settings-section="sugestoes"].sug-leitor:not(.hidden) { display: flex; flex-direction: column; }
+.sug-leitor .sug-caixa { order: 1; }
+.sug-leitor #sug-form { order: 2; }
+.sug-caixa .aviso-rotulo { align-items: center; gap: 12px; }
+.sug-filtro { display: flex; flex: none; gap: 4px; }
+.sug-filtro button { padding: 5px 11px; border-radius: var(--radius-pill); color: var(--text-muted); font-size: 13px; font-weight: 600; }
+.sug-filtro button:hover { background: var(--bg-hover); }
+.sug-filtro button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent-brand) 22%, transparent); color: var(--text-header); }
+#sug-lista { margin: 0; padding: 0; list-style: none; }
+.sug-item { display: flex; align-items: flex-start; gap: 14px; padding: 14px 0; }
+.sug-item + .sug-item { border-top: 1px solid var(--border-subtle); }
+.sug-item > .icon-svg { flex: none; width: 19px; height: 19px; margin-top: 1px; color: var(--accent-yellow); }
+.sug-item[data-tipo="bug"] > .icon-svg { color: var(--accent-red); }
+.sug-item > div:not(.sug-acoes) { flex: 1; min-width: 0; }
+.sug-item p { margin: 0 0 5px; color: var(--text-normal); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sug-item small { color: var(--text-muted); font-size: 12px; }
+.sug-item small b { color: var(--text-header); }
+.sug-acoes { display: flex; flex: none; gap: 6px; }
 
 @media (max-width: 760px) {
   /* A barra de cima não existe no celular: a faixa fica logo abaixo do cabeçalho fixo. */
@@ -92,7 +156,17 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) .aviso-faixa { animatio
   .aviso-corpo { flex-basis: calc(100% - 90px); }
   .aviso-titulo { display: block; margin: 0; }
   .aviso-faixa:not(.aviso-previa) .aviso-fechar { order: 1; width: 44px; height: 44px; margin: -6px -4px -6px 0; }
-  .aviso-quando { order: 2; margin-left: 31px; }
+  .aviso-faixa .aviso-quando { order: 2; margin-left: 31px; }
+  #avisos-lista-itens .aviso-titulo { display: inline; margin-right: 10px; }
+  /* Com mais um ícone no cabeçalho o nome não cabia: sai o logo. */
+  body:has(#btn-mobile-avisos:not(.hidden)) .mobile-brand { display: none; }
   .aviso-linha { grid-template-columns: 1fr; }
-  #aviso-publicar { align-self: stretch; }
+  :is(#aviso-publicar, #sug-enviar) { align-self: stretch; }
+  .aviso-mais { order: 1; min-height: 32px; }
+  .avisos-lista { width: calc(100vw - 24px); }
+  /* Na conversa e na call o cabeçalho já está cheio. */
+  body:is([data-mobile-view="chat"], [data-mobile-view="sala"]) #btn-mobile-avisos { display: none; }
+  .sug-item { flex-wrap: wrap; }
+  .sug-acoes { width: 100%; padding-left: 33px; }
+  .sug-acoes button { min-height: 40px; }
 }

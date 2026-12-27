@@ -1,10 +1,11 @@
 import { confirmar } from './confirmar.js';
 
-// Aviso geral do dono: a faixa que todo mundo vê embaixo da barra de cima e, nas configurações,
-// a aba Avisos (só do dono). As regras (quem pode, quando some) ficam no servidor.
+// Avisos gerais do dono (até 3): a faixa embaixo da barra de cima mostra o mais importante ainda não
+// lido, o ícone na barra abre a lista e, nas configurações, fica a aba Avisos (só do dono). As regras (quem pode, quando some) ficam no servidor.
 const MIN = 60_000;
-const VISTO = 'teletela-aviso-fechado';
+const VISTO = 'teletela-avisos-lidos';
 const NA_TELA_CHEIA = 14_000;
+export const AVISOS_MAX = 3;
 export const AVISO_MAX = 240;
 export const TEXTO_ATUALIZACAO = 'Vou atualizar o servidor. A conexão cai por alguns segundos e volta sozinha.';
 const svg = d => `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -38,7 +39,7 @@ export function minutosAte(hora, agora = new Date()) {
 export function setupAvisoGeral({ socket, state, showToast }) {
   const $ = id => document.getElementById(id);
   const raiz = document.documentElement, faixa = $('aviso-geral');
-  let aviso = null, suportado = false, desvio = 0, ocupado = false, relogioCheia = 0;
+  let avisos = [], aviso = null, suportado = false, desvio = 0, ocupado = false, relogioCheia = 0;
   const agora = () => Date.now() + desvio;
 
   // ---------- Faixa ----------
@@ -52,9 +53,15 @@ export function setupAvisoGeral({ socket, state, showToast }) {
     q.hidden = !quando;
   }
   // Quem fechou a faixa cedo ainda precisa saber que a atualização é agora: ela volta uma vez no fim.
-  const fase = () => (aviso?.em && aviso.em - agora() <= 2 * MIN ? 'fim' : 'inicio');
-  const chave = () => `${aviso.id}:${fase()}`;
-  const fechado = () => { try { return localStorage.getItem(VISTO) === chave(); } catch { return false; } };
+  const chave = a => `${a.id}:${a.em && a.em - agora() <= 2 * MIN ? 'fim' : 'inicio'}`;
+  let lidos = [];
+  try { const salvo = JSON.parse(localStorage.getItem(VISTO)); if (Array.isArray(salvo)) lidos = salvo; } catch {}
+  const lido = a => lidos.includes(chave(a));
+  function ler(quais) {
+    lidos = [...lidos.filter(c => avisos.some(a => c.startsWith(a.id))), ...quais.map(chave)];
+    try { localStorage.setItem(VISTO, JSON.stringify(lidos)); } catch {}
+    desenhar();
+  }
   const telaCheia = () => Boolean(document.fullscreenElement) || document.body.classList.contains('stage-fullscreen');
 
   function medir() {
@@ -76,37 +83,92 @@ export function setupAvisoGeral({ socket, state, showToast }) {
   let mostrada = '';
   function desenhar() {
     // Caiu perto da hora marcada: é a atualização. Longe dela é só a internet da pessoa.
-    const caiu = aviso?.tipo === 'atualizacao' && !socket.connected && (!aviso.em || aviso.em - agora() <= 15 * MIN);
-    const visivel = Boolean(aviso) && (caiu || !fechado());
-    if (!visivel) { soltar(); faixa.hidden = true; mostrada = ''; medir(); return; }
+    const caiu = !socket.connected && avisos.find(a => a.tipo === 'atualizacao' && (!a.em || a.em - agora() <= 15 * MIN));
+    const novos = avisos.filter(a => !lido(a));
+    aviso = caiu || novos.find(a => a.tipo === 'atualizacao') || novos[0] || null;
+    desenharLista(novos.length);
+    if (!aviso) { soltar(); faixa.hidden = true; mostrada = ''; medir(); return; }
     preencher(faixa, aviso, caiu ? 'atualizando, já volta' : textoQuando(aviso.em, agora()));
+    const outros = novos.filter(a => a !== aviso).length;
+    mais.hidden = !outros || telaCheia(); mais.textContent = `+${outros}`;
+    mais.setAttribute('aria-label', `Ver mais ${outros} ${outros === 1 ? 'aviso' : 'avisos'}`);
     faixa.hidden = false;
-    const nova = mostrada !== chave();
-    mostrada = chave();
+    const nova = mostrada !== chave(aviso);
+    mostrada = chave(aviso);
     if (!telaCheia()) soltar();
     else if (nova) flutuar();
     medir();
   }
-  faixa.querySelector('.aviso-fechar').addEventListener('click', () => {
-    try { localStorage.setItem(VISTO, chave()); } catch {}
-    soltar(); faixa.hidden = true; mostrada = ''; medir();
+  faixa.querySelector('.aviso-fechar').addEventListener('click', () => { if (aviso) ler([aviso]); });
+
+  // ---------- Ícone na barra de cima e lista ----------
+  const mais = faixa.querySelector('.aviso-mais'), lista = $('avisos-lista'), botoes = [$('btn-avisos'), $('btn-mobile-avisos')];
+  let desenhados = '';
+  const quandoDe = a => (a.em ? textoQuando(a.em, agora()) : '');
+  function desenharLista(novos) {
+    const dono = state.isOwner === true;
+    for (const botao of botoes) {
+      // Sem aviso o ícone some; pro dono ele fica, como atalho pra escrever.
+      botao.classList.toggle('hidden', !avisos.length && !(dono && suportado));
+      botao.classList.toggle('tem-novo', novos > 0);
+      botao.setAttribute('aria-label', novos ? `Avisos, ${novos} ${novos === 1 ? 'novo' : 'novos'}` : 'Avisos');
+    }
+    $('avisos-lista-vazia').hidden = avisos.length > 0;
+    $('avisos-lista-editar').hidden = !dono;
+    const itens = $('avisos-lista-itens'), marca = avisos.map(a => a.id).join();
+    if (marca !== desenhados) {
+      desenhados = marca;
+      itens.replaceChildren(...avisos.map(() => {
+        const li = document.createElement('li');
+        li.innerHTML = '<span class="aviso-icone" aria-hidden="true"></span><div><strong class="aviso-titulo"></strong><span class="aviso-quando"></span><p class="aviso-texto"></p><small></small></div>';
+        return li;
+      }));
+    }
+    avisos.forEach((a, i) => {
+      preencher(itens.children[i], a, quandoDe(a));
+      itens.children[i].querySelector('small').textContent = publicadoEm(a);
+    });
+  }
+  const publicadoEm = a => {
+    const dia = new Date(a.criadoEm), hoje = dia.toDateString() === new Date(agora()).toDateString();
+    return `${hoje ? 'Hoje' : dia.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${horaDe(a.criadoEm)}`;
+  };
+  for (const botao of botoes) botao.popoverTargetElement = lista;
+  mais.addEventListener('click', () => lista.showPopover());
+  lista.addEventListener('beforetoggle', event => {
+    if (event.newState !== 'open') return;
+    // Escondido, o botão mede zero; vale o que estiver na tela.
+    const r = botoes.map(b => b.getBoundingClientRect()).find(b => b.width) || { right: innerWidth - 12, bottom: 56 };
+    lista.style.top = `${Math.round(r.bottom + 8)}px`;
+    // No celular a lista ocupa a largura toda, esteja o botão onde estiver.
+    lista.style.right = `${innerWidth <= 760 ? 12 : Math.max(12, Math.round(innerWidth - r.right))}px`;
+  });
+  lista.addEventListener('toggle', event => {
+    for (const botao of botoes) botao.setAttribute('aria-expanded', String(event.newState === 'open'));
+    if (event.newState === 'open') ler(avisos);
+  });
+  $('avisos-lista-editar').addEventListener('click', () => {
+    lista.hidePopover(); $('btn-open-settings').click(); $('settings-tab-avisos').click();
   });
   // Entrar na tela cheia com o aviso já lido não repete; sair devolve a faixa pro lugar.
   document.addEventListener('fullscreenchange', desenhar);
   new ResizeObserver(() => requestAnimationFrame(medir)).observe(faixa);
-  setInterval(() => { if (aviso) { desenhar(); renderNoAr(); } }, 5000);
+  setInterval(() => { if (avisos.length) { desenhar(); renderNoAr(); } }, 5000);
 
-  function receber(novo) {
-    aviso = novo || null;
-    if (aviso) desvio = aviso.agora - Date.now();
-    desenhar(); render();
+  function receber(novos) {
+    // Atualização sempre em cima: é a que tem hora.
+    avisos = Array.isArray(novos?.lista) ? [...novos.lista].sort((a, b) => (b.tipo === 'atualizacao') - (a.tipo === 'atualizacao')) : [];
+    if (novos) desvio = novos.agora - Date.now();
+    // Aviso que chega com a lista aberta já está sendo lido.
+    if (lista.matches(':popover-open')) ler(avisos); else desenhar();
+    render();
   }
   socket.on('room-info', info => {
     if (!info?.assetKey) return;
-    suportado = 'avisoGeral' in info;
-    receber(info.avisoGeral);
+    suportado = 'avisosGerais' in info;
+    receber(info.avisosGerais);
   });
-  socket.on('aviso-geral', receber);
+  socket.on('avisos-gerais', receber);
   socket.on('connect', desenhar);
   socket.on('disconnect', () => { desenhar(); render(); });
 
@@ -116,15 +178,29 @@ export function setupAvisoGeral({ socket, state, showToast }) {
   const tipo = () => form.elements['aviso-tipo'].value;
   const daqui = () => (quando.value === 'hora' ? minutosAte(hora.value) : quando.value === '' ? null : Number(quando.value));
 
+  let noAr = '';
   function renderNoAr() {
-    const el = $('aviso-no-ar');
-    el.hidden = !aviso;
-    if (!aviso) return;
-    const t = agora();
-    $('aviso-no-ar-texto').textContent = aviso.texto;
-    $('aviso-no-ar-info').textContent = `${TITULOS[aviso.tipo]} publicada às ${horaDe(aviso.criadoEm)}`.replace('Aviso publicada', 'Aviso publicado')
-      + (aviso.em ? ` · ${textoQuando(aviso.em, t)}` : '')
-      + (aviso.tipo === 'atualizacao' ? ' · some quando o servidor voltar' : aviso.ate ? ` · some ${textoQuando(aviso.ate, t)}` : ' · fica até você tirar');
+    const el = $('aviso-no-ar'), t = agora(), marca = avisos.map(a => a.id).join();
+    el.hidden = !avisos.length;
+    $('aviso-no-ar-conta').textContent = `${avisos.length} de ${AVISOS_MAX}`;
+    if (marca !== noAr) {
+      noAr = marca;
+      $('aviso-no-ar-lista').replaceChildren(...avisos.map(a => {
+        const li = document.createElement('li');
+        li.innerHTML = `<span class="aviso-icone" aria-hidden="true">${ICONES[a.tipo]}</span><div><p></p><small></small></div><button type="button" class="btn-secondary">Tirar do ar</button>`;
+        li.dataset.tipo = a.tipo; li.querySelector('p').textContent = a.texto;
+        li.querySelector('button').addEventListener('click', async () => {
+          if (await confirmar('Tirar o aviso do ar? Ele some da tela de todo mundo.', { confirmar: 'Tirar do ar' })) pedir('aviso-geral-tirar', { id: a.id }, 'Aviso tirado do ar.');
+        });
+        return li;
+      }));
+    }
+    avisos.forEach((a, i) => {
+      const li = $('aviso-no-ar-lista').children[i];
+      li.querySelector('button').disabled = ocupado || !socket.connected;
+      li.querySelector('small').textContent = [TITULOS[a.tipo], quandoDe(a),
+        a.tipo === 'atualizacao' ? 'some quando o servidor voltar' : a.ate ? `some ${textoQuando(a.ate, t)}` : 'fica até você tirar'].filter(Boolean).join(' · ');
+    });
   }
   function render() {
     const dono = state.isOwner === true;
@@ -139,10 +215,11 @@ export function setupAvisoGeral({ socket, state, showToast }) {
     const conteudo = texto.value.trim() || (atualiza ? TEXTO_ATUALIZACAO : '');
     const min = atualiza ? daqui() : null, semHora = atualiza && quando.value === 'hora' && min === null;
     preencher(previa, { tipo: tipo(), texto: conteudo || 'Seu aviso aparece assim.' }, min === null ? '' : textoQuando(Date.now() + min * MIN, Date.now()));
-    publicar.disabled = ocupado || !suportado || !socket.connected || !conteudo || semHora;
-    publicar.textContent = aviso ? 'Trocar o aviso no ar' : 'Mostrar pra todo mundo';
-    $('aviso-tirar').disabled = ocupado || !socket.connected;
-    status.textContent = suportado ? '' : 'O servidor precisa ser atualizado pra mostrar avisos.';
+    // Atualização é uma só: a nova troca a que está no ar e não gasta vaga.
+    const troca = atualiza && avisos.some(a => a.tipo === 'atualizacao'), cheio = !troca && avisos.length >= AVISOS_MAX;
+    publicar.disabled = ocupado || !suportado || !socket.connected || !conteudo || semHora || cheio;
+    publicar.textContent = troca ? 'Trocar a atualização no ar' : 'Mostrar pra todo mundo';
+    status.textContent = !suportado ? 'O servidor precisa ser atualizado pra mostrar avisos.' : cheio ? `Já tem ${AVISOS_MAX} avisos no ar. Tire um pra colocar outro.` : '';
     renderNoAr();
   }
   async function pedir(evento, dados, certo) {
@@ -164,9 +241,6 @@ export function setupAvisoGeral({ socket, state, showToast }) {
     const dados = tipo() === 'atualizacao' ? { daqui: daqui() } : { dura: Number(dura.value) };
     if (await pedir('aviso-geral-publicar', { tipo: tipo(), texto: texto.value, ...dados }, 'Aviso no ar pra todo mundo.')) { texto.value = ''; render(); }
   });
-  $('aviso-tirar').addEventListener('click', async () => {
-    if (await confirmar('Tirar o aviso do ar? Ele some da tela de todo mundo.', { confirmar: 'Tirar do ar' })) pedir('aviso-geral-tirar', {}, 'Aviso tirado do ar.');
-  });
-  socket.on('permissions-state', () => queueMicrotask(render));
-  render();
+  socket.on('permissions-state', () => queueMicrotask(() => { desenhar(); render(); }));
+  desenhar(); render();
 }

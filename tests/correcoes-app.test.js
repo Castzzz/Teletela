@@ -44,7 +44,9 @@ test('senha da sala manda room-info completo; canal de texto só some depois de 
 
   const chegou = info();
   assert.equal((await emit('admin-set-room-password', { password: 'senha-teste' })).success, true);
-  assert.deepEqual(await chegou, { ...primeiro, hasPassword: true });
+  // a hora do servidor vai junto dos avisos e muda entre os dois
+  const semHora = i => ({ ...i, avisosGerais: i.avisosGerais.lista });
+  assert.deepEqual(semHora(await chegou), { ...semHora(primeiro), hasPassword: true });
 
   // Uma pasta no lugar do temporário faz a gravação falhar.
   const trava = path.join(data, 'channels.json.tmp');

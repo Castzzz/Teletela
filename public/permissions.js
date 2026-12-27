@@ -2,7 +2,8 @@ import { confirmar } from './confirmar.js';
 export const permissionLabels = {
   kickMembers: 'Tirar pessoas da call', moveMembers: 'Mover pessoas entre calls',
   muteMembers: 'Mutar pessoas', deafenMembers: 'Ensurdecer pessoas', manageChannels: 'Gerenciar canais e visibilidade',
-  manageRoles: 'Gerenciar cargos abaixo do seu', manageServer: 'Gerenciar imagem, senha e entrada do servidor', manageMessages: 'Moderar mensagens e soundboard'
+  manageRoles: 'Gerenciar cargos abaixo do seu', manageServer: 'Gerenciar imagem, senha e entrada do servidor', manageMessages: 'Moderar mensagens e soundboard',
+  readFeedback: 'Ler os bugs e ideias que a galera manda'
 };
 
 export function hasPermission(state, permission) {

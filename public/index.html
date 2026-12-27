@@ -83,6 +83,7 @@
     <button type="button" id="mobile-back" class="mobile-icon-button" aria-label="Voltar aos canais"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
     <img class="mobile-brand" src="icon.png" alt="" />
     <div class="mobile-header-copy"><strong id="mobile-page-title">Teletela</strong><span id="mobile-page-subtitle">Seu ponto de encontro</span><button type="button" id="mobile-rec" class="mobile-rec hidden" data-gravacao-abrir title="Esta call está sendo gravada" aria-label="Esta call está sendo gravada: abrir a gravação">REC</button></div>
+    <button type="button" id="btn-mobile-avisos" class="mobile-icon-button btn-avisos hidden" aria-label="Avisos" aria-expanded="false"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v3a1 1 0 0 0 1 1h3l8 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M18.5 9.5a4 4 0 0 1 0 6M7 15v4a1.5 1.5 0 0 0 3 0v-2.5"/></svg></button>
     <button type="button" id="mobile-create-channel" class="mobile-icon-button" aria-label="Criar canal"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <button type="button" id="mobile-open-chat" class="mobile-icon-button" aria-label="Abrir chat da call"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11a8 8 0 0 1-8 8H7l-5 3 2-6a8 8 0 1 1 17-5z"/></svg></button>
     <button type="button" class="mobile-icon-button" data-mobile-proxy="btn-chat-search" aria-label="Buscar mensagens"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
@@ -192,11 +193,17 @@
       <button id="btn-toggle-chat" class="btn-topbar-tool hidden" title="Alternar Chat do Canal" aria-expanded="false">
         <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg> Chat
       </button>
+      <button type="button" id="btn-avisos" class="btn-control-icon btn-avisos hidden" title="Avisos" aria-label="Avisos" aria-expanded="false"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v3a1 1 0 0 0 1 1h3l8 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M18.5 9.5a4 4 0 0 1 0 6M7 15v4a1.5 1.5 0 0 0 3 0v-2.5"/></svg></button>
     </div>
   </header>
 
-  <!-- Aviso geral do dono (aviso-geral.js) -->
-  <div id="aviso-geral" class="aviso-faixa" role="status" hidden><span class="aviso-icone" aria-hidden="true"></span><p class="aviso-corpo"><strong class="aviso-titulo"></strong><span class="aviso-texto"></span></p><span class="aviso-quando" hidden></span><button type="button" class="aviso-fechar" title="Fechar o aviso" aria-label="Fechar o aviso"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <!-- Avisos gerais do dono (aviso-geral.js) -->
+  <div id="aviso-geral" class="aviso-faixa" role="status" hidden><span class="aviso-icone" aria-hidden="true"></span><p class="aviso-corpo"><strong class="aviso-titulo"></strong><span class="aviso-texto"></span></p><span class="aviso-quando" hidden></span><button type="button" class="aviso-mais" title="Ver todos os avisos" hidden></button><button type="button" class="aviso-fechar" title="Fechar o aviso" aria-label="Fechar o aviso"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+
+  <section id="avisos-lista" class="avisos-lista" popover aria-labelledby="avisos-lista-titulo">
+    <header><h2 id="avisos-lista-titulo">Avisos</h2><button type="button" id="avisos-lista-editar" hidden>Escrever aviso</button></header>
+    <ul id="avisos-lista-itens"></ul><p id="avisos-lista-vazia">Nenhum aviso no ar.</p>
+  </section>
 
   <!-- MAIN APP CONTAINER (3-PANE LAYOUT) -->
   <div id="app-layout" class="app-layout">
@@ -1514,8 +1521,8 @@
       </div>
       <h2 class="mobile-section-label">Do seu jeito</h2>
       <div class="mobile-settings-group">
-        <button type="button" class="mobile-settings-row" data-mobile-settings="conta"><span class="mobile-row-icon"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></span><span>Conta<small>Entrar, criar conta ou recuperar acesso</small></span><span aria-hidden="true">›</span></button>
-        <button type="button" class="mobile-settings-row" data-mobile-settings="aparencia"><span class="mobile-row-icon"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13z"/></svg></span><span>Aparência<small>Tema e modo leve</small></span><span aria-hidden="true">›</span></button>
+        <button type="button" class="mobile-settings-row" data-mobile-settings="conta"><span class="mobile-row-icon"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2M15.5 7.5l3 3L22 7l-3-3"/></svg></span><span>Conta<small>Entrar, criar conta ou recuperar acesso</small></span><span aria-hidden="true">›</span></button>
+        <button type="button" class="mobile-settings-row" data-mobile-settings="aparencia"><span class="mobile-row-icon"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5C21 6.4 17 3 12 3z"/><path d="M7.5 12h.01M9.5 7.8h.01M14 7.3h.01M17.2 10.5h.01"/></svg></span><span>Aparência<small>Tema e modo leve</small></span><span aria-hidden="true">›</span></button>
         <button type="button" class="mobile-settings-row" data-mobile-settings="geral"><span class="mobile-row-icon"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span><span>Geral<small>Desempenho e modo leve</small></span><span aria-hidden="true">›</span></button>
         <button type="button" class="mobile-settings-row" data-mobile-settings="microfone"><span class="mobile-row-icon" data-mobile-icon="mic"></span><span>Microfone<small>Sua voz, volume e filtro de ruído</small></span><span aria-hidden="true">›</span></button>
         <button type="button" class="mobile-settings-row" data-mobile-settings="som"><span class="mobile-row-icon" data-mobile-icon="audio"></span><span>Som<small>Volume, fones e avisos</small></span><span aria-hidden="true">›</span></button>
@@ -1526,6 +1533,7 @@
       <div class="mobile-settings-group">
         <button type="button" class="mobile-settings-row" data-mobile-settings="transmissao"><span class="mobile-row-icon" data-mobile-icon="camera"></span><span>Transmissões<small>Qualidade de vídeo</small></span><span aria-hidden="true">›</span></button>
         <button type="button" id="mobile-open-news" class="mobile-settings-row"><span class="mobile-row-icon"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3z"/></svg></span><span>Novidades<small>O que mudou no Teletela</small></span><span aria-hidden="true">›</span></button>
+        <button type="button" class="mobile-settings-row" data-mobile-settings="sugestoes"><span class="mobile-row-icon"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v3.5M12 13.5h.01"/></svg></span><span>Bugs e ideias<small>Conte o que quebrou ou o que falta</small></span><b class="sug-conta" hidden></b><span aria-hidden="true">›</span></button>
         <button type="button" id="mobile-open-admin" class="mobile-settings-row hidden" data-mobile-settings="admin"><span class="mobile-row-icon"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18h20M4 18 3 8l5 4 4-7 4 7 5-4-1 10"/></svg></span><span>Servidor<small>Dono, imagem e senha da sala</small></span><span aria-hidden="true">›</span></button>
         <button type="button" id="mobile-open-avisos" class="mobile-settings-row hidden" data-mobile-settings="avisos"><span class="mobile-row-icon"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v3a1 1 0 0 0 1 1h3l8 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M18.5 9.5a4 4 0 0 1 0 6M7 15v4a1.5 1.5 0 0 0 3 0v-2.5"/></svg></span><span>Avisos<small>Recado ou atualização pra todo mundo</small></span><span aria-hidden="true">›</span></button>
         <button type="button" id="mobile-open-cargos" class="mobile-settings-row hidden" data-mobile-settings="cargos"><span class="mobile-row-icon"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span>Cargos e acesso<small>Quem pode o quê e canais privados</small></span><span aria-hidden="true">›</span></button>
@@ -2457,13 +2465,14 @@
       <div class="modal-body settings-body">
         <nav class="settings-nav" aria-label="Tópicos das configurações"><span class="settings-nav-caption">SEU ESPAÇO</span>
           <button type="button" class="settings-tab" data-settings-tab="perfil"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Perfil</span></button>
-          <button type="button" class="settings-tab active" data-settings-tab="aparencia"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 3a9 9 0 0 1 0 18"/></svg><span>Aparência</span></button>
+          <button type="button" class="settings-tab active" data-settings-tab="aparencia"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5C21 6.4 17 3 12 3z"/><path d="M7.5 12h.01M9.5 7.8h.01M14 7.3h.01M17.2 10.5h.01"/></svg><span>Aparência</span></button>
           <button type="button" class="settings-tab" data-settings-tab="atividade"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12a3 3 0 0 1 3 2.5l1 8a2 2 0 0 1-3.4 1.7L16 16H8l-2.6 3.2A2 2 0 0 1 2 17.5l1-8A3 3 0 0 1 6 7zM7 10v4M5 12h4M16 11h.01M19 13h.01"/></svg><span>Atividade</span></button>
           <button type="button" class="settings-tab" data-settings-tab="geral"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Geral</span></button>
           <button type="button" class="settings-tab" data-settings-tab="microfone"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"/></svg><span>Microfone</span></button>
           <button type="button" class="settings-tab" data-settings-tab="som"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg><span>Som</span></button>
           <button type="button" class="settings-tab" data-settings-tab="transmissao"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Transmissão</span></button>
           <button type="button" class="settings-tab" data-settings-tab="atalhos"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Atalhos</span></button>
+          <button type="button" class="settings-tab" data-settings-tab="sugestoes" id="settings-tab-sugestoes"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v3.5M12 13.5h.01"/></svg><span>Bugs e ideias</span><b class="sug-conta" hidden></b></button>
           <button type="button" class="settings-tab" data-settings-tab="admin" id="settings-tab-admin"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18h20M4 18l-1-10 5 4 4-7 4 7 5-4-1 10"/></svg><span>Servidor</span></button>
           <button type="button" class="settings-tab hidden" data-settings-tab="avisos" id="settings-tab-avisos"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v3a1 1 0 0 0 1 1h3l8 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M18.5 9.5a4 4 0 0 1 0 6M7 15v4a1.5 1.5 0 0 0 3 0v-2.5"/></svg><span>Avisos</span></button>
           <button type="button" class="settings-tab hidden" data-settings-tab="cargos" id="settings-tab-cargos"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span>Cargos e acesso</span></button>
@@ -3023,11 +3032,32 @@
               <p class="form-help">Quem já usa o app (e quem está online quando você salva) continua entrando direto: o app guarda uma chave. Só gente nova precisa da senha. "Pedir senha de novo" faz quem não estiver online agora precisar digitar.</p>
             </div>
           </section>
+          <section class="settings-section hidden" data-settings-section="sugestoes">
+            <h4 class="settings-section-title">Bugs e ideias</h4>
+            <form id="sug-form" class="form-group aviso-form">
+              <fieldset class="aviso-tipos"><legend>O que você quer contar?</legend>
+                <label><input type="radio" name="sug-tipo" value="bug" checked><span><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 8a3.5 3.5 0 0 1 7 0M7 8h10v6a5 5 0 0 1-10 0zM12 12v7M3 13h4M17 13h4M4 6l3 3M20 6l-3 3M4 20l3.8-3M20 20l-3.8-3"/></svg>Achei um bug</span></label>
+                <label><input type="radio" name="sug-tipo" value="ideia"><span><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21.5h4M15.5 14.5a6 6 0 1 0-7 0c.6.5.9 1.2 1 2h5c.1-.8.4-1.5 1-2z"/></svg>Tenho uma ideia</span></label>
+              </fieldset>
+              <div class="aviso-campo">
+                <div class="aviso-rotulo"><label for="sug-texto">Mensagem</label><span id="sug-letras" class="aviso-letras"></span></div>
+                <textarea id="sug-texto" class="form-input" rows="4" maxlength="1000"></textarea>
+              </div>
+              <p class="form-help" id="sug-quem">Só o dono do servidor e quem ele escolher leem. Vão junto seu nome, a versão do app e o sistema.</p>
+              <button type="submit" id="sug-enviar" class="btn-primary">Enviar</button>
+              <p id="sug-status" class="form-help" role="status"></p>
+            </form>
+            <div class="form-group sug-caixa">
+              <div class="aviso-rotulo"><strong id="sug-titulo">O que você já mandou</strong>
+                <div class="sug-filtro" role="group" aria-label="Quais mensagens mostrar"><button type="button" data-sug-filtro="abertas" aria-pressed="true">Abertas</button><button type="button" data-sug-filtro="feitas" aria-pressed="false">Resolvidas</button></div></div>
+              <ul id="sug-lista"></ul><p id="sug-vazia" class="form-help"></p>
+            </div>
+          </section>
           <section class="settings-section hidden" data-settings-section="avisos">
             <h4 class="settings-section-title">Avisos</h4>
             <div id="aviso-no-ar" class="form-group aviso-no-ar" hidden>
-              <div><strong>No ar agora</strong><p id="aviso-no-ar-texto"></p><small id="aviso-no-ar-info"></small></div>
-              <button type="button" id="aviso-tirar" class="btn-secondary">Tirar do ar</button>
+              <div class="aviso-rotulo"><strong>No ar agora</strong><span id="aviso-no-ar-conta"></span></div>
+              <ul id="aviso-no-ar-lista"></ul>
             </div>
             <form id="aviso-form" class="form-group aviso-form">
               <fieldset class="aviso-tipos"><legend>O que você quer avisar?</legend>
@@ -3035,7 +3065,7 @@
                 <label><input type="radio" name="aviso-tipo" value="aviso"><span><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v3a1 1 0 0 0 1 1h3l8 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M18.5 9.5a4 4 0 0 1 0 6M7 15v4a1.5 1.5 0 0 0 3 0v-2.5"/></svg>Recado</span></label>
               </fieldset>
               <div class="aviso-campo">
-                <div class="aviso-rotulo"><label for="aviso-texto">Mensagem</label><span id="aviso-letras"></span></div>
+                <div class="aviso-rotulo"><label for="aviso-texto">Mensagem</label><span id="aviso-letras" class="aviso-letras"></span></div>
                 <textarea id="aviso-texto" class="form-input" rows="3" maxlength="240"></textarea>
               </div>
               <div class="aviso-linha">

@@ -39,7 +39,8 @@ import { criarMesasXadrez } from './jogos/xadrez.js';
 import { criarCassino, RECOMECOS } from './jogos/cassino.js';
 import { installWatchTogether } from './watch-together.js';
 import { normalizePresence, effectivePresence, presencePriority, PRESENCE_IDLE_MS } from '../public/presence.js';
-import { AvisoGeral } from './aviso-geral.js';
+import { AvisosGerais } from './aviso-geral.js';
+import { Sugestoes } from './sugestoes.js';
 import { SERVER_NAME, MAX_SERVER_ICON_BYTES, SERVER_ICON_RE, validServerIcon } from '../public/server-branding.js';
 import { MemberAvatarStore } from './member-avatar-store.js';
 import { AccountStore, createAccountLimiter, accountClientAddress } from './account-store.js';
@@ -426,7 +427,7 @@ function loadTextStorage() {
 }
 
 function roomInfoFor(user) {
-  return { hasPassword: Boolean(roomPassword), connectionPing: true, linkPreviews: true, streamAccess: true, controleRemoto: true, diceVersion: 2, accounts: accounts.available, dmFiles: Boolean(dmFiles), membersVersion: 1, presenceVersion: 2, brandingVersion: 1, server: publicServerInfo(), avisoGeral: avisoGeral.publico(), assetKey: user.assetKey };
+  return { hasPassword: Boolean(roomPassword), connectionPing: true, linkPreviews: true, streamAccess: true, controleRemoto: true, diceVersion: 2, accounts: accounts.available, dmFiles: Boolean(dmFiles), membersVersion: 1, presenceVersion: 2, brandingVersion: 1, server: publicServerInfo(), avisosGerais: avisosGerais.publico(), sugestoes: true, assetKey: user.assetKey };
 }
 
 function deleteTextChannelData(ch) {
@@ -459,7 +460,8 @@ function emitText(ch, event, data, except = null) {
 loadSavedChannels();
 loadTextStorage();
 const channelExtras = new ChannelExtras(DATA_DIR);
-const avisoGeral = new AvisoGeral(DATA_DIR, { aoMudar: aviso => io.emit('aviso-geral', aviso) });
+const avisosGerais = new AvisosGerais(DATA_DIR, { aoMudar: avisos => io.emit('avisos-gerais', avisos) });
+const sugestoes = new Sugestoes(DATA_DIR);
 const chatName = (user, scope, id) => (scope === 'call' ? channelExtras.nickname(user.accessId, scope, id) : '') || user.name;
 
 const MAX_TEMP_MESSAGE_SECONDS = 600;
@@ -2798,20 +2800,52 @@ io.on('connection', (socket) => {
     } catch { cb({ success: false, error: 'Não consegui salvar a imagem. A anterior foi mantida.' }); }
   }));
 
-  // Aviso geral: só o dono escreve e tira.
+  // Avisos gerais: só o dono escreve e tira.
+  const responder = (cb, acao, falha) => {
+    try { cb({ success: true, ...acao() }); }
+    catch (err) { cb({ success: false, error: err.code ? falha : err.message }); }
+  };
   socket.on('aviso-geral-publicar', safeHandler((raw, callback) => {
     const cb = safeCallback(callback);
     if (!permissions.isOwner(user)) return cb({ success: false, error: 'Só o dono do servidor.' });
     if (accountLimit(`aviso-geral:${user.accessId}`, 20)) return cb({ success: false, error: 'Espere um pouco antes de publicar outro aviso.' });
-    try { cb({ success: true, aviso: avisoGeral.publicar(safeObject(raw)) }); }
-    catch (err) { cb({ success: false, error: err.code ? 'Não consegui salvar o aviso no servidor.' : err.message }); }
+    responder(cb, () => ({ aviso: avisosGerais.publicar(safeObject(raw)) }), 'Não consegui salvar o aviso no servidor.');
   }));
-  socket.on('aviso-geral-tirar', safeHandler((_raw, callback) => {
+  socket.on('aviso-geral-tirar', safeHandler((raw, callback) => {
     const cb = safeCallback(callback);
     if (!permissions.isOwner(user)) return cb({ success: false, error: 'Só o dono do servidor.' });
-    try { avisoGeral.tirar(); cb({ success: true }); }
-    catch { cb({ success: false, error: 'Não consegui tirar o aviso. Tente de novo.' }); }
+    responder(cb, () => { avisosGerais.tirar(safeObject(raw).id); }, 'Não consegui tirar o aviso. Tente de novo.');
   }));
+
+  // Bugs e ideias: qualquer um manda; ler todas é do dono e de quem tem readFeedback.
+  const leSugestoes = quem => permissions.has(quem, 'readFeedback');
+  // Só avisa que mudou: cada um busca o que pode ver.
+  const sugestoesMudaram = (autor, nova = null) => {
+    for (const s of io.sockets.sockets.values()) {
+      const quem = s.data.user;
+      if (!quem) continue;
+      if (leSugestoes(quem)) s.emit('sugestoes-mudou', nova && quem.accessId !== autor ? { nova: { nome: nova.nome, tipo: nova.tipo } } : {});
+      else if (quem.accessId === autor) s.emit('sugestoes-mudou', {});
+    }
+  };
+  const semAutor = ({ autor, ...s }) => ({ ...s, minha: autor === user.accessId });
+  socket.on('sugestoes-lista', safeHandler((_raw, callback) => {
+    const cb = safeCallback(callback);
+    if (accountLimit(`sugestoes-lista:${user.accessId}`, 120)) return cb({ success: false, error: 'Espere um pouco e tente de novo.' });
+    cb({ success: true, lista: (leSugestoes(user) ? sugestoes.lista : sugestoes.de(user.accessId)).map(semAutor) });
+  }));
+  socket.on('sugestao-enviar', safeHandler((raw, callback) => {
+    const cb = safeCallback(callback);
+    if (accountLimit(`sugestao:${user.accessId}`, 8, 10 * 60_000)) return cb({ success: false, error: 'Você mandou várias mensagens agora. Espere uns minutos.' });
+    responder(cb, () => { const nova = sugestoes.enviar(safeObject(raw), { autor: user.accessId, nome: user.name }); sugestoesMudaram(user.accessId, nova); }, 'Não consegui salvar a mensagem no servidor.');
+  }));
+  for (const [evento, acao] of [['sugestao-marcar', ({ id, feita }) => sugestoes.marcar(id, feita)], ['sugestao-apagar', ({ id }) => sugestoes.apagar(id)]]) {
+    socket.on(evento, safeHandler((raw, callback) => {
+      const cb = safeCallback(callback);
+      if (!leSugestoes(user)) return cb({ success: false, error: 'Seu cargo não permite cuidar das mensagens.' });
+      responder(cb, () => { sugestoesMudaram(acao(safeObject(raw)).autor); }, 'Não consegui salvar. Tente de novo.');
+    }));
+  }
 
   let presenceChanges = [];
   socket.on('update-presence', safeHandler((raw, callback) => {

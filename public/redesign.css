@@ -558,7 +558,7 @@
 [data-look="novo"] .modal-settings-card { padding: 0; overflow: hidden; }
 [data-look="novo"] .modal-settings-card > .modal-header { padding: 24px 28px 18px; margin: 0; border-bottom: 1px solid var(--border-subtle); }
 [data-look="novo"] .modal-card > .modal-body.settings-body { gap: 0; }
-[data-look="novo"] .modal-settings-card .settings-nav { width: 202px; padding: 22px 14px; background: var(--bg-secondary); border-color: var(--border-subtle); gap: 4px; }
+[data-look="novo"] .modal-settings-card .settings-nav { width: 202px; padding: 22px 14px; background: var(--bg-secondary); border-color: var(--border-subtle); gap: 2px; }
 .settings-nav-caption { margin: 0 10px 6px; font-size: 10px; letter-spacing: .1em; font-weight: 700; color: var(--text-muted); }
 [data-look="novo"] .settings-tab { padding: 7px 12px; font-weight: 500; }
 [data-look="novo"] .settings-tab.active { box-shadow: none; color: var(--text-header); font-weight: 650; }

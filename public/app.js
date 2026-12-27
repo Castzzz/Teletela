@@ -16,6 +16,7 @@ import { setupMicrophoneTest } from './microphone-test.js';
 import { PRESENCE_LABELS, normalizePresence, savedPresence } from './presence.js';
 import { setupServerBranding } from './server-branding.js';
 import { setupAvisoGeral } from './aviso-geral.js';
+import { setupSugestoes } from './sugestoes.js';
 import { setupSettingsLayout } from './settings-layout.js';
 import { createStreamWindow } from './stream-window.js';
 import { setInitialVideoDescription } from './stream-start-bitrate.js';
@@ -9138,6 +9139,7 @@ function initApp() {
   renderChannelChat(appState.currentChannelId);
   updateVoiceLounge();
   setupAvisoGeral({ socket, state: appState, showToast });
+  setupSugestoes({ socket, state: appState, showToast, versao: WHATS_NEW_VERSION });
   setupServerBranding({ socket, state: appState, serverUrl: SERVER_URL, canManage: () => hasPermission(appState, 'manageServer'), showToast });
   setupSettingsLayout();
   if (isFirstRun) openProfileSettings();

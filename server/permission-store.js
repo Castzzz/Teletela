@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes, randomUUID, createHmac, createHash, timingSafeEqual } from 'node:crypto';
 
-export const PERMISSIONS = ['kickMembers', 'moveMembers', 'muteMembers', 'deafenMembers', 'manageChannels', 'manageRoles', 'manageServer', 'manageMessages'];
+export const PERMISSIONS = ['kickMembers', 'moveMembers', 'muteMembers', 'deafenMembers', 'manageChannels', 'manageRoles', 'manageServer', 'manageMessages', 'readFeedback'];
+// Tirar e mover da call vale entre gente da mesma hierarquia; mutar e ensurdecer continua só pra baixo.
+const ENTRE_IGUAIS = ['kickMembers', 'moveMembers'];
 const ID = /^[a-f0-9-]{36}$/;
 export class PermissionStore {
   constructor(directory = '') {
@@ -76,7 +78,7 @@ export class PermissionStore {
   rank(user) { return this.isOwner(user) ? 1000 : Math.max(0, ...this.roles(user).map(role => role.position)); }
   canModerate(actor, target, permission) {
     return Boolean(target && actor.id !== target.id && this.has(actor, permission)
-      && this.rank(actor) > this.rank(target));
+      && (this.rank(actor) > this.rank(target) || (ENTRE_IGUAIS.includes(permission) && this.rank(actor) === this.rank(target))));
   }
   visible(user, channel) {
     if (!channel?.access?.private) return true;

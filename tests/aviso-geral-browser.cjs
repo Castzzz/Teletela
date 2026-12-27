@@ -65,13 +65,34 @@ app.whenReady().then(async () => {
   await js(dono, "document.querySelector('[name=aviso-tipo][value=aviso]').click();const t=document.querySelector('#aviso-texto');t.value='Hoje tem torneio de 21 às 22h, valendo 10 mil coins pra quem ficar em primeiro. Quem quiser entrar manda mensagem até as 21h30 no canal de texto, e quem perder a hora fica de fora dessa vez mas entra na próxima semana sem falta.';t.dispatchEvent(new Event('input',{bubbles:true}));void 0");
   await exige(dono, "document.querySelector('#aviso-campo-quando').hidden && !document.querySelector('#aviso-campo-dura').hidden", 'Recado não tem hora, tem duração');
   await print(dono, 'editor-recado'); await click(dono, '#aviso-publicar');
-  await until(amigo, "document.querySelector('#aviso-geral').dataset.tipo === 'aviso'");
+  await until(amigo, "document.querySelector('#aviso-geral .aviso-mais').textContent === '+1'");
   await js(amigo, "document.querySelector('input[name=visual][value=vidro]').click();document.documentElement.dataset.theme='escuro';void 0");
+  // dois no ar: a faixa mostra o recado novo só depois da atualização, e o ícone abre a lista com os dois
+  await exige(amigo, "document.querySelector('#aviso-geral .aviso-mais').textContent === '+1' && document.querySelector('#btn-avisos').classList.contains('tem-novo')", 'Faltou mostrar que tem outro aviso');
+  await click(amigo, '#aviso-geral .aviso-fechar');
+  await until(amigo, "document.querySelector('#aviso-geral').dataset.tipo === 'aviso' && document.querySelector('#aviso-geral .aviso-mais').hidden");
   amigo.setSize(1100, 700); await cabe(amigo, 'recado-1100');
   amigo.setSize(390, 844); await cabe(amigo, 'recado-celular');
   amigo.setSize(1920, 1080); await wait(300);
-  // fechar devolve o espaço e não volta sozinho
-  await click(amigo, '#aviso-geral .aviso-fechar'); await wait(200);
+  await click(dono, '#aviso-publicar'); await wait(100); // sem texto não publica
+  await js(dono, "const t2=document.querySelector('#aviso-texto');t2.value='Sábado tem corrida de cavalos às 20h.';t2.dispatchEvent(new Event('input',{bubbles:true}));void 0"); await click(dono, '#aviso-publicar');
+  await until(dono, "document.querySelectorAll('#aviso-no-ar-lista li').length === 3");
+  await js(dono, "const t3=document.querySelector('#aviso-texto');t3.value='quarto';t3.dispatchEvent(new Event('input',{bubbles:true}));void 0");
+  await exige(dono, "document.querySelector('#aviso-publicar').disabled && /Já tem 3/.test(document.querySelector('#aviso-status').textContent)", 'O quarto aviso não podia sair');
+  await js(dono, "const t4=document.querySelector('#aviso-texto');t4.value='';t4.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.modal-body').scrollTop=0;void 0"); await print(dono, 'editor-tres');
+  for (const [visual, tema] of [['classico', 'escuro'], ['classico', 'claro'], ['terminal', 'escuro'], ['vidro', 'escuro']]) {
+    await js(amigo, `document.querySelector('input[name=visual][value=${visual}]').click();document.documentElement.dataset.theme='${tema}';void 0`); await wait(200);
+    if (visual === 'classico' && tema === 'escuro') await print(amigo, 'icone-novo');
+    await click(amigo, '#btn-avisos'); await until(amigo, "document.querySelector('#avisos-lista').matches(':popover-open')");
+    await exige(amigo, "(() => { const l = document.querySelector('#avisos-lista').getBoundingClientRect(), b = document.querySelector('#btn-avisos').getBoundingClientRect(); return document.querySelectorAll('#avisos-lista-itens li').length === 3 && l.top >= b.bottom && l.right <= innerWidth && l.left >= 0 && document.querySelector('#avisos-lista-editar').hidden; })()", 'Lista de avisos fora do lugar');
+    await print(amigo, `lista-${visual}-${tema}`);
+    await click(amigo, '#btn-avisos'); await until(amigo, "!document.querySelector('#avisos-lista').matches(':popover-open')");
+  }
+  // abrir a lista conta como lido, devolve o espaço e a faixa não volta sozinha
+  await exige(amigo, "!document.querySelector('#btn-avisos').classList.contains('tem-novo')", 'Aviso lido continuou marcado como novo');
+  amigo.setSize(390, 844); await wait(300); await click(amigo, '#btn-mobile-avisos'); await wait(100);
+  await exige(amigo, "(() => { const l = document.querySelector('#avisos-lista').getBoundingClientRect(); return l.width > 300 && l.left >= 0 && l.right <= innerWidth && l.top > 40; })()", 'Lista fora da tela no celular');
+  await print(amigo, 'lista-celular'); await js(amigo, "document.querySelector('#avisos-lista').hidePopover();void 0"); amigo.setSize(1920, 1080); await wait(300);
   if (Math.abs(await altura(amigo) - antes) > 1) throw new Error('A faixa fechada continuou ocupando espaço');
   await exige(amigo, "document.querySelector('#aviso-geral').hidden", 'A faixa não fechou');
   // em tela cheia o aviso novo aparece por cima
@@ -86,10 +107,10 @@ app.whenReady().then(async () => {
   await until(amigo, "!document.querySelector('#aviso-geral').hidden && document.querySelector('#aviso-geral .aviso-quando').textContent === 'em 2 min'");
   await js(amigo, 'Date.now = window.__agora; void 0');
   // o servidor cai pra atualizar
-  await click(dono, '#aviso-tirar'); await wait(200); await print(dono, 'tirar');
+  await js(dono, "document.querySelector('#aviso-no-ar-lista li[data-tipo=atualizacao] button').click();void 0"); await wait(200); await print(dono, 'tirar');
   await js(dono, "[...document.querySelectorAll('button')].filter(b => b.offsetParent && b.textContent.trim() === 'Tirar do ar').at(-1).click();void 0");
   await until(amigo, "document.querySelector('#aviso-geral').hidden");
-  await until(dono, "document.querySelector('#aviso-no-ar').hidden && !document.querySelector('#aviso-publicar').disabled");
+  await until(dono, "document.querySelectorAll('#aviso-no-ar-lista li').length === 2 && !document.querySelector('#aviso-publicar').disabled");
   await click(dono, '#aviso-publicar'); await until(amigo, "!document.querySelector('#aviso-geral').hidden");
   backend.io.close();
   await until(amigo, "document.querySelector('#aviso-geral .aviso-quando').textContent === 'atualizando, já volta'"); await print(amigo, 'caiu');

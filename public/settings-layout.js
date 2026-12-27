@@ -2,7 +2,7 @@
 export function setupSettingsLayout() {
   const nav = document.querySelector('.settings-nav');
   const titulo = texto => { const el = document.createElement('span'); el.className = 'settings-nav-caption'; el.textContent = texto; nav.append(el); };
-  const group = ['perfil', 'conta', 'aparencia', 'atividade', 'geral', 'microfone', 'som', 'transmissao', 'atalhos', 'admin', 'avisos', 'cargos', 'coins'];
+  const group = ['perfil', 'conta', 'aparencia', 'atividade', 'geral', 'microfone', 'som', 'transmissao', 'atalhos', 'sugestoes', 'admin', 'avisos', 'cargos', 'coins'];
   for (const topic of group) {
     const tab = nav.querySelector(`[data-settings-tab="${topic}"]`);
     if (topic === 'geral') titulo('APLICATIVO');
@@ -12,7 +12,7 @@ export function setupSettingsLayout() {
   nav.append(document.getElementById('btn-settings-whats-new'));
 
   for (const section of document.querySelectorAll('.settings-section')) {
-    if (['perfil', 'admin', 'avisos', 'cargos', 'coins'].includes(section.dataset.settingsSection)) continue;
+    if (['perfil', 'sugestoes', 'admin', 'avisos', 'cargos', 'coins'].includes(section.dataset.settingsSection)) continue;
     const notes = [...section.querySelectorAll('p.form-help:not([id]), p.account-intro, .personalization-controls > p:not([id]), .personal-field > small:not([id]), .form-group > small:not([id]), .checkbox-label small:not([id])')]
       .filter(note => !note.closest('details') && !note.querySelector('input, button, a'));
     if (!notes.length) continue;

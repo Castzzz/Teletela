@@ -1,0 +1,67 @@
+// Bugs e ideias: o amigo escreve nas configurações, o dono vê a marca, lê, resolve, e o amigo sabe que foi resolvido.
+// Rodar: npm run teste:tela -- tests/sugestoes-browser.cjs   (PRINTS=/pasta salva as telas)
+const { app, BrowserWindow, ipcMain } = require('electron');
+app.commandLine.appendSwitch('mute-audio');
+const path = require('node:path'), fs = require('node:fs'), os = require('node:os');
+const { registerAppScheme, handleAppProtocol, roomUrl } = require('../electron/app-protocol.cjs');
+registerAppScheme(); app.disableHardwareAcceleration();
+app.on('window-all-closed', () => {});
+const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-sugestoes-tela-'));
+app.setPath('userData', path.join(pasta, 'electron'));
+Object.assign(process.env, { TELINHA_DATA_DIR: path.join(pasta, 'dados'), OWNER_KEY: 'segredo-dono', SFU_SECRET: '', TELINHA_MUSIC: '0' });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const js = (win, src) => win.webContents.executeJavaScript(src);
+const until = async (win, expr) => { for (let i = 0; i < 120; i++) { if (await js(win, expr)) return; await wait(50); } throw new Error('O estado não chegou: ' + expr); };
+const click = (win, sel) => js(win, `document.querySelector(${JSON.stringify(sel)}).click();void 0`);
+const exige = async (win, expr, msg) => { if (!await js(win, expr)) throw new Error(msg); };
+const print = async (win, nome) => { if (process.env.PRINTS) { await wait(350); fs.writeFileSync(path.join(process.env.PRINTS, nome + '.png'), (await win.webContents.capturePage()).toPNG()); } };
+setTimeout(() => { console.error('Tempo esgotado'); app.exit(1); }, 90000);
+app.whenReady().then(async () => {
+  const prefs = new Map();
+  ipcMain.handle('prefs-get', e => prefs.get(e.sender.id) || {});
+  ipcMain.handle('prefs-set', (e, patch) => { prefs.set(e.sender.id, { ...prefs.get(e.sender.id), ...patch }); return true; });
+  ipcMain.handle('get-game-activity', () => ({ activity: null })); ipcMain.handle('set-global-hotkeys', () => ({}));
+  ipcMain.handle('autostart-get', () => ({ supported: false })); ipcMain.handle('gpu-get', () => null); ipcMain.handle('system-idle-seconds', () => 0);
+  const backend = await import('../server/server.js'); const server = await backend.startServer(0, '127.0.0.1');
+  async function abrir(name, color, visual) {
+    const win = new BrowserWindow({ width: 1920, height: 1080, show: false, webPreferences: { partition: 'sug-' + name, preload: path.join(__dirname, '../electron/preload.cjs'), offscreen: true, backgroundThrottling: false } });
+    win.webContents.on('console-message', ev => { if (ev.level === 'error') console.log(name, ev.message); });
+    prefs.set(win.webContents.id, { visual, profile: { id: 'sug-' + name, name, color }, seenWhatsNew: '99', micOn: false });
+    handleAppProtocol(win.webContents.session); await win.loadURL(roomUrl('http://127.0.0.1:' + server.address().port));
+    await until(win, 'Boolean(window.appState?.myId && document.querySelector("#channel-geral"))');
+    await js(win, "document.querySelectorAll('.modal-backdrop').forEach(el=>el.classList.add('hidden'));void 0");
+    win.setSize(1921, 1080); await wait(100); win.setSize(1920, 1080);
+    return win;
+  }
+  const dono = await abrir('Cast', '#e8590c', 'classico'), amigo = await abrir('Bia', '#2f9e44', 'classico');
+  const texto = (win, t) => js(win, `(() => { const c = document.querySelector('#sug-texto'); c.value = ${JSON.stringify(t)}; c.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  const aba = async (win, nome) => { await click(win, '#btn-open-settings'); await click(win, `[data-settings-tab="${nome}"]`); };
+  await aba(amigo, 'sugestoes'); await js(amigo, "document.documentElement.dataset.theme='escuro';void 0");
+  await exige(amigo, "document.querySelector('#sug-enviar').disabled && !document.querySelector('[data-settings-section=sugestoes]').classList.contains('sug-leitor')", 'Vazio não pode enviar, e o amigo não é leitor');
+  await print(amigo, 'amigo-vazio');
+  await js(dono, "document.querySelector('#btn-open-settings').click();document.querySelector('#input-admin-key').value='segredo-dono';document.querySelector('#btn-admin-login').click();void 0");
+  await until(dono, 'window.appState.isOwner'); await js(dono, "document.querySelector('#modal-settings').classList.add('hidden');void 0");
+  await texto(amigo, 'O ovo ficou pronto e o balão não apareceu.\nSó vi quando abri o galinheiro. <img src=x onerror="window.furou=1">'); await click(amigo, '#sug-enviar');
+  await until(amigo, "document.querySelectorAll('.sug-item').length === 1 && document.querySelector('#sug-texto').value === ''");
+  await click(amigo, '[name=sug-tipo][value=ideia]'); await texto(amigo, 'Um atalho pra trocar de call sem abrir a janela.'); await click(amigo, '#sug-enviar');
+  await until(amigo, "document.querySelectorAll('.sug-item').length === 2"); await print(amigo, 'amigo-mandou');
+  await until(dono, "document.querySelector('#settings-tab-sugestoes .sug-conta').textContent === '2' && document.querySelector('#btn-open-settings').classList.contains('tem-novas')");
+  await print(dono, 'dono-marca');
+  await aba(dono, 'sugestoes');
+  await until(dono, "document.querySelector('#settings-tab-sugestoes .sug-conta').hidden && !document.querySelector('#btn-open-settings').classList.contains('tem-novas')");
+  await exige(dono, "!window.furou && !document.querySelector('.sug-item p img') && document.querySelector('.sug-item b').textContent === 'Bia'", 'Texto virou HTML ou faltou o nome');
+  await print(dono, 'dono-classico');
+  await js(dono, "document.querySelector('.sug-item .sug-acoes button').click();void 0");
+  await until(dono, "document.querySelectorAll('.sug-item').length === 1");
+  await until(amigo, "document.querySelector('[data-sug-filtro=feitas]').textContent === 'Resolvidas 1'");
+  await js(dono, "document.querySelector('input[name=visual][value=vidro]').click();void 0"); await wait(300); await print(dono, 'dono-vidro');
+  await js(dono, "document.documentElement.dataset.theme='claro';void 0"); await wait(300); await print(dono, 'dono-vidro-claro');
+  await click(dono, '[data-settings-tab="cargos"]'); await print(dono, 'cargos');
+  await exige(dono, "Boolean(document.querySelector('#permission-role-flags input[value=readFeedback]'))", 'Faltou a permissão no cargo');
+  await js(dono, "document.documentElement.dataset.theme='escuro';void 0"); await click(dono, '[data-settings-tab="sugestoes"]');
+  dono.setSize(390, 844); await wait(400);
+  await exige(dono, "document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.sug-item')].every(e => e.getBoundingClientRect().right <= innerWidth)", 'Vazou pro lado no celular');
+  await print(dono, 'dono-celular');
+  await new Promise(r => backend.io.close(r));
+  console.log('Bugs e ideias ok'); app.exit(0);
+}).catch(err => { console.error(err); app.exit(1); });

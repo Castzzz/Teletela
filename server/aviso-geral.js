@@ -2,52 +2,56 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { guardarIlegivel } from './arquivo-ilegivel.js';
-import { AVISO_MAX, TEXTO_ATUALIZACAO } from '../public/aviso-geral.js';
+import { AVISOS_MAX, AVISO_MAX, TEXTO_ATUALIZACAO } from '../public/aviso-geral.js';
 
-// Aviso geral: um recado do dono que aparece pra todo mundo no topo do app. Fica no disco porque
+// Avisos gerais: recados do dono que aparecem pra todo mundo no topo do app. Ficam no disco porque
 // o uso principal é avisar da atualização, e quem abre o app depois também precisa ver.
 const MIN = 60_000, DIA = 24 * 60;
 const SOBRA = 60 * MIN;    // atualização que não reiniciou o servidor some sozinha 1 h depois da hora
 const ADIANTADA = 15 * MIN; // o servidor voltou até 15 min antes da hora: a atualização já foi
 
 const minutos = (n, max) => Number.isSafeInteger(n) && n >= 0 && n <= max;
+const valido = a => a && typeof a.id === 'string' && typeof a.texto === 'string' && ['aviso', 'atualizacao'].includes(a.tipo)
+  && [a.em, a.ate, a.criadoEm].every(Number.isFinite);
 
-export class AvisoGeral {
+export class AvisosGerais {
   constructor(directory, { aoMudar = () => {}, agora = Date.now } = {}) {
-    this.file = directory ? path.join(directory, 'aviso-geral.json') : null;
-    this.aoMudar = aoMudar; this.agora = agora; this.aviso = null;
+    this.file = directory ? path.join(directory, 'avisos-gerais.json') : null;
+    this.aoMudar = aoMudar; this.agora = agora; this.lista = [];
     try {
-      const a = JSON.parse(fs.readFileSync(this.file, 'utf8'));
-      if (a && typeof a.id === 'string' && typeof a.texto === 'string' && ['aviso', 'atualizacao'].includes(a.tipo)
-        && [a.em, a.ate, a.criadoEm].every(Number.isFinite)) this.aviso = a;
+      const salvos = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      if (Array.isArray(salvos)) this.lista = salvos.filter(valido).slice(0, AVISOS_MAX);
     } catch (err) { if (this.file) guardarIlegivel(this.file, err); }
-    const a = this.aviso, t = this.agora();
     // Servidor voltando: a atualização anunciada acabou de acontecer.
-    if (a && ((a.ate && a.ate <= t) || (a.tipo === 'atualizacao' && (!a.em || a.em - t <= ADIANTADA)))) this.vencer();
+    const t = this.agora();
+    this.vencer(a => a.tipo === 'atualizacao' && (!a.em || a.em - t <= ADIANTADA));
     this.agendar();
   }
-  salvar(aviso) {
+  salvar(lista) {
     if (this.file) {
-      if (aviso) {
-        fs.mkdirSync(path.dirname(this.file), { recursive: true });
-        fs.writeFileSync(this.file + '.tmp', JSON.stringify(aviso), { mode: 0o600 }); fs.renameSync(this.file + '.tmp', this.file);
-      } else fs.rmSync(this.file, { force: true });
+      fs.mkdirSync(path.dirname(this.file), { recursive: true });
+      fs.writeFileSync(this.file + '.tmp', JSON.stringify(lista), { mode: 0o600 }); fs.renameSync(this.file + '.tmp', this.file);
     }
-    this.aviso = aviso;
+    this.lista = lista;
   }
   // Fora de um pedido do dono ninguém trata o erro: se o disco falhar, some só da memória.
-  vencer() {
-    try { this.salvar(null); } catch (err) { this.aviso = null; console.error('⚠️ [Aviso]', err.message); }
+  vencer(tambem = () => false) {
+    const t = this.agora(), ficam = this.lista.filter(a => !(a.ate && a.ate <= t) && !tambem(a));
+    if (ficam.length === this.lista.length) return false;
+    try { this.salvar(ficam); } catch (err) { this.lista = ficam; console.error('⚠️ [Avisos]', err.message); }
+    return true;
   }
   agendar() {
     clearTimeout(this.relogio);
-    if (!this.aviso?.ate) return;
-    this.relogio = setTimeout(() => { this.vencer(); this.aoMudar(null); }, Math.max(0, this.aviso.ate - this.agora()));
+    const proximo = Math.min(...this.lista.filter(a => a.ate).map(a => a.ate));
+    if (!Number.isFinite(proximo)) return;
+    this.relogio = setTimeout(() => { if (this.vencer()) this.aoMudar(this.publico()); this.agendar(); }, Math.max(50, proximo - this.agora()));
     this.relogio.unref?.();
   }
   // `agora` vai junto pra contagem não depender do relógio de cada PC.
-  publico() { return this.aviso ? { ...this.aviso, agora: this.agora() } : null; }
-  // O tempo chega em minutos a partir de agora, pelo mesmo motivo.
+  publico() { return { agora: this.agora(), lista: this.lista }; }
+  mudou() { this.agendar(); this.aoMudar(this.publico()); }
+  // O tempo chega em minutos a partir de agora, pelo mesmo motivo. Atualização é uma só: a nova troca a antiga.
   publicar({ tipo, texto, daqui = null, dura = 0 }) {
     if (!['aviso', 'atualizacao'].includes(tipo)) throw new Error('Escolha se é um recado ou uma atualização.');
     if (typeof texto !== 'string') throw new Error('Escreva o aviso.');
@@ -64,12 +68,15 @@ export class AvisoGeral {
       if (!minutos(dura, 7 * DIA)) throw new Error('Escolha por quanto tempo o aviso fica no ar.');
       if (dura) ate = t + dura * MIN;
     }
-    this.salvar({ id: randomUUID(), tipo, texto: limpo, em, ate, criadoEm: t });
-    this.agendar(); this.aoMudar(this.publico());
-    return this.publico();
+    const outros = tipo === 'atualizacao' ? this.lista.filter(a => a.tipo !== 'atualizacao') : this.lista;
+    if (outros.length >= AVISOS_MAX) throw new Error(`Já tem ${AVISOS_MAX} avisos no ar. Tire um pra colocar outro.`);
+    const aviso = { id: randomUUID(), tipo, texto: limpo, em, ate, criadoEm: t };
+    this.salvar([aviso, ...outros]); this.mudou();
+    return aviso;
   }
-  tirar() {
-    if (!this.aviso) return;
-    this.salvar(null); clearTimeout(this.relogio); this.aoMudar(null);
+  tirar(id) {
+    const ficam = this.lista.filter(a => a.id !== id);
+    if (ficam.length === this.lista.length) return;
+    this.salvar(ficam); this.mudou();
   }
 }

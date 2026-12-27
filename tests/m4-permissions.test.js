@@ -84,6 +84,21 @@ test('cargos e canais invisíveis sem conta, com servidor real', { timeout: 4500
       assert.equal((await emit(alice.socket, 'admin-deafen-user', { userId: bob.socket.id, on: true })).success, false);
       await emit(owner.socket, 'member-roles', { memberId: bob.memberId, roles: [highRole.id] });
       assert.equal((await emit(alice.socket, 'kick-user', { userId: bob.socket.id })).success, false);
+      // Mesmo cargo: um tira e move o outro da call, mas não muta. O dono continua fora do alcance.
+      await emit(owner.socket, 'member-roles', { memberId: bob.memberId, roles: [role.id] });
+      assert.equal((await emit(alice.socket, 'admin-mute-user', { userId: bob.socket.id, on: true })).success, false);
+      assert.equal((await emit(alice.socket, 'kick-user', { userId: bob.socket.id })).success, true);
+      assert.equal((await emit(bob.socket, 'join-channel', { channelId: 'geral' })).success, true);
+      const mover = (quem, alvo) => emit(quem.socket, 'admin-move-user', { userId: alvo.socket.id, channelId: 'geral' });
+      assert.equal((await mover(alice, bob)).success, false, 'sem a permissão, o mesmo cargo não basta');
+      await emit(owner.socket, 'role-save', { id: role.id, name: 'Moderador', position: 10, permissions: ['muteMembers', 'kickMembers', 'moveMembers'] });
+      assert.equal((await mover(alice, bob)).success, true);
+      assert.equal((await mover(bob, alice)).success, true);
+      await emit(owner.socket, 'join-channel', { channelId: 'geral' });
+      assert.equal((await mover(alice, owner)).success, false);
+      assert.equal((await emit(alice.socket, 'kick-user', { userId: owner.socket.id })).success, false);
+      await emit(owner.socket, 'leave-channel', {});
+      await emit(owner.socket, 'role-save', { id: role.id, name: 'Moderador', position: 10, permissions: ['muteMembers', 'kickMembers'] });
       await emit(owner.socket, 'member-roles', { memberId: bob.memberId, roles: [] });
     });
     await t.test('canal nasce invisível e não vaza em eventos, REST, sinalização nem token SFU', async () => {

@@ -1060,9 +1060,9 @@ para reconhecer a identidade que já é dona; a senha antiga não promove outros
 **dono**, nunca um cargo do cliente. Propriedade inválida em disco impede iniciar o servidor.
 
 Cargos têm posição de 1 a 99 e permissões `kickMembers`, `moveMembers`, `muteMembers`,
-`deafenMembers`, `manageChannels`, `manageRoles`, `manageServer` e `manageMessages`.
-O dono tem todos os poderes. Moderação exige hierarquia maior que a do alvo, inclusive
-contra o dono. `manageRoles` só altera cargos abaixo do ator, com poderes que ele já tem;
+`deafenMembers`, `manageChannels`, `manageRoles`, `manageServer`, `manageMessages` e `readFeedback`.
+O dono tem todos os poderes. Tirar e mover da call vale contra hierarquia igual ou menor;
+mutar e ensurdecer exigem hierarquia maior que a do alvo. Ninguém modera o dono. `manageRoles` só altera cargos abaixo do ator, com poderes que ele já tem;
 atribuições não podem alterar o próprio ator nem pessoas de hierarquia igual/maior.
 `manageServer` administra senha e chaves de entrada; `manageMessages` modera mensagens
 e soundboard. Os cargos ficam no popover/perfil. `displayRoleId` escolhe um cargo para
@@ -2317,17 +2317,22 @@ Capturas de teste em `/tmp/teletela-inicio-*.png`, `/tmp/teletela-canais-redesig
 
 
 
-### Aviso geral do dono e abas das configurações (27/12/2026)
+### Avisos gerais, bugs e ideias e abas das configurações (27/12/2026)
 
-- **Aviso geral:** `server/aviso-geral.js` guarda um aviso só em `aviso-geral.json` (`{ id, tipo, texto, em, ate, criadoEm }`).
-  O dono publica com `aviso-geral-publicar` e tira com `aviso-geral-tirar`; todo mundo recebe `aviso-geral` e, ao entrar,
-  o campo `avisoGeral` do `room-info` (a chave não existe em servidor antigo). Os tempos sobem em minutos a partir de
-  agora e o `agora` do servidor desce junto, pra contagem não depender do relógio de cada PC.
+- **Avisos gerais:** `server/aviso-geral.js` guarda até 3 avisos em `avisos-gerais.json` (lista de `{ id, tipo, texto, em, ate, criadoEm }`).
+  O dono publica com `aviso-geral-publicar` e tira com `aviso-geral-tirar: { id }`; todo mundo recebe `avisos-gerais`
+  (`{ agora, lista }`) e, ao entrar, o campo `avisosGerais` do `room-info` (a chave não existe em servidor antigo). Os tempos
+  sobem em minutos a partir de agora e o `agora` do servidor desce junto, pra contagem não depender do relógio de cada PC.
+  Atualização é uma só: a nova troca a anterior e não gasta vaga.
 - Tipo `atualizacao` some sozinho quando o servidor volta (com a hora passada ou até 15 min antes dela, ou sem hora marcada)
   e, se ninguém reiniciar, 1 h depois da hora. Tipo `aviso` dura o que o dono escolher.
 - `public/aviso-geral.js`/`.css`: a faixa mede a própria altura em `--aviso-h`, e o `.app-layout` desconta (também no celular),
   então nada fica tapado. Em tela cheia ela vira `popover` por 14 s, porque só o que está na camada de cima aparece.
   Fechar vale por aviso e por fase: quem fechou cedo vê de novo nos 2 minutos finais. App antigo ignora tudo isso.
+  A faixa mostra um por vez (atualização primeiro) e o ícone na barra de cima abre a lista com todos; abrir marca como lidos.
+- **Bugs e ideias:** `server/sugestoes.js` guarda em `sugestoes.json` (até 500; cheia, sai a mais antiga já resolvida).
+  Eventos `sugestao-enviar`, `sugestoes-lista`, `sugestao-marcar` e `sugestao-apagar`. Cada pessoa recebe só as próprias; todas,
+  só o dono e quem tem a permissão `readFeedback`. `sugestoes-mudou` não leva o texto: cada app busca de novo o que pode ver.
 - **Configurações:** o grupo SERVIDOR tem uma aba por assunto: Servidor (dono, imagem, senha), Avisos e Coins (só o dono)
   e Cargos e acesso (quem recebe `directory`). A aba Geral junta iniciar com o PC, modo leve, animações e aceleração.
   A ordem do menu fica em `settings-layout.js`; aba nova precisa entrar na lista de lá e, no celular, ganhar uma linha em
