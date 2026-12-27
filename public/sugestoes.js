@@ -1,5 +1,7 @@
 import { confirmar } from './confirmar.js';
 import { hasPermission } from './permissions.js';
+import { attachmentDraft, attachmentPayload } from './chat-attachments.js';
+import { ehMidia, midiaEl } from './midia.js';
 
 // Bugs e ideias: qualquer pessoa escreve pelas configurações. O dono e quem tem a permissão
 // readFeedback leem todas; os outros veem só as próprias e se já foram resolvidas.
@@ -17,17 +19,18 @@ const sistemaDaqui = () => {
   return /win/i.test(nome) && !/darwin/i.test(nome) ? 'Windows' : /android/i.test(nome) ? 'Android' : /linux/i.test(nome) ? 'Linux' : /darwin|mac/i.test(nome) ? 'macOS' : 'Navegador';
 };
 
-export function setupSugestoes({ socket, state, showToast, versao }) {
+export function setupSugestoes({ socket, state, showToast, versao, urlDaSala, abrirImagem }) {
   const $ = id => document.getElementById(id);
   const secao = document.querySelector('[data-settings-section="sugestoes"]'), form = $('sug-form'), texto = $('sug-texto'), enviar = $('sug-enviar');
   let lista = [], suportado = false, ocupado = false, filtro = 'abertas', pedido = 0, vistas = 0;
   try { vistas = Number(localStorage.getItem(VISTAS)) || 0; } catch {}
+  const anexo = attachmentDraft({ picker: $('sug-arquivo'), input: texto, preview: $('sug-anexo'), dropZone: form, destination: () => 'sugestao', aceita: ehMidia, report: msg => showToast(msg, 'error') });
   const leitor = () => hasPermission(state, 'readFeedback');
   const aberta = () => Boolean(secao.offsetParent);
 
   async function pedir(evento, dados = {}) {
     try {
-      const res = await socket.timeout(8000).emitWithAck(evento, dados);
+      const res = await socket.timeout(dados.data ? 90000 : 8000).emitWithAck(evento, dados);
       if (!res?.success) throw new Error(res?.error);
       return res;
     } catch (err) {
@@ -53,6 +56,7 @@ export function setupSugestoes({ socket, state, showToast, versao }) {
     const li = document.createElement('li'); li.className = 'sug-item'; li.dataset.tipo = s.tipo;
     li.innerHTML = `${ICONES[s.tipo] || ICONES.bug}<div><p></p><small></small></div>`;
     li.querySelector('p').textContent = s.texto;
+    if (s.midia) li.querySelector('small').before(midiaEl(s.midia, urlDaSala(`/api/sugestao-midia/${s.midia.file}`), { abrirImagem }));
     const quando = new Date(s.criadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     const info = li.querySelector('small'), nome = document.createElement('b');
     if (leitor()) { nome.textContent = s.nome; info.append(nome, ' · '); }
@@ -69,6 +73,7 @@ export function setupSugestoes({ socket, state, showToast, versao }) {
     texto.placeholder = EXEMPLOS[form.elements['sug-tipo'].value];
     $('sug-letras').textContent = `${texto.value.length}/${SUGESTAO_MAX}`;
     enviar.disabled = ocupado || !suportado || !socket.connected || !texto.value.trim();
+    enviar.textContent = ocupado && anexo.file ? 'Enviando…' : 'Enviar';
     $('sug-status').textContent = !socket.connected ? 'Sem conexão com o servidor.' : suportado ? '' : 'O servidor precisa ser atualizado pra receber mensagens.';
   }
   function render() {
@@ -90,9 +95,12 @@ export function setupSugestoes({ socket, state, showToast, versao }) {
     event.preventDefault();
     if (enviar.disabled) return;
     ocupado = true; renderForm();
-    const res = await pedir('sugestao-enviar', { tipo: form.elements['sug-tipo'].value, texto: texto.value, versao, sistema: sistemaDaqui() });
+    const dados = { tipo: form.elements['sug-tipo'].value, texto: texto.value, versao, sistema: sistemaDaqui() };
+    try { if (anexo.file) Object.assign(dados, await attachmentPayload(anexo.file)); }
+    catch (err) { ocupado = false; renderForm(); return showToast(err.message, 'error'); }
+    const res = await pedir('sugestao-enviar', dados);
     ocupado = false;
-    if (res) { texto.value = ''; filtro = 'abertas'; showToast('Mensagem enviada. Valeu!', 'success'); }
+    if (res) { texto.value = ''; anexo.clear(); filtro = 'abertas'; showToast('Mensagem enviada. Valeu!', 'success'); }
     render();
   });
   for (const b of secao.querySelectorAll('[data-sug-filtro]')) b.addEventListener('click', () => { filtro = b.dataset.sugFiltro; render(); });

@@ -1,6 +1,7 @@
 import { attachmentDraft, attachmentPayload } from './chat-attachments.js';
 import { messageLinks } from './chat-links.js';
 import { attachLinkPreview } from './link-previews.js';
+import { ligarBotaoSpoiler, partesSpoiler, spoilerHtml } from './spoiler.js';
 
 export function setupDirectMessages({ socket, getAccount, serverUrl, assetKey, onUnreadChanged, onIncoming = () => {} }) {
   const $ = id => document.getElementById(id);
@@ -12,11 +13,30 @@ export function setupDirectMessages({ socket, getAccount, serverUrl, assetKey, o
 
   const send = $('dm-compose').querySelector('[type="submit"]');
   const attachments = attachmentDraft({ input, picker: $('dm-picker'), preview: $('dm-attachment-draft'), dropZone: dialog,
-    destination: () => peer, report: message => { $('dm-status').textContent = message; } });
-  let acceptsFiles = false;
-  socket.on('room-info', info => { if (info?.assetKey) acceptsFiles = info.dmFiles === true; });
+    destination: () => peer, report: message => { $('dm-status').textContent = message; }, podeSpoiler: () => aceitaSpoiler });
+  let acceptsFiles = false, aceitaSpoiler = false;
+  socket.on('room-info', info => { if (info?.assetKey) { acceptsFiles = info.dmFiles === true; aceitaSpoiler = info.spoiler === true; } });
   socket.on('disconnect', () => { acceptsFiles = false; });
   $('dm-attach').onclick = () => $('dm-picker').click();
+  ligarBotaoSpoiler($('dm-spoiler'), input);
+
+  // Tapa o que já foi montado, sem perder os ouvintes.
+  function tapar(nos, chave, midia) {
+    const molde = document.createElement('template'); molde.innerHTML = spoilerHtml('', chave, midia);
+    molde.content.querySelector('.spoiler-dentro').append(...nos);
+    return molde.content.firstChild;
+  }
+  function comLinks(texto) {
+    const nos = []; let last = 0;
+    for (const { index, label, url } of messageLinks(texto)) {
+      const link = document.createElement('a');
+      link.href = url.href; link.textContent = label;
+      link.target = '_blank'; link.rel = 'noopener noreferrer'; link.className = 'chat-link';
+      nos.push(texto.slice(last, index), link);
+      last = index + label.length;
+    }
+    return [...nos, texto.slice(last)];
+  }
 
   function appendAttachment(row, attachment) {
     const url = new URL('/api/dm-file/' + encodeURIComponent(attachment.file), serverUrl);
@@ -96,18 +116,15 @@ export function setupDirectMessages({ socket, getAccount, serverUrl, assetKey, o
       by.textContent = own ? 'Você' : person?.name || person?.username;
       time.dateTime = new Date(msg.timestamp).toISOString();
       time.textContent = new Date(msg.timestamp).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-      let last = 0;
-      for (const { index, label, url } of messageLinks(msg.text)) {
-        const link = document.createElement('a');
-        link.href = url.href; link.textContent = label;
-        link.target = '_blank'; link.rel = 'noopener noreferrer'; link.className = 'chat-link';
-        body.append(msg.text.slice(last, index), link);
-        last = index + label.length;
-      }
-      body.append(msg.text.slice(last));
+      const chave = `dm-${peer}-${msg.id}`;
+      partesSpoiler(msg.text).forEach((parte, i) => body.append(...(parte.spoiler ? [tapar(comLinks(parte.texto), `${chave}:${i}`)] : comLinks(parte.texto))));
       row.append(by, time);
       if (msg.text) row.append(body);
-      if (msg.attachment) appendAttachment(row, msg.attachment);
+      if (msg.attachment) {
+        const antes = row.childNodes.length;
+        appendAttachment(row, msg.attachment);
+        if (msg.attachment.spoiler) row.append(tapar([...row.childNodes].slice(antes), `${chave}:midia`, true));
+      }
       attachLinkPreview(body);
       log.insertBefore(row, proxima);
     }
@@ -217,7 +234,7 @@ export function setupDirectMessages({ socket, getAccount, serverUrl, assetKey, o
     try {
       const data = file ? await attachmentPayload(file) : {};
       if (turn !== generation || !socket.connected || attachments.file !== file) return;
-      const result = await socket.timeout(file ? 60000 : 10000).emitWithAck(file ? 'dm-send-file' : 'dm-send', { accountId: peer, text, ...data });
+      const result = await socket.timeout(file ? 60000 : 10000).emitWithAck(file ? 'dm-send-file' : 'dm-send', { accountId: peer, text, ...data, ...(file ? { spoiler: attachments.spoiler } : {}) });
       if (turn !== generation) return;
       if (!result?.success) throw new Error(result?.error || 'Mensagem não enviada.');
       if (attachments.file === file) {

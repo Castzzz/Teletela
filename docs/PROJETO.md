@@ -2333,6 +2333,12 @@ Capturas de teste em `/tmp/teletela-inicio-*.png`, `/tmp/teletela-canais-redesig
 - **Bugs e ideias:** `server/sugestoes.js` guarda em `sugestoes.json` (até 500; cheia, sai a mais antiga já resolvida).
   Eventos `sugestao-enviar`, `sugestoes-lista`, `sugestao-marcar` e `sugestao-apagar`. Cada pessoa recebe só as próprias; todas,
   só o dono e quem tem a permissão `readFeedback`. `sugestoes-mudou` não leva o texto: cada app busca de novo o que pode ver.
+- **Foto e vídeo nos avisos e relatos:** `server/midia.js` (`Midias`) guarda em `avisos-midia/` (até 200 MB) e `sugestoes-midia/` (até 1 GB,
+  fora do backup do PC). O item leva `midia: { file, mime, width, height, spoiler }`; o arquivo some junto com o item. Saem por
+  `/api/aviso-midia/` (quem está na sala) e `/api/sugestao-midia/` (quem mandou e quem tem `readFeedback`), com `?access=`.
+- **Spoiler:** `public/spoiler.js` é usado pelo app e pelo servidor. No texto é `||trecho||`; na foto, vídeo ou arquivo é `spoiler: true` em
+  `image`/`attachment`. Todo lugar que mostra o texto **fora** da mensagem (notificação, resposta, busca) passa por `semSpoiler`, e todo
+  corte de texto por `cortarTexto`, senão o começo do trecho vaza. `room-info.spoiler` diz se o servidor guarda a marca; app até a 6.1.2 mostra tudo aberto.
 - **Configurações:** o grupo SERVIDOR tem uma aba por assunto: Servidor (dono, imagem, senha), Avisos e Coins (só o dono)
   e Cargos e acesso (quem recebe `directory`). A aba Geral junta iniciar com o PC, modo leve, animações e aceleração.
   A ordem do menu fica em `settings-layout.js`; aba nova precisa entrar na lista de lá e, no celular, ganhar uma linha em

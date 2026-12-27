@@ -17,6 +17,7 @@ import { PRESENCE_LABELS, normalizePresence, savedPresence } from './presence.js
 import { setupServerBranding } from './server-branding.js';
 import { setupAvisoGeral } from './aviso-geral.js';
 import { setupSugestoes } from './sugestoes.js';
+import { cortarTexto, ligarBotaoSpoiler, nomeAnexo, partesSpoiler, semSpoiler, setupSpoilers, spoilerHtml } from './spoiler.js';
 import { setupSettingsLayout } from './settings-layout.js';
 import { createStreamWindow } from './stream-window.js';
 import { setInitialVideoDescription } from './stream-start-bitrate.js';
@@ -2306,9 +2307,9 @@ function buildChatMessage(msg) {
         ${isTemp ? `<span class="chat-badge chat-badge-temp" data-expires-at="${Number(msg.expiresAt)}" title="Mensagem temporária: some sozinha"><span aria-hidden="true">⏱️</span> <span class="chat-temp-countdown">${tempLeftSec}s</span></span>` : ''}
         ${msg.pinned ? `<span class="chat-pinned" title="Fixada por ${escapeHtml(msg.pinned.by || '')}">${ACTION_ICONS.pin}</span>` : ''}
       </div>
-      ${msg.text ? `<div class="chat-text">${linkifyText(msg.text)}${msg.editedAt ? ' <span class="chat-edited" title="Editada">(editado)</span>' : ''}</div>` : ''}
-      ${chatImageHtml(msg.image)}
-      ${chatAttachmentHtml(msg.attachment)}
+      ${msg.text ? `<div class="chat-text">${linkifyText(msg.text, msg.id)}${msg.editedAt ? ' <span class="chat-edited" title="Editada">(editado)</span>' : ''}</div>` : ''}
+      ${taparMidia(msg.image, chatImageHtml(msg.image), msg.id)}
+      ${taparMidia(msg.attachment, chatAttachmentHtml(msg.attachment), msg.id)}
       ${reactionsHtml(msg)}
     </div>
     ${actions.length ? `<div class="chat-msg-actions">${actions.map(([act, label]) => `<button type="button" data-act="${act}" title="${label}" aria-label="${label}"${act === 'delete' ? ' class="danger"' : ''}>${ACTION_ICONS[act]}</button>`).join('')}</div>` : ''}
@@ -2319,7 +2320,7 @@ function buildChatMessage(msg) {
 
 function replyRefHtml(reply) {
   if (!reply?.id) return '';
-  const what = reply.text ? escapeHtml(reply.text) : (reply.image ? '🖼️ Imagem' : '');
+  const what = reply.text ? escapeHtml(semSpoiler(reply.text)) : (reply.image ? '🖼️ Imagem' : '');
   return `<button type="button" class="chat-reply-ref" data-jump="${escapeHtml(reply.id)}" title="Ver a mensagem respondida">
     ${ACTION_ICONS.reply}<strong>${escapeHtml(reply.userName || '')}</strong><span>${what}</span>
   </button>`;
@@ -2520,7 +2521,7 @@ function notifyMention(msg, where, open) {
   const who = msg.userName || msg.senderName || 'Alguém';
   const isWhisper = Array.isArray(msg.whisperTo) && msg.whisperTo.length > 0;
   const title = isWhisper ? `${who} te mandou uma mensagem privada em ${where}` : `${who} te marcou em ${where}`;
-  const body = isWhisper ? 'Abra o Teletela para ler a mensagem privada.' : (msg.text || '').slice(0, 140);
+  const body = isWhisper ? 'Abra o Teletela para ler a mensagem privada.' : semSpoiler(msg.text).slice(0, 140);
   if (document.hasFocus()) {
     showToast(`${isWhisper ? '🔒' : '💬'} ${title}`);
     return;
@@ -2910,7 +2911,7 @@ function renderPins() {
       ? list.map((m) => `<div class="pin-item" data-pin-id="${escapeHtml(m.id)}">
           <div class="pin-item-head"><strong${nameStyle({ nameColor: m.userNameColor, nameColor2: m.userNameColor2 })}>${escapeHtml(m.userName || '')}</strong>
             <button type="button" class="pin-unpin" data-unpin="${escapeHtml(m.id)}" title="Desfixar" aria-label="Desfixar">✕</button></div>
-          <div class="pin-item-text">${m.text ? linkifyText(m.text.slice(0, 300)) : (m.image ? '🖼️ Imagem' : escapeHtml(m.attachment?.name || ''))}</div>
+          <div class="pin-item-text">${m.text ? linkifyText(cortarTexto(m.text, 300), m.id) : (m.image ? '🖼️ Imagem' : escapeHtml(nomeAnexo(m.attachment)))}</div>
           <small>Fixada por ${escapeHtml(m.pinned?.by || '')}</small>
         </div>`).join('')
       : '<p class="pins-empty">Nada fixado ainda. Passe o mouse numa mensagem e clique no 📌.</p>');
@@ -3134,8 +3135,12 @@ function setupChatMessageActions() {
 }
 
 // Links do chat viram clicáveis (abrem no navegador). O texto é escapado pedaço por pedaço.
-function linkifyText(text) {
-  const raw = String(text || '');
+function linkifyText(text, id = '') {
+  return partesSpoiler(text).map((parte, i) => (parte.spoiler ? spoilerHtml(linkifyParte(parte.texto), id && `${id}:${i}`) : linkifyParte(parte.texto))).join('');
+}
+const taparMidia = (item, html, id) => (item?.spoiler && html ? spoilerHtml(html, id && `${id}:midia`, true) : html);
+
+function linkifyParte(raw) {
   let html = '';
   let last = 0;
   for (const { index, label, url } of messageLinks(raw)) {
@@ -3195,7 +3200,7 @@ async function sendChatImage(file) {
     if (!socket.connected || channelDraft.file !== file || appState.textView !== textChannelId || (!textChannelId && appState.currentChannelId !== callChannelId)) return;
     showToast('📎 Enviando anexo...');
     const event = `${textChannelId ? 'text' : 'chat'}-${isImage ? 'image' : 'file'}`;
-    const res = await socket.timeout(60000).emitWithAck(event, { ...attachment, text, channelId: textChannelId || callChannelId, replyTo });
+    const res = await socket.timeout(60000).emitWithAck(event, { ...attachment, text, channelId: textChannelId || callChannelId, replyTo, spoiler: channelDraft.spoiler });
     if (res?.success) {
       // Quem trocou de canal ou continuou digitando durante o envio mantém seu rascunho.
       if (channelDraft.file === file && appState.textView === textChannelId && (textChannelId || appState.currentChannelId === callChannelId)) {
@@ -3213,13 +3218,28 @@ async function sendChatImage(file) {
   }
 }
 
+// Foto de um aviso ou relato de bug, no mesmo visualizador do chat.
+function abrirImagem(src) {
+  const viewer = $('#image-viewer'), img = $('#image-viewer-img');
+  img.removeAttribute('style'); img.src = src;
+  $('#image-viewer-download').classList.add('hidden'); delete viewer.dataset.chatChannel;
+  mountStageOverlay(viewer);
+  viewer.setAttribute('aria-label', 'Foto ampliada');
+  viewer.classList.remove('avatar-view', 'hidden');
+}
+
 function setupChatImages() {
   channelDraft = attachmentDraft({
     picker: $('#input-chat-image'), input: $('#chat-input'), preview: $('#chat-attachment-draft'), dropZone: $('#chat-drawer'),
     destination: () => appState.textView ? 'text/' + appState.textView : appState.currentChannelId,
-    report: message => showToast(message, 'error')
+    report: message => showToast(message, 'error'), podeSpoiler: () => aceitaSpoiler
   });
+  // Servidor antigo mostraria a foto destapada: a opção só aparece se ele souber.
+  let aceitaSpoiler = false;
+  socket.on('room-info', info => { if (info?.assetKey) aceitaSpoiler = info.spoiler === true; });
   socket.on('disconnect', channelDraft.clear);
+  setupSpoilers();
+  ligarBotaoSpoiler($('#btn-chat-spoiler'), $('#chat-input'));
 
   // Clique na imagem: abre grande
   const viewer = $('#image-viewer');
@@ -9138,8 +9158,8 @@ function initApp() {
   updateTopBar();
   renderChannelChat(appState.currentChannelId);
   updateVoiceLounge();
-  setupAvisoGeral({ socket, state: appState, showToast });
-  setupSugestoes({ socket, state: appState, showToast, versao: WHATS_NEW_VERSION });
+  setupAvisoGeral({ socket, state: appState, showToast, urlDaSala: chatAssetUrl, abrirImagem });
+  setupSugestoes({ socket, state: appState, showToast, versao: WHATS_NEW_VERSION, urlDaSala: chatAssetUrl, abrirImagem });
   setupServerBranding({ socket, state: appState, serverUrl: SERVER_URL, canManage: () => hasPermission(appState, 'manageServer'), showToast });
   setupSettingsLayout();
   if (isFirstRun) openProfileSettings();

@@ -103,9 +103,11 @@ app.whenReady().then(async () => {
   await until(amigo, "!document.querySelector('#aviso-geral').hasAttribute('popover') && !document.querySelector('#aviso-geral').hidden");
   // fechou cedo: volta nos 2 minutos finais
   await click(amigo, '#aviso-geral .aviso-fechar');
-  await js(amigo, 'window.__agora = Date.now; Date.now = () => window.__agora() + 3.5 * 60000; void 0');
+  // a hora do servidor vai junto do aviso; mexer no relógio do app derrubaria a conexão
+  const lista = JSON.parse(fs.readFileSync(path.join(process.env.TELINHA_DATA_DIR, 'avisos-gerais.json'), 'utf8')), acertar = min => backend.io.emit('avisos-gerais', { agora: Date.now() + min * 60000, lista });
+  acertar(3.5);
   await until(amigo, "!document.querySelector('#aviso-geral').hidden && document.querySelector('#aviso-geral .aviso-quando').textContent === 'em 2 min'");
-  await js(amigo, 'Date.now = window.__agora; void 0');
+  acertar(0);
   // o servidor cai pra atualizar
   await js(dono, "document.querySelector('#aviso-no-ar-lista li[data-tipo=atualizacao] button').click();void 0"); await wait(200); await print(dono, 'tirar');
   await js(dono, "[...document.querySelectorAll('button')].filter(b => b.offsetParent && b.textContent.trim() === 'Tirar do ar').at(-1).click();void 0");

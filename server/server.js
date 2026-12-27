@@ -41,6 +41,8 @@ import { installWatchTogether } from './watch-together.js';
 import { normalizePresence, effectivePresence, presencePriority, PRESENCE_IDLE_MS } from '../public/presence.js';
 import { AvisosGerais } from './aviso-geral.js';
 import { Sugestoes } from './sugestoes.js';
+import { Midias } from './midia.js';
+import { cortarTexto, nomeAnexo, semSpoiler } from '../public/spoiler.js';
 import { SERVER_NAME, MAX_SERVER_ICON_BYTES, SERVER_ICON_RE, validServerIcon } from '../public/server-branding.js';
 import { MemberAvatarStore } from './member-avatar-store.js';
 import { AccountStore, createAccountLimiter, accountClientAddress } from './account-store.js';
@@ -257,17 +259,21 @@ function indexAssets(ch, messages, type = 'text') {
     if (asset?.url) assetChannels.set(asset.url, { type, id: ch.id });
   }
 }
+// Quem está pedindo o arquivo: só vale a chave de uma conexão ativa na sala.
+function assetViewer(req) {
+  if (typeof req.query.access !== 'string' || !/^[a-f0-9]{64}$/.test(req.query.access)) return null;
+  return [...io.sockets.sockets.values()].find(client => client.data.user?.assetKey === req.query.access
+    && !client.data.accountEnding
+    && (!client.data.accountSession || accounts.resolveSessionMeta(client.handshake.auth?.accountToken))
+    && (client.data.accountSession || !accounts.accountForAccessId(client.data.user.accessId)))?.data.user || null;
+}
 function canReadAsset(req) {
   const reference = assetChannels.get(req.path);
   if (!reference) return false;
   const ch = (reference.type === 'text' ? textChannels : channels).get(reference.id);
   if (!ch) return false;
   if (!ch.access?.private && !roomPassword && !ch.password) return true;
-  if (typeof req.query.access !== 'string' || !/^[a-f0-9]{64}$/.test(req.query.access)) return false;
-  const viewer = [...io.sockets.sockets.values()].find(client => client.data.user?.assetKey === req.query.access
-    && !client.data.accountEnding
-    && (!client.data.accountSession || accounts.resolveSessionMeta(client.handshake.auth?.accountToken))
-    && (client.data.accountSession || !accounts.accountForAccessId(client.data.user.accessId)))?.data.user;
+  const viewer = assetViewer(req);
   return Boolean(viewer && permissions.visible(viewer, ch) && (!ch.password || viewer.channelId === ch.id));
 }
 const textImages = []; // [{ file, size, mtime }] do mais antigo pro mais novo
@@ -427,7 +433,7 @@ function loadTextStorage() {
 }
 
 function roomInfoFor(user) {
-  return { hasPassword: Boolean(roomPassword), connectionPing: true, linkPreviews: true, streamAccess: true, controleRemoto: true, diceVersion: 2, accounts: accounts.available, dmFiles: Boolean(dmFiles), membersVersion: 1, presenceVersion: 2, brandingVersion: 1, server: publicServerInfo(), avisosGerais: avisosGerais.publico(), sugestoes: true, assetKey: user.assetKey };
+  return { hasPassword: Boolean(roomPassword), connectionPing: true, linkPreviews: true, streamAccess: true, controleRemoto: true, diceVersion: 2, accounts: accounts.available, dmFiles: Boolean(dmFiles), membersVersion: 1, presenceVersion: 2, brandingVersion: 1, server: publicServerInfo(), avisosGerais: avisosGerais.publico(), sugestoes: true, spoiler: true, assetKey: user.assetKey };
 }
 
 function deleteTextChannelData(ch) {
@@ -460,8 +466,11 @@ function emitText(ch, event, data, except = null) {
 loadSavedChannels();
 loadTextStorage();
 const channelExtras = new ChannelExtras(DATA_DIR);
-const avisosGerais = new AvisosGerais(DATA_DIR, { aoMudar: avisos => io.emit('avisos-gerais', avisos) });
-const sugestoes = new Sugestoes(DATA_DIR);
+const pastaMidia = nome => (DATA_DIR ? path.join(DATA_DIR, nome) : fs.mkdtempSync(path.join(os.tmpdir(), `teletela-${nome}-`)));
+const midiasAvisos = new Midias(pastaMidia('avisos-midia'), { maximo: 200 * 1024 ** 2, preparar: prepareMedia });
+const midiasSugestoes = new Midias(pastaMidia('sugestoes-midia'), { maximo: 1024 ** 3, preparar: prepareMedia });
+const avisosGerais = new AvisosGerais(DATA_DIR, { midias: midiasAvisos, aoMudar: avisos => io.emit('avisos-gerais', avisos) });
+const sugestoes = new Sugestoes(DATA_DIR, { midias: midiasSugestoes });
 const chatName = (user, scope, id) => (scope === 'call' ? channelExtras.nickname(user.accessId, scope, id) : '') || user.name;
 
 const MAX_TEMP_MESSAGE_SECONDS = 600;
@@ -890,7 +899,8 @@ const gravacoes = criarGravacoes({
 
 const dmFiles = DATA_DIR && attachmentStorage(path.join(DATA_DIR, 'conversas', 'anexos'), 5 * 1024 ** 3, false, true);
 
-function saveDmFile(a, b, payload) {
+// Igual ao anexo, mas imagem reconhecida mantém o tipo.
+function prepareImageOrFile(payload) {
   const prepared = prepareAttachment(payload);
   if (Object.hasOwn(CHAT_IMAGE_TYPES, payload.mime)) {
     if (prepared.data.length > MAX_CHAT_IMAGE_BYTES || !imageMatchesType(prepared.data, payload.mime))
@@ -898,8 +908,20 @@ function saveDmFile(a, b, payload) {
     prepared.ext = CHAT_IMAGE_TYPES[payload.mime];
     prepared.mime = payload.mime;
   }
+  return prepared;
+}
+// Avisos e relatos de bug só levam foto ou vídeo.
+function prepareMedia(payload) {
+  const prepared = prepareImageOrFile(payload);
+  if (!/^(image|video)\//.test(prepared.mime)) throw new Error('Escolha uma foto ou um vídeo MP4 ou WebM.');
+  return prepared;
+}
+const comSpoiler = payload => (payload.spoiler === true ? { spoiler: true } : {});
+
+function saveDmFile(a, b, payload) {
+  const prepared = prepareImageOrFile(payload);
   const file = dmFiles.save(prepared.data, prepared.ext, [a, b].sort().join('_') + '_');
-  return { file, name: prepared.name, mime: prepared.mime, size: prepared.data.length };
+  return { file, name: prepared.name, mime: prepared.mime, size: prepared.data.length, ...comSpoiler(payload) };
 }
 
 function attachmentName(raw) {
@@ -1510,6 +1532,20 @@ for (const [scope, storage] of [['text', textAttachments], ['chat', chatAttachme
     });
   });
 }
+
+// Mídia de aviso: todo mundo da sala. De relato de bug: quem mandou e quem lê a caixa.
+for (const [rota, midias, pode] of [
+  ['aviso-midia', midiasAvisos, file => avisosGerais.lista.some(a => a.midia?.file === file)],
+  ['sugestao-midia', midiasSugestoes, (file, viewer) => {
+    const dona = sugestoes.lista.find(s => s.midia?.file === file);
+    return dona && (dona.autor === viewer.accessId || permissions.has(viewer, 'readFeedback'));
+  }]
+]) app.get(`/api/${rota}/:file`, (req, res) => {
+  const viewer = assetViewer(req);
+  if (!viewer || !pode(req.params.file, viewer)) return res.status(404).end();
+  res.set({ 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; sandbox" });
+  res.sendFile(path.join(midias.directory, req.params.file), err => { if (err && !res.headersSent) res.status(404).end(); });
+});
 
 app.get('/api/member-avatar/:memberId', (req, res) => {
   // Fotos de contas offline também exigem uma conexão autenticada à sala.
@@ -2805,11 +2841,17 @@ io.on('connection', (socket) => {
     try { cb({ success: true, ...acao() }); }
     catch (err) { cb({ success: false, error: err.code ? falha : err.message }); }
   };
+  // Se o texto for recusado ou o disco falhar, o arquivo não fica perdido na pasta.
+  const comMidia = (midias, dados, acao) => {
+    const midia = midias.guardar(dados);
+    try { return acao(dados, midia); }
+    catch (err) { if (midia) midias.apagar(midia.file); throw err; }
+  };
   socket.on('aviso-geral-publicar', safeHandler((raw, callback) => {
     const cb = safeCallback(callback);
     if (!permissions.isOwner(user)) return cb({ success: false, error: 'Só o dono do servidor.' });
     if (accountLimit(`aviso-geral:${user.accessId}`, 20)) return cb({ success: false, error: 'Espere um pouco antes de publicar outro aviso.' });
-    responder(cb, () => ({ aviso: avisosGerais.publicar(safeObject(raw)) }), 'Não consegui salvar o aviso no servidor.');
+    responder(cb, () => comMidia(midiasAvisos, safeObject(raw), (dados, midia) => ({ aviso: avisosGerais.publicar(dados, midia) })), 'Não consegui salvar o aviso no servidor.');
   }));
   socket.on('aviso-geral-tirar', safeHandler((raw, callback) => {
     const cb = safeCallback(callback);
@@ -2837,7 +2879,9 @@ io.on('connection', (socket) => {
   socket.on('sugestao-enviar', safeHandler((raw, callback) => {
     const cb = safeCallback(callback);
     if (accountLimit(`sugestao:${user.accessId}`, 8, 10 * 60_000)) return cb({ success: false, error: 'Você mandou várias mensagens agora. Espere uns minutos.' });
-    responder(cb, () => { const nova = sugestoes.enviar(safeObject(raw), { autor: user.accessId, nome: user.name }); sugestoesMudaram(user.accessId, nova); }, 'Não consegui salvar a mensagem no servidor.');
+    responder(cb, () => comMidia(midiasSugestoes, safeObject(raw), (dados, midia) => {
+      sugestoesMudaram(user.accessId, sugestoes.enviar(dados, { autor: user.accessId, nome: user.name }, midia));
+    }), 'Não consegui salvar a mensagem no servidor.');
   }));
   for (const [evento, acao] of [['sugestao-marcar', ({ id, feita }) => sugestoes.marcar(id, feita)], ['sugestao-apagar', ({ id }) => sugestoes.apagar(id)]]) {
     socket.on(evento, safeHandler((raw, callback) => {
@@ -3041,7 +3085,7 @@ io.on('connection', (socket) => {
       userNameColor2: user.nameColor2 || '',
       authorMemberId: user.accessId, userAvatarCrop: normalizeImageCrop(user.avatarCrop),
       userAvatarV: user.avatar ? user.avatarV : 0,
-      text: parsed.text.slice(0, 600),
+      text: cortarTexto(parsed.text, 600),
       ...(parsed.temporarySeconds > 0 ? { temporarySeconds: parsed.temporarySeconds, expiresAt: now + parsed.temporarySeconds * 1000 } : {}),
       ...(parsed.whisperTo?.length ? { whisperTo: parsed.whisperTo } : {}),
       timestamp: now
@@ -3103,7 +3147,7 @@ io.on('connection', (socket) => {
   function replySnippet(target, id) {
     const m = findChatMessage(target, id);
     if (!m || m.whisperTo?.length || m.expiresAt) return undefined;
-    return { id: m.id, userName: m.userName, text: (m.text || m.attachment?.name || '').slice(0, 140), image: Boolean(m.image) };
+    return { id: m.id, userName: m.userName, text: (semSpoiler(m.text) || nomeAnexo(m.attachment)).slice(0, 140), image: Boolean(m.image) };
   }
   const announceChat = (target, event, data, msg = null) => {
     if (target.scope === 'call') emitScopedChatMessage('call', target.channel, `chat-${event}`, data, msg);
@@ -3142,7 +3186,7 @@ io.on('connection', (socket) => {
     if (!permissions.canWrite(user, target.ch || target.channel)) return cb({ success: false, error: 'Você não pode escrever neste canal.' });
     if (!msg.authorMemberId || msg.authorMemberId !== user.accessId) return cb({ success: false, error: 'Só dá pra editar as suas mensagens.' });
     const max = target.scope === 'text' ? MAX_TEXT_LENGTH : 600;
-    const text = typeof payload.text === 'string' ? payload.text.trim().slice(0, max) : '';
+    const text = typeof payload.text === 'string' ? cortarTexto(payload.text.trim(), max) : '';
     if (!text && !msg.image && !msg.attachment) return cb({ success: false, error: 'Mensagem vazia: use apagar.' });
     const updated = { ...msg, text, editedAt: Date.now() };
     const ephemeral = Boolean(msg.whisperTo?.length || msg.expiresAt);
@@ -3509,7 +3553,7 @@ io.on('connection', (socket) => {
     if (!rawText) return cb({ success: false, error: 'Mensagem vazia.' });
     const parsed = parseChatCommand(rawText, { scope: 'text', channel: ch, sender: user });
     if (!parsed.ok) return cb({ success: false, error: parsed.error });
-    const text = parsed.text.slice(0, MAX_TEXT_LENGTH);
+    const text = cortarTexto(parsed.text, MAX_TEXT_LENGTH);
     if (textRateLimited()) return cb({ success: false, error: 'Calma, muitas mensagens seguidas.' });
     const base = textMessageBase(ch);
     publishTextMessage(ch, {
@@ -3540,12 +3584,12 @@ io.on('connection', (socket) => {
       return cb({ success: false, error: 'O servidor não conseguiu guardar a imagem.' });
     }
     const dim = (v) => (Number.isInteger(v) && v > 0 && v <= 20000 ? v : null);
-    const text = typeof payload.text === 'string' ? payload.text.trim().slice(0, MAX_TEXT_LENGTH) : '';
+    const text = typeof payload.text === 'string' ? cortarTexto(payload.text.trim(), MAX_TEXT_LENGTH) : '';
     publishTextMessage(ch, {
       ...textMessageBase(ch),
       replyTo: replySnippet({ scope: 'text', ch }, payload.replyTo),
       text,
-      image: { url: `/api/text-image/${file}`, width: dim(payload.width), height: dim(payload.height) }
+      image: { url: `/api/text-image/${file}`, width: dim(payload.width), height: dim(payload.height), ...comSpoiler(payload) }
     }, cb);
   }));
 
@@ -3570,8 +3614,8 @@ io.on('connection', (socket) => {
         const msg = {
           ...textMessageBase(channel, isText ? 'text' : 'call'),
           replyTo: replySnippet(isText ? { scope: 'text', ch: channel } : { scope: 'call', channel }, payload.replyTo),
-          text: typeof payload.text === 'string' ? payload.text.trim().slice(0, isText ? MAX_TEXT_LENGTH : 600) : '',
-          attachment: { url: `/api/${scope}-file/${file}`, name: prepared.name, mime: prepared.mime, size: prepared.data.length }
+          text: typeof payload.text === 'string' ? cortarTexto(payload.text.trim(), isText ? MAX_TEXT_LENGTH : 600) : '',
+          attachment: { url: `/api/${scope}-file/${file}`, name: prepared.name, mime: prepared.mime, size: prepared.data.length, ...comSpoiler(payload) }
         };
         if (isText && prepared.mime === 'audio/wav' && Number.isSafeInteger(payload.clippedAt) &&
             payload.clippedAt > 0 && payload.clippedAt <= Date.now() + 86400000) {
@@ -3666,8 +3710,8 @@ io.on('connection', (socket) => {
       userNameColor2: user.nameColor2 || '',
       authorMemberId: user.accessId, userAvatarCrop: normalizeImageCrop(user.avatarCrop),
       userAvatarV: user.avatar ? user.avatarV : 0,
-      text: typeof payload.text === 'string' ? payload.text.trim().slice(0, 600) : '',
-      image: { url: `/api/chat-image/${file}`, width: dim(payload.width), height: dim(payload.height) },
+      text: typeof payload.text === 'string' ? cortarTexto(payload.text.trim(), 600) : '',
+      image: { url: `/api/chat-image/${file}`, width: dim(payload.width), height: dim(payload.height), ...comSpoiler(payload) },
       timestamp: now
     };
     indexAssets(channel, [chatMsg], 'voice');

@@ -153,7 +153,7 @@ app.whenReady().then(async () => {
     c.createOscillator=()=>{const n=o(),f=n.frequency;setTimeout(()=>__notas.push(Math.round(f.value)));return n;};
     window.Notification=class{static permission='granted';constructor(t){__avisos.push(t);}close(){}};
     document.hasFocus=()=>false;}void 0`);
-  await js(a, "document.querySelector('#dm-input').value='Só entre nós';document.querySelector('#dm-compose').requestSubmit();void 0");
+  await js(a, "document.querySelector('#dm-input').value='Só entre nós ||e mais ninguém||';document.querySelector('#dm-compose').requestSubmit();void 0");
   const aviso = "Array.from(document.querySelectorAll('.friends-unread-dot')).every(dot => !dot.hidden)";
   await until(b, aviso);
   // chegou com a conversa fechada: toca o som próprio uma vez e avisa
@@ -174,6 +174,8 @@ app.whenReady().then(async () => {
   await click(b, '#friends-list [aria-label^="Conversar"]');
   await until(b, "document.querySelector('#dm-log').textContent.includes('Só entre nós')");
   await until(b, "Boolean(document.querySelector('#dm-log img')?.naturalWidth)");
+  assert.equal(await js(b, "getComputedStyle(document.querySelector('#dm-log .spoiler-dentro')).visibility"), 'hidden');
+  await click(b, '#dm-log .spoiler'); assert(await js(b, "document.querySelector('#dm-log .spoiler').classList.contains('aberto')"));
   await until(b, "document.querySelector('#friends-list .friend-unread-label').hidden && Array.from(document.querySelectorAll('.friends-unread-dot')).every(dot => dot.hidden)");
   assert.equal(await js(b, "document.querySelector('#dm-dialog').getBoundingClientRect().width<=innerWidth"), true);
   fs.writeFileSync('/tmp/teletela-conversa-celular.png', (await b.webContents.capturePage()).toPNG());
@@ -191,7 +193,10 @@ app.whenReady().then(async () => {
     transfer.items.add(new File(chunks,'teste.webm',{type:'video/webm'}));
     picker.files=transfer.files;picker.dispatchEvent(new Event('change'));
   })()`);
+  await click(a, '#dm-attachment-draft .draft-spoiler input');
   await click(a, '#dm-compose [type=submit]');
+  await until(b, "Boolean(document.querySelector('#dm-log .spoiler-midia:not(.aberto) video'))");
+  await click(b, '#dm-log .spoiler-midia');
   await until(b, "document.querySelector('#dm-log video')?.readyState >= 1");
   await js(b, "document.querySelector('#dm-log video').play()");
   await until(b, "document.querySelector('#dm-log video').currentTime > 0");

@@ -170,3 +170,23 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) .aviso-faixa { animatio
   .sug-acoes { width: 100%; padding-left: 33px; }
   .sug-acoes button { min-height: 40px; }
 }
+
+/* ---------- Foto e vídeo dos avisos e relatos ---------- */
+.aviso-ver { flex: none; padding: 5px 13px; border: 1px solid color-mix(in srgb, var(--tom) 45%, transparent); border-radius: var(--radius-pill); color: var(--text-header); font-size: 13px; font-weight: 650; }
+.aviso-ver[hidden] { display: none; }
+button.aviso-ver:hover { background: color-mix(in srgb, var(--tom) 24%, transparent); }
+button.aviso-ver:focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 1px; }
+.midia { margin: 4px 0 8px; }
+.midia button { display: block; max-width: 100%; padding: 0; border-radius: 10px; cursor: zoom-in; }
+.midia button:focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 2px; }
+.midia :is(img, video) { display: block; width: auto; height: auto; max-width: 100%; max-height: 260px; border-radius: 10px; background: var(--bg-tertiary); }
+.midia-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+.midia-acoes .btn-secondary { display: inline-flex; align-items: center; gap: 8px; margin: 0; cursor: pointer; }
+.midia-acoes .icon-svg { width: 18px; height: 18px; }
+.midia-acoes small { color: var(--text-muted); font-size: 12px; }
+.aviso-campo > .form-help { margin: 10px 0 0; }
+.aviso-campo > .attachment-draft { margin-top: 10px; }
+.aviso-form.drag-over { outline: 2px dashed var(--accent-brand); outline-offset: -4px; }
+.draft-spoiler { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--text-normal); font-size: 13px; cursor: pointer; }
+.attachment-draft .draft-spoiler { margin: 0; }
+.attachment-draft .draft-spoiler input { width: auto; margin: 0; }

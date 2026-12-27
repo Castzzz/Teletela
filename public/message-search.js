@@ -1,3 +1,4 @@
+import { nomeAnexo, semSpoiler } from './spoiler.js';
 export function setupMessageSearch({ socket, appState, showToast, mountStageOverlay }) {
   const $ = id => document.getElementById(id);
   const modal = $('modal-message-search'), channel = $('message-search-channel'), results = $('message-search-results');
@@ -18,7 +19,7 @@ export function setupMessageSearch({ socket, appState, showToast, mountStageOver
     if ([...channel.options].some(o => o.value === selected)) channel.value = selected;
     mountStageOverlay(modal); modal.classList.remove('hidden'); $('message-search-query').focus();
   });
-  const text = msg => msg.text || msg.attachment?.name || (msg.image ? '[Imagem]' : '[Anexo]');
+  const text = msg => semSpoiler(msg.text) || nomeAnexo(msg.attachment) || (msg.image ? '[Imagem]' : '[Anexo]');
   function item(msg) {
     const node = document.createElement('article'); node.className = 'search-result';
     const author = document.createElement('strong'); author.textContent = msg.userName || msg.senderName || 'Pessoa';

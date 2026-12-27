@@ -1,4 +1,7 @@
 import { confirmar } from './confirmar.js';
+import { attachmentDraft, attachmentPayload } from './chat-attachments.js';
+import { ehMidia, midiaEl, nomeMidia } from './midia.js';
+import { escreverComSpoiler, ligarBotaoSpoiler } from './spoiler.js';
 
 // Avisos gerais do dono (até 3): a faixa embaixo da barra de cima mostra o mais importante ainda não
 // lido, o ícone na barra abre a lista e, nas configurações, fica a aba Avisos (só do dono). As regras (quem pode, quando some) ficam no servidor.
@@ -36,7 +39,7 @@ export function minutosAte(hora, agora = new Date()) {
   return Math.max(1, Math.round((alvo - agora) / MIN));
 }
 
-export function setupAvisoGeral({ socket, state, showToast }) {
+export function setupAvisoGeral({ socket, state, showToast, urlDaSala, abrirImagem }) {
   const $ = id => document.getElementById(id);
   const raiz = document.documentElement, faixa = $('aviso-geral');
   let avisos = [], aviso = null, suportado = false, desvio = 0, ocupado = false, relogioCheia = 0;
@@ -47,7 +50,11 @@ export function setupAvisoGeral({ socket, state, showToast }) {
     el.dataset.tipo = a.tipo;
     el.querySelector('.aviso-icone').innerHTML = ICONES[a.tipo];
     el.querySelector('.aviso-titulo').textContent = TITULOS[a.tipo];
-    el.querySelector('.aviso-texto').textContent = a.texto;
+    // Redesenha a cada 5 s por causa da contagem: o texto só muda quando muda, pro spoiler aberto não fechar.
+    const texto = el.querySelector('.aviso-texto'), marca = `${a.id}|${a.texto}`;
+    if (texto.dataset.marca !== marca) { texto.dataset.marca = marca; escreverComSpoiler(texto, a.texto, a.id); }
+    const ver = el.querySelector('.aviso-ver');
+    if (ver) { ver.hidden = !a.midia; ver.textContent = a.midia ? `Ver ${nomeMidia(a.midia)}` : ''; }
     const q = el.querySelector('.aviso-quando');
     if (q.textContent !== quando) q.textContent = quando;
     q.hidden = !quando;
@@ -92,6 +99,7 @@ export function setupAvisoGeral({ socket, state, showToast }) {
     const outros = novos.filter(a => a !== aviso).length;
     mais.hidden = !outros || telaCheia(); mais.textContent = `+${outros}`;
     mais.setAttribute('aria-label', `Ver mais ${outros} ${outros === 1 ? 'aviso' : 'avisos'}`);
+    if (telaCheia()) ver.hidden = true;
     faixa.hidden = false;
     const nova = mostrada !== chave(aviso);
     mostrada = chave(aviso);
@@ -102,7 +110,7 @@ export function setupAvisoGeral({ socket, state, showToast }) {
   faixa.querySelector('.aviso-fechar').addEventListener('click', () => { if (aviso) ler([aviso]); });
 
   // ---------- Ícone na barra de cima e lista ----------
-  const mais = faixa.querySelector('.aviso-mais'), lista = $('avisos-lista'), botoes = [$('btn-avisos'), $('btn-mobile-avisos')];
+  const mais = faixa.querySelector('.aviso-mais'), ver = faixa.querySelector('.aviso-ver'), lista = $('avisos-lista'), botoes = [$('btn-avisos'), $('btn-mobile-avisos')];
   let desenhados = '';
   const quandoDe = a => (a.em ? textoQuando(a.em, agora()) : '');
   function desenharLista(novos) {
@@ -118,15 +126,16 @@ export function setupAvisoGeral({ socket, state, showToast }) {
     const itens = $('avisos-lista-itens'), marca = avisos.map(a => a.id).join();
     if (marca !== desenhados) {
       desenhados = marca;
-      itens.replaceChildren(...avisos.map(() => {
+      itens.replaceChildren(...avisos.map(a => {
         const li = document.createElement('li');
         li.innerHTML = '<span class="aviso-icone" aria-hidden="true"></span><div><strong class="aviso-titulo"></strong><span class="aviso-quando"></span><p class="aviso-texto"></p><small></small></div>';
+        if (a.midia) li.querySelector('small').before(midiaEl(a.midia, urlDaSala(`/api/aviso-midia/${a.midia.file}`), { chave: `${a.id}:midia`, abrirImagem: src => { lista.hidePopover(); abrirImagem(src); } }));
         return li;
       }));
     }
     avisos.forEach((a, i) => {
       preencher(itens.children[i], a, quandoDe(a));
-      itens.children[i].querySelector('small').textContent = publicadoEm(a);
+      itens.children[i].querySelector(':scope > div > small').textContent = publicadoEm(a);
     });
   }
   const publicadoEm = a => {
@@ -134,7 +143,7 @@ export function setupAvisoGeral({ socket, state, showToast }) {
     return `${hoje ? 'Hoje' : dia.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${horaDe(a.criadoEm)}`;
   };
   for (const botao of botoes) botao.popoverTargetElement = lista;
-  mais.addEventListener('click', () => lista.showPopover());
+  for (const b of [mais, ver]) b.addEventListener('click', () => lista.showPopover());
   lista.addEventListener('beforetoggle', event => {
     if (event.newState !== 'open') return;
     // Escondido, o botão mede zero; vale o que estiver na tela.
@@ -146,6 +155,7 @@ export function setupAvisoGeral({ socket, state, showToast }) {
   lista.addEventListener('toggle', event => {
     for (const botao of botoes) botao.setAttribute('aria-expanded', String(event.newState === 'open'));
     if (event.newState === 'open') ler(avisos);
+    else for (const video of lista.querySelectorAll('video')) video.pause();
   });
   $('avisos-lista-editar').addEventListener('click', () => {
     lista.hidePopover(); $('btn-open-settings').click(); $('settings-tab-avisos').click();
@@ -176,6 +186,9 @@ export function setupAvisoGeral({ socket, state, showToast }) {
   const form = $('aviso-form'), texto = $('aviso-texto'), quando = $('aviso-quando'), hora = $('aviso-hora'), dura = $('aviso-dura');
   const publicar = $('aviso-publicar'), status = $('aviso-status'), previa = $('aviso-previa');
   const tipo = () => form.elements['aviso-tipo'].value;
+  const anexo = attachmentDraft({ picker: $('aviso-arquivo'), input: texto, preview: $('aviso-anexo'), dropZone: form, destination: () => 'aviso', aceita: ehMidia,
+    report: msg => showToast(msg, 'error'), podeSpoiler: () => true, aoMudar: () => render() });
+  ligarBotaoSpoiler($('aviso-spoiler'), texto);
   const daqui = () => (quando.value === 'hora' ? minutosAte(hora.value) : quando.value === '' ? null : Number(quando.value));
 
   let noAr = '';
@@ -198,7 +211,7 @@ export function setupAvisoGeral({ socket, state, showToast }) {
     avisos.forEach((a, i) => {
       const li = $('aviso-no-ar-lista').children[i];
       li.querySelector('button').disabled = ocupado || !socket.connected;
-      li.querySelector('small').textContent = [TITULOS[a.tipo], quandoDe(a),
+      li.querySelector('small').textContent = [TITULOS[a.tipo], a.midia && `com ${nomeMidia(a.midia)}${a.midia.spoiler ? ' em spoiler' : ''}`, quandoDe(a),
         a.tipo === 'atualizacao' ? 'some quando o servidor voltar' : a.ate ? `some ${textoQuando(a.ate, t)}` : 'fica até você tirar'].filter(Boolean).join(' · ');
     });
   }
@@ -214,18 +227,18 @@ export function setupAvisoGeral({ socket, state, showToast }) {
     $('aviso-letras').textContent = `${texto.value.length}/${texto.maxLength}`;
     const conteudo = texto.value.trim() || (atualiza ? TEXTO_ATUALIZACAO : '');
     const min = atualiza ? daqui() : null, semHora = atualiza && quando.value === 'hora' && min === null;
-    preencher(previa, { tipo: tipo(), texto: conteudo || 'Seu aviso aparece assim.' }, min === null ? '' : textoQuando(Date.now() + min * MIN, Date.now()));
+    preencher(previa, { tipo: tipo(), texto: conteudo || 'Seu aviso aparece assim.', midia: anexo.file && { mime: anexo.file.type } }, min === null ? '' : textoQuando(Date.now() + min * MIN, Date.now()));
     // Atualização é uma só: a nova troca a que está no ar e não gasta vaga.
     const troca = atualiza && avisos.some(a => a.tipo === 'atualizacao'), cheio = !troca && avisos.length >= AVISOS_MAX;
     publicar.disabled = ocupado || !suportado || !socket.connected || !conteudo || semHora || cheio;
-    publicar.textContent = troca ? 'Trocar a atualização no ar' : 'Mostrar pra todo mundo';
+    publicar.textContent = ocupado && anexo.file ? 'Enviando…' : troca ? 'Trocar a atualização no ar' : 'Mostrar pra todo mundo';
     status.textContent = !suportado ? 'O servidor precisa ser atualizado pra mostrar avisos.' : cheio ? `Já tem ${AVISOS_MAX} avisos no ar. Tire um pra colocar outro.` : '';
     renderNoAr();
   }
   async function pedir(evento, dados, certo) {
     ocupado = true; render();
     try {
-      const res = await socket.timeout(8000).emitWithAck(evento, dados);
+      const res = await socket.timeout(dados.data ? 90000 : 8000).emitWithAck(evento, dados);
       if (!res?.success) throw new Error(res?.error);
       showToast(certo, 'success');
       return true;
@@ -238,8 +251,12 @@ export function setupAvisoGeral({ socket, state, showToast }) {
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (publicar.disabled) return;
-    const dados = tipo() === 'atualizacao' ? { daqui: daqui() } : { dura: Number(dura.value) };
-    if (await pedir('aviso-geral-publicar', { tipo: tipo(), texto: texto.value, ...dados }, 'Aviso no ar pra todo mundo.')) { texto.value = ''; render(); }
+    const dados = { tipo: tipo(), texto: texto.value, ...(tipo() === 'atualizacao' ? { daqui: daqui() } : { dura: Number(dura.value) }) };
+    // Preparar a foto leva um instante: trava já, pra dois cliques não publicarem duas vezes.
+    ocupado = true; render();
+    try { if (anexo.file) Object.assign(dados, await attachmentPayload(anexo.file), { spoiler: anexo.spoiler }); }
+    catch (err) { ocupado = false; render(); return showToast(err.message, 'error'); }
+    if (await pedir('aviso-geral-publicar', dados, 'Aviso no ar pra todo mundo.')) { texto.value = ''; anexo.clear(); }
   });
   socket.on('permissions-state', () => queueMicrotask(() => { desenhar(); render(); }));
   desenhar(); render();

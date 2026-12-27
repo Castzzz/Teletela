@@ -54,35 +54,43 @@ export async function attachmentPayload(file) {
 }
 
 // O arquivo só sai do aparelho quando o formulário é enviado.
-export function attachmentDraft({ picker, input, preview, dropZone, destination, report }) {
-  let file = null, source = '', target = null;
-  function clear() {
+// `aceita` limita os tipos; `podeSpoiler` mostra a opção de tapar foto ou vídeo; `aoMudar` avisa quem mostra prévia.
+export function attachmentDraft({ picker, input, preview, dropZone, destination, report, aceita = null, podeSpoiler = () => false, aoMudar = () => {} }) {
+  let file = null, source = '', target = null, tapar = null;
+  function esvaziar() {
     if (source) URL.revokeObjectURL(source);
-    source = ''; file = target = null;
+    source = ''; file = target = tapar = null;
     preview.replaceChildren(); preview.hidden = true;
   }
+  function clear() { esvaziar(); aoMudar(); }
   function stage(next) {
     if (!next || input.disabled || !destination()) return;
     if (!next.size || (!CHAT_IMAGE_TYPES.includes(next.type) && next.size > MAX_ATTACHMENT_BYTES)) {
       report(!next.size ? 'Esse arquivo está vazio.' : 'Arquivo grande demais (máximo 20 MB).');
       return;
     }
+    if (aceita && !aceita(next)) return report('Escolha uma foto (PNG, JPG, WebP ou GIF) ou um vídeo MP4 ou WebM.');
     // GIF vai do jeito que está; as outras imagens são reduzidas antes de enviar.
     if (next.type === 'image/gif' && next.size > MAX_CHAT_IMAGE_BYTES) return report('GIF grande demais (máximo 15 MB).');
-    clear(); file = next; target = destination();
+    esvaziar(); file = next; target = destination();
     if (CHAT_IMAGE_TYPES.includes(file.type) || ['video/mp4', 'video/webm'].includes(file.type)) {
       const media = document.createElement(file.type.startsWith('image/') ? 'img' : 'video');
       source = URL.createObjectURL(file); media.src = source;
       if (media.tagName === 'IMG') media.alt = 'Prévia da imagem';
       else { media.muted = true; media.preload = 'metadata'; }
       preview.append(media);
+      if (podeSpoiler()) {
+        const opcao = document.createElement('label'); opcao.className = 'draft-spoiler'; opcao.title = 'Só aparece pra quem clicar';
+        tapar = document.createElement('input'); tapar.type = 'checkbox'; tapar.addEventListener('change', () => aoMudar());
+        opcao.append(tapar, 'Spoiler'); preview.append(opcao);
+      }
     }
     const label = document.createElement('span'), remove = document.createElement('button');
-    label.textContent = file.name || 'Arquivo';
+    label.textContent = file.name || 'Arquivo'; preview.lastElementChild?.matches('.draft-spoiler') ? preview.lastElementChild.before(label) : preview.append(label);
     remove.type = 'button'; remove.className = 'btn-secondary'; remove.textContent = 'Remover';
     remove.setAttribute('aria-label', 'Remover anexo do rascunho');
     remove.onclick = () => { clear(); input.focus(); };
-    preview.append(label, remove); preview.hidden = false; input.focus();
+    preview.append(remove); preview.hidden = false; input.focus(); aoMudar();
   }
   picker.addEventListener('change', () => { stage(picker.files[0]); picker.value = ''; });
   input.addEventListener('paste', event => {
@@ -98,5 +106,5 @@ export function attachmentDraft({ picker, input, preview, dropZone, destination,
     const next = event.dataTransfer?.files[0];
     if (next) { event.preventDefault(); stage(next); }
   });
-  return { clear, sync() { if (file && target !== destination()) clear(); }, get file() { return file; } };
+  return { clear, sync() { if (file && target !== destination()) clear(); }, get file() { return file; }, get spoiler() { return Boolean(tapar?.checked); } };
 }

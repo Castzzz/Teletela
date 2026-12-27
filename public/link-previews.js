@@ -76,7 +76,7 @@ function registerCards() {
 }
 
 export function attachLinkPreview(body) {
-  const source = body?.querySelector('a.chat-link');
+  const source = body?.querySelector('a.chat-link:not(.spoiler *)');
   if (!source) return;
   const url = new URL(source.href);
   if (url.username || url.password || !['http:', 'https:'].includes(url.protocol)) return;

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { midiaValida } from './midia.js';
 import { guardarIlegivel } from './arquivo-ilegivel.js';
 import { AVISOS_MAX, AVISO_MAX, TEXTO_ATUALIZACAO } from '../public/aviso-geral.js';
 
@@ -15,12 +16,12 @@ const valido = a => a && typeof a.id === 'string' && typeof a.texto === 'string'
   && [a.em, a.ate, a.criadoEm].every(Number.isFinite);
 
 export class AvisosGerais {
-  constructor(directory, { aoMudar = () => {}, agora = Date.now } = {}) {
+  constructor(directory, { aoMudar = () => {}, agora = Date.now, midias = null } = {}) {
     this.file = directory ? path.join(directory, 'avisos-gerais.json') : null;
-    this.aoMudar = aoMudar; this.agora = agora; this.lista = [];
+    this.aoMudar = aoMudar; this.agora = agora; this.midias = midias; this.lista = [];
     try {
       const salvos = JSON.parse(fs.readFileSync(this.file, 'utf8'));
-      if (Array.isArray(salvos)) this.lista = salvos.filter(valido).slice(0, AVISOS_MAX);
+      if (Array.isArray(salvos)) this.lista = salvos.filter(valido).slice(0, AVISOS_MAX).map(a => (midiaValida(a.midia) ? a : { ...a, midia: undefined }));
     } catch (err) { if (this.file) guardarIlegivel(this.file, err); }
     // Servidor voltando: a atualização anunciada acabou de acontecer.
     const t = this.agora();
@@ -32,6 +33,7 @@ export class AvisosGerais {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
       fs.writeFileSync(this.file + '.tmp', JSON.stringify(lista), { mode: 0o600 }); fs.renameSync(this.file + '.tmp', this.file);
     }
+    this.midias?.sobras(this.lista, lista);
     this.lista = lista;
   }
   // Fora de um pedido do dono ninguém trata o erro: se o disco falhar, some só da memória.
@@ -52,7 +54,8 @@ export class AvisosGerais {
   publico() { return { agora: this.agora(), lista: this.lista }; }
   mudou() { this.agendar(); this.aoMudar(this.publico()); }
   // O tempo chega em minutos a partir de agora, pelo mesmo motivo. Atualização é uma só: a nova troca a antiga.
-  publicar({ tipo, texto, daqui = null, dura = 0 }) {
+  // `midia` já vem guardada e conferida pelo servidor.
+  publicar({ tipo, texto, daqui = null, dura = 0 }, midia = null) {
     if (!['aviso', 'atualizacao'].includes(tipo)) throw new Error('Escolha se é um recado ou uma atualização.');
     if (typeof texto !== 'string') throw new Error('Escreva o aviso.');
     let limpo = texto.replace(/[\s\x00-\x1f\x7f]+/g, ' ').trim();
@@ -70,7 +73,7 @@ export class AvisosGerais {
     }
     const outros = tipo === 'atualizacao' ? this.lista.filter(a => a.tipo !== 'atualizacao') : this.lista;
     if (outros.length >= AVISOS_MAX) throw new Error(`Já tem ${AVISOS_MAX} avisos no ar. Tire um pra colocar outro.`);
-    const aviso = { id: randomUUID(), tipo, texto: limpo, em, ate, criadoEm: t };
+    const aviso = { id: randomUUID(), tipo, texto: limpo, em, ate, criadoEm: t, ...(midia ? { midia } : {}) };
     this.salvar([aviso, ...outros]); this.mudou();
     return aviso;
   }

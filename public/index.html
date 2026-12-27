@@ -41,6 +41,7 @@
   <link rel="stylesheet" href="personalization.css">
 
   <link rel="stylesheet" href="aviso-geral.css" />
+  <link rel="stylesheet" href="spoiler.css" />
   <link rel="stylesheet" href="channel-extras.css">
   <link rel="stylesheet" href="classico.css" data-visual-css="classico" media="not all">
   <link rel="stylesheet" href="interface.css" data-visual-css="alternativo" media="not all">
@@ -131,6 +132,7 @@
       <div id="dm-attachment-draft" class="attachment-draft" hidden></div>
       <form id="dm-compose">
         <button type="button" id="dm-attach" class="btn-secondary" aria-label="Anexar arquivo" title="Anexar arquivo"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m21 11-9 9a6 6 0 0 1-8.5-8.5l9.2-9a4 4 0 0 1 5.6 5.6l-9.2 9a2 2 0 0 1-2.8-2.8l8.5-8.4"/></svg></button>
+        <button type="button" id="dm-spoiler" class="btn-secondary" title="Spoiler: esconde o trecho selecionado até a pessoa clicar" aria-label="Marcar texto como spoiler"></button>
         <input type="file" id="dm-picker" hidden><input id="dm-input" class="form-input" aria-label="Mensagem privada" placeholder="Escreva uma mensagem…" maxlength="2000" autocomplete="off"><button class="btn-primary" type="submit">Enviar</button></form>
     </section>
     <p id="dm-status" role="status"></p>
@@ -198,7 +200,7 @@
   </header>
 
   <!-- Avisos gerais do dono (aviso-geral.js) -->
-  <div id="aviso-geral" class="aviso-faixa" role="status" hidden><span class="aviso-icone" aria-hidden="true"></span><p class="aviso-corpo"><strong class="aviso-titulo"></strong><span class="aviso-texto"></span></p><span class="aviso-quando" hidden></span><button type="button" class="aviso-mais" title="Ver todos os avisos" hidden></button><button type="button" class="aviso-fechar" title="Fechar o aviso" aria-label="Fechar o aviso"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="aviso-geral" class="aviso-faixa" role="status" hidden><span class="aviso-icone" aria-hidden="true"></span><p class="aviso-corpo"><strong class="aviso-titulo"></strong><span class="aviso-texto"></span></p><span class="aviso-quando" hidden></span><button type="button" class="aviso-ver" hidden></button><button type="button" class="aviso-mais" title="Ver todos os avisos" hidden></button><button type="button" class="aviso-fechar" title="Fechar o aviso" aria-label="Fechar o aviso"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 
   <section id="avisos-lista" class="avisos-lista" popover aria-labelledby="avisos-lista-titulo">
     <header><h2 id="avisos-lista-titulo">Avisos</h2><button type="button" id="avisos-lista-editar" hidden>Escrever aviso</button></header>
@@ -1434,6 +1436,7 @@
             maxlength="4000"
             autocomplete="off"
           />
+          <button type="button" id="btn-chat-spoiler" class="btn-chat-attach" title="Spoiler: esconde o trecho selecionado até a pessoa clicar" aria-label="Marcar texto como spoiler"></button>
           <label class="btn-chat-attach" title="Enviar imagem ou GIF (até 15 MB), vídeo ou arquivo (até 20 MB). Também aceita colar ou arrastar." aria-label="Enviar imagem, vídeo ou arquivo">
             <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
             <input type="file" id="input-chat-image" hidden />
@@ -3060,6 +3063,8 @@
               <div class="aviso-campo">
                 <div class="aviso-rotulo"><label for="sug-texto">Mensagem</label><span id="sug-letras" class="aviso-letras"></span></div>
                 <textarea id="sug-texto" class="form-input" rows="4" maxlength="1000"></textarea>
+                <div id="sug-anexo" class="attachment-draft" hidden></div>
+                <div class="midia-acoes"><label class="btn-secondary"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-9 9"/></svg>Foto ou vídeo<input type="file" id="sug-arquivo" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" hidden></label><small>Dá pra colar um print aqui. Foto até 15 MB, vídeo até 20 MB.</small></div>
               </div>
               <p class="form-help" id="sug-quem">Só o dono do servidor e quem ele escolher leem. Vão junto seu nome, a versão do app e o sistema.</p>
               <button type="submit" id="sug-enviar" class="btn-primary">Enviar</button>
@@ -3085,6 +3090,9 @@
               <div class="aviso-campo">
                 <div class="aviso-rotulo"><label for="aviso-texto">Mensagem</label><span id="aviso-letras" class="aviso-letras"></span></div>
                 <textarea id="aviso-texto" class="form-input" rows="3" maxlength="240"></textarea>
+                <div id="aviso-anexo" class="attachment-draft" hidden></div>
+                <div class="midia-acoes"><label class="btn-secondary"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-9 9"/></svg>Foto ou vídeo<input type="file" id="aviso-arquivo" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" hidden></label><button type="button" id="aviso-spoiler" class="btn-secondary" title="Esconde o trecho selecionado até a pessoa clicar">Spoiler no texto</button></div>
+                <p class="form-help">Pra mostrar o que vem por aí sem estragar a surpresa, marque a foto ou o trecho do texto como spoiler: só vê quem clicar.</p>
               </div>
               <div class="aviso-linha">
                 <div class="aviso-campo" id="aviso-campo-quando"><label for="aviso-quando">Quando vai ser</label>
@@ -3094,7 +3102,7 @@
                   <select id="aviso-dura" class="form-select"><option value="60">Por 1 hora</option><option value="180">Por 3 horas</option><option value="1440" selected>Por 1 dia</option><option value="10080">Por 1 semana</option><option value="0">Até eu tirar</option></select></div>
               </div>
               <div class="aviso-campo"><span class="aviso-legenda">Como todo mundo vai ver</span>
-                <div id="aviso-previa" class="aviso-faixa aviso-previa"><span class="aviso-icone" aria-hidden="true"></span><p class="aviso-corpo"><strong class="aviso-titulo"></strong><span class="aviso-texto"></span></p><span class="aviso-quando" hidden></span></div>
+                <div id="aviso-previa" class="aviso-faixa aviso-previa"><span class="aviso-icone" aria-hidden="true"></span><p class="aviso-corpo"><strong class="aviso-titulo"></strong><span class="aviso-texto"></span></p><span class="aviso-quando" hidden></span><span class="aviso-ver" hidden></span></div>
               </div>
               <button type="submit" id="aviso-publicar" class="btn-primary">Mostrar pra todo mundo</button>
               <p id="aviso-status" class="form-help" role="status"></p>

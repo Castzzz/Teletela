@@ -43,7 +43,7 @@ echo "== Baixando os dados da sala ($VM)"
 # erro. Só o código 2 (erro de verdade) derruba o backup.
 # --hard-dereference: nessa troca o arquivo novo pode ganhar o número do que acabou de sair, e o tar
 # guardava um como atalho do outro (em 26/12/2026 o placar.json saiu com o conteúdo do fichas.json).
-if ! "${SSH[@]}" 'sudo test -d /opt/telinha/data && { sudo nice -n 19 tar --warning=no-file-changed --hard-dereference -I "gzip -1" -cf - --exclude=data/chat-images --exclude=data/chat-files -C /opt/telinha data -C /etc telinha; [ $? -le 1 ]; }' > "$tmp"; then
+if ! "${SSH[@]}" 'sudo test -d /opt/telinha/data && { sudo nice -n 19 tar --warning=no-file-changed --hard-dereference -I "gzip -1" -cf - --exclude=data/chat-images --exclude=data/chat-files --exclude=data/sugestoes-midia -C /opt/telinha data -C /etc telinha; [ $? -le 1 ]; }' > "$tmp"; then
   rm -f "$tmp"
   echo "❌ Não deu pra baixar o backup." >&2
   exit 1
