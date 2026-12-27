@@ -5,7 +5,7 @@ import { randomInt } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FichasStore } from './fichas-store.js';
-import { criarMotor, precoCompra, COMPRAS } from '../../public/portais-motor.js';
+import { criarMotor, precoCompra, premioInteiro, COMPRAS } from '../../public/portais-motor.js';
 
 export const APOSTAS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 export const INTERVALO = 250; // ms entre giros da mesma conta
@@ -84,7 +84,7 @@ export function criarPortais({
       const secos = secosSeguidos.get(chave)?.aposta === aposta ? secosSeguidos.get(chave).n : 0;
       const semMorto = modo === 'girar' && secos >= PITY_SECOS;
       const jogada = motor.jogar(aposta, modo, { semMorto });
-      const premio = Math.round(jogada.total);
+      const premio = premioInteiro(jogada.total, aleatorio);
       if (modo === 'girar') {
         secosSeguidos.set(chave, { aposta, n: premio === 0 ? secos + 1 : 0 });
       }

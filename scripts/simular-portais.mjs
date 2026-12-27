@@ -5,7 +5,7 @@
 // tamanho rende). O retorno do giro e da Ante sai da soma das duas partes.
 // Pra testar outros números sem mexer no motor: AJUSTES='{"repetir":0.03}' node scripts/simular-portais.mjs
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { criarMotor, precoCompra, TETO, MAX_WILD_MULT } from '../public/portais-motor.js';
+import { criarMotor, precoCompra, premioInteiro, TETO, MAX_WILD_MULT } from '../public/portais-motor.js';
 import { PITY_SECOS } from '../server/jogos/portais.js';
 
 const pc = x => (x * 100).toFixed(1) + '%';
@@ -17,7 +17,7 @@ if (!isMainThread) {
   let secos = 0;
   while (Date.now() < fim) {
     const j = motor.jogar(A, modo, { semMorto: modo === 'girar' && secos >= PITY_SECOS });
-    const premio = Math.round(j.total), base = Math.round(j.base.total);
+    const premio = premioInteiro(j.total), base = premioInteiro(j.base.total);
     secos = premio ? 0 : secos + 1;
     r.n++; r.base += base; r.base2 += base * base;
     if (!premio) r.zeros++;

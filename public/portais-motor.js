@@ -32,19 +32,23 @@ export const WILD = 'portal';
 
 // Peso da Chave contra 100 dos símbolos somados. Mexeu em qualquer número daqui até o PISO_GIRO,
 // meça de novo com scripts/simular-portais.mjs: o retorno tem que ficar abaixo de 100%.
-export const PESO_SCATTER_BASE = 0.5;
-export const PESO_SCATTER_ANTE = 0.67; // Aposta Ante (+25%): bônus mais frequente
+export const PESO_SCATTER_BASE = 0.48;
+export const PESO_SCATTER_ANTE = 0.672; // Aposta Ante (+25%): bônus mais frequente
 export const PESO_SCATTER_BONUS = 0.7;
 // Na grade que abre o giro, a peça repete a de cima de vez em quando. É o ajuste fino de quanto os
 // Portais nascem e se encontram: cada ponto a mais sobe bastante o prêmio médio do bônus.
-export const CHANCE_REPETIR = 0.022;
+export const CHANCE_REPETIR = 0.032;
 
 // Compras / modos especiais (em múltiplo da aposta).
 export const COMPRAS = {
   ante:  { nome: 'Aposta Ante',    mult: 1.25, desc: '+25% na aposta: a chance de abrir os Giros Grátis mais que dobra.' },
-  bonus: { nome: 'Comprar Bônus',  mult: 100,  desc: '10 giros grátis com 3 Chaves (12 a 18 giros se cair 4 a 7 Chaves). Devolve pelo menos 35% do preço e paga até 5.000× a aposta.' },
+  bonus: { nome: 'Comprar Bônus',  mult: 100,  desc: '10 giros grátis com 3 Chaves (12 a 18 giros se cair 4 a 7 Chaves). Devolve pelo menos 30% do preço e paga até 5.000× a aposta.' },
 };
-export const precoCompra = (modo, aposta) => COMPRAS[modo] ? Math.round(COMPRAS[modo].mult * aposta) : null;
+// Sempre pra cima: a Ante de 5 por 6 coins (6,25) devolvia mais de 100%.
+export const precoCompra = (modo, aposta) => COMPRAS[modo] ? Math.ceil(COMPRAS[modo].mult * aposta) : null;
+// Coins são inteiros. O quebrado vira a chance de ganhar 1 a mais: arredondando 1,5 sempre pra 2, a
+// aposta de 5 devolvia mais do que custava.
+export const premioInteiro = (valor, aleatorio = Math.random) => Math.floor(+valor.toFixed(2) + aleatorio());
 
 // Giro garantido (depois de vários secos): prêmio pequeno, até 2× a aposta e sem bônus. Sortear
 // "qualquer giro que pague" valia ~300% em média e levava o RTP total pra ~105%.
@@ -53,7 +57,7 @@ export const CONSOLO_MAX = 2;
 // No original uma compra de 100× pode voltar 6×. Aqui tem piso (pedido do dono): a jogada
 // que sai abaixo dele é trocada por outra dentro da FAIXA. Quem passa do piso fica como saiu, então
 // os Portais grandes continuam raros e pagando o que valem.
-export const PISO_BONUS = 35;
+export const PISO_BONUS = 30;
 export const FAIXA_BONUS = 130;
 export const PISO_GIRO = 0.3;
 export const FAIXA_GIRO = 1.1;

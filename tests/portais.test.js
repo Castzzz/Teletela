@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarMotor, faixaDoPremio, MAX_WILD_MULT, COLS, LINS, TETO, CONSOLO_MAX, precoCompra, pagaCluster, IDS_PAGANTES, PISO_BONUS, PISO_GIRO, girosPorScatter, WILD } from '../public/portais-motor.js';
+import { criarMotor, faixaDoPremio, MAX_WILD_MULT, COLS, LINS, TETO, CONSOLO_MAX, precoCompra, premioInteiro, pagaCluster, IDS_PAGANTES, PISO_BONUS, PISO_GIRO, girosPorScatter, WILD } from '../public/portais-motor.js';
 import { criarPortais, APOSTAS, INTERVALO, PITY_SECOS } from '../server/jogos/portais.js';
 import { FichasStore } from '../server/jogos/fichas-store.js';
 
@@ -272,6 +272,15 @@ test('portais-motor: todo giro devolve pelo menos o piso, sem mexer no que saiu 
   assert.ok(acima / 6000 > 0.1);
 });
 
+test('portais: arredondar pra coins inteiros não dá lucro na aposta pequena', () => {
+  const r = semente(5);
+  let soma = 0;
+  for (let i = 0; i < 20000; i++) soma += premioInteiro(1.5, r);
+  assert.ok(Math.abs(soma / 20000 - 1.5) < 0.02, String(soma / 20000));
+  assert.equal(premioInteiro(7, () => 0.999999), 7, 'valor inteiro não muda');
+  assert.deepEqual([5, 10, 25, 50, 100].map(a => precoCompra('ante', a)), [7, 13, 32, 63, 125]);
+});
+
 test('portais: a comemoração compara o prêmio com o que foi pago, não com a aposta', () => {
   const compra = { modo: 'bonus', aposta: 10_000 };
   assert.equal(faixaDoPremio(500_000, 1_000_000, compra), null, 'metade do dinheiro de volta não é vitória');
@@ -300,7 +309,7 @@ test('presente: um bônus grátis por conta nos Portais, uma vez só, mesmo rein
   assert.equal(r.erro, undefined);
   assert.equal(r.jogada.modo, 'bonus');
   assert.ok(r.jogada.bonus.length >= 10);
-  assert.ok(r.premio >= 175, `o presente de 500 voltou só ${r.premio}`);
+  assert.ok(r.premio >= 150, `o presente de 500 voltou só ${r.premio}`);
   assert.equal(fichas.pegar('Ana').saldo, antes + r.premio, 'não cobra nada');
   assert.deepEqual(fama, [], 'não sobe a fama');
   assert.equal(r.presente, false);
