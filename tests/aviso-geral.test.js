@@ -1,0 +1,83 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
+import { io } from 'socket.io-client';
+import { AvisoGeral } from '../server/aviso-geral.js';
+import { AVISO_MAX, TEXTO_ATUALIZACAO, minutosAte, textoQuando } from '../public/aviso-geral.js';
+
+const MIN = 60_000;
+const pasta = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-aviso-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
+
+test('recado sobrevive ao servidor reiniciar e some quando vence', t => {
+  const dir = pasta(t); let relogio = 1_000_000;
+  const agora = () => relogio;
+  const a = new AvisoGeral(dir, { agora });
+  assert.equal(a.publicar({ tipo: 'aviso', texto: '  Hoje tem\n torneio  ', dura: 60 }).texto, 'Hoje tem torneio');
+  relogio += 59 * MIN;
+  assert.equal(new AvisoGeral(dir, { agora }).publico().texto, 'Hoje tem torneio');
+  relogio += MIN;
+  assert.equal(new AvisoGeral(dir, { agora }).publico(), null);
+  assert.equal(new AvisoGeral(dir, { agora }).publico(), null, 'não volta do disco');
+});
+
+test('atualização anunciada some quando o servidor volta, mas fica se ainda falta muito', t => {
+  const dir = pasta(t); let relogio = 1_000_000;
+  const agora = () => relogio;
+  const com = pedido => { new AvisoGeral(dir, { agora }).publicar({ tipo: 'atualizacao', texto: '', ...pedido }); return new AvisoGeral(dir, { agora }).publico(); };
+  assert.equal(com({ daqui: 10 }), null);
+  assert.equal(com({}), null, 'sem hora marcada: o reinício é a atualização');
+  const longe = com({ daqui: 120 });
+  assert.equal(longe.texto, TEXTO_ATUALIZACAO);
+  assert.equal(longe.em, relogio + 120 * MIN);
+  assert.equal(longe.ate, longe.em + 60 * MIN);
+});
+
+test('aviso recusa texto vazio, grande e tempo inválido sem perder o que está no ar', t => {
+  const a = new AvisoGeral(pasta(t));
+  a.publicar({ tipo: 'aviso', texto: 'no ar' });
+  for (const ruim of [{ tipo: 'aviso', texto: ' \n ' }, { tipo: 'aviso', texto: 'x'.repeat(AVISO_MAX + 1) }, { tipo: 'aviso', texto: 7 }, { tipo: 'outro', texto: 'x' },
+    { tipo: 'aviso', texto: 'x', dura: -1 }, { tipo: 'aviso', texto: 'x', dura: 1e9 }, { tipo: 'atualizacao', texto: 'x', daqui: 1.5 }, { tipo: 'atualizacao', texto: 'x', daqui: 5000 }]) assert.throws(() => a.publicar(ruim));
+  assert.equal(a.publico().texto, 'no ar');
+});
+
+test('só o dono publica e tira; todo mundo recebe, inclusive quem entra depois', { timeout: 20000 }, async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teletela-aviso-'));
+  process.env.TELINHA_DATA_DIR = dir; process.env.OWNER_KEY = 'dono-aviso'; process.env.TELINHA_MUSIC = '0'; process.env.SFU_SECRET = '';
+  const backend = await import('../server/server.js');
+  const server = await backend.startServer(0, '127.0.0.1'), url = `http://127.0.0.1:${server.address().port}`, clients = [];
+  t.after(async () => { clients.forEach(s => s.disconnect()); await new Promise(resolve => backend.io.close(resolve)); fs.rmSync(dir, { recursive: true, force: true }); });
+  async function connect() {
+    const s = io(url, { transports: ['websocket'], autoConnect: false, reconnection: false }); clients.push(s);
+    const ready = once(s, 'connect'), sala = once(s, 'room-info'); s.connect(); await ready; s.sala = (await sala)[0];
+    await s.timeout(5000).emitWithAck('update-profile', { profileId: randomUUID(), name: 'Pessoa' }); return s;
+  }
+  const emit = (s, event, payload = {}) => s.timeout(5000).emitWithAck(event, payload);
+  const dono = await connect(), amigo = await connect(); await emit(dono, 'owner-claim', { key: 'dono-aviso' });
+  assert.equal(amigo.sala.avisoGeral, null);
+  assert.equal((await emit(amigo, 'aviso-geral-publicar', { tipo: 'aviso', texto: 'oi' })).success, false);
+  const chegou = once(amigo, 'aviso-geral');
+  assert.equal((await emit(dono, 'aviso-geral-publicar', { tipo: 'atualizacao', texto: 'Volto já', daqui: 5 })).success, true);
+  assert.equal((await chegou)[0].texto, 'Volto já');
+  assert.equal((await connect()).sala.avisoGeral.texto, 'Volto já');
+  assert.equal((await emit(amigo, 'aviso-geral-tirar')).success, false);
+  const saiu = once(amigo, 'aviso-geral');
+  assert.equal((await emit(dono, 'aviso-geral-tirar')).success, true);
+  assert.equal((await saiu)[0], null);
+});
+
+test('contagem do aviso fala minutos perto e hora longe', () => {
+  const t = new Date(2026, 11, 27, 22, 0).getTime();
+  assert.equal(textoQuando(0, t), '');
+  assert.equal(textoQuando(t - 1, t), 'agora');
+  assert.equal(textoQuando(t + 30_000, t), 'em menos de 1 min');
+  assert.equal(textoQuando(t + 9.2 * MIN, t), 'em 10 min');
+  assert.equal(textoQuando(t + 90 * MIN, t), 'hoje às 23:30');
+  assert.equal(textoQuando(t + 300 * MIN, t), 'amanhã às 03:00');
+  assert.equal(minutosAte('03:00', new Date(t)), 300);
+  assert.equal(minutosAte('22:30', new Date(t)), 30);
+  assert.equal(minutosAte('', new Date(t)), null);
+});

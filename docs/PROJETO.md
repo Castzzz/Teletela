@@ -1035,7 +1035,7 @@ local (minidumps em `crashDumps`). Página que cai é recarregada (até 3 vezes 
 não entrar em loop). Queda da GPU com aceleração ligada marca `gpuCrash` no `config.json`, e
 ao reabrir a interface mostra `#modal-gpu-crash` oferecendo desligar a aceleração. **Armadilha:**
 tela preta e o app fechando é o processo da GPU caindo várias vezes (o Chromium desiste e
-encerra tudo), não bug de página; o registro sai em Configurações → Transmissão → Abrir
+encerra tudo), não bug de página; o registro sai em Configurações → Geral → Abrir
 registro de falhas (`%APPDATA%\Telinha\falhas.log` no Windows).
 
 No desktop, `electron/preferences.cjs` mantém a pasta **Telinha** e grava `prefs.json` com
@@ -1863,7 +1863,7 @@ como latest, com notas em português. Assim não houve uma versão pública com 
 
 Branch `melhoria/inicializacao-busca-e-diagnostico`:
 
-- `electron/autostart.cjs`: opção desligada por padrão em Configurações → Aparência.
+- `electron/autostart.cjs`: opção desligada por padrão em Configurações → Geral.
   Consulta o estado do sistema; Windows usa `get/setLoginItemSettings` e Linux usa
   `$XDG_CONFIG_HOME/autostart/telinha.desktop` (ou `~/.config/autostart`). AppImage aponta
   para `APPIMAGE`, nunca para o mount temporário. No desenvolvimento aponta para o Electron
@@ -2315,6 +2315,25 @@ convergência; o mesmo teste passou isolado e na execução sequencial, sem muda
 Capturas de teste em `/tmp/teletela-inicio-*.png`, `/tmp/teletela-canais-redesign.png` e
 `/tmp/teletela-config-*-redesign.png` usam dados locais de exemplo.
 
+
+
+### Aviso geral do dono e abas das configurações (27/12/2026)
+
+- **Aviso geral:** `server/aviso-geral.js` guarda um aviso só em `aviso-geral.json` (`{ id, tipo, texto, em, ate, criadoEm }`).
+  O dono publica com `aviso-geral-publicar` e tira com `aviso-geral-tirar`; todo mundo recebe `aviso-geral` e, ao entrar,
+  o campo `avisoGeral` do `room-info` (a chave não existe em servidor antigo). Os tempos sobem em minutos a partir de
+  agora e o `agora` do servidor desce junto, pra contagem não depender do relógio de cada PC.
+- Tipo `atualizacao` some sozinho quando o servidor volta (com a hora passada ou até 15 min antes dela, ou sem hora marcada)
+  e, se ninguém reiniciar, 1 h depois da hora. Tipo `aviso` dura o que o dono escolher.
+- `public/aviso-geral.js`/`.css`: a faixa mede a própria altura em `--aviso-h`, e o `.app-layout` desconta (também no celular),
+  então nada fica tapado. Em tela cheia ela vira `popover` por 14 s, porque só o que está na camada de cima aparece.
+  Fechar vale por aviso e por fase: quem fechou cedo vê de novo nos 2 minutos finais. App antigo ignora tudo isso.
+- **Configurações:** o grupo SERVIDOR tem uma aba por assunto: Servidor (dono, imagem, senha), Avisos e Coins (só o dono)
+  e Cargos e acesso (quem recebe `directory`). A aba Geral junta iniciar com o PC, modo leve, animações e aceleração.
+  A ordem do menu fica em `settings-layout.js`; aba nova precisa entrar na lista de lá e, no celular, ganhar uma linha em
+  `#mobile-profile-page`.
+- **Armadilha:** `bichoPronto`, `tempoBicho` e `qtdBicho` precisam do estado da fazenda (nível do cercado, árvore, Dia da
+  Bicharada). Sem ele a conta sai com o tempo cheio e o balão do campo aparecia minutos depois do painel. Tem teste.
 
 ### Presença completa e imagem do servidor (09/11/2026, protótipo)
 

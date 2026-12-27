@@ -10,6 +10,7 @@ mais pra consulta do que pra contribuição.
 ## O que tem
 
 - 🔊 Canais de voz e de texto, com cargos e canais privados
+- 📢 Aviso geral: o dono escreve em Configurações → Avisos e todo mundo vê no topo do app, com contagem quando é uma atualização
 - 🖥️ Transmissão de tela com o som do PC separado do microfone (dá pra mandar só o som de um app)
 - 🎮 Passar o controle: um amigo joga pelo seu PC, com controle ou teclado e mouse (só no app, Windows ou Linux; até 4 pessoas no mesmo PC)
 - 📌 Transmissão ou câmera numa janela à parte que pode ficar fixada por cima das outras (Windows), com o volume da transmissão ali mesmo

@@ -285,7 +285,7 @@ ul {
 /* ================= 3-PANE LAYOUT ================= */
 .app-layout {
   display: flex;
-  height: calc(100vh - 52px);
+  height: calc(100vh - 52px - var(--aviso-h, 0px));
   width: 100vw;
   overflow: hidden;
 }

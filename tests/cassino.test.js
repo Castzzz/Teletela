@@ -2664,3 +2664,15 @@ test('toda imagem citada em public/cassino existe no disco', () => {
     [...fs.readFileSync(new URL(f, pub), 'utf8').matchAll(/\bcassino\/[\w/-]+\.png/g)].map(m => m[0]).filter(img => !fs.existsSync(new URL(img, pub))));
   assert.deepEqual([...new Set(faltam)], []);
 });
+
+test('a fazenda na tela conta o nível do cercado: nenhuma chamada esquece o estado', () => {
+  // O painel dizia "+1 pronto" e o balão do campo só aparecia minutos depois, porque ignorava o -20% do cercado.
+  const t = 1e9, e = { cercados: { galinha: 2 }, arvore: {} }, comeu = { comeu: t - 12.5 * R.MIN };
+  assert.equal(R.bichoPronto(comeu, 'galinha', t, e), true);
+  assert.equal(R.bichoPronto(comeu, 'galinha', t, { cercados: {} }), false);
+  for (const arquivo of ['cassino.js', 'cassino-fazenda-painel.js']) {
+    const fonte = fs.readFileSync(new URL(`../public/${arquivo}`, import.meta.url), 'utf8');
+    for (const [chamada, args] of fonte.matchAll(/bichoPronto\(([^()]*)\)/g)) assert.equal(args.split(',').length, 4, `${arquivo}: ${chamada}`);
+    for (const [chamada, args] of fonte.matchAll(/qtdBicho\(([^()]*)\)/g)) assert.equal(args.split(',').length, 2, `${arquivo}: ${chamada}`);
+  }
+});

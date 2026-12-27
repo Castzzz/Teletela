@@ -189,6 +189,7 @@ export function setupPermissions({ socket, state, saveIdentity, showToast, escap
       : state.legacyAdmin ? 'Você é admin neste servidor antigo. Isso não significa ser dono. Atualize o servidor para usar propriedade e cargos.'
       : state.permissionRoles.length ? `Seus cargos: ${state.permissionRoles.map(r => r.name).join(', ')}` : 'Seu perfil ainda não tem cargos neste servidor.';
     $('#permission-management').classList.toggle('hidden', !payload.directory);
+    $('#settings-tab-cargos').classList.toggle('hidden', !payload.directory);
     $('#permission-role-management').classList.toggle('hidden', !hasPermission(state, 'manageRoles'));
     $('#owner-transfer').classList.toggle('hidden', !state.isOwner);
     $('#btn-permissions-clean-reset')?.classList.toggle('hidden', !state.isOwner);

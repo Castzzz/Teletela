@@ -84,7 +84,7 @@ function renderChrome(state) {
     }
     avatarDirty = false;
   }
-  $('#mobile-open-admin')?.classList.toggle('hidden', $('#settings-tab-admin')?.classList.contains('hidden') !== false);
+  for (const aba of ['admin', 'avisos', 'cargos', 'coins']) $(`#mobile-open-${aba}`)?.classList.toggle('hidden', $(`#settings-tab-${aba}`)?.classList.contains('hidden') !== false);
   $('#btn-mobile-audio-output')?.classList.toggle('hidden', !window.TeletelaAndroid?.chooseAudioOutput);
   if ($('#btn-mobile-audio-output')) $('#btn-mobile-audio-output').disabled = !inCall;
 }

@@ -51,7 +51,7 @@
 
 /* ---------- Os três painéis flutuando ---------- */
 [data-look="novo"] .app-layout {
-  height: calc(100vh - 52px);
+  height: calc(100vh - 52px - var(--aviso-h, 0px));
   padding: 0 var(--panel-gap) var(--panel-gap);
   gap: var(--panel-gap);
   background: var(--bg-tertiary);
@@ -559,8 +559,8 @@
 [data-look="novo"] .modal-settings-card > .modal-header { padding: 24px 28px 18px; margin: 0; border-bottom: 1px solid var(--border-subtle); }
 [data-look="novo"] .modal-card > .modal-body.settings-body { gap: 0; }
 [data-look="novo"] .modal-settings-card .settings-nav { width: 202px; padding: 22px 14px; background: var(--bg-secondary); border-color: var(--border-subtle); gap: 4px; }
-.settings-nav-caption { margin: 0 10px 12px; font-size: 10px; letter-spacing: .1em; font-weight: 700; color: var(--text-muted); }
-[data-look="novo"] .settings-tab { padding: 10px 12px; font-weight: 500; }
+.settings-nav-caption { margin: 0 10px 6px; font-size: 10px; letter-spacing: .1em; font-weight: 700; color: var(--text-muted); }
+[data-look="novo"] .settings-tab { padding: 7px 12px; font-weight: 500; }
 [data-look="novo"] .settings-tab.active { box-shadow: none; color: var(--text-header); font-weight: 650; }
 [data-look="novo"] .settings-panels { padding: 28px 32px; }
 [data-look="novo"] .settings-section > .settings-section-title:first-child { margin-bottom: 24px; font-size: 23px; letter-spacing: -.5px; }
@@ -590,7 +590,7 @@
   [data-look="novo"] #modal-settings .settings-actions { padding: 12px 20px calc(12px + var(--mobile-safe-bottom, 0px)); }
 }
 
-.settings-nav-caption:not(:first-child) { margin-top: 16px; }
+.settings-nav-caption:not(:first-child) { margin-top: 14px; }
 [data-look="novo"] .modal-settings-card .settings-nav { overflow-y: auto; }
 
 .settings-section input[type="range"] { appearance: none; height: 5px; min-height: 5px; margin: 8px 0; padding: 0; background: var(--border-medium); border: 0; border-radius: 10px; cursor: pointer; }
@@ -619,3 +619,15 @@
 .server-identity-preview { display: flex; align-items: center; gap: 12px; margin: 14px 0; }
 .server-identity-preview [data-server-icon] { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 14px; overflow: hidden; background: var(--accent-soft); color: var(--accent-brand); }
 @media (max-width: 600px) { .settings-presence-row { align-items: stretch; flex-direction: column; } .settings-presence-row .form-select { flex-basis: auto; width: 100%; } }
+
+/* ---------- Configurações: a mesma hierarquia em todas as abas ---------- */
+/* A ajuda é mais apagada que a opção, e botão tem cara de botão (o Vidro e o Terminal já pintam os deles). */
+.settings-section .form-group small, .settings-section .personal-field small { color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+.settings-section .form-group label:has(> input[type="checkbox"]) { color: var(--text-normal); font-weight: 500; margin-top: 0; }
+.settings-section .form-group > :is(.btn-primary, .btn-secondary) { align-self: flex-start; }
+[data-visual="classico"]:not([data-vidro]) .settings-section .btn-secondary { background: var(--bg-hover); border: 1px solid var(--border-medium); }
+[data-visual="classico"]:not([data-vidro]) .settings-section .btn-secondary:hover:not(:disabled) { background: var(--bg-active); text-decoration: none; }
+.settings-section .btn-secondary:disabled { opacity: .45; cursor: not-allowed; }
+[data-settings-section="admin"] > .form-help { margin: 0 0 6px; }
+[data-settings-section="admin"] > #permission-device { margin-bottom: 18px; overflow-wrap: anywhere; }
+[data-settings-section="cargos"] .permission-block:last-child > .btn-primary { align-self: flex-start; }

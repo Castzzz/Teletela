@@ -37,8 +37,8 @@ html.android-pip .android-pip-tile video { width: 100% !important; height: 100% 
   .mobile-only { display: block; }
   [data-look="novo"] .app-topbar, [data-look="novo"] .user-dock, .sidebar-header, .sidebar-resizer, .chat-resizer { display: none !important; }
   [data-look="novo"] .app-layout {
-    position: relative; width: 100%; margin-top: calc(var(--mobile-header-size) + var(--mobile-safe-top));
-    height: calc(var(--mobile-height, 100dvh) - var(--mobile-header-size) - var(--mobile-safe-top) - var(--mobile-nav-size) - var(--mobile-mini-size) - var(--mobile-controls-size));
+    position: relative; width: 100%; margin-top: calc(var(--mobile-header-size) + var(--mobile-safe-top) + var(--aviso-h, 0px));
+    height: calc(var(--mobile-height, 100dvh) - var(--aviso-h, 0px) - var(--mobile-header-size) - var(--mobile-safe-top) - var(--mobile-nav-size) - var(--mobile-mini-size) - var(--mobile-controls-size));
     padding: 0; gap: 0; background: var(--bg-primary);
   }
   .mobile-header { position: fixed; top: var(--mobile-safe-top); left: 0; right: 0; height: var(--mobile-header-size); display: flex; align-items: center; gap: 12px; padding: 12px 20px; z-index: 120; background: var(--bg-primary); }

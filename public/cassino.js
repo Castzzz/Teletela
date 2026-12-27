@@ -603,12 +603,13 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
 
   function desenharBadgesMundo(t) {
     if (!e || visitando) return;
-    // Badge verde na Fazenda: colheitas + fábricas prontas
+    // Badge verde na Fazenda: colheitas + fábricas + bichos prontos
     const dotFaz = $('.hud-dot-faz');
     if (dotFaz) {
       const prontosCant = (e.canteiros || []).filter(c => c && c.plantado + R.tempoCultura(e, c.cultura, t) <= t).length;
       const prontosFab = Object.values(e.fabricas || {}).reduce((s, f) => s + R.prontosFabrica(f, t).length, 0);
-      const totalFaz = prontosCant + prontosFab;
+      const prontosBic = Object.entries(e.bichos || {}).reduce((s, [tipo, l]) => s + l.filter(a => R.bichoPronto(a, tipo, t, e)).length, 0);
+      const totalFaz = prontosCant + prontosFab + prontosBic;
       dotFaz.hidden = cena === 'roca' || totalFaz === 0;
       if (!dotFaz.hidden) { dotFaz.textContent = String(totalFaz); dotFaz.title = `${totalFaz} item(ns) pronto(s) na Fazenda!`; }
     }
@@ -1789,7 +1790,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           const semMoinho = !errMarco && !cheio && id !== 'galinha' && !e.fabricas.moinho;
           const nome = n === 0 ? nomeCercado : b.nome;
           const metaM = !cheio && !errMarco ? ehMeta(`bicho:${id}`) : 0;
-          const qtd = R.qtdBicho(id);
+          const qtd = R.qtdBicho(id, e);
           const formula = `<div class="loja-chips-dados loja-formula"><span class="loja-chip-dado"><span class="mini" style="${iconeItem('racao', 1)}"></span>×${b.come}</span><span class="loja-seta" aria-hidden="true">→</span><span class="loja-chip-dado"><span class="mini" style="${iconeItem(b.da, 1)}"></span>×${qtd} ${R.ITENS[b.da].nome}</span><span class="loja-chip-dado">⏱ ${fmtTempo(b.tempo)}</span></div>`;
           const precoB = R.custoBicho(e, id);
           coletar(ativos, {
@@ -3135,7 +3136,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       for (const [bTipo, cerc] of Object.entries(mapaCerc)) {
         const lista = x.bichos[bTipo] || [];
         const comendo = lista.filter(a => a.comeu != null).length;
-        const prontosB = lista.filter(a => R.bichoPronto(a, bTipo, t)).length;
+        const prontosB = lista.filter(a => R.bichoPronto(a, bTipo, t, x)).length;
         const prev = plantios.bichos[bTipo];
         const prevProntos = plantios.bichosProntos[bTipo];
         if (animandoAgora && x.niveis.tratador && prev != null && comendo !== prev) {
@@ -3195,7 +3196,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       if (!b.dono) continue;
       const [bTipo, idx] = b.dono, stB = x.bichos?.[bTipo]?.[idx];
       if (!stB) continue;
-      const pronto = R.bichoPronto(stB, bTipo, t);
+      const pronto = R.bichoPronto(stB, bTipo, t, x);
       b.el.classList.toggle('bicho-pronto', pronto && !visitando);
       b.el.classList.toggle('bicho-fome', stB.comeu == null);
     }
@@ -3555,16 +3556,16 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (MAPA_CERCADO[tipo]) {
       const bTipo = MAPA_CERCADO[tipo];
       const lista = x.bichos?.[bTipo] || [], b = R.BICHOS[bTipo];
-      const prontos = lista.filter(a => R.bichoPronto(a, bTipo, t)).length;
+      const prontos = lista.filter(a => R.bichoPronto(a, bTipo, t, x)).length;
       const fome = lista.filter(a => a.comeu == null).length;
-      const comendo = lista.filter(a => a.comeu != null && !R.bichoPronto(a, bTipo, t)).map(a => a.comeu + b.tempo - t);
+      const comendo = lista.filter(a => a.comeu != null && !R.bichoPronto(a, bTipo, t, x)).map(a => a.comeu + R.tempoBicho(x, bTipo, t) - t);
       const nome = R.PECAS_FAZENDA[tipo].nome;
       let hover = `${nome} · ${lista.length}/${b.max}`;
-      if (prontos) hover += ` · ${prontos * R.qtdBicho(bTipo)} ${R.ITENS[b.da].nome.toLowerCase()} pronto(s)`;
+      if (prontos) hover += ` · ${prontos * R.qtdBicho(bTipo, x)} ${R.ITENS[b.da].nome.toLowerCase()} pronto(s)`;
       else if (fome && R.quanto(x, 'racao') >= b.come) hover += ` · ${fome} com fome (clique pra dar ração)`;
       else if (fome) hover += ` · sem ração (faça no moinho)`;
       if (comendo.length) hover += ` · ${R.ITENS[b.da].nome} em ${fmtTempo(Math.min(...comendo))}`;
-      if (prontos) return { hover: hover + ' (clique no balão pra recolher)', temPronto: true, balao: { cls: 'pronto', icone: b.da, qtd: prontos * R.qtdBicho(bTipo), rapida: `recolher-bicho:${bTipo}` } };
+      if (prontos) return { hover: hover + ' (clique no balão pra recolher)', temPronto: true, balao: { cls: 'pronto', icone: b.da, qtd: prontos * R.qtdBicho(bTipo, x), rapida: `recolher-bicho:${bTipo}` } };
       if (fome && R.quanto(x, 'racao') >= b.come) return { hover, balao: { cls: 'fome', icone: 'racao', qtd: fome > 1 ? fome : 0, rapida: `alimentar-bicho:${bTipo}` } };
       if (fome) return { hover, balao: { cls: 'sem', icone: 'racao', alerta: true } };
       return { hover, balao: null };
@@ -4835,7 +4836,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       const prioritarios = [];
       for (const [cerc, bTipo] of Object.entries({ galinheiro: 'galinha', curral: 'vaca', apiario: 'abelha', chiqueiro: 'porco' })) {
         const lista = x.bichos?.[bTipo] || [];
-        if (x.fazendaLayout?.[cerc]?.[0] && lista.some(a => a.comeu == null || R.bichoPronto(a, bTipo, t))) prioritarios.push(cerc);
+        if (x.fazendaLayout?.[cerc]?.[0] && lista.some(a => a.comeu == null || R.bichoPronto(a, bTipo, t, x))) prioritarios.push(cerc);
       }
       for (const fId of Object.keys(R.FABRICAS)) {
         if (x.fazendaLayout?.[fId]?.[0] && x.fabricas?.[fId]?.fila?.length) prioritarios.push(fId);

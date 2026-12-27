@@ -15,6 +15,7 @@ import { configurarOcioso } from './ocioso.js';
 import { setupMicrophoneTest } from './microphone-test.js';
 import { PRESENCE_LABELS, normalizePresence, savedPresence } from './presence.js';
 import { setupServerBranding } from './server-branding.js';
+import { setupAvisoGeral } from './aviso-geral.js';
 import { setupSettingsLayout } from './settings-layout.js';
 import { createStreamWindow } from './stream-window.js';
 import { setInitialVideoDescription } from './stream-start-bitrate.js';
@@ -4240,7 +4241,7 @@ async function setupHardwareAcceleration() {
     desligar.addEventListener('click', async () => {
       desligar.disabled = true;
       try { await api.setHardwareAcceleration(false); await api.relaunchApp(); }
-      catch { desligar.disabled = false; showToast('Não consegui desligar. Tente em Configurações → Transmissão.', 'error'); }
+      catch { desligar.disabled = false; showToast('Não consegui desligar. Tente em Configurações → Geral.', 'error'); }
     }, { once: true });
   }
   $('#btn-crash-log').addEventListener('click', () => api.showCrashLog().catch(() => {}));
@@ -4260,7 +4261,8 @@ function openSettings(name = $('.settings-tab.active')?.dataset.settingsTab || '
     ++imageCropRequest;
   }
   modal.classList.remove('hidden');
-  selectSettingsTab(name);
+  // Perdeu o cargo com a aba dele aberta: volta pra aba do servidor, que todo mundo tem.
+  selectSettingsTab($(`[data-settings-tab="${name}"]`)?.classList.contains('hidden') ? 'admin' : name);
 }
 
 function setupModals() {
@@ -5782,7 +5784,7 @@ function setupAdminSettings() {
   setupRoomPasswordAdmin();
   fichasAdminUI = configurarFichasAdmin({ socket, appState, showToast });
   // A lista de fichas muda o tempo todo: busca de novo a cada vez que a aba abre.
-  $('#settings-tab-admin')?.addEventListener('click', () => fichasAdminUI.carregar());
+  $('#settings-tab-coins')?.addEventListener('click', () => fichasAdminUI.carregar());
   const input = $('#input-admin-key');
   const loginBtn = $('#btn-admin-login');
   const login = () => {
@@ -9135,6 +9137,7 @@ function initApp() {
   updateTopBar();
   renderChannelChat(appState.currentChannelId);
   updateVoiceLounge();
+  setupAvisoGeral({ socket, state: appState, showToast });
   setupServerBranding({ socket, state: appState, serverUrl: SERVER_URL, canManage: () => hasPermission(appState, 'manageServer'), showToast });
   setupSettingsLayout();
   if (isFirstRun) openProfileSettings();

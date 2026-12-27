@@ -1,17 +1,18 @@
 // Explicações continuam disponíveis sem disputar espaço com os controles.
 export function setupSettingsLayout() {
   const nav = document.querySelector('.settings-nav');
-  const caption = document.createElement('span'); caption.className = 'settings-nav-caption'; caption.textContent = 'APLICATIVO';
-  const group = ['perfil', 'conta', 'aparencia', 'atividade', 'microfone', 'som', 'transmissao', 'atalhos', 'admin'];
+  const titulo = texto => { const el = document.createElement('span'); el.className = 'settings-nav-caption'; el.textContent = texto; nav.append(el); };
+  const group = ['perfil', 'conta', 'aparencia', 'atividade', 'geral', 'microfone', 'som', 'transmissao', 'atalhos', 'admin', 'avisos', 'cargos', 'coins'];
   for (const topic of group) {
     const tab = nav.querySelector(`[data-settings-tab="${topic}"]`);
-    if (topic === 'microfone') nav.append(caption);
+    if (topic === 'geral') titulo('APLICATIVO');
+    if (topic === 'admin') titulo('SERVIDOR');
     if (tab) nav.append(tab);
   }
   nav.append(document.getElementById('btn-settings-whats-new'));
 
   for (const section of document.querySelectorAll('.settings-section')) {
-    if (['perfil', 'admin'].includes(section.dataset.settingsSection)) continue;
+    if (['perfil', 'admin', 'avisos', 'cargos', 'coins'].includes(section.dataset.settingsSection)) continue;
     const notes = [...section.querySelectorAll('p.form-help:not([id]), p.account-intro, .personalization-controls > p:not([id]), .personal-field > small:not([id]), .form-group > small:not([id]), .checkbox-label small:not([id])')]
       .filter(note => !note.closest('details') && !note.querySelector('input, button, a'));
     if (!notes.length) continue;

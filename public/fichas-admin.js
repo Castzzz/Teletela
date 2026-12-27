@@ -1,6 +1,6 @@
 import { confirmar } from './confirmar.js';
 
-// Configurações → Servidor e cargos: o dono soma ou tira fichas de uma pessoa, ou recarrega todo mundo.
+// Configurações → Coins: o dono soma ou tira fichas de uma pessoa, ou recarrega todo mundo.
 const numero = n => n.toLocaleString('pt-BR');
 
 export function configurarFichasAdmin({ socket, appState, showToast }) {
@@ -91,6 +91,7 @@ export function configurarFichasAdmin({ socket, appState, showToast }) {
       const visivel = Boolean(appState.isOwner);
       const estava = !bloco.classList.contains('hidden');
       bloco.classList.toggle('hidden', !visivel);
+      document.querySelector('#settings-tab-coins').classList.toggle('hidden', !visivel);
       if (visivel && !estava) carregar();
     },
     carregar

@@ -39,6 +39,7 @@ import { criarMesasXadrez } from './jogos/xadrez.js';
 import { criarCassino, RECOMECOS } from './jogos/cassino.js';
 import { installWatchTogether } from './watch-together.js';
 import { normalizePresence, effectivePresence, presencePriority, PRESENCE_IDLE_MS } from '../public/presence.js';
+import { AvisoGeral } from './aviso-geral.js';
 import { SERVER_NAME, MAX_SERVER_ICON_BYTES, SERVER_ICON_RE, validServerIcon } from '../public/server-branding.js';
 import { MemberAvatarStore } from './member-avatar-store.js';
 import { AccountStore, createAccountLimiter, accountClientAddress } from './account-store.js';
@@ -425,7 +426,7 @@ function loadTextStorage() {
 }
 
 function roomInfoFor(user) {
-  return { hasPassword: Boolean(roomPassword), connectionPing: true, linkPreviews: true, streamAccess: true, controleRemoto: true, diceVersion: 2, accounts: accounts.available, dmFiles: Boolean(dmFiles), membersVersion: 1, presenceVersion: 2, brandingVersion: 1, server: publicServerInfo(), assetKey: user.assetKey };
+  return { hasPassword: Boolean(roomPassword), connectionPing: true, linkPreviews: true, streamAccess: true, controleRemoto: true, diceVersion: 2, accounts: accounts.available, dmFiles: Boolean(dmFiles), membersVersion: 1, presenceVersion: 2, brandingVersion: 1, server: publicServerInfo(), avisoGeral: avisoGeral.publico(), assetKey: user.assetKey };
 }
 
 function deleteTextChannelData(ch) {
@@ -458,6 +459,7 @@ function emitText(ch, event, data, except = null) {
 loadSavedChannels();
 loadTextStorage();
 const channelExtras = new ChannelExtras(DATA_DIR);
+const avisoGeral = new AvisoGeral(DATA_DIR, { aoMudar: aviso => io.emit('aviso-geral', aviso) });
 const chatName = (user, scope, id) => (scope === 'call' ? channelExtras.nickname(user.accessId, scope, id) : '') || user.name;
 
 const MAX_TEMP_MESSAGE_SECONDS = 600;
@@ -2794,6 +2796,21 @@ io.on('connection', (socket) => {
       const info = publicServerInfo(); io.emit('server-info', info);
       cb({ success: true, server: info });
     } catch { cb({ success: false, error: 'Não consegui salvar a imagem. A anterior foi mantida.' }); }
+  }));
+
+  // Aviso geral: só o dono escreve e tira.
+  socket.on('aviso-geral-publicar', safeHandler((raw, callback) => {
+    const cb = safeCallback(callback);
+    if (!permissions.isOwner(user)) return cb({ success: false, error: 'Só o dono do servidor.' });
+    if (accountLimit(`aviso-geral:${user.accessId}`, 20)) return cb({ success: false, error: 'Espere um pouco antes de publicar outro aviso.' });
+    try { cb({ success: true, aviso: avisoGeral.publicar(safeObject(raw)) }); }
+    catch (err) { cb({ success: false, error: err.code ? 'Não consegui salvar o aviso no servidor.' : err.message }); }
+  }));
+  socket.on('aviso-geral-tirar', safeHandler((_raw, callback) => {
+    const cb = safeCallback(callback);
+    if (!permissions.isOwner(user)) return cb({ success: false, error: 'Só o dono do servidor.' });
+    try { avisoGeral.tirar(); cb({ success: true }); }
+    catch { cb({ success: false, error: 'Não consegui tirar o aviso. Tente de novo.' }); }
   }));
 
   let presenceChanges = [];

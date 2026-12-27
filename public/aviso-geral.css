@@ -1,0 +1,98 @@
+/* Aviso geral do dono: uma faixa da largura dos painéis, embaixo da barra de cima. O resto do app
+   encolhe a altura dela (--aviso-h, medida no aviso-geral.js), então nada fica tapado. */
+.aviso-faixa {
+  --tom: var(--accent-brand);
+  display: flex; align-items: center; gap: 12px;
+  margin: 0 var(--panel-gap, 8px) 8px;
+  padding: 9px 10px 9px 16px;
+  border: 1px solid color-mix(in srgb, var(--tom) 38%, transparent);
+  border-radius: var(--panel-radius, 12px);
+  background: color-mix(in srgb, var(--tom) 15%, var(--bg-secondary));
+  color: var(--text-normal);
+}
+.aviso-faixa[data-tipo="atualizacao"] { --tom: var(--accent-yellow); }
+.aviso-faixa[hidden] { display: none; }
+.aviso-icone { display: flex; flex: none; color: color-mix(in srgb, var(--tom) 72%, var(--text-header)); }
+.aviso-icone .icon-svg { width: 19px; height: 19px; }
+.aviso-corpo { flex: 1; min-width: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; text-wrap: pretty; }
+.aviso-titulo { margin-right: 10px; color: var(--text-header); font-weight: 700; }
+.aviso-quando {
+  flex: none; padding: 4px 11px; border-radius: var(--radius-pill); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--tom) 24%, transparent); color: var(--text-header);
+}
+.aviso-quando[hidden] { display: none; }
+.aviso-fechar { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; color: var(--text-muted); }
+.aviso-fechar .icon-svg { width: 16px; height: 16px; }
+.aviso-fechar:hover { background: var(--bg-hover); color: var(--text-header); }
+.aviso-fechar:focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 1px; }
+
+/* Em cima de um jogo ou transmissão em tela cheia: solta, no alto e opaca. */
+.aviso-faixa[popover] {
+  position: fixed; inset: 18px auto auto 50%; translate: -50% 0; margin: 0;
+  width: max-content; max-width: min(760px, calc(100vw - 32px));
+  background: color-mix(in srgb, var(--tom) 15%, var(--bg-secondary));
+  box-shadow: 0 14px 40px rgb(0 0 0 / .45);
+}
+.aviso-faixa[popover]:not(:popover-open) { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .aviso-faixa:not(.aviso-previa) { animation: aviso-chega 220ms cubic-bezier(.16, 1, .3, 1); }
+}
+/* O app pausa as animações em segundo plano; aqui ela pararia no começo, com a faixa invisível. */
+html.pause-in-background:is(.app-unfocused, .app-hidden) .aviso-faixa { animation-play-state: running !important; }
+@keyframes aviso-chega { from { opacity: 0; transform: translateY(-8px); } }
+
+/* Vidro: mesma matéria dos painéis, com a cor do aviso por dentro. */
+:root[data-vidro] .aviso-faixa {
+  border-color: var(--vidro-borda); border-radius: 18px;
+  background: var(--vidro-reflexo), linear-gradient(color-mix(in srgb, var(--tom) 20%, transparent), color-mix(in srgb, var(--tom) 20%, transparent)), linear-gradient(var(--vidro-tinta), var(--vidro-tinta));
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), var(--vidro-sombra);
+}
+:root[data-vidro] .aviso-faixa[popover] {
+  background: var(--vidro-reflexo), linear-gradient(color-mix(in srgb, var(--tom) 20%, transparent), color-mix(in srgb, var(--tom) 20%, transparent)), rgb(var(--vidro-base) / .96);
+  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 14px 40px rgb(0 0 0 / .45);
+}
+:root[data-vidro] .aviso-fechar { border-radius: 50%; }
+
+:root[data-visual="terminal"] .aviso-faixa { font-family: var(--term-fonte); }
+:root[data-visual="terminal"] :is(.aviso-quando, .aviso-fechar) { border-radius: 2px; }
+
+/* ---------- Aba Avisos ---------- */
+.form-group.aviso-no-ar { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
+.form-group.aviso-no-ar[hidden], .aviso-form [hidden] { display: none; }
+.aviso-no-ar > div { min-width: 0; }
+.aviso-no-ar strong { color: var(--text-header); font-size: 13px; }
+.aviso-no-ar p { margin: 4px 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.aviso-no-ar small { color: var(--text-muted); font-size: 12px; }
+.aviso-no-ar .btn-secondary { flex: none; }
+.aviso-form { display: flex; flex-direction: column; gap: 18px; }
+.aviso-tipos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; padding: 0; border: 0; }
+.aviso-tipos legend, .aviso-legenda { display: block; margin-bottom: 8px; padding: 0; color: var(--text-muted); font-size: 13px; font-weight: 600; }
+.aviso-tipos label { position: relative; cursor: pointer; }
+.aviso-tipos input { position: absolute; opacity: 0; }
+.aviso-tipos span { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding: 8px 12px; border: 1px solid var(--border-medium); border-radius: 10px; color: var(--text-normal); font-size: 14px; }
+.aviso-tipos .icon-svg { width: 18px; height: 18px; }
+.aviso-tipos label:hover span { background: var(--bg-hover); }
+.aviso-tipos input:checked + span { border-color: var(--accent-brand); background: color-mix(in srgb, var(--accent-brand) 20%, transparent); color: var(--text-header); }
+.aviso-tipos input:focus-visible + span { outline: 2px solid var(--accent-brand); outline-offset: 2px; }
+.aviso-campo { min-width: 0; }
+.aviso-campo > label { display: block; margin-bottom: 8px; }
+.aviso-campo :is(select, input) { width: 100%; }
+.aviso-rotulo { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+#aviso-letras { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+#aviso-texto { width: 100%; min-height: 84px; resize: vertical; font-family: inherit; line-height: 1.45; }
+.aviso-linha { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.aviso-previa { margin: 0; padding-right: 16px; }
+#aviso-publicar { align-self: flex-start; }
+#aviso-status:empty { display: none; }
+
+@media (max-width: 760px) {
+  /* A barra de cima não existe no celular: a faixa fica logo abaixo do cabeçalho fixo. */
+  #aviso-geral:not([popover]) { position: fixed; z-index: 119; top: calc(var(--mobile-header-size) + var(--mobile-safe-top)); left: 0; right: 0; margin: 0 12px; }
+  .aviso-faixa { align-items: flex-start; flex-wrap: wrap; padding: 10px 8px 10px 14px; }
+  .aviso-corpo { flex-basis: calc(100% - 90px); }
+  .aviso-titulo { display: block; margin: 0; }
+  .aviso-faixa:not(.aviso-previa) .aviso-fechar { order: 1; width: 44px; height: 44px; margin: -6px -4px -6px 0; }
+  .aviso-quando { order: 2; margin-left: 31px; }
+  .aviso-linha { grid-template-columns: 1fr; }
+  #aviso-publicar { align-self: stretch; }
+}
