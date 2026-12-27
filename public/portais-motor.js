@@ -50,7 +50,7 @@ export const precoCompra = (modo, aposta) => COMPRAS[modo] ? Math.round(COMPRAS[
 // "qualquer giro que pague" valia ~300% em média e levava o RTP total pra ~105%.
 export const CONSOLO_MAX = 2;
 
-// O original deixa metade dos bônus abaixo de 10× a aposta. Aqui tem piso (pedido do dono): a jogada
+// No original uma compra de 100× pode voltar 6×. Aqui tem piso (pedido do dono): a jogada
 // que sai abaixo dele é trocada por outra dentro da FAIXA. Quem passa do piso fica como saiu, então
 // os Portais grandes continuam raros e pagando o que valem.
 export const PISO_BONUS = 35;
