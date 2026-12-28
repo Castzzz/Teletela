@@ -1179,7 +1179,9 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) .ck-chamado { animation
   .ck-elevador.recolhido .ck-pisos { display: none; }
   .ck-elevador.recolhido { padding: .35rem .45rem; }
 }
-.ck-guardadas.topo { bottom: auto; top: .5rem; }
+.ck-guardadas { cursor: grab; user-select: none; }
+.ck-guardadas.movendo { cursor: grabbing; }
+.ck-guardadas-titulo { touch-action: none; } /* no celular arrasta pelo título; a lista continua rolando */
 .ck-guardadas.recolhida { width: auto; max-width: 17rem; padding: .34rem .5rem; }
 .ck-guardadas.recolhida .ck-guardadas-titulo { margin-bottom: 0; }
 .ck-guardadas-titulo { align-items: center; }

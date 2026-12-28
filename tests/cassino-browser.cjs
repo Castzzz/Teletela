@@ -245,6 +245,24 @@ app.whenReady().then(async () => {
   await until(a, 'document.querySelector(".ck-guardadas").classList.contains("recolhida") && !document.querySelector(".ck-guardadas ul")', 20);
   await click(a, '[data-ck-g-toggle]');
   await until(a, '!document.querySelector(".ck-guardadas").classList.contains("recolhida")', 20);
+  // e arrasta pra qualquer canto, com o mouse de verdade: o que estava atrás fica livre, e ela lembra o lugar
+  const caixaG = () => js(a, '(() => { const r = document.querySelector(".ck-guardadas").getBoundingClientRect(), c = document.querySelector(".ck-camada").getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: r.width, h: r.height, dentro: r.x >= c.x - 1 && r.y >= c.y - 1 && r.right <= c.right + 1 && r.bottom <= c.bottom + 1 }; })()');
+  const puxarG = async (dx, dy) => {
+    const g = await caixaG(), x = g.x + 30, y = g.y + 16, c = a.webContents;
+    c.sendInputEvent({ type: 'mouseMove', x, y }); c.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 });
+    for (const p of [.3, .7, 1]) c.sendInputEvent({ type: 'mouseMove', x: Math.max(0, Math.round(x + dx * p)), y: Math.max(0, Math.round(y + dy * p)), modifiers: ['leftButtonDown'] });
+    c.sendInputEvent({ type: 'mouseUp', x: Math.max(0, x + dx), y: Math.max(0, y + dy), button: 'left', clickCount: 1 }); await wait(150);
+  };
+  const canto = await caixaG(); await print(a, '7-arrumacao-canto');
+  await puxarG(-260, -150); const movida = await caixaG(); await print(a, '7-arrumacao-movida');
+  if (Math.abs(movida.x - canto.x + 260) > 2 || Math.abs(movida.y - canto.y + 150) > 2) throw Error('A Arrumação não acompanhou o mouse: ' + JSON.stringify([canto, movida]));
+  if (await js(a, `Boolean(document.elementFromPoint(${Math.round(canto.x + canto.w - 20)}, ${Math.round(canto.y + canto.h - 20)})?.closest('.ck-guardadas'))`)) throw Error('O canto continuou tapado');
+  await click(a, '[data-salao-cancelar]'); await until(a, 'document.querySelector(".ck-guardadas").hidden');
+  await click(a, '.cassino-editar'); await until(a, '!document.querySelector(".ck-guardadas").hidden');
+  const voltou = await caixaG(); if (voltou.x !== movida.x || voltou.y !== movida.y) throw Error('A Arrumação esqueceu o lugar');
+  await puxarG(-3000, -3000); if (!(await caixaG()).dentro) throw Error('A Arrumação saiu da cena');
+  await click(a, '[data-ck-g-toggle]'); await wait(100); if (!(await caixaG()).dentro) throw Error('Minimizada, a Arrumação saiu da cena');
+  await puxarG(3000, 3000); await click(a, '[data-ck-g-toggle]'); await wait(100); if (!(await caixaG()).dentro) throw Error('Aberta de novo, a Arrumação saiu da cena');
   // elevador recolhido não prende os andares em tela estreita, onde o botão some
   await click(a, '[data-ck-elev-toggle]');
   if (await js(a, 'getComputedStyle(document.querySelector(".ck-pisos")).display') !== 'none') throw Error('O elevador não recolheu');

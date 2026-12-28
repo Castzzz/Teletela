@@ -57,7 +57,14 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
   let pend = 0, pendValor = 0, enviando = 0, enviandoN = 0, timerLote = 0, sementeVista = null;
   let qtd = 1; // 1, 10, 100 ou 'max' nas compras do painel
   let bannerEvTimer = 0;
-  let guardadasRecolhida = false, guardadasCima = false;
+  // Painel Arrumação do editor: onde a pessoa deixou (distância da direita e de baixo) e se está minimizado.
+  const CHAVE_ARRUMACAO = 'teletela-arrumacao';
+  let guardadas = { dir: 8, baixo: 8, recolhida: false };
+  try {
+    const g = JSON.parse(localStorage.getItem(CHAVE_ARRUMACAO));
+    if (Number.isFinite(g?.dir) && Number.isFinite(g?.baixo)) guardadas = { dir: g.dir, baixo: g.baixo, recolhida: g.recolhida === true };
+  } catch {}
+  const guardarArrumacao = () => { try { localStorage.setItem(CHAVE_ARRUMACAO, JSON.stringify(guardadas)); } catch {} };
   let fatVisual = null, ritmoCliques = 0, ultCliqueMs = 0, streakAudio = 0;
   const semMov = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const recentes = [];
@@ -109,6 +116,29 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     <div class="ck-guardadas" hidden></div>
     <div class="ck-ganhos" aria-hidden="true"></div>`;
   cenaEl.append(camada);
+  // Dá pra arrastar o painel Arrumação pra alcançar a mesa que ficou atrás dele. Nunca sai da cena.
+  const gEl = camada.querySelector('.ck-guardadas');
+  let pegouArrumacao = null;
+  function posicionarArrumacao() {
+    const dir = Math.max(0, Math.min(camada.clientWidth - gEl.offsetWidth, guardadas.dir)), baixo = Math.max(0, Math.min(camada.clientHeight - gEl.offsetHeight, guardadas.baixo));
+    gEl.style.right = `${dir}px`; gEl.style.bottom = `${baixo}px`;
+    return { dir, baixo };
+  }
+  gEl.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0 || ev.target.closest('button')) return;
+    ev.preventDefault();
+    const { dir, baixo } = posicionarArrumacao();
+    pegouArrumacao = { x: ev.clientX + dir, y: ev.clientY + baixo };
+    gEl.setPointerCapture(ev.pointerId); gEl.classList.add('movendo');
+  });
+  gEl.addEventListener('pointermove', ev => {
+    if (!pegouArrumacao) return;
+    Object.assign(guardadas, { dir: pegouArrumacao.x - ev.clientX, baixo: pegouArrumacao.y - ev.clientY });
+    Object.assign(guardadas, posicionarArrumacao());
+  });
+  const soltarArrumacao = () => { if (pegouArrumacao) { pegouArrumacao = null; gEl.classList.remove('movendo'); guardarArrumacao(); } };
+  gEl.addEventListener('pointerup', soltarArrumacao);
+  gEl.addEventListener('pointercancel', soltarArrumacao);
   let fazBoostTimer = 0;
   function mostrarBoostFazenda(rotulo, detalhe = '') {
     const el = $('.ck-faz-boost');
@@ -570,8 +600,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     if (d.ckEvento) { pegarEvento(Number(d.ckEvento), ev); return true; }
     if (d.ckCardapio != null) { if (abrirCardapio) abrirCardapio(); return true; }
     if (d.ckLoja) { abrirLoja(d.ckLoja); return true; }
-    if (d.ckGToggle != null) { guardadasRecolhida = !guardadasRecolhida; desenhar(); return true; }
-    if (d.ckGLado != null) { guardadasCima = !guardadasCima; desenhar(); return true; }
+    if (d.ckGToggle != null) { guardadas.recolhida = !guardadas.recolhida; guardarArrumacao(); desenhar(); return true; }
     if (d.ckElevToggle != null) {
       const recolhido = $('.ck-elevador').classList.toggle('recolhido');
       b.textContent = recolhido ? 'Andar ▸' : 'Andar ▾'; b.setAttribute('aria-expanded', String(!recolhido));
@@ -778,20 +807,18 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       tag.textContent = bonusPct(m.bonus); tag.dataset.ok = m.bonus >= R.REGRAS_LUGAR[m.tipo].max - 1e-9 ? 'cheio' : m.bonus ? 'meio' : 'nada';
     }
     const tem = K.jogosDo(aqui).filter(id => c.maq[id] > 0);
-    const gEl = $('.ck-guardadas');
-    gEl.classList.toggle('recolhida', guardadasRecolhida);
-    gEl.classList.toggle('topo', guardadasCima);
+    gEl.classList.toggle('recolhida', guardadas.recolhida);
     const difTxt = Math.abs(dif) < agoraFps * 1e-6 ? '' : `${dif > 0 ? '+' : ''}${(dif / agoraFps * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
     const btnsG = `<span class="ck-guardadas-acoes">`
-      + `<button type="button" class="ck-g-btn" data-ck-g-lado title="Mover painel de lugar (cima/baixo)">⇅</button>`
-      + `<button type="button" class="ck-g-btn" data-ck-g-toggle title="${guardadasRecolhida ? 'Expandir painel de arrumação' : 'Minimizar painel pra clicar atrás dele'}">${guardadasRecolhida ? '+' : '−'}</button>`
+      + `<button type="button" class="ck-g-btn" data-ck-g-toggle title="${guardadas.recolhida ? 'Abrir a Arrumação' : 'Minimizar a Arrumação'}" aria-label="${guardadas.recolhida ? 'Abrir a Arrumação' : 'Minimizar a Arrumação'}">${guardadas.recolhida ? '+' : '−'}</button>`
       + `</span>`;
-    por(gEl, `<p class="ck-guardadas-titulo"><span>Arrumação <small>${fmtF(novoFps)} F$/s</small></span>`
+    por(gEl, `<p class="ck-guardadas-titulo" title="Arraste pra mudar de lugar"><span>Arrumação <small>${fmtF(novoFps)} F$/s</small></span>`
       + `<b class="ck-dif${Math.abs(dif) < agoraFps * 1e-6 ? '' : dif > 0 ? ' sobe' : ' desce'}">${difTxt}</b>${btnsG}</p>`
-      + (guardadasRecolhida ? '' : (tem.length ? `<ul>${tem.map(id => {
+      + (guardadas.recolhida ? '' : (tem.length ? `<ul>${tem.map(id => {
         const g = R.REGRAS_LUGAR[id], fora = R.semLugar(e, id), v = lugar[id] || 0;
         return `<li>${sprite(id, 24)}<span><b>${esc(K.MAQ[id].nome)}</b><small>${esc(g.dica)}${fora ? ` · ${fora} sem lugar` : ''}</small></span><em data-ok="${v >= g.max - 1e-9 ? 'cheio' : v ? 'meio' : 'nada'}">${bonusPct(v)}</em></li>`;
       }).join('')}</ul>` : '<p class="ck-guardadas-vazio">Compre um jogo deste andar pra arrumar.</p>')));
+    posicionarArrumacao(); // aberto ou com mais jogos ele cresce: confere a borda
   }
 
   function detalheMult(c, ctx) {
@@ -874,8 +901,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       + `<b class="ck-ph-pct${harmAqui.bonus ? ' ok' : ''}">+${Math.round(harmAqui.bonus * 100)}%</b></button>` : '';
     por(placa, `<span class="ck-sigla">${aqui.sigla}</span><span class="ck-placa-txt"><b>${esc(aqui.nome)}</b><small>${esc(aqui.tema)}</small></span>${harmIcons}`);
     placa.hidden = editando();
-    const guard = $('.ck-guardadas');
-    guard.hidden = !editando();
+    gEl.hidden = !editando();
     if (editando()) previaLugar(previa);
     else previa = null;
     $('.ck-teste-barra').hidden = !teste();
