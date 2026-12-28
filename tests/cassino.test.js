@@ -1583,7 +1583,7 @@ test('6.0: pomar com árvore murcha (!), reviver por amigo e trocas diretas 1:1 
   assert.ok(a.avisos.some(([ev]) => ev === 'cassino-troca'), 'Ana foi avisada da troca');
 });
 
-test('6.0 pós-playtest: todas as 13 construções cabem em 64×44 em qualquer ordem, legado oficina imediato e cooldown por categoria', () => {
+test('6.0 pós-playtest: todas as 13 construções cabem em 64×44 em qualquer ordem, legado oficina imediato e espera do automático à parte', () => {
   const t = Date.UTC(2026, 11, 5, 12);
   const e = R.novoEstado(t, 2);
   e.fichas = 200000;
@@ -1609,10 +1609,52 @@ test('6.0 pós-playtest: todas as 13 construções cabem em 64×44 em qualquer o
   e.legado = { conversa: 1 };
   assert.equal(R.acoes.legado(e, 'feirante').ok, true);
   assert.equal(e.barraca.length, 5);
-  // Cooldown separado por categoria: fábrica em cooldown não bloqueia colheita
-  e.dropAteCat = { fabrica: t + R.DROP_COOLDOWN };
-  const dropColheita = R.tentarDropMaterial(e, t, 1, false, 'colheita');
-  assert.ok(dropColheita, 'cooldown de fabrica não bloqueia colheita');
+  // O que o fazendeiro acha sozinho tem espera própria e não trava o que a pessoa colhe
+  e.dropAteCat = { auto: t + R.DROP_COOLDOWN_AUTO };
+  assert.ok(R.tentarDropMaterial(e, t, 1), 'espera do automático não bloqueia a mão');
+});
+
+test('6.2: material tem um ritmo só pra fazenda toda, com folga pra quem passa de vez em quando', () => {
+  const t = Date.UTC(2027, 0, 5, 15);
+  const e = { inicio: 1.7e12, perfilDrop: ['prego', 'corda', 'tabua'], legado: {} };
+  const tentar = quando => { let n = 0; for (let k = 0; k < 40; k++) if (R.tentarDropMaterial(e, quando + k * 1000, 1)) n++; return n; };
+  assert.equal(tentar(t), R.DROP_FOLGA, 'chegando depois de um tempo acha até a folga');
+  assert.equal(tentar(t + 60e3), 0, 'e aí espera, seja colheita, bicho, fábrica ou balcão');
+  assert.equal(tentar(t + R.DROP_COOLDOWN + 60e3), 1, 'um a cada espera');
+  assert.equal(tentar(t + 24 * R.HORA), R.DROP_FOLGA, 'a folga não passa do teto');
+  assert.ok(R.tentarDropMaterial(e, t + 24 * R.HORA, 1, true), 'ajudar amigo não entra na espera');
+  // o raro é raro, e o pacote do Correio não entrega justo o que falta
+  const conta = { tabua: 0, prego: 0, corda: 0 };
+  for (let k = 0; k < 4000; k++) conta[R.sortearMaterial(e, Math.imul(k + 1, 2654435761))]++;
+  assert.ok(conta.tabua / 4000 > 0.05 && conta.tabua / 4000 < 0.11, `raro em ${conta.tabua / 40}%`);
+  const x = R.novoEstado(t, 2);
+  x.perfilDrop = ['prego', 'corda', 'tabua']; x.vales = 5 * 200; x.materiais = { tabua: 0, prego: 500, corda: 500 };
+  for (let k = 0; k < 200; k++) assert.ok(R.acoes.abrirPacote(x, 'pequeno', t + k * 1000).ok);
+  assert.ok(x.materiais.tabua < 40, `pacote deu ${x.materiais.tabua} do raro em 200`);
+});
+
+test('6.2: conquista dá pouco vale (menos as de ajudar e trocar) e troca paga 1 vale por dupla por dia', () => {
+  const soma = f => R.CONQUISTAS.filter(f).reduce((s, c) => s + c.vales, 0);
+  assert.ok(soma(() => true) <= 120, 'conquistas somam ' + soma(() => true));
+  assert.equal(soma(c => c.cat === 'social'), 32, 'as sociais ficam como eram');
+  const { conectar, passar } = montar();
+  const a = conectar('Ana'), b = conectar('Beto');
+  a.pedir('plantarVazios', { cultura: 'milho' }); b.pedir('plantarVazios', { cultura: 'trigo' });
+  passar(15 * R.MIN); a.pedir('colherTudo'); b.pedir('colherTudo');
+  const vales = x => x.pedir('ver').estado.vales;
+  const trocar = () => {
+    assert.equal(a.pedir('proporTroca', { daItem: 'milho', daQtd: 1, querItem: 'trigo', querQtd: 1 }).erro, undefined);
+    const tr = b.pedir('jornal').jornal.trocas.find(x => x.nome === 'Ana' && !x.esgotado);
+    return b.pedir('aceitarTroca', { chave: tr.chave, id: tr.id });
+  };
+  const a0 = vales(a), b0 = vales(b);
+  assert.equal(trocar().resultado.vales, 1);
+  assert.equal(a.avisos.filter(([ev]) => ev === 'cassino-troca').at(-1)[1].vales, 1);
+  assert.deepEqual([vales(a) - a0, vales(b) - b0], [1, 1], 'os dois ganham');
+  assert.equal(trocar().resultado.vales, 0, 'a segunda do dia com a mesma pessoa não');
+  assert.deepEqual([vales(a) - a0, vales(b) - b0], [1, 1]);
+  passar(R.DIA);
+  assert.equal(trocar().resultado.vales, 1, 'no outro dia vale de novo');
 });
 
 test('6.0 pós-playtest: virada de temporada mantém perfis assimétricos distintos entre jogadores', () => {

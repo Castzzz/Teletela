@@ -532,19 +532,33 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
 
   // Só quem joga: nesta temporada ou nos últimos 30 dias. Conta parada ficava na lista com a fazenda vazia.
   const AMIGO_SOME = 30 * R.DIA;
+  // Ganho que a lista de amigos mostra: a mesma conta da tela do dono (R.previsao e F$/s de agora). A taxaHora
+  // é só a deste minuto, com o bar vendendo como se a comida não acabasse, e aparecia até o triplo do real.
+  // Simula as próximas horas numa cópia, então fica guardado por um minuto.
+  const ganhosDe = new Map(); // chave -> { em, taxa, fps }
+  function ganhoDe(k, e, t) {
+    const c = ganhosDe.get(k);
+    if (c && t >= c.em && t - c.em < 60e3) return c;
+    const x = structuredClone(e);
+    R.avancar(x, t);
+    const novo = { em: t, taxa: Math.floor(R.previsao(x, t).total), fps: x.clicker ? R.CK.fpsAgora(x.clicker, R.ctxClicker(x, t), t) : 0 };
+    ganhosDe.set(k, novo);
+    return novo;
+  }
   function amigos(chave) {
     const eu = pegar(chave);
     const t = agora();
     const joga = (k, j) => Object.hasOwn(DEMOS, k) || R.jogouNaTemporada(j.estado) || t - (j.jogouEm || 0) < AMIGO_SOME;
     return [...jogadores].filter(([k, j]) => k !== chave && joga(k, j)).map(([k, j]) => {
-      // Só lê a fazenda em memória (sem rodar R.avancar em todas as fazendas)
       const e = j.estado;
       const p = perfilDe(k);
       const temBarraca = (e.barraca || []).filter(Boolean).length;
       const cargaAtiva = e.carga && !(e.carga.vence != null && e.carga.vence <= t);
       const temAjuda = (cargaAtiva ? R.ajudasAbertasCarga(e).length : 0) + (e.arvores || []).filter(a => a.murcha && a.ajuda && !a.revivida).length;
       const temTroca = (e.trocas || []).length;
-      const item = { chave: k, nome: j.nome || 'Alguém', taxa: Math.floor(R.taxaHora(e, t)), dia: R.diaTemporada(e, t), maquinas: R.usados(e),
+      const ganho = ganhoDe(k, e, t);
+      const item = { chave: k, nome: j.nome || 'Alguém', taxa: ganho.taxa, fps: ganho.fps, dia: R.diaTemporada(e, t),
+        maquinas: e.clicker ? Object.values(e.clicker.maq).reduce((s, n) => s + n, 0) : R.usados(e),
         canteiros: e.canteiros.length, equipe: Object.keys(e.funcionarios).length, ganho: Math.floor(e.ganhoTemporada), ajudouHoje: Boolean(eu.estado.ajudasHoje[k]),
         temBarraca, temAjuda, temTroca };
       if (p?.cor) item.cor = p.cor;
@@ -1016,11 +1030,13 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = rodar(e => R.acoes.aceitarTroca(e, oferta), { renda: false, gravarJa: false });
           if (r.ok) {
             R.concluirTrocaDono(outro.estado, p.id);
+            const vales = R.premiarTroca(j.estado, outro.estado, chave, p.chave, t);
             trocasEsgotadas.unshift({ ...perfilMeta(p.chave, outro.nome || 'Alguém'), id: oferta.id, da: oferta.da, quer: oferta.quer, esgotado: true, trocadoPor: nome || 'Alguém', em: t });
             if (trocasEsgotadas.length > 24) trocasEsgotadas.length = 24;
             salvarJa();
-            for (const s of conectados.get(p.chave) || []) s.emit('cassino-troca', { nome: nome || 'Alguém', da: oferta.da, quer: oferta.quer });
+            for (const s of conectados.get(p.chave) || []) s.emit('cassino-troca', { nome: nome || 'Alguém', da: oferta.da, quer: oferta.quer, vales: vales.b });
             r.troca = oferta;
+            r.vales = vales.a;
           }
           break;
         }

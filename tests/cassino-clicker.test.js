@@ -856,3 +856,19 @@ test('azarão: último lote de cliques que chega logo após o fim do buff manté
   assert.equal(r2.ok, true);
   assert.ok(r2.valor <= 10 * K.CLIQUE_BASE * K.GIRO.mult777, `lote após o fim não pode manter Azarão: ${r2.valor}`);
 });
+
+test('6.2: a lista de amigos mostra o mesmo ganho que a pessoa vê na tela dela', () => {
+  const { conectar, passar } = montar({ teste: true });
+  const a = conectar('Ana'), b = conectar('Beto');
+  a.pedir('ver'); b.pedir('ver');
+  b.pedir('maximizarTeste');
+  const dela = b.pedir('ver').estado, t = dela.ultimo;
+  const vejo = a.pedir('amigos').amigos.find(x => x.nome === 'Beto');
+  const conta = R.previsao(dela, t).total;
+  assert.ok(conta > 0 && Math.abs(vejo.taxa - conta) <= Math.max(2, conta * 0.02), `lista ${vejo.taxa}, tela dela ${conta}`);
+  assert.ok(Math.abs(vejo.fps / K.fpsAgora(dela.clicker, R.ctxClicker(dela, t), t) - 1) < 0.02, 'F$/s igual ao do cassino dela');
+  assert.equal(vejo.maquinas, Object.values(dela.clicker.maq).reduce((s, n) => s + n, 0), 'conta as máquinas de todos os andares');
+  const antes = b.pedir('ver').estado;
+  a.pedir('amigos'); passar(2 * R.MIN); a.pedir('amigos');
+  assert.equal(b.pedir('ver').estado.dropN, antes.dropN, 'olhar a lista não mexe no jogo do amigo');
+});
