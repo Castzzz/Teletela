@@ -73,9 +73,11 @@
 
 /* ---------- Fundo ---------- */
 /* Com imagem de fundo escolhida em Personalização, ela vira o que fica atrás do vidro. */
-:root[data-vidro] body { background: var(--vidro-fundo) fixed; background-color: #0b0c16; }
+/* Sem background-attachment: fixed (o body não rola, e fixed força caminho lento do compositor
+   GPU no Chromium que pode apagar a faixa de tiles de cima quando um jogo satura a GPU). */
+:root[data-vidro] body { background: var(--vidro-fundo); background-color: #0b0c16; }
 :root[data-vidro][data-theme="claro"] body { background-color: #f3f3f8; }
-html.has-personal-wallpaper[data-vidro] body { background: var(--bg-tertiary) var(--personal-wallpaper) center / cover fixed; }
+html.has-personal-wallpaper[data-vidro] body { background: var(--bg-tertiary) var(--personal-wallpaper) center / cover; }
 :root[data-vidro] :is(.app-layout, .app-topbar) { background: transparent; }
 /* Tela cheia (mesa das atividades, sala privada): o elemento vai pra frente de tudo e o que
    ficava atrás dele era o preto padrão do navegador. Leva junto o fundo do vidro (ou a foto). */
@@ -93,6 +95,7 @@ html.has-personal-wallpaper[data-vidro] :fullscreen:not(video, .vv, .video-tile,
    painel (relógio da call, jogos) e chegou a ocupar um núcleo inteiro no avião (18/12). */
 :root[data-vidro] :is(.sidebar-channels, .stage-section, .chat-drawer, .server-members),
 html.has-personal-wallpaper[data-vidro][data-look="novo"] :is(.sidebar-channels, .stage-section, .chat-drawer) {
+  isolation: isolate;
   background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta), var(--vidro-tinta));
   border: 1px solid var(--vidro-borda);
   border-radius: var(--panel-radius);

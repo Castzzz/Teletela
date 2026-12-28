@@ -789,6 +789,13 @@ async function createWindow() {
     mainWindow.webContents.send('janela-visivel', mainWindow.isVisible() && !mainWindow.isMinimized());
   };
   for (const evento of ['minimize', 'restore', 'hide', 'show']) mainWindow.on(evento, avisarVisibilidade);
+  // Sob uso extremo de GPU (ex: jogo 3D a 99%), o compositor do Chromium pode descartar a
+  // fileira superior de tiles; forçar invalidate ao voltar o foco redesenha a janela limpa.
+  const forcarRepintura = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isVisible() && !mainWindow.isMinimized()) mainWindow.webContents.invalidate();
+  };
+  for (const evento of ['focus', 'restore', 'show']) mainWindow.on(evento, forcarRepintura);
   mainWindow.webContents.on('did-finish-load', avisarVisibilidade);
 
   await mainWindow.loadFile(CONNECT_PAGE);

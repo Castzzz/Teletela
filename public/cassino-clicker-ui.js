@@ -57,6 +57,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
   let pend = 0, pendValor = 0, enviando = 0, enviandoN = 0, timerLote = 0, sementeVista = null;
   let qtd = 1; // 1, 10, 100 ou 'max' nas compras do painel
   let bannerEvTimer = 0;
+  let guardadasRecolhida = false, guardadasCima = false;
   let fatVisual = null, ritmoCliques = 0, ultCliqueMs = 0, streakAudio = 0;
   const semMov = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const recentes = [];
@@ -101,7 +102,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
   const camada = document.createElement('div');
   camada.className = 'ck-camada';
   camada.innerHTML = `
-    <nav class="ck-elevador" aria-label="Elevador: andares do cassino"><span class="ck-elevador-titulo">Andar</span><ol class="ck-pisos"></ol></nav>
+    <nav class="ck-elevador" aria-label="Elevador: andares do cassino"><button type="button" class="ck-elevador-titulo" data-ck-elev-toggle title="Minimizar ou expandir o elevador">Andar ▾</button><ol class="ck-pisos"></ol></nav>
     <p class="ck-placa-andar"></p>
     <div class="ck-ev-banner" role="status" aria-live="polite" hidden></div>
     <div class="ck-faz-boost" role="status" aria-live="polite" hidden></div>
@@ -397,7 +398,8 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     slot.classList.remove('puxou'); void slot.offsetWidth; slot.classList.add('puxou');
     girarRolos(rolos);
     if (sete) { mostrarWin(); som.sete(); }
-    if (!timerLote) timerLote = setTimeout(mandarCliques, 1000);
+    const atrasoLote = azarao && c.buff.ate - t < 1100 ? Math.max(60, c.buff.ate - t - 180) : 1000;
+    if (!timerLote) timerLote = setTimeout(mandarCliques, atrasoLote);
     desenharContador();
   }
 
@@ -568,6 +570,9 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     if (d.ckEvento) { pegarEvento(Number(d.ckEvento), ev); return true; }
     if (d.ckCardapio != null) { if (abrirCardapio) abrirCardapio(); return true; }
     if (d.ckLoja) { abrirLoja(d.ckLoja); return true; }
+    if (d.ckGToggle != null) { guardadasRecolhida = !guardadasRecolhida; desenhar(); return true; }
+    if (d.ckGLado != null) { guardadasCima = !guardadasCima; desenhar(); return true; }
+    if (d.ckElevToggle != null) { $('.ck-elevador')?.classList.toggle('recolhido'); return true; }
     if (d.ckTeste != null) { acao('injetarTeste', { tipo: 'fat' }).then(() => desenhar()); return true; }
     if (d.ckTesteEv != null) { acao('injetarTeste', { tipo: 'evento' }).then(() => desenhar()); return true; }
     return true;
@@ -769,12 +774,20 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       tag.textContent = bonusPct(m.bonus); tag.dataset.ok = m.bonus >= R.REGRAS_LUGAR[m.tipo].max - 1e-9 ? 'cheio' : m.bonus ? 'meio' : 'nada';
     }
     const tem = K.jogosDo(aqui).filter(id => c.maq[id] > 0);
-    por($('.ck-guardadas'), `<p class="ck-guardadas-titulo">Arrumação <small>${fmtF(novoFps)} F$/s</small>`
-      + `<b class="ck-dif${Math.abs(dif) < agoraFps * 1e-6 ? '' : dif > 0 ? ' sobe' : ' desce'}">${Math.abs(dif) < agoraFps * 1e-6 ? '' : `${dif > 0 ? '+' : ''}${(dif / agoraFps * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`}</b></p>`
-      + (tem.length ? `<ul>${tem.map(id => {
+    const gEl = $('.ck-guardadas');
+    gEl.classList.toggle('recolhida', guardadasRecolhida);
+    gEl.classList.toggle('topo', guardadasCima);
+    const difTxt = Math.abs(dif) < agoraFps * 1e-6 ? '' : `${dif > 0 ? '+' : ''}${(dif / agoraFps * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+    const btnsG = `<span class="ck-guardadas-acoes">`
+      + `<button type="button" class="ck-g-btn" data-ck-g-lado title="Mover painel de lugar (cima/baixo)">⇅</button>`
+      + `<button type="button" class="ck-g-btn" data-ck-g-toggle title="${guardadasRecolhida ? 'Expandir painel de arrumação' : 'Minimizar painel pra clicar atrás dele'}">${guardadasRecolhida ? '+' : '−'}</button>`
+      + `</span>`;
+    por(gEl, `<p class="ck-guardadas-titulo"><span>Arrumação <small>${fmtF(novoFps)} F$/s</small></span>`
+      + `<b class="ck-dif${Math.abs(dif) < agoraFps * 1e-6 ? '' : dif > 0 ? ' sobe' : ' desce'}">${difTxt}</b>${btnsG}</p>`
+      + (guardadasRecolhida ? '' : (tem.length ? `<ul>${tem.map(id => {
         const g = R.REGRAS_LUGAR[id], fora = R.semLugar(e, id), v = lugar[id] || 0;
         return `<li>${sprite(id, 24)}<span><b>${esc(K.MAQ[id].nome)}</b><small>${esc(g.dica)}${fora ? ` · ${fora} sem lugar` : ''}</small></span><em data-ok="${v >= g.max - 1e-9 ? 'cheio' : v ? 'meio' : 'nada'}">${bonusPct(v)}</em></li>`;
-      }).join('')}</ul>` : '<p class="ck-guardadas-vazio">Compre um jogo deste andar pra arrumar.</p>'));
+      }).join('')}</ul>` : '<p class="ck-guardadas-vazio">Compre um jogo deste andar pra arrumar.</p>')));
   }
 
   function detalheMult(c, ctx) {

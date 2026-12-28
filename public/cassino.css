@@ -5636,3 +5636,8 @@ body.theme-light .cassino-jornal-caixa {
 .faz-conq-filtro.pronta {
   background: color-mix(in srgb, #42b862 22%, var(--faz-papel, #261b12));
 }
+
+/* Editor da fazenda: esconde botões dos cantos pra nenhuma peça ficar presa atrás da HUD */
+.cassino-cena[data-cena="roca"]:has(.cassino-fazenda.editando) :is(.faz-hud-tl, .faz-hud-bl, .faz-hud-br) {
+  opacity: 0; pointer-events: none; transition: opacity .15s ease;
+}

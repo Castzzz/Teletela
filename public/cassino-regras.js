@@ -1500,7 +1500,7 @@ export const REGRAS_LUGAR = {
   caca:      { tipo: 'fila', cada: 0.1, max: 0.3, dica: 'Em fileira, um colado no outro' },
   vinte:     { tipo: 'parede', n: 2, max: 0.3, dica: 'Encostada na parede do fundo' },
   roleta:    { tipo: 'porta', n: 8, max: 0.3, dica: 'Perto da porta, pra chamar gente' },
-  mesadados: { tipo: 'perto', de: ['cavalos'], n: 4, max: 0.3, dica: 'Perto da torcida dos cavalos' },
+  mesadados: { tipo: 'perto', de: ['bar', 'cavalos'], n: 6, max: 0.3, dica: 'Perto do bar ou da torcida dos cavalos' },
   cavalos:   { tipo: 'parede', n: 2, max: 0.3, dica: 'Telão na parede do fundo' },
   poker:     { tipo: 'folga', n: 4, max: 0.3, dica: 'No sossego, longe das outras mesas' },
   bacara:    { tipo: 'folga', n: 3, max: 0.3, dica: 'Bem espaçada das outras mesas' },
@@ -2837,16 +2837,34 @@ function operarEspecialistas(e, t) {
     const vagas = vagasAutoEspecialista(e, id);
     const meta = cfg.meta || 0;
     while (f.fila.length < vagas) {
-      // Prioriza a receita configurada com menor estoque (+ em produção) que ainda está abaixo da meta.
-      let escolhida = null, menorQtd = Infinity;
-      for (const rec of cfg.receitas) {
-        const r = RECEITAS[rec];
-        if (!r || r.fabrica !== id || erroMarco(e, 'receita', rec)) continue;
-        if (!Object.entries(r.pede).every(([k, q]) => quanto(e, k) >= q)) continue;
-        const emFila = f.fila.filter(p => p.receita === rec).length * fazDe(e, rec);
-        const total = Math.floor(quanto(e, rec)) + emFila;
-        if (meta > 0 && total >= meta) continue;
-        if (total < menorQtd) { menorQtd = total; escolhida = rec; }
+      let escolhida = null;
+      if (meta === 0) {
+        // Sem limite (∞): alterna em rodízio (round-robin) entre todas as receitas marcadas,
+        // pra uma receita com estoque menor (ou consumida pelo Bar) nunca travar as outras.
+        const n = cfg.receitas.length;
+        const ini = ((cfg.vez || 0) % n + n) % n;
+        for (let k = 0; k < n; k++) {
+          const idx = (ini + k) % n;
+          const rec = cfg.receitas[idx];
+          const r = RECEITAS[rec];
+          if (!r || r.fabrica !== id || erroMarco(e, 'receita', rec)) continue;
+          if (!Object.entries(r.pede).every(([ing, q]) => quanto(e, ing) >= q)) continue;
+          escolhida = rec;
+          cfg.vez = (idx + 1) % n;
+          break;
+        }
+      } else {
+        // Com meta de estoque (5/10/20): prioriza a receita com menor estoque (+ em produção) abaixo da meta.
+        let menorQtd = Infinity;
+        for (const rec of cfg.receitas) {
+          const r = RECEITAS[rec];
+          if (!r || r.fabrica !== id || erroMarco(e, 'receita', rec)) continue;
+          if (!Object.entries(r.pede).every(([ing, q]) => quanto(e, ing) >= q)) continue;
+          const emFila = f.fila.filter(p => p.receita === rec).length * fazDe(e, rec);
+          const total = Math.floor(quanto(e, rec)) + emFila;
+          if (total >= meta) continue;
+          if (total < menorQtd) { menorQtd = total; escolhida = rec; }
+        }
       }
       if (!escolhida) break;
       const r = RECEITAS[escolhida];

@@ -837,3 +837,19 @@ test('conta de antes de janeiro mantém o Marco que já tinha; conta nova segue 
   assert.ok(R.marcoFazenda(velha) >= 3, `ficou no ${R.marcoFazenda(velha)}`);
   assert.equal(R.marcoFazenda(nova), 1);
 });
+
+test('azarão: último lote de cliques que chega logo após o fim do buff mantém o bônus proporcional', () => {
+  const c = K.novoClicker(T0);
+  c.buff = { tipo: 'azarao', mult: 77, ate: T0 + 10_000 };
+  c.ultLote = T0 + 9_200; // último lote foi 800ms antes do fim
+  // O lote chega 200ms depois do fim do Azarão (80% da janela de 1s ainda estava no Azarão)
+  K.avancarClicker(c, T0 + 10_200, {});
+  assert.equal(c.buff, null, 'buff já expirou no avancarClicker');
+  const r = K.acoesClicker.cliques(c, 10, {}, T0 + 10_200);
+  assert.equal(r.ok, true);
+  assert.ok(r.valor > 10 * K.CLIQUE_BASE * 50, `esperava bônus proporcional do Azarão, veio ${r.valor}`);
+  // Lote seguinte (já fora do Azarão) não recebe bônus
+  const r2 = K.acoesClicker.cliques(c, 10, {}, T0 + 11_200);
+  assert.equal(r2.ok, true);
+  assert.ok(r2.valor <= 10 * K.CLIQUE_BASE * K.GIRO.mult777, `lote após o fim não pode manter Azarão: ${r2.valor}`);
+});

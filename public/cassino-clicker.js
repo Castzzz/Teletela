@@ -357,7 +357,11 @@ export function avancarClicker(c, agora, ctx = {}, visto = c.ultimo) {
     ganho += r * s / SEG;
   }
   c.ultimo = agora;
-  if (c.buff && agora >= c.buff.ate) c.buff = null;
+  if (c.buff && agora >= c.buff.ate) {
+    if (c.buff.tipo === 'azarao') c.ultAzarao = { mult: c.buff.mult, ate: c.buff.ate };
+    c.buff = null;
+  }
+  if (c.ultAzarao && agora > c.ultAzarao.ate + LOTE_JANELA) delete c.ultAzarao;
   if (c.fila && agora >= c.fila.ate) c.fila = null;
   receber(c, ganho);
   conferirConquistas(c);
@@ -459,13 +463,25 @@ export const acoesClicker = {
   cliques(c, n, ctx, agora) {
     if (!Number.isSafeInteger(n) || n < 1) return { ok: false, erro: '?' };
     const janela = Math.min(LOTE_JANELA, Math.max(0, agora - (c.ultLote ?? agora - LOTE_JANELA)));
+    const inicioJanela = agora - janela;
     // A sobra fica guardada: arredondar cada lote pra cima deixava passar 1.000 por segundo.
     const cabem = Math.min(CLIQUES_POR_SEGUNDO * LOTE_JANELA / SEG, (c.cliquesSobra || 0) + CLIQUES_POR_SEGUNDO * janela / SEG);
     const aceitos = Math.min(n, Math.floor(cabem + 1e-9));
     c.cliquesSobra = Math.max(0, cabem - aceitos);
     c.ultLote = agora;
     if (aceitos < 1) return { ok: false, erro: 'Calma!' };
-    const um = valorClique(c, ctx, agora), x7 = mult777(c);
+    let um = valorClique(c, ctx, agora);
+    // Se o Azarão acabou enquanto o último lote de cliques ainda estava a caminho, aplica
+    // proporcionalmente à fração da janela em que o buff ainda estava ativo (como na baleia).
+    const azFim = c.buff?.tipo === 'azarao' && agora >= c.buff.ate ? c.buff : c.ultAzarao;
+    if (azFim && !(c.buff?.tipo === 'azarao' && agora < c.buff.ate)) {
+      if (inicioJanela < azFim.ate && agora - azFim.ate <= LOTE_JANELA) {
+        const fracAz = janela > 0 ? Math.min(1, Math.max(0, (azFim.ate - inicioJanela) / janela)) : 1;
+        um *= 1 + (azFim.mult - 1) * fracAz;
+      }
+      delete c.ultAzarao;
+    }
+    const x7 = mult777(c);
     const primeiro = c.stats.giros || 0;
     let setes = 0;
     for (let k = primeiro; k < primeiro + aceitos; k++) if (eh777(giro(c, k))) setes++;
