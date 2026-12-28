@@ -374,6 +374,29 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.cassino-pedido-bal
     var(--chao, #97c25d url(cassino-local/fazenda/grama.png)) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * var(--lado-chao, 48px));
   image-rendering: pixelated;
 }
+/* Afastada (menos de 100%), a sobra em cima fica alta: a mata ganha fileiras de pinheiros que escurecem ao longe.
+   A grama vai pro fundo da cena e a mata (.cassino-fazenda-mata) fica entre ela e a fileira da frente (::before). */
+.cassino-cena[data-cena="roca"].afastada {
+  background: var(--chao, #97c25d url(cassino-local/fazenda/grama.png)) var(--ox, 0) var(--oy, 0) / calc(var(--k, 2) * var(--lado-chao, 48px));
+  image-rendering: pixelated;
+}
+.cassino-cena[data-cena="roca"].afastada::before {
+  background:
+    var(--pinho-a, url(cassino-local/fazenda/pinheiro.png)) calc(var(--ox, 0) - var(--k, 2) * 10px) calc(var(--oy, 0) - var(--k, 2) * 22px) / calc(var(--k, 2) * 32px) calc(var(--k, 2) * 47px) repeat-x,
+    var(--pinho-b, url(cassino-local/fazenda/pinheiro.png)) calc(var(--ox, 0) + var(--k, 2) * 6px) calc(var(--oy, 0) - var(--k, 2) * 30px) / calc(var(--k, 2) * 32px) calc(var(--k, 2) * 47px) repeat-x;
+}
+.cassino-fazenda-mata { display: none; }
+.afastada > .cassino-fazenda-mata {
+  display: block; position: absolute; z-index: -1; inset: 0 0 auto; height: calc(var(--oy, 0) - var(--k, 2) * 12px); pointer-events: none;
+  --y: calc(var(--oy, 0) - var(--k, 2) * 42px); --t: calc(var(--k, 2) * 32px) calc(var(--k, 2) * 47px);
+  background:
+    linear-gradient(to top, transparent, var(--mata, #2e5a2b) calc(var(--k, 2) * 130px)),
+    var(--pinho-a, url(cassino-local/fazenda/pinheiro.png)) calc(var(--ox, 0) - var(--k, 2) * 2px) var(--y) / var(--t),
+    var(--pinho-b, url(cassino-local/fazenda/pinheiro.png)) calc(var(--ox, 0) + var(--k, 2) * 14px) calc(var(--y) - var(--k, 2) * 16px) / var(--t),
+    var(--pinho-a, url(cassino-local/fazenda/pinheiro.png)) calc(var(--ox, 0) + var(--k, 2) * 5px) calc(var(--y) - var(--k, 2) * 32px) / var(--t),
+    var(--mata, #2e5a2b);
+  image-rendering: pixelated;
+}
 .cassino-cena[data-cena="roca"] > .cassino-fazenda { z-index: 1; }
 .cassino-cena[data-cena="roca"] > .cassino-dica-edicao,
 .cassino-cena[data-cena="roca"] > .cassino-edicao-faz-bar,

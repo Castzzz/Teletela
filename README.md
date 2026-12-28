@@ -12,6 +12,7 @@ mais pra consulta do que pra contribuição.
 - 🔊 Canais de voz e de texto, com cargos e canais privados
 - 📢 Avisos gerais: o dono deixa até 3 em Configurações → Avisos; todo mundo vê no topo do app, com contagem quando é uma atualização, e relê pelo ícone ao lado de Membros. Dá pra mandar foto ou vídeo junto
 - 🐞 Bugs e ideias: qualquer pessoa escreve em Configurações → Bugs e ideias; com foto ou vídeo curto se quiser; só o dono e o cargo que ele escolher leem
+- 🖼️ Fotos no chat: abra pra dar zoom e clique com o botão direito pra copiar ou baixar (call, canais de texto e mensagem privada)
 - 🙈 Spoiler: escreva `||assim||` ou marque a foto/vídeo no envio, e só vê quem clicar (chat da call, canais de texto, mensagem privada e avisos)
 - 🖥️ Transmissão de tela com o som do PC separado do microfone (dá pra mandar só o som de um app)
 - 🎮 Passar o controle: um amigo joga pelo seu PC, com controle ou teclado e mouse (só no app, Windows ou Linux; até 4 pessoas no mesmo PC)

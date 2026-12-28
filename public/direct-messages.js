@@ -1,6 +1,7 @@
 import { attachmentDraft, attachmentPayload } from './chat-attachments.js';
 import { messageLinks } from './chat-links.js';
 import { attachLinkPreview } from './link-previews.js';
+import { abrirImagem, fecharImagem } from './imagens.js';
 import { ligarBotaoSpoiler, partesSpoiler, spoilerHtml } from './spoiler.js';
 
 export function setupDirectMessages({ socket, getAccount, serverUrl, assetKey, onUnreadChanged, onIncoming = () => {} }) {
@@ -221,7 +222,11 @@ export function setupDirectMessages({ socket, getAccount, serverUrl, assetKey, o
   $('dm-latest').onclick = () => { log.scrollTop = log.scrollHeight; recordVisible(); };
   document.addEventListener('visibilitychange', recordVisible);
   $('dm-close').onclick = () => dialog.close();
-  dialog.addEventListener('close', reset);
+  dialog.addEventListener('close', () => { fecharImagem(); reset(); });
+  log.addEventListener('click', event => {
+    const img = event.target.closest('.dm-image');
+    if (img) abrirImagem(img.src, { baixar: img.parentElement.querySelector('.dm-file').href, rotulo: 'Imagem da conversa' });
+  });
   $('dm-older').onclick = () => loadHistory(true);
   $('dm-compose').onsubmit = async event => {
     event.preventDefault();

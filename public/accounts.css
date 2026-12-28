@@ -269,6 +269,7 @@ body.private-room-open :is(#stage-section, #chat-drawer, #friends-page) { displa
 .attachment-draft span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #chat-attachment-draft { margin-inline: 12px; }
 #dm-dialog .dm-image, #dm-dialog .dm-message video { display: block; max-width: 100%; max-height: min(44dvh, 480px); margin-block: 6px; object-fit: contain; }
+#dm-dialog .dm-image { cursor: pointer; }
 .dm-message audio { max-width: 100%; }
 .dm-file { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; color: var(--text-normal); text-decoration: none; }
 .dm-file small { color: var(--text-muted); }

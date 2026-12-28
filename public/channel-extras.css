@@ -13,7 +13,8 @@
 .chat-image-download { display: inline-flex; gap: 6px; align-items: center; color: var(--text-link); font-size: 12px; text-decoration: none; }
 .chat-image-download .icon-svg { width: 16px; height: 16px; }
 .image-viewer-actions { position: absolute; top: 20px; right: 20px; display: flex; gap: 10px; z-index: 2; }
-.image-viewer-actions a { text-decoration: none; background: var(--bg-primary); color: var(--text-normal); }
+.image-viewer-actions :is(a, button) { text-decoration: none; background: var(--bg-primary); color: var(--text-normal); }
+.image-viewer-actions :is(a, button):hover { background: var(--bg-tertiary); color: var(--text-header); }
 #modal-chat-nickname .form-input { width: 100%; margin-top: 8px; }
 #modal-chat-nickname p { margin-bottom: 12px; }
 #modal-channel-organization .personal-actions { display: flex; flex-wrap: wrap; gap: 8px; }

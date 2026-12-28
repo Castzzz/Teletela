@@ -78,6 +78,7 @@ import { setupChannelOrganization } from './channel-organization.js';
 import { setupChatExtras } from './chat-extras.js';
 import { createDailyCallClocks, formatCallDuration } from './call-time.js';
 import { setupMessageSearch } from './message-search.js';
+import { setupImagens, abrirImagem, fecharImagem } from './imagens.js';
 import { setupPrivateCalls } from './private-calls.js';
 import { setupAccounts, accountSession, initialAccountProfile, accountProfileSnapshot } from './accounts.js';
 
@@ -3218,16 +3219,6 @@ async function sendChatImage(file) {
   }
 }
 
-// Foto de um aviso ou relato de bug, no mesmo visualizador do chat.
-function abrirImagem(src) {
-  const viewer = $('#image-viewer'), img = $('#image-viewer-img');
-  img.removeAttribute('style'); img.src = src;
-  $('#image-viewer-download').classList.add('hidden'); delete viewer.dataset.chatChannel;
-  mountStageOverlay(viewer);
-  viewer.setAttribute('aria-label', 'Foto ampliada');
-  viewer.classList.remove('avatar-view', 'hidden');
-}
-
 function setupChatImages() {
   channelDraft = attachmentDraft({
     picker: $('#input-chat-image'), input: $('#chat-input'), preview: $('#chat-attachment-draft'), dropZone: $('#chat-drawer'),
@@ -3244,30 +3235,20 @@ function setupChatImages() {
   // Clique na imagem: abre grande
   const viewer = $('#image-viewer');
   const viewerImg = $('#image-viewer-img');
+  setupImagens();
   $('#chat-messages')?.addEventListener('click', (e) => {
     const img = e.target.closest('.chat-image');
-    if (!img || !viewer || !viewerImg) return;
-    viewerImg.removeAttribute('style');
-    viewerImg.src = img.src;
-    const download = $('#image-viewer-download'); download.href = img.closest('.chat-image-wrap').querySelector('a').href; download.classList.remove('hidden');
-    viewer.dataset.chatScope = appState.textView ? 'text' : 'call'; viewer.dataset.chatChannel = appState.textView || appState.currentChannelId;
-    mountStageOverlay(viewer);
-    viewer.setAttribute('aria-label', 'Imagem do chat');
-    viewer.classList.remove('avatar-view');
-    viewer.classList.remove('hidden');
+    if (!img) return;
+    abrirImagem(img.src, { baixar: img.closest('.chat-image-wrap').querySelector('a').href, rotulo: 'Imagem do chat',
+      escopo: appState.textView ? 'text' : 'call', canal: appState.textView || appState.currentChannelId });
   });
   // Clique na foto de alguém (popup da pessoa ou chat): abre o perfil grande.
   // No perfil grande, clicar na foto mostra ela grande (GIF animando).
   document.addEventListener('click', (e) => {
     const bigImg = e.target.closest('#profile-card-avatar')?.querySelector('img');
-    if (bigImg && viewer && viewerImg) {
+    if (bigImg) {
       e.stopPropagation();
-      viewerImg.style.cssText = imageCropStyle(JSON.parse(bigImg.dataset.crop || '{}'));
-      viewerImg.src = bigImg.src;
-      $('#image-viewer-download').classList.add('hidden'); delete viewer.dataset.chatChannel;
-      viewer.setAttribute('aria-label', 'Foto de perfil ampliada');
-      viewer.classList.add('avatar-view');
-      viewer.classList.remove('hidden');
+      abrirImagem(bigImg.src, { rotulo: 'Foto de perfil ampliada', estilo: imageCropStyle(JSON.parse(bigImg.dataset.crop || '{}')), avatar: true });
       return;
     }
     const avatar = e.target.closest('#user-popover-avatar, .chat-msg-avatar[data-user-id]');
@@ -3280,15 +3261,11 @@ function setupChatImages() {
   $('#modal-user-profile')?.addEventListener('click', (e) => {
     if (e.target.id === 'modal-user-profile') e.target.classList.add('hidden');
   });
-  viewer?.addEventListener('click', event => { if (!event.target.closest('.image-viewer-actions')) viewer.classList.add('hidden'); });
-  $('#image-viewer-close').addEventListener('click', () => viewer.classList.add('hidden'));
-  const hideRevokedImage = () => { if (viewer?.dataset.chatChannel && (viewer.dataset.chatScope === 'text' ? !appState.textChannels.has(viewer.dataset.chatChannel) : appState.currentChannelId !== viewer.dataset.chatChannel)) { viewer.classList.add('hidden'); viewerImg.removeAttribute('src'); $('#image-viewer-download').removeAttribute('href'); } };
+  const hideRevokedImage = () => { if (viewer?.dataset.chatChannel && (viewer.dataset.chatScope === 'text' ? !appState.textChannels.has(viewer.dataset.chatChannel) : appState.currentChannelId !== viewer.dataset.chatChannel)) { fecharImagem(); viewerImg.removeAttribute('src'); $('#image-viewer-download').removeAttribute('href'); } };
   socket.on('text-channels', hideRevokedImage); window.addEventListener('teletela-call-left', hideRevokedImage);
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    // Esc fecha primeiro a foto grande, depois o perfil
-    if (viewer && !viewer.classList.contains('hidden')) viewer.classList.add('hidden');
-    else $('#modal-user-profile')?.classList.add('hidden');
+    $('#modal-user-profile')?.classList.add('hidden'); // a foto grande fecha antes, no imagens.js
   });
 }
 
@@ -4501,7 +4478,7 @@ document.addEventListener('fullscreenchange', () => {
     if (target && (target.id === 'videos-grid' || target.classList.contains('video-tile'))) target.appendChild(controls);
     else stageControlsHome.after(controls);
   }
-  for (const id of ['user-popover', 'modal-user-profile', 'modal-settings', 'image-viewer', 'profile-quick-menu']) mountStageOverlay(document.getElementById(id));
+  for (const id of ['user-popover', 'modal-user-profile', 'modal-settings', 'profile-quick-menu']) mountStageOverlay(document.getElementById(id));
   if (!document.fullscreenElement && !document.webkitFullscreenElement) {
     document.body.classList.remove('stage-fullscreen');
     document.querySelectorAll('.stage-fullscreen-tile').forEach((el) => el.classList.remove('stage-fullscreen-tile'));
@@ -5924,7 +5901,7 @@ function setupPerformanceSelect() {
 }
 
 // Novidades da versão: mostra uma vez só (quem abre o app pela primeira vez vê o perfil, não isso)
-const WHATS_NEW_VERSION = '6.1.3';
+const WHATS_NEW_VERSION = '6.2.0';
 let whatsNewReturnFocus = null;
 
 function openWhatsNew(seen = 0, returnFocus = document.activeElement) {

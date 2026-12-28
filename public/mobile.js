@@ -128,7 +128,7 @@ function back() {
   const sheet = $('#mobile-call-options');
   if (sheet?.open) { sheet.close(); return true; }
   if (!$('#user-popover')?.classList.contains('hidden')) { $('#user-popover').classList.add('hidden'); return true; }
-  if (!$('#image-viewer')?.classList.contains('hidden')) { $('#image-viewer').classList.add('hidden'); return true; }
+  if (!$('#image-viewer')?.classList.contains('hidden')) { $('#image-viewer-close').click(); return true; }
   const modal = [...all('.modal-backdrop:not(.hidden)')].at(-1);
   const close = modal?.querySelector('[data-close-modal]');
   if (close) { close.click(); return true; }

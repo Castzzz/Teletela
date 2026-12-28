@@ -1,4 +1,4 @@
-// A temporada 2 volta do zero em 27/12/2026 (teste da 6.1) e em 01/01/2027 (pra valer), às 03h.
+// A temporada 2 volta do zero em 27/12/2026 (teste da 6.1, às 03h) e em 01/01/2027 (pra valer, às 15h).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -109,6 +109,15 @@ test('recomeço: na hora marcada zera tudo, devolve as estrelas com mais uma e s
   assert.equal(c.fichas.pegar('ana', 'ana').saldo, 5000);
   assert.equal(c.placar.temporadas.has('2'), false);
   assert.deepEqual(abrir(dir, relogio).chamadas, []);
+}));
+
+test('recomeço: o de janeiro é às 15h de Brasília, e nada zera na madrugada do ano novo', () => comPasta(dir => {
+  assert.equal(new Date(VALENDO.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }), '01/01/2027, 15:00:00');
+  semear(dir, { numero: 2, inicio: EM, fim: FIM });
+  const d = JSON.parse(fs.readFileSync(path.join(dir, 'cassino.json'), 'utf8'));
+  fs.writeFileSync(path.join(dir, 'cassino.json'), JSON.stringify({ ...d, recomeco: TESTE.id }));
+  for (const hora of [3, 4, 12, 14.99]) assert.deepEqual(abrir(dir, { t: Date.UTC(2027, 0, 1, 3) + hora * R.HORA }).chamadas, [], `${hora}h`);
+  assert.deepEqual(abrir(dir, { t: VALENDO.em }).chamadas, ['devolve', 'recomeca']);
 }));
 
 test('recomeço: servidor desligado às 03h recomeça ao ligar, e a temporada segue até 1º de fevereiro', () => comPasta(dir => {

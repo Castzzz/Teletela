@@ -544,7 +544,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     cartao.setAttribute('aria-label', 'Seu cassino. ' + status.textContent);
   }
 
-  // A temporada é a mesma pra todo mundo e acaba às 03h de Brasília (servidor, cassino.js).
+  // A temporada é a mesma pra todo mundo e acaba às 03h de Brasília (servidor, cassino.js). O recomeço do dia 1º de janeiro é às 15h.
   function quantoFalta(ms) {
     const dias = Math.floor(ms / R.DIA), horas = Math.ceil(ms / R.HORA);
     if (ms <= 0) return 'acabando';
@@ -569,7 +569,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const chave = 'teletela-cassino-recomeco-visto';
     try { if (localStorage.getItem(chave) === novo.id) return; localStorage.setItem(chave, novo.id); } catch {}
     const mao = `Você está com ★ ${novo.estrelas} pra gastar na árvore e tem um bônus grátis nos Portais e outro nos Paraguaios.`;
-    showToast(novo.teste ? `Semana de teste: tudo voltou do zero pra todo mundo experimentar a 6.1. ${mao} No dia 1º, às 3h, zera de novo e começa pra valer.`
+    showToast(novo.teste ? `Semana de teste: tudo voltou do zero pra todo mundo experimentar a 6.1. ${mao} No dia 1º, às 15h, zera de novo e começa pra valer.`
       : `Agora é pra valer: a temporada recomeçou do zero pra todo mundo. ${mao}`, 'success', 14000);
   }
 
@@ -2667,16 +2667,37 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     }
     return { x: 14 + (i % 5) * 23, y: 38 + Math.floor(i / 5) * 34 };
   };
-  // Abre vendo a fazenda inteira (100% = ZOOM_FAZ_LONGE = 1), podendo aproximar até 3.4×.
-  const ZOOM_FAZ_MIN = 1, ZOOM_FAZ_LONGE = 1, ZOOM_FAZ_MAX = 3.4;
+  // Abre vendo a fazenda inteira (100%); dá pra afastar até 50% e aproximar até 3.4×.
+  const ZOOM_FAZ_MIN = 1, ZOOM_FAZ_LONGE = 0.5, ZOOM_FAZ_MAX = 3.4;
   // Em tela de celular (<560px) abre um pouco mais perto pra facilitar o toque; no desktop abre inteira.
   const zoomPadraoFaz = () => $('.cassino-cena[data-cena="roca"]').clientWidth < 560 ? Math.max(1.35, Math.min(2.45, 24 / (16 * kFaz))) : ZOOM_FAZ_MIN;
   const resetarCameraFaz = () => { zoomFaz = zoomPadraoFaz(); panFaz = zoomFaz > 1.01 ? { x: Infinity, y: Infinity } : { x: 0, y: 0 }; };
   let kFaz = 2, zoomFaz = 0, panFaz = { x: 0, y: 0 }, camAntesEdicaoFaz = null, arrastoPanFaz = null, assinaturaFaz = '', editandoFaz = false, rascunhoFaz = null, salvandoLayoutFaz = false, arrastoFaz = null, construcaoAberta = null, abaBarraca = 'barraca', abaCeleiro = 'colheita';
+  // A câmera fica como a pessoa deixou, trocando de aba ou fechando o app (neste aparelho).
+  const CHAVE_CAMERA_FAZ = 'teletela-fazenda-camera';
+  let camSalvaFaz = null, guardarCamFaz = 0;
+  try { camSalvaFaz = JSON.parse(localStorage.getItem(CHAVE_CAMERA_FAZ)); } catch {}
+  function guardarCameraFaz() {
+    clearTimeout(guardarCamFaz);
+    guardarCamFaz = setTimeout(() => {
+      if (editandoFaz) return;
+      try { localStorage.setItem(CHAVE_CAMERA_FAZ, JSON.stringify({ zoom: zoomFaz, ...panFaz })); } catch {}
+    }, 300);
+  }
+  // O Editar abre em 100% e, ao sair (salvando, cancelando ou trocando de aba), devolve a câmera de antes.
+  function devolverCameraFaz() {
+    zoomFaz = camAntesEdicaoFaz?.zoom || 0;
+    panFaz = camAntesEdicaoFaz ? { x: camAntesEdicaoFaz.x, y: camAntesEdicaoFaz.y } : { x: 0, y: Infinity };
+    camAntesEdicaoFaz = null;
+  }
   function aplicarCameraFaz() {
     const el = fazEl(), cenaEl = $('.cassino-cena[data-cena="roca"]');
     if (!el || !cenaEl) return;
-    if (!zoomFaz) resetarCameraFaz();
+    if (!zoomFaz) {
+      resetarCameraFaz();
+      if (camSalvaFaz && [camSalvaFaz.zoom, camSalvaFaz.x, camSalvaFaz.y].every(Number.isFinite)) { zoomFaz = camSalvaFaz.zoom; panFaz = { x: camSalvaFaz.x, y: camSalvaFaz.y }; }
+      camSalvaFaz = null;
+    }
     const minZ = ZOOM_FAZ_LONGE;
     zoomFaz = Math.max(minZ, Math.min(ZOOM_FAZ_MAX, Math.round(zoomFaz * 100) / 100));
     const f = fazDim();
@@ -2698,7 +2719,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     cenaEl.style.setProperty('--ox', `${Math.round(ox)}px`);
     cenaEl.style.setProperty('--oy', `${Math.round(oy)}px`);
     cenaEl.classList.toggle('com-zoom', maxX > 1 || maxY > 1);
-    const pctRel = editandoFaz && zoomFaz <= 1.01 ? 'Geral' : `${Math.round((zoomFaz / zoomPadraoFaz()) * 100)}%`;
+    cenaEl.classList.toggle('afastada', zoomFaz < 0.99);
+    const pctRel = editandoFaz && Math.abs(zoomFaz - 1) < 0.01 ? 'Geral' : `${Math.round((zoomFaz / zoomPadraoFaz()) * 100)}%`;
     const val = $('.cassino-zoom-faz .zoom-val');
     if (val) val.textContent = pctRel;
     const zAlvo = editandoFaz ? 1 : zoomPadraoFaz();
@@ -3322,9 +3344,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     } else {
       rascunhoFaz = null;
       if (mudou) {
-        zoomFaz = camAntesEdicaoFaz ? Math.max(ZOOM_FAZ_LONGE, camAntesEdicaoFaz.zoom) : 0;
-        panFaz = camAntesEdicaoFaz ? { x: camAntesEdicaoFaz.x, y: camAntesEdicaoFaz.y } : { x: 0, y: Infinity };
-        camAntesEdicaoFaz = null;
+        devolverCameraFaz();
       }
     }
     assinaturaFaz = '';
@@ -3354,9 +3374,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     e.fazendaLayout = clonarLayoutFaz(rascunhoFaz);
     rascunhoFaz = null;
     editandoFaz = false;
-    zoomFaz = camAntesEdicaoFaz ? Math.max(ZOOM_FAZ_LONGE, camAntesEdicaoFaz.zoom) : 0;
-    panFaz = camAntesEdicaoFaz ? { x: camAntesEdicaoFaz.x, y: camAntesEdicaoFaz.y } : { x: 0, y: Infinity };
-    camAntesEdicaoFaz = null;
+    devolverCameraFaz();
     assinaturaFaz = '';
     desenharRoca();
     aplicarCameraFaz();
@@ -5722,9 +5740,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     cena = nova;
     raiz.dataset.mundo = nova;
     if (editando) { editando = false; rascunhoSalao = null; clickerUI.previaLugar(null); $('.cassino-dica-edicao').hidden = true; }
-    if (editandoFaz) { editandoFaz = false; rascunhoFaz = null; $('.cassino-dica-edicao-faz').hidden = true; }
+    if (editandoFaz) { editandoFaz = false; rascunhoFaz = null; devolverCameraFaz(); $('.cassino-dica-edicao-faz').hidden = true; }
     setSementeNaMao(null);
-    if (nova !== 'roca') { zoomFaz = 0; aplicarCameraFaz(); }
     fecharPainelFaz();
     if (nova === 'amigos' || visitando) { fecharLoja(); fecharJornal(); }
     $('.cassino-abrir-loja').hidden = nova === 'amigos' || Boolean(visitando);
@@ -5843,7 +5860,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   const encerrarArrastoFaz = () => { fazEl()?.classList.remove('faz-arrastando'); };
   window.addEventListener('pointerup', encerrarArrastoFaz);
   window.addEventListener('pointercancel', encerrarArrastoFaz);
-  // Câmera da fazenda: começa naturalmente mais próxima (135%), scroll dá zoom e arrastar na grama move
+  // Câmera da fazenda: a roda do mouse dá zoom e arrastar na grama move
   const cenaRocaEl = $('.cassino-cena[data-cena="roca"]');
   if (cenaRocaEl) {
     cenaRocaEl.addEventListener('wheel', ev => {
@@ -5860,7 +5877,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         const fator = zoomFaz / antes;
         panFaz.x = (panFaz.x - cx) * fator + cx;
         panFaz.y = (panFaz.y - cy) * fator + cy;
-        aplicarCameraFaz();
+        aplicarCameraFaz(); guardarCameraFaz();
       }
     }, { passive: false });
     cenaRocaEl.addEventListener('pointerdown', ev => {
@@ -5880,7 +5897,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     aplicarCameraFaz();
   });
   window.addEventListener('pointerup', () => {
-    if (arrastoPanFaz) { arrastoPanFaz = null; cenaRocaEl?.classList.remove('arrastando-pan'); }
+    if (arrastoPanFaz) { arrastoPanFaz = null; guardarCameraFaz(); cenaRocaEl?.classList.remove('arrastando-pan'); }
     const tinhaArrasto = arrastandoColheita || arrastandoPlantio || Boolean(arrastoSel);
     arrastandoColheita = false; colhidosNoArrasto.clear();
     arrastandoPlantio = false; plantadosNoArrasto.clear();
@@ -6472,7 +6489,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (d.zoomFaz != null) {
       if (d.zoomFaz === 'reset') { resetarCameraFaz(); if (editandoFaz) zoomFaz = 1; }
       else zoomFaz += (Number(d.zoomFaz) || 0) * ZOOM_FAZ_MIN;
-      return aplicarCameraFaz();
+      aplicarCameraFaz();
+      return guardarCameraFaz();
     }
     if (d.escolherSementeMao) {
       setSementeNaMao(d.escolherSementeMao);
