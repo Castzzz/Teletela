@@ -329,6 +329,9 @@ test('lugar no salão: cada jogo tem a sua regra e o bônus entra no F$', () => 
   assert.equal(b(fila, 'caca', 0), 0.3); assert.equal(b(fila, 'caca', 4), 0);
   assert.equal(b({ vinte: [[2, 4]] }, 'vinte'), 0.3); assert.equal(b({ vinte: [[2, 9]] }, 'vinte'), 0);
   assert.equal(b({ roleta: [[20, 20]] }, 'roleta'), 0.3); assert.equal(b({ roleta: [[1, 3]] }, 'roleta'), 0);
+  // dados: perto do bar ou dos cavalos
+  assert.equal(b({ bar: [[40, 10]], mesadados: [[40, 10 + R.PECAS.bar.h + 6]] }, 'mesadados'), 0.3);
+  assert.equal(b({ bar: [[40, 10]], mesadados: [[40, 10 + R.PECAS.bar.h + 7]] }, 'mesadados'), 0);
   for (const id of K.IDS) assert.ok(R.REGRAS_LUGAR[id].max === 0.3 && R.REGRAS_LUGAR[id].dica, id);
   // mover muda o faturamento, e a prévia da tela dá o mesmo número que o servidor
   c.maq.truco = 1; R.porMesas(e);

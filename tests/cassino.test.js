@@ -1854,6 +1854,25 @@ test('6.0: Mestres de Fábrica (Maestria ★/★★/★★★ + Supervisor + met
   assert.equal(R.acoes.travarBar(e, 'pao').travado, false);
 });
 
+test('Mestre sem limite de estoque reveza as receitas, mesmo com o bar comendo uma delas', () => {
+  const t0 = Date.UTC(2026, 11, 6, 12), e = R.novoEstado(t0);
+  e.fichas = 1e6; e.vales = 50; e.visto = t0;
+  assert.equal(R.acoes.construir(e, 'moinho').ok, true);
+  e.maestria.moinho = R.MAESTRIA_METAS[0]; e.niveis.fazendeiro = 1; e.niveis.coletor = 1;
+  const receitas = ['racao', 'farinha'], feito = { racao: 0, farinha: 0 };
+  const abastecer = () => { for (const r of receitas) for (const k of Object.keys(R.RECEITAS[r].pede)) e.estoque[k] = 60; };
+  abastecer();
+  assert.equal(R.acoes.contratarEspecialista(e, 'moinho', t0).ok, true);
+  assert.equal(R.acoes.configurarEspecialista(e, 'moinho', { receitas, meta: 0, pausado: false }, t0).ok, true);
+  for (let i = 1; i <= 60; i++) {
+    abastecer(); R.avancar(e, t0 + i * 6 * R.MIN);
+    for (const r of receitas) { feito[r] += e.despensa[r] || 0; e.despensa[r] = r === 'racao' ? 0 : e.despensa[r]; }
+    feito.farinha = e.despensa.farinha || 0;
+  }
+  const lotes = receitas.map(r => feito[r] / R.fazDe(e, r));
+  assert.ok(lotes[0] > 0 && lotes[1] > 0 && Math.abs(lotes[0] - lotes[1]) <= Math.max(2, lotes[0] * .5), JSON.stringify(feito));
+});
+
 test('6.0: Correio móvel, estações do ano e capacidade total da grade (todos os 25 objetos)', () => {
   const t = Date.UTC(2026, 11, 6, 12);
   const e = R.novoEstado(t);

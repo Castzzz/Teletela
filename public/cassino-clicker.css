@@ -1172,11 +1172,13 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) .ck-chamado { animation
 .loja-marco-sinergia { font-size: .84rem; }
 
 /* Editor do salão: janelas sobrepostas nunca mais prendem mesas atrás delas */
-.cassino-cena:has(.cassino-sala.editando) .ck-placa-andar { display: none; }
 .cassino-jogo.arrastando-mesa .ck-elevador { opacity: .22; pointer-events: none; }
 .ck-elevador-titulo { background: none; border: 0; padding: 0; cursor: pointer; }
-.ck-elevador.recolhido .ck-pisos { display: none; }
-.ck-elevador.recolhido { padding: .35rem .45rem; }
+/* Em tela estreita o botão de recolher some, então os andares ficam sempre à vista */
+@media (min-width: 761px) {
+  .ck-elevador.recolhido .ck-pisos { display: none; }
+  .ck-elevador.recolhido { padding: .35rem .45rem; }
+}
 .ck-guardadas.topo { bottom: auto; top: .5rem; }
 .ck-guardadas.recolhida { width: auto; max-width: 17rem; padding: .34rem .5rem; }
 .ck-guardadas.recolhida .ck-guardadas-titulo { margin-bottom: 0; }
@@ -1190,19 +1192,15 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) .ck-chamado { animation
 }
 .ck-g-btn:hover { background: color-mix(in srgb, var(--ck-ouro) 22%, var(--ck-painel-2)); color: #fff; }
 
-/* Estilo Cookie Clicker: Placar + Alavanca ficam fixos no topo enquanto Melhorias/Jogos rolam embaixo */
-.cassino-lado:has(> .ck-painel:not([hidden])) { overflow: hidden; }
-.ck-painel:not([hidden]) {
-  display: flex; flex-direction: column; gap: .52rem;
-  flex: 1 1 0; min-height: 0; overflow: hidden;
-}
-.ck-painel > :is(.ck-placar, .ck-slot-palco, .ck-teste-barra) { flex: none; }
-.ck-painel > .ck-compras {
-  flex: 1 1 0; min-height: 0; overflow-y: auto; padding-right: .22rem;
-  scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ck-ouro) 45%, var(--ck-aco)) transparent;
-}
-@container cassino (max-width: 680px) {
-  .cassino-lado:has(> .ck-painel:not([hidden])),
-  .ck-painel:not([hidden]),
-  .ck-painel > .ck-compras { overflow: visible; flex: none; }
+/* Estilo Cookie Clicker: Placar + Alavanca ficam fixos no topo enquanto Melhorias/Jogos rolam embaixo.
+   Só com altura sobrando: em tela baixa os dois ocupam tudo, então a coluna inteira rola. */
+@container cassino (min-width: 680.02px) {
+  @media (min-height: 861px) {
+    .ck-painel:not([hidden]) { display: flex; flex-direction: column; gap: .52rem; flex: 1 0 0; min-height: auto; }
+    .ck-painel > :is(.ck-placar, .ck-slot-palco, .ck-teste-barra) { flex: none; }
+    .ck-painel > .ck-compras {
+      flex: 1 1 0; min-height: 13rem; overflow-y: auto; padding-right: .22rem;
+      scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ck-ouro) 45%, var(--ck-aco)) transparent;
+    }
+  }
 }

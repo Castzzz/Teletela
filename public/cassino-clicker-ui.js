@@ -102,7 +102,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
   const camada = document.createElement('div');
   camada.className = 'ck-camada';
   camada.innerHTML = `
-    <nav class="ck-elevador" aria-label="Elevador: andares do cassino"><button type="button" class="ck-elevador-titulo" data-ck-elev-toggle title="Minimizar ou expandir o elevador">Andar ▾</button><ol class="ck-pisos"></ol></nav>
+    <nav class="ck-elevador" aria-label="Elevador: andares do cassino"><button type="button" class="ck-elevador-titulo" data-ck-elev-toggle aria-expanded="true" title="Minimizar ou expandir o elevador">Andar ▾</button><ol class="ck-pisos"></ol></nav>
     <p class="ck-placa-andar"></p>
     <div class="ck-ev-banner" role="status" aria-live="polite" hidden></div>
     <div class="ck-faz-boost" role="status" aria-live="polite" hidden></div>
@@ -572,7 +572,11 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     if (d.ckLoja) { abrirLoja(d.ckLoja); return true; }
     if (d.ckGToggle != null) { guardadasRecolhida = !guardadasRecolhida; desenhar(); return true; }
     if (d.ckGLado != null) { guardadasCima = !guardadasCima; desenhar(); return true; }
-    if (d.ckElevToggle != null) { $('.ck-elevador')?.classList.toggle('recolhido'); return true; }
+    if (d.ckElevToggle != null) {
+      const recolhido = $('.ck-elevador').classList.toggle('recolhido');
+      b.textContent = recolhido ? 'Andar ▸' : 'Andar ▾'; b.setAttribute('aria-expanded', String(!recolhido));
+      return true;
+    }
     if (d.ckTeste != null) { acao('injetarTeste', { tipo: 'fat' }).then(() => desenhar()); return true; }
     if (d.ckTesteEv != null) { acao('injetarTeste', { tipo: 'evento' }).then(() => desenhar()); return true; }
     return true;

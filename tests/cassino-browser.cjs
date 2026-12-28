@@ -239,6 +239,19 @@ app.whenReady().then(async () => {
   await until(a, '!document.querySelector(".cassino-sala").hidden');
   await click(a, '.cassino-editar');
   await until(a, 'document.querySelector(".cassino-sala").classList.contains("editando")');
+  // Arrumação minimiza e volta (o redesenho troca o botão no meio do clique e ele já contou duas vezes)
+  await until(a, '!document.querySelector(".ck-guardadas").hidden && Boolean(document.querySelector("[data-ck-g-toggle]"))');
+  await click(a, '[data-ck-g-toggle]');
+  await until(a, 'document.querySelector(".ck-guardadas").classList.contains("recolhida") && !document.querySelector(".ck-guardadas ul")', 20);
+  await click(a, '[data-ck-g-toggle]');
+  await until(a, '!document.querySelector(".ck-guardadas").classList.contains("recolhida")', 20);
+  // elevador recolhido não prende os andares em tela estreita, onde o botão some
+  await click(a, '[data-ck-elev-toggle]');
+  if (await js(a, 'getComputedStyle(document.querySelector(".ck-pisos")).display') !== 'none') throw Error('O elevador não recolheu');
+  a.setSize(740, 960); await wait(300);
+  if (await js(a, 'getComputedStyle(document.querySelector(".ck-pisos")).display') === 'none') throw Error('Os andares sumiram em tela estreita');
+  a.setSize(1440, 960); await wait(300);
+  await click(a, '[data-ck-elev-toggle]');
   const botoesOk = await js(a, 'Boolean(document.querySelector(".obj-sinuca .cassino-btn-girar")) && !document.querySelector(".obj-engradado .cassino-btn-girar")');
   if (!botoesOk) throw Error('Botão de girar errado nas peças');
   const yAntes = Number(await js(a, 'document.querySelector(".obj-sinuca[data-i=\\"0\\"]").style.getPropertyValue("--y")'));
@@ -296,6 +309,27 @@ app.whenReady().then(async () => {
   const rola = await js(c, 'const m = document.querySelector("#mesa-21"); m.scrollHeight - m.clientHeight');
   if (rola > 1) throw Error('A mesa rola ' + rola + ' px em 1080p');
   await print(c, '8-1080p');
+  // Placar e alavanca parados em tela alta; em qualquer altura dá pra chegar no botão de comprar
+  await c.webContents.insertCSS('.tut, .cassino-toasts, .cassino-teste, .ck-teste-barra { display: none !important; }');
+  for (const [l, h] of [[1920, 1080], [1536, 816], [1366, 768], [1280, 720], [1100, 640]]) {
+    c.setSize(l, h); await wait(350);
+    const r = await js(c, `(() => { const b = document.querySelector('.ck-painel [data-ck-comprar]'), topo = document.querySelector('.ck-placar').getBoundingClientRect().top;
+      b.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const q = b.getBoundingClientRect(), fixo = Math.abs(document.querySelector('.ck-placar').getBoundingClientRect().top - topo) < 1;
+      const ok = b.contains(document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2));
+      document.querySelector('.ck-compras').scrollTop = document.querySelector('.cassino-lado').scrollTop = 0;
+      return { ok, fixo }; })()`);
+    if (!r.ok) throw Error(`Não dá pra comprar pelo painel em ${l}x${h}`);
+    if (h === 1080 && !r.fixo) throw Error('O placar rolou junto com a lista em 1080p');
+  }
+  c.setSize(1920, 1080); await wait(350);
+  // No Vidro, a Loja passa por cima da coluna de Membros
+  await js(c, 'window.aplicarVisual("vidro");void 0');
+  await click(c, '[data-abrir-loja]');
+  await until(c, '!document.querySelector(".cassino-loja-modal").hidden');
+  if (!await js(c, '(() => { const m = document.querySelector(".server-members").getBoundingClientRect(); return m.width > 50 && document.querySelector(".cassino-loja-modal").contains(document.elementFromPoint(m.x + m.width / 2, m.y + m.height / 2)); })()')) throw Error('Os Membros ficaram por cima da Loja no Vidro');
+  await click(c, '[data-fechar-loja]');
+  await js(c, 'window.aplicarVisual("classico");void 0');
   // Árvore das estrelas: aprende pelo caminho, a copa trava a outra, dá zoom, arrasta e marca o replantio
   for (let i = 0; i < 2; i++) { await click(c, '[data-injetar-teste="estrelas"]'); await wait(150); }
   await click(c, '[data-abrir-loja]');

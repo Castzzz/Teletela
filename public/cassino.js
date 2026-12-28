@@ -5939,7 +5939,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (!b) return;
     const d = b.dataset;
     // botões do clicker: os do painel e do salão já são tratados lá; os da Loja passam pra ele
-    if (b.closest('.ck-painel, .ck-camada')) return;
+    // (pelo caminho do clique: o botão pode ter saído da tela no redesenho, e aí contaria duas vezes)
+    if (ev.composedPath().some(el => el.matches?.('.ck-painel, .ck-camada'))) return;
     if (Object.keys(d).some(k => /^ck[A-Z]/.test(k))) return clickerUI.aoClicar(ev);
     if (d.cardapioPor || d.cardapioTirar || d.cardapioSubir) {
       const l = [...(e.cardapio || [])].slice(0, R.vagasCardapio(e));

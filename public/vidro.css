@@ -95,7 +95,7 @@ html.has-personal-wallpaper[data-vidro] :fullscreen:not(video, .vv, .video-tile,
    painel (relógio da call, jogos) e chegou a ocupar um núcleo inteiro no avião (18/12). */
 :root[data-vidro] :is(.sidebar-channels, .stage-section, .chat-drawer, .server-members),
 html.has-personal-wallpaper[data-vidro][data-look="novo"] :is(.sidebar-channels, .stage-section, .chat-drawer) {
-  isolation: isolate;
+  /* Sem isolation aqui: Loja, Jornal e Ajuda do cassino moram dentro do painel e ficariam atrás dos Membros. */
   background: var(--vidro-reflexo), linear-gradient(var(--vidro-tinta), var(--vidro-tinta));
   border: 1px solid var(--vidro-borda);
   border-radius: var(--panel-radius);
