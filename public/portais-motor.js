@@ -38,11 +38,12 @@ export const PESO_SCATTER_BONUS = 0.7;
 // Na grade que abre o giro, a peça repete a de cima de vez em quando. É o ajuste fino de quanto os
 // Portais nascem e se encontram: cada ponto a mais sobe bastante o prêmio médio do bônus.
 export const CHANCE_REPETIR = 0.032;
+export const CHANCE_REPETIR_BONUS = 0.013; // a dos giros grátis é menor: a diferença paga a CHANCE_LUCRO
 
 // Compras / modos especiais (em múltiplo da aposta).
 export const COMPRAS = {
   ante:  { nome: 'Aposta Ante',    mult: 1.25, desc: '+25% na aposta: a chance de abrir os Giros Grátis mais que dobra.' },
-  bonus: { nome: 'Comprar Bônus',  mult: 100,  desc: '10 giros grátis com 3 Chaves (12 a 18 giros se cair 4 a 7 Chaves). Devolve pelo menos 30% do preço e paga até 5.000× a aposta.' },
+  bonus: { nome: 'Comprar Bônus',  mult: 100,  desc: '10 giros grátis com 3 Chaves (12 a 18 giros se cair 4 a 7 Chaves). Uma em cada 3 paga mais do que custou, nenhuma devolve menos de 30%, e o prêmio vai até 5.000× a aposta.' },
 };
 // Sempre pra cima: a Ante de 5 por 6 coins (6,25) devolvia mais de 100%.
 export const precoCompra = (modo, aposta) => COMPRAS[modo] ? Math.ceil(COMPRAS[modo].mult * aposta) : null;
@@ -61,6 +62,11 @@ export const PISO_BONUS = 30;
 export const FAIXA_BONUS = 130;
 export const PISO_GIRO = 0.3;
 export const FAIXA_GIRO = 1.1;
+// Até a 6.2.1 só 1 compra em 6 pagava mais do que custou, porque muito do retorno estava nos prêmios
+// gigantes, que quase ninguém vê. Agora parte dos bônus que dariam prejuízo é trocada por um que dá
+// lucro (FAIXA_LUCRO, em apostas; a compra custa 100): 1 em 3 ganha, com o mesmo retorno médio.
+export const CHANCE_LUCRO = 0.2;
+export const FAIXA_LUCRO = [110, 250];
 const MAX_SORTEIOS = 300; // só trava de segurança: a troca costuma sair em menos de 10
 
 const MAX_TUMBLES = 40;
@@ -93,7 +99,7 @@ export function faixaDoPremio(premio, custo, { modo = 'girar', aposta = custo } 
 }
 
 export function criarMotor({ aleatorio = Math.random, ajustes = {} } = {}) {
-  const aj = { pesoScatterBase: PESO_SCATTER_BASE, pesoScatterAnte: PESO_SCATTER_ANTE, pesoScatterBonus: PESO_SCATTER_BONUS, repetir: CHANCE_REPETIR, pisoBonus: PISO_BONUS, faixaBonus: FAIXA_BONUS, ...ajustes };
+  const aj = { pesoScatterBase: PESO_SCATTER_BASE, pesoScatterAnte: PESO_SCATTER_ANTE, pesoScatterBonus: PESO_SCATTER_BONUS, repetir: CHANCE_REPETIR, repetirBonus: CHANCE_REPETIR_BONUS, chanceLucro: CHANCE_LUCRO, faixaLucro: FAIXA_LUCRO, pisoBonus: PISO_BONUS, faixaBonus: FAIXA_BONUS, ...ajustes };
 
   function sortearSimbolo(pesoScatter) {
     const r = aleatorio() * (1 + pesoScatter / 100);
@@ -101,12 +107,12 @@ export function criarMotor({ aleatorio = Math.random, ajustes = {} } = {}) {
   }
 
   // Cria grade 7×7 mantendo eventuais Portal Wilds persistentes nas suas casas.
-  function novaGrade(pesoScatter, wildsFixos, scattersForcados = 0) {
+  function novaGrade(pesoScatter, wildsFixos, scattersForcados = 0, repetir = aj.repetir) {
     const g = Array.from({ length: COLS }, (_, c) => {
       let acima = null;
       return Array.from({ length: LINS }, (_, l) => {
         if (wildsFixos && wildsFixos.has(CHAVE(c, l))) { acima = null; return WILD; }
-        const repete = aleatorio() < aj.repetir && acima && acima !== SCATTER;
+        const repete = aleatorio() < repetir && acima && acima !== SCATTER;
         return acima = repete ? acima : sortearSimbolo(scattersForcados > 0 ? 0 : pesoScatter);
       });
     });
@@ -175,9 +181,9 @@ export function criarMotor({ aleatorio = Math.random, ajustes = {} } = {}) {
   }
 
   // Roda um giro completo (queda inicial + todos os tumbles + nascimento/movimento/fusão de Portais).
-  function rodarGiro(aposta, { pesoScatter = aj.pesoScatterBase, wilds = new Map(), nextWildIdRef = { v: 1 }, scattersForcados = 0, tetoRestante = Infinity, gradeInicial = null } = {}) {
+  function rodarGiro(aposta, { pesoScatter = aj.pesoScatterBase, wilds = new Map(), nextWildIdRef = { v: 1 }, scattersForcados = 0, tetoRestante = Infinity, gradeInicial = null, repetir = aj.repetir } = {}) {
     const eventos = [];
-    const g = gradeInicial ? copiarGrade(gradeInicial) : novaGrade(pesoScatter, wilds, scattersForcados);
+    const g = gradeInicial ? copiarGrade(gradeInicial) : novaGrade(pesoScatter, wilds, scattersForcados, repetir);
 
     eventos.push({
       tipo: 'inicio',
@@ -403,6 +409,7 @@ export function criarMotor({ aleatorio = Math.random, ajustes = {} } = {}) {
       girosRestantes--;
       const r = rodarGiro(aposta, {
         pesoScatter: aj.pesoScatterBonus,
+        repetir: aj.repetirBonus,
         wilds,
         nextWildIdRef,
         tetoRestante: +(teto - ganho).toFixed(2),
@@ -442,12 +449,14 @@ export function criarMotor({ aleatorio = Math.random, ajustes = {} } = {}) {
     if (base.girosGanhos > 0 && total < tetoValor && !base.cortou) {
       const sortear = () => rodarBonus(aposta, base.girosGanhos, +(tetoValor - base.total).toFixed(2));
       let r = sortear();
-      if (!bonusServe(r, aposta)) {
+      const trocar = (min, max) => {
         for (let n = 0; n < MAX_SORTEIOS; n++) {
           r = sortear();
-          if (bonusServe(r, aposta) && r.ganho <= aposta * aj.faixaBonus) break;
+          if (bonusServe(r, aposta) && r.ganho >= aposta * min && r.ganho <= aposta * max) break;
         }
-      }
+      };
+      if (!bonusServe(r, aposta)) trocar(0, aj.faixaBonus);
+      if (r.ganho < aposta * COMPRAS.bonus.mult && aleatorio() < aj.chanceLucro) trocar(...aj.faixaLucro);
       bonus = r.giros;
       total = +(total + r.ganho).toFixed(2);
     }
