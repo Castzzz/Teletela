@@ -37,7 +37,7 @@ function fimDe(j) {
 }
 
 app.whenReady().then(async () => {
-  const { criarMotor } = await import('../public/comilanca-motor.js');
+  const { criarMotor, DUELO_URUBU } = await import('../public/comilanca-motor.js');
   const achar = (modo, serve) => {
     for (let s = 1; s < 40000; s++) { const j = criarMotor({ aleatorio: semente(s) }).jogar(100, modo); if (!j.bonus.length && serve(j.base.eventos, j)) return j; }
     throw Error('Nenhuma jogada serve pro teste: ' + modo);
@@ -45,7 +45,10 @@ app.whenReady().then(async () => {
   const acabaEm = (ev, t) => { const i = ev.findLastIndex(e => e.t === t); return i > 0 && ev.slice(i + 1).map(e => e.t).join() === 'avalanche,fim'; };
   const comTrem = achar('girar', ev => { const t = ev.findIndex(e => e.t === 'trem'); return t > 0 && ev.length < 40 && ev.some((e, i) => i > t && e.t === 'explodir'); });
   const comPipoca = achar('pipoca', ev => ev.length < 60 && acabaEm(ev, 'pipoca') || ev.length < 60 && ev.at(-2)?.t === 'avalanche' && ev.at(-3)?.t === 'pipoca');
+  // O Urubu vence sempre só nesta busca: com a chance normal, uma fuga que acaba nas moedas é 1 em 10 mil.
+  const chances = [...DUELO_URUBU]; DUELO_URUBU.fill(1);
   const comMoedas = achar('urubu', ev => acabaEm(ev, 'jogo_moedas'));
+  DUELO_URUBU.splice(0, chances.length, ...chances);
   const calma = achar('girar', ev => ev.length > 24 && ev.length < 34 && ev.every(e => !e.valor || e.valor < 200) && ev.filter(e => e.t === 'comer').length > 14 && !ev.some(e => ['trem', 'urubu_solta', 'briga'].includes(e.t)));
   // A mesma jogada com um Big Win logo na primeira pegada.
   const festa = structuredClone(calma), primeira = festa.base.eventos.find(e => e.t === 'comer' && e.valor);
