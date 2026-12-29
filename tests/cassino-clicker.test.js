@@ -1008,3 +1008,14 @@ test('6.3: Contrato do Maitre (6h) cobra 18 min de F$/s (-50% em escassez), ativ
   assert.equal(harmExp.noiteLotada, false);
   assert.equal(R.acoes.importarDegustacao(e, 'a1', T0 + 6 * R.HORA + 1000).ok, true);
 });
+
+test('6.2.2: o desconto do Maitre só vale quando ninguém ativo produz o Prato Estrela', () => {
+  const { conectar } = montar({ teste: true });
+  const a = conectar('Ana'), b = conectar('Beto');
+  a.pedir('ver');
+  assert.equal(b.pedir('ver').produtoresHarm.trigo, 0, 'quem nunca jogou não conta');
+  assert.ok(!a.pedir('plantar', { i: 0, cultura: 'trigo' }).erro);
+  const { produtoresHarm } = b.pedir('ver');
+  assert.equal(produtoresHarm.trigo, 1, 'a Ana joga e planta trigo');
+  assert.equal(produtoresHarm.vinho_art, 0, 'prato avançado ainda sem produtor');
+});

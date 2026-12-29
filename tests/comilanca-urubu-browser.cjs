@@ -76,7 +76,7 @@ app.whenReady().then(async () => {
     semente = null;
     for (let q = 0; q < 14 && await js(a, 'Boolean(document.querySelector(".cml-trem, .cml-tunel.aceso"))'); q++) { await print(a, `t-${lado}-${String(q).padStart(2, '0')}`); await wait(PRINTS ? 40 : 200); }
     await until(a, '!document.querySelector(".cml-trem, .cml-tunel.aceso, .cml-jogado")');
-    await until(a, '!document.querySelector(".comilanca-girar").disabled', 1200);
+    await until(a, '!document.querySelector(".comilanca-girar").disabled', 2400); // a jogada sorteada pode passar de 80 s
   }
   await click(a, '.comilanca-turbo');
   const vistos = new Set();

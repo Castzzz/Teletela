@@ -520,7 +520,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   const ITENS_HARM = [...new Set(Object.values(R.HARMONIZACAO_POOLS).flat())];
   function calcularProdutoresHarm(t) {
     const out = Object.fromEntries(ITENS_HARM.map(id => [id, 0]));
-    for (const [k, j] of Object.entries(jogadores)) {
+    for (const [k, j] of jogadores) {
       if (Object.hasOwn(DEMOS, k)) continue;
       if (!R.jogouNaTemporada(j.estado) && t - (j.jogouEm || 0) >= AMIGO_SOME) continue;
       for (const id of ITENS_HARM) {
