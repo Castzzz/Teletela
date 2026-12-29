@@ -962,32 +962,49 @@ test('6.3: Noite Lotada (3/3) dá +75% F$/s e +10m Turbo 2× ao servir Baleia se
   assert.equal(e.turboAte - antes, R.MIN);
 });
 
-test('6.3: Importação do Maitre cobra 45 min de F$/s, entrega 4× Estrela, entra no cardápio e tem recarga de 12h', () => {
+test('6.3: Contrato do Maitre (6h) cobra 18 min de F$/s (-50% em escassez), ativa Harmonização + Noite Lotada sem ocupar estoque e expira em 6h', () => {
   const { conectar } = montar({ teste: true });
   const a = conectar('MaitreTester');
   a.pedir('ver');
   const e = R.novoEstado(T0);
   e.niveis.bar = 1;
-  e.niveis.cardapio = 2;
-  e.cardapio = ['trigo'];
+  e.niveis.cardapio = 4;
   e.clicker.andares = 1;
   e.clicker.maq.caca = 20;
-  const custo = R.custoImportacaoMaitre(e, T0);
-  assert.ok(custo >= R.IMPORTACAO_MAITRE.piso);
-  e.clicker.fat = custo - 1;
-  assert.equal(R.acoes.importarDegustacao(e, 'a1', T0).ok, false, 'sem F$ suficiente recusa');
+  const harm0 = R.harmonizacaoAtiva(e, T0).a1;
+  const [casa1, casa2, estrela] = harm0.favoritos;
+  // Coloca os 2 pratos Da Casa no bar para testar que o Maitre fecha 3/3 (Noite Lotada)
+  const porNoEstoque = id => { if (Object.hasOwn(R.CULTURAS, id)) e.estoque[id] = 10; else e.despensa[id] = 10; };
+  porNoEstoque(casa1);
+  porNoEstoque(casa2);
+  e.cardapio = [casa1, casa2];
 
-  e.clicker.fat = custo * 2;
-  const estrela = R.harmonizacaoAtiva(e, T0).a1.estrela;
-  const r = R.acoes.importarDegustacao(e, 'a1', T0);
+  const custoNormal = R.custoImportacaoMaitre(e, T0);
+  const custoEscasso = R.custoImportacaoMaitre(e, T0, { escasso: true });
+  assert.ok(custoNormal >= R.IMPORTACAO_MAITRE.piso);
+  assert.ok(custoEscasso <= Math.ceil(custoNormal * 0.55), 'escassez deve dar ~50% de desconto');
+  e.clicker.fat = custoEscasso - 1;
+  assert.equal(R.acoes.importarDegustacao(e, 'a1', T0, { escasso: true }).ok, false, 'sem F$ suficiente recusa');
+
+  e.clicker.fat = custoNormal * 2;
+  const estAntes = R.quanto(e, estrela);
+  const r = R.acoes.importarDegustacao(e, 'a1', T0, { escasso: true });
   assert.equal(r.ok, true);
   assert.equal(r.item, estrela);
-  assert.equal(r.qtd, 4);
-  assert.equal(r.adicionadoCardapio, true);
-  assert.ok(R.quanto(e, estrela) >= 4);
-  assert.ok(e.cardapio.includes(estrela));
-  // Em cooldown recusa
+  assert.equal(r.escasso, true);
+  assert.equal(r.custo, custoEscasso);
+  assert.equal(r.dura, 6 * R.HORA);
+  // Não despeja itens soltos no Celeiro/Despensa (sem exploit de revenda)
+  assert.equal(R.quanto(e, estrela), estAntes);
+  // Mas ativa a Harmonização 3/3 e Noite Lotada!
+  const harm1 = R.harmonizacaoAtiva(e, T0 + R.HORA).a1;
+  assert.equal(harm1.ativos.length, 3);
+  assert.equal(harm1.noiteLotada, true);
+  assert.equal(harm1.viaMaitre, true);
+  // Enquanto contrato estiver ativo, recusa renovar
   assert.equal(R.acoes.importarDegustacao(e, 'a1', T0 + R.HORA).ok, false);
-  // Depois de 12h libera de novo
-  assert.equal(R.acoes.importarDegustacao(e, 'a1', T0 + 12 * R.HORA + 1000).ok, true);
+  // Após 6h expira e libera de novo
+  const harmExp = R.harmonizacaoAtiva(e, T0 + 6 * R.HORA + 1000).a1;
+  assert.equal(harmExp.noiteLotada, false);
+  assert.equal(R.acoes.importarDegustacao(e, 'a1', T0 + 6 * R.HORA + 1000).ok, true);
 });

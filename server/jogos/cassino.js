@@ -517,11 +517,24 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     const { cliquesRecentes, fichas: _f, ...resto } = j.estado;
     return resto;
   }
+  const ITENS_HARM = [...new Set(Object.values(R.HARMONIZACAO_POOLS).flat())];
+  function calcularProdutoresHarm(t) {
+    const out = Object.fromEntries(ITENS_HARM.map(id => [id, 0]));
+    for (const [k, j] of Object.entries(jogadores)) {
+      if (Object.hasOwn(DEMOS, k)) continue;
+      if (!R.jogouNaTemporada(j.estado) && t - (j.jogouEm || 0) >= AMIGO_SOME) continue;
+      for (const id of ITENS_HARM) {
+        if (R.jogadorPodeProduzir(j.estado, id)) out[id]++;
+      }
+    }
+    return out;
+  }
   function resposta(chave, nome) {
     const j = pegar(chave, nome);
-    return { estado: visao(j), carteira: fichas.resumo(chave, nome), agora: agora(), teste,
+    const t = agora();
+    return { estado: visao(j), carteira: fichas.resumo(chave, nome), agora: t, teste,
       temporada: { numero: temporada.numero, fim: faltaRecomecar()[0]?.em ?? temporada.fim }, fimTemporada: j.fimTemporada || null, recomeco: j.recomeco || null,
-      vilaResumo: vilaWidgetResumo(chave) };
+      vilaResumo: vilaWidgetResumo(chave), produtoresHarm: calcularProdutoresHarm(t) };
   }
 
   // Roda uma ação com o saldo da carteira e devolve a diferença pra carteira.
@@ -618,42 +631,109 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     cacheJornal = { em: t, ofertas: todasOfertas, ajudas: ajudas.slice(0, 40), trocas: todasTrocas };
     return cacheJornal;
   }
+  const MOTIVO_PRIO = { Pedido: 4, Carga: 3, Banquete: 2, Bar: 1 };
+  function amigosQuePrecisamDe(item, excluirChave, t) {
+    if (!item || !R.ehNegociavel(item)) return [];
+    const ativosLimite = t - 7 * R.DIA;
+    const porAmigo = new Map();
+    const registrar = (k, nomeAmigo, motivo) => {
+      if (!k || k === excluirChave) return;
+      const atual = porAmigo.get(k);
+      if (!atual || (MOTIVO_PRIO[motivo] || 0) > (MOTIVO_PRIO[atual.motivo] || 0)) {
+        porAmigo.set(k, { chave: k, nome: nomeAmigo || 'Amigo', motivo });
+      }
+    };
+    for (const p of pedidos) {
+      if (p.chave !== excluirChave && p.item === item && p.recebido < p.qtd) {
+        registrar(p.chave, p.nome, 'Pedido');
+      }
+    }
+    for (const [k, j] of jogadores) {
+      if (k === excluirChave || Object.hasOwn(DEMOS, k)) continue;
+      const e = j.estado;
+      if ((e.visto ?? e.ultimo ?? 0) < ativosLimite) continue;
+      if (e.carga && !(e.carga.vence != null && e.carga.vence <= t)) {
+        if ((e.carga.caixas || []).some(cx => !cx.cheia && cx.item === item)) registrar(k, j.nome, 'Carga');
+      }
+      if (e.banquete && e.banquete.ate > t) {
+        if ((e.banquete.pratos || []).some(pr => !pr.entregue && pr.item === item)) registrar(k, j.nome, 'Banquete');
+      }
+      if (e.niveis?.bar && R.quanto(e, item) < 2) {
+        const harm = R.harmonizacaoAtiva(e, t);
+        for (const a of R.CK.ANDARES) {
+          if (!R.andarAbertoPara(e, a.id)) continue;
+          const h = harm[a.id];
+          if (h?.favoritos?.includes(item) && !h.ativos?.includes(item)) {
+            registrar(k, j.nome, 'Bar');
+            break;
+          }
+        }
+      }
+    }
+    return [...porAmigo.values()];
+  }
   function calcularDemandaVizinhanca(chave, t) {
+    const ativosLimite = t - 7 * R.DIA;
+    const base = montarBaseJornal(t);
+    const ofertaPorItem = new Map();
+    for (const o of base.ofertas || []) {
+      if (o.esgotado) continue;
+      ofertaPorItem.set(o.item, (ofertaPorItem.get(o.item) || 0) + 1);
+    }
     const mapa = new Map();
-    const marcar = (item, amigoChave, motivo, urgente) => {
+    const marcar = (item, amigoChave, amigoNome, motivo, urgente) => {
       if (!item || !R.ehNegociavel(item)) return;
       let reg = mapa.get(item);
-      if (!reg) { reg = { item, amigos: new Set(), urgente: false, motivo }; mapa.set(item, reg); }
-      reg.amigos.add(amigoChave);
-      if (urgente && !reg.urgente) { reg.urgente = true; reg.motivo = motivo; }
+      if (!reg) { reg = { item, amigos: new Map(), urgente: false, motivo }; mapa.set(item, reg); }
+      if (!reg.amigos.has(amigoChave)) reg.amigos.set(amigoChave, amigoNome || 'Amigo');
+      if (urgente) reg.urgente = true;
+      if ((MOTIVO_PRIO[motivo] || 0) > (MOTIVO_PRIO[reg.motivo] || 0)) reg.motivo = motivo;
     };
     for (const [k, j] of jogadores) {
       if (k === chave) continue;
       const e = j.estado;
+      if (!Object.hasOwn(DEMOS, k) && (e.visto ?? e.ultimo ?? 0) < ativosLimite) continue;
       if (e.carga && !(e.carga.vence != null && e.carga.vence <= t)) {
         for (const cx of e.carga.caixas || []) {
-          if (!cx.cheia) marcar(cx.item, k, 'Carga', true);
+          if (!cx.cheia) marcar(cx.item, k, j.nome, 'Carga', true);
         }
       }
       if (e.banquete && e.banquete.ate > t) {
         for (const pr of e.banquete.pratos || []) {
-          if (!pr.entregue) marcar(pr.item, k, 'Banquete', true);
+          if (!pr.entregue) marcar(pr.item, k, j.nome, 'Banquete', true);
         }
       }
       if (e.niveis?.bar) {
         const harm = R.harmonizacaoAtiva(e, t);
-        for (const h of Object.values(harm)) {
-          for (const it of h.favoritos || []) marcar(it, k, 'Bar', false);
+        for (const a of R.CK.ANDARES) {
+          if (!R.andarAbertoPara(e, a.id)) continue;
+          const h = harm[a.id];
+          for (const it of h?.favoritos || []) {
+            if (!h.ativos?.includes(it) && R.quanto(e, it) < 2) {
+              marcar(it, k, j.nome, 'Bar', false);
+            }
+          }
         }
       }
     }
     for (const p of pedidos) {
-      if (p.chave !== chave && p.recebido < p.qtd) marcar(p.item, p.chave, 'Pedido', true);
+      if (p.chave !== chave && p.recebido < p.qtd) marcar(p.item, p.chave, p.nome, 'Pedido', true);
     }
     return [...mapa.values()]
-      .map(r => ({ item: r.item, amigos: r.amigos.size, urgente: r.urgente, motivo: r.motivo }))
-      .sort((a, b) => Number(b.urgente) - Number(a.urgente) || b.amigos - a.amigos)
-      .slice(0, 8);
+      .map(r => {
+        const ofertantes = ofertaPorItem.get(r.item) || 0;
+        return {
+          item: r.item,
+          amigos: r.amigos.size,
+          nomes: [...r.amigos.values()].slice(0, 3),
+          urgente: r.urgente,
+          motivo: r.motivo,
+          ofertantes,
+          emFalta: ofertantes === 0,
+        };
+      })
+      .sort((a, b) => Number(b.urgente) - Number(a.urgente) || Number(b.emFalta) - Number(a.emFalta) || (MOTIVO_PRIO[b.motivo] || 0) - (MOTIVO_PRIO[a.motivo] || 0) || b.amigos - a.amigos)
+      .slice(0, 6);
   }
   function jornal(chave) {
     const t = agora();
@@ -866,10 +946,13 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (!de(R.PATROCINIOS, p.id)) return cb({ erro: 'Patrocínio inválido.' });
           r = rodar(e => R.acoes.patrocinio(e, p.id, t), { renda: false });
           break;
-        case 'importarDegustacao':
+        case 'importarDegustacao': {
           if (typeof p.andarId !== 'string' || !Object.hasOwn(R.CK.ANDAR, p.andarId)) return cb({ erro: 'Andar inválido.' });
-          r = rodar(e => R.acoes.importarDegustacao(e, p.andarId, t), { renda: false });
+          const estrela = R.harmonizacaoAtiva(j.estado, t)[p.andarId]?.estrela;
+          const escasso = Boolean(estrela) && (calcularProdutoresHarm(t)[estrela] || 0) === 0;
+          r = rodar(e => R.acoes.importarDegustacao(e, p.andarId, t, { escasso }), { renda: false });
           break;
+        }
         case 'bonusDia':
           r = rodar(e => R.acoes.bonusDia(e, t), { renda: false });
           break;
@@ -922,7 +1005,24 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           break;
         case 'porNaBarraca':
           if (!inteiro(p.vaga) || !R.ehNegociavel(p.item)) return cb({ erro: 'Escolha o que vender.' });
-          r = rodar(e => R.acoes.porNaBarraca(e, p.vaga, p.item, p.qtd, p.preco, t)); break;
+          r = rodar(e => R.acoes.porNaBarraca(e, p.vaga, p.item, p.qtd, p.preco, t));
+          if (r.ok && r.oferta) {
+            const interessados = amigosQuePrecisamDe(r.oferta.item, chave, t);
+            r.notificados = interessados.length;
+            for (const alvo of interessados) {
+              for (const s of conectados.get(alvo.chave) || []) {
+                s.emit('cassino-jornal', {
+                  tipo: 'procurado',
+                  nome: nome || 'Alguém',
+                  item: r.oferta.item,
+                  qtd: r.oferta.qtd,
+                  preco: r.oferta.preco,
+                  motivo: alvo.motivo,
+                });
+              }
+            }
+          }
+          break;
         case 'destacarBarraca':
           if (!inteiro(p.vaga)) return cb({ erro: 'Escolha a vaga.' });
           r = rodar(e => R.acoes.destacarBarraca(e, p.vaga, t), { gravarJa: false });

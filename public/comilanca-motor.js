@@ -8,7 +8,7 @@
 export const CORES = ['vermelho', 'azul', 'verde', 'roxo'];
 // Paytable com picos altos preservados nos níveis 6–7 (3,40× e 7,80×) para sensação de sorte rara.
 // Todas as cores pagam igual (pedido do dono, 5.2).
-const PAGA_COR = [0.095, 0.22, 0.45, 0.86, 1.65, 3.40, 7.80];
+const PAGA_COR = [0.088, 0.19, 0.39, 0.74, 1.44, 2.88, 6.40];
 export const PAGA = Object.fromEntries(CORES.map(cor => [cor, PAGA_COR]));
 export const NIVEIS = 7, MAX_NIVEL = NIVEIS - 1;
 export const MIN_LADO = 6, MAX_LADO = 8;
@@ -17,9 +17,9 @@ export const GIROS_BONUS = 5, GIROS_EXTRA = 1, TREVOS_BONUS = 3;
 export const MEDIDOR = 23;          // era 26: enche baú ~13% mais rápido
 export const MAX_BAUS = 3, ESPECIAIS_POR_BAU = 3;
 export const CHANCE_VIRAR_ESPECIAL = 0.14; // cada pedra do cogumelo pode virar especial
-// No máximo 1 giro extra, só pra quem recebeu de volta menos de 35% do preço. Entra com 3 baús prontos:
+// No máximo 1 giro extra, só pra quem recebeu de volta menos de 38% do preço. Entra com 3 baús prontos:
 // é a chance de virar que segura as compras ruins sem subir o retorno de todo mundo.
-export const SAIDEIRA = { piso: 0.35, max: 1, baus: 3 };
+export const SAIDEIRA = { piso: 0.38, max: 1, baus: 3 };
 
 // Compras (X-iter). Preço em apostas; só no jogo normal.
 export const COMPRAS = {
@@ -41,15 +41,15 @@ function montarSorteio(esp) {
 // Bônus e Super comprados começam no nível 1 e "esquentam": enquanto a média da turma não chega em `ate`
 // (0 = nível 1), caem muito mais medalhas e prismas, sempre de +1. Depois só o baú dá nível: a turma
 // para perto do mesmo lugar toda vez, e o prêmio fica mais perto do preço.
-const ESP_BASE   = { curinga: 0.00095, nivel: 0.00021, prisma: 0.00006, bomba: 0.00072, trevo: 0.0026, moeda: 0.00016, cogumelo: 0.00085, pipoca: 0.00060, espantalho: 0.00060, chave: 0.00014 };
+const ESP_BASE   = { curinga: 0.00070, nivel: 0.00016, prisma: 0.00005, bomba: 0.00058, trevo: 0.0027, moeda: 0.00012, cogumelo: 0.00065, pipoca: 0.00048, espantalho: 0.00048, chave: 0.00012 };
 const ESP_BONUS  = { curinga: 0.0020, nivel: 0.00070, prisma: 0.00010, bomba: 0.0010, trevo: 0.00040, moeda: 0.00040, cogumelo: 0.00075, pipoca: 0.00085, espantalho: 0.0009, chave: 0.00018 };
-const ESP_COMPRA = { trevo: 0.00004, moeda: 0.00004, chave: 0.00004 };
-const ESP_CACA   = { curinga: 0.0020, nivel: 0.00040, prisma: 0.00008, bomba: 0.00095, trevo: 0.0068, moeda: 0.00032, cogumelo: 0.0013, pipoca: 0.00072, espantalho: 0.00080, chave: 0.00016 };
-const ESP_PIPOCA = { curinga: 0.0052, nivel: 0.0011, prisma: 0.00015, bomba: 0.0017, trevo: 0.0017, moeda: 0.0015, cogumelo: 0.0027, pipoca: 0.0015, espantalho: 0.0017, chave: 0.00020 };
+const ESP_COMPRA = { trevo: 0.00001, moeda: 0.00001, chave: 0.00001 };
+const ESP_CACA   = { curinga: 0.0015, nivel: 0.00030, prisma: 0.00005, bomba: 0.00070, trevo: 0.0052, moeda: 0.00024, cogumelo: 0.00095, pipoca: 0.00055, espantalho: 0.00060, chave: 0.00012 };
+const ESP_PIPOCA = { curinga: 0.0046, nivel: 0.00090, prisma: 0.00011, bomba: 0.0013, trevo: 0.0013, moeda: 0.0013, cogumelo: 0.0022, pipoca: 0.0013, espantalho: 0.0014, chave: 0.00015 };
 // Grade: moeda/curinga um pouco mais e Caça com menos giro seco (0,42) pra devolver ~85% (pedido do dono).
-const ESP_GRADE  = { curinga: 0.011, nivel: 0.0038, prisma: 0.00058, bomba: 0.0023, trevo: 0.0039, moeda: 0.0063, cogumelo: 0.0049, pipoca: 0.0028, espantalho: 0.003, chave: 0.00028 };
-const ESP_URUBU  = { curinga: 0.0070, nivel: 0.0032, prisma: 0.00060, bomba: 0.0018, trevo: 0.0014, moeda: 0.0055, cogumelo: 0.0030, pipoca: 0.0018, espantalho: 0.0016 };
-const ESP_SUPER  = { curinga: 0.00050, bomba: 0.00030, trevo: 0.00010, moeda: 0.00025, cogumelo: 0.00030, pipoca: 0.00030, espantalho: 0.00030, chave: 0.00005 };
+const ESP_GRADE  = { curinga: 0.0095, nivel: 0.0031, prisma: 0.00042, bomba: 0.0018, trevo: 0.0028, moeda: 0.0056, cogumelo: 0.0036, pipoca: 0.0023, espantalho: 0.0023, chave: 0.00020 };
+const ESP_URUBU  = { curinga: 0.0032, nivel: 0.0014, prisma: 0.00020, bomba: 0.0009, trevo: 0.0006, moeda: 0.0024, cogumelo: 0.0011, pipoca: 0.0009, espantalho: 0.0008 };
+const ESP_SUPER  = { curinga: 0.00038, bomba: 0.00026, trevo: 0.00008, moeda: 0.00018, cogumelo: 0.00026, pipoca: 0.00026, espantalho: 0.00026, chave: 0.00004 };
 
 export const SORTEIO = montarSorteio(ESP_BASE);
 const SORTEIO_BONUS = montarSorteio(ESP_BONUS);
@@ -57,13 +57,13 @@ const SORTEIO_COMPRA = montarSorteio(ESP_COMPRA);
 const SORTEIO_SUPER = montarSorteio(ESP_SUPER);
 
 export const PERFIS = {
-  girar:  { chanceMorto: 0.885, sorteio: SORTEIO, sorteioBonus: SORTEIO_BONUS },
-  caca:   { chanceMorto: 0.45, sorteio: montarSorteio(ESP_CACA), sorteioBonus: SORTEIO_BONUS },
+  girar:  { chanceMorto: 0.890, sorteio: SORTEIO, sorteioBonus: SORTEIO_BONUS },
+  caca:   { chanceMorto: 0.50, sorteio: montarSorteio(ESP_CACA), sorteioBonus: SORTEIO_BONUS },
   pipoca: { chanceMorto: 0,    sorteio: montarSorteio(ESP_PIPOCA), sorteioBonus: SORTEIO_BONUS },
   grade:  { chanceMorto: 0,    sorteio: montarSorteio(ESP_GRADE), sorteioBonus: SORTEIO_BONUS },
   urubu:  { chanceMorto: 0,    sorteio: montarSorteio(ESP_URUBU), sorteioBonus: SORTEIO_BONUS },
-  bonus:  { chanceMorto: 0,    sorteio: SORTEIO_COMPRA, sorteioBonus: SORTEIO_COMPRA, esquenta: { ate: 0.01, sorteio: montarSorteio({ ...ESP_COMPRA, nivel: 0.0085, prisma: 0.0008 }) } },
-  super:  { chanceMorto: 0,    sorteio: SORTEIO_SUPER, sorteioBonus: SORTEIO_SUPER, esquenta: { ate: 3.04, sorteio: montarSorteio({ ...ESP_SUPER, nivel: 0.0165, prisma: 0.0018 }) } },
+  bonus:  { chanceMorto: 0,    sorteio: SORTEIO_COMPRA, sorteioBonus: SORTEIO_COMPRA, esquenta: { ate: 0.01, sorteio: montarSorteio({ ...ESP_COMPRA, nivel: 0.0081, prisma: 0.0004 }) } },
+  super:  { chanceMorto: 0,    sorteio: SORTEIO_SUPER, sorteioBonus: SORTEIO_SUPER, esquenta: { ate: 2.99, sorteio: montarSorteio({ ...ESP_SUPER, nivel: 0.0230, prisma: 0.0025 }) } },
 };
 
 // Especiais que saem do baú (pesos) — foco em power-ups que criam cadeias na grade.
@@ -83,10 +83,10 @@ export const CHANCE_TREM = { girar: 1, caca: 1, pipoca: 1, grade: 1, urubu: 1, b
 // recompensa acumulada por joias/especiais/pássaros (paga quando vencido em duelo) e Jogo das Moedas.
 export const DUELO_URUBU = [0.50, 0.40, 0.30, 0.22];
 export const MULT_RECOMPENSA_URUBU = [1, 1.75, 3.0, 5.0]; // multiplicador por amigos derrotados (0..3)
-const BONUS_SAQUE_GEMA = 0.32;   // fração da aposta somada ao saque por gema/curinga (+ 25% do valor da pedra)
-const PESO_VALOR_SAQUE = 0.25;   // fração do valor da pedra somada ao saque
-const BONUS_SAQUE_ESP = 0.60;    // fração da aposta somada ao saque por especial coletado
-const BONUS_SAQUE_AMIGO = 2.0;   // fração da aposta somada ao saque por amigo derrotado em duelo
+const BONUS_SAQUE_GEMA = 0.22;   // fração da aposta somada ao saque por gema/curinga (+ 22% do valor da pedra)
+const PESO_VALOR_SAQUE = 0.22;   // fração do valor da pedra somada ao saque
+const BONUS_SAQUE_ESP = 0.45;    // fração da aposta somada ao saque por especial coletado
+const BONUS_SAQUE_AMIGO = 1.5;   // fração da aposta somada ao saque por amigo derrotado em duelo
 // Moedas do Jogo das Moedas (clímax raro: ~1,3% das fugas do Urubu -> ganho garantido >= 50× a aposta!).
 const MOEDAS_JOGO = [[5, 280], [10, 300], [25, 220], [50, 120], [100, 60], [250, 20]];
 const JOGO_MOEDAS_MIN_MULT = 50;
@@ -789,7 +789,7 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
         atual = outro;
       }
       // Passeia pelo tabuleiro sem pular casas nem atropelar quem não está na briga.
-      const passosExtras = 6 + sorte(6);
+      const passosExtras = 4 + sorte(4);
       let semNovas = 0;
       for (let s = 0; s < passosExtras; s++) {
         const viz = VIZINHOS
@@ -811,26 +811,35 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
         visitadas.add(prox.join(','));
         atual = prox;
       }
-      const coletados = [], processadas = new Set(), extrasTrevo = [];
+      const coletados = [], processadas = new Set(), extrasBriga = [];
+      const maxNivelPart = Math.max(...participantes.map(i => niveis[amigos[i].cor]));
       for (let idx = 0; idx < caminho.length; idx++) {
         const [x, y] = caminho[idx], k = `${x},${y}`;
         if (processadas.has(k) || foraDaBriga.has(k)) continue;
         processadas.add(k);
         const s = grade[y][x];
         if (!s) continue;
-        if (s.t === 'gema' || s.t === 'ponte') { grade[y][x] = null; continue; }
-        if (!COLETAVEIS_BRIGA.has(s.t)) continue;
+        if (s.t === 'ponte') { grade[y][x] = null; continue; }
+        if (s.t !== 'gema' && s.t !== 'curinga' && !COLETAVEIS_BRIGA.has(s.t)) continue;
         grade[y][x] = null;
         let v = 0;
-        if (s.t === 'moeda') v = pagar(s.multiplicador === 'max' ? limite : aposta * s.multiplicador);
-        if (s.t === 'trevo') {
+        if (s.t === 'gema') {
+          v = pagar(valor(s.cor, niveis[s.cor]));
+        } else if (s.t === 'curinga') {
+          v = pagar(valor(CORES[0], maxNivelPart));
+        } else if (s.t === 'moeda') {
+          v = pagar(s.multiplicador === 'max' ? limite : aposta * s.multiplicador);
+        } else if (s.t === 'trevo') {
           const bonusTrevo = coletarTrevo();
-          if (bonusTrevo === 'bau') extrasTrevo.push({ t: 'bau', baus, motivo: 'trevo' });
-          else if (bonusTrevo === 'prisma') extrasTrevo.push({ t: 'prisma', passos: 1, niveis: { ...niveis }, motivo: 'trevo' });
+          if (bonusTrevo === 'bau') extrasBriga.push({ t: 'bau', baus, motivo: 'trevo' });
+          else if (bonusTrevo === 'prisma') extrasBriga.push({ t: 'prisma', passos: 1, niveis: { ...niveis }, motivo: 'trevo' });
+        } else if (s.t === 'espantalho') {
+          espantar++;
+        } else if (s.t === 'bomba') {
+          bombas.push([x, y]);
+        } else if (s.t === 'chave') {
+          chaves++;
         }
-        if (s.t === 'espantalho') espantar++;
-        if (s.t === 'bomba') bombas.push([x, y]);
-        if (s.t === 'chave') chaves++;
         coletados.push({ para: [x, y], passo: idx, simbolo: s, valor: v, total: ganho });
       }
       soltarAlguns(participantes);
@@ -838,7 +847,7 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
         t: 'briga', participantes, origem, caminho, area: caminho, coletados,
         amigos: posicoes(), total: ganho,
       });
-      for (const ev of extrasTrevo) eventos.push(ev);
+      for (const ev of extrasBriga) eventos.push(ev);
       avalanche();
     }
     function acharTroca() {
@@ -915,7 +924,7 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
           eventos.push({ t: 'urubu_anda', de, para: [x, y], simbolo: null, valor: 0, total: ganho, medidor, baus, recompensa: calcRecompensa() });
           return;
         }
-        let v = 0, encheu = false, bonusTrevo = null;
+        let v = 0, encheu = false, bonusTrevo = null, coguUrubu = false, pipocaUrubu = false;
         if (s.t === 'gema') {
           v = pagar(valor(s.cor, niveis[s.cor])); encheu = contar();
           saqueBase += v * PESO_VALOR_SAQUE + aposta * BONUS_SAQUE_GEMA;
@@ -938,16 +947,46 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
             eventos.push({ t: 'prisma', passos: s.passos || 1, niveis: { ...niveis } });
           }
           saqueBase += aposta * BONUS_SAQUE_ESP;
+        } else if (s.t === 'cogumelo') {
+          coguUrubu = true;
+          saqueBase += aposta * BONUS_SAQUE_ESP;
+        } else if (s.t === 'pipoca') {
+          pipocaUrubu = true;
+          saqueBase += aposta * BONUS_SAQUE_ESP;
         } else if (s.t === 'espantalho') {
           espantar++;
           saqueBase += aposta * BONUS_SAQUE_ESP;
         } else if (s.t === 'bomba') {
           bombas.push([x, y]);
           saqueBase += aposta * BONUS_SAQUE_ESP;
+        } else if (s.t === 'chave') {
+          saqueBase += aposta * BONUS_SAQUE_ESP;
         }
         eventos.push({ t: 'urubu_anda', de, para: [x, y], simbolo: s, valor: v, total: ganho, medidor, baus, recompensa: calcRecompensa() });
         if (encheu) eventos.push(bonusTrevo === 'bau' ? { t: 'bau', baus, motivo: 'trevo' } : { t: 'bau', baus });
         if (bonusTrevo === 'prisma') eventos.push({ t: 'prisma', passos: 1, niveis: { ...niveis }, motivo: 'trevo' });
+        if (coguUrubu) {
+          // Cogumelo do Urubu: transforma até 3 gemas em volta (3×3) em especiais aleatórios!
+          const emVolta = [];
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            if (!dx && !dy) continue;
+            const nx = x + dx, ny = y + dy;
+            if (dentro(nx, ny) && !ocupada(nx, ny) && grade[ny][nx]?.t === 'gema') emVolta.push([nx, ny]);
+          }
+          const casasEsp = [];
+          for (let k = 0; k < 3 && emVolta.length; k++) {
+            const [ex, ey] = emVolta.splice(sorte(emVolta.length), 1)[0];
+            grade[ey][ex] = deTrem();
+            casasEsp.push([ex, ey, { ...grade[ey][ex] }]);
+          }
+          if (casasEsp.length) eventos.push({ t: 'transformar', origem: [x, y], casas: casasEsp, motivo: 'urubu' });
+        }
+        if (pipocaUrubu) {
+          pipocaNaVolta = true;
+          usouPonte.clear();
+          planoPonte.clear();
+          encherPipoca();
+        }
       };
 
       if (grade[uy][ux] && grade[uy][ux].t !== 'ponte') comerCasaUrubu(ux, uy, [ux, uy]);
@@ -988,48 +1027,16 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
       let venceuTodos = false;
       const maxPassosUrubu = lado * lado * 3;
       for (let passo = 0; passo < maxPassosUrubu && !cheio(); passo++) {
-        // 1) Se encostou em algum amigo vivo no caminho → DUELO cinematográfico!
-        const j = amigos.findIndex(a => !a.fora && Math.abs(a.x - ux) + Math.abs(a.y - uy) === 1);
-        if (j >= 0) {
-          const chance = DUELO_URUBU[Math.min(derrotados, DUELO_URUBU.length - 1)];
-          const urubuVenceu = aleatorio() < chance;
-          const alvoPos = [amigos[j].x, amigos[j].y];
-          if (!urubuVenceu) {
-            const premioRecompensa = pagar(calcRecompensa());
-            eventos.push({
-              t: 'urubu_duelo', amigo: j, vencedor: 'amigo', derrotados,
-              de: [ux, uy], para: alvoPos,
-              recompensa: premioRecompensa, total: ganho,
-              multRecompensa: MULT_RECOMPENSA_URUBU[Math.min(derrotados, MULT_RECOMPENSA_URUBU.length - 1)],
-            });
-            break;
-          }
-          derrotados++;
-          saqueBase += aposta * BONUS_SAQUE_AMIGO;
-          amigos[j].fora = true;
-          nocauteados.push(j);
-          const de = [ux, uy];
-          ux = alvoPos[0]; uy = alvoPos[1];
-          const multAtual = MULT_RECOMPENSA_URUBU[Math.min(derrotados, MULT_RECOMPENSA_URUBU.length - 1)];
-          eventos.push({
-            t: 'urubu_duelo', amigo: j, vencedor: 'urubu', derrotados,
-            de, para: [ux, uy],
-            recompensa: calcRecompensa(), multRecompensa: multAtual,
-          });
-          if (amigos.every(a => a.fora)) { venceuTodos = true; break; }
-          continue;
-        }
-        // 2) Coleta por COR: enquanto existir gema da corFoco (ou especial) alcançável sem comer outra cor, varre tudo!
+        // 1) Coleta por COR primeiro: limpa TODAS as gemas da corFoco atual (e especiais alcançáveis)
+        //    antes de começar um duelo!
         let prox = null;
         if (corFoco) {
-          // Prioriza especial ou gema da corFoco adjacente
           for (const [dx, dy] of VIZINHOS) {
             const nx = ux + dx, ny = uy + dy;
             if (dentro(nx, ny) && !ocupada(nx, ny) && ehFocoOuEsp(nx, ny)) {
               if (!prox || ehEspecial(grade[ny][nx])) prox = [nx, ny];
             }
           }
-          // Senão, BFS passando só por vazias / corFoco / especiais até a próxima gema da corFoco
           if (!prox) {
             prox = bfsPrimeiroPasso(
               (x, y) => ehFocoOuEsp(x, y),
@@ -1037,7 +1044,40 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
             );
           }
         }
-        // 3) Acabou a corFoco: troca pra próxima cor disponível adjacente (ou mais próxima via vazias)
+        // 2) Terminou a cor atual: se encostou em algum amigo vivo → DUELO cinematográfico!
+        if (!prox) {
+          const j = amigos.findIndex(a => !a.fora && Math.abs(a.x - ux) + Math.abs(a.y - uy) === 1);
+          if (j >= 0) {
+            const chance = DUELO_URUBU[Math.min(derrotados, DUELO_URUBU.length - 1)];
+            const urubuVenceu = aleatorio() < chance;
+            const alvoPos = [amigos[j].x, amigos[j].y];
+            if (!urubuVenceu) {
+              const premioRecompensa = pagar(calcRecompensa());
+              eventos.push({
+                t: 'urubu_duelo', amigo: j, vencedor: 'amigo', derrotados,
+                de: [ux, uy], para: alvoPos,
+                recompensa: premioRecompensa, total: ganho,
+                multRecompensa: MULT_RECOMPENSA_URUBU[Math.min(derrotados, MULT_RECOMPENSA_URUBU.length - 1)],
+              });
+              break;
+            }
+            derrotados++;
+            saqueBase += aposta * BONUS_SAQUE_AMIGO;
+            amigos[j].fora = true;
+            nocauteados.push(j);
+            const de = [ux, uy];
+            ux = alvoPos[0]; uy = alvoPos[1];
+            const multAtual = MULT_RECOMPENSA_URUBU[Math.min(derrotados, MULT_RECOMPENSA_URUBU.length - 1)];
+            eventos.push({
+              t: 'urubu_duelo', amigo: j, vencedor: 'urubu', derrotados,
+              de, para: [ux, uy],
+              recompensa: calcRecompensa(), multRecompensa: multAtual,
+            });
+            if (amigos.every(a => a.fora)) { venceuTodos = true; break; }
+            continue;
+          }
+        }
+        // 3) Sem duelo e acabou a corFoco: troca pra próxima cor disponível adjacente (ou mais próxima via vazias)
         if (!prox) {
           let vizNova = null, melhorN = -1;
           for (const [dx, dy] of VIZINHOS) {

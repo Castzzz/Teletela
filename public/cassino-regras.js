@@ -1191,25 +1191,25 @@ export const COZINHA = {
   leite:         { nome: 'Copo de leite' },
   mel:           { nome: 'Pote de mel' },
   trufa:         { nome: 'Porção de trufa' },
-  manteiga:      { nome: 'Torrada c/ manteiga' },
-  creme:         { nome: 'Taça de creme' },
-  pao:           { nome: 'Pão na chapa' },
-  broa_milho:    { nome: 'Broa quentinha' },
-  biscoito:      { nome: 'Biscoitos da roça' },
-  iogurte:       { nome: 'Milkshake de morango' },
+  manteiga:      { nome: 'Manteiga' },
+  creme:         { nome: 'Creme doce' },
+  pao:           { nome: 'Pão caseiro' },
+  broa_milho:    { nome: 'Broa de milho' },
+  biscoito:      { nome: 'Biscoito doce' },
+  iogurte:       { nome: 'Iogurte de morango' },
   croissant:     { nome: 'Croissant' },
-  queijo:        { nome: 'Porção de queijo' },
+  queijo:        { nome: 'Queijo' },
   pao_mel:       { nome: 'Pão de mel' },
   focaccia:      { nome: 'Focaccia de trufa' },
   suco_morango:  { nome: 'Suco de morango' },
-  suco_laranja:  { nome: 'Suco natural' },
+  suco_laranja:  { nome: 'Suco de laranja' },
   cha_mel:       { nome: 'Chá de mel e laranja' },
   cappuccino:    { nome: 'Cappuccino' },
-  vinho_art:     { nome: 'Taça artesanal' },
+  vinho_art:     { nome: 'Vinho artesanal' },
   vitamina:      { nome: 'Vitamina tropical' },
-  bolo_morango:  { nome: 'Fatia de bolo' },
-  bolo_cafe:     { nome: 'Bolo de café' },
-  geleia_uva:    { nome: 'Torrada c/ geleia' },
+  bolo_morango:  { nome: 'Bolo de morango' },
+  bolo_cafe:     { nome: 'Bolo de café e mel' },
+  geleia_uva:    { nome: 'Geleia de uva' },
   torta_tropical:{ nome: 'Torta tropical' },
   omelete:       { nome: 'Omelete cremosa' },
   tabua_frios:   { nome: 'Tábua de frios' },
@@ -1358,6 +1358,22 @@ export function andarAbertoPara(e, andarId) {
   if (andarId === 'vip') return Boolean(e.clicker.vip);
   return false;
 }
+export function jogadorPodeProduzir(e, id) {
+  if (!e || !id) return false;
+  if (Object.hasOwn(CULTURAS, id)) return Boolean(e.culturas?.[id]);
+  const rec = RECEITAS[id];
+  if (rec) return Boolean(e.fabricas?.[rec.fabrica]) && !erroMarco(e, 'receita', id);
+  const bichoId = Object.keys(BICHOS).find(b => BICHOS[b].da === id);
+  if (bichoId) return (e.bichos?.[bichoId]?.length || 0) > 0;
+  return false;
+}
+export function contratoMaitreAtivo(e, andarId, agora = e?.ultimo || Date.now(), estrela = null) {
+  const reg = e?.importacaoMaitre?.[andarId];
+  if (!reg || typeof reg !== 'object') return null;
+  if (!(reg.ate > agora)) return null;
+  if (estrela && reg.item && reg.item !== estrela) return null;
+  return reg;
+}
 export function harmonizacaoAtiva(e, agora = e?.ultimo || Date.now()) {
   const vendendo = new Set([...produtosNoBar(e), ...pratosNoBar(e)]);
   const seed = seedHarmonizacao(e);
@@ -1366,10 +1382,15 @@ export function harmonizacaoAtiva(e, agora = e?.ultimo || Date.now()) {
   for (const a of CK.ANDARES) {
     const favoritos = favoritosAndar(a.id, agora, seed, marco);
     const estrela = favoritos[2] || null;
-    const ativos = favoritos.filter(id => vendendo.has(id));
+    const maitre = contratoMaitreAtivo(e, a.id, agora, estrela);
+    const ativos = favoritos.filter(id => vendendo.has(id) || (id === estrela && Boolean(maitre)));
     const noiteLotada = favoritos.length === 3 && ativos.length === 3;
     const bonus = (HARMONIZACAO_BONUS[ativos.length] || 0) + (noiteLotada ? NOITE_LOTADA_BONUS : 0);
-    out[a.id] = { favoritos, estrela, ativos, noiteLotada, bonus };
+    out[a.id] = {
+      favoritos, estrela, ativos, noiteLotada, bonus,
+      maitreAte: maitre?.ate || 0,
+      viaMaitre: Boolean(maitre) && !vendendo.has(estrela),
+    };
   }
   return out;
 }
@@ -1377,16 +1398,22 @@ export function temNoiteLotada(e, agora = e?.ultimo || Date.now()) {
   const h = harmonizacaoAtiva(e, agora);
   return CK.ANDARES.some(a => andarAbertoPara(e, a.id) && h[a.id]?.noiteLotada);
 }
-export const IMPORTACAO_MAITRE = { qtd: 4, minFps: 45, piso: 15000, cooldown: 12 * HORA };
-export function custoImportacaoMaitre(e, agora = e?.ultimo || Date.now()) {
-  if (!e?.clicker) return IMPORTACAO_MAITRE.piso;
+// Contrato do Maitre (6h): garante a Harmonização + Noite Lotada com ROI positivo em F$
+// (18 min de F$/s, ou 9 min com -50% quando ninguém no servidor consegue produzir o prato),
+// sem entregar itens soltos no estoque (evita exploit de revenda e mantém o comércio entre amigos melhor).
+export const IMPORTACAO_MAITRE = { dura: 6 * HORA, minFps: 18, piso: 5000, cooldown: 6 * HORA, descontoEscassez: 0.5 };
+export function custoImportacaoMaitre(e, agora = e?.ultimo || Date.now(), { escasso = false } = {}) {
+  const fator = escasso ? (1 - IMPORTACAO_MAITRE.descontoEscassez) : 1;
+  const piso = Math.round(IMPORTACAO_MAITRE.piso * fator);
+  if (!e?.clicker) return piso;
   const fps = fpsDoPreco(e, agora);
-  const bruto = Math.max(IMPORTACAO_MAITRE.piso, fps * 60 * IMPORTACAO_MAITRE.minFps);
+  const bruto = Math.max(piso, fps * 60 * IMPORTACAO_MAITRE.minFps * fator);
   const passo = 10 ** Math.max(0, Math.floor(Math.log10(bruto)) - 1);
   return Math.round(bruto / passo) * passo;
 }
 export function importacaoCooldownRestante(e, andarId, agora = e?.ultimo || Date.now()) {
-  const ate = e?.importacaoMaitre?.[andarId] || 0;
+  const reg = e?.importacaoMaitre?.[andarId];
+  const ate = reg && typeof reg === 'object' ? (reg.ate || 0) : (reg || 0);
   return Math.max(0, ate - agora);
 }
 
@@ -2306,38 +2333,25 @@ export const acoes = {
     }
     return { ok: true, id, custo, ate: e.patrocinios[id].ate, prox: e.patrocinios[id].prox };
   },
-  importarDegustacao(e, andarId, agora) {
+  importarDegustacao(e, andarId, agora, { escasso = false } = {}) {
     if (!e.clicker) return { ok: false, erro: 'Cassino não iniciado.' };
     if (!CK.ANDARES.some(a => a.id === andarId)) return { ok: false, erro: 'Andar inválido.' };
     if (!andarAbertoPara(e, andarId)) return { ok: false, erro: 'Abra esse andar primeiro.' };
-    const resto = importacaoCooldownRestante(e, andarId, agora);
-    if (resto > 0) return { ok: false, erro: 'Importação do Maitre em recarga nesse andar.' };
-    const c = CK.garantirClicker(e, agora);
-    const ctx = ctxClicker(e, agora);
-    CK.avancarClicker(c, agora, ctx, agora);
     const harm = harmonizacaoAtiva(e, agora);
     const estrela = harm[andarId]?.estrela;
     if (!estrela) return { ok: false, erro: 'Sem Prato Estrela disponível.' };
-    const custo = custoImportacaoMaitre(e, agora);
+    const ativoMaitre = contratoMaitreAtivo(e, andarId, agora, estrela);
+    if (ativoMaitre) return { ok: false, erro: 'Contrato do Maitre já está ativo nesse andar.' };
+    const c = CK.garantirClicker(e, agora);
+    const ctx = ctxClicker(e, agora);
+    CK.avancarClicker(c, agora, ctx, agora);
+    const custo = custoImportacaoMaitre(e, agora, { escasso });
     if (c.fat < custo) return { ok: false, erro: 'F$ insuficiente.' };
-    const qtd = IMPORTACAO_MAITRE.qtd;
-    const livre = ehCultura(estrela) ? (capacidadeCeleiro(e) - totalEstoque(e)) : (capacidadeDespensa(e) - totalDespensa(e));
-    if (Math.floor(livre + 1e-9) < qtd) {
-      return { ok: false, erro: ehCultura(estrela) ? `Celeiro precisa de ${qtd} espaços livres.` : `Despensa precisa de ${qtd} espaços livres.` };
-    }
     c.fat -= custo;
-    guardar(e, estrela, qtd);
-    let adicionadoCardapio = false;
-    if (e.niveis?.bar > 0) {
-      garantirCardapio(e);
-      if (!e.cardapio.includes(estrela) && e.cardapio.length < vagasCardapio(e)) {
-        e.cardapio.push(estrela);
-        adicionadoCardapio = true;
-      }
-    }
+    const ate = agora + IMPORTACAO_MAITRE.dura;
     e.importacaoMaitre ??= {};
-    e.importacaoMaitre[andarId] = agora + IMPORTACAO_MAITRE.cooldown;
-    return { ok: true, andarId, item: estrela, qtd, custo, adicionadoCardapio, prox: e.importacaoMaitre[andarId] };
+    e.importacaoMaitre[andarId] = { item: estrela, ate };
+    return { ok: true, andarId, item: estrela, dura: IMPORTACAO_MAITRE.dura, custo, escasso: Boolean(escasso), ate, prox: ate };
   },
   bonusDia(e, agora) {
     if (!e.clicker || !bonusDiaLiberado(e)) return { ok: false, erro: `Libera com a primeira mesa de ${CK.MAQ[BONUS_DIA.maquina].nome}.` };
@@ -2517,7 +2531,13 @@ export function recuarTempo(e, ms) {
   if (e.alavancaQuenteAte != null) e.alavancaQuenteAte -= ms;
   if (e.seteFazendaAte != null) e.seteFazendaAte -= ms;
   if (e.patrocinios) for (const p of Object.values(e.patrocinios)) { if (p.ate) p.ate -= ms; if (p.prox) p.prox -= ms; }
-  if (e.importacaoMaitre) for (const k of Object.keys(e.importacaoMaitre)) e.importacaoMaitre[k] -= ms;
+  if (e.importacaoMaitre) {
+    for (const k of Object.keys(e.importacaoMaitre)) {
+      const reg = e.importacaoMaitre[k];
+      if (reg && typeof reg === 'object') reg.ate -= ms;
+      else if (typeof reg === 'number') e.importacaoMaitre[k] = reg - ms;
+    }
+  }
   if (e.clicker) { e.clicker.ultimo -= ms; e.clicker.ultLote -= ms; for (const b of [e.clicker.buff, e.clicker.buffMao]) if (b) b.ate -= ms; if (e.clicker.fila) e.clicker.fila.ate -= ms; }
 }
 
@@ -3743,7 +3763,7 @@ export const DECOR_FAZENDA = {
 
 // ---- Barraquinha: você põe à venda e os amigos que visitam ou veem no Jornal compram ----
 // Se ninguém comprar em 6h (e o preço for justo, até 1,2× o valor base), um morador da vila compra.
-export const BARRACA = { vagas: 4, maxQtd: 20, min: 0, max: 10, destaqueCooldown: 5 * MIN, destaqueDura: 35 * MIN, npcApos: 6 * HORA, npcMaxMult: 1.2 };
+export const BARRACA = { vagas: 4, maxQtd: 50, min: 0, max: 10, destaqueCooldown: 5 * MIN, destaqueDura: 35 * MIN, npcApos: 6 * HORA, npcMaxMult: 1.2 };
 export const ARTESANAL_BONUS = [0, 0.20, 0.35, 0.50];
 export const BARRACA_SOCIAL = { minPreco: 25, minValorBase: 20, valesVendedor: 1, vilaVendedor: 5, vilaComprador: 3 };
 export const nivelArtesanalItem = (e, item) => {
@@ -4671,11 +4691,11 @@ export function doarParaVila(e, item, agora) {
   if (usado >= VILA_DOACAO_DIA) return { ok: false, erro: `Você já doou o máximo de hoje (${VILA_DOACAO_DIA} pts). Amanhã tem mais!` };
   const qtd = porcaoDoacao(item), pts = pontosDoacao(item);
   if (quanto(e, item) < qtd - 1e-9) return { ok: false, erro: `Precisa de ${qtd}× ${nomeDe(item)} pra doar.` };
-  const ganhoPts = Math.min(pts, VILA_DOACAO_DIA - usado);
+  // Nunca joga pontos fora na última doação do dia: entrega o valor cheio do item doado e fecha o limite diário.
   tirar(e, item, qtd);
-  e.vilaDoacaoHoje = usado + ganhoPts;
-  e.vilaPontos = (e.vilaPontos || 0) + ganhoPts;
-  return { ok: true, item, qtd, pts: ganhoPts, vales: 0, restanteHoje: VILA_DOACAO_DIA - e.vilaDoacaoHoje };
+  e.vilaDoacaoHoje = usado + pts;
+  e.vilaPontos = (e.vilaPontos || 0) + pts;
+  return { ok: true, item, qtd, pts, vales: 0, restanteHoje: Math.max(0, VILA_DOACAO_DIA - e.vilaDoacaoHoje) };
 }
 
 // jaDoado: quanto esse doador já tinha posto nesse pedido. Doar aos poucos rende o mesmo

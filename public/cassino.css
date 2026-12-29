@@ -5670,3 +5670,116 @@ body.theme-light .cassino-jornal-caixa {
 
 /* Editor da fazenda: os botões dos cantos somem na hora (o hidden só chega no próximo segundo) */
 .cassino-cena[data-cena="roca"]:has(.cassino-fazenda.editando) :is(.faz-hud-tl, .faz-hud-bl, .faz-hud-br) { display: none; }
+
+/* Seleção em caixa (marquee) e destaque de seleção múltipla no Cassino e na Fazenda */
+.edicao-caixa-sel {
+  position: absolute; z-index: 95; pointer-events: none;
+  border: 2px dashed #58b4ff;
+  background: rgb(88 180 255 / 18%);
+  box-shadow: 0 0 0 1px rgb(15 23 42 / 45%), inset 0 0 12px rgb(88 180 255 / 22%);
+  border-radius: 3px;
+}
+.cassino-pecas .cassino-obj.selecionada,
+.cassino-fazenda-pecas .faz-obj.selecionada {
+  outline: 2px solid #58b4ff;
+  outline-offset: 2px;
+  filter: drop-shadow(0 0 8px rgb(88 180 255 / 65%));
+}
+.cassino-fazenda-pecas .faz-obj.selecionada.conflito,
+.cassino-pecas .cassino-obj.selecionada.conflito {
+  outline-color: #ff5c5c;
+  filter: drop-shadow(0 0 8px rgb(255 92 92 / 75%));
+}
+
+/* Radar da Vizinhança na Barraquinha */
+.barraca-radar-lista { list-style: none; margin: .42rem 0 0; padding: 0; display: grid; gap: .34rem; }
+.radar-linha {
+  display: flex; align-items: center; gap: .5rem; padding: .38rem .48rem;
+  border-radius: 7px; border: 1px solid rgb(255 255 255 / 10%);
+  background: rgb(0 0 0 / 22%); font-size: .8rem;
+}
+.radar-linha.tem {
+  border-color: rgb(99 199 77 / 48%);
+  background: linear-gradient(90deg, rgb(99 199 77 / 13%), rgb(0 0 0 / 18%));
+}
+.radar-linha.sem { opacity: .82; }
+.radar-ic { flex: none; }
+.radar-info { flex: 1 1 auto; min-width: 0; display: grid; gap: .16rem; }
+.radar-topo-linha { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.radar-topo-linha b { font-size: .84rem; color: var(--text-header); }
+.radar-motivo {
+  padding: .06rem .34rem; border-radius: 999px; font-size: .68rem; font-weight: 800;
+  background: rgb(255 255 255 / 10%); color: var(--text-header);
+}
+.radar-motivo.pedido { background: rgb(168 85 247 / 28%); color: #ebd6ff; }
+.radar-motivo.carga { background: rgb(88 166 255 / 24%); color: #cde5ff; }
+.radar-motivo.banquete { background: rgb(247 195 79 / 24%); color: #ffe79e; }
+.radar-motivo.bar { background: rgb(73 184 112 / 22%); color: #b7f5a8; }
+.radar-falta {
+  padding: .06rem .34rem; border-radius: 999px; font-size: .68rem; font-weight: 800;
+  background: linear-gradient(135deg, #ff7a18, #f7c34f); color: #1b1108;
+}
+.radar-sub { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-size: .72rem; color: var(--text-muted); }
+.radar-est { font-weight: 700; }
+.radar-est.ok { color: #8ef09b; }
+.radar-fim { flex: none; }
+.radar-acao {
+  padding: .24rem .52rem; border-radius: 6px; font-size: .74rem; font-weight: 800; cursor: pointer;
+  border: 1px solid transparent; white-space: nowrap;
+}
+.radar-acao.anunciar { background: rgb(99 199 77 / 26%); border-color: rgb(99 199 77 / 62%); color: #d8ffcf; }
+.radar-acao.anunciar:hover { background: rgb(99 199 77 / 42%); color: #fff; }
+.radar-acao.fazer { background: rgb(88 166 255 / 22%); border-color: rgb(88 166 255 / 55%); color: #d2e8ff; }
+.radar-acao.fazer:hover { background: rgb(88 166 255 / 38%); color: #fff; }
+.radar-estado { font-size: .72rem; font-weight: 700; opacity: .72; padding: .15rem .35rem; }
+.barraca-radar.vazio { padding: .48rem .6rem; }
+.barraca-radar.fechado { padding: .35rem .5rem; }
+.barraca-radar-toggle {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .15rem .1rem; border: 0; background: transparent; color: inherit; cursor: pointer;
+  text-align: left;
+}
+.barraca-radar-toggle:hover { filter: brightness(1.12); }
+.radar-toggle-esq { display: inline-flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+.radar-toggle-esq b { font: 400 1.04rem/1.1 var(--px-fonte, inherit); color: var(--text-header); }
+.radar-resumo-pill {
+  padding: .1rem .42rem; border-radius: 999px; font-size: .72rem; font-weight: 800;
+  background: rgb(255 255 255 / 10%); color: var(--text-header);
+}
+.radar-resumo-pill.ok { background: rgb(99 199 77 / 24%); color: #b7f5a8; border: 1px solid rgb(99 199 77 / 48%); }
+.radar-toggle-seta { font-size: .92rem; opacity: .82; flex: none; }
+.radar-dica-aviso { display: block; margin-top: .18rem; font-size: .74rem; color: var(--text-muted); }
+.barraca-radar-topo { display: flex; flex-direction: column; align-items: flex-start; gap: .12rem; }
+.cassino-sementes:has(.barraca-form) {
+  width: min(21rem, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  background: var(--faz-papel, #261b12);
+  border: 2px solid color-mix(in srgb, var(--px-ouro, #e6b422) 55%, var(--faz-madeira-borda, #6b4927));
+  box-shadow: 0 14px 36px rgb(0 0 0 / 62%);
+  padding: .75rem .82rem;
+}
+.cassino-sementes .barraca-form {
+  min-width: 0; width: 100%; box-sizing: border-box; padding: 0; margin-top: .35rem; gap: .45rem;
+}
+.cassino-sementes .barraca-form label { min-width: 0; width: 100%; }
+.cassino-sementes .barraca-form :is(select, input) {
+  width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box;
+  text-overflow: ellipsis;
+}
+.cassino-sementes .barraca-form .cassino-botao {
+  width: 100%; box-sizing: border-box; white-space: nowrap; justify-self: stretch;
+  display: inline-flex; align-items: center; justify-content: center;
+  text-align: center; padding: .48rem .85rem; margin-top: .15rem;
+}
+.cassino-sementes .barraca-qtd-atalhos {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .28rem; width: 100%;
+}
+.cassino-sementes .barraca-qtd-atalhos button {
+  display: inline-flex; align-items: center; justify-content: center; text-align: center;
+  width: 100%; min-width: 0; min-height: 0; padding: .28rem .18rem; border-radius: 5px; cursor: pointer;
+  border: 1px solid rgb(255 255 255 / 16%); background: rgb(255 255 255 / 7%);
+  color: var(--text-header); font-size: .74rem; font-weight: 700; white-space: nowrap;
+}
+.cassino-sementes .barraca-qtd-atalhos button:hover:not(:disabled) { background: rgb(247 195 79 / 24%); border-color: rgb(247 195 79 / 55%); }
+.cassino-sementes .barraca-qtd-atalhos button:disabled { opacity: .35; cursor: not-allowed; }

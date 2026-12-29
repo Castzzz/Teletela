@@ -322,6 +322,20 @@ export function configurarComilanca({ socket, appState, showToast }) {
       acesas.add(p);
     }
   }
+  function acenderCaminhoUrubu(eventos, desde, corFoco = null) {
+    apagarCaminho();
+    const corHex = (corFoco && COR_HEX[corFoco]) || '#ffd45c';
+    for (let k = desde; k < eventos.length; k++) {
+      const e = eventos[k];
+      if (e.t === 'bau' || e.t === 'nivel' || e.t === 'prisma' || e.t === 'pipoca') continue;
+      if (e.t !== 'urubu_anda') break;
+      const p = e.simbolo && pecas.get(e.para.join(','));
+      if (!p) continue;
+      p.style.setProperty('--caminho', e.simbolo.cor ? (COR_HEX[e.simbolo.cor] || corHex) : '#ffd45c');
+      p.classList.add('no-caminho');
+      acesas.add(p);
+    }
+  }
 
   function marcarPasso(cor) {
     $(`.comilanca-turma [data-cor="${cor}"]`)?.classList.add('na-vez');
@@ -1230,7 +1244,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
       } else if (ev.t === 'transformar') {
         // Cogumelo: onda verde/mágica pintando casa por casa por distância com calma legível.
         limparTrilha();
-        const [ox, oy] = ultimaPos;
+        apagarCaminho();
+        const [ox, oy] = ev.origem ?? ultimaPos;
+        if (ev.motivo === 'urubu') etiqueta('🍄 Cogumelo do Urubu!', '#ffd45c');
         tocarFx('cogumelo', ox, oy, { escala: 2.3, quadroMs: 42 });
         await espera(280);
         const ordenadas = [...ev.casas].sort((a, b) => Math.hypot(a[0] - ox, a[1] - oy) - Math.hypot(b[0] - ox, b[1] - oy));
@@ -1245,6 +1261,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         });
         await espera(620 + ordenadas.length * 65);
         acertarPendentes();
+        if (ev.motivo === 'urubu') acenderCaminhoUrubu(r.eventos, iEv + 1, null);
       } else if (ev.t === 'pipoca') {
         await espera(200);
         ev.casas.forEach(([x, y], idx) => {
@@ -1386,13 +1403,16 @@ export function configurarComilanca({ socket, appState, showToast }) {
         let ganhoBriga = 0;
         const recolherNaBriga = c => {
           tirarPeca(...c.para);
-          tocarFx('brilho', ...c.para, { escala: 1.65, quadroMs: 30 });
+          tocarFx('brilho', ...c.para, { escala: 1.45, quadroMs: 30 });
+          if (c.medidor != null) mostrarMedidor(c.medidor, c.baus);
           if (c.valor) {
             ganhoBriga = Math.round((ganhoBriga + c.valor) * 100) / 100;
             total = c.total;
-            voar('+' + fmt(c.valor), ...c.para, '#fff0a8');
-            pulsarGanho(acumulado + c.total);
-            tocar('fichas', 0, .4);
+            const corPop = c.simbolo?.cor ? COR_CLARA[c.simbolo.cor] : '#fff0a8';
+            voar('+' + fmt(c.valor * escalaVisual), ...c.para, corPop);
+            pulsarGanho((acumulado + c.total) * escalaVisual);
+            if (c.simbolo?.t === 'moeda') tocar('fichas', 0, .4);
+            else tocar.tom([[520 + Math.min(480, (c.medidor || 0) * 20), 0]], { onda: 'triangle', dura: .08, volume: .045 });
           }
           if (c.simbolo.t === 'trevo') {
             trevos++;
@@ -1564,10 +1584,12 @@ export function configurarComilanca({ socket, appState, showToast }) {
         posicionar(uEl, ev.x, ev.y);
         grade.append(uEl);
         tocarFx('poeira', ev.x, ev.y, { escala: 1.5, quadroMs: 32 });
+        acenderCaminhoUrubu(r.eventos, iEv + 1, null);
         await espera(300);
       } else if (ev.t === 'urubu_cor') {
         const uEl = grade.querySelector('.cml-urubu-el');
         if (uEl) uEl.style.setProperty('--cor-foco', COR_HEX[ev.cor] || '#e8dcc4');
+        acenderCaminhoUrubu(r.eventos, iEv + 1, ev.cor);
       } else if (ev.t === 'urubu_anda') {
         const uEl = grade.querySelector('.cml-urubu-el');
         if (uEl) {
@@ -1578,6 +1600,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         }
         const chave = ev.para.join(','), p = pecas.get(chave);
         if (p) { pecas.delete(chave); p.remove(); }
+        acenderCaminhoUrubu(r.eventos, iEv + 1, ev.simbolo?.cor || null);
         mostrarMedidor(ev.medidor, ev.baus);
         guardarEspecial(ev.simbolo);
         if (ev.valor) {
@@ -1592,6 +1615,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         await espera(255);
       } else if (ev.t === 'urubu_duelo') {
         // Três tempos: os dois se encaram, se batem, e a placa diz quem ganhou.
+        apagarCaminho();
         const uEl = grade.querySelector('.cml-urubu-el'), elA = amigosEl[ev.amigo];
         const nomeAmigo = TURMA[CORES[ev.amigo]];
         grade.classList.add('em-duelo');
@@ -1660,6 +1684,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         acertarPendentes();
         grade.classList.remove('em-duelo');
       } else if (ev.t === 'urubu_fim') {
+        apagarCaminho();
         grade.querySelector('.cml-urubu-el')?.remove();
         caixa.classList.remove('modo-urubu');
         setEstadoGaiola('preso');
