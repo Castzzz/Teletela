@@ -20,6 +20,7 @@ function simularPerfil(nome, { sessoesDia, cargasPorDiaMax, horasFabricaDia, pro
   for (let dia = 0; dia < 30; dia++) {
     let cargasHoje = 0;
     if (e.clicker) e.clicker.stats.dias = dia + 1; // entra todo dia
+    e.vilaNivel = R.nivelVilaPrazo(t - T0); // o pior caso: turma sem ajudar, a obra só sai no prazo
     for (let s = 0; s < sessoesDia; s++) {
       t += passoMs;
       const m = R.marcoFazenda(e);

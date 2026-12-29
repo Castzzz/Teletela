@@ -322,6 +322,8 @@ async function jogar({ perfil, semente, sete, seteAtual, legado = {} }) {
   let gastosDoDia = -1, sobraDeOntem = 0;
   function novoDia() {
     faz('check-in', () => A.resgatarCheckin(e, t));
+    // Vila: a turma ajuda igual a você, e o que faltar sai no prazo
+    e.vilaNivel = Math.max(R.nivelVilaPrazo(t - t0), R.estagioVila(e.vilaPontos || 0, 1, e.vilaNivel || 0).nivel);
     if (!p.social) return;
     for (const a of ['amigo1', 'amigo2', 'amigo3']) faz('amigos', () => A.ajudar(e, a, t));
     if (p.fazenda) {
@@ -331,7 +333,9 @@ async function jogar({ perfil, semente, sete, seteAtual, legado = {} }) {
       const mats = Object.keys(R.MATERIAIS).sort((a, b) => qtd(b) - qtd(a));
       if (qtd(mats[0]) >= qtd(mats[2]) + 2) A.aceitarTroca(e, { da: { item: mats[2], qtd: 1 }, quer: { item: mats[0], qtd: 1 } });
       for (const k of Object.keys(R.CULTURAS)) if (qtd(k) > 25) R.doarParaVila(e, k, t);
-      e.vilaNivel = Math.max(e.vilaNivel || 0, R.estagioVila(e.vilaPontos || 0, 1, e.vilaNivel || 0).nivel); // cada amigo doando igual a você
+      // o que sobra de pratos e materiais vai pra obra, até o limite do dia
+      for (const k of [...Object.keys(R.ITENS), ...Object.keys(R.MATERIAIS)]) while (qtd(k) >= 6 && R.doarParaVila(e, k, t).ok);
+      if (R.marcoFazenda(e) >= R.VILA_MARCO) e.vilaPontos = (e.vilaPontos || 0) + 25; // regar, caixa e carga do dia
     }
   }
   // Novidades: o que apareceu de novo em cada dia. Grande = jogo, andar, Marco, fábrica, bicho ou cultura.

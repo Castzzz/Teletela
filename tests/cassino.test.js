@@ -2059,6 +2059,8 @@ test('6.0: Marcos da fazenda (1 -> 2 -> 3 -> 4 -> 5) guiam a progressão com 5 c
   e.clicker.stats.dias = 4; e.stats.missoes = 3;
   assert.equal(R.marcoFazenda(e), 3, '11 selos ainda não bastam');
   e.stats.missoes = 4;
+  assert.equal(R.marcoFazenda(e), 3, 'falta a 1ª obra da Vila');
+  e.vilaNivel = 1;
   assert.equal(R.marcoFazenda(e), 4);
   e.clicker.stats.dias = 6; e.stats.missoes = 0;
   assert.equal(R.acoes.construir(e, 'laticinio').ok, true);
@@ -2071,7 +2073,9 @@ test('6.0: Marcos da fazenda (1 -> 2 -> 3 -> 4 -> 5) guiam a progressão com 5 c
   assert.equal(R.acoes.melhorar(e, 'terreno').ok, true);
   e.stats.cargas = 10;
   e.maestria.padaria = R.MAESTRIA_METAS[1];
-  e.clicker.stats.dias = 12;
+  e.clicker.stats.dias = 12; e.vilaNivel = 2;
+  assert.equal(R.marcoFazenda(e), 4, 'falta a 3ª obra da Vila');
+  e.vilaNivel = 3;
   assert.equal(R.marcoFazenda(e), 5);
   assert.equal(R.acoes.comprarBicho(e, 'porco').ok, true);
   assert.equal(R.acoes.construir(e, 'cozinha').ok, true);
@@ -2269,7 +2273,7 @@ test('6.0: check-in diário 7 dias, Festa na Roça, estrelas intermediárias e B
   }
 });
 
-test('6.0 social cooperativo: Pedidos (M2), Cooperativa da Vila (M3), Regar (M1+), Mural Vivo e NPCs do Balcão', () => {
+test('6.0 social cooperativo: Pedidos (M2), Cooperativa da Vila (M2), Regar (M1+), Mural Vivo e NPCs do Balcão', () => {
   // NPCs do Balcão incluem todos os nomes pedidos
   for (const n of ['Sr. Carlos', 'Dona Márcia', 'Atanael', 'Ângela', 'Tadeu', 'Milena', 'Luffy', 'Sr. Gato', 'Branquinha']) {
     assert.ok(R.NPCS_BALCAO.some(x => x.nome === n), `NPC ${n} presente no Balcão`);
@@ -2283,7 +2287,7 @@ test('6.0 social cooperativo: Pedidos (M2), Cooperativa da Vila (M3), Regar (M1+
 
     // 1) Marco 1: Pedidos e Doação na Vila são bloqueados, mas Regar/Dar uma mão já funciona!
     assert.match(a.pedir('criarPedido', { item: 'trigo', qtd: 4 }).erro, /Marco 2/);
-    assert.match(a.pedir('doarVila', { item: 'trigo' }).erro, /Marco 3/);
+    assert.match(a.pedir('doarVila', { item: 'trigo' }).erro, /Marco 2 \(Sítio\)/);
     const reg = a.pedir('regarAmigo', { chave: 'Beto' });
     assert.ok(!reg.erro, reg.erro);
     assert.equal(reg.resultado.turboMin, 15);
@@ -2716,6 +2720,33 @@ test('Vila não desce de nível quando mais gente fica ativa', () => {
   assert.equal(st.nivel, 3, 'com o nível já alcançado, fica');
   assert.equal(st.pct, 0);
   assert.equal(R.estagioVila(R.COOPERATIVA_ESTAGIOS[4].metaBase * 6, 6, 3).nivel, 4, 'e ainda sobe');
+});
+
+test('Vila: a meta conta só quem já pode ajudar, e a obra atrasada sai sozinha no prazo', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cassino-vila-'));
+  try {
+    const srv = montar({ diretorio: dir, teste: true }), nomes = ['Ana', 'Beto', 'Caio', 'Dani', 'Edu'];
+    const s = Object.fromEntries(nomes.map(n => [n, srv.conectar(n)]));
+    for (const n of nomes) s[n].pedir('ver');
+    const vila = n => s[n].pedir('jornal').jornal.vila;
+    assert.deepEqual([vila('Ana').ativos, vila('Ana').podeParticipar], [1, false], 'todo mundo no Marco 1: ninguém pode ajudar ainda');
+    s.Ana.pedir('subirMarcoTeste'); s.Beto.pedir('subirMarcoTeste');
+    assert.deepEqual([vila('Ana').ativos, vila('Ana').podeParticipar, vila('Ana').metaProx], [2, true, 220], 'só os dois do Marco 2 contam');
+    // ninguém ajuda: cada obra sai no dia dela, uma vez só, com aviso pra todos
+    const subiu = () => s.Caio.avisos.filter(([ev]) => ev === 'cassino-vila-subiu').map(([, d]) => d.nivel);
+    const falta = vila('Ana').prontaEm;
+    srv.passar(5 * R.DIA); assert.equal(vila('Ana').nivel, 0);
+    srv.passar(R.DIA); assert.equal(vila('Ana').nivel, 1);
+    assert.ok(vila('Ana').prontaEm - falta === 4 * R.DIA, 'e o prazo já é o da obra seguinte');
+    vila('Beto'); assert.deepEqual(subiu(), [1]);
+    assert.equal(s.Ana.pedir('ver').estado.vilaNivel, 1);
+    srv.passar(8 * R.DIA); assert.equal(vila('Ana').nivel, 3); assert.deepEqual(subiu(), [1, 3]);
+    assert.equal(vila('Ana').pontos, 0, 'prazo não dá ponto pra ninguém');
+  } finally { apagarNoFim(dir); }
+  // as datas crescem com as obras e cabem na temporada
+  const prazos = R.COOPERATIVA_ESTAGIOS.slice(1).map(x => x.prazo);
+  assert.deepEqual(prazos, [...prazos].sort((a, b) => a - b)); assert.ok(prazos.at(-1) < 30);
+  assert.equal(R.nivelVilaPrazo(-5), 0); assert.equal(R.nivelVilaPrazo(29 * R.DIA), 5);
 });
 
 test('vaga extra da barraquinha some quando a Vila perde o bônus (e a oferta nela fica até sair)', () => {

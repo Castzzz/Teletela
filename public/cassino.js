@@ -5471,6 +5471,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
 
     return { esq, dir };
   }
+  const emDias = ms => { const d = Math.ceil(ms / R.DIA); return d > 1 ? `${d} dias` : fmtTempo(Math.max(0, ms)); }; // "144 h" não diz nada
   function htmlAbaVila(d) {
     const v = d.vila, m = d.mutirao, mur = d.mural || [];
     const gavetaDoar = gavetaJornal === 'doar-vila';
@@ -5509,7 +5510,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const esq = `<div class="catalogo-pag-cab"><h4>Obra da Cooperativa</h4><small>Nível ${v.nivel} de 5</small></div>`
       + `<div class="vila-coop-topo"><div class="vila-obra-vitrine${v.nivel >= 5 ? ' max' : ''}"><img src="${v.atual.sprite}" alt="" draggable="false"></div>`
       + `<div class="vila-coop-info"><h4>${esc(v.atual.nome)}</h4><small>${esc(v.atual.buff)}</small>`
-      + (v.prox ? `<div class="vila-prog-trilha"><div class="vila-prog-barra" style="width:${v.pct}%"></div></div><small><b>${fmt(v.pontos)}/${fmt(v.metaProx)} pts</b> · Próx.: ${esc(v.prox.nome)}</small>`
+      + (v.prox ? `<div class="vila-prog-trilha"><div class="vila-prog-barra" style="width:${v.pct}%"></div></div><small><b>${fmt(v.pontos)}/${fmt(v.metaProx)} pts</b> · Próx.: ${esc(v.prox.nome)}</small><small>Se faltar ponto, ela sai sozinha em ${emDias(v.prontaEm - agora())}.</small>`
         : `<small class="vila-max-txt">★ Obra máxima da temporada! (${fmt(v.meusPontos)} pts seus)</small>`)
       + `</div></div>`
       + `<div class="vila-trilha-estagios">${trilhaEstagios}</div>`
@@ -5897,7 +5898,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     ver();
   });
   socket.on('cassino-vila-subiu', d => {
-    showToast(`🏛️ Cooperativa da Vila subiu pro Nv. ${d.nivel}: ${d.nome} (${d.buff})! Concluído por ${d.por}.`, 'success', 6500);
+    showToast(`🏛️ Cooperativa da Vila subiu pro Nv. ${d.nivel}: ${d.nome} (${d.buff})!${d.por ? ` Concluído por ${d.por}.` : ''}`, 'success', 6500);
     tocarFaz('marco_subiu', 0.6);
     ver();
     if (ativo()) carregarJornal(true);
@@ -6653,6 +6654,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (d.marcoAtalho) {
       if (d.marcoAtalho.startsWith('loja:')) return abrirLoja(d.marcoAtalho.slice(5));
       if (d.marcoAtalho === 'carga') return abrirPainelFaz('carga');
+      if (d.marcoAtalho === 'vila') return abrirJornal('vila');
       return abrirLoja('construcoes');
     }
     if (d.friendDockToggle != null) {

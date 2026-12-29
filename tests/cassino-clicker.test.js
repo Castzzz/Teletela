@@ -532,6 +532,7 @@ test('integração 6.0: cardápio por tier, harmonização rotativa (2 dias), te
   e.canteiros = Array(18).fill(null);
   e.niveis.terreno = 3;
   e.maestria = { moinho: R.MAESTRIA_METAS[1], padaria: R.MAESTRIA_METAS[1], cafeteria: R.MAESTRIA_METAS[1] };
+  e.vilaNivel = 3;
   assert.equal(R.marcoFazenda(e), 5);
   // Proteção marcoMax: nunca regride um Marco já atingido
   e.marcoMax = 5;

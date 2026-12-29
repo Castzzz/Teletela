@@ -41,7 +41,7 @@ const DICAS = [
     quando: e => Boolean(e.fabricas?.moinho) && !e.bichos?.galinha?.length },
   { id: 'freguesia', grupo: 'Fazenda', titulo: 'Barraquinha', cena: 'roca', alvo: '.faz-obj[data-faz-tipo="barraquinha"]', texto: 'O número em cima da barraca é gente querendo comprar. Entregue o que pedem e ganhe coins.',
     quando: e => (e.stats?.colheitas || 0) >= 12 },
-  { id: 'vila', grupo: 'Fazenda', titulo: 'Vila', cena: 'roca', alvo: '.cassino-vila-widget', texto: 'A Vila é de todo mundo. Quando a turma entrega os pedidos dela, ela cresce e dá bônus pra todos.',
+  { id: 'vila', grupo: 'Fazenda', titulo: 'Vila', cena: 'roca', alvo: '.cassino-vila-widget', texto: 'A Vila é de todo mundo. Todo mundo ajuda na obra, e cada uma que fica pronta dá bônus pra todos e abre caminho pros próximos Marcos.',
     quando: e => R.marcoFazenda(e) >= 2 },
   { id: 'jornal', grupo: 'Fazenda', titulo: 'Jornal', cena: 'roca', alvo: '.cassino-abrir-jornal', texto: 'No Jornal você vê o que os amigos estão vendendo e quem precisa de ajuda.',
     quando: e => R.marcoFazenda(e) >= 2 && (e.stats?.colheitas || 0) >= 45 },

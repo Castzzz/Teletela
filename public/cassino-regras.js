@@ -79,6 +79,10 @@ export const SELOS = { dia: 2, missao: 1 };
 export const selosDe = e => (e.clicker?.stats?.dias || 0) * SELOS.dia + (e.stats?.missoes || 0) * SELOS.missao;
 const reqSelos = n => ({ texto: `Juntar ${n} selos: cada dia que você aparece vale ${SELOS.dia} e a missão do dia vale mais ${SELOS.missao}`, dica: `Cada dia vale ${SELOS.dia}, a missão do dia mais ${SELOS.missao}`,
   prog: e => [Math.min(n, selosDe(e)), n], rotulo: e => `${n} selos (${Math.min(n, selosDe(e))}/${n})`, ok: e => selosDe(e) >= n });
+// A Vila entra no caminho: quem está na frente ajuda a turma em vez de fechar a fazenda antes de a 1ª obra ficar
+// pronta. Ninguém fica preso, porque toda obra tem um dia em que sai sozinha (COOPERATIVA_ESTAGIOS, prazo).
+const reqObra = (n, nome) => ({ texto: `Vila com ${nome} (obra ${n})`, atalho: 'vila', prog: e => [Math.min(n, e.vilaNivel || 0), n],
+  rotulo: e => `Vila: ${nome} (${Math.min(n, e.vilaNivel || 0)}/${n})`, ok: e => (e.vilaNivel || 0) >= n });
 const qtdMaestrias = (e, niv) => Object.keys(FABRICAS).filter(f => nivelMaestria(e, f) >= niv).length;
 export const MARCOS_FAZENDA = [
   {
@@ -88,7 +92,7 @@ export const MARCOS_FAZENDA = [
   },
   {
     nivel: 2, nome: 'Sítio',
-    libera: 'Fazendeiro, Morango, Abelha e Padaria',
+    libera: 'Obra da Vila, Fazendeiro, Morango, Abelha e Padaria',
     reqs: [
       { texto: 'Fazer 35 colheitas', prog: e => [Math.min(35, e.stats?.colheitas || 0), 35], rotulo: e => `35 colheitas (${Math.min(35, e.stats?.colheitas || 0)}/35)`, ok: e => (e.stats?.colheitas || 0) >= 35 },
       { texto: 'Construir o Moinho', atalho: 'loja:construcoes', ok: e => Boolean(e.fabricas?.moinho) },
@@ -113,6 +117,7 @@ export const MARCOS_FAZENDA = [
     libera: 'Café, Vaca, Laticínio, Confeitaria, Supervisor, Croissant e Cappuccino',
     reqs: [
       reqSelos(12),
+      reqObra(1, 'Poço da Praça'),
       { texto: 'Construir a Cafeteria', atalho: 'loja:construcoes', ok: e => Boolean(e.fabricas?.cafeteria) },
       { texto: 'Plantar 2 árvores no Pomar', atalho: 'loja:pomar', prog: e => [Math.min(2, e.arvores?.length || 0), 2], rotulo: e => `2 árvores (${Math.min(2, e.arvores?.length || 0)}/2)`, ok: e => (e.arvores?.length || 0) >= 2 },
       { texto: 'Ampliar terreno (Nv. 1)', atalho: 'loja:melhorias', prog: e => [Math.min(1, e.niveis?.terreno || 0), 1], rotulo: e => `Terreno Nv.1 (${Math.min(1, e.niveis?.terreno || 0)}/1)`, ok: e => (e.niveis?.terreno || 0) >= 1 },
@@ -126,6 +131,7 @@ export const MARCOS_FAZENDA = [
     libera: 'Uva, Abacaxi, Porco, Cozinha Rústica, Ministro, Banquete Gourmet e receitas de topo',
     reqs: [
       reqSelos(24),
+      reqObra(3, 'Armazém Comunitário'),
       { texto: 'Laticínio e Confeitaria', atalho: 'loja:construcoes', prog: e => [(e.fabricas?.laticinio ? 1 : 0) + (e.fabricas?.confeitaria ? 1 : 0), 2], rotulo: e => `Laticínio + Confeitaria (${(e.fabricas?.laticinio ? 1 : 0) + (e.fabricas?.confeitaria ? 1 : 0)}/2)`, ok: e => Boolean(e.fabricas?.laticinio && e.fabricas?.confeitaria) },
       { texto: 'Ter 4 Vacas', atalho: 'loja:bichos', prog: e => [Math.min(4, e.bichos?.vaca?.length || 0), 4], rotulo: e => `4 Vacas (${Math.min(4, e.bichos?.vaca?.length || 0)}/4)`, ok: e => (e.bichos?.vaca?.length || 0) >= 4 },
       { texto: 'Ter 16 canteiros', atalho: 'loja:melhorias', prog: e => [Math.min(16, e.canteiros?.length || 0), 16], rotulo: e => `16 canteiros (${Math.min(16, e.canteiros?.length || 0)}/16)`, ok: e => (e.canteiros?.length || 0) >= 16 },
@@ -4581,9 +4587,9 @@ export function premiarTroca(a, b, chaveA, chaveB, agora) {
   return { a: darVales(a, 1, agora), b: darVales(b, 1, agora) };
 }
 
-// ==== Social Cooperativo: Cooperativa da Vila (Marco 3), Pedidos da Vizinhança (Marco 2), Regar e NPCs do Balcão ====
+// ==== Social Cooperativo: Cooperativa da Vila (Marco 2), Pedidos da Vizinhança (Marco 2), Regar e NPCs do Balcão ====
 
-export const VILA_MARCO = 3;
+export const VILA_MARCO = 2;
 export const VILA_DOACAO_DIA = 35;
 export const VILA_MIN_ESTRELA = 150;
 export const VILA_PONTOS = {
@@ -4594,14 +4600,16 @@ export const VILA_PONTOS = {
 // (2 coins) dão 1 ponto, 2 sucos dão 8 e 2 tortas tropicais, 30. Direto pelo valor, uma torta fecharia o dia sozinha.
 export const porcaoDoacao = item => ehMaterial(item) ? 1 : ehCultura(item) ? 5 : 2;
 export const pontosDoacao = item => ehMaterial(item) ? VILA_PONTOS.material : Math.max(1, Math.round(Math.sqrt(valorDe(item) * porcaoDoacao(item))));
+// metaBase é por pessoa que já pode ajudar. prazo: dias de temporada até a obra sair sozinha, se faltar ponto.
 export const COOPERATIVA_ESTAGIOS = [
   { nivel: 0, nome: 'Canteiro de Obras',   sprite: 'cassino/vila_0_obra.png',      metaBase: 0,    buff: 'A obra da Colheita está começando!' },
-  { nivel: 1, nome: 'Poço da Praça',       sprite: 'cassino/vila_1_poco.png',      metaBase: 120,  buff: '+5% velocidade nos canteiros pra todos' },
-  { nivel: 2, nome: 'Fonte dos Amigos',    sprite: 'cassino/vila_2_fonte.png',     metaBase: 320,  buff: '+10% coins no Balcão pra todos' },
-  { nivel: 3, nome: 'Armazém Comunitário', sprite: 'cassino/vila_3_armazem.png',   metaBase: 620,  buff: '+1 vaga extra na Barraquinha pra todos' },
-  { nivel: 4, nome: 'Praça da Vila',       sprite: 'cassino/vila_4_praca.png',     metaBase: 1000, buff: '+8% velocidade nas fábricas pra todos' },
-  { nivel: 5, nome: 'Monumento Fartus',    sprite: 'cassino/vila_5_monumento.png', metaBase: 1500, buff: '+1 ★ bônus no fim da temporada (≥ 150 pts)' },
+  { nivel: 1, nome: 'Poço da Praça',       sprite: 'cassino/vila_1_poco.png',      metaBase: 110,  prazo: 6,  buff: '+5% velocidade nos canteiros pra todos' },
+  { nivel: 2, nome: 'Fonte dos Amigos',    sprite: 'cassino/vila_2_fonte.png',     metaBase: 250,  prazo: 10, buff: '+10% coins no Balcão pra todos' },
+  { nivel: 3, nome: 'Armazém Comunitário', sprite: 'cassino/vila_3_armazem.png',   metaBase: 430,  prazo: 14, buff: '+1 vaga extra na Barraquinha pra todos' },
+  { nivel: 4, nome: 'Praça da Vila',       sprite: 'cassino/vila_4_praca.png',     metaBase: 700,  prazo: 21, buff: '+8% velocidade nas fábricas pra todos' },
+  { nivel: 5, nome: 'Monumento Fartus',    sprite: 'cassino/vila_5_monumento.png', metaBase: 1050, prazo: 28, buff: '+1 ★ bônus no fim da temporada (≥ 150 pts)' },
 ];
+export const nivelVilaPrazo = ms => COOPERATIVA_ESTAGIOS.filter(s => s.prazo && ms >= s.prazo * DIA).length;
 // nivelMin: o maior nível já alcançado na temporada. A meta cresce com quem está ativo,
 // então sem isso a Vila descia de nível (e perdia os bônus) quando mais amigos voltavam a jogar.
 export function estagioVila(pontos, ativos = 1, nivelMin = 0) {
@@ -4657,7 +4665,7 @@ export const APLAUSOS_DIA = 5;
 
 export function doarParaVila(e, item, agora) {
   virarDia(e, agora);
-  if (marcoFazenda(e) < VILA_MARCO) return { ok: false, erro: `A Cooperativa da Vila libera no Marco ${VILA_MARCO} (Estância).` };
+  if (marcoFazenda(e) < VILA_MARCO) return { ok: false, erro: `A Cooperativa da Vila libera no Marco ${VILA_MARCO} (${MARCOS_FAZENDA[VILA_MARCO - 1].nome}).` };
   if (!ehNegociavel(item)) return { ok: false, erro: 'Escolha um item pra doar.' };
   const usado = e.vilaDoacaoHoje || 0;
   if (usado >= VILA_DOACAO_DIA) return { ok: false, erro: `Você já doou o máximo de hoje (${VILA_DOACAO_DIA} pts). Amanhã tem mais!` };

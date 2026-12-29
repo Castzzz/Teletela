@@ -273,7 +273,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     if (agora() >= temporada.fim) encerrarTemporada();
   }
   verificarTemporada();
-  const relogio = setInterval(verificarTemporada, 60e3);
+  const relogio = setInterval(() => { verificarTemporada(); garantirVila(); }, 60e3); // a obra com prazo sai na hora certa
   relogio.unref?.();
 
   function atribuirPerfilDropBalanceado(e) {
@@ -340,7 +340,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     };
   }
 
-  // ---- Cooperativa da Vila (Marco 3), Pedidos da Vizinhança (Marco 2) e Mural Vivo ----
+  // ---- Cooperativa da Vila (Marco 2), Pedidos da Vizinhança (Marco 2) e Mural Vivo ----
   function perfilMeta(k, nomeFallback = 'Alguém') {
     const p = perfilDe(k);
     const nomeJ = jogadores.get(k)?.nome || nomeFallback;
@@ -349,16 +349,31 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     if (p?.avatarV) { out.avatarV = p.avatarV; if (p.avatarCrop) out.avatarCrop = p.avatarCrop; }
     return out;
   }
+  // Só quem já pode ajudar sobe a meta. Contando toda conta vista em 7 dias, o recomeço (que marca todas como vistas)
+  // pedia ponto de 10 pessoas com 4 jogando, e a 1ª obra saía depois de a fazenda acabar.
   function ativosVila() {
     const t = agora();
-    const n = [...jogadores].filter(([k, j]) => !Object.hasOwn(DEMOS, k) && (j.estado.visto ?? j.estado.ultimo ?? 0) >= t - 7 * R.DIA).length;
+    const n = [...jogadores].filter(([k, j]) => !Object.hasOwn(DEMOS, k) && (j.estado.visto ?? j.estado.ultimo ?? 0) >= t - 7 * R.DIA && R.marcoFazenda(j.estado) >= R.VILA_MARCO).length;
     return Math.max(1, Math.min(10, n));
   }
   function garantirVila() {
     if (!vila || vila.temporada !== temporada.numero) {
       vila = { temporada: temporada.numero, pontos: 0, nivel: 0, contribuicoes: {} };
     }
+    // Passou do prazo: a obra sai sozinha, senão quem depende dela no Marco ficaria preso.
+    const porPrazo = R.nivelVilaPrazo(agora() - temporada.inicio);
+    if (porPrazo > R.estagioVila(vila.pontos, ativosVila(), vila.nivel).nivel) {
+      vila.nivel = porPrazo;
+      invalidarJornal();
+      salvar();
+      avisarVila(R.COOPERATIVA_ESTAGIOS[porPrazo]);
+    }
     return vila;
+  }
+  function avisarVila(st, por = null) {
+    for (const sockets of conectados.values()) {
+      for (const s of sockets) s.emit('cassino-vila-subiu', { nivel: st.nivel, nome: st.nome, buff: st.buff, sprite: st.sprite, por });
+    }
   }
   function sincronizarVilaNoEstado(chave, e) {
     const v = garantirVila();
@@ -390,9 +405,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     salvar();
     if (depois.nivel > antes) {
       registrarMural('vila', chave, nomeJ, `concluiu ${depois.atual.nome} (Vila Nv. ${depois.nivel})!`);
-      for (const sockets of conectados.values()) {
-        for (const s of sockets) s.emit('cassino-vila-subiu', { nivel: depois.nivel, nome: depois.atual.nome, buff: depois.atual.buff, sprite: depois.atual.sprite, por: nomeJ || 'Alguém' });
-      }
+      avisarVila(depois.atual, nomeJ || 'Alguém');
       return { subiu: true, estagio: depois.atual };
     }
     return { subiu: false, estagio: depois.atual };
@@ -419,6 +432,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       pontos: v.pontos,
       metaAtual: st.metaAtual,
       metaProx: st.metaProx,
+      prontaEm: st.prox ? temporada.inicio + st.prox.prazo * R.DIA : null,
       pct: Math.round(st.pct),
       ativos: st.ativos,
       meusPontos: v.contribuicoes[chave] || 0,
