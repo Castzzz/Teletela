@@ -449,7 +449,8 @@ const socket = io(SERVER_URL, {
       if (response.ok && profileCredential) proof = await profileProof(profileCredential, SERVER_URL, (await response.json()).challenge);
     } catch (_) { /* Servidores antigos continuam usando a credencial por sala. */ }
     cb({
-    recursos: ['gravacao'], // o servidor só deixa gravar se todo mundo na call vê o REC
+    // gravacao: o servidor só deixa gravar se todo mundo na call vê o REC. perfil-leve: foto, banner e som da conta vêm por endereço
+    recursos: ['gravacao', 'perfil-leve'],
     presence: savedPresence(prefs),
     invisible: savedPresence(prefs) === 'offline',
     accountToken: accountSession(prefs, SERVER_URL)?.token || '',
@@ -3040,8 +3041,21 @@ socket.on('typing', ({ userId, name, scope, channelId } = {}) => {
 
 // ---------- Exportar / importar perfil (trocar de PC sem perder nada) ----------
 function setupProfileTransfer() {
-  $('#btn-profile-export')?.addEventListener('click', () => {
-    const data = { app: 'teletela', tipo: 'perfil', versao: 2, accessIdentity: profileCredential, exportadoEm: new Date().toISOString(), profile: { ...myProfile } };
+  $('#btn-profile-export')?.addEventListener('click', async () => {
+    const profile = { ...myProfile };
+    // Com conta, foto, banner e som são endereços do servidor: o arquivo precisa levar o conteúdo.
+    try {
+      for (const key of ['avatar', 'banner', 'joinSound']) {
+        if (!profile[key] || profile[key].startsWith('data:')) continue;
+        const resposta = await fetch(profile[key], { signal: AbortSignal.timeout(20000) });
+        if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+        profile[key] = await readAsDataUrl(await resposta.blob());
+      }
+    } catch (err) {
+      console.warn('[Perfil] Exportar:', err);
+      return showToast('Não deu para baixar sua foto, banner ou som. Confira a conexão e exporte de novo.', 'error');
+    }
+    const data = { app: 'teletela', tipo: 'perfil', versao: 2, accessIdentity: profileCredential, exportadoEm: new Date().toISOString(), profile };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -5514,6 +5528,10 @@ function setupProfileSettings() {
       } else {
         if (await savePrefs({ profile: draft }) === false) throw new Error('Não deu para salvar o perfil neste aparelho.');
         socket.emit('update-profile', { ...draft, profileId: draft.id });
+      }
+      // Mídia que não mudou fica com o endereço de agora: o do rascunho morre se a conexão caiu com o editor aberto.
+      for (const key of session ? ['avatar', 'banner', 'joinSound'] : []) {
+        if (draft[key] && !draft[key].startsWith('data:')) delete draft[key];
       }
       Object.assign(myProfile, draft);
       appState.myUser.name = myProfile.name;

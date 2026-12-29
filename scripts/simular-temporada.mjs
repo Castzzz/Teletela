@@ -7,6 +7,7 @@
 //   VIP=…, PRATO=…          outros preços da Sala VIP e outra velocidade da cozinha do bar (ver abaixo)
 //   COPAS=1                 compara as copas do Cassino e do Império: quanto cada uma muda o F$ ou as coins de um dia
 //   DA=copa_mao.clique=0.9,…    troca o número de um poder, pra testar antes de mexer nas regras
+//   DIAS=7                   só os primeiros dias (roda em segundos)
 //   DETALHE=1                mostra o que ficou faltando em cada conta
 //   FASES=1                  começo, meio e fim: quanto dura cada fase e quanta coisa nova aparece nela
 //   TESTE='{…}'              outras regras sem mexer no jogo: precos {poker: 9e11}, marcos {"4": {"Cargas": 12}},
@@ -15,7 +16,7 @@ import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import * as R from '../public/cassino-regras.js';
 
-const K = R.CK, DIAS = 30, SETE = process.env.SETE || 'atual';
+const K = R.CK, DIAS = Number(process.env.DIAS) || 30, SETE = process.env.SETE || 'atual';
 // Pra testar outros valores sem mexer nas regras: VIP=sala,bacará,roleta,poker (em trilhões) e PRATO=teto de pratos por hora.
 if (process.env.VIP) {
   const v = process.env.VIP.split(',').map(x => x * 1e12), ids = ['bacara', 'roletavip', 'pokervip'];
@@ -32,12 +33,12 @@ for (const [id, v] of Object.entries(TESTE.precos || {})) {
 }
 for (const [k, v] of Object.entries(TESTE.k || {})) Object.assign(K[k], v); // ex.: {"k": {"FILA": {"teto": 2.16e7}}}
 (TESTE.maestria || []).forEach((h, i) => { R.MAESTRIA_METAS[i] = h * R.HORA; });
-const CONTA_MARCO = { dias: e => e.clicker?.stats?.dias || 0, Cargas: e => e.stats?.cargas || 0, produ: e => e.stats?.fabricas || 0, colheitas: e => e.stats?.colheitas || 0, canteiros: e => e.canteiros?.length || 0, terreno: e => e.niveis?.terreno || 0,
+const CONTA_MARCO = { selos: R.selosDe, Cargas: e => e.stats?.cargas || 0, produ: e => e.stats?.fabricas || 0, colheitas: e => e.stats?.colheitas || 0, canteiros: e => e.canteiros?.length || 0, terreno: e => e.niveis?.terreno || 0,
   Vacas: e => e.bichos?.vaca?.length || 0, 'Maestria ★★': e => Object.keys(R.FABRICAS).filter(f => R.nivelMaestria(e, f) >= 2).length };
 for (const [nivel, metas] of Object.entries(TESTE.marcos || {})) for (const [k, n] of Object.entries(metas)) {
   const reqs = R.MARCOS_FAZENDA[nivel - 1].reqs, v = CONTA_MARCO[k];
   let r = reqs.find(x => x.texto.includes(k));
-  if (!r && k === 'dias') reqs.push(r = { texto: 'dias diferentes' });
+  if (!r && k === 'selos') reqs.push(r = { texto: 'selos' });
   if (!r || !v) throw Error(`Marco ${nivel} sem ${k}`);
   Object.assign(r, { ok: e => v(e) >= n, rotulo: e => `${k} (${Math.min(n, v(e))}/${n})`, prog: e => [Math.min(n, v(e)), n] });
 }

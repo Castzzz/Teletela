@@ -168,13 +168,18 @@ test('protocolo cadastra o perfil confirmado pelo servidor e não aceita token i
     banner: 'data:image/gif;base64,BBBB',
     joinSound: 'data:audio/ogg;base64,CCCC',
   });
-  const loggedMidia = mockSocket({ accountToken: result.token });
+  const loggedMidia = mockSocket({ accountToken: result.token, recursos: ['gravacao', 'perfil-leve'] });
   loggedMidia.data = { user: { avatar: { mime: 'image/png', data: Buffer.from([1]) }, avatarV: 111, banner: { mime: 'image/gif', data: Buffer.from([2]) }, bannerV: 222, joinSound: { mime: 'audio/ogg', data: Buffer.from([3]) }, joinSoundV: 333 } };
   installAccountHandlers({ socket: loggedMidia, store, user: loggedMidia.data.user, getProfile: () => serverProfile, limit: () => false });
   const pMidia = loggedMidia.sent[0].payload.profile;
   assert.equal(pMidia.avatar, `/api/avatar/${encodeURIComponent(loggedMidia.id)}?v=111`);
   assert.equal(pMidia.banner, `/api/banner/${encodeURIComponent(loggedMidia.id)}?v=222`);
   assert.equal(pMidia.joinSound, `/api/join-sound/${encodeURIComponent(loggedMidia.id)}?v=333`);
+  // App que ainda não atualizou não entende o endereço: continua recebendo a foto inteira
+  const antigo = mockSocket({ accountToken: result.token, recursos: ['gravacao'] });
+  antigo.data = loggedMidia.data;
+  installAccountHandlers({ socket: antigo, store, user: antigo.data.user, getProfile: () => serverProfile, limit: () => false });
+  assert.equal(antigo.sent[0].payload.profile.avatar, 'data:image/png;base64,AAAA');
 
   assert.equal((await logged.request('account-logout', {})).success, true);
   assert.equal(store.resolveSession(result.token), null);

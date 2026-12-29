@@ -23,7 +23,7 @@ const DICAS = [
     quando: (e, x) => K.IDS.some(id => e.clicker.maq[id] > 0 && !e.clicker.ger[id] && K.custoGerente(id) <= x.fat) },
   { id: 'andar', grupo: 'Cassino', titulo: 'Andares', cena: 'cassino', alvo: '.ck-elevador', caderno: 'O prédio tem quatro andares, cada um com jogos que rendem muito mais que os de baixo. Você compra com F$ e troca de andar pelo elevador.', texto: 'O prédio tem mais andares, cada um com jogos que rendem muito mais. Você já tá quase abrindo o próximo!',
     quando: (e, x) => { const a = K.proximoAndar(e.clicker); return Boolean(a) && x.fat >= a.custo * .5; } },
-  { id: 'fila', grupo: 'Cassino', titulo: 'Fila na porta', cena: 'cassino', alvo: '.ck-placar', caderno: 'Cada hora fora vira 15 minutos rendendo o dobro na volta, até 6 horas.', texto: 'Enquanto você esteve fora juntou fila na porta. Agora tudo rende o dobro por um tempo, aproveita!',
+  { id: 'fila', grupo: 'Cassino', titulo: 'Fila na porta', cena: 'cassino', alvo: '.ck-placar', caderno: 'Ficou 4 horas ou mais fora? Cada hora vira 15 minutos rendendo o dobro na volta, até 6 horas.', texto: 'Enquanto você esteve fora juntou fila na porta. Agora tudo rende o dobro por um tempo, aproveita!',
     quando: (e, x) => K.temFila(e.clicker, x.t) },
   { id: 'arrumar', grupo: 'Cassino', titulo: 'Arrumar o salão', cena: 'cassino', alvo: '.cassino-editar', texto: 'Em Editar você arrasta as mesas. Cada jogo tem um lugar preferido que dá bônus, e a dica aparece ali mesmo.',
     quando: e => K.IDS.filter(id => e.clicker.maq[id] > 0).length >= 3 },

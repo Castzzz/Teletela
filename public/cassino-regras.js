@@ -70,11 +70,15 @@ export const MELHORIAS = {
 export const HORTA_CANTEIROS = 10;
 
 // ---- Marcos de progressão da fazenda (5 estágios calibrados para ~21 dias na temporada de 30 dias) ----
-// O ritmo vem dos dias de presença, que são iguais pra quem joga 8 h ou 15 min. Só com quantidade (cargas,
-// produções) quem jogava muito fechava em 5 dias e quem jogava pouco não chegava no Marco 5.
-// Simulado: Marco 5 no dia 12 (8 h e 2 h por dia), 15 (15 min por dia) e uns 20 (dia sim, dia não).
+// O ritmo vem dos selos, que são iguais pra quem joga 8 h ou 15 min: cada dia que a pessoa aparece vale 2 e a
+// missão do dia vale mais 1. Só com quantidade (cargas, produções) quem jogava muito fechava em 5 dias e quem
+// jogava pouco não chegava no Marco 5; só com dias, a lista ficava pronta e sobrava esperar (reclamação do neves).
+// Quem faz a missão todo dia junta os 24 selos do Marco 5 no dia 8; quem só aparece, no dia 12, como antes.
 // Derivado do estado real (infra + ações reais) + e.marcoMax (nunca regride um Marco já atingido na temporada).
-const diasDe = e => e.clicker?.stats?.dias || 0;
+export const SELOS = { dia: 2, missao: 1 };
+export const selosDe = e => (e.clicker?.stats?.dias || 0) * SELOS.dia + (e.stats?.missoes || 0) * SELOS.missao;
+const reqSelos = n => ({ texto: `Juntar ${n} selos: cada dia que você aparece vale ${SELOS.dia} e a missão do dia vale mais ${SELOS.missao}`, dica: `Cada dia vale ${SELOS.dia}, a missão do dia mais ${SELOS.missao}`,
+  prog: e => [Math.min(n, selosDe(e)), n], rotulo: e => `${n} selos (${Math.min(n, selosDe(e))}/${n})`, ok: e => selosDe(e) >= n });
 const qtdMaestrias = (e, niv) => Object.keys(FABRICAS).filter(f => nivelMaestria(e, f) >= niv).length;
 export const MARCOS_FAZENDA = [
   {
@@ -96,7 +100,7 @@ export const MARCOS_FAZENDA = [
     nivel: 3, nome: 'Estância',
     libera: 'Laranja, Cafeteria & Sucos, Tratador e Pomar (Laranjeira)',
     reqs: [
-      { texto: 'Aparecer em 3 dias diferentes', prog: e => [Math.min(3, diasDe(e)), 3], rotulo: e => `Aparecer em 3 dias (${Math.min(3, diasDe(e))}/3)`, ok: e => diasDe(e) >= 3 },
+      reqSelos(6),
       { texto: 'Construir a Padaria', atalho: 'loja:construcoes', ok: e => Boolean(e.fabricas?.padaria) },
       { texto: '60 produções nas fábricas', prog: e => [Math.min(60, e.stats?.fabricas || 0), 60], rotulo: e => `60 produções (${Math.min(60, e.stats?.fabricas || 0)}/60)`, ok: e => (e.stats?.fabricas || 0) >= 60 },
       { texto: 'Ter 10 canteiros', atalho: 'loja:melhorias', prog: e => [Math.min(10, e.canteiros?.length || 0), 10], rotulo: e => `10 canteiros (${Math.min(10, e.canteiros?.length || 0)}/10)`, ok: e => (e.canteiros?.length || 0) >= 10 },
@@ -108,7 +112,7 @@ export const MARCOS_FAZENDA = [
     nivel: 4, nome: 'Fazenda',
     libera: 'Café, Vaca, Laticínio, Confeitaria, Supervisor, Croissant e Cappuccino',
     reqs: [
-      { texto: 'Aparecer em 6 dias diferentes', prog: e => [Math.min(6, diasDe(e)), 6], rotulo: e => `Aparecer em 6 dias (${Math.min(6, diasDe(e))}/6)`, ok: e => diasDe(e) >= 6 },
+      reqSelos(12),
       { texto: 'Construir a Cafeteria', atalho: 'loja:construcoes', ok: e => Boolean(e.fabricas?.cafeteria) },
       { texto: 'Plantar 2 árvores no Pomar', atalho: 'loja:pomar', prog: e => [Math.min(2, e.arvores?.length || 0), 2], rotulo: e => `2 árvores (${Math.min(2, e.arvores?.length || 0)}/2)`, ok: e => (e.arvores?.length || 0) >= 2 },
       { texto: 'Ampliar terreno (Nv. 1)', atalho: 'loja:melhorias', prog: e => [Math.min(1, e.niveis?.terreno || 0), 1], rotulo: e => `Terreno Nv.1 (${Math.min(1, e.niveis?.terreno || 0)}/1)`, ok: e => (e.niveis?.terreno || 0) >= 1 },
@@ -121,7 +125,7 @@ export const MARCOS_FAZENDA = [
     nivel: 5, nome: 'Fazenda Fartus',
     libera: 'Uva, Abacaxi, Porco, Cozinha Rústica, Ministro, Banquete Gourmet e receitas de topo',
     reqs: [
-      { texto: 'Aparecer em 12 dias diferentes', prog: e => [Math.min(12, diasDe(e)), 12], rotulo: e => `Aparecer em 12 dias (${Math.min(12, diasDe(e))}/12)`, ok: e => diasDe(e) >= 12 },
+      reqSelos(24),
       { texto: 'Laticínio e Confeitaria', atalho: 'loja:construcoes', prog: e => [(e.fabricas?.laticinio ? 1 : 0) + (e.fabricas?.confeitaria ? 1 : 0), 2], rotulo: e => `Laticínio + Confeitaria (${(e.fabricas?.laticinio ? 1 : 0) + (e.fabricas?.confeitaria ? 1 : 0)}/2)`, ok: e => Boolean(e.fabricas?.laticinio && e.fabricas?.confeitaria) },
       { texto: 'Ter 4 Vacas', atalho: 'loja:bichos', prog: e => [Math.min(4, e.bichos?.vaca?.length || 0), 4], rotulo: e => `4 Vacas (${Math.min(4, e.bichos?.vaca?.length || 0)}/4)`, ok: e => (e.bichos?.vaca?.length || 0) >= 4 },
       { texto: 'Ter 16 canteiros', atalho: 'loja:melhorias', prog: e => [Math.min(16, e.canteiros?.length || 0), 16], rotulo: e => `16 canteiros (${Math.min(16, e.canteiros?.length || 0)}/16)`, ok: e => (e.canteiros?.length || 0) >= 16 },
@@ -238,6 +242,7 @@ export function registrarMissao(e, tipo, agora) {
   const antes = verMissao(e, agora);
   if (antes.tipo !== tipo || antes.pronta) return null;
   e.missao = { dia: diaDe(agora), feito: antes.feito + 1, premio: 0 };
+  if (e.missao.feito >= antes.meta) contarStat(e, 'missoes');
   if (e.missao.feito >= antes.meta && e.clicker) {
     const c = e.clicker, producao = CK.fpsBase(c, ctxClicker(e, agora)) * 60 * MISSAO.minutos;
     e.missao.premio = Math.max(MISSAO.piso, Math.floor(Math.min(producao, c.total * MISSAO.teto) * (1 + arvore(e, 'missao'))));
@@ -2481,7 +2486,7 @@ export function receberAjuda(e, valor) {
 
 // Só no servidor de teste: faz o tempo "ter passado" recuando todas as marcas.
 export function recuarTempo(e, ms) {
-  e.inicio -= ms; e.ultimo -= ms; if (e.visto != null) e.visto -= ms;
+  e.inicio -= ms; e.ultimo -= ms; if (e.visto != null) e.visto -= ms; if (e.presente != null) e.presente -= ms;
   for (const c of e.canteiros) if (c) c.plantado -= ms;
   for (const lista of Object.values(e.bichos || {})) for (const b of lista) if (b.comeu != null) b.comeu -= ms;
   for (const f of Object.values(e.fabricas || {})) for (const p of f.fila) p.fim -= ms;
@@ -4583,8 +4588,12 @@ export const VILA_DOACAO_DIA = 35;
 export const VILA_MIN_ESTRELA = 150;
 export const VILA_PONTOS = {
   caixa: 8, arvore: 6, pedido: 6, pedidoMax: 18, regar: 5, carga: 6, banquete: 15, aplauso: 2,
-  cultura5: 5, item2: 8, material1: 12,
+  material: 12,
 };
+// Doação pra obra: a porção de cada tipo e os pontos dela. Os pontos crescem com a raiz do valor em coins: 2 rações
+// (2 coins) dão 1 ponto, 2 sucos dão 8 e 2 tortas tropicais, 30. Direto pelo valor, uma torta fecharia o dia sozinha.
+export const porcaoDoacao = item => ehMaterial(item) ? 1 : ehCultura(item) ? 5 : 2;
+export const pontosDoacao = item => ehMaterial(item) ? VILA_PONTOS.material : Math.max(1, Math.round(Math.sqrt(valorDe(item) * porcaoDoacao(item))));
 export const COOPERATIVA_ESTAGIOS = [
   { nivel: 0, nome: 'Canteiro de Obras',   sprite: 'cassino/vila_0_obra.png',      metaBase: 0,    buff: 'A obra da Colheita está começando!' },
   { nivel: 1, nome: 'Poço da Praça',       sprite: 'cassino/vila_1_poco.png',      metaBase: 120,  buff: '+5% velocidade nos canteiros pra todos' },
@@ -4652,8 +4661,7 @@ export function doarParaVila(e, item, agora) {
   if (!ehNegociavel(item)) return { ok: false, erro: 'Escolha um item pra doar.' };
   const usado = e.vilaDoacaoHoje || 0;
   if (usado >= VILA_DOACAO_DIA) return { ok: false, erro: `Você já doou o máximo de hoje (${VILA_DOACAO_DIA} pts). Amanhã tem mais!` };
-  const qtd = ehMaterial(item) ? 1 : ehCultura(item) ? 5 : 2;
-  const pts = ehMaterial(item) ? VILA_PONTOS.material1 : ehCultura(item) ? VILA_PONTOS.cultura5 : VILA_PONTOS.item2;
+  const qtd = porcaoDoacao(item), pts = pontosDoacao(item);
   if (quanto(e, item) < qtd - 1e-9) return { ok: false, erro: `Precisa de ${qtd}× ${nomeDe(item)} pra doar.` };
   const ganhoPts = Math.min(pts, VILA_DOACAO_DIA - usado);
   tirar(e, item, qtd);

@@ -165,11 +165,13 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   const ativo = () => !palco.hidden && aba === 'cassino';
   // Sons: os do pacote de cassino (fichas, pote), sons reais da fazenda (OGG) e notas leves.
   // Seguem o botão de som da mesa e o ensurdecer, como no 21 e no poker.
-  const tocar = criarSons(appState, ativo);
+  const LS_EFEITOS_VOL = 'telinha.cassino.efeitosVol';
+  let efeitosVol = Math.max(0, Math.min(100, Number(localStorage.getItem(LS_EFEITOS_VOL) ?? 100) || 0));
+  const tocar = criarSons(appState, ativo, () => efeitosVol / 100);
   const sfxFazCache = {};
   const SFX_FAZ_GANHO = 0.42;
   function tocarFaz(nome, vol = 0.45, taxa = 1) {
-    if (!ativo() || appState?.myUser?.isDeafened) return;
+    if (!ativo() || appState?.myUser?.isDeafened || !efeitosVol) return;
     try {
       let base = sfxFazCache[nome];
       if (!base) {
@@ -177,7 +179,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         sfxFazCache[nome] = base;
       }
       const a = base.cloneNode();
-      a.volume = Math.max(0, Math.min(1, vol * SFX_FAZ_GANHO));
+      a.volume = Math.max(0, Math.min(1, vol * SFX_FAZ_GANHO * efeitosVol / 100));
       if (taxa !== 1) a.playbackRate = taxa;
       a.play().catch(() => {});
     } catch {}
@@ -193,6 +195,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const sl = $('.cassino-musica-vol');
     if (bt) bt.setAttribute('aria-pressed', String(musicaOn && musicaVol > 0));
     if (sl && Number(sl.value) !== musicaVol) sl.value = String(musicaVol);
+    const ef = $('.cassino-efeitos-vol');
+    if (ef && Number(ef.value) !== efeitosVol) ef.value = String(efeitosVol);
   }
   // Temporada 2: o cassino tem a dele (jazz, CC0, cassino/sons/LICENCA-cassino.txt); o mesmo
   // botão e volume valem pras duas, e só toca a da cena que está aberta.
@@ -365,7 +369,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     return r.resultado || {};
   }
   async function ver() {
-    const r = await pedir('ver');
+    const r = await pedir('ver', { fundo: !ativo() }); // com o cassino fechado, não começa a fila na porta
     if (r.erro && !r.estado) { erroConta = r.erro; desenhar(); }
   }
 
@@ -701,10 +705,10 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
             const label = r.rotulo ? r.rotulo(x) : r.texto;
             const cli = !ok && r.atalho;
             const tag = cli ? 'button' : 'div';
-            const attrs = cli ? `type="button" class="marco-w-item clicavel" data-marco-atalho="${r.atalho}" title="Ir para ${esc(r.texto)}"` : `class="marco-w-item${ok ? ' ok' : ''}"`;
+            const attrs = cli ? `type="button" class="marco-w-item clicavel" data-marco-atalho="${r.atalho}" title="Ir para ${esc(r.texto)}"` : `class="marco-w-item${ok ? ' ok' : ''}"${r.dica ? ` title="${esc(r.texto)}"` : ''}`;
             return `<${tag} ${attrs}>`
               + `<span class="marco-w-chk">${ok ? '✓' : '○'}</span>`
-              + `<span class="marco-w-txt"><span>${esc(label)}</span>`
+              + `<span class="marco-w-txt"><span>${esc(label)}</span>${!ok && r.dica ? `<small>${esc(r.dica)}</small>` : ''}`
               + (pr ? `<span class="marco-w-bar"><i style="width:${pctR}%"></i></span>` : '')
               + `</span>`
               + (cli ? '<span class="marco-w-seta">→</span>' : '')
@@ -5485,10 +5489,10 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     let gavetaDoarHtml = '';
     if (gavetaDoar && v.podeParticipar && v.doacaoHoje < v.doacaoMax) {
       const opcoesDoar = [
-        ...Object.keys(R.MATERIAIS).filter(k => Math.floor(R.quanto(e, k)) >= 1).map(k => ({ k, qtd: 1, pts: R.VILA_PONTOS.material1 })),
-        ...Object.keys(R.ITENS).filter(k => Math.floor(R.quanto(e, k)) >= 2).map(k => ({ k, qtd: 2, pts: R.VILA_PONTOS.item2 })),
-        ...Object.keys(R.CULTURAS).filter(k => Math.floor(R.quanto(e, k)) >= 5).map(k => ({ k, qtd: 5, pts: R.VILA_PONTOS.cultura5 })),
-      ].slice(0, 12);
+        ...Object.keys(R.MATERIAIS).filter(k => Math.floor(R.quanto(e, k)) >= 1).map(k => ({ k, qtd: 1, pts: R.pontosDoacao(k) })),
+        ...Object.keys(R.ITENS).filter(k => Math.floor(R.quanto(e, k)) >= 2).map(k => ({ k, qtd: 2, pts: R.pontosDoacao(k) })),
+        ...Object.keys(R.CULTURAS).filter(k => Math.floor(R.quanto(e, k)) >= 5).map(k => ({ k, qtd: 5, pts: R.pontosDoacao(k) })),
+      ].sort((a, b) => b.pts - a.pts);
       gavetaDoarHtml = `<div class="jornal-gaveta vila-doar-box">`
         + (opcoesDoar.length
           ? `<div class="vila-doar-chips">${opcoesDoar.map(o => `<button type="button" class="vila-doar-btn" data-doar-vila="${o.k}" title="Doar ${o.qtd}× ${R.nomeDe(o.k)} (+${o.pts} pts)"><span class="mini" style="${iconeItem(o.k, 1.3)}"></span><span>${o.qtd}× ${R.nomeDe(o.k)}</span><b>+${o.pts}</b></button>`).join('')}</div>`
@@ -7176,6 +7180,12 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     }
     sincronizarMusicaFazenda();
   });
+  $('.cassino-efeitos-vol')?.addEventListener('input', ev => {
+    efeitosVol = Math.max(0, Math.min(100, Number(ev.target.value) || 0));
+    localStorage.setItem(LS_EFEITOS_VOL, String(efeitosVol));
+  });
+  // soltou o controle: um som pra ouvir como ficou
+  $('.cassino-efeitos-vol')?.addEventListener('change', () => tocar('fichas', 0, .25));
   $('.cassino-musica-vol')?.addEventListener('input', ev => {
     musicaVol = Math.max(0, Math.min(100, Number(ev.target.value) || 0));
     musicaOn = musicaVol > 0;

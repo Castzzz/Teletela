@@ -692,7 +692,12 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       const t = agora();
       const marcoAntes = R.marcoFazenda(j.estado);
       // o dono passou por aqui: o fazendeiro volta a trabalhar por mais as horas do cofre
-      if (j.estado.clicker && R.CK.chegar(j.estado.clicker, t - (j.estado.visto ?? t), t)) salvar(); // juntou fila na porta
+      // Fila na porta: conta desde a última vez que a pessoa estava mesmo num jogo (cassino, fazenda ou mesa).
+      // p.fundo é o app atualizando sozinho com o cassino fechado: conta o dia, mas não gasta nem corta a fila.
+      const fora = p.fundo === true ? 0 : t - (j.estado.presente ?? j.estado.visto ?? t);
+      if (j.estado.clicker && R.CK.chegar(j.estado.clicker, fora, t)) salvar();
+      if (p.fundo !== true) j.estado.presente = t;
+      else j.estado.presente ??= j.estado.visto ?? t; // o visto muda já abaixo
       j.estado.visto = t;
       const rodar = (fn, opcoes) => comFichas(chave, nome, j, fn, opcoes);
       let r = { ok: true };
@@ -1499,6 +1504,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     const cheia = pessoas >= R.MESA_CHEIA.pessoas ? R.MESA_CHEIA.mult : 1;
     const nivel = R.registrarFama(j.estado, tipo, quanto * cheia, agora());
     const missao = mesmaMao ? null : R.registrarMissao(j.estado, tipo, agora());
+    if (j.estado.clicker) R.CK.chegar(j.estado.clicker, agora() - (j.estado.presente ?? j.estado.visto ?? agora()), agora());
+    j.estado.presente = agora(); // jogar nas mesas também é estar aqui: não junta fila
     salvar();
     for (const s of conectados.get(chave) || []) {
       if (nivel) s.emit('cassino-fama', { tipo, nivel });

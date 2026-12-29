@@ -2054,9 +2054,13 @@ test('6.0: Marcos da fazenda (1 -> 2 -> 3 -> 4 -> 5) guiam a progressão com 5 c
   assert.equal(R.acoes.melhorar(e, 'terreno').ok, true);
   e.stats.cargas = 6;
   e.stats.fabricas = 200;
-  e.clicker.stats.dias = 6;
   e.maestria.moinho = R.MAESTRIA_METAS[1];
+  // Selos: 12 no Marco 4. O dia vale 2 e a missão do dia mais 1, então 4 dias com missão valem 6 dias só aparecendo.
+  e.clicker.stats.dias = 4; e.stats.missoes = 3;
+  assert.equal(R.marcoFazenda(e), 3, '11 selos ainda não bastam');
+  e.stats.missoes = 4;
   assert.equal(R.marcoFazenda(e), 4);
+  e.clicker.stats.dias = 6; e.stats.missoes = 0;
   assert.equal(R.acoes.construir(e, 'laticinio').ok, true);
   assert.equal(R.acoes.construir(e, 'confeitaria').ok, true);
   for (let k = 0; k < 4; k++) assert.equal(R.acoes.comprarBicho(e, 'vaca').ok, true);
@@ -2073,6 +2077,36 @@ test('6.0: Marcos da fazenda (1 -> 2 -> 3 -> 4 -> 5) guiam a progressão com 5 c
   assert.equal(R.acoes.construir(e, 'cozinha').ok, true);
   assert.equal(R.acoes.melhorar(e, 'coletor').ok, true);
   assert.equal(R.acoes.melhorar(e, 'horta').ok, true);
+});
+
+test('missão do dia dá um selo pros Marcos, uma vez por dia', () => {
+  const t = Date.UTC(2027, 0, 2, 16), e = R.novoEstado(t);
+  e.clicker ??= R.CK.novoClicker(t);
+  R.CK.chegar(e.clicker, 0, t);
+  assert.equal(R.selosDe(e), 2);
+  const m = R.missaoDoDia(R.diaDe(t));
+  for (let i = 0; i < m.meta - 1; i++) R.registrarMissao(e, m.tipo, t);
+  assert.equal(R.selosDe(e), 2, 'missão pela metade não conta');
+  for (let i = 0; i < 5; i++) R.registrarMissao(e, m.tipo, t);
+  assert.equal(R.selosDe(e), 3);
+});
+
+test('doação pra obra vale pelo item: ração dá quase nada e o limite do dia continua 35', () => {
+  assert.equal(R.pontosDoacao('racao'), 1);
+  assert.equal(R.pontosDoacao('suco_morango'), 8);
+  assert.equal(R.pontosDoacao('torta_tropical'), 30);
+  assert.equal(R.pontosDoacao('tabua'), 12);
+  // dentro de cada tipo, item mais caro nunca dá menos pontos
+  for (const lista of [Object.keys(R.ITENS), Object.keys(R.CULTURAS)]) {
+    const l = [...lista].sort((a, b) => R.valorDe(a) - R.valorDe(b)).map(R.pontosDoacao);
+    assert.deepEqual(l, [...l].sort((a, b) => a - b));
+  }
+  const t = Date.UTC(2027, 0, 2, 16), e = R.novoEstado(t);
+  e.marcoMax = 3; e.despensa = { racao: 10, torta_tropical: 10 };
+  assert.equal(R.doarParaVila(e, 'racao', t).pts, 1);
+  assert.equal(R.doarParaVila(e, 'torta_tropical', t).pts, 30);
+  assert.equal(R.doarParaVila(e, 'torta_tropical', t).pts, 4, 'só o que cabe no dia');
+  assert.match(R.doarParaVila(e, 'racao', t).erro, /máximo de hoje/);
 });
 
 test('6.0: receitas por Marco (toda fábrica nasce com 2-4 receitas ativas, bloqueio só na produção e livre no Bar)', () => {

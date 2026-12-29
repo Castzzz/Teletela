@@ -20,7 +20,7 @@ function montar({ teste = false } = {}) {
     const pedir = (acao, extra = {}) => { let r; ouvintes.cassino({ acao, ...extra }, x => { r = x; }); return r; };
     return { pedir, get saldo() { return fichas.resumo(nome).saldo; } };
   }
-  return { conectar, passar: ms => { relogio += ms; }, get agora() { return relogio; } };
+  return { conectar, cassino, passar: ms => { relogio += ms; }, get agora() { return relogio; } };
 }
 
 test('estado novo: 1 mesa de dominó no boteco, F$ entra e as máquinas não dão coins direto', () => {
@@ -704,12 +704,14 @@ test('personagens: 15 prêmios inteiros por dia, depois 1/10, e o que sobra fica
   assert.equal(atender('fiado', T0 + 21 * K.HORA).menor, false);
 });
 
-test('fila na porta: 15 min de ×2 por hora fora, até 6 h, vale junto com a baleia e sem supervisor', () => {
+test('fila na porta: 15 min de ×2 por hora fora, a partir de 4 h e até 6 h de fila, vale junto com a baleia e sem supervisor', () => {
   const novo = () => { const c = K.novoClicker(T0); c.maq.domino = 20; return c; };
   const c = novo();
   assert.equal(K.chegar(c, 30 * K.MIN, T0), 0, 'saiu rapidinho: nada');
+  assert.equal(K.chegar(c, 4 * K.HORA - 1, T0), 0, 'menos de 4 h: nada');
   assert.equal(K.chegar(c, 4 * K.HORA, T0), K.HORA);
-  assert.equal(K.chegar(c, 2 * K.HORA, T0 + K.MIN), 0, 'fila menor não corta a maior');
+  K.chegar(c, 8 * K.HORA, T0); assert.equal(K.chegar(c, 4 * K.HORA, T0 + K.MIN), 0, 'fila menor não corta a maior');
+  c.fila = null; K.chegar(c, 4 * K.HORA, T0);
   assert.equal(K.chegar(novo(), 200 * K.HORA, T0), 6 * K.HORA);
   // 2 h depois: 1 h em dobro e 1 h normal
   const fps = K.fpsBase(c, {});
@@ -734,6 +736,19 @@ test('servidor: voltar depois de horas junta fila e conta o dia', () => {
   assert.equal(c.stats.dias, 1, 'ainda é o mesmo dia');
   sala.passar(24 * K.HORA);
   assert.equal(ana.pedir('ver').estado.clicker.stats.dias, 2);
+});
+
+test('servidor: jogar nas mesas não é estar fora, e o app aberto com o cassino fechado não gasta a fila', () => {
+  const sala = montar(), ana = sala.conectar('Ana');
+  ana.pedir('ver');
+  // 6 h jogando 21, sem abrir o cassino
+  for (let i = 0; i < 6; i++) { sala.passar(K.HORA); sala.cassino.fama('Ana', 'vinte', 50); }
+  assert.ok(!ana.pedir('ver').estado.clicker.fila, 'estava aqui o tempo todo');
+  // 8 h fora: o app conecta sozinho, ela só abre o cassino 20 min depois
+  sala.passar(8 * K.HORA);
+  assert.ok(!ana.pedir('ver', { fundo: true }).estado.clicker.fila);
+  sala.passar(20 * K.MIN);
+  assert.equal(ana.pedir('ver').estado.clicker.fila.dura, (8 + 1 / 3) * 15 * K.MIN);
 });
 
 test('velha guarda e conquistas: mesa do boteco puxa a casa e conquista difícil vale mais', () => {

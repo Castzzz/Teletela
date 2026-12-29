@@ -87,8 +87,11 @@ function lightAccountProfile(profile, socket) {
 export function sendAccountState(socket, store) {
   const token = socket.handshake.auth?.accountToken;
   const session = store.resolveSession(token);
+  // App de antes da 6.2.1 usaria o endereço como se fosse a foto e ela sumiria: pra ele vai como sempre foi.
+  const leve = Array.isArray(socket.handshake.auth?.recursos) && socket.handshake.auth.recursos.includes('perfil-leve');
+  const profile = session?.profile || null;
   socket.emit('account-state', { supported: store.available, account: session?.account || null,
-    profile: lightAccountProfile(session?.profile || null, socket), sessionExpired: Boolean(token && !session) });
+    profile: leve ? lightAccountProfile(profile, socket) : profile, sessionExpired: Boolean(token && !session) });
 }
 
 // O servidor continua sendo o responsável pela identidade no handshake e pela revogação do SFU.

@@ -175,8 +175,9 @@ export function eventosInteiros(c, agora) {
 }
 
 // Fila na porta: enquanto você está fora junta freguês, e na volta tudo rende o dobro por um tempo
-// (15 min por hora fora, até 6 h). Vale mesmo que você saia de novo, até em jogo sem supervisor.
-export const FILA = { mult: 2, porHora: 15 * MIN, minimo: HORA, teto: 6 * HORA };
+// (15 min por hora fora, a partir de 4 h fora, até 6 h de fila). Vale mesmo que você saia de novo, até em jogo
+// sem supervisor. O mínimo era 1 h e a fila aparecia toda hora pra quem joga o dia inteiro.
+export const FILA = { mult: 2, porHora: 15 * MIN, minimo: 4 * HORA, teto: 6 * HORA };
 export function chegar(c, fora, agora) {
   const dia = diaBrasilia(agora);
   if (c.ultDia !== dia) { c.ultDia = dia; c.stats.dias = (c.stats.dias || 0) + 1; conferirConquistas(c); }
