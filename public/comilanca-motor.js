@@ -49,7 +49,7 @@ const ESP_PIPOCA = { curinga: 0.0046, nivel: 0.00090, prisma: 0.00011, bomba: 0.
 // Grade: moeda/curinga um pouco mais e Caça com menos giro seco (0,42) pra devolver ~85% (pedido do dono).
 const ESP_GRADE  = { curinga: 0.0095, nivel: 0.0031, prisma: 0.00042, bomba: 0.0018, trevo: 0.0028, moeda: 0.0056, cogumelo: 0.0036, pipoca: 0.0023, espantalho: 0.0023, chave: 0.00020 };
 const ESP_URUBU  = { curinga: 0.0032, nivel: 0.0014, prisma: 0.00020, bomba: 0.0009, trevo: 0.0006, moeda: 0.0024, cogumelo: 0.0011, pipoca: 0.0009, espantalho: 0.0008 };
-const ESP_SUPER  = { curinga: 0.00038, bomba: 0.00026, trevo: 0.00008, moeda: 0.00018, cogumelo: 0.00026, pipoca: 0.00026, espantalho: 0.00026, chave: 0.00004 };
+const ESP_SUPER  = { curinga: 0.00035, bomba: 0.00024, trevo: 0.00007, moeda: 0.00013, cogumelo: 0.00024, pipoca: 0.00024, espantalho: 0.00024, chave: 0.00002 };
 
 export const SORTEIO = montarSorteio(ESP_BASE);
 const SORTEIO_BONUS = montarSorteio(ESP_BONUS);
@@ -241,7 +241,7 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
       trilhos.push({ esq: [0, sorte(lado)], dir: [lado - 1, sorte(lado)] });
     }
     const eventos = [{ t: 'inicio', lado, grade: copiar(grade), amigos: amigos.map(({ cor, x, y }) => ({ cor, x, y })), niveis: { ...niveis }, medidor, baus, super: superBonus, ...(trilhos.length ? { trilhos: trilhos.map(tr => ({ esq: [...tr.esq], dir: [...tr.dir] })) } : {}) }];
-    let ganho = 0, trevos = 0, espantar = 0, chaves = (!bonus && modoRodada === 'urubu') ? 1 : 0, urubuNaRodada = false;
+    let ganho = 0, trevos = 0, espantar = 0, chaves = (!bonus && modoRodada === 'urubu') ? 1 : 0, urubus = 0;
     const bombas = [];
     const usouPonte = new Set();
     const trilhosUsados = new Set();
@@ -904,8 +904,8 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
       if (!cheio()) avalanche();
     }
     function executarUrubu() {
-      chaves = 0;
-      urubuNaRodada = true;
+      chaves = Math.max(0, chaves - 1);
+      urubus++;
       // Escolhe casa livre na borda pra entrar
       const bordas = [];
       for (let y = 0; y < lado; y++) for (let x = 0; x < lado; x++) {
@@ -1134,7 +1134,7 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
       coletar();
       if (cheio()) break;
       if (baus && pedras().length) { abrirBaus(); continue; }
-      if (chaves > 0 && !urubuNaRodada) { executarUrubu(); continue; }
+      if (chaves > 0 && urubus < 4) { executarUrubu(); continue; }
       if (espantar) { espantarTurma(); continue; }
       if (bombas.length) { explodir(); continue; }
       const grupos = brigas < 4 ? gruposAdjacentes() : [];
