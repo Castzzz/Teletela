@@ -147,7 +147,11 @@ app.whenReady().then(async () => {
   // Fazenda 6.0: começa no Marco 1 com 5 canteiros livres; planta, pula 1 h, colhe e testa barraquinha/balcão/celeiro.
   await click(a, '[data-cena-aba="roca"]');
   await until(a, 'document.querySelectorAll(".faz-canteiro:not(.bloqueado)").length === 5');
-  await until(a, '!document.querySelector(".cassino-sala").offsetWidth && !document.querySelector(".cassino-celeiro").hidden && document.querySelector(".cassino-loja-titulo").textContent === "Loja da fazenda" && document.querySelectorAll(".obj-barraquinha").length === 1 && document.querySelectorAll(".obj-celeiro").length === 1');
+  await until(a, '!document.querySelector(".cassino-sala").offsetWidth && !document.querySelector(".cassino-celeiro").hidden && document.querySelectorAll(".obj-barraquinha").length === 1 && document.querySelectorAll(".obj-celeiro").length === 1');
+  await js(a, 'document.querySelector(".cassino-abrir-loja").click();void 0'); // fechada ela não se redesenha: confere aberta
+  await until(a, '!document.querySelector(".cassino-loja-modal").hidden && document.querySelector(".cassino-loja-titulo").textContent === "Loja da fazenda"');
+  await js(a, 'document.querySelector("[data-fechar-loja]").click();void 0');
+  await until(a, 'document.querySelector(".cassino-loja-modal").hidden');
   for (const idx of [0, 1, 2, 3]) {
     await click(a, `.faz-canteiro[data-canteiro="${idx}"]`);
     await until(a, '!document.querySelector(".cassino-sementes").hidden');

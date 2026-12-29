@@ -535,7 +535,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     vistaCache = null;
     desenharTopo();
     if (lojaAberta) desenharLoja();
-    if (cena === 'cassino') { clickerUI.desenhar(); desenharCassino(); }
+    clickerUI.desenhar(); // fora do cassino só esconde o painel da alavanca e sai
+    if (cena === 'cassino') desenharCassino();
     else if (cena === 'roca') desenharRoca();
     else desenharAmigos();
   }
@@ -2079,7 +2080,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           const btnsDir = Object.entries(R.MINISTRO_DIRETRIZES).map(([k, d]) => {
             const reqM = R.MINISTRO_DIR_MARCO[k] || R.MINISTRO.marco;
             const trancada = marcoAt < reqM;
-            return `<button type="button" class="ministro-dir-btn${!trancada && dirAtual === k ? ' ativo' : ''}${trancada ? ' trancada' : ''}" data-diretriz-ministro="${k}" title="${trancada ? `Libera no Marco ${reqM} · ` : ''}${esc(d.desc)}"${bloqMarco || trancada ? ' disabled' : ''}>${trancada ? `🔒 M${reqM} ` : ''}${esc(d.nome)}</button>`;
+            return `<button type="button" class="ministro-dir-btn${!trancada && dirAtual === k ? ' ativo' : ''}${trancada ? ' trancada' : ''}" data-diretriz-ministro="${k}" title="${trancada ? `Libera no Marco ${reqM} · ` : ''}${esc(d.desc)}"${bloqMarco || trancada ? ' disabled' : ''}>${trancada ? `M${reqM} · ` : ''}${esc(d.nome)}</button>`;
           }).join('');
           const trilhaHtml = `<div class="ministro-trilha">`
             + `<span class="ministro-passo${marcoAt >= 3 ? ' ok' : ''}"><b>M3 Feitor:</b> rotação reativa · 1 receita/fábrica · ciclo 40m</span>`
@@ -2094,7 +2095,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
               const g = m.diag.gargalo;
               partesDiag.push(`<b>Gargalo:</b> ${esc(R.nomeDe(g.item))} (${g.tem}/${g.precisa}) p/ ${esc(R.FABRICAS[g.fab]?.nome || g.fab)}`);
             }
-            if (partesDiag.length) diagHtml = `<div class="ministro-diag">🔎 ${partesDiag.join(' · ')}</div>`;
+            if (partesDiag.length) diagHtml = `<div class="ministro-diag">${partesDiag.join(' · ')}</div>`;
           }
           const relatorio = m.contratado
             ? `<div class="ministro-log"><b>${log.canteiros || 0}</b> cants · <b>${log.fabricas || 0}</b> fábs · <b>${log.vendas || 0}</b> vendas${log.coins ? ' (+' + fmt(log.coins) + 'c)' : ''}</div>`

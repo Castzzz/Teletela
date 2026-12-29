@@ -41,6 +41,7 @@ app.whenReady().then(async () => {
   await click(win, '[data-cena-aba="amigos"]');
   await until(win, 'document.querySelectorAll(".cassino-amigo").length === 3');
   await print(win, 'conq-0-amigos');
+  assert.equal(await js(win, 'getComputedStyle(document.querySelector(".ck-painel")).display'), 'none', 'a alavanca não aparece fora do cassino');
   await click(win, '[data-amigos-aba="conquistas"]');
   await until(win, 'document.querySelectorAll(".conq-cartao").length > 90');
   const total = await js(win, 'document.querySelectorAll(".conq-cartao").length');
