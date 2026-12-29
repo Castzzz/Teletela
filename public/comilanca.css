@@ -818,13 +818,13 @@
 .cml-trilho.armado {
   opacity: 1;
   filter: drop-shadow(0 0 calc(2.5 * var(--px)) var(--cor-trem, #ffd45c)) brightness(1.18);
-  animation: cml-trilho-pulso 1.05s ease-in-out infinite;
+  animation: cml-trilho-brilho 1.05s ease-in-out infinite;
 }
 .cml-trilho.usado { opacity: .28; filter: grayscale(.85) brightness(.75); animation: none; }
 .cml-trilho.bloqueado {
   opacity: 1;
   filter: drop-shadow(0 0 calc(2.5 * var(--px)) #ff5555) sepia(1) saturate(4) hue-rotate(-35deg);
-  animation: cml-trilho-bloq .45s ease-out;
+  animation: cml-trilho-treme .45s ease-out;
 }
 .cml-trilho-badge {
   position: absolute; left: calc(var(--x) * 100% / var(--n) + 50% / var(--n)); top: calc(var(--y) * 100% / var(--n) + 12% / var(--n));
@@ -836,6 +836,9 @@
   animation: cml-trilho-pulso 1.05s ease-in-out infinite;
 }
 .cml-trilho-badge.bloqueado { background: #e04b4b; color: #fff; animation: cml-trilho-bloq .45s ease-out; }
+/* O trilho não é centralizado por transform como o selo: usar a animação do selo tirava ele da casa. */
+@keyframes cml-trilho-brilho { 50% { opacity: .78; } }
+@keyframes cml-trilho-treme { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @keyframes cml-trilho-pulso {
   0%, 100% { transform: translate(-50%, -50%) scale(1); }
   50% { transform: translate(-50%, -50%) scale(1.1); }

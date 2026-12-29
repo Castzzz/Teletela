@@ -121,7 +121,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
   const ativo = () => !palco.hidden && aba === 'comilanca';
   const minhaChave = () => euChave || (!assistindo ? salaAtual?.hostChave : null) || null;
   const podePular = () => !assistindo && !(jogada?.vaquinha && salaAtual?.hostChave !== minhaChave());
-  const tocar = criarSons(appState, ativo, () => lerVolume('efeitos'));
+  const tocar = criarSons(appState, () => ativo() && !pulandoSync(), () => lerVolume('efeitos'));
   const aposta = () => APOSTAS[iAposta];
   const comConta = () => Boolean(appState.myUser?.accountId);
   const reduzido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -236,34 +236,41 @@ export function configurarComilanca({ socket, appState, showToast }) {
   // ---------- A grade e efeitos pixel art 32×32 ----------
   const pecas = new Map(); // "x,y" -> elemento
   let amigosEl = [], lado = 6, trilhosAtivos = [], syncAtivo = null;
-  const pulandoSync = () => Boolean(syncAtivo && (syncAtivo.pularAgora || (syncAtivo.pularAte > 0 && syncAtivo.tEsperado < syncAtivo.pularAte)));
-  const tempo = ms => (pulandoSync() ? 0 : (turbo ? ms * TURBO : ms));
-  const espera = ms => {
-    const dur = turbo ? ms * TURBO : ms;
-    if (syncAtivo) {
-      syncAtivo.tEsperado += dur;
-      if (syncAtivo.pularAgora) return Promise.resolve();
-      if (syncAtivo.remoto) {
-        const tReal = Date.now() - syncAtivo.iniciouLocal;
-        if (syncAtivo.pularAte > 0) {
-          if (syncAtivo.tEsperado < syncAtivo.pularAte) return Promise.resolve();
-          syncAtivo.pularAte = 0; // alcançou o Host! Retoma animação 1:1
-        } else if (tReal - syncAtivo.tEsperado > 2500) {
-          // Atrasou >2,5s (ex.: aba em segundo plano / lag): pula direto até colar no relógio do Host
-          syncAtivo.pularAte = tReal;
-          return Promise.resolve();
-        }
-      }
+  // Quem assiste segue o ritmo do dono do giro. `pular` é quanto da animação ainda falta engolir (entrou no
+  // meio, ou a aba ficou parada); `atraso` soma só o que cada espera passou do combinado. Comparar com o
+  // relógio corrido não serve: a comemoração não é uma espera, e quem assistia pulava pra frente do dono.
+  const pulandoSync = () => Boolean(syncAtivo && (syncAtivo.pularAgora || syncAtivo.pular > 0));
+  const tempo = ms => (pulandoSync() ? 0 : tempoCheio(ms));
+  function anotarAtraso(passou) {
+    if (!syncAtivo?.remoto || passou < 80) return;
+    syncAtivo.atraso += passou;
+    if (syncAtivo.atraso > 2500) recuperarAtraso();
+  }
+  function recuperarAtraso() { syncAtivo.pular += syncAtivo.atraso; syncAtivo.atraso = 0; }
+  function dormir(dur) {
+    if (syncAtivo?.pularAgora) return Promise.resolve();
+    if (syncAtivo?.pular > 0) {
+      const engolido = Math.min(dur, syncAtivo.pular);
+      syncAtivo.pular -= engolido; dur -= engolido;
+      if (dur <= 0) return Promise.resolve();
     }
-    return new Promise(r => setTimeout(r, dur));
-  };
+    const inicio = performance.now(), deste = syncAtivo;
+    return new Promise(r => setTimeout(() => { if (deste === syncAtivo) anotarAtraso(performance.now() - inicio - dur); r(); }, dur));
+  }
+  const tempoCheio = ms => (turbo ? ms * TURBO : ms);
+  const espera = ms => dormir(tempoCheio(ms));
+  // Termina já o que está na tela: a contagem da comemoração e depois o painel dela.
+  function pularJogada() {
+    if (syncAtivo) syncAtivo.pularAgora = true;
+    for (let i = 0; i < 2; i++) pular?.();
+  }
   const posicionar = (el, x, y) => { el.style.setProperty('--x', x); el.style.setProperty('--y', y); };
   const mudarLado = n => { lado = n; for (const el of [grade, $('.cml-ferrovia')]) el.style.setProperty('--n', n); };
   const centro = (x, y) => [((x + .5) / lado * 100) + '%', ((y + .5) / lado * 100) + '%'];
 
   // Spritesheet 192×64 (6×2 = 12 quadros de 32×32). Usa setInterval pra não congelar em segundo plano.
   function tocarFx(nome, x, y, { escala = 1.65, quadroMs = 38, destino = grade, pct = null, classe = 'cml-fx' } = {}) {
-    if (reduzido()) return;
+    if (reduzido() || pulandoSync()) return;
     const el = document.createElement('div');
     el.className = classe;
     el.setAttribute('aria-hidden', 'true');
@@ -394,7 +401,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
   function criarPeca(s, x, y, deCima) {
     const el = document.createElement('div');
     el.className = 'comilanca-peca ' + s.t;
-    el.dataset.sim = simboloDe(s);
+    el.dataset.sim = simboloDe(s); el.dataset.tipo = s.t;
     el.innerHTML = desenho(s);
     if (s.t === 'moeda') el.title = s.multiplicador === 'max' ? 'Moeda MAX: paga o que falta pro teto' : `Moeda de ${s.multiplicador}× a aposta`;
     if (s.passos) {
@@ -409,7 +416,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
     }
     posicionar(el, x, deCima ?? y);
     grade.append(el);
-    if (deCima != null) requestAnimationFrame(() => requestAnimationFrame(() => posicionar(el, x, y)));
+    // Se outra avalanche já mudou a peça de casa antes do quadro (acontece no pulo), não volta pra antiga.
+    const partida = el.style.getPropertyValue('--y');
+    if (deCima != null) requestAnimationFrame(() => requestAnimationFrame(() => { if (el.style.getPropertyValue('--y') === partida) posicionar(el, x, y); }));
     return el;
   }
   // Grade inteira. Na avalanche ("novas"), as peças que sobraram descem na ordem da
@@ -496,10 +505,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     }
   }
   function mostrarAviso(forte, texto, ms, classeExtra = '') {
-    if (pulandoSync()) {
-      if (syncAtivo) syncAtivo.tEsperado += (turbo ? ms * TURBO : ms);
-      return Promise.resolve();
-    }
+    if (pulandoSync()) return espera(ms);
     aviso.querySelector('strong').textContent = forte;
     aviso.querySelector('span').textContent = texto;
     if (classeExtra) aviso.classList.add(classeExtra);
@@ -597,6 +603,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     });
     await espera(Math.max(460, 420 + (alvos.length - 1) * 115 + 90));
     for (const i of alvos) amigosEl[i]?.getAnimations().forEach(a => a.cancel());
+    atualizarIndicadorTrilhos();
   }
 
   // Barra do medidor e os 3 baús (abertos = número de baús abrindo agora).
@@ -808,10 +815,12 @@ export function configurarComilanca({ socket, appState, showToast }) {
 
   // ---------- Ferrovia: túneis na moldura, trilho na casa e o trem ----------
   const ferrovia = $('.cml-ferrovia');
-  function desenharTrilhos(trilhos = []) {
+  // `manter`: a grade só cresceu (bomba), então o trilho já usado continua usado.
+  function desenharTrilhos(trilhos = [], manter = false) {
+    const usados = trilhosAtivos.map(tr => tr.usado);
     grade.querySelectorAll('.cml-trilho, .cml-trilho-badge').forEach(el => el.remove());
     ferrovia.querySelectorAll('.cml-tunel').forEach(el => el.remove());
-    trilhosAtivos = trilhos.map((tr, idx) => ({ esq: [...tr.esq], dir: [...tr.dir], usado: false, idx }));
+    trilhosAtivos = trilhos.map((tr, idx) => ({ esq: [...tr.esq], dir: [...tr.dir], usado: manter && Boolean(usados[idx]), idx }));
     for (const tr of trilhosAtivos) {
       for (const [ladoTr, [tx, ty]] of [['esq', tr.esq], ['dir', tr.dir]]) {
         const trilho = document.createElement('span'), tunel = document.createElement('span');
@@ -824,6 +833,8 @@ export function configurarComilanca({ socket, appState, showToast }) {
     }
     atualizarIndicadorTrilhos();
   }
+  const trilhoEm = ([x, y]) => trilhosAtivos.find(tr => [tr.esq, tr.dir].some(p => p[0] === x && p[1] === y));
+  function usarTrilho(casa) { const tr = trilhoEm(casa); if (tr) tr.usado = true; }
   function atualizarIndicadorTrilhos() {
     grade.querySelectorAll('.cml-trilho-badge:not(.bloqueado)').forEach(el => el.remove());
     if (!trilhosAtivos.length) return;
@@ -1034,6 +1045,12 @@ export function configurarComilanca({ socket, appState, showToast }) {
       return celebrou;
     }
 
+    // Troca de peça que roda por temporizador ou no fim de um voo. No pulo (e com a aba escondida) isso
+    // chegava depois dos eventos seguintes e escrevia por cima da grade: o que faltar roda no fim do evento.
+    const pendentes = [];
+    const umaVez = fn => { let feito = false; const f = () => { if (!feito) { feito = true; fn(); } }; pendentes.push(f); return f; };
+    const acertarPendentes = () => { for (const f of pendentes.splice(0)) f(); };
+
     for (const [iEv, ev] of r.eventos.entries()) {
       if (ev.t !== 'atravessar') pontesSeguidas = 0;
       if (ev.t === 'inicio') {
@@ -1201,13 +1218,14 @@ export function configurarComilanca({ socket, appState, showToast }) {
         await espera(420);
         for (const [idx, [x, y, simbolo]] of ev.casas.entries()) {
           tocar.tom([[659 + idx * 90, 0]], { onda: 'sine', dura: .12, volume: .055 });
-          voarDoBau(x, y).then(() => {
+          voarDoBau(x, y).then(umaVez(() => {
             trocarPeca(x, y, simbolo);
             tocarFx('magia', x, y, { escala: 1.9, quadroMs: 36 });
-          });
+          }));
           await espera(300);
         }
         await espera(720);
+        acertarPendentes();
         mostrarMedidor(null, 0, 0);
       } else if (ev.t === 'transformar') {
         // Cogumelo: onda verde/mágica pintando casa por casa por distância com calma legível.
@@ -1217,25 +1235,27 @@ export function configurarComilanca({ socket, appState, showToast }) {
         await espera(280);
         const ordenadas = [...ev.casas].sort((a, b) => Math.hypot(a[0] - ox, a[1] - oy) - Math.hypot(b[0] - ox, b[1] - oy));
         ordenadas.forEach(([x, y, simbolo], idx) => {
-          setTimeout(() => {
+          setTimeout(umaVez(() => {
             trocarPeca(x, y, simbolo, true);
             faiscas(x, y, COR_HEX[simbolo.cor] || '#f5c34b', 4);
             tocarFx(simbolo.cor || 'cogumelo', x, y, { escala: 1.45, quadroMs: 34 });
             const f = PENTATONICA[Math.min(idx, PENTATONICA.length - 1)];
             tocar.tom([[f, 0]], { onda: 'triangle', dura: .08, volume: .05 });
-          }, tempo(idx * 65));
+          }), tempo(idx * 65));
         });
         await espera(620 + ordenadas.length * 65);
+        acertarPendentes();
       } else if (ev.t === 'pipoca') {
         await espera(200);
         ev.casas.forEach(([x, y], idx) => {
-          setTimeout(() => {
+          setTimeout(umaVez(() => {
             trocarPeca(x, y, { t: 'ponte' });
             tocarFx('brilho', x, y, { escala: 1.2, quadroMs: 30 });
             if (idx % 2 === 0) tocar.tom([[780 + (idx % 6) * 55, 0]], { onda: 'square', dura: .04, volume: .025 });
-          }, tempo(idx * 50));
+          }), tempo(idx * 50));
         });
         await espera(580 + ev.casas.length * 46);
+        acertarPendentes();
       } else if (ev.t === 'atravessar') {
         if (amigoColetando !== null && ev.amigo !== amigoColetando) await encerrarPegada();
         pontesSeguidas++;
@@ -1317,7 +1337,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         }
         if (ev.lado !== lado) {
           mudarLado(ev.lado);
-          if (ev.trilhos) desenharTrilhos(ev.trilhos);
+          if (ev.trilhos) desenharTrilhos(ev.trilhos, true);
           animar(grade, [{ scale: .94 }, { scale: 1.03, offset: .6 }, { scale: 1 }], { duration: tempo(340), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
           etiqueta(`Bomba! Grade ${ev.lado}×${ev.lado}`, '#ff9442');
         } else etiqueta('Bomba!', '#ff9442');
@@ -1432,6 +1452,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         tocarFx('brilho', ...p1, { escala: 1.25, quadroMs: 30 });
         await espera(760);
         for (const el of [i, j]) el.classList.remove('trocando', 'sem-transicao');
+        atualizarIndicadorTrilhos();
       } else if (ev.t === 'avalanche') {
         await encerrarPegada();
         limparTrilha();
@@ -1443,8 +1464,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
       } else if (ev.t === 'trem_bloqueado') {
         if (!pulandoSync()) {
           const [tx, ty] = ev.para;
-          const ladoDest = tx === 0 ? 'esq' : 'dir';
-          const trEl = grade.querySelector(`.cml-trilho.${ladoDest}`);
+          const trEl = grade.querySelector(`.cml-trilho.${tx === 0 ? 'esq' : 'dir'}[data-trilho-idx="${trilhoEm(ev.para)?.idx}"]`);
           if (trEl) { trEl.classList.remove('bloqueado'); void trEl.offsetWidth; trEl.classList.add('bloqueado'); setTimeout(() => trEl.classList.remove('bloqueado'), 550); }
           const b = document.createElement('span');
           b.className = 'cml-trilho-badge bloqueado';
@@ -1459,6 +1479,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         const daEsq = ev.de[0] === 0;
         const qtdEsp = (ev.especiais || []).length;
         if (pulandoSync()) {
+          await espera(2710); // o que a viagem inteira leva
           for (const [sx, sy, simb] of ev.especiais || []) trocarPeca(sx, sy, simb, false);
           if (elA) { elA.classList.add('sem-transicao'); posicionar(elA, ev.para[0], ev.para[1]); void elA.offsetWidth; elA.classList.remove('sem-transicao'); elA.style.opacity = '1'; }
           if (ev.chegada) {
@@ -1469,7 +1490,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
             if (ev.chegada.simbolo.t === 'chave') setEstadoGaiola('armada');
             if (ev.chegada.valor) { total = ev.chegada.total; definirGanho((acumulado + ev.chegada.total) * escalaVisual, true); }
           }
-          for (const tr of trilhosAtivos) if ((tr.esq[0] === ev.de[0] && tr.esq[1] === ev.de[1]) || (tr.dir[0] === ev.de[0] && tr.dir[1] === ev.de[1])) tr.usado = true;
+          usarTrilho(ev.de);
           atualizarIndicadorTrilhos();
           continue;
         }
@@ -1509,9 +1530,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
             { transform: 'translate(0, 0) scale(1)' },
           ], { duration: tempo(300), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
         }
+        usarTrilho(ev.de); // já aqui: se uma bomba crescer a grade antes de o trem sair, a casa muda
         chegada.voltar().then(() => {
           acenderTuneis(false);
-          for (const tr of trilhosAtivos) if ((tr.esq[0] === ev.de[0] && tr.esq[1] === ev.de[1]) || (tr.dir[0] === ev.de[0] && tr.dir[1] === ev.de[1])) tr.usado = true;
           atualizarIndicadorTrilhos();
         });
         if (ev.chegada) {
@@ -1597,7 +1618,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
               { transform: 'scale(1) rotate(0deg)', opacity: 1 },
               { transform: 'translateY(-130%) scale(1.25) rotate(540deg)', opacity: 0 },
             ], { duration: tempo(520), easing: 'cubic-bezier(0.4, 0, 1, 1)' });
-            setTimeout(() => elA.classList.add('nocauteado'), tempo(460));
+            setTimeout(umaVez(() => elA.classList.add('nocauteado')), tempo(460));
           }
           if (uEl) {
             posicionar(uEl, ev.para[0], ev.para[1]);
@@ -1636,6 +1657,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         elA?.classList.remove('em-foco');
         placa.sair();
         await foto(ev.vencedor === 'urubu' ? 'Urubu venceu' : `${nomeAmigo} venceu`, ev.vencedor === 'urubu' ? `${nomeAmigo} caiu · ${ev.derrotados} de 4` : 'O Urubu já era');
+        acertarPendentes();
         grade.classList.remove('em-duelo');
       } else if (ev.t === 'urubu_fim') {
         grade.querySelector('.cml-urubu-el')?.remove();
@@ -1699,6 +1721,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         if (jogada && somaJogo / jogada.aposta >= FAIXAS[0][0]) {
           await celebrar(somaJogo, jogada.aposta, { meio: true, cor: CORES[Math.floor(Math.random() * CORES.length)] });
         }
+        if (ev.amigos) await realocar(ev.amigos, 'vento'); // servidor antigo não manda
       } else if (ev.t === 'fim') {
         await encerrarPegada();
         if (!emBonus && ev.trevos >= 3) {
@@ -1739,11 +1762,18 @@ export function configurarComilanca({ socket, appState, showToast }) {
     const memeBox = $('.comilanca-vitoria-meme'), memeImg = memeBox?.querySelector('img');
     const turmaFesta = $('.cml-vitoria-turma');
     // 5.2: mais lento, começando devagar e acelerando (o dono achou corrido)
-    const duracao = (meio ? [0, 2600, 4200, 5800][alcance.length] : [0, 4000, 6200, 8500][alcance.length]) * (turbo ? .5 : 1) * ((auto > 0 || syncAtivo?.autoHost) ? .6 : 1);
+    let duracao = (meio ? [0, 2600, 4200, 5800][alcance.length] : [0, 4000, 6200, 8500][alcance.length]) * (turbo ? .5 : 1) * ((auto > 0 || syncAtivo?.autoHost) ? .6 : 1);
+    // no giro automático fecha mais rápido, pra não travar a sequência
+    let parado = (auto > 0 || syncAtivo?.autoHost) ? 1800 : tempoCheio(meio ? 3000 : 4000);
     if (pulandoSync()) {
-      if (syncAtivo) syncAtivo.tEsperado += duracao;
-      return;
+      const resta = duracao + parado + 260 - syncAtivo.pular;
+      if (syncAtivo.pularAgora || resta < 900) return dormir(duracao + parado + 260);
+      // Entrou no meio da comemoração do dono: mostra só o que falta dela, senão passaria na frente.
+      syncAtivo.pular = 0;
+      duracao = Math.max(400, Math.min(duracao, resta - parado - 260));
+      parado = Math.max(0, resta - duracao - 260);
     }
+    const comecou = performance.now(), combinado = duracao + parado + 260;
     painel.hidden = false;
     painel.dataset.faixa = '0';
     nomeFaixa(0);
@@ -1806,7 +1836,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         pular = null;
         audioMeme?.parar(700);
         const a = animar(painel, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
-        setTimeout(() => { painel.hidden = true; if (dica) dica.textContent = podePular() ? 'Toque pra pular' : 'Sincronizado com o host'; resolve(); }, a ? 260 : 0);
+        setTimeout(() => { painel.hidden = true; if (dica) dica.textContent = podePular() ? 'Toque pra pular' : 'Sincronizado com o host'; anotarAtraso(performance.now() - comecou - combinado); resolve(); }, a ? 260 : 0);
       };
       let esperaFechar = null;
       const fim = () => {
@@ -1819,8 +1849,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         animar(contador, [{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
         if (dica) dica.textContent = podePular() ? 'Toque pra continuar' : 'Sincronizado com o host';
         pular = fechar;
-        // no giro automático fecha mais rápido, pra não travar a sequência
-        esperaFechar = setTimeout(fechar, auto > 0 ? 1800 : tempo(meio ? 3000 : 4000));
+        esperaFechar = setTimeout(fechar, parado);
       };
       const chuva = setInterval(() => moeda(painel), 90);
       const fogos = setInterval(() => {
@@ -1928,10 +1957,10 @@ export function configurarComilanca({ socket, appState, showToast }) {
     syncAtivo = {
       remoto: Boolean(remoto || vaquinha),
       autoHost: Boolean(autoHost),
-      iniciouLocal: Date.now() - Math.max(0, offsetInicialMs),
-      tEsperado: 0,
+      atraso: 0,
       pularAgora: false,
-      pularAte: offsetInicialMs > 1200 ? offsetInicialMs : 0,
+      // 3% a menos: a tela do dono sempre roda um pouco mais devagar que a soma das esperas.
+      pular: offsetInicialMs > 1200 ? offsetInicialMs * .97 : 0,
     };
     rodando = true;
     escalaVisual = escala;
@@ -2415,18 +2444,18 @@ export function configurarComilanca({ socket, appState, showToast }) {
     dados.trava ??= prenderCarteira((dados.vaquinha ? dados.racha?.find(x => x.chave === eu)?.premio : dados.caronas?.[eu]?.premio) || 0);
     if (rodando) {
       // Nova jogada do Host chegou antes de terminar a anterior: pula direto a anterior e mantém só a mais recente!
-      if (syncAtivo) syncAtivo.pularAgora = true;
-      if (pular) pular();
+      pularJogada();
       for (const velha of filaJogadas.splice(0)) velha.trava?.soltar();
       filaJogadas.push(dados);
       return;
     }
     const minhaCarona = dados.caronas?.[eu];
-    if (minhaCarona?.saiuSemSaldo) {
+    // Voltou pra sala no meio do giro: a carona de antes já saiu no servidor e o giro já está no histórico.
+    if (minhaCarona?.saiuSemSaldo && !dados.entrando) {
       caronaCfg.ativo = false;
       showToast('Sua carona parou por falta de coins.', 'error', 3500);
     }
-    if (minhaCarona && !minhaCarona.saiuSemSaldo) {
+    if (minhaCarona && !minhaCarona.saiuSemSaldo && !dados.entrando) {
       caronaCfg.ativo = Boolean(minhaCarona.ativo);
       caronaCfg.girosRestantes = minhaCarona.girosRestantes ?? null;
     }
@@ -2447,7 +2476,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
         vaquinha: Boolean(dados.vaquinha),
         racha: dados.racha || null,
         hostPremio: dados.premioHost,
-        meuGiro: Boolean(minhaCotaVaq || (minhaCarona && !minhaCarona.saiuSemSaldo)),
+        meuGiro: !dados.entrando && Boolean(minhaCotaVaq || (minhaCarona && !minhaCarona.saiuSemSaldo)),
         jogadaSeq: dados.jogadaSeq,
         autoHost: Boolean(dados.autoHost),
         offsetInicialMs: Number(dados.offsetInicialMs || 0),
@@ -2473,7 +2502,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
       desenharSocial(); desenharControles();
       if (r.ultimaJogada) {
         const offsetInicialMs = Math.max(0, (r.agoraServidor || Date.now()) - (r.ultimaJogada.iniciouEm || Date.now()));
-        processarJogadaRecebida({ ...r.ultimaJogada, offsetInicialMs });
+        processarJogadaRecebida({ ...r.ultimaJogada, offsetInicialMs, entrando: true });
       }
       return;
     }
@@ -2631,17 +2660,12 @@ export function configurarComilanca({ socket, appState, showToast }) {
   });
   socket.on('comilanca:fim-jogada', d => {
     if (ativo() && rodando && syncAtivo?.remoto && d?.hostChave === assistindo && d?.jogadaSeq >= jogadaSeqAtiva) {
-      syncAtivo.pularAgora = true;
-      if (pular) pular();
+      pularJogada();
     }
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden || !ativo() || !rodando || !syncAtivo?.remoto) return;
-    const tReal = Date.now() - syncAtivo.iniciouLocal;
-    if (tReal - syncAtivo.tEsperado > 1500) {
-      syncAtivo.pularAte = tReal;
-      if (pular) pular();
-    }
+    if (syncAtivo.atraso > 1500) recuperarAtraso();
   });
   socket.on('comilanca:vaquinha-contagem', d => {
     if (ativo() && d?.hostChave === (assistindo || minhaChave())) iniciarOverlayContagem(d.segundos);
