@@ -714,3 +714,44 @@ test('bônus do dia: vem depois do presente, na aposta dele, sem cobrar e fora d
   assert.equal(acertos.length, n);
   assert.ok(ana({ acao: 'presente' }).erro);
 });
+
+test('briga paga gemas no caminho; urubu ativa cogumelo (até 3 especiais), pipoca e limpa a cor antes de duelar', () => {
+  // 1) Briga paga gemas no caminho
+  const mBriga = criarMotor({ aleatorio: semente(42) });
+  let brigaPagouGema = false;
+  for (let i = 0; i < 600 && !brigaPagouGema; i++) {
+    const r = mBriga.rodada(10);
+    for (const ev of r.eventos) {
+      if (ev.t === 'briga' && ev.coletados.some(c => (c.simbolo.t === 'gema' || c.simbolo.t === 'curinga') && c.valor > 0)) {
+        brigaPagouGema = true;
+        break;
+      }
+    }
+  }
+  assert.ok(brigaPagouGema, 'briga deveria pagar valor pelas gemas/curingas no caminho');
+
+  // 2) Urubu ativa cogumelo (até 3 especiais, motivo: 'urubu') e pipoca
+  const mUrubu = criarMotor({ aleatorio: semente(777), sorteio: [['cogumelo', 0.14], ['pipoca', 0.10], ['gema', 0.76]] });
+  let viuCoguUrubu = false, viuPipocaUrubu = false, viuDuelo = false;
+  for (let i = 0; i < 400 && !(viuCoguUrubu && viuPipocaUrubu && viuDuelo); i++) {
+    const r = mUrubu.rodada(10, null, 'urubu');
+    for (let k = 0; k < r.eventos.length; k++) {
+      const ev = r.eventos[k];
+      if (ev.t === 'transformar' && ev.motivo === 'urubu') {
+        assert.ok(ev.casas.length >= 1 && ev.casas.length <= 3, 'cogumelo do urubu deve transformar até 3 casas');
+        assert.ok(ev.casas.every(([, , s]) => s.t !== 'gema'), 'casas do cogumelo do urubu devem virar especiais');
+        viuCoguUrubu = true;
+      }
+      if (ev.t === 'urubu_anda' && ev.simbolo?.t === 'pipoca') {
+        const prox = r.eventos[k + 1];
+        if (prox?.t === 'pipoca' && prox.casas.length > 0) viuPipocaUrubu = true;
+      }
+      if (ev.t === 'urubu_duelo') {
+        viuDuelo = true;
+      }
+    }
+  }
+  assert.ok(viuCoguUrubu, 'urubu deveria ativar cogumelo transformando até 3 casas em especiais');
+  assert.ok(viuPipocaUrubu, 'urubu deveria ativar pipoca enchendo espaços vazios');
+  assert.ok(viuDuelo, 'urubu ainda deve duelar após limpar a cor');
+});

@@ -283,6 +283,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
   function limparFxSeLotado(limite = 48) {
     while (fxCamada.childElementCount > limite) fxCamada.firstElementChild?.remove();
   }
+  let ultGiros = null, ultSetes = null;
   function pulsarPlacar(tipo = 'clique') {
     const fatEl = $('.ck-fat'), moedaEl = $('.ck-placar-moeda'), placarEl = $('.ck-placar');
     if (!fatEl || !placarEl) return;
@@ -894,7 +895,20 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     $('.ck-slot-letreiro').textContent = K.maquinaTorta(c) ? 'NO TAPA' : `7·7·7 ×${m7}`;
     $('.ck-slot-valor').textContent = `+${fmtF(vc)} F$`;
     const giros = c.stats.giros || 0, setes = c.stats.setes || 0;
-    por($('.ck-slot-dica'), `<b>7-7-7</b> (${Math.round(K.chance777(c) * 100)}%) paga <b>${m7}×</b>${giros ? ` · ${giros.toLocaleString('pt-BR')} giros (${setes}× 777)` : ''}`);
+    const subiuGiro = ultGiros !== null && giros > ultGiros;
+    const subiuSete = ultSetes !== null && setes > ultSetes;
+    ultGiros = giros;
+    ultSetes = setes;
+    const dicaEl = $('.ck-slot-dica');
+    por(dicaEl, `<b>7-7-7</b> (${Math.round(K.chance777(c) * 100)}%) paga <b>${m7}×</b>${giros ? ` · <span class="ck-giros-num">${giros.toLocaleString('pt-BR')}</span> giros (<span class="ck-setes-num">${setes}× 777</span>)` : ''}`);
+    if (subiuGiro) {
+      const gNum = dicaEl?.querySelector('.ck-giros-num');
+      if (gNum) { gNum.classList.remove('pulso'); void gNum.offsetWidth; gNum.classList.add('pulso'); }
+    }
+    if (subiuSete) {
+      const sNum = dicaEl?.querySelector('.ck-setes-num');
+      if (sNum) { sNum.classList.remove('jackpot'); void sNum.offsetWidth; sNum.classList.add('jackpot'); }
+    }
     por($('.ck-compras'), htmlCompras(e, c, fat));
     por($('.ck-pisos'), htmlElevador(e, c, fat));
     const aqui = K.ANDAR[andar()] || K.ANDAR.terreo;

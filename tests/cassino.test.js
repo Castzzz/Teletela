@@ -2109,7 +2109,9 @@ test('doação pra obra vale pelo item: ração dá quase nada e o limite do dia
   e.marcoMax = 3; e.despensa = { racao: 10, torta_tropical: 10 };
   assert.equal(R.doarParaVila(e, 'racao', t).pts, 1);
   assert.equal(R.doarParaVila(e, 'torta_tropical', t).pts, 30);
-  assert.equal(R.doarParaVila(e, 'torta_tropical', t).pts, 4, 'só o que cabe no dia');
+  const ultima = R.doarParaVila(e, 'torta_tropical', t);
+  assert.equal(ultima.pts, 30, 'última doação do dia não joga pontos excedentes fora');
+  assert.equal(ultima.restanteHoje, 0);
   assert.match(R.doarParaVila(e, 'racao', t).erro, /máximo de hoje/);
 });
 
@@ -2310,14 +2312,15 @@ test('6.0 social cooperativo: Pedidos (M2), Cooperativa da Vila (M2), Regar (M1+
     assert.ok(!d2.erro, d2.erro);
     assert.equal(d2.resultado.completou, true);
 
-    // 3) Doação direta pra Cooperativa da Vila respeita teto diário (35 pts/dia)
-    let totalPts = 0;
+    // 3) Doação direta pra Cooperativa da Vila não joga excedente fora e fecha após atingir o teto diário
+    let totalPts = 0, bloqueou = false;
     for (let k = 0; k < 5; k++) {
       const dv = a.pedir('doarVila', { item: 'tabua' });
-      if (dv.erro) { assert.match(dv.erro, /máximo de hoje/); break; }
+      if (dv.erro) { assert.match(dv.erro, /máximo de hoje/); bloqueou = true; break; }
       totalPts += dv.resultado.pts;
     }
-    assert.equal(totalPts, R.VILA_DOACAO_DIA, 'teto diário de 35 pts na doação direta');
+    assert.equal(bloqueou, true, 'bloqueia novas doações após bater o teto diário');
+    assert.equal(totalPts, 36, '3 tábuas (3×12 = 36 pts) sem jogar 1 pt excedente fora');
 
     // 4) Mural Vivo tem eventos e permite aplaudir 1x
     const jB = b.pedir('jornal').jornal;
