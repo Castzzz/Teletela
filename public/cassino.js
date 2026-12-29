@@ -531,9 +531,9 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     R.avancar(e, agora());
     if (visitando) R.avancar(visitando.estado, agora());
     vistaCache = null;
-    desenharTopo(); desenharLoja();
-    clickerUI.desenhar();
-    if (cena === 'cassino') desenharCassino();
+    desenharTopo();
+    if (lojaAberta) desenharLoja();
+    if (cena === 'cassino') { clickerUI.desenhar(); desenharCassino(); }
     else if (cena === 'roca') desenharRoca();
     else desenharAmigos();
   }
