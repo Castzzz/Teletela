@@ -2046,7 +2046,7 @@
             </li>
             <li>
               <span class="nov-icone" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4zM15.500 8.500a5 5 0 0 1 0 7M18.500 5.500a9 9 0 0 1 0 13"/></svg></span>
-              <div class="nov-texto"><strong>Sons da call mudaram</strong><p>Agora, quando alguém entra ou sai, toca um aviso curto do app, igual pra todo mundo. Quer de volta os áudios dos amigos e o som de entrada de cada perfil? Vá em Configurações → Som e desligue “Usar só os sons padrão”. A gravação da call agora toca um aviso quando começa e quando termina.</p></div>
+              <div class="nov-texto"><strong>Sons da call mudaram</strong><p>Agora, quando alguém entra ou sai, toca um aviso curto do app, igual pra todo mundo. Quer de volta os áudios dos amigos e o som de entrada de cada perfil? Vá em Configurações → Som e escolha lá. A gravação da call agora toca um aviso quando começa e quando termina.</p></div>
             </li>
             <li>
               <span class="nov-icone" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 19 8 5l6 14M4 14h8M15 19l3.500-9 3.500 9M16.200 16h4.600"/></svg></span>
@@ -3044,22 +3044,21 @@
 
             <!-- Qual áudio toca (só pra você) -->
             <div class="form-group">
-              <label class="hotkey-global">
-                <input type="checkbox" id="input-standard-call-sounds" aria-describedby="standard-call-sounds-help" />
-                Usar só os sons padrão na entrada e na saída
-              </label>
-              <p class="form-help" id="standard-call-sounds-help">Troca os áudios dos amigos e o som de entrada dos perfis por dois toques curtos do app: um sobe quando alguém entra, o outro desce quando alguém sai. Só muda pra você.</p>
-              <label for="select-join-sound" class="profile-sublabel">Áudio quando alguém entra <span class="form-help-inline">(só pra você)</span></label>
+              <label for="select-join-sound" class="profile-sublabel">Som quando alguém entra <span class="form-help-inline">(só pra você)</span></label>
               <div class="call-sound-row">
                 <select id="select-join-sound" class="form-select"></select>
                 <button type="button" class="btn-secondary" id="btn-preview-join-sound" title="Ouvir">▶</button>
               </div>
-              <label for="select-leave-sound" class="profile-sublabel">Áudio quando alguém sai <span class="form-help-inline">(só pra você)</span></label>
+              <label class="hotkey-global">
+                <input type="checkbox" id="input-profile-join-sounds" aria-describedby="profile-join-sounds-help" />
+                Tocar o som de entrada de quem tem um no perfil
+              </label>
+              <p class="form-help" id="profile-join-sounds-help">Quem tem som próprio entra com ele; os outros entram com o som escolhido aí em cima. O seu você escolhe clicando no seu nome lá embaixo.</p>
+              <label for="select-leave-sound" class="profile-sublabel">Som quando alguém sai <span class="form-help-inline">(só pra você)</span></label>
               <div class="call-sound-row">
                 <select id="select-leave-sound" class="form-select"></select>
                 <button type="button" class="btn-secondary" id="btn-preview-leave-sound" title="Ouvir">▶</button>
               </div>
-              <p class="form-help">Quem tem som de entrada no perfil continua tocando o dele pra todo mundo (menos pra quem usa os sons padrão). O seu você escolhe clicando no seu nome lá embaixo.</p>
             </div>
           </section>
           <section class="settings-section hidden" data-settings-section="transmissao">

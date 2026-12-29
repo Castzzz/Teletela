@@ -988,20 +988,25 @@ function joinSoundUrl(u) {
   return u.joinSoundV ? `${SERVER_URL}/api/join-sound/${encodeURIComponent(u.id)}?v=${encodeURIComponent(u.joinSoundV)}` : '';
 }
 
-// Cada um escolhe, só pra si, qual áudio dos amigos toca quando alguém entra ou sai:
-// sorteado (padrão, igual pra todo mundo), um fixo, ou nenhum. O som de entrada do
-// perfil de quem entrou continua tocando pra todos.
-const soOsSonsPadrao = () => prefs.standardCallSounds !== false; // vem ligado; quem quer os áudios dos amigos desliga
+// Cada um escolhe, só pra si, o que toca na entrada e na saída: o toque do app, um áudio dos
+// amigos (sorteado, igual pra todo mundo, ou um fixo) ou nada. À parte, se quer ouvir o som de
+// entrada do perfil de quem tem; quem não tem toca a escolha de cima.
+// Até a 6.2.2 era uma opção só pras três coisas (standardCallSounds, ligada de fábrica): sem
+// escolha nova, vale o que a pessoa já ouvia.
+if (prefs.profileJoinSounds === undefined) {
+  const tudoPadrao = prefs.standardCallSounds !== false;
+  savePrefs({ profileJoinSounds: !tudoPadrao, ...(tudoPadrao && { joinSoundChoice: 'standard', leaveSoundChoice: 'standard' }) });
+}
 function setupCallSoundChoices() {
   for (const [kind, key] of [['join', 'joinSoundChoice'], ['leave', 'leaveSoundChoice']]) {
     const select = $(`#select-${kind}-sound`);
     if (!select) continue;
-    select.innerHTML = '<option value="random">Sorteado (o mesmo que a galera ouve)</option>'
-      + CALL_SOUNDS.map((_, i) => `<option value="${i + 1}">Áudio ${i + 1}</option>`).join('')
+    select.innerHTML = '<option value="standard">Padrão do app</option><option value="random">Áudio dos amigos sorteado (o mesmo que a galera ouve)</option>'
+      + CALL_SOUNDS.map((_, i) => `<option value="${i + 1}">Áudio dos amigos ${i + 1}</option>`).join('')
       + '<option value="off">Nenhum</option>';
     select.value = prefs[key] || 'random';
     const preview = () => {
-      const url = soOsSonsPadrao() ? STANDARD_CALL_SOUNDS[kind] : select.value === 'random' ? CALL_SOUNDS[Math.floor(Math.random() * CALL_SOUNDS.length)] : callSoundChoiceUrl(kind);
+      const url = select.value === 'random' ? CALL_SOUNDS[Math.floor(Math.random() * CALL_SOUNDS.length)] : callSoundChoiceUrl(kind);
       if (url) playCallSound(0, url, { force: true });
     };
     select.addEventListener('change', () => {
@@ -1011,13 +1016,10 @@ function setupCallSoundChoices() {
     $(`#btn-preview-${kind}-sound`)?.addEventListener('click', preview);
   }
 
-  // Só os toques do app: a escolha dos áudios dos amigos fica guardada, mas parada.
-  const standard = $('#input-standard-call-sounds');
-  if (standard) {
-    const sync = () => { for (const kind of ['join', 'leave']) $(`#select-${kind}-sound`).disabled = standard.checked; };
-    standard.checked = soOsSonsPadrao();
-    standard.addEventListener('change', () => { savePrefs({ standardCallSounds: standard.checked }); sync(); });
-    sync();
+  const profileSounds = $('#input-profile-join-sounds');
+  if (profileSounds) {
+    profileSounds.checked = prefs.profileJoinSounds;
+    profileSounds.addEventListener('change', () => savePrefs({ profileJoinSounds: profileSounds.checked }));
   }
   const recSounds = $('#input-recording-sounds');
   if (recSounds) {
@@ -1052,6 +1054,7 @@ function setupCallSoundChoices() {
 function callSoundChoiceUrl(kind, soundSeed) {
   const choice = kind === 'leave' ? prefs.leaveSoundChoice : prefs.joinSoundChoice;
   if (choice === 'off') return null;
+  if (choice === 'standard') return STANDARD_CALL_SOUNDS[kind];
   const n = Number.parseInt(choice, 10);
   if (n >= 1 && n <= CALL_SOUNDS.length) return CALL_SOUNDS[n - 1];
   const index = Number.isInteger(soundSeed) ? soundSeed % CALL_SOUNDS.length : Math.floor(Math.random() * CALL_SOUNDS.length);
@@ -1076,8 +1079,8 @@ async function playCallSound(soundSeed, customUrl = '', { force = false, kind = 
   if (!force && callVolPct <= 0) return;
   const callVolGain = Math.max(0, callVolPct / 100);
 
-  // Com os toques do app ligados, nem o som de entrada do perfil da pessoa toca (a prévia, sim).
-  if (!force && soOsSonsPadrao() && STANDARD_CALL_SOUNDS[kind]) customUrl = STANDARD_CALL_SOUNDS[kind];
+  // Quem não quer o som do perfil dos outros ouve a própria escolha no lugar (a prévia toca sempre).
+  if (!force && kind === 'join' && !prefs.profileJoinSounds) customUrl = '';
 
   // Muita gente entrando junto (servidor reiniciou): um som só
   const url = customUrl || RECORDING_SOUNDS[kind] || STREAM_SOUNDS[kind] || callSoundChoiceUrl(kind, soundSeed);
@@ -1100,9 +1103,9 @@ async function playCallSound(soundSeed, customUrl = '', { force = false, kind = 
       try {
         buffer = await loadSoundBuffer(ctx, url);
       } catch (err) {
-        // Som de entrada de alguém que não veio: toca um dos áudios dos amigos no lugar
+        // Som de entrada de alguém que não veio: toca o som escolhido pra entrada no lugar
         if (customUrl && !force) {
-          console.warn('[Som] Som de entrada personalizado não veio, tocando o padrão:', err);
+          console.warn('[Som] Som de entrada personalizado não veio, tocando o escolhido:', err);
           lastCallSoundAt[kind] = 0;
           return playCallSound(soundSeed, '', { kind });
         }
@@ -5214,7 +5217,7 @@ function renderProfileDraft() {
   $('#btn-profile-remove-sound')?.classList.toggle('hidden', !profileDraft.joinSound);
   $('#btn-profile-play-sound')?.classList.toggle('hidden', !profileDraft.joinSound);
   const soundStatus = $('#profile-sound-status');
-  if (soundStatus) soundStatus.textContent = profileDraft.joinSound ? 'Som de entrada escolhido.' : 'Sem som próprio: toca um dos áudios dos amigos.';
+  if (soundStatus) soundStatus.textContent = profileDraft.joinSound ? 'Som de entrada escolhido.' : 'Sem som próprio: cada um ouve o som que escolheu pra entrada.';
 
   renderColorRow($('#profile-colors'), PROFILE_COLORS, profileDraft.color, pick('color'));
   renderColorRow($('#profile-name-colors'), NAME_COLORS, profileDraft.nameColor, pick('nameColor'), 'Normal');

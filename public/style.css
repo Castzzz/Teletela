@@ -3678,6 +3678,10 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) .has-frozen > canvas.av
   gap: 8px;
 }
 
+.call-sound-row + .hotkey-global {
+  margin-top: 10px;
+}
+
 .call-sound-row .form-select {
   flex: 1;
   min-width: 0;

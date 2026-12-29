@@ -1,5 +1,5 @@
-// Sons padrão na entrada e na saída: quem liga a opção não ouve áudio dos amigos nem o som de
-// entrada do perfil de ninguém; quem não liga continua ouvindo como antes.
+// Sons de entrada e saída, cada um com a sua escolha, e o som do perfil dos outros à parte.
+// Quem vem da opção antiga (tudo padrão ou tudo dos amigos) continua ouvindo o que ouvia.
 // Rodar: npm run teste:tela -- tests/sons-call-browser.cjs   (PRINTS=/pasta salva prints)
 const { app, BrowserWindow } = require('electron');
 const assert = require('node:assert/strict');
@@ -43,31 +43,43 @@ app.whenReady().then(async () => {
     }
     const calma = await pessoa('Calma'); // nunca mexeu na opção: já vem com os sons padrão
     const normal = await pessoa('Normal', { standardCallSounds: false });
+    // O pedido do dono: padrão pra quem não tem som e na saída, som do perfil pra quem tem.
+    const misto = await pessoa('Misto', { profileJoinSounds: true, joinSoundChoice: 'standard', leaveSoundChoice: 'standard' });
+    await misto.entrar(); await wait(1700);
     await normal.entrar(); await wait(1700);
+    await misto.limpar();
     await calma.entrar(); await wait(1700);
     assert.deepEqual(await calma.sons(), ['/avisos/chamada-entrada.wav'], 'ao entrar, só o toque do app');
-    for (const p of [calma, normal]) await p.limpar();
+    assert.deepEqual(await misto.sons(), [], 'padrão já guardado na memória não baixa de novo');
+    for (const p of [calma, normal, misto]) await p.limpar();
     const bia = await pessoa('Bia', { profile: { id: 'bia-do-teste-de-sons', name: 'Bia', color: '#5865F2', joinSound: som } });
     await bia.entrar(); await wait(1700);
     for (let i = 0; i < 60 && !(await normal.sons()).some(s => s.startsWith('/api/join-sound/')); i++) await wait(100); // PC ocupado demora mais
     assert.ok((await normal.sons()).some(s => s.startsWith('/api/join-sound/')), 'quem desligou ouve o som do perfil: ' + await normal.sons());
     assert.ok(!(await calma.sons()).some(s => /join-sound|amigo/.test(s)), 'quem não mexeu não ouve: ' + await calma.sons());
+    for (let i = 0; i < 60 && !(await misto.sons()).length; i++) await wait(100);
+    assert.match((await misto.sons()).join(), /^\/api\/join-sound\/[^,]+$/, 'o misto ouve só o som do perfil: ' + await misto.sons());
+    await misto.limpar();
     await bia.js(`document.querySelector('#btn-dock-leave').click();void 0`);
     await calma.until(`sonsPedidos.includes('/avisos/chamada-saida.wav')`);
     assert.ok(!(await calma.sons()).some(s => /join-sound|amigo/.test(s)), 'nem na saída');
+    await misto.until(`sonsPedidos.length > 0`);
+    assert.deepEqual(await misto.sons(), ['/avisos/chamada-saida.wav'], 'na saída o misto ouve o toque do app, mesmo de quem tem som');
 
-    // A opção nas Configurações: trava os dois seletores e guarda a escolha.
-    await normal.js(`document.querySelector('#btn-open-settings').click();document.querySelector('[data-settings-tab=som]').click();void 0`);
-    await normal.js(`document.querySelector('#input-standard-call-sounds').click();void 0`);
-    assert.deepEqual(await normal.js(`[document.querySelector('#select-join-sound').disabled, document.querySelector('#select-leave-sound').disabled, JSON.parse(localStorage.getItem('telinha_prefs')).standardCallSounds]`), [true, true, true]);
+    // Configurações: a escolha antiga vira a nova sem mudar o que cada um ouvia.
+    const escolhas = p => p.js(`(() => { const g = JSON.parse(localStorage.getItem('telinha_prefs')); return [document.querySelector('#select-join-sound').value, document.querySelector('#select-leave-sound').value, document.querySelector('#input-profile-join-sounds').checked, g.profileJoinSounds]; })()`);
+    assert.deepEqual(await escolhas(calma), ['standard', 'standard', false, false]);
+    assert.deepEqual(await escolhas(normal), ['random', 'random', true, true]);
+    assert.deepEqual(await escolhas(misto), ['standard', 'standard', true, true]);
+    await calma.js(`document.querySelector('#btn-open-settings').click();document.querySelector('[data-settings-tab=som]').click();document.querySelector('#input-profile-join-sounds').click();void 0`);
+    await calma.js(`{ const s = document.querySelector('#select-leave-sound'); s.value = '3'; s.dispatchEvent(new Event('change')); }void 0`);
+    assert.deepEqual(await escolhas(calma), ['standard', '3', true, true], 'dá pra mudar só a saída');
     if (process.env.PRINTS) {
-      await normal.js(`document.querySelector('#input-standard-call-sounds').scrollIntoView({ block: 'center' });void 0`);
-      normal.win.setSize(1921, 1080); await wait(100); normal.win.setSize(1920, 1080); await wait(600);
-      fs.writeFileSync(path.join(process.env.PRINTS, 'sons.png'), (await normal.win.webContents.capturePage()).toPNG());
+      await calma.js(`document.querySelector('#select-leave-sound').scrollIntoView({ block: 'center' });void 0`);
+      calma.win.setSize(1921, 1080); await wait(100); calma.win.setSize(1920, 1080); await wait(600);
+      fs.writeFileSync(path.join(process.env.PRINTS, 'sons.png'), (await calma.win.webContents.capturePage()).toPNG());
     }
-    await normal.js(`document.querySelector('#input-standard-call-sounds').click();void 0`);
-    assert.equal(await normal.js(`document.querySelector('#select-join-sound').disabled`), false);
-    console.log('OK: sons padrão da call');
+    console.log('OK: sons de entrada e saída separados');
   } catch (err) { console.error('FALHOU', err); saida = 1; }
   app.exit(saida);
 });
