@@ -256,6 +256,8 @@ test('portais-motor: Portal de 500× é raro e paga muito; nenhuma compra volta 
   assert.ok(mediana > 50, `metade das compras paga menos de ${mediana}×`);
   const limite = v.filter(x => x.portal >= MAX_WILD_MULT);
   assert.ok(limite.length && limite.length / v.length < 0.025, `Portal no limite em ${(limite.length / v.length * 100).toFixed(1)}% dos bônus`);
+  const lucro = parte(x => x.paga > 100);
+  assert.ok(lucro > 0.27 && lucro < 0.36, `${(lucro * 100).toFixed(1)}% das compras dão lucro, era pra ser 1 em 3`);
   assert.ok(limite.every(x => x.paga >= 100), 'chegar em 500× paga pelo menos o preço da compra');
   assert.ok(parte(x => x.portal >= 100) < 0.16, 'Portal de 3 dígitos é exceção');
 });
