@@ -2187,7 +2187,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (tipo === 'caca' && giro === 0) dentro = `<span class="cassino-slot" style="animation-delay:${-((i * 0.37) % 2.4).toFixed(2)}s"></span>`;
     else if (tipo === 'velha') dentro = `<button type="button" class="ck-velha${CK.maquinaTorta(x.clicker) ? '' : ' nova'}" data-ck-velha tabindex="-1" title="${CK.maquinaTorta(x.clicker) ? 'Dá um tapa que ele funciona' : 'Consertado! Pode jogar'}" aria-label="Jogar no caça-níquel do boteco"><span class="cassino-slot"></span></button>`;
     else if (p.pasta) dentro = `<img src="cassino/${p.pasta}/${d.img}${CK.MAQ[tipo] ? `-${CK.materialDe(x.clicker?.maq[tipo] || 0)}` : ''}.png" alt="">`;
-    else if (tipo === 'bar') dentro = `<img${esp} src="${!x.clicker ? `cassino-local/${d.img}` : x.andar ? `cassino/boteco/bar-${x.andar}` : 'cassino/boteco/balcao'}.png" alt="">` + (x.niveis.bar ? (x.andar ? '' : '<span class="cassino-bar-info"></span>') : '<span class="cassino-placa">Bar fechado</span>');
+    else if (tipo === 'bar') dentro = `<img${esp} src="${!x.clicker ? `cassino-local/${d.img}` : x.andar ? `cassino/boteco/bar-${x.andar}` : 'cassino/boteco/balcao'}.png" alt="">` + (x.niveis.bar ? '' : '<span class="cassino-placa">Bar fechado</span>');
     else if (tipo === 'dados') dentro = `<img src="cassino-local/dado-${i % 2 ? 2 : 1}.png" alt="">`;
     else {
       const arq = d.img || { roleta: 'roleta', vinte: 'blackjack', poker: 'poker-duplo', vaso: 'planta', banquinho: 'banquinho', cadeira: 'cadeira', grade: 'grade', luz: 'luz' }[tipo];
@@ -2260,6 +2260,9 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       el.classList.toggle('editando', editando);
       let h = `<div class="cassino-porta" style="--x:${s.porta.x};--y:${s.porta.y};--w:${s.porta.w};--h:${s.porta.h}"></div>${htmlBoteco(x, s)}`;
       for (const [tipo, lista] of Object.entries(layoutAtivo)) lista.forEach((pos, i) => { h += htmlPeca(x, tipo, i, pos); });
+      // A barra do bar fica solta, acima dos móveis: com o andar cheio, uma mesa colada no balcão tampava o botão.
+      const balcao = x.niveis.bar && layoutAtivo.bar?.[0];
+      if (balcao) h += `<div class="cassino-bar-info" style="--x:${balcao[0]};--y:${balcao[1]};--ph:${R.pecaNoGiro(R.PECAS.bar, balcao[2] || 0).px[1]}"></div>`;
       $('.cassino-pecas').innerHTML = h;
       for (const p of gente) $('.cassino-pecas').append(p.el);
       montarGrade(x);
@@ -2274,7 +2277,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (info) {
       // Barra compacta embaixo do balcão (só taxa/h, contagem e botão Cardápio);
       // passar o mouse/focar abre um popover com a grade de ícones do cardápio.
-      const linhas = R.linhasCardapio(x);
+      // O bar é um só pros quatro andares: a conta sai do cassino inteiro, não da vista do andar.
+      const casa = vendo(), linhas = R.linhasCardapio(casa);
       const vendendo = linhas.filter(l => l.vendendo).length;
       const pop = linhas.length
         ? `<div class="cassino-bar-popover" role="tooltip"><span class="bar-pop-tit">No cardápio (${vendendo}/${linhas.length} vendendo)</span><span class="bar-pop-grid">`
@@ -2282,7 +2286,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           + '</span></div>'
         : '';
       por(info, `<span class="cassino-bar-resumo" tabindex="0" title="Média das próximas ${R.PREVISAO_HORAS} h (${vendendo} de ${linhas.length} itens vendendo)">`
-        + `<span class="cassino-aviso">${fmt(prev(x, agora()).bar)}/h</span>`
+        + `<span class="cassino-aviso">${fmt(prev(casa, agora()).bar)}/h</span>`
         + `<span class="cassino-bar-qtd">${vendendo}/${linhas.length}</span>`
         + `${pop}</span>`
         + `<button type="button" class="cassino-cardapio-btn" data-ajuda-bar title="Cardápio do bar">Cardápio</button>`);

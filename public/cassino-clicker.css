@@ -441,7 +441,6 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) :is(.ck-ev-banner, .ck-
 }
 .cassino-cardapio-btn:hover { border-color: #fee761; }
 .cassino-cardapio-btn:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
-.cassino-sala.editando .cassino-cardapio-btn { display: none; }
 
 /* Quando o modal de ajuda exibe o cardápio (tem .cardapio-cols), alarga e fixa rolagem por coluna */
 .cassino-ajuda-caixa:has(.cardapio-cols) {
