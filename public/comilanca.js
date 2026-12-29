@@ -1017,9 +1017,9 @@ export function configurarComilanca({ socket, appState, showToast }) {
       el.firstChild.prepend(img); caixa.append(el);
       animar(el.firstChild, [{ transform: 'scale(.3) rotate(-9deg)', opacity: 0 }, { transform: 'scale(1.06) rotate(1.5deg)', opacity: 1, offset: .65 }, { transform: 'none', opacity: 1 }], { duration: tempo(300), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
       if (vencedor === 'urubu') tremerCaixa(6, 300);
-      await espera(1500);
-      const sai = animar(el, [{ opacity: 1 }, { opacity: 0 }], { duration: tempo(160), fill: 'forwards' });
-      if (sai) await espera(160);
+      await dormir((auto > 0 || syncAtivo?.autoHost) ? 2000 : (turbo ? 2400 : 3400));
+      const sai = animar(el, [{ opacity: 1 }, { opacity: 0 }], { duration: tempo(220), fill: 'forwards' });
+      if (sai) await espera(220);
       el.remove();
     };
   }
