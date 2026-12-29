@@ -59,7 +59,7 @@ export const MELHORIAS = {
   tratador:  { nome: 'Tratador',          valores: [0, 1],                     custo: [6000],                       unidade: '' },
   // 6.0: recolhe produtos prontos de todas as fábricas e dá +1 espaço automático pros Mestres de Fábrica
   coletor:   { nome: 'Supervisor',         valores: [0, 1],                    custo: [10000],                      unidade: '' },
-  despensa:  { nome: 'Despensa',          valores: [30, 50, 80, 120, 170, 230, 300, 400, 520, 650], custo: [400, 900, 1800, 3500, 6000, 10000, 15000, 22000, 32000], unidade: 'itens' },
+  despensa:  { nome: 'Despensa',          valores: [60, 100, 150, 220, 310, 420, 550, 720, 920, 1200], custo: [400, 900, 1800, 3500, 6000, 10000, 15000, 22000, 32000], unidade: 'itens' },
   // 6.0: terreno da fazenda cresce pra direita e pra baixo (como o salão), abrindo espaço pras novas fábricas, cercados e decoração
   terreno:   { nome: 'Ampliar terreno',   valores: [0, 1, 2, 3, 4],            custo: [4000, 14000, 28000, 50000],  unidade: '' },
   // 6.0: mais vagas pra anunciar itens na barraquinha (de 4 até 8)
@@ -102,7 +102,7 @@ export const MARCOS_FAZENDA = [
   },
   {
     nivel: 3, nome: 'Estância',
-    libera: 'Laranja, Cafeteria & Sucos, Tratador e Pomar (Laranjeira)',
+    libera: 'Laranja, Cafeteria & Sucos, Tratador, Pomar (Laranjeira) e Ministro Nv. 1 (Feitor)',
     reqs: [
       reqSelos(6),
       { texto: 'Construir a Padaria', atalho: 'loja:construcoes', ok: e => Boolean(e.fabricas?.padaria) },
@@ -114,7 +114,7 @@ export const MARCOS_FAZENDA = [
   },
   {
     nivel: 4, nome: 'Fazenda',
-    libera: 'Café, Vaca, Laticínio, Confeitaria, Supervisor, Croissant e Cappuccino',
+    libera: 'Café, Vaca, Laticínio, Confeitaria, Supervisor, Ministro Nv. 2 (Logística), Croissant e Cappuccino',
     reqs: [
       reqSelos(12),
       reqObra(1, 'Poço da Praça'),
@@ -128,7 +128,7 @@ export const MARCOS_FAZENDA = [
   },
   {
     nivel: 5, nome: 'Fazenda Fartus',
-    libera: 'Uva, Abacaxi, Porco, Cozinha Rústica, Ministro, Banquete Gourmet e receitas de topo',
+    libera: 'Uva, Abacaxi, Porco, Cozinha Rústica, Ministro Pleno (Nv. 3), Banquete Gourmet e receitas de topo',
     reqs: [
       reqSelos(24),
       reqObra(3, 'Armazém Comunitário'),
@@ -339,7 +339,7 @@ export const LEGADO = {
   racao:      no('fazenda', 1, 1215, 780, ['adubo'], 'Ração boa', 'Os bichos produzem 5% mais rápido', { bicho: 0.05 }),
   engrenagem: no('fazenda', 1, 1225, 625, ['adubo'], 'Engrenagem', 'As fábricas produzem 3% mais rápido', { fabrica: 0.03 }),
   mao_boa:    no('fazenda', 1, 1110, 580, ['adubo'], 'Mão boa', '+10% de chance de achar materiais de construção', { drop: 0.10 }),
-  celeiro:    no('fazenda', 1, 1330, 740, ['racao'], 'Celeiro de família', 'O celeiro guarda 20% mais', { celeiro: 0.20 }),
+  celeiro:    no('fazenda', 1, 1330, 740, ['racao'], 'Celeiro de família', 'Celeiro e Despensa guardam 20% mais', { celeiro: 0.20 }),
   ferramentas: no('fazenda', 1, 1350, 610, ['engrenagem', 'celeiro'], 'Caixa de ferramentas', 'Começa cada temporada com 3 de cada material', { materiais: 3 }),
   terra_preta: no('fazenda', 2, 1010, 640, ['canteiros', 'mao_boa'], 'Terra preta', 'As plantas crescem 5% mais rápido', { cultura: 0.05 }),
   oficina:    no('fazenda', 2, 1200, 490, ['engrenagem', 'mao_boa'], 'Oficina', '+1 vaga na fila de cada fábrica', { fila: 1 }),
@@ -2581,8 +2581,8 @@ export function materiaisMelhoria(e, id) {
     const q = n - 5;
     return { tabua: q, prego: q, corda: Math.max(1, q - 1) };
   }
-  if (id === 'despensa' && n >= 4 && n < MELHORIAS.despensa.custo.length) {
-    const q = n - 3;
+  if (id === 'despensa' && n >= 6 && n < MELHORIAS.despensa.custo.length) {
+    const q = n - 5;
     return { tabua: q, prego: q, corda: q };
   }
   return null;
@@ -2833,7 +2833,7 @@ export const fazDe = (e, receita) => {
 };
 
 // ---- Maestria de fábricas (★ / ★★ / ★★★) ----
-export const MAESTRIA_METAS = [6 * HORA, 20 * HORA, 60 * HORA];
+export const MAESTRIA_METAS = [6 * HORA, 20 * HORA, 120 * HORA];
 export const nivelMaestria = (e, id) => MAESTRIA_METAS.filter(m => (e.maestria?.[id] || 0) >= m).length;
 export const tempoReceita = (e, receita, agora = null) => {
   const r = RECEITAS[receita];
@@ -2883,7 +2883,8 @@ export const ehItem = k => Object.hasOwn(ITENS, k);
 export const ehNegociavel = k => ehCultura(k) || ehItem(k) || ehMaterial(k);
 export const valorDe = k => ehCultura(k) ? CULTURAS[k].preco : ehItem(k) ? ITENS[k].valor : MATERIAIS[k].valor;
 export const nomeDe = k => ehCultura(k) ? CULTURAS[k].nome : ehItem(k) ? ITENS[k].nome : MATERIAIS[k].nome;
-export const capacidadeDespensa = e => nivel(e, 'despensa');
+export const DESPENSA_BONUS_MARCO = 25; // +25 espaços grátis na Despensa a cada Marco acima do 1 (M2..M5 -> até +100)
+export const capacidadeDespensa = e => Math.round((nivel(e, 'despensa') + Math.max(0, marcoFazenda(e) - 1) * DESPENSA_BONUS_MARCO) * (1 + arvore(e, 'celeiro')));
 export const totalDespensa = e => Object.values(e.despensa || {}).reduce((a, b) => a + b, 0);
 export const quanto = (e, k) => ehCultura(k) ? (e.estoque[k] || 0) : ehMaterial(k) ? (e.materiais?.[k] || 0) : (e.despensa?.[k] || 0);
 const livreDespensa = e => Math.floor(capacidadeDespensa(e) - totalDespensa(e) + 1e-9);
@@ -3043,7 +3044,35 @@ function operarEspecialistas(e, t) {
   }
 }
 
-// ---- Ministro da Colheita (Marco 5 · contrato diário de 24h pago em coins + Vales) ----
+// ---- Ministro da Colheita (Automação Progressiva: Marco 3 → 4 → 5 · contrato 24h em coins + Vales) ----
+export const MINISTRO_NIVEIS = {
+  3: {
+    nivel: 1, titulo: 'Feitor da Roça', ciclo: 40 * MIN,
+    profCadeia: 0, maxReceitas: 1, protegeCadeia: false,
+    diretrizes: ['lucro', 'equilibrio'],
+    escoaDespensa: 0.95, alvoDespensa: 0.88, escoaCeleiro: 0.95, alvoCeleiro: 0.88,
+    diagNivel: 0, custoCoins: 3500,
+  },
+  4: {
+    nivel: 2, titulo: 'Gestor de Logística', ciclo: 25 * MIN,
+    profCadeia: 1, maxReceitas: 2, protegeCadeia: true,
+    diretrizes: ['lucro', 'equilibrio', 'entregas'],
+    escoaDespensa: 0.82, alvoDespensa: 0.72, escoaCeleiro: 0.85, alvoCeleiro: 0.75,
+    diagNivel: 1, custoCoins: 5000,
+  },
+  5: {
+    nivel: 3, titulo: 'Ministro Pleno', ciclo: 15 * MIN,
+    profCadeia: 2, maxReceitas: 4, protegeCadeia: true,
+    diretrizes: ['lucro', 'equilibrio', 'entregas', 'cassino'],
+    escoaDespensa: 0.70, alvoDespensa: 0.60, escoaCeleiro: 0.78, alvoCeleiro: 0.68,
+    diagNivel: 2, custoCoins: 7000,
+  },
+};
+export const MINISTRO_DIR_MARCO = { lucro: 3, equilibrio: 3, entregas: 4, cassino: 5 };
+export function nivelMinistro(e) {
+  const m = Math.max(3, Math.min(5, marcoFazenda(e)));
+  return MINISTRO_NIVEIS[m] || MINISTRO_NIVEIS[3];
+}
 export const MINISTRO = {
   nome: 'Ministro da Colheita',
   custoCoins: 7000,
@@ -3051,7 +3080,7 @@ export const MINISTRO = {
   renovarVales: 1, // renovação diária custa 1 Vale (1ª contratação custa 2)
   duracao: 24 * HORA,
   renovarAntes: 4 * HORA, // permite renovar quando faltam <= 4h (evita empilhar semanas sem entrar)
-  marco: 5,
+  marco: 3,
   ciclo: 15 * MIN,
 };
 export const MINISTRO_DIRETRIZES = {
@@ -3077,13 +3106,13 @@ function itensCassinoMinistro(e, t) {
 }
 
 // Itens protegidos de venda pelo Ministro (faltam no Comboio/Banquete, favoritos do Cassino ou insumos deles)
-function itensProtegidosMinistro(e, incluirBalcao = false, t = e?.ultimo || Date.now()) {
+function itensProtegidosMinistro(e, incluirBalcao = false, t = e?.ultimo || Date.now(), { profMax = 2, incluirCassino = true } = {}) {
   const prot = new Set();
   const adicionar = (item, prof = 0) => {
-    if (!item || prof > 2) return;
+    if (!item || prof > profMax) return;
     prot.add(item);
     const rec = RECEITAS[item];
-    if (rec) for (const k of Object.keys(rec.pede)) adicionar(k, prof + 1);
+    if (rec && prof < profMax) for (const k of Object.keys(rec.pede)) adicionar(k, prof + 1);
   };
   if (e.carga && !e.carga.volta) {
     for (const cx of e.carga.caixas || []) if (!cx.cheia) adicionar(cx.item);
@@ -3098,9 +3127,11 @@ function itensProtegidosMinistro(e, incluirBalcao = false, t = e?.ultimo || Date
       if (ped && quanto(e, ped.item) < ped.qtd) adicionar(ped.item);
     }
   }
-  const { favs, card } = itensCassinoMinistro(e, t);
-  for (const id of favs) if (quanto(e, id) < (CULTURAS[id] ? 30 : 10)) adicionar(id);
-  for (const id of card) if (quanto(e, id) < (CULTURAS[id] ? 20 : 6)) adicionar(id);
+  if (incluirCassino) {
+    const { favs, card } = itensCassinoMinistro(e, t);
+    for (const id of favs) if (quanto(e, id) < (CULTURAS[id] ? 30 : 10)) adicionar(id);
+    for (const id of card) if (quanto(e, id) < (CULTURAS[id] ? 20 : 6)) adicionar(id);
+  }
   return prot;
 }
 
@@ -3115,68 +3146,81 @@ function lucroHoraReceita(e, id, t) {
 
 function operarMinistro(e, t, forcar = false) {
   if (!e.ministro || (!forcar && e.ministro.ate <= t)) return;
-  if (!forcar && e.ministro.ultimoCiclo && t - e.ministro.ultimoCiclo < MINISTRO.ciclo) return;
+  const nv = nivelMinistro(e);
+  if (!forcar && e.ministro.ultimoCiclo && t - e.ministro.ultimoCiclo < nv.ciclo) return;
   e.ministro.ultimoCiclo = t;
   const log = (e.ministro.log ??= { canteiros: 0, fabricas: 0, vendas: 0, coins: 0 });
-  const dir = MINISTRO_DIRETRIZES[e.ministro.diretriz] ? e.ministro.diretriz : 'lucro';
-  const prot = itensProtegidosMinistro(e, dir === 'entregas', t);
-  const { favs: favsCassino, card: cardCassino } = itensCassinoMinistro(e, t);
+  const dirBruta = MINISTRO_DIRETRIZES[e.ministro.diretriz] ? e.ministro.diretriz : 'lucro';
+  const dir = nv.diretrizes.includes(dirBruta) ? dirBruta : 'lucro';
+  const prot = nv.protegeCadeia
+    ? itensProtegidosMinistro(e, dir === 'entregas', t, { profMax: nv.profCadeia, incluirCassino: nv.nivel >= 3 })
+    : new Set();
+  const { favs: favsCassino, card: cardCassino } = nv.nivel >= 3
+    ? itensCassinoMinistro(e, t)
+    : { favs: new Set(), card: new Set() };
   const diaBonus = bonusDoDia(t, e)?.id || '';
   const temInsumos = recId => Object.entries(RECEITAS[recId]?.pede || {}).every(([k, q]) => quanto(e, k) >= q);
 
-  // 1) Cadeia de suprimentos: descobre o que as fábricas de ponta querem produzir e quais insumos estão faltando
+  // 1) Cadeia de suprimentos (M3: desativada/reativo · M4: 1 nível direto · M5: profunda até 3 níveis)
   const demanda = {}; // item/cultura -> peso de urgência
   const somarDemanda = (k, peso, prof = 0) => {
-    if (!k || prof > 2) return;
+    if (!k || nv.profCadeia <= 0 || prof > nv.profCadeia) return;
     demanda[k] = (demanda[k] || 0) + peso;
     const rec = RECEITAS[k];
-    if (rec && quanto(e, k) < 6) {
+    if (rec && prof < nv.profCadeia && quanto(e, k) < 6) {
       for (const [ing, q] of Object.entries(rec.pede)) {
         if (quanto(e, ing) < q * 3) somarDemanda(ing, peso * 0.85, prof + 1);
       }
     }
   };
-  // Demanda direta do Comboio/Banquete (especialmente forte em 'entregas')
-  for (const k of prot) somarDemanda(k, dir === 'entregas' ? 4 : 1.2);
-  // Demanda dos pratos/bebidas favoritos da Harmonização dos andares abertos e do cardápio do Bar
-  for (const k of favsCassino) {
-    const meta = CULTURAS[k] ? 30 : 8;
-    if (quanto(e, k) < meta) somarDemanda(k, dir === 'cassino' ? 6 : 2.2);
-  }
-  for (const k of cardCassino) {
-    if (favsCassino.has(k)) continue;
-    const meta = CULTURAS[k] ? 20 : 6;
-    if (quanto(e, k) < meta) somarDemanda(k, dir === 'cassino' ? 3.5 : 1.0);
-  }
-  // Demanda de ração se houver animais
-  const qtdBichos = Object.values(e.bichos || {}).reduce((s, l) => s + l.length, 0);
-  if (qtdBichos > 0 && quanto(e, 'racao') < Math.max(12, qtdBichos * 2)) somarDemanda('racao', 5);
+  let gargaloDetectado = null;
+  if (nv.profCadeia > 0) {
+    // Demanda direta do Comboio/Banquete (especialmente forte em 'entregas')
+    for (const k of prot) somarDemanda(k, dir === 'entregas' ? 4 : 1.2);
+    // Demanda dos pratos/bebidas favoritos da Harmonização dos andares abertos e do cardápio do Bar (M5)
+    for (const k of favsCassino) {
+      const meta = CULTURAS[k] ? 30 : 8;
+      if (quanto(e, k) < meta) somarDemanda(k, dir === 'cassino' ? 6 : 2.2);
+    }
+    for (const k of cardCassino) {
+      if (favsCassino.has(k)) continue;
+      const meta = CULTURAS[k] ? 20 : 6;
+      if (quanto(e, k) < meta) somarDemanda(k, dir === 'cassino' ? 3.5 : 1.0);
+    }
+    // Demanda de ração se houver animais
+    const qtdBichos = Object.values(e.bichos || {}).reduce((s, l) => s + l.length, 0);
+    if (qtdBichos > 0 && quanto(e, 'racao') < Math.max(12, qtdBichos * 2)) somarDemanda('racao', 5);
 
-  const fabsPonta = ['cozinha', 'confeitaria', 'cafeteria', 'padaria'];
-  for (const fabId of fabsPonta) {
-    const cfg = e.especialistas?.[fabId];
-    if (!e.fabricas?.[fabId] || !cfg || cfg.pausado) continue;
-    const cands = Object.entries(RECEITAS)
-      .filter(([recId, r]) => r.fabrica === fabId && !erroMarco(e, 'receita', recId))
-      .map(([recId]) => recId);
-    if (!cands.length) continue;
-    const alvo = cands.slice().sort((a, b) => {
-      if (dir === 'entregas') {
-        const pa = prot.has(a) ? 1 : 0, pb = prot.has(b) ? 1 : 0;
-        if (pa !== pb) return pb - pa;
-      } else if (dir === 'equilibrio') {
-        return quanto(e, a) - quanto(e, b);
-      }
-      return lucroHoraReceita(e, b, t) - lucroHoraReceita(e, a, t);
-    })[0];
-    if (alvo) {
-      for (const [ing, q] of Object.entries(RECEITAS[alvo].pede)) {
-        if (quanto(e, ing) < q * 3) somarDemanda(ing, 3);
+    const fabsPonta = ['cozinha', 'confeitaria', 'cafeteria', 'padaria'];
+    for (const fabId of fabsPonta) {
+      const cfg = e.especialistas?.[fabId];
+      if (!e.fabricas?.[fabId] || !cfg || cfg.pausado) continue;
+      const cands = Object.entries(RECEITAS)
+        .filter(([recId, r]) => r.fabrica === fabId && !erroMarco(e, 'receita', recId))
+        .map(([recId]) => recId);
+      if (!cands.length) continue;
+      const alvo = cands.slice().sort((a, b) => {
+        if (dir === 'entregas') {
+          const pa = prot.has(a) ? 1 : 0, pb = prot.has(b) ? 1 : 0;
+          if (pa !== pb) return pb - pa;
+        } else if (dir === 'equilibrio') {
+          return quanto(e, a) - quanto(e, b);
+        }
+        return lucroHoraReceita(e, b, t) - lucroHoraReceita(e, a, t);
+      })[0];
+      if (alvo) {
+        for (const [ing, q] of Object.entries(RECEITAS[alvo].pede)) {
+          const tem = quanto(e, ing);
+          if (tem < q && !gargaloDetectado) {
+            gargaloDetectado = { fab: fabId, receita: alvo, item: ing, tem: Math.floor(tem), precisa: q };
+          }
+          if (tem < q * 3) somarDemanda(ing, 3);
+        }
       }
     }
   }
 
-  // 2) Gerencia Mestres de Fábrica (com fallback anti-ociosidade e ajuste de meta)
+  // 2) Gerencia Mestres de Fábrica (M3: 1 receita sem fallback · M4: 2 com fallback · M5: 4 com fallback)
   const capD = capacidadeDespensa(e);
   const tetoPorPrato = Math.max(10, Math.floor(capD / 14));
   for (const [fabId, cfg] of Object.entries(e.especialistas || {})) {
@@ -3186,13 +3230,14 @@ function operarMinistro(e, t, forcar = false) {
       .map(([recId]) => recId);
     if (!candidatas.length) continue;
 
+    const usaFallback = nv.maxReceitas > 1;
     const score = recId => {
       const podeAgora = temInsumos(recId) ? 1 : 0;
       const est = quanto(e, recId);
       const saturado = est >= tetoPorPrato && !prot.has(recId) && !demanda[recId] ? 1 : 0;
       const dem = demanda[recId] || 0;
       let base = 0;
-      if (fabId === 'moinho' || fabId === 'laticinio') {
+      if (nv.profCadeia > 0 && (fabId === 'moinho' || fabId === 'laticinio')) {
         // Fábricas de insumos priorizam demanda da cadeia e estoques baixos
         base = dem * 100 - est * 3 + lucroHoraReceita(e, recId, t) * 0.1;
       } else if (dir === 'cassino') {
@@ -3206,17 +3251,17 @@ function operarMinistro(e, t, forcar = false) {
         const multDiaFab = (diaBonus === 'fabricas' || diaBonus === fabId) ? 1.2 : 1;
         base = lucroHoraReceita(e, recId, t) * multDiaFab + dem * 20 - est * 2;
       }
-      // Prioriza receitas que já têm insumos disponíveis agora (evita Mestre ocioso!) e evita saturar 1 item
-      return (podeAgora ? 10000 : 0) - (saturado ? 5000 : 0) + base;
+      // Fallback anti-ociosidade a partir do Marco 4 (Nv. 2+)
+      return (usaFallback && podeAgora ? 10000 : 0) - (saturado ? 5000 : 0) + base;
     };
 
     const ordenadas = candidatas.slice().sort((a, b) => score(b) - score(a));
-    // Inclui até 4 receitas na ordem de prioridade: se a #1 ficar sem insumo, o Mestre pega a #2 sem parar
-    const escolhidas = ordenadas.slice(0, Math.min(4, ordenadas.length));
-    // Garante meta saudável para o Mestre não travar em estoque baixo demais (só valores de METAS_ESTOQUE,
-    // senão nenhum botão aparece marcado na fábrica)
-    const metaAlvo = Math.max(cfg.meta || 0, fabId === 'moinho' || fabId === 'laticinio' ? 20 : 10);
-    if (cfg.meta > 0 && cfg.meta < metaAlvo) cfg.meta = metaAlvo;
+    const escolhidas = ordenadas.slice(0, Math.min(nv.maxReceitas, ordenadas.length));
+    // Garante meta saudável para o Mestre não travar em estoque baixo demais (só valores de METAS_ESTOQUE)
+    if (nv.profCadeia > 0) {
+      const metaAlvo = Math.max(cfg.meta || 0, fabId === 'moinho' || fabId === 'laticinio' ? 20 : 10);
+      if (cfg.meta > 0 && cfg.meta < metaAlvo) cfg.meta = metaAlvo;
+    }
     if (cfg.receitas?.[0] !== escolhidas[0]) {
       cfg.receitas = escolhidas;
       log.fabricas++;
@@ -3277,9 +3322,9 @@ function operarMinistro(e, t, forcar = false) {
     }
   }
 
-  // 4) Contabilidade Proativa da Despensa (acima de 70% escoa excedentes até 60%, preserva itens protegidos e pratos do Bar)
-  if (totalDespensa(e) >= capD * 0.70) {
-    let liberar = Math.max(1, Math.ceil(totalDespensa(e) - capD * 0.60));
+  // 4) Contabilidade da Despensa (M3: emergência >95% · M4: >82% com proteção · M5: proativa >70% -> 60%)
+  if (totalDespensa(e) >= capD * nv.escoaDespensa) {
+    let liberar = Math.max(1, Math.ceil(totalDespensa(e) - capD * nv.alvoDespensa));
     const insumosBase = new Set(['racao', 'farinha', 'acucar', 'ovo', 'leite', 'mel', 'trufa']);
     const temBar = (e.niveis?.bar || 0) >= 1;
     const reservaItem = k => {
@@ -3310,9 +3355,9 @@ function operarMinistro(e, t, forcar = false) {
     }
   }
 
-  // 5) Contabilidade Proativa do Celeiro (acima de 78% escoa excedentes até 68%, nunca toca em culturas protegidas)
-  if (totalEstoque(e) >= capC * 0.78) {
-    let liberar = Math.max(1, Math.ceil(totalEstoque(e) - capC * 0.68));
+  // 5) Contabilidade do Celeiro (M3: emergência >95% · M4: >85% -> 75% · M5: >78% -> 68%)
+  if (totalEstoque(e) >= capC * nv.escoaCeleiro) {
+    let liberar = Math.max(1, Math.ceil(totalEstoque(e) - capC * nv.alvoCeleiro));
     const candidatos = Object.entries(e.estoque || {})
       .filter(([k, q]) => q > (demanda[k] ? 28 : 18) && !prot.has(k) && CULTURAS[k])
       .sort((a, b) => b[1] - a[1]);
@@ -3328,6 +3373,20 @@ function operarMinistro(e, t, forcar = false) {
       log.coins += valor;
       liberar -= qtd;
     }
+  }
+
+  // 6) Raio-X de Diagnóstico (M4: foco da cadeia · M5: foco + principal gargalo detectado)
+  if (nv.diagNivel >= 1) {
+    const foco = Object.entries(demanda)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 2)
+      .map(([k]) => k);
+    e.ministro.diag = {
+      foco,
+      gargalo: nv.diagNivel >= 2 ? gargaloDetectado : null,
+    };
+  } else {
+    e.ministro.diag = null;
   }
 }
 
@@ -4407,23 +4466,26 @@ Object.assign(acoes, {
     if (agora != null && !atual.pausado) operarEspecialistas(e, agora);
     return { ok: true, config: { ...atual } };
   },
-  // ---- Ministro da Colheita (Marco 5 · contrato diário de 24h) ----
+  // ---- Ministro da Colheita (Automação Progressiva: Marco 3 → 4 → 5 · contrato 24h) ----
   contratarMinistro(e, diretriz, agora) {
     if (marcoFazenda(e) < MINISTRO.marco) {
       return { ok: false, erro: `Desbloqueia no Marco ${MINISTRO.marco} (${MARCOS_FAZENDA[MINISTRO.marco - 1].nome}).` };
     }
+    const nv = nivelMinistro(e);
     const ativo = ministroAtivo(e, agora);
     if (ativo && e.ministro.ate - agora > MINISTRO.renovarAntes) {
       return { ok: false, erro: 'O Ministro já está em expediente. Renove quando faltarem menos de 4h.' };
     }
     const primeiraVez = !e.ministro?.contratado;
     const custoV = primeiraVez ? MINISTRO.custoVales : MINISTRO.renovarVales;
-    if (e.fichas < MINISTRO.custoCoins) return { ok: false, erro: `Precisa de ${MINISTRO.custoCoins} coins.` };
+    const custoC = nv.custoCoins;
+    if (e.fichas < custoC) return { ok: false, erro: `Precisa de ${custoC} coins.` };
     if ((e.vales || 0) < custoV) {
       return { ok: false, erro: `Precisa de ${custoV} ${custoV === 1 ? 'Vale' : 'Vales'}-Agradecimento (ajude amigos e a Vila!).` };
     }
-    const dir = MINISTRO_DIRETRIZES[diretriz] ? diretriz : (e.ministro?.diretriz || 'lucro');
-    e.fichas -= MINISTRO.custoCoins;
+    const dirPedida = MINISTRO_DIRETRIZES[diretriz] ? diretriz : (e.ministro?.diretriz || 'lucro');
+    const dir = nv.diretrizes.includes(dirPedida) ? dirPedida : 'lucro';
+    e.fichas -= custoC;
     e.vales -= custoV;
     const base = ativo ? e.ministro.ate : agora;
     e.ministro = {
@@ -4432,13 +4494,18 @@ Object.assign(acoes, {
       diretriz: dir,
       ultimoCiclo: 0,
       log: { canteiros: 0, fabricas: 0, vendas: 0, coins: 0 },
+      diag: null,
     };
     operarMinistro(e, agora, true);
-    return { ok: true, primeiraVez, ministro: e.ministro };
+    return { ok: true, primeiraVez, ministro: e.ministro, nivel: nv.nivel, titulo: nv.titulo, custoCoins: custoC };
   },
   diretrizMinistro(e, diretriz, agora) {
     if (!MINISTRO_DIRETRIZES[diretriz]) return { ok: false, erro: 'Diretriz desconhecida.' };
-    e.ministro ??= { contratado: false, ate: 0, diretriz, ultimoCiclo: 0, log: { canteiros: 0, fabricas: 0, vendas: 0, coins: 0 } };
+    const reqM = MINISTRO_DIR_MARCO[diretriz] || MINISTRO.marco;
+    if (marcoFazenda(e) < reqM) {
+      return { ok: false, erro: `A diretriz "${MINISTRO_DIRETRIZES[diretriz].nome}" libera no Marco ${reqM}.` };
+    }
+    e.ministro ??= { contratado: false, ate: 0, diretriz, ultimoCiclo: 0, log: { canteiros: 0, fabricas: 0, vendas: 0, coins: 0 }, diag: null };
     e.ministro.diretriz = diretriz;
     if (ministroAtivo(e, agora)) operarMinistro(e, agora, true);
     return { ok: true, diretriz };

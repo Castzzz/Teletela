@@ -2345,55 +2345,73 @@ test('6.0 social cooperativo: Pedidos (M2), Cooperativa da Vila (M2), Regar (M1+
   }
 });
 
-test('6.0: Ministro da Colheita (Marco 5, contrato 24h em coins + Vales, diretrizes, contabilidade protegida e Supervisor no Marco 4)', () => {
+test('6.0: Ministro da Colheita (Automação Progressiva M3->M4->M5, contrato 24h em coins + Vales, diretrizes por Marco, Raio-X e Supervisor no Marco 4)', () => {
   const t0 = Date.UTC(2026, 11, 6, 12);
   assert.equal(R.MARCO_REQUERIDO.melhoria.coletor, 4, 'Supervisor desbloqueia no Marco 4');
-  assert.equal(R.MINISTRO.marco, 5, 'Ministro da Colheita desbloqueia no Marco 5');
+  assert.equal(R.MINISTRO.marco, 3, 'Ministro da Colheita desbloqueia no Marco 3');
   assert.equal(R.VALES_DIA, 10, 'teto diário de Vales subiu para 10');
 
   const e = R.novoEstado(t0);
   e.fichas = 500000;
   e.vales = 10;
   e.materiais = { tabua: 20, prego: 20, corda: 20 };
-  // Antes do Marco 5, bloqueia
-  assert.match(R.acoes.contratarMinistro(e, 'lucro', t0).erro, /Marco 5/);
+  // Antes do Marco 3, bloqueia
+  assert.match(R.acoes.contratarMinistro(e, 'lucro', t0).erro, /Marco 3/);
 
-  // Leva até o Marco 4 e depois Marco 5
-  e.marcoMax = 4;
+  // Marco 3 — Nv. 1 (Feitor da Roça): reativo local, 3.500 coins, 1 receita/fábrica sem fallback, só Lucro/Equilíbrio
+  e.marcoMax = 3;
   R.acoes.construir(e, 'moinho');
   R.acoes.comprarBicho(e, 'galinha');
   R.acoes.construir(e, 'padaria');
+  e.maestria.padaria = R.MAESTRIA_METAS[0];
+  e.especialistas = { padaria: { pausado: false, receitas: ['pao'], meta: 10 } };
+  assert.equal(R.marcoFazenda(e), 3);
+  assert.equal(R.nivelMinistro(e).nivel, 1);
+  assert.equal(R.nivelMinistro(e).custoCoins, 3500);
+  assert.match(R.acoes.diretrizMinistro(e, 'entregas', t0).erro, /Marco 4/);
+  assert.match(R.acoes.diretrizMinistro(e, 'cassino', t0).erro, /Marco 5/);
+  // Sem Vales suficientes, recusa
+  e.vales = 1;
+  assert.match(R.acoes.contratarMinistro(e, 'lucro', t0).erro, /Vales/);
+  e.vales = 10;
+  const fAntesM3 = e.fichas;
+  const rM3 = R.acoes.contratarMinistro(e, 'lucro', t0);
+  assert.equal(rM3.ok, true);
+  assert.equal(rM3.primeiraVez, true);
+  assert.equal(rM3.nivel, 1);
+  assert.equal(e.fichas, fAntesM3 - 3500);
+  assert.equal(e.vales, 10 - R.MINISTRO.custoVales);
+  assert.equal(R.ministroAtivo(e, t0), true);
+  assert.equal(e.especialistas.padaria.receitas.length, 1, 'no Marco 3 escolhe apenas 1 receita por fábrica (sem fila de fallback)');
+  assert.equal(e.ministro.diag, null, 'Raio-X só libera a partir do Marco 4');
+  // Não deixa empilhar renovação quando faltam mais de 4h
+  assert.match(R.acoes.contratarMinistro(e, 'lucro', t0 + 60e3).erro, /menos de 4h/);
+
+  // Marco 4 — Nv. 2 (Gestor de Logística): libera Entregas, 2 receitas/fábrica com fallback, cadeia 1 nível, Raio-X foco
+  e.marcoMax = 4;
   for (let k = 0; k < 3; k++) R.acoes.melhorar(e, 'canteiros');
   R.acoes.construir(e, 'cafeteria');
   R.acoes.melhorar(e, 'terreno');
   assert.equal(R.marcoFazenda(e), 4);
+  assert.equal(R.nivelMinistro(e).nivel, 2);
+  assert.equal(R.nivelMinistro(e).custoCoins, 5000);
+  assert.equal(R.acoes.diretrizMinistro(e, 'entregas', t0 + 10 * 60e3).ok, true);
+  assert.equal(e.especialistas.padaria.receitas.length, 2, 'no Marco 4 mantém fila de 2 receitas com fallback');
+  assert.match(R.acoes.diretrizMinistro(e, 'cassino', t0 + 10 * 60e3).erro, /Marco 5/);
   // Supervisor já pode ser contratado no Marco 4 (após Fazendeiro e Tratador)
   assert.equal(R.acoes.melhorar(e, 'fazendeiro').ok, true);
   assert.equal(R.acoes.melhorar(e, 'tratador').ok, true);
   assert.equal(R.acoes.melhorar(e, 'coletor').ok, true);
+
+  // Marco 5 — Nv. 3 (Ministro Pleno): cadeia profunda, 4 receitas, libera Cassino, contabilidade proativa 70%->60%, Raio-X completo
   e.marcoMax = 5;
   R.acoes.construir(e, 'laticinio');
   for (let k = 0; k < 3; k++) R.acoes.comprarBicho(e, 'vaca');
   for (let k = 0; k < 6; k++) R.acoes.melhorar(e, 'canteiros');
-  e.maestria.padaria = R.MAESTRIA_METAS[0];
   assert.equal(R.marcoFazenda(e), 5);
-
-  // Sem Vales suficientes, recusa
-  e.vales = 1;
-  assert.match(R.acoes.contratarMinistro(e, 'lucro', t0).erro, /Vales/);
-
-  // Com coins + Vales, contrata por 24h e desconta corretamente
-  e.vales = 10;
-  const fAntes = e.fichas;
-  const r = R.acoes.contratarMinistro(e, 'lucro', t0);
-  assert.equal(r.ok, true);
-  assert.equal(r.primeiraVez, true);
-  assert.equal(e.fichas, fAntes - R.MINISTRO.custoCoins);
-  assert.equal(e.vales, 10 - R.MINISTRO.custoVales);
-  assert.equal(R.ministroAtivo(e, t0), true);
-
-  // Não deixa empilhar renovação quando faltam mais de 4h
-  assert.match(R.acoes.contratarMinistro(e, 'lucro', t0 + 60e3).erro, /menos de 4h/);
+  assert.equal(R.nivelMinistro(e).nivel, 3);
+  assert.equal(R.nivelMinistro(e).custoCoins, 7000);
+  assert.equal(R.acoes.diretrizMinistro(e, 'cassino', t0 + 15 * 60e3).ok, true);
 
   // Protege itens do Comboio ao escoar excedente da despensa
   R.garantirCarga(e, t0);
@@ -2401,22 +2419,17 @@ test('6.0: Ministro da Colheita (Marco 5, contrato 24h em coins + Vales, diretri
   e.carga.caixas[0].item = itemProtegido;
   e.carga.caixas[0].cheia = false;
   e.despensa[itemProtegido] = 20;
-  e.despensa.queijo = 30; // enche além de 88% da despensa inicial (30)
+  const queijoAntes = R.capacidadeDespensa(e);
+  e.despensa.queijo = queijoAntes; // enche além de 70% da despensa
   const cofreAntes = e.cofre;
-  R.avancar(e, t0 + 20 * 60e3);
+  R.avancar(e, t0 + 35 * 60e3);
   assert.equal(e.despensa[itemProtegido], 20, 'Ministro nunca vende item faltante no Comboio');
-  assert.ok(e.despensa.queijo < 30, 'Ministro escoa excedente não protegido da despensa');
+  assert.ok(e.despensa.queijo < queijoAntes, 'Ministro escoa excedente não protegido da despensa');
   assert.ok(e.cofre > cofreAntes, 'renda do escoamento cai no cofre');
   assert.ok(e.ministro.log.vendas > 0, 'relatório registra vendas do expediente');
-  assert.equal(e.ministro.log.coins, Math.round((30 - e.despensa.queijo) * R.ITENS.queijo.valor * R.VENDA_DIRETA), 'vende a despensa pelo preço da feira');
+  assert.equal(e.ministro.log.coins, Math.round((queijoAntes - e.despensa.queijo) * R.ITENS.queijo.valor * R.VENDA_DIRETA), 'vende a despensa pelo preço da feira');
 
-  // Troca diretriz livremente sem custo
-  assert.equal(R.acoes.diretrizMinistro(e, 'entregas', t0 + 25 * 60e3).ok, true);
-  assert.equal(e.ministro.diretriz, 'entregas');
-
-  // IA de cadeia de suprimentos + fallback anti-ociosidade:
-  // Cozinha quer sopa_trufa (falta manteiga/queijo/trufa), mas tem ovo+leite -> cai no fallback omelete
-  // e Laticínio prioriza produzir manteiga/queijo pra destravar a Cozinha!
+  // IA de cadeia de suprimentos profunda + fallback anti-ociosidade + Raio-X no Marco 5:
   R.acoes.construir(e, 'cozinha');
   e.maestria.cozinha = R.MAESTRIA_METAS[0];
   e.maestria.laticinio = R.MAESTRIA_METAS[0];
@@ -2425,17 +2438,21 @@ test('6.0: Ministro da Colheita (Marco 5, contrato 24h em coins + Vales, diretri
     laticinio: { pausado: false, receitas: ['iogurte'], meta: 10 },
   };
   e.despensa = { ovo: 6, leite: 10 };
-  R.acoes.diretrizMinistro(e, 'lucro', t0 + 45 * 60e3);
+  R.acoes.diretrizMinistro(e, 'lucro', t0 + 55 * 60e3);
   assert.equal(e.especialistas.cozinha.receitas[0], 'omelete', 'Cozinha escolhe receita produzível agora em vez de ficar ociosa');
   assert.ok(['manteiga', 'queijo'].includes(e.especialistas.laticinio.receitas[0]), 'Laticínio prioriza insumo faltante da cadeia de suprimentos');
   assert.equal(e.especialistas.laticinio.meta, 20, 'o Ministro sobe a meta pra um valor que existe nos botões');
+  assert.ok(e.ministro.diag?.gargalo, 'Raio-X do Marco 5 detecta o gargalo de insumo faltante');
 
-  // Após 24h, expediente encerra e permite renovação manual
+  // Após 24h, expediente encerra e permite renovação manual (no Marco 5 custa 7.000 coins + 1 Vale)
   const t24 = t0 + 24 * 3600e3 + 1000;
   assert.equal(R.ministroAtivo(e, t24), false);
+  const fAntesM5 = e.fichas;
   const ren = R.acoes.contratarMinistro(e, 'equilibrio', t24);
   assert.equal(ren.ok, true);
   assert.equal(ren.primeiraVez, false);
+  assert.equal(ren.nivel, 3);
+  assert.equal(e.fichas, fAntesM5 - 7000);
   assert.equal(R.ministroAtivo(e, t24), true);
 });
 

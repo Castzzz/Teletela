@@ -1557,7 +1557,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       const faltaMs = ativo ? Math.max(0, m.ate - tNow) : 0;
       const podeRen = !ativo || faltaMs <= R.MINISTRO.renovarAntes;
       const custoV = m.contratado ? R.MINISTRO.renovarVales : R.MINISTRO.custoVales;
-      if (R.marcoFazenda(x) >= R.MINISTRO.marco && podeRen && saldo >= R.MINISTRO.custoCoins && (x.vales || 0) >= custoV) out.melhorias++;
+      const custoC = R.nivelMinistro(x).custoCoins;
+      if (R.marcoFazenda(x) >= R.MINISTRO.marco && podeRen && saldo >= custoC && (x.vales || 0) >= custoV) out.melhorias++;
     }
     return out;
   }
@@ -2058,38 +2059,61 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           const ativo = R.ministroAtivo(e, tNow);
           const faltaMs = ativo ? Math.max(0, m.ate - tNow) : 0;
           const podeRenovar = !ativo || faltaMs <= R.MINISTRO.renovarAntes;
-          const bloqMarco = R.marcoFazenda(e) < R.MINISTRO.marco;
-          const dirAtual = R.MINISTRO_DIRETRIZES[m.diretriz] ? m.diretriz : 'lucro';
+          const marcoAt = R.marcoFazenda(e);
+          const bloqMarco = marcoAt < R.MINISTRO.marco;
+          const nvM = R.nivelMinistro(e);
+          const dirBruta = R.MINISTRO_DIRETRIZES[m.diretriz] ? m.diretriz : 'lucro';
+          const dirAtual = nvM.diretrizes.includes(dirBruta) ? dirBruta : 'lucro';
           const custoValesM = m.contratado ? R.MINISTRO.renovarVales : R.MINISTRO.custoVales;
-          const temRecursos = saldo != null && saldo >= R.MINISTRO.custoCoins && (e.vales || 0) >= custoValesM;
+          const custoCoinsM = nvM.custoCoins;
+          const temRecursos = saldo != null && saldo >= custoCoinsM && (e.vales || 0) >= custoValesM;
           const podeContratar = !bloqMarco && podeRenovar && temRecursos;
           const log = m.log || { canteiros: 0, fabricas: 0, vendas: 0, coins: 0 };
           const selo = bloqMarco
             ? `Marco ${R.MINISTRO.marco} · ${R.MARCOS_FAZENDA[R.MINISTRO.marco - 1].nome}`
             : ativo
-              ? `Ativo · ${fmtTempo(faltaMs)}`
-              : m.contratado ? 'Renovar' : 'Contrato 24h';
-          const btnsDir = Object.entries(R.MINISTRO_DIRETRIZES).map(([k, d]) =>
-            `<button type="button" class="ministro-dir-btn${dirAtual === k ? ' ativo' : ''}" data-diretriz-ministro="${k}" title="${esc(d.desc)}"${bloqMarco ? ' disabled' : ''}>${esc(d.nome)}</button>`
-          ).join('');
+              ? `Nv. ${nvM.nivel}/3 · ${fmtTempo(faltaMs)}`
+              : `Nv. ${nvM.nivel}/3 · ${nvM.titulo}`;
+          const btnsDir = Object.entries(R.MINISTRO_DIRETRIZES).map(([k, d]) => {
+            const reqM = R.MINISTRO_DIR_MARCO[k] || R.MINISTRO.marco;
+            const trancada = marcoAt < reqM;
+            return `<button type="button" class="ministro-dir-btn${!trancada && dirAtual === k ? ' ativo' : ''}${trancada ? ' trancada' : ''}" data-diretriz-ministro="${k}" title="${trancada ? `Libera no Marco ${reqM} · ` : ''}${esc(d.desc)}"${bloqMarco || trancada ? ' disabled' : ''}>${trancada ? `🔒 M${reqM} ` : ''}${esc(d.nome)}</button>`;
+          }).join('');
+          const trilhaHtml = `<div class="ministro-trilha">`
+            + `<span class="ministro-passo${marcoAt >= 3 ? ' ok' : ''}"><b>M3 Feitor:</b> rotação reativa · 1 receita/fábrica · ciclo 40m</span>`
+            + `<span class="ministro-passo${marcoAt >= 4 ? ' ok' : ''}"><b>M4 Gestor:</b> cadeia 1 nível · fallback 2 receitas · Entregas · ciclo 25m</span>`
+            + `<span class="ministro-passo${marcoAt >= 5 ? ' ok' : ''}"><b>M5 Pleno:</b> cadeia profunda · 4 receitas · Cassino · Raio-X · ciclo 15m</span>`
+            + `</div>`;
+          let diagHtml = '';
+          if (ativo && m.diag) {
+            const partesDiag = [];
+            if (m.diag.foco?.length) partesDiag.push(`<b>Foco:</b> ${m.diag.foco.map(k => esc(R.nomeDe(k))).join(', ')}`);
+            if (m.diag.gargalo) {
+              const g = m.diag.gargalo;
+              partesDiag.push(`<b>Gargalo:</b> ${esc(R.nomeDe(g.item))} (${g.tem}/${g.precisa}) p/ ${esc(R.FABRICAS[g.fab]?.nome || g.fab)}`);
+            }
+            if (partesDiag.length) diagHtml = `<div class="ministro-diag">🔎 ${partesDiag.join(' · ')}</div>`;
+          }
           const relatorio = m.contratado
             ? `<div class="ministro-log"><b>${log.canteiros || 0}</b> cants · <b>${log.fabricas || 0}</b> fábs · <b>${log.vendas || 0}</b> vendas${log.coins ? ' (+' + fmt(log.coins) + 'c)' : ''}</div>`
             : '';
-          const extra = `<div class="ministro-dirs">${btnsDir}</div>${relatorio}`;
+          const extra = `${trilhaHtml}<div class="ministro-dirs">${btnsDir}</div>${diagHtml}${relatorio}`;
           const btnHtml = ativo && !podeRenovar
             ? `<button type="button" class="cassino-preco feito" data-contratar-ministro="1" aria-disabled="true">Em expediente · ${fmtTempo(faltaMs)}</button>`
             : `<button type="button" class="cassino-preco${podeContratar ? ' pode' : ''}" data-contratar-ministro="1"${podeContratar ? '' : ' aria-disabled="true"'}>`
-              + `${ICONE_COIN}<span>${fmt(R.MINISTRO.custoCoins)} + ${custoValesM} 🎟️</span></button>`;
+              + `${ICONE_COIN}<span>${fmt(custoCoinsM)} + ${custoValesM} 🎟️</span></button>`;
           coletar(grpEquipe, {
             html: cartaoLoja({
               arte: arteHumanoFaz('ministro', 3.4),
               temaVitrine: 'vitrine-fazenda',
               selo,
               bloqueado: bloqMarco,
-              nome: R.MINISTRO.nome,
-              texto: `Gerencia canteiros, Mestres e excedentes por 24h (não mexe na Barraquinha nem no Balcão)`,
+              nome: bloqMarco ? R.MINISTRO.nome : `${R.MINISTRO.nome} · ${nvM.titulo}`,
+              texto: `Contrato 24h — automatiza canteiros, Mestres e estoque evoluindo a inteligência a cada Marco (não mexe na Barraquinha nem no Balcão).`,
               extra,
-              dica: bloqMarco ? `Desbloqueia no Marco ${R.MINISTRO.marco}` : '',
+              dica: bloqMarco
+                ? `Desbloqueia no Marco ${R.MINISTRO.marco} e evolui automaticamente nos Marcos 4 e 5`
+                : marcoAt < 5 ? `Evolui automaticamente no Marco ${marcoAt + 1} sem custo extra no expediente ativo` : '',
               btnHtml,
             }),
             bloq: bloqMarco, feito: false, meta: false, pode: podeContratar,
@@ -2100,7 +2124,11 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         addMelhLista(grpTerra, 'adubo', arteImg('cassino/adubo.png', 64, 64), v => `Plantas ${v}% mais rápidas`);
         addMelhLista(grpTerra, 'terreno', arteImg('cassino-local/fazenda/grama.png', 64, 64), v => ['Terreno padrão (64×44)', 'Terreno grande (72×48)', 'Terreno gigante (78×52)', 'Fazenda espaçosa (86×58)', 'Estância monumental (96×64)'][v] || 'Estância monumental (96×64)', 'Ampliar');
         addMelhLista(grpEstoque, 'celeiro', arteImg('cassino-local/fazenda/celeiro.png', 84, 96), v => `Guarda ${Math.round(v * (1 + R.arvore(e, 'celeiro')))} porções`);
-        addMelhLista(grpEstoque, 'despensa', arteImg('cassino/cheese_gouda.png', 64, 64), v => `Guarda ${v} itens das fábricas e bichos`);
+        addMelhLista(grpEstoque, 'despensa', arteImg('cassino/cheese_gouda.png', 64, 64), v => {
+          const bonusM = Math.max(0, R.marcoFazenda(e) - 1) * R.DESPENSA_BONUS_MARCO;
+          const total = Math.round((v + bonusM) * (1 + R.arvore(e, 'celeiro')));
+          return `Guarda ${total} itens${bonusM ? ` (+${bonusM} dos Marcos)` : ''} das fábricas e bichos`;
+        });
         addMelhLista(grpEstoque, 'barraca', arteImg('cassino-local/fazenda/barraquinha.png', 64, 56), v => `${v + R.arvore(e, 'barraca')} vagas na barraquinha`);
         if (grpEquipe.length) h += '<li class="loja-grupo">Equipe & Automação</li>' + ordenar(grpEquipe);
         if (grpTerra.length) h += '<li class="loja-grupo">Terra & Cultivo</li>' + ordenar(grpTerra);
@@ -4569,7 +4597,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         h += cards ? `<div class="hd-grade">${cards}</div>` : '<div class="hd-vazio">Despensa vazia. Recolha dos bichos ou produza nas fábricas!</div>';
         const precoUp = R.custoMelhoria(x, 'despensa'), matUp = precoUp != null ? R.materiaisMelhoria(x, 'despensa') : null;
         if (precoUp != null) {
-          const prox = R.MELHORIAS.despensa.valores[x.niveis.despensa + 1];
+          const bonusM = Math.max(0, R.marcoFazenda(x) - 1) * R.DESPENSA_BONUS_MARCO;
+          const prox = Math.round((R.MELHORIAS.despensa.valores[x.niveis.despensa + 1] + bonusM) * (1 + R.arvore(x, 'celeiro')));
           const podeUp = saldo != null && saldo >= precoUp && (!matUp || R.temMateriais(x, matUp));
           h += `<div class="hd-upgrade"><div class="hd-upgrade-info"><strong>Aumentar Despensa → ${fmt(prox)}</strong>${matUp ? htmlMateriaisReq(x, matUp) + atalhoMaterial(x, matUp) : '<small>Guarda mais pratos, ração e produtos artesanais</small>'}</div>`
             + `<button type="button" class="cassino-preco${podeUp ? ' pode' : ''}" data-tipo="melhoria" data-id="despensa" ${podeUp ? '' : 'aria-disabled="true"'}>${ICONE_COIN}<span>${fmt(precoUp)}</span></button></div>`;
@@ -5199,8 +5228,13 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (R.ministroAtivo(x, agora())) {
       novo('ministro', ...livreMaisPerto(x, [170, FRENTE + 20]));
       const mNpc = bichos.at(-1);
+      const nvM = R.nivelMinistro(x);
       const dirNome = R.MINISTRO_DIRETRIZES[x.ministro?.diretriz]?.nome || 'Lucro máximo';
-      mNpc.el.title = `Ministro da Colheita · ${dirNome}`;
+      const diag = x.ministro?.diag;
+      const diagTxt = diag?.gargalo
+        ? ` · Gargalo: ${R.nomeDe(diag.gargalo.item)} (${diag.gargalo.tem}/${diag.gargalo.precisa})`
+        : diag?.foco?.length ? ` · Foco: ${diag.foco.map(k => R.nomeDe(k)).join(', ')}` : '';
+      mNpc.el.title = `Ministro da Colheita (Nv. ${nvM.nivel}/3 ${nvM.titulo}) · ${dirNome}${diagTxt}`;
     }
     // Mestres de Fábrica contratados: trabalham visíveis na frente da própria fábrica
     for (const [fabId, esp] of Object.entries(R.ESPECIALISTAS)) {
@@ -6753,10 +6787,12 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     }
     if (d.contratarMinistro) {
       if (b.getAttribute('aria-disabled') === 'true') {
+        const nvM = R.nivelMinistro(e);
+        const custoV = e.ministro?.contratado ? R.MINISTRO.renovarVales : R.MINISTRO.custoVales;
         if (R.marcoFazenda(e) < R.MINISTRO.marco) return showToast(`O Ministro da Colheita libera no Marco ${R.MINISTRO.marco}!`, 'error');
         if (R.ministroAtivo(e, agora()) && e.ministro.ate - agora() > R.MINISTRO.renovarAntes) return showToast('O Ministro já está trabalhando! Renove quando faltarem menos de 4h.', 'info');
-        if ((e.vales || 0) < R.MINISTRO.custoVales) return showToast(`Faltam Vales-Agradecimento (precisa de ${R.MINISTRO.custoVales} — ajude amigos e a Vila!).`, 'error');
-        return showToast(`Precisa de ${fmt(R.MINISTRO.custoCoins)} coins pra contratar o Ministro.`, 'error');
+        if ((e.vales || 0) < custoV) return showToast(`Faltam Vales-Agradecimento (precisa de ${custoV} — ajude amigos e a Vila!).`, 'error');
+        return showToast(`Precisa de ${fmt(nvM.custoCoins)} coins pra contratar o Ministro.`, 'error');
       }
       const dirAtual = e.ministro?.diretriz || 'lucro';
       const r = await acao('contratarMinistro', { diretriz: dirAtual });
