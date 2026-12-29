@@ -927,6 +927,15 @@ test('6.3: Noite Lotada (3/3) dá +75% F$/s e +10m Turbo 2× ao servir Baleia se
   assert.equal(r.turboNoite, R.NOITE_LOTADA_TURBO_MIN);
   assert.ok(e.turboAte >= T0 + 1000 + R.NOITE_LOTADA_TURBO_MIN * R.MIN);
   assert.deepEqual(e.materiais, { tabua: 0, prego: 0, corda: 0 }, 'não pode dropar material extra');
+
+  // Acabaram os prêmios inteiros do dia: o turbo também vale 1/10
+  e.clicker.eventosDia = { ...e.clicker.eventosDia, resta: 0 };
+  e.clicker.eventoTeste = { id: 100, tipo: 'baleia', nasce: T0, some: T0 + 60e3 };
+  const antes = e.turboAte;
+  const m = R.acoes.clicker(e, 'evento', [100, 'cappuccino'], T0 + 2000);
+  assert.equal(m.menor, true);
+  assert.equal(m.turboNoite, 1);
+  assert.equal(e.turboAte - antes, R.MIN);
 });
 
 test('6.3: Importação do Maitre cobra 45 min de F$/s, entrega 4× Estrela, entra no cardápio e tem recarga de 12h', () => {

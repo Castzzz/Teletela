@@ -2257,8 +2257,9 @@ export const acoes = {
             r.coinsPrato = coinsPrato;
           }
           if (temNoiteLotada(e, agora)) {
-            e.turboAte = Math.max(agora, e.turboAte || 0) + NOITE_LOTADA_TURBO_MIN * MIN;
-            r.turboNoite = NOITE_LOTADA_TURBO_MIN;
+            // segue os prêmios do dia: acabou os inteiros, vale 1/10 (senão quem atende o dia todo ganhava 5 h de turbo)
+            r.turboNoite = NOITE_LOTADA_TURBO_MIN * (r.menor ? CK.EVENTO_MENOR : 1);
+            e.turboAte = Math.max(agora, e.turboAte || 0) + r.turboNoite * MIN;
           }
         }
         if (r.tipo === 'fiado' || r.tipo === 'trapaceiro') {
@@ -2505,6 +2506,7 @@ export function recuarTempo(e, ms) {
   if (e.alavancaQuenteAte != null) e.alavancaQuenteAte -= ms;
   if (e.seteFazendaAte != null) e.seteFazendaAte -= ms;
   if (e.patrocinios) for (const p of Object.values(e.patrocinios)) { if (p.ate) p.ate -= ms; if (p.prox) p.prox -= ms; }
+  if (e.importacaoMaitre) for (const k of Object.keys(e.importacaoMaitre)) e.importacaoMaitre[k] -= ms;
   if (e.clicker) { e.clicker.ultimo -= ms; e.clicker.ultLote -= ms; if (e.clicker.buff) e.clicker.buff.ate -= ms; if (e.clicker.fila) e.clicker.fila.ate -= ms; }
 }
 

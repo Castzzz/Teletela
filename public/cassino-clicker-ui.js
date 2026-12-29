@@ -1065,7 +1065,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
         + (proxImp
           ? `<div class="ck-est-lista">`
             + `<span class="ck-est-marco${resImp.okFazenda ? ' ok' : ''}">${resImp.okFazenda ? '✓' : '○'} Fazenda: Marco ${resImp.marcoAtual}/${proxImp.marco}</span>`
-            + `<span class="ck-est-marco${resImp.okCassino ? ' ok' : ''}">${resImp.okCassino ? '✓' : '○'} Cassino: ${proxImp.vip ? (resImp.vipAtual ? 'Sala VIP' : 'Sala VIP') : proxImp.andares === 0 ? 'Térreo' : `${resImp.andaresAtual}/${proxImp.andares}º andar`}</span>`
+            + `<span class="ck-est-marco${resImp.okCassino ? ' ok' : ''}">${resImp.okCassino ? '✓' : '○'} Cassino: ${proxImp.vip ? 'Sala VIP' : proxImp.andares === 0 ? 'Térreo' : `${resImp.andaresAtual}/${proxImp.andares}º andar`}</span>`
             + (resImp.faltaFazenda ? `<button type="button" class="imperio-ir-btn" data-ir-fazenda>Ir pra Fazenda →</button>` : '')
             + `<span class="ck-est-marco">Recompensa (${esc(proxImp.nome)}): +${Math.round(proxImp.fps * 100)}% F$, +${Math.round(proxImp.bar * 100)}% Bar${proxImp.vagasCardapio ? `, +${proxImp.vagasCardapio} vagas` : ''}</span>`
             + `</div>`
