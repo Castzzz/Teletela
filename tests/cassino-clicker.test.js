@@ -386,12 +386,13 @@ test('movimento: o bar vende mais com o cassino maior; equipe, fama e cardápio 
   perto(K.fpsMaquina(e.clicker, 'caca', R.ctxClicker(e)), sem * 1.5);
   e.fama = { caca: 10e3 };
   perto(K.fpsMaquina(e.clicker, 'caca', R.ctxClicker(e)), sem * 1.5 * 1.25);
-  // cada item vendendo no bar dá bônus por tier (colheita +3% cada)
+  // cada item vendendo no bar dá bônus por tier (colheita +3% cada) + harmonização do andar (a1)
   const antes = K.fpsMaquina(e.clicker, 'caca', R.ctxClicker(e, T0));
   e.niveis.bar = 1; e.estoque = { trigo: 10, milho: 10 };
-  assert.equal(R.ctxClicker(e, T0).cardapio, 2);
-  perto(R.ctxClicker(e, T0).cardapioBonus, 0.06);
-  perto(K.fpsMaquina(e.clicker, 'caca', R.ctxClicker(e, T0)), antes * 1.06);
+  const ctxComBar = R.ctxClicker(e, T0);
+  assert.equal(ctxComBar.cardapio, 2);
+  perto(ctxComBar.cardapioBonus, 0.06);
+  perto(K.fpsMaquina(e.clicker, 'caca', ctxComBar), antes * 1.06 * (1 + (ctxComBar.harm.a1 || 0)));
 });
 
 test('com clicker, máquina em coins é recusada e a alavanca antiga vira clique em F$', () => {
@@ -871,4 +872,89 @@ test('6.2: a lista de amigos mostra o mesmo ganho que a pessoa vê na tela dela'
   const antes = b.pedir('ver').estado;
   a.pedir('amigos'); passar(2 * R.MIN); a.pedir('amigos');
   assert.equal(b.pedir('ver').estado.dropN, antes.dropN, 'olhar a lista não mexe no jogo do amigo');
+});
+
+test('6.3: harmonização em 2 camadas adapta 2 favoritos ao Marco e mantém 1 Prato Estrela nobre', () => {
+  const e = R.novoEstado(T0);
+  e.clicker.andares = 2; // abriu 1º e 2º andar ainda no Marco 1
+  assert.equal(R.marcoFazenda(e), 1);
+  assert.ok(!R.HARMONIZACAO_POOLS.a2.includes('omelete'), 'omelete (M5) não deve estar no pool do 2º andar');
+  assert.ok(R.HARMONIZACAO_POOLS.vip.includes('omelete'), 'omelete foi pro pool da Sala VIP');
+
+  const h = R.harmonizacaoAtiva(e, T0);
+  for (const andarId of ['terreo', 'a1', 'a2']) {
+    const ha = h[andarId];
+    assert.equal(ha.favoritos.length, 3, `${andarId} tem 3 favoritos`);
+    assert.equal(new Set(ha.favoritos).size, 3, `${andarId} tem 3 favoritos distintos`);
+    const daCasa = ha.favoritos.slice(0, 2);
+    for (const id of daCasa) {
+      assert.ok(R.marcoDeItemBar(id) <= 1, `${andarId}: Da Casa ${id} deve ser alcançável no Marco 1`);
+    }
+    assert.ok(R.HARMONIZACAO_POOLS[andarId].includes(ha.estrela), `${andarId}: Estrela ${ha.estrela} vem do pool nobre do andar`);
+  }
+
+  // No Marco 5, todos os 3 favoritos do andar vêm do pool nobre do próprio andar
+  e.marcoMax = 5;
+  const h5 = R.harmonizacaoAtiva(e, T0);
+  for (const id of h5.a2.favoritos) {
+    assert.ok(R.HARMONIZACAO_POOLS.a2.includes(id), `Marco 5: ${id} deve vir do pool de a2`);
+  }
+});
+
+test('6.3: Noite Lotada (3/3) dá +75% F$/s e +10m Turbo 2× ao servir Baleia sem dropar material', () => {
+  const e = R.novoEstado(T0);
+  e.niveis.bar = 1;
+  e.niveis.cardapio = 2; // vagas suficientes
+  const h0 = R.harmonizacaoAtiva(e, T0);
+  const favsTerreo = h0.terreo.favoritos;
+  e.cardapio = [...favsTerreo];
+  for (const id of favsTerreo) {
+    if (Object.hasOwn(R.CULTURAS, id)) e.estoque[id] = 10;
+    else e.despensa[id] = 10;
+  }
+  const h1 = R.harmonizacaoAtiva(e, T0);
+  assert.equal(h1.terreo.noiteLotada, true);
+  perto(h1.terreo.bonus, 0.75);
+  assert.equal(R.temNoiteLotada(e, T0), true);
+
+  // Servir prato Tier 3+ pra Baleia durante Noite Lotada dá +10 min de Turbo 2× e zero material extra
+  e.despensa.cappuccino = 2;
+  e.materiais = { tabua: 0, prego: 0, corda: 0 };
+  e.clicker.eventoTeste = { id: 99, tipo: 'baleia', nasce: T0, some: T0 + 60e3 };
+  const r = R.acoes.clicker(e, 'evento', [99, 'cappuccino'], T0 + 1000);
+  assert.equal(r.ok, true);
+  assert.equal(r.pratoServido, 'cappuccino');
+  assert.equal(r.turboNoite, R.NOITE_LOTADA_TURBO_MIN);
+  assert.ok(e.turboAte >= T0 + 1000 + R.NOITE_LOTADA_TURBO_MIN * R.MIN);
+  assert.deepEqual(e.materiais, { tabua: 0, prego: 0, corda: 0 }, 'não pode dropar material extra');
+});
+
+test('6.3: Importação do Maitre cobra 45 min de F$/s, entrega 4× Estrela, entra no cardápio e tem recarga de 12h', () => {
+  const { conectar } = montar({ teste: true });
+  const a = conectar('MaitreTester');
+  a.pedir('ver');
+  const e = R.novoEstado(T0);
+  e.niveis.bar = 1;
+  e.niveis.cardapio = 2;
+  e.cardapio = ['trigo'];
+  e.clicker.andares = 1;
+  e.clicker.maq.caca = 20;
+  const custo = R.custoImportacaoMaitre(e, T0);
+  assert.ok(custo >= R.IMPORTACAO_MAITRE.piso);
+  e.clicker.fat = custo - 1;
+  assert.equal(R.acoes.importarDegustacao(e, 'a1', T0).ok, false, 'sem F$ suficiente recusa');
+
+  e.clicker.fat = custo * 2;
+  const estrela = R.harmonizacaoAtiva(e, T0).a1.estrela;
+  const r = R.acoes.importarDegustacao(e, 'a1', T0);
+  assert.equal(r.ok, true);
+  assert.equal(r.item, estrela);
+  assert.equal(r.qtd, 4);
+  assert.equal(r.adicionadoCardapio, true);
+  assert.ok(R.quanto(e, estrela) >= 4);
+  assert.ok(e.cardapio.includes(estrela));
+  // Em cooldown recusa
+  assert.equal(R.acoes.importarDegustacao(e, 'a1', T0 + R.HORA).ok, false);
+  // Depois de 12h libera de novo
+  assert.equal(R.acoes.importarDegustacao(e, 'a1', T0 + 12 * R.HORA + 1000).ok, true);
 });

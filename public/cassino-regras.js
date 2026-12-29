@@ -1160,7 +1160,7 @@ export function linhasCardapio(e, agora = e?.ultimo || Date.now()) {
     const preco = (colheita ? precoBar(e, id) : precoPrato(e, id)) * multiplicadorGeral(e) * multImp;
     const vendendo = estoque > 0.01;
     const tier = tierCardapio(id);
-    const andaresFav = CK.ANDARES.filter(a => harm[a.id]?.favoritos.includes(id)).map(a => a.id);
+    const andaresFav = CK.ANDARES.filter(a => andarAbertoPara(e, a.id) && harm[a.id]?.favoritos.includes(id)).map(a => a.id);
     return { id, colheita, nome: colheita ? CULTURAS[id].produto : COZINHA[id].nome, icone: colheita ? CULTURAS[id].icone : ITENS[id].icone,
       estoque, porHora, preco, vendendo, rendeHora: vendendo ? porHora * preco : 0, acabaEm: vendendo ? estoque / porHora : 0,
       tier: tier.tier, tierNome: tier.nome, bonusFps: tier.bonus, andaresFav };
@@ -1247,16 +1247,36 @@ export function bonusCardapio(e) {
   return itens.reduce((t, id) => t + tierCardapio(id).bonus, 0);
 }
 
-// 2) Harmonização por Andar: cada andar tem 3 pratos/bebidas favoritos que giram a cada 2 dias
-// (mesma rotação pra todos os jogadores, estimulando trocas na barraquinha).
+// 2) Harmonização por Andar (6.3 — 2 Camadas): cada andar tem 3 pratos/bebidas favoritos que giram
+// a cada 2 dias: 2 "Da Casa" sempre alcançáveis no Marco atual do jogador + 1 "Prato Estrela" nobre
+// do pool do andar (que premia quem evoluiu a fazenda, comprou de um amigo ou usou Importação do Maitre).
 export const HARMONIZACAO_DIAS = 2;
 export const HARMONIZACAO_BONUS = [0, 0.25, 0.45, 0.65];
+export const NOITE_LOTADA_BONUS = 0.10; // +10% extra ao bater 3/3 (total +75%)
+export const NOITE_LOTADA_TURBO_MIN = 10; // +10 min Adubo Turbo 2× ao servir Baleia/Fiscal com Noite Lotada
 export const HARMONIZACAO_POOLS = {
   terreo: ['trigo', 'milho', 'cana', 'pao', 'broa_milho', 'ovo'],
   a1:     ['morango', 'suco_morango', 'suco_laranja', 'biscoito', 'cha_mel', 'pao_mel'],
-  a2:     ['cappuccino', 'croissant', 'queijo', 'bolo_morango', 'iogurte', 'omelete'],
-  vip:    ['vinho_art', 'tabua_frios', 'focaccia', 'sopa_trufa', 'torta_tropical', 'bolo_cafe'],
+  a2:     ['cappuccino', 'croissant', 'queijo', 'bolo_morango', 'iogurte', 'cafe'],
+  vip:    ['vinho_art', 'tabua_frios', 'focaccia', 'sopa_trufa', 'torta_tropical', 'bolo_cafe', 'omelete'],
 };
+export function marcoDeItemBar(id) {
+  if (Object.hasOwn(CULTURAS, id)) return marcoNecessario('cultura', id);
+  const rec = RECEITAS[id];
+  if (rec) return Math.max(marcoNecessario('fabrica', rec.fabrica), marcoNecessario('receita', id));
+  const bichoId = Object.keys(BICHOS).find(b => BICHOS[b].da === id);
+  if (bichoId) return marcoNecessario('bicho', bichoId);
+  return 1;
+}
+export function origemItemBar(id) {
+  const marco = marcoDeItemBar(id);
+  if (Object.hasOwn(CULTURAS, id)) return { tipo: 'cultura', cultura: id, marco, rotulo: 'Roça' };
+  const rec = RECEITAS[id];
+  if (rec) return { tipo: 'fabrica', fabrica: rec.fabrica, marco, rotulo: FABRICAS[rec.fabrica]?.nome || rec.fabrica };
+  const bichoId = Object.keys(BICHOS).find(b => BICHOS[b].da === id);
+  if (bichoId) return { tipo: 'bicho', bicho: bichoId, marco, rotulo: BICHOS[bichoId]?.nome || bichoId };
+  return { tipo: 'desconhecido', marco, rotulo: 'Fazenda' };
+}
 export function cicloHarmonizacao(agora) {
   return Math.floor(diaDe(agora) / HARMONIZACAO_DIAS);
 }
@@ -1276,30 +1296,87 @@ export function seedHarmonizacao(e) {
   if (Number.isInteger(e?.harmSeed)) return e.harmSeed >>> 0;
   return 0;
 }
-export function favoritosAndar(andarId, agora, seed = 0) {
+function embaralharCom(lista, rnd) {
+  const copia = [...lista];
+  for (let i = copia.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [copia[i], copia[j]] = [copia[j], copia[i]];
+  }
+  return copia;
+}
+export function favoritosAndar(andarId, agora, seed = 0, marco = 5) {
   const pool = HARMONIZACAO_POOLS[andarId];
   if (!pool) return [];
   const idx = CK.ANDARES.findIndex(a => a.id === andarId);
   const ciclo = cicloHarmonizacao(agora);
   const s = (Math.imul(ciclo + 17, 0x9E3779B1) ^ Math.imul(idx + 3, 0x85EBCA6B) ^ Math.imul((seed >>> 0) + 1, 0xC2B2AE35)) >>> 0;
   const rnd = sorteador(s);
-  const copia = [...pool];
-  for (let i = copia.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [copia[i], copia[j]] = [copia[j], copia[i]];
+  const emb = embaralharCom(pool, rnd);
+  // 1) Prato Estrela (sempre do pool nobre do andar)
+  const estrela = emb[0];
+  // 2) Dois pratos "Da Casa" sempre alcançáveis no Marco atual do jogador
+  const casaDoPool = emb.slice(1).filter(id => marcoDeItemBar(id) <= marco);
+  const escolhidos = casaDoPool.slice(0, 2);
+  if (escolhidos.length < 2) {
+    const fallback = [];
+    for (const a of CK.ANDARES) {
+      for (const id of HARMONIZACAO_POOLS[a.id] || []) {
+        if (id !== estrela && !escolhidos.includes(id) && !fallback.includes(id) && marcoDeItemBar(id) <= marco) {
+          fallback.push(id);
+        }
+      }
+    }
+    const embFallback = embaralharCom(fallback, rnd);
+    for (const id of embFallback) {
+      if (escolhidos.length >= 2) break;
+      escolhidos.push(id);
+    }
   }
-  return copia.slice(0, 3);
+  // Fallback extremo caso algum pool tenha menos de 3 itens
+  for (const id of emb.slice(1)) {
+    if (escolhidos.length >= 2) break;
+    if (!escolhidos.includes(id)) escolhidos.push(id);
+  }
+  return [...escolhidos.slice(0, 2), estrela];
+}
+export function andarAbertoPara(e, andarId) {
+  if (!e?.clicker) return andarId === 'terreo';
+  if (andarId === 'terreo') return true;
+  if (andarId === 'a1') return (e.clicker.andares || 0) >= 1;
+  if (andarId === 'a2') return (e.clicker.andares || 0) >= 2;
+  if (andarId === 'vip') return Boolean(e.clicker.vip);
+  return false;
 }
 export function harmonizacaoAtiva(e, agora = e?.ultimo || Date.now()) {
   const vendendo = new Set([...produtosNoBar(e), ...pratosNoBar(e)]);
   const seed = seedHarmonizacao(e);
+  const marco = marcoFazenda(e);
   const out = {};
   for (const a of CK.ANDARES) {
-    const favoritos = favoritosAndar(a.id, agora, seed);
+    const favoritos = favoritosAndar(a.id, agora, seed, marco);
+    const estrela = favoritos[2] || null;
     const ativos = favoritos.filter(id => vendendo.has(id));
-    out[a.id] = { favoritos, ativos, bonus: HARMONIZACAO_BONUS[ativos.length] || 0 };
+    const noiteLotada = favoritos.length === 3 && ativos.length === 3;
+    const bonus = (HARMONIZACAO_BONUS[ativos.length] || 0) + (noiteLotada ? NOITE_LOTADA_BONUS : 0);
+    out[a.id] = { favoritos, estrela, ativos, noiteLotada, bonus };
   }
   return out;
+}
+export function temNoiteLotada(e, agora = e?.ultimo || Date.now()) {
+  const h = harmonizacaoAtiva(e, agora);
+  return CK.ANDARES.some(a => andarAbertoPara(e, a.id) && h[a.id]?.noiteLotada);
+}
+export const IMPORTACAO_MAITRE = { qtd: 4, minFps: 45, piso: 15000, cooldown: 12 * HORA };
+export function custoImportacaoMaitre(e, agora = e?.ultimo || Date.now()) {
+  if (!e?.clicker) return IMPORTACAO_MAITRE.piso;
+  const fps = fpsDoPreco(e, agora);
+  const bruto = Math.max(IMPORTACAO_MAITRE.piso, fps * 60 * IMPORTACAO_MAITRE.minFps);
+  const passo = 10 ** Math.max(0, Math.floor(Math.log10(bruto)) - 1);
+  return Math.round(bruto / passo) * passo;
+}
+export function importacaoCooldownRestante(e, andarId, agora = e?.ultimo || Date.now()) {
+  const ate = e?.importacaoMaitre?.[andarId] || 0;
+  return Math.max(0, ate - agora);
 }
 
 // 3) Nível do Império: marcos combinados (Fazenda + Cassino). Só sinergia, sem trava dura.
@@ -1322,6 +1399,24 @@ export function nivelImperio(e) {
     else break;
   }
   return atual;
+}
+export function resumoImperio(e) {
+  const atual = nivelImperio(e);
+  const proximo = NIVEIS_IMPERIO[atual.nivel + 1] || null;
+  const marcoAtual = marcoFazenda(e);
+  const andaresAtual = e?.clicker?.andares || 0;
+  const vipAtual = Boolean(e?.clicker?.vip);
+  if (!proximo) {
+    return { atual, proximo: null, marcoAtual, andaresAtual, vipAtual, okFazenda: true, okCassino: true, faltaFazenda: false, faltaCassino: false };
+  }
+  const okFazenda = marcoAtual >= proximo.marco;
+  const okCassino = andaresAtual >= proximo.andares && (!proximo.vip || vipAtual);
+  return {
+    atual, proximo, marcoAtual, andaresAtual, vipAtual,
+    okFazenda, okCassino,
+    faltaFazenda: !okFazenda,
+    faltaCassino: !okCassino,
+  };
 }
 export function bonusFazendaCambio(e) {
   const m = Math.max(0, marcoFazenda(e) - 1);
@@ -2161,6 +2256,10 @@ export const acoes = {
             ganhar(e, coinsPrato);
             r.coinsPrato = coinsPrato;
           }
+          if (temNoiteLotada(e, agora)) {
+            e.turboAte = Math.max(agora, e.turboAte || 0) + NOITE_LOTADA_TURBO_MIN * MIN;
+            r.turboNoite = NOITE_LOTADA_TURBO_MIN;
+          }
         }
         if (r.tipo === 'fiado' || r.tipo === 'trapaceiro') {
           avancarFazendaMinutos(e, 5, agora);
@@ -2194,6 +2293,39 @@ export const acoes = {
       if (ministroAtivo(e, agora)) e.ministro.ate += 4 * HORA;
     }
     return { ok: true, id, custo, ate: e.patrocinios[id].ate, prox: e.patrocinios[id].prox };
+  },
+  importarDegustacao(e, andarId, agora) {
+    if (!e.clicker) return { ok: false, erro: 'Cassino não iniciado.' };
+    if (!CK.ANDARES.some(a => a.id === andarId)) return { ok: false, erro: 'Andar inválido.' };
+    if (!andarAbertoPara(e, andarId)) return { ok: false, erro: 'Abra esse andar primeiro.' };
+    const resto = importacaoCooldownRestante(e, andarId, agora);
+    if (resto > 0) return { ok: false, erro: 'Importação do Maitre em recarga nesse andar.' };
+    const c = CK.garantirClicker(e, agora);
+    const ctx = ctxClicker(e, agora);
+    CK.avancarClicker(c, agora, ctx, agora);
+    const harm = harmonizacaoAtiva(e, agora);
+    const estrela = harm[andarId]?.estrela;
+    if (!estrela) return { ok: false, erro: 'Sem Prato Estrela disponível.' };
+    const custo = custoImportacaoMaitre(e, agora);
+    if (c.fat < custo) return { ok: false, erro: 'F$ insuficiente.' };
+    const qtd = IMPORTACAO_MAITRE.qtd;
+    const livre = ehCultura(estrela) ? (capacidadeCeleiro(e) - totalEstoque(e)) : (capacidadeDespensa(e) - totalDespensa(e));
+    if (Math.floor(livre + 1e-9) < qtd) {
+      return { ok: false, erro: ehCultura(estrela) ? `Celeiro precisa de ${qtd} espaços livres.` : `Despensa precisa de ${qtd} espaços livres.` };
+    }
+    c.fat -= custo;
+    guardar(e, estrela, qtd);
+    let adicionadoCardapio = false;
+    if (e.niveis?.bar > 0) {
+      garantirCardapio(e);
+      if (!e.cardapio.includes(estrela) && e.cardapio.length < vagasCardapio(e)) {
+        e.cardapio.push(estrela);
+        adicionadoCardapio = true;
+      }
+    }
+    e.importacaoMaitre ??= {};
+    e.importacaoMaitre[andarId] = agora + IMPORTACAO_MAITRE.cooldown;
+    return { ok: true, andarId, item: estrela, qtd, custo, adicionadoCardapio, prox: e.importacaoMaitre[andarId] };
   },
   bonusDia(e, agora) {
     if (!e.clicker || !bonusDiaLiberado(e)) return { ok: false, erro: `Libera com a primeira mesa de ${CK.MAQ[BONUS_DIA.maquina].nome}.` };

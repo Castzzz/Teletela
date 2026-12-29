@@ -581,6 +581,15 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     $('.cassino-dia').textContent = temporada ? `T${temporada.numero} · ${quantoFalta(temporada.fim - t)}`
       : `Dia ${Math.min(R.DIAS_TEMPORADA, R.diaTemporada(e, t))}/${R.DIAS_TEMPORADA}`;
     $('.cassino-estrelas').textContent = `★ ${e.estrelas}`;
+    const impTopo = R.nivelImperio(e);
+    const impBtn = $('.hud-imperio');
+    if (impBtn) {
+      $('.cassino-imperio-nv').textContent = `Império ${impTopo.nivel}/4`;
+      $('.cassino-imperio-nome').textContent = impTopo.nome;
+      impBtn.dataset.nivel = String(impTopo.nivel);
+      impBtn.title = `Império Nv. ${impTopo.nivel}/4 (${impTopo.nome}) — clique para ver bônus e evolução Cassino + Fazenda`;
+    }
+    if (imperioModalAberto) desenharModalImperio();
     $('.cassino-cofre-valor').textContent = fmt(e.cofre);
     $('.cassino-barra > div').style.width = `${pct}%`;
     $('.cassino-barra').classList.toggle('cheio', pct >= 99.9);
@@ -859,14 +868,56 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const harm = R.harmonizacaoAtiva(x, t), diasH = R.diasRestantesHarm(t);
     const abertos = x.clicker ? CK.andaresAbertos(x.clicker) : [CK.ANDARES[0]];
     const nomeItem = id => R.CULTURAS[id]?.produto || R.COZINHA[id]?.nome || id;
+    const fmtF = n => n >= 1e9 ? `${(n / 1e9).toFixed(2).replace('.', ',')} B` : n >= 1e6 ? `${(n / 1e6).toFixed(2).replace('.', ',')} M` : n >= 1e3 ? `${(n / 1e3).toFixed(1).replace(/\.0$/, '').replace('.', ',')} k` : String(Math.round(n));
+    const tempoCurto = ms => {
+      const m = Math.max(1, Math.ceil(ms / 60e3));
+      return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`;
+    };
     const botao = (attr, rotulo, txt, ok = true) => meu ? `<button type="button" class="cardapio-btn" ${attr} aria-label="${rotulo}" title="${rotulo}" ${ok ? '' : 'disabled'}>${txt}</button>` : '';
+    const cheioCard = lista.length >= vagas;
+    const custoImpMaitre = x.clicker ? R.custoImportacaoMaitre(x, t) : 0;
+    const fatDisp = x.clicker ? (x.clicker.fat || 0) : 0;
     let h = `<div class="cardapio-cab">`
-      + `<p class="ajuda-bar-intro">Os clientes compram <b>só o que está no cardápio</b>. Cada item vendendo dá bônus de F$/s conforme o tier (Colheita +3%, Básico +6%, Artesanal +11%, Gourmet +18%) + <b>Harmonização</b> nos andares!</p>`
+      + `<p class="ajuda-bar-intro">Os clientes compram <b>só o que está no cardápio</b>. Cada andar pede <b>2 pratos Da Casa</b> (do seu Marco) + <b>1 ★ Prato Estrela</b>. Fechar 3/3 ativa <b>🔥 Noite Lotada</b> (+75% F$/s e +10m Turbo 2× na Fazenda ao servir Baleia/Fiscal).</p>`
       + `<div class="cardapio-resumo"><span><b>${lista.length}</b> de ${vagas} vagas</span><span><b>${vendendo}</b> vendendo · <b>+${bonusFpsTotal}% F$/s</b></span><span>Rende <b>${fmt(rende)} coins/h</b></span></div>`
       + `<div class="cardapio-harm"><b>🥂 Harmonização dos andares</b> <small>(gira em ${diasH} ${diasH === 1 ? 'dia' : 'dias'})</small><ul>`
       + abertos.map(a => {
         const ha = harm[a.id];
-        return `<li><span class="ck-harm-sigla">${a.sigla}</span> ${ha.favoritos.map(id => `<span class="ck-harm-pill${ha.ativos.includes(id) ? ' ok' : ''}">${esc(nomeItem(id))}</span>`).join('')} <b>+${Math.round(ha.bonus * 100)}%</b></li>`;
+        const cdImp = meu && x.clicker ? R.importacaoCooldownRestante(x, a.id, t) : 0;
+        const itensHtml = ha.favoritos.map(id => {
+          const ehEstrela = id === ha.estrela;
+          const noBar = ha.ativos.includes(id);
+          const est = R.quanto(x, id);
+          const orig = R.origemItemBar(id);
+          const marcoOk = R.marcoFazenda(x) >= orig.marco;
+          const oferta = meu && !noBar && est < 1 ? ofertaAmigoPara(id) : null;
+          let acaoHtml = '';
+          if (meu && !noBar) {
+            if (est >= 1) {
+              acaoHtml = `<button type="button" class="ck-harm-acao por" data-cardapio-por="${id}" ${cheioCard ? 'disabled title="Cardápio cheio"' : `title="Colocar ${esc(nomeItem(id))} no cardápio"`}>+ Pôr</button>`;
+            } else {
+              const partes = [];
+              if (oferta) partes.push(btnComprarAmigoHtml(id, true));
+              if (marcoOk) {
+                partes.push(`<button type="button" class="ck-harm-acao ir" data-ir-origem="${id}" title="Ir produzir ${esc(nomeItem(id))} (${esc(orig.rotulo)})">Fazer →</button>`);
+              } else {
+                partes.push(`<span class="ck-harm-lock" title="Requer Marco ${orig.marco} na Fazenda (${esc(orig.rotulo)})">🔒 M${orig.marco}</span>`);
+              }
+              if (ehEstrela && x.clicker) {
+                if (cdImp > 0) {
+                  partes.push(`<span class="ck-harm-cd" title="Importação do Maitre em recarga neste andar">Maitre ${tempoCurto(cdImp)}</span>`);
+                } else {
+                  const podePagar = fatDisp >= custoImpMaitre;
+                  partes.push(`<button type="button" class="ck-harm-acao importar" data-importar-degustacao="${a.id}" ${podePagar ? '' : 'disabled'} title="Importação do Maitre (caro!): paga ${fmtF(custoImpMaitre)} F$ (45 min de produção) por ${R.IMPORTACAO_MAITRE.qtd}× ${esc(nomeItem(id))}. Comprar de um amigo na Barraquinha sai mais barato!">Importar ${fmtF(custoImpMaitre)} F$</button>`);
+                }
+              }
+              acaoHtml = partes.join('');
+            }
+          }
+          const cls = `ck-harm-pill${noBar ? ' ok' : est >= 1 ? ' est' : !marcoOk ? ' lock' : ''}${ehEstrela ? ' estrela' : ''}`;
+          return `<span class="${cls}" title="${ehEstrela ? '★ Prato Estrela do andar · ' : 'Da Casa · '}${esc(nomeItem(id))} (${esc(orig.rotulo)} · M${orig.marco})">${ehEstrela ? '★ ' : ''}${noBar ? '✓ ' : ''}${esc(nomeItem(id))}${acaoHtml}</span>`;
+        }).join('');
+        return `<li class="${ha.noiteLotada ? 'noite-lotada' : ''}"><span class="ck-harm-sigla">${a.sigla}</span><div class="ck-harm-pills">${itensHtml}</div><span class="ck-harm-fim">${ha.noiteLotada ? '<span class="ck-harm-noite">🔥 Noite Lotada</span>' : ''}<b>+${Math.round(ha.bonus * 100)}%</b></span></li>`;
       }).join('') + `</ul></div>`
       + `</div>`;
     const colAtual = `<section class="cardapio-col cardapio-col-atual" aria-label="Itens no cardápio">`
@@ -874,11 +925,23 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       + '<ol class="cardapio-lista">' + (linhas.map((l, i) => `<li class="${l.vendendo ? '' : 'acabou'}">`
       + `<img src="cassino/${l.icone}.png" alt="" draggable="false"><span class="cardapio-nome"><b>${esc(l.nome)} <span class="cardapio-tier t${l.tier}">+${Math.round(l.bonusFps * 100)}%</span>${l.andaresFav.map(aid => `<span class="cardapio-fav" title="Favorito do ${esc(CK.ANDAR[aid]?.nome || aid)}">★${CK.ANDAR[aid]?.sigla || ''}</span>`).join('')}</b><small>${l.tierNome} · ${l.colheita ? 'Celeiro' : 'Despensa'} · ${fmt(l.estoque)} em estoque</small></span>`
       + `<span class="cardapio-conta">${l.vendendo ? `${dec(l.porHora)}/h × ${dec(l.preco)} = <b>${fmt(l.rendeHora)}/h</b><small>acaba em ${horasTxt(l.acabaEm)}</small>` : '<b class="cardapio-acabou">Acabou</b><small>não vende nem dá bônus</small>'}</span>`
-      + `<span class="cardapio-acoes">${botao(`data-cardapio-subir="${i}"`, 'Subir', '↑', i > 0)}${botao(`data-cardapio-tirar="${l.id}"`, `Tirar ${esc(l.nome)} do cardápio`, '×')}</span></li>`).join('')
+      + `<span class="cardapio-acoes">${botao(`data-cardapio-tirar="${l.id}"`, `Tirar ${esc(l.nome)} do cardápio`, '×')}</span></li>`).join('')
       || '<li class="cardapio-vazio">Cardápio vazio: o bar não vende nada.</li>') + '</ol></section>';
     let colPor = '';
     if (meu) {
-      const fora = [...Object.keys(R.CULTURAS).filter(c => x.culturas[c]), ...Object.keys(R.COZINHA)].filter(id => !lista.includes(id));
+      const podeProduzir = id => {
+        if (Object.hasOwn(R.CULTURAS, id)) return Boolean(x.culturas?.[id]);
+        const rec = R.RECEITAS[id];
+        if (rec) return Boolean(x.fabricas?.[rec.fabrica]) && !R.erroMarco(x, 'receita', id);
+        const bichoEnt = Object.entries(R.BICHOS).find(([, b]) => b.da === id);
+        if (bichoEnt) return (x.bichos?.[bichoEnt[0]]?.length || 0) > 0;
+        return false;
+      };
+      const fora = [...Object.keys(R.CULTURAS), ...Object.keys(R.COZINHA)].filter(id => {
+        if (lista.includes(id)) return false;
+        const est = Object.hasOwn(R.CULTURAS, id) ? (x.estoque?.[id] || 0) : (x.despensa?.[id] || 0);
+        return est > 0.01 || podeProduzir(id);
+      });
       const cheio = lista.length >= vagas;
       const favSet = new Set(abertos.flatMap(a => harm[a.id]?.favoritos || []));
       const itens = fora.map(id => {
@@ -891,7 +954,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         + `<h4 class="cardapio-col-titulo">Pôr no cardápio${cheio ? ' <small>(cheio: tire um ou amplie na Loja)</small>' : ` <small>${vagas - lista.length} vaga${vagas - lista.length === 1 ? '' : 's'} livre${vagas - lista.length === 1 ? '' : 's'}</small>`}</h4>`
         + '<ul class="cardapio-opcoes">' + (itens.map(o => `<li><button type="button" class="cardapio-opcao${o.est > 0.01 ? '' : ' sem'}${o.fav ? ' fav' : ''}" data-cardapio-por="${o.id}" ${cheio ? 'disabled' : ''} title="${esc(o.nome)} (${o.tier.nome} +${Math.round(o.tier.bonus * 100)}% F$): ${fmt(o.est)} em estoque">`
           + `<img src="cassino/${o.icone}.png" alt="" draggable="false"><span>${o.fav ? '★ ' : ''}${esc(o.nome)} <small class="cardapio-tier t${o.tier.tier}">+${Math.round(o.tier.bonus * 100)}%</small></span><small>${fmt(o.est)}</small></button></li>`).join('')
-          || '<li class="cardapio-vazio">Todos os itens já estão no cardápio.</li>') + '</ul></section>';
+          || '<li class="cardapio-vazio">Todos os itens disponíveis já estão no cardápio.</li>') + '</ul></section>';
     }
     h += `<div class="cardapio-cols${meu ? '' : ' so-atual'}">${colAtual}${colPor}</div>`;
     const barman = Math.round((R.BARMAN - 1) * 100);
@@ -926,8 +989,107 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     ajudaVoltar = null;
   }
 
-  // ---- Popups de Marcos da Fazenda e Check-in Diário (estilo Hay Day) ----
-  let marcoModalAberto = false, checkinModalAberto = false, checkinAutoDia = null, timerProgMarco = null, ultSomProgMarco = 0;
+  // ---- Popups de Marcos da Fazenda, Check-in Diário e Nível do Império ----
+  let marcoModalAberto = false, checkinModalAberto = false, imperioModalAberto = false, checkinAutoDia = null, timerProgMarco = null, ultSomProgMarco = 0;
+  function desenharModalImperio() {
+    const corpo = $('.cassino-imperio-corpo');
+    if (!corpo || !e) return;
+    const res = R.resumoImperio(e);
+    const { atual, proximo, marcoAtual, andaresAtual, vipAtual, okFazenda, okCassino } = res;
+    const labelAndar = n => n.vip ? 'Sala VIP' : n.andares === 0 ? 'Térreo' : `${n.andares}º andar`;
+    const meuAndarTxt = vipAtual ? 'Sala VIP' : andaresAtual === 0 ? 'Térreo' : `${andaresAtual}º andar`;
+    const proxHtml = proximo ? `
+      <section class="imp-prox-sec" aria-label="Requisitos do próximo nível">
+        <div class="imp-prox-cab">
+          <span>Próximo nível: <b>${esc(proximo.nome)}</b> (Nv. ${proximo.nivel})</span>
+          <small>+${Math.round(proximo.fps * 100)}% F$/s · +${Math.round(proximo.bar * 100)}% Bar${proximo.vagasCardapio ? ` · +${proximo.vagasCardapio} vagas` : ''}</small>
+        </div>
+        <div class="imp-req-grid">
+          <div class="imp-req-card${okFazenda ? ' ok' : ''}">
+            <div class="imp-req-topo">
+              <img class="px-ic" src="cassino/ui/ic-fazenda.png" alt="" draggable="false">
+              <b>Fazenda</b>
+              <span class="imp-req-selo">${okFazenda ? '✓ Pronto' : `Marco ${marcoAtual}/${proximo.marco}`}</span>
+            </div>
+            <p class="imp-req-desc">Alcance o <b>Marco ${proximo.marco}</b> (${esc(R.MARCOS_FAZENDA[proximo.marco - 1]?.nome || '')})</p>
+            ${!okFazenda ? `<button type="button" class="imp-ir-btn verde" data-ir-fazenda>Ir pra Fazenda →</button>` : ''}
+          </div>
+          <div class="imp-req-card${okCassino ? ' ok' : ''}">
+            <div class="imp-req-topo">
+              <img class="px-ic" src="cassino/ui/ic-cassino.png" alt="" draggable="false">
+              <b>Cassino</b>
+              <span class="imp-req-selo">${okCassino ? '✓ Pronto' : `${meuAndarTxt} → ${labelAndar(proximo)}`}</span>
+            </div>
+            <p class="imp-req-desc">${proximo.vip ? 'Desbloqueie a <b>Sala VIP</b>' : proximo.andares === 0 ? 'Abra o <b>Térreo</b> do cassino' : `Desbloqueie o <b>${proximo.andares}º andar</b>`}</p>
+            ${!okCassino ? `<button type="button" class="imp-ir-btn ouro" data-ir-cassino>Ir pro Cassino →</button>` : ''}
+          </div>
+        </div>
+      </section>` : `<div class="imp-max-banner">★ Você alcançou o topo do Império Fartus! Todos os bônus de sinergia estão ativos.</div>`;
+
+    const trilhaHtml = R.NIVEIS_IMPERIO.map(n => {
+      const feito = atual.nivel > n.nivel;
+      const ehAtual = atual.nivel === n.nivel;
+      const ehProx = proximo && proximo.nivel === n.nivel;
+      const cls = `imp-trilha-item${feito ? ' feito' : ''}${ehAtual ? ' atual' : ''}${ehProx ? ' prox' : ''}`;
+      const badge = ehAtual ? '<span class="imp-tag atual">ATUAL</span>' : feito ? '<span class="imp-tag feito">✓</span>' : ehProx ? '<span class="imp-tag prox">PRÓXIMO</span>' : '';
+      const bonus = n.nivel === 0
+        ? 'Ponto de partida'
+        : `+${Math.round(n.fps * 100)}% F$/s · +${Math.round(n.bar * 100)}% Bar${n.vagasCardapio ? ` · +${n.vagasCardapio} vaga${n.vagasCardapio > 1 ? 's' : ''}` : ''}`;
+      return `<li class="${cls}">
+        <span class="imp-trilha-nv">${n.nivel}</span>
+        <div class="imp-trilha-info">
+          <div class="imp-trilha-nome"><b>${esc(n.nome)}</b>${badge}</div>
+          <small>Marco ${n.marco} + ${labelAndar(n)}</small>
+        </div>
+        <span class="imp-trilha-bonus">${bonus}</span>
+      </li>`;
+    }).join('');
+
+    const numEl = $('.cassino-imperio-brasao-num');
+    if (numEl) numEl.textContent = String(atual.nivel);
+    por(corpo, `
+      <p class="cassino-marco-etiqueta">IMPÉRIO · CASSINO + FAZENDA</p>
+      <h3 id="cassino-imperio-titulo" class="cassino-marco-titulo">${esc(atual.nome)}</h3>
+      <img class="cassino-marco-orn" src="cassino/jornal/ornamento-cabeca.png" alt="" draggable="false">
+      <div class="imp-bonus-grid">
+        <div class="imp-bonus-box">
+          <span class="imp-bonus-val">+${Math.round(atual.fps * 100)}%</span>
+          <small>F$/s no Cassino</small>
+        </div>
+        <div class="imp-bonus-box">
+          <span class="imp-bonus-val">+${Math.round(atual.bar * 100)}%</span>
+          <small>Vendas do Bar</small>
+        </div>
+        <div class="imp-bonus-box">
+          <span class="imp-bonus-val">+${atual.vagasCardapio}</span>
+          <small>Vagas Cardápio</small>
+        </div>
+      </div>
+      ${proxHtml}
+      <section class="imp-trilha-sec" aria-label="Todos os níveis do Império">
+        <h4>Escada do Império</h4>
+        <ol class="imp-trilha">${trilhaHtml}</ol>
+      </section>
+    `);
+  }
+  function abrirModalImperio() {
+    if (!e) return;
+    imperioModalAberto = true;
+    const modal = $('.cassino-imperio-modal');
+    if (!modal) return;
+    desenharModalImperio();
+    modal.hidden = false;
+    requestAnimationFrame(() => modal.classList.add('aberto'));
+    tocar('ficha-1', 0, .25);
+  }
+  function fecharModalImperio() {
+    if (!imperioModalAberto) return;
+    imperioModalAberto = false;
+    const modal = $('.cassino-imperio-modal');
+    if (!modal) return;
+    modal.classList.remove('aberto');
+    setTimeout(() => { if (!imperioModalAberto) modal.hidden = true; }, 180);
+  }
   function snapshotMarco(x) {
     if (!x) return null;
     const atual = R.marcoFazenda(x);
@@ -3824,6 +3986,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   }
   function irParaOrigemItem(item) {
     if (!item || visitando || !e) return;
+    if (ajudaAberta) fecharAjudaBar();
+    if (cena !== 'roca') trocarCena('roca');
     const arv = Object.entries(R.ARVORES).find(([, a]) => a.cultura === item);
     if (arv && (e.arvores || []).some(a => a.tipo === arv[0])) {
       abrirPainelFaz('pomar');
@@ -5941,6 +6105,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   raiz.addEventListener('click', async ev => {
     if (ev.target === $('.cassino-ajuda-modal')) return fecharAjudaBar();
     if (ev.target === $('.cassino-marco-modal')) return fecharModalMarco();
+    if (ev.target === $('.cassino-imperio-modal')) return fecharModalImperio();
     if (ev.target === $('.cassino-checkin-modal')) return fecharModalCheckin();
     if (ev.target === $('.cassino-loja-modal')) return fecharLoja(true);
     if (ev.target === $('.cassino-jornal-modal')) return fecharJornal();
@@ -5968,12 +6133,33 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     // (pelo caminho do clique: o botão pode ter saído da tela no redesenho, e aí contaria duas vezes)
     if (ev.composedPath().some(el => el.matches?.('.ck-painel, .ck-camada'))) return;
     if (Object.keys(d).some(k => /^ck[A-Z]/.test(k))) return clickerUI.aoClicar(ev);
-    if (d.cardapioPor || d.cardapioTirar || d.cardapioSubir) {
+    if (d.cardapioPor || d.cardapioTirar) {
       const l = [...(e.cardapio || [])].slice(0, R.vagasCardapio(e));
       if (d.cardapioPor) l.push(d.cardapioPor);
-      else if (d.cardapioTirar) l.splice(l.indexOf(d.cardapioTirar), 1);
-      else { const i = Number(d.cardapioSubir); [l[i - 1], l[i]] = [l[i], l[i - 1]]; }
+      else l.splice(l.indexOf(d.cardapioTirar), 1);
       return mudarCardapio(l);
+    }
+    if (d.irFazenda != null) {
+      fecharAjudaBar();
+      fecharModalImperio();
+      fecharLoja(true);
+      return trocarCena('roca');
+    }
+    if (d.irCassino != null) {
+      fecharModalImperio();
+      fecharLoja(true);
+      return trocarCena('cassino');
+    }
+    if (d.abrirImperio != null) return abrirModalImperio();
+    if (d.fecharImperio != null) return fecharModalImperio();
+    if (d.importarDegustacao) {
+      const r = await acao('importarDegustacao', { andarId: d.importarDegustacao });
+      if (r) {
+        tocar('fichas', 0, .45);
+        showToast(`🍽️ Maitre importou ${r.qtd}× ${R.nomeDe(r.item)}!${r.adicionadoCardapio ? ' Já foi pro cardápio!' : ''}`, 'success', 3400);
+        if (ajudaAberta) por($('.cassino-ajuda-corpo'), htmlCardapio(vendo()));
+      }
+      return;
     }
     if (d.ajudaBar != null) return abrirAjudaBar(b);
     if (d.fecharAjuda != null) return fecharAjudaBar();
@@ -6801,6 +6987,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         const art = r.artesanal ? ` (${'★'.repeat(r.artesanal)} Artesanal +${Math.round(R.ARTESANAL_BONUS[r.artesanal] * 100)}%!)` : '';
         const vilaTxt = r.vila ? ` · +${r.vila} Vila` : '';
         showToast(`🛒 Comprou ${o.qtd}× ${R.nomeDe(o.item)} de ${o.nome}${art}${vilaTxt}!`, 'success', 3200);
+        if (ajudaAberta) por($('.cassino-ajuda-corpo'), htmlCardapio(vendo()));
       }
       return;
     }
@@ -6931,6 +7118,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   });
   document.addEventListener('keydown', ev => {
     if (ev.key === 'Escape') {
+      if (imperioModalAberto) return fecharModalImperio();
       if (checkinModalAberto) return fecharModalCheckin();
       if (marcoModalAberto) return fecharModalMarco();
       if (jornalAberto) return fecharJornal();

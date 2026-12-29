@@ -550,6 +550,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     const nomePrato = r.pratoServido ? (R.COZINHA[r.pratoServido]?.nome || R.ITENS[r.pratoServido]?.nome || r.pratoServido) : '';
     const limite = r.menor ? ' (valeu menos: os prêmios inteiros de hoje acabaram)'
       : r.restam === 0 ? ` Foi o último prêmio inteiro de hoje: amanhã tem mais ${K.EVENTOS_DIA}.` : '';
+    const turboNoiteTxt = r.turboNoite ? ` · 🔥 Noite Lotada: +${r.turboNoite}m Turbo 2× na Fazenda!` : '';
     const msg = (r.tipo === 'baleia'
       ? (r.pratoServido
         ? `Serviu ${nomePrato} pra Baleia! Tudo rende ×${r.buff.mult} e ganhou +${(r.coinsPrato || 0).toLocaleString('pt-BR')} coins!`
@@ -558,10 +559,11 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       : r.tipo === 'fiado' ? `O freguês pagou o fiado: +${fmtF(r.valor)} F$${r.fazendaMin ? ` e +${r.fazendaMin} min na Fazenda!` : '.'}`
       : r.tipo === 'trapaceiro' ? `Pegou o trapaceiro! +${fmtF(r.valor)} F$${r.fazendaMin ? ` e +${r.fazendaMin} min na Fazenda!` : '.'}`
       : r.jeitinho ? `${r.pratoServido ? `Serviu ${nomePrato}: o ` : 'O '}fiscal deu um jeitinho: +${fmtF(r.valor)} F$.`
-      : `${r.pratoServido ? `Mesmo com ${nomePrato}, o ` : 'O '}fiscal da Receita levou ${fmtF(r.perdeu)} F$.`) + limite;
-    showToast(msg, r.tipo === 'fiscal' && !r.jeitinho ? 'error' : 'success', 4500);
+      : `${r.pratoServido ? `Mesmo com ${nomePrato}, o ` : 'O '}fiscal da Receita levou ${fmtF(r.perdeu)} F$.`) + turboNoiteTxt + limite;
+    showToast(msg, r.tipo === 'fiscal' && !r.jeitinho ? 'error' : 'success', 4800);
     mostrarBannerEvento(r.tipo, msg);
     if (r.fazendaMin) mostrarBoostFazenda(`Fazenda +${r.fazendaMin} min!`, 'Plantações e fábricas adiantadas');
+    else if (r.turboNoite) mostrarBoostFazenda(`🔥 Noite Lotada!`, `+${r.turboNoite} min Adubo Turbo 2× na Fazenda`);
     if (r.valor) {
       soltarPopF(`+${fmtF(r.valor)} F$`, ev.clientX, ev.clientY, 'evento');
       estourarParticulas(ev.clientX, ev.clientY, 12, 'sete');
@@ -896,8 +898,12 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     placa.dataset.andar = aqui.id;
     const iconeDe = id => R.CULTURAS[id]?.icone || R.ITENS[id]?.icone || '';
     const nomeDe = id => R.CULTURAS[id]?.produto || R.COZINHA[id]?.nome || id;
-    const harmIcons = harmAqui ? `<button type="button" class="ck-placa-harm" data-ck-cardapio title="Harmonização do ${esc(aqui.nome)} (+${Math.round(harmAqui.bonus * 100)}% F$/s · gira em ${R.diasRestantesHarm(t)}d) — clique pra abrir o Cardápio">`
-      + harmAqui.favoritos.map(id => `<span class="ck-ph-ic${harmAqui.ativos.includes(id) ? ' ok' : ''}" title="${esc(nomeDe(id))}${harmAqui.ativos.includes(id) ? ' (no cardápio ✓)' : ' (faltando no cardápio)'}"><img src="cassino/${iconeDe(id)}.png" alt="" draggable="false"></span>`).join('')
+    const harmIcons = harmAqui ? `<button type="button" class="ck-placa-harm${harmAqui.noiteLotada ? ' noite-lotada' : ''}" data-ck-cardapio title="Harmonização do ${esc(aqui.nome)} (+${Math.round(harmAqui.bonus * 100)}% F$/s${harmAqui.noiteLotada ? ' · 🔥 Noite Lotada ativa!' : ''} · gira em ${R.diasRestantesHarm(t)}d) — clique pra abrir o Cardápio">`
+      + (harmAqui.noiteLotada ? `<span class="ck-placa-noite" title="Noite Lotada 3/3 ativa">🔥</span>` : '')
+      + harmAqui.favoritos.map(id => {
+        const ehEst = id === harmAqui.estrela;
+        return `<span class="ck-ph-ic${harmAqui.ativos.includes(id) ? ' ok' : ''}${ehEst ? ' estrela' : ''}" title="${ehEst ? '★ Prato Estrela: ' : ''}${esc(nomeDe(id))}${harmAqui.ativos.includes(id) ? ' (no cardápio ✓)' : ' (faltando no cardápio)'}"><img src="cassino/${iconeDe(id)}.png" alt="" draggable="false"></span>`;
+      }).join('')
       + `<b class="ck-ph-pct${harmAqui.bonus ? ' ok' : ''}">+${Math.round(harmAqui.bonus * 100)}%</b></button>` : '';
     por(placa, `<span class="ck-sigla">${aqui.sigla}</span><span class="ck-placa-txt"><b>${esc(aqui.nome)}</b><small>${esc(aqui.tema)}</small></span>${harmIcons}`);
     placa.hidden = editando();
@@ -1051,11 +1057,19 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
         classe: ' ck-cambio',
       });
       html += `<li class="loja-grupo">Bônus do dia (F$ → rodada nos slots)</li>` + htmlBonusDia(e, fat, t);
+      const resImp = R.resumoImperio(e);
       html += `<li class="loja-grupo">Nível do Império (Cassino + Fazenda)</li>`;
       html += `<li class="ck-conq-resumo ck-imp-card">`
-        + `<div class="ck-conq-topo"><strong>Império: ${esc(imp.nome)} (Nv. ${imp.nivel}/4)</strong>`
+        + `<div class="ck-conq-topo"><strong>👑 Império: ${esc(imp.nome)} (Nv. ${imp.nivel}/4)</strong>`
         + `<small>Ativo: <b>+${Math.round(imp.fps * 100)}% F$/s</b> · <b>+${Math.round(imp.bar * 100)}% Bar</b> · <b>+${imp.vagasCardapio} vagas no Cardápio</b></small></div>`
-        + (proxImp ? `<div class="ck-est-lista"><span class="ck-est-marco">Próximo: <b>${esc(proxImp.nome)}</b> (Marco ${proxImp.marco} + ${proxImp.vip ? 'Sala VIP' : proxImp.andares === 0 ? 'Térreo' : `${proxImp.andares}º andar`}) → +${Math.round(proxImp.fps * 100)}% F$, +${Math.round(proxImp.bar * 100)}% Bar${proxImp.vagasCardapio ? `, +${proxImp.vagasCardapio} vagas` : ''}</span></div>` : '<div class="ck-est-lista"><span class="ck-est-marco ok">★ Nível máximo do Império alcançado!</span></div>')
+        + (proxImp
+          ? `<div class="ck-est-lista">`
+            + `<span class="ck-est-marco${resImp.okFazenda ? ' ok' : ''}">${resImp.okFazenda ? '✓' : '○'} Fazenda: Marco ${resImp.marcoAtual}/${proxImp.marco}</span>`
+            + `<span class="ck-est-marco${resImp.okCassino ? ' ok' : ''}">${resImp.okCassino ? '✓' : '○'} Cassino: ${proxImp.vip ? (resImp.vipAtual ? 'Sala VIP' : 'Sala VIP') : proxImp.andares === 0 ? 'Térreo' : `${resImp.andaresAtual}/${proxImp.andares}º andar`}</span>`
+            + (resImp.faltaFazenda ? `<button type="button" class="imperio-ir-btn" data-ir-fazenda>Ir pra Fazenda →</button>` : '')
+            + `<span class="ck-est-marco">Recompensa (${esc(proxImp.nome)}): +${Math.round(proxImp.fps * 100)}% F$, +${Math.round(proxImp.bar * 100)}% Bar${proxImp.vagasCardapio ? `, +${proxImp.vagasCardapio} vagas` : ''}</span>`
+            + `</div>`
+          : '<div class="ck-est-lista"><span class="ck-est-marco ok">★ Nível máximo do Império alcançado!</span></div>')
         + `</li>`;
       html += `<li class="loja-grupo">Patrocínios em F$ para a Fazenda (recarga de 4h)</li>`;
       const tempoMin = ms => {

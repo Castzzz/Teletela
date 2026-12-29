@@ -1083,6 +1083,10 @@
                     <span class="cassino-barra"><div></div></span>
                   </button>
                   <span class="hud-recurso hud-temp"><span class="cassino-estrelas"></span><span class="cassino-dia"></span></span>
+                  <button type="button" class="hud-recurso hud-imperio" data-abrir-imperio aria-haspopup="dialog" title="Nível do Império (Cassino + Fazenda)">
+                    <img class="px-ic" src="cassino/ui/ic-coroa.png" alt="" draggable="false">
+                    <span class="hud-imperio-txt"><b class="cassino-imperio-nv">Império 0/4</b><small class="cassino-imperio-nome">Começo de Tudo</small></span>
+                  </button>
                 </div>
                 <div class="cassino-abas-acoes">
                   <span class="cassino-acoes-fazenda" hidden><button type="button" class="cassino-botao pequeno ouro cassino-checkin-btn" data-abrir-checkin hidden title="Calendário de bônus diário (7 dias)">Dia 1</button><button type="button" class="cassino-botao pequeno cassino-ministro-btn" data-abrir-ministro hidden title="Renovar contrato diário do Ministro da Colheita"></button></span>
@@ -1239,6 +1243,17 @@
                 <div class="cassino-checkin-rodape">
                   <button type="button" class="cassino-checkin-resgatar" data-resgatar-checkin-modal>Resgatar</button>
                 </div>
+              </div>
+            </div>
+            <div class="cassino-imperio-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cassino-imperio-titulo">
+              <div class="cassino-imperio-caixa">
+                <button type="button" class="cassino-marco-fechar" data-fechar-imperio aria-label="Fechar painel do Império"><img src="cassino/jornal/selo-fechar.png" alt="×" draggable="false"></button>
+                <div class="cassino-marco-raios imp-raios" aria-hidden="true"></div>
+                <div class="cassino-marco-brasao imp-brasao">
+                  <img class="cassino-marco-coroa" src="cassino/ui/ic-coroa.png" alt="" draggable="false">
+                  <b class="cassino-marco-num cassino-imperio-brasao-num">0</b>
+                </div>
+                <div class="cassino-imperio-corpo"></div>
               </div>
             </div>
           </div>

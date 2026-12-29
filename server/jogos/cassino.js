@@ -847,6 +847,10 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           if (!de(R.PATROCINIOS, p.id)) return cb({ erro: 'Patrocínio inválido.' });
           r = rodar(e => R.acoes.patrocinio(e, p.id, t), { renda: false });
           break;
+        case 'importarDegustacao':
+          if (typeof p.andarId !== 'string' || !Object.hasOwn(R.CK.ANDAR, p.andarId)) return cb({ erro: 'Andar inválido.' });
+          r = rodar(e => R.acoes.importarDegustacao(e, p.andarId, t), { renda: false });
+          break;
         case 'bonusDia':
           r = rodar(e => R.acoes.bonusDia(e, t), { renda: false });
           break;

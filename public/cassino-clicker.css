@@ -1206,3 +1206,261 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) .ck-chamado { animation
     }
   }
 }
+
+/* 6.3: Integração Cassino <-> Fazenda (Painel do Império, Harmonização 2 Camadas, Noite Lotada e Raio-X) */
+.imperio-card {
+  margin-bottom: .5rem; padding: .5rem .68rem; border-radius: 9px;
+  background: linear-gradient(135deg, rgb(247 195 79 / 12%), rgb(138 92 246 / 10%));
+  border: 1px solid rgb(247 195 79 / 34%);
+  display: grid; gap: .32rem; font-size: .82rem;
+}
+.imperio-topo { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .35rem; }
+.imperio-topo b { color: var(--ck-ouro, #f7c34f); font-size: .88rem; }
+.imperio-bonus { font-size: .78rem; opacity: .9; }
+.imperio-prox { display: flex; flex-wrap: wrap; align-items: center; gap: .38rem; font-size: .78rem; }
+.imperio-meta { opacity: .88; }
+.imperio-chk {
+  padding: .12rem .42rem; border-radius: 999px;
+  background: rgb(255 255 255 / 7%); border: 1px solid rgb(255 255 255 / 14%);
+  font-weight: 600;
+}
+.imperio-chk.ok { background: rgb(73 184 112 / 22%); border-color: rgb(73 184 112 / 48%); color: #9af0b5; }
+.imperio-ir-btn {
+  margin-left: auto; padding: .16rem .52rem; border-radius: 6px;
+  border: 1px solid rgb(99 199 77 / 55%); background: rgb(99 199 77 / 20%);
+  color: #b7f5a8; font-size: .76rem; font-weight: 700; cursor: pointer;
+}
+.imperio-ir-btn:hover { background: rgb(99 199 77 / 34%); color: #fff; }
+.ck-est-marco.ok { color: #9af0b5; font-weight: 700; }
+
+.cardapio-harm li { justify-content: space-between; gap: .4rem; padding: .24rem .3rem; border-radius: 6px; }
+.cardapio-harm li.noite-lotada {
+  background: linear-gradient(90deg, rgb(255 152 40 / 16%), rgb(247 195 79 / 12%));
+  border: 1px solid rgb(255 166 54 / 45%);
+}
+.ck-harm-pills { display: flex; flex-wrap: wrap; align-items: center; gap: .28rem; flex: 1 1 auto; }
+.ck-harm-fim { display: inline-flex; align-items: center; gap: .32rem; margin-left: auto; white-space: nowrap; }
+.ck-harm-noite {
+  padding: .1rem .4rem; border-radius: 999px; font-size: .72rem; font-weight: 800;
+  background: linear-gradient(135deg, #ff7a18, #f7c34f); color: #1b1108;
+}
+.ck-harm-pill {
+  display: inline-flex; align-items: center; gap: .26rem; flex-wrap: wrap;
+  padding: .14rem .42rem; border-radius: 999px; border: 1px solid transparent;
+}
+.ck-harm-pill.est { background: rgb(247 195 79 / 16%); border-color: rgb(247 195 79 / 40%); color: #ffe399; }
+.ck-harm-pill.lock { background: rgb(255 255 255 / 4%); border-color: rgb(255 255 255 / 10%); opacity: .88; }
+.ck-harm-pill.estrela { border-color: rgb(247 195 79 / 60%); box-shadow: 0 0 0 1px rgb(247 195 79 / 18%) inset; }
+.ck-harm-pill.estrela.ok { border-color: #7ee89d; }
+.ck-harm-acao {
+  padding: .08rem .36rem; border-radius: 999px; border: 1px solid transparent;
+  font-size: .72rem; font-weight: 700; cursor: pointer; line-height: 1.25;
+}
+.ck-harm-acao.por { background: rgb(247 195 79 / 26%); border-color: rgb(247 195 79 / 60%); color: #fff3c4; }
+.ck-harm-acao.por:hover:not(:disabled) { background: rgb(247 195 79 / 42%); }
+.ck-harm-acao.ir { background: rgb(88 166 255 / 22%); border-color: rgb(88 166 255 / 55%); color: #c7e2ff; }
+.ck-harm-acao.ir:hover { background: rgb(88 166 255 / 38%); color: #fff; }
+.ck-harm-acao.importar { background: rgb(168 85 247 / 24%); border-color: rgb(192 132 252 / 55%); color: #ead5ff; }
+.ck-harm-acao.importar:hover:not(:disabled) { background: rgb(168 85 247 / 42%); color: #fff; }
+.ck-harm-acao:disabled { opacity: .45; cursor: not-allowed; }
+.ck-harm-lock, .ck-harm-cd { font-size: .7rem; opacity: .78; font-weight: 600; }
+
+.ck-placa-harm.noite-lotada {
+  border-color: #ff9f2e;
+  box-shadow: 0 0 10px rgb(255 159 46 / 38%);
+}
+.ck-placa-noite { font-size: .82rem; line-height: 1; }
+.ck-ph-ic.estrela { border-color: var(--ck-ouro, #f7c34f) !important; box-shadow: 0 0 4px rgb(247 195 79 / 45%); }
+
+/* Botão do Império na barra superior (estilo 16-bit da HUD) */
+.hud-imperio {
+  display: inline-flex; align-items: center; gap: .42rem;
+  padding: .24rem .58rem; border-radius: 0 !important;
+  cursor: pointer; color: inherit; font: inherit;
+  border: 5px solid transparent !important;
+  border-image: url(cassino/ui/bt-ardosia.png) 6 fill / 6px stretch !important;
+  background: transparent !important;
+  image-rendering: pixelated;
+  transition: transform .1s ease, filter .12s ease;
+}
+.hud-imperio:hover { filter: brightness(1.12); transform: translateY(-1px); }
+.hud-imperio:active {
+  border-image: url(cassino/ui/bt-ardosia-press.png) 6 fill / 6px stretch !important;
+  transform: translateY(1px);
+}
+:root[data-theme="claro"] .hud-imperio {
+  border-image: url(cassino/ui/bt-ardosia-claro.png) 6 fill / 6px stretch !important;
+}
+.hud-imperio .px-ic { width: 18px; height: 18px; image-rendering: pixelated; flex: none; filter: drop-shadow(0 2px 0 rgb(0 0 0 / 45%)); }
+.hud-imperio-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.02; text-align: left; }
+.cassino-imperio-nv { font: 400 .96rem/1 var(--px-fonte, inherit); color: var(--px-ouro, #f5c542); letter-spacing: .02em; }
+.cassino-imperio-nome { font-size: .7rem; opacity: .88; white-space: nowrap; }
+
+/* Modal dedicado do Nível do Império (padrão 16-bit 9-slice artesanal) */
+.cassino-imperio-modal {
+  position: fixed; inset: 0; z-index: 1200;
+  display: grid; place-items: center; padding: 1.4rem 1rem 1rem;
+  background: rgb(10 8 6 / 72%); backdrop-filter: blur(4px);
+  opacity: 0; transition: opacity .22s ease;
+}
+.cassino-imperio-modal[hidden] { display: none; }
+.cassino-imperio-modal.aberto { opacity: 1; }
+.cassino-imperio-caixa {
+  position: relative; z-index: 1; width: min(580px, 95vw); max-height: min(86vh, 740px);
+  padding: 2.85rem 1.3rem 1.15rem; border-radius: 0; text-align: center;
+  border: 14px solid transparent;
+  border-image: url(cassino/jornal/capa-9slice.png) 16 fill / 16px stretch;
+  background: var(--faz-papel, #261b12);
+  background-image: url(cassino/jornal/papel-noturno.png);
+  background-size: 128px 128px;
+  image-rendering: pixelated;
+  box-shadow: 0 26px 64px rgb(0 0 0 / 74%), inset 0 0 0 2px rgb(245 197 66 / 18%);
+  color: var(--text-header, #f5efe1);
+  transform: scale(.9) translateY(14px); opacity: 0;
+  transition: transform .36s cubic-bezier(.34, 1.56, .64, 1), opacity .24s ease;
+}
+:root[data-theme="claro"] .cassino-imperio-caixa {
+  background-image: url(cassino/jornal/papel-creme.png);
+}
+.cassino-imperio-modal.aberto .cassino-imperio-caixa { transform: scale(1) translateY(0); opacity: 1; }
+.cassino-imperio-corpo {
+  max-height: calc(min(86vh, 740px) - 4.4rem); overflow-y: auto; padding-right: .15rem;
+  scrollbar-width: thin; scrollbar-color: rgb(245 197 66 / 45%) transparent;
+}
+.cassino-imperio-modal .imp-brasao { top: -54px; }
+.cassino-imperio-modal .imp-raios { top: -86px; }
+.cassino-imperio-modal.aberto .imp-brasao { animation: marcoBrasaoPop .5s cubic-bezier(.34, 1.56, .64, 1) both; }
+
+.imp-bonus-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: .25rem 0 .85rem; }
+.imp-bonus-box {
+  padding: .48rem .35rem .52rem; border-radius: 0; text-align: center;
+  border: 6px solid transparent;
+  border-image: url(cassino/ui/card-placar.png) 8 fill / 8px stretch;
+  background: transparent;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 32%);
+}
+.imp-bonus-val {
+  display: block; font: 400 1.65rem/1 var(--px-fonte, inherit);
+  color: #f5c542; text-shadow: 0 2px 0 rgb(0 0 0 / 55%);
+}
+.imp-bonus-box small {
+  display: block; margin-top: .18rem; font-size: .74rem; font-weight: 700;
+  color: #e4d8c0; text-shadow: 0 1px 0 rgb(0 0 0 / 55%);
+}
+
+.imp-prox-sec {
+  padding: .62rem .72rem; border-radius: 0; margin-bottom: .85rem; text-align: left;
+  border: 8px solid transparent;
+  border-image: var(--px-card-pode, url(cassino/ui/card-jogo-pode.png)) 8 fill / 8px stretch;
+  background: transparent;
+  box-shadow: 0 4px 0 rgb(0 0 0 / 28%);
+}
+.imp-prox-cab {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .3rem;
+  margin-bottom: .5rem; font-size: .86rem;
+}
+.imp-prox-cab b { font: 400 1.18rem/1 var(--px-fonte, inherit); color: #f5c542; text-shadow: 0 2px 0 rgb(0 0 0 / 45%); }
+:root[data-theme="claro"] .imp-prox-cab b { color: #8c5500; text-shadow: none; }
+.imp-prox-cab small { font-size: .78rem; font-weight: 700; color: var(--text-muted); }
+
+.imp-req-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
+@media (max-width: 500px) { .imp-req-grid { grid-template-columns: 1fr; } }
+.imp-req-card {
+  padding: .5rem .58rem; border-radius: 0;
+  border: 6px solid transparent;
+  border-image: var(--px-card, url(cassino/ui/card-jogo.png)) 8 fill / 8px stretch;
+  background: transparent;
+  display: flex; flex-direction: column; gap: .34rem;
+}
+.imp-req-card.ok {
+  border-image: var(--px-card-pode, url(cassino/ui/card-jogo-pode.png)) 8 fill / 8px stretch;
+}
+.imp-req-topo { display: flex; align-items: center; gap: .36rem; font-size: .86rem; }
+.imp-req-topo b { font: 400 1.12rem/1 var(--px-fonte, inherit); }
+.imp-req-topo .px-ic { width: 18px; height: 18px; image-rendering: pixelated; filter: drop-shadow(0 2px 0 rgb(0 0 0 / 35%)); }
+.imp-req-selo {
+  margin-left: auto; font: 400 .9rem/1 var(--px-fonte, inherit);
+  padding: .14rem .42rem; border-radius: 0;
+  background: rgb(0 0 0 / 28%); border: 1.5px solid rgb(255 255 255 / 16%);
+  color: var(--text-header);
+}
+.imp-req-card.ok .imp-req-selo {
+  background: #2f6b29; border-color: #77d463; color: #eaffdf;
+}
+.imp-req-desc { margin: 0; font-size: .8rem; color: var(--text-muted); line-height: 1.3; }
+.imp-req-desc b { color: var(--text-header); }
+.imp-ir-btn {
+  align-self: flex-start; margin-top: auto; padding: .24rem .68rem; border-radius: 0;
+  font: 400 1rem/1.1 var(--px-fonte, inherit); letter-spacing: .02em;
+  cursor: pointer; background: transparent; image-rendering: pixelated;
+  transition: transform .08s ease, filter .12s ease;
+}
+.imp-ir-btn.verde {
+  border: 5px solid transparent;
+  border-image: url(cassino/ui/bt-verde.png) 6 fill / 6px stretch;
+  color: #10260d; text-shadow: 0 1px 0 rgb(224 255 212 / 60%);
+}
+.imp-ir-btn.verde:active { border-image: url(cassino/ui/bt-verde-press.png) 6 fill / 6px stretch; transform: translateY(1px); }
+.imp-ir-btn.ouro {
+  border: 5px solid transparent;
+  border-image: url(cassino/ui/bt-ouro.png) 6 fill / 6px stretch;
+  color: #2b1600; text-shadow: 0 1px 0 rgb(255 244 196 / 65%);
+}
+.imp-ir-btn.ouro:active { border-image: url(cassino/ui/bt-ouro-press.png) 6 fill / 6px stretch; transform: translateY(1px); }
+.imp-ir-btn:hover { filter: brightness(1.08); }
+
+.imp-max-banner {
+  padding: .62rem .8rem; border-radius: 0; margin-bottom: .85rem; text-align: center;
+  border: 6px solid transparent;
+  border-image: url(cassino/ui/bt-ouro.png) 6 fill / 6px stretch;
+  color: #2b1600; font: 400 1.08rem/1.2 var(--px-fonte, inherit);
+}
+
+.imp-trilha-sec { text-align: left; }
+.imp-trilha-sec h4 {
+  margin: 0 0 .42rem; font: 400 1.08rem/1 var(--px-fonte, inherit);
+  letter-spacing: .06em; text-transform: uppercase; color: #f5c542;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 45%);
+}
+:root[data-theme="claro"] .imp-trilha-sec h4 { color: #8c5500; text-shadow: none; }
+.imp-trilha { list-style: none; margin: 0; padding: 0; display: grid; gap: .36rem; }
+.imp-trilha-item {
+  display: flex; align-items: center; gap: .58rem; padding: .36rem .56rem; border-radius: 0;
+  border: 6px solid transparent;
+  border-image: var(--px-card, url(cassino/ui/card-jogo.png)) 8 fill / 8px stretch;
+  background: transparent; font-size: .82rem; opacity: .78;
+}
+.imp-trilha-item.feito { opacity: .95; }
+.imp-trilha-item.atual {
+  opacity: 1;
+  border-image: var(--px-card-pode, url(cassino/ui/card-jogo-pode.png)) 8 fill / 8px stretch;
+  box-shadow: 0 0 0 2px #f5c542, 0 4px 0 rgb(0 0 0 / 35%);
+}
+.imp-trilha-item.prox { opacity: .96; }
+.imp-trilha-nv {
+  width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 0;
+  border: 4px solid transparent;
+  border-image: url(cassino/ui/bt-madeira.png) 6 fill / 6px stretch;
+  font: 400 1.1rem/1 var(--px-fonte, inherit); color: #f5e6c8;
+}
+.imp-trilha-item.atual .imp-trilha-nv {
+  border-image: url(cassino/ui/bt-ouro.png) 6 fill / 6px stretch;
+  color: #2b1600;
+}
+.imp-trilha-item.feito .imp-trilha-nv {
+  border-image: url(cassino/ui/bt-verde.png) 6 fill / 6px stretch;
+  color: #10260d;
+}
+.imp-trilha-info { flex: 1 1 auto; min-width: 0; }
+.imp-trilha-nome { display: flex; align-items: center; gap: .38rem; flex-wrap: wrap; }
+.imp-trilha-nome b { font: 400 1.12rem/1 var(--px-fonte, inherit); color: var(--text-header); }
+.imp-trilha-info small { display: block; font-size: .75rem; color: var(--text-muted); }
+.imp-trilha-bonus { font-size: .78rem; font-weight: 700; color: var(--text-header); text-align: right; white-space: nowrap; }
+@media (max-width: 520px) { .imp-trilha-bonus { white-space: normal; } }
+.imp-tag {
+  font: 400 .82rem/1 var(--px-fonte, inherit); padding: .1rem .38rem; border-radius: 0; letter-spacing: .04em;
+  border: 1.5px solid rgb(0 0 0 / 35%);
+}
+.imp-tag.atual { background: #f5c542; color: #2b1600; }
+.imp-tag.feito { background: #48a842; color: #fff; }
+.imp-tag.prox { background: #7c4dff; color: #fff; }
