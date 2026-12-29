@@ -279,6 +279,7 @@ test('briga só ocorre entre amigos grudados, percorre caminho contínuo e não 
         else if (ev.t === 'trocar') { pos[ev.amigos[0]] = ev.posicoes[0]; pos[ev.amigos[1]] = ev.posicoes[1]; }
         else if (ev.t === 'espantar' || ev.t === 'explodir') ev.amigos.forEach((p, idx) => { pos[idx] = p; });
         else if (ev.t === 'urubu_fim' && ev.retorno) { for (const [idx, rx, ry] of ev.retorno) pos[idx] = [rx, ry]; }
+        else if (ev.t === 'jogo_moedas' && ev.amigos) { ev.amigos.forEach((p, idx) => { pos[idx] = p; }); }
         else if (ev.t === 'briga') {
           assert.ok(ev.participantes.length >= 2, 'briga precisa de ao menos 2 amigos');
           if (ev.participantes.length === 2) viuDupla++; else viuTrio++;
@@ -670,7 +671,7 @@ test('Pirots 3: Trem Locomotivo transporta amigo entre bordas opostas só quando
     viagens++;
     // Sai de uma borda (0 ou lado-1) e vai pra borda oposta
     assert.notEqual(evTrem.de[0], evTrem.para[0], 'trem deve cruzar de uma borda para a oposta');
-    assert.ok(evTrem.especiais.length >= 0 && evTrem.especiais.length <= 2, 'trem pode soltar até 2 especiais');
+    assert.ok(evTrem.especiais.length >= 1 && evTrem.especiais.length <= 3, 'trem deve soltar de 1 a 3 especiais');
     // Deve haver chegada comestível OU evento 'comer' daquele amigo logo após desembarcar
     const idx = r.eventos.indexOf(evTrem);
     const comeuDepois = Boolean(evTrem.chegada) || r.eventos.slice(idx + 1, idx + 6).some(e => e.t === 'comer' && e.amigo === evTrem.amigo);

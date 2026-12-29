@@ -41,15 +41,15 @@ function montarSorteio(esp) {
 // Bônus e Super comprados começam no nível 1 e "esquentam": enquanto a média da turma não chega em `ate`
 // (0 = nível 1), caem muito mais medalhas e prismas, sempre de +1. Depois só o baú dá nível: a turma
 // para perto do mesmo lugar toda vez, e o prêmio fica mais perto do preço.
-const ESP_BASE   = { curinga: 0.00095, nivel: 0.00021, prisma: 0.00006, bomba: 0.00072, trevo: 0.0052, moeda: 0.00016, cogumelo: 0.00085, pipoca: 0.00060, espantalho: 0.00060, chave: 0.00014 };
-const ESP_BONUS  = { curinga: 0.0020, nivel: 0.00075, prisma: 0.00010, bomba: 0.0011, trevo: 0.00045, moeda: 0.00042, cogumelo: 0.00080, pipoca: 0.00090, espantalho: 0.0010, chave: 0.00018 };
-const ESP_COMPRA = { trevo: 0.00006, moeda: 0.00008, chave: 0.00006 };
-const ESP_CACA   = { curinga: 0.0020, nivel: 0.00040, prisma: 0.00008, bomba: 0.00095, trevo: 0.0074, moeda: 0.00032, cogumelo: 0.0013, pipoca: 0.00072, espantalho: 0.00080, chave: 0.00016 };
+const ESP_BASE   = { curinga: 0.00095, nivel: 0.00021, prisma: 0.00006, bomba: 0.00072, trevo: 0.0026, moeda: 0.00016, cogumelo: 0.00085, pipoca: 0.00060, espantalho: 0.00060, chave: 0.00014 };
+const ESP_BONUS  = { curinga: 0.0020, nivel: 0.00070, prisma: 0.00010, bomba: 0.0010, trevo: 0.00040, moeda: 0.00040, cogumelo: 0.00075, pipoca: 0.00085, espantalho: 0.0009, chave: 0.00018 };
+const ESP_COMPRA = { trevo: 0.00004, moeda: 0.00004, chave: 0.00004 };
+const ESP_CACA   = { curinga: 0.0020, nivel: 0.00040, prisma: 0.00008, bomba: 0.00095, trevo: 0.0068, moeda: 0.00032, cogumelo: 0.0013, pipoca: 0.00072, espantalho: 0.00080, chave: 0.00016 };
 const ESP_PIPOCA = { curinga: 0.0052, nivel: 0.0011, prisma: 0.00015, bomba: 0.0017, trevo: 0.0017, moeda: 0.0015, cogumelo: 0.0027, pipoca: 0.0015, espantalho: 0.0017, chave: 0.00020 };
 // Grade: moeda/curinga um pouco mais e Caça com menos giro seco (0,42) pra devolver ~85% (pedido do dono).
 const ESP_GRADE  = { curinga: 0.011, nivel: 0.0038, prisma: 0.00058, bomba: 0.0023, trevo: 0.0039, moeda: 0.0063, cogumelo: 0.0049, pipoca: 0.0028, espantalho: 0.003, chave: 0.00028 };
 const ESP_URUBU  = { curinga: 0.0070, nivel: 0.0032, prisma: 0.00060, bomba: 0.0018, trevo: 0.0014, moeda: 0.0055, cogumelo: 0.0030, pipoca: 0.0018, espantalho: 0.0016 };
-const ESP_SUPER  = { curinga: 0.0014, bomba: 0.00068, trevo: 0.00024, moeda: 0.00072, cogumelo: 0.00078, pipoca: 0.00068, espantalho: 0.00068, chave: 0.00014 };
+const ESP_SUPER  = { curinga: 0.00050, bomba: 0.00030, trevo: 0.00010, moeda: 0.00025, cogumelo: 0.00030, pipoca: 0.00030, espantalho: 0.00030, chave: 0.00005 };
 
 export const SORTEIO = montarSorteio(ESP_BASE);
 const SORTEIO_BONUS = montarSorteio(ESP_BONUS);
@@ -57,19 +57,24 @@ const SORTEIO_COMPRA = montarSorteio(ESP_COMPRA);
 const SORTEIO_SUPER = montarSorteio(ESP_SUPER);
 
 export const PERFIS = {
-  girar:  { chanceMorto: 0.795, sorteio: SORTEIO, sorteioBonus: SORTEIO_BONUS },
-  caca:   { chanceMorto: 0.42,  sorteio: montarSorteio(ESP_CACA), sorteioBonus: SORTEIO_BONUS },
+  girar:  { chanceMorto: 0.885, sorteio: SORTEIO, sorteioBonus: SORTEIO_BONUS },
+  caca:   { chanceMorto: 0.45, sorteio: montarSorteio(ESP_CACA), sorteioBonus: SORTEIO_BONUS },
   pipoca: { chanceMorto: 0,    sorteio: montarSorteio(ESP_PIPOCA), sorteioBonus: SORTEIO_BONUS },
   grade:  { chanceMorto: 0,    sorteio: montarSorteio(ESP_GRADE), sorteioBonus: SORTEIO_BONUS },
   urubu:  { chanceMorto: 0,    sorteio: montarSorteio(ESP_URUBU), sorteioBonus: SORTEIO_BONUS },
-  bonus:  { chanceMorto: 0,    sorteio: SORTEIO_COMPRA, sorteioBonus: SORTEIO_COMPRA, esquenta: { ate: 0.75, sorteio: montarSorteio({ ...ESP_COMPRA, nivel: 0.011, prisma: 0.0015 }) } },
-  super:  { chanceMorto: 0,    sorteio: SORTEIO_SUPER, sorteioBonus: SORTEIO_SUPER, esquenta: { ate: 4, sorteio: montarSorteio({ ...ESP_SUPER, nivel: 0.0182, prisma: 0.003 }) } },
+  bonus:  { chanceMorto: 0,    sorteio: SORTEIO_COMPRA, sorteioBonus: SORTEIO_COMPRA, esquenta: { ate: 0.01, sorteio: montarSorteio({ ...ESP_COMPRA, nivel: 0.0085, prisma: 0.0008 }) } },
+  super:  { chanceMorto: 0,    sorteio: SORTEIO_SUPER, sorteioBonus: SORTEIO_SUPER, esquenta: { ate: 3.04, sorteio: montarSorteio({ ...ESP_SUPER, nivel: 0.0165, prisma: 0.0018 }) } },
 };
 
 // Especiais que saem do baú (pesos) — foco em power-ups que criam cadeias na grade.
 export const SORTEIO_BAU = [
   ['curinga', 25], ['cogumelo', 18], ['nivel', 14], ['moeda', 12], ['pipoca', 10], ['bomba', 8], ['espantalho', 7], ['chave', 2], ['prisma', 2], ['trevo', 2],
 ];
+// Especiais dropados pelo Trem Locomotivo (1 garantido, até 3 por viagem — calibrado pro RTP ~94%).
+export const SORTEIO_TREM = [
+  ['curinga', 76], ['moeda', 10], ['cogumelo', 6], ['pipoca', 5], ['bomba', 2], ['espantalho', 1],
+];
+const PESO_TREM = SORTEIO_TREM.reduce((t, [, p]) => t + p, 0);
 // Moedas: base um pouco mais frequente em 2×–10×, mantendo 100×, 250×, 500× e MAX.
 export const MOEDAS = [[2, 44000], [5, 28500], [10, 16000], [25, 7200], [50, 3100], [100, 980], [250, 195], [500, 24], ['max', 1]];
 // Trem Locomotivo (Pirots 3): ferrovia sempre presente na tela; o pássaro só embarca se puder comer do outro lado.
@@ -240,19 +245,43 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
     const bombas = [];
     const usouPonte = new Set();
     const trilhosUsados = new Set();
+    const trilhosBloqAvisados = new Set();
     const planoPonte = new Map(); // cor -> fila de passos [x, y] atravessando pontes seguidas
     let pipocaNaVolta = false;
     const cheio = () => ganho >= limite - 1e-9;
     const pagar = v => { v = Math.min(v, limite - ganho); ganho = Math.round((ganho + v) * 100) / 100; return v; };
 
     const come = (a, s) => s && s.t !== 'ponte' && (s.t !== 'gema' || s.cor === a.cor);
-    // Pathfinding inteligente (Multi-Tiered BFS):
-    // 1) Se há medalha/prisma útil alcançável no componente atual, segue o menor caminho
-    //    até ela ANTES de comer as outras gemas (maximiza o valor do restante da trilha).
-    // 2) Senão, se há cogumelo ou pipoca alcançável, vai até ele para expandir o mapa logo.
-    // 3) Fallback nos vizinhos imediatos pela prioridade padrão (melhorVizinho).
-    // 4) Na ponte de pipoca (uso único por amigo), avalia todas as pontes adjacentes por BFS
-    //    e escolhe a que abre o território mais valioso.
+    const deTrem = () => {
+      let b = sorte(PESO_TREM);
+      for (const [t, p] of SORTEIO_TREM) { if (b < p) return especial(t); b -= p; }
+      return especial('curinga');
+    };
+    const estacaoConectavelEm = (a, x, y) => {
+      if (!trilhos.length) return -1;
+      for (let k = 0; k < trilhos.length; k++) {
+        if (trilhosUsados.has(k)) continue;
+        const tr = trilhos[k];
+        let dest = null;
+        if (tr.esq[0] === x && tr.esq[1] === y) dest = tr.dir;
+        else if (tr.dir[0] === x && tr.dir[1] === y) dest = tr.esq;
+        if (!dest) continue;
+        const [tx, ty] = dest;
+        if (!dentro(tx, ty) || ocupada(tx, ty)) continue;
+        const destCel = grade[ty][tx];
+        if (come(a, destCel) || (!destCel && VIZINHOS.some(([dx, dy]) => dentro(tx + dx, ty + dy) && !ocupada(tx + dx, ty + dy) && come(a, grade[ty + dy][tx + dx])))) {
+          return k;
+        }
+      }
+      return -1;
+    };
+    const encostadoEmOutroAmigo = (a, x, y) => amigos.some(o => o.cor !== a.cor && Math.abs(o.x - x) + Math.abs(o.y - y) === 1);
+    // Pathfinding inteligente (Lookahead de Componente + Âncora Estratégica):
+    // 1) Medalha/prisma útil alcançável → vai cedo para valorizar o resto da trilha.
+    // 2) Cogumelo/pipoca alcançável → vai cedo para expandir o território.
+    // 3) Folhas primeiro, Âncora por último → limpa ramos laterais antes de encerrar em
+    //    uma Estação de Trem conectável, ponte de pipoca, amigo adjacente (Troca/Briga) ou centro.
+    // 4) Na ponte de pipoca (uso único por amigo), escolhe a travessia pro território mais valioso.
     const ehUpgradeUtil = (cor, s) => {
       if (s.t === 'prisma') return CORES.some(c => niveis[c] < MAX_NIVEL);
       if (s.t === 'nivel') return superBonus ? CORES.some(c => niveis[c] < MAX_NIVEL) : niveis[cor] < MAX_NIVEL;
@@ -317,14 +346,92 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
       }
       return score;
     }
+    function melhorPassoConectado(a) {
+      const adjs = VIZINHOS
+        .map(([dx, dy]) => [a.x + dx, a.y + dy])
+        .filter(([x, y]) => dentro(x, y) && !ocupada(x, y) && come(a, grade[y][x]));
+      if (!adjs.length) return null;
+      if (adjs.length === 1) return adjs[0];
+
+      // 1) Mapeia todo o componente comestível alcançável e encontra a Melhor Âncora Final
+      const comp = new Map();
+      const fila = [];
+      const origemK = `${a.x},${a.y}`;
+      for (const [nx, ny] of adjs) {
+        const k = `${nx},${ny}`;
+        comp.set(k, [nx, ny]);
+        fila.push([nx, ny]);
+      }
+      while (fila.length) {
+        const [x, y] = fila.shift();
+        for (const [dx, dy] of VIZINHOS) {
+          const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
+          if (k === origemK || comp.has(k) || !dentro(nx, ny) || ocupada(nx, ny) || !come(a, grade[ny][nx])) continue;
+          comp.set(k, [nx, ny]);
+          fila.push([nx, ny]);
+        }
+      }
+      const centro = (lado - 1) / 2;
+      let ancoraK = null, melhorAncora = -Infinity;
+      for (const [k, [x, y]] of comp) {
+        let sc = 40 - (Math.abs(x - centro) + Math.abs(y - centro)) * 6;
+        if (estacaoConectavelEm(a, x, y) >= 0) sc += 1000;
+        if (!usouPonte.has(a.cor) && VIZINHOS.some(([dx, dy]) => dentro(x + dx, y + dy) && !ocupada(x + dx, y + dy) && grade[y + dy][x + dx]?.t === 'ponte')) sc += 400;
+        if (encostadoEmOutroAmigo(a, x, y)) sc += 180;
+        if (sc > melhorAncora) { melhorAncora = sc; ancoraK = k; }
+      }
+
+      // 2) Avalia cada vizinho imediato sem passar pela posição atual de `a`
+      const avaliados = adjs.map(([nx, ny]) => {
+        const k0 = `${nx},${ny}`;
+        const sub = new Set([k0]);
+        const q = [[nx, ny]];
+        while (q.length) {
+          const [x, y] = q.shift();
+          for (const [dx, dy] of VIZINHOS) {
+            const x2 = x + dx, y2 = y + dy, k2 = `${x2},${y2}`;
+            if (k2 === origemK || sub.has(k2) || !comp.has(k2)) continue;
+            sub.add(k2);
+            q.push([x2, y2]);
+          }
+        }
+        let grau = 0;
+        for (const [dx, dy] of VIZINHOS) {
+          const k2 = `${nx + dx},${ny + dy}`;
+          if (k2 !== origemK && comp.has(k2)) grau++;
+        }
+        const ehTrem = estacaoConectavelEm(a, nx, ny) >= 0;
+        return {
+          pos: [nx, ny],
+          k: k0,
+          ehTrem,
+          temAncora: sub.has(ancoraK),
+          tamSub: sub.size,
+          grau,
+          prio: prioridade(grade[ny][nx]),
+        };
+      });
+
+      // Nunca embarca no trem imediatamente se ainda há outra comida no lado atual
+      const semTremImediato = avaliados.filter(v => !v.ehTrem);
+      const pool = semTremImediato.length ? semTremImediato : avaliados;
+      // Regra "Folhas primeiro, Âncora por último": se há ramo lateral que NÃO contém a Âncora, limpa o menor primeiro
+      const laterais = pool.filter(v => !v.temAncora);
+      if (laterais.length) {
+        laterais.sort((u, v) => u.tamSub - v.tamSub || v.prio - u.prio || u.grau - v.grau);
+        return laterais[0].pos;
+      }
+      // Todos os vizinhos alcançam a Âncora (ex.: ciclo/bloco 2×2): prefere especial/menor grau (sem partir o cluster)
+      pool.sort((u, v) => v.prio - u.prio || u.grau - v.grau || u.tamSub - v.tamSub);
+      return pool[0].pos;
+    }
     function alvoDe(a, simulado = false) {
       const passoUpgrade = primeiroPassoBFS(a, s => ehUpgradeUtil(a.cor, s) ? (s.t === 'prisma' ? 10 : 1 + (s.passos || 1)) : 0);
       if (passoUpgrade) return passoUpgrade;
       const passoExpansao = primeiroPassoBFS(a, s => (s.t === 'cogumelo' ? 2 : s.t === 'pipoca' ? 1 : 0));
       if (passoExpansao) return passoExpansao;
-      const melhor = melhorVizinho(VIZINHOS.map(([dx, dy]) => [a.x + dx, a.y + dy])
-        .filter(([x, y]) => dentro(x, y) && !ocupada(x, y) && come(a, grade[y][x])).map(([x, y]) => [x, y, grade[y][x]]));
-      if (melhor) return melhor;
+      const passoConectado = melhorPassoConectado(a);
+      if (passoConectado) return passoConectado;
       // 4) Pipoca multi-casa: se já está no meio de uma travessia de pontes, segue o próximo passo.
       if (!simulado) {
         const plano = planoPonte.get(a.cor);
@@ -535,15 +642,14 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
                 );
                 if (podePousar) {
                   trilhosUsados.add(idxTr);
-                  // O trem sempre transporta o amigo; joga 1 especial bônus com 30% de chance pra manter o RTP em ~94%.
+                  // O trem sempre transporta o amigo e solta de 1 a 3 especiais bônus (1 garantido: 78%, 2: 16%, 3: 6%).
                   const candidatasEsp = pedras().filter(([px, py]) => !(px === tx && py === ty) && !ocupada(px, py));
-                  const qtdEsp = aleatorio() < 0.30 ? 1 : 0;
+                  const rollEsp = aleatorio();
+                  const qtdEsp = rollEsp < 0.78 ? 1 : rollEsp < 0.94 ? 2 : 3;
                   const especiaisTrem = [];
                   for (let k = 0; k < qtdEsp && candidatasEsp.length; k++) {
                     const [sx, sy] = candidatasEsp.splice(sorte(candidatasEsp.length), 1)[0];
-                    let sp = deBau();
-                    if (sp.t === 'chave') sp = especial('curinga');
-                    grade[sy][sx] = sp;
+                    grade[sy][sx] = deTrem();
                     especiaisTrem.push([sx, sy, { ...grade[sy][sx] }]);
                   }
                   const origemTrem = [a.x, a.y];
@@ -579,6 +685,9 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
                   for (const evC of evsChegada) eventos.push(evC);
                   if (posChegadaCogu) transformar(a, i);
                   if (posChegadaPipoca) { pipocaNaVolta = true; usouPonte.clear(); planoPonte.clear(); encherPipoca(); }
+                } else if (!trilhosBloqAvisados.has(idxTr)) {
+                  trilhosBloqAvisados.add(idxTr);
+                  eventos.push({ t: 'trem_bloqueado', amigo: i, de: [a.x, a.y], para: [tx, ty] });
                 }
               }
             }
@@ -781,8 +890,8 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
         totalMoedas = Math.round((totalMoedas + v) * 100) / 100;
         moedas.push({ x: m.x, y: m.y, multiplicador: m.multiplicador, valor: v, total: ganho });
       }
-      eventos.push({ t: 'jogo_moedas', moedas, totalMoedas, total: ganho });
       soltarAmigos();
+      eventos.push({ t: 'jogo_moedas', moedas, totalMoedas, total: ganho, amigos: posicoes() });
       if (!cheio()) avalanche();
     }
     function executarUrubu() {

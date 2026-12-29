@@ -235,9 +235,28 @@ export function configurarComilanca({ socket, appState, showToast }) {
 
   // ---------- A grade e efeitos pixel art 32×32 ----------
   const pecas = new Map(); // "x,y" -> elemento
-  let amigosEl = [], lado = 6;
-  const tempo = ms => (turbo ? ms * TURBO : ms);
-  const espera = ms => new Promise(r => setTimeout(r, tempo(ms)));
+  let amigosEl = [], lado = 6, trilhosAtivos = [], syncAtivo = null;
+  const pulandoSync = () => Boolean(syncAtivo && (syncAtivo.pularAgora || (syncAtivo.pularAte > 0 && syncAtivo.tEsperado < syncAtivo.pularAte)));
+  const tempo = ms => (pulandoSync() ? 0 : (turbo ? ms * TURBO : ms));
+  const espera = ms => {
+    const dur = turbo ? ms * TURBO : ms;
+    if (syncAtivo) {
+      syncAtivo.tEsperado += dur;
+      if (syncAtivo.pularAgora) return Promise.resolve();
+      if (syncAtivo.remoto) {
+        const tReal = Date.now() - syncAtivo.iniciouLocal;
+        if (syncAtivo.pularAte > 0) {
+          if (syncAtivo.tEsperado < syncAtivo.pularAte) return Promise.resolve();
+          syncAtivo.pularAte = 0; // alcançou o Host! Retoma animação 1:1
+        } else if (tReal - syncAtivo.tEsperado > 2500) {
+          // Atrasou >2,5s (ex.: aba em segundo plano / lag): pula direto até colar no relógio do Host
+          syncAtivo.pularAte = tReal;
+          return Promise.resolve();
+        }
+      }
+    }
+    return new Promise(r => setTimeout(r, dur));
+  };
   const posicionar = (el, x, y) => { el.style.setProperty('--x', x); el.style.setProperty('--y', y); };
   const mudarLado = n => { lado = n; for (const el of [grade, $('.cml-ferrovia')]) el.style.setProperty('--n', n); };
   const centro = (x, y) => [((x + .5) / lado * 100) + '%', ((y + .5) / lado * 100) + '%'];
@@ -477,6 +496,10 @@ export function configurarComilanca({ socket, appState, showToast }) {
     }
   }
   function mostrarAviso(forte, texto, ms, classeExtra = '') {
+    if (pulandoSync()) {
+      if (syncAtivo) syncAtivo.tEsperado += (turbo ? ms * TURBO : ms);
+      return Promise.resolve();
+    }
     aviso.querySelector('strong').textContent = forte;
     aviso.querySelector('span').textContent = texto;
     if (classeExtra) aviso.classList.add(classeExtra);
@@ -786,14 +809,92 @@ export function configurarComilanca({ socket, appState, showToast }) {
   // ---------- Ferrovia: túneis na moldura, trilho na casa e o trem ----------
   const ferrovia = $('.cml-ferrovia');
   function desenharTrilhos(trilhos = []) {
-    grade.querySelectorAll('.cml-trilho').forEach(el => el.remove());
+    grade.querySelectorAll('.cml-trilho, .cml-trilho-badge').forEach(el => el.remove());
     ferrovia.querySelectorAll('.cml-tunel').forEach(el => el.remove());
-    for (const tr of trilhos) {
+    trilhosAtivos = trilhos.map((tr, idx) => ({ esq: [...tr.esq], dir: [...tr.dir], usado: false, idx }));
+    for (const tr of trilhosAtivos) {
       for (const [ladoTr, [tx, ty]] of [['esq', tr.esq], ['dir', tr.dir]]) {
         const trilho = document.createElement('span'), tunel = document.createElement('span');
         trilho.className = `cml-trilho ${ladoTr}`; tunel.className = `cml-tunel ${ladoTr}`;
+        trilho.dataset.trilhoIdx = String(tr.idx); trilho.dataset.lado = ladoTr;
+        tunel.dataset.trilhoIdx = String(tr.idx); tunel.dataset.lado = ladoTr;
         for (const el of [trilho, tunel]) { el.style.setProperty('--x', tx); el.style.setProperty('--y', ty); }
         grade.prepend(trilho); ferrovia.append(tunel);
+      }
+    }
+    atualizarIndicadorTrilhos();
+  }
+  function atualizarIndicadorTrilhos() {
+    grade.querySelectorAll('.cml-trilho-badge:not(.bloqueado)').forEach(el => el.remove());
+    if (!trilhosAtivos.length) return;
+    const viz = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    const posAmigos = amigosEl.map((el, i) => {
+      if (!el || el.classList.contains('nocauteado')) return null;
+      return { i, cor: CORES[i], x: Number(el.style.getPropertyValue('--x')), y: Number(el.style.getPropertyValue('--y')) };
+    }).filter(Boolean);
+    const ocup = (x, y) => posAmigos.some(a => a.x === x && a.y === y);
+    const comeDom = (cor, x, y) => {
+      const p = pecas.get(`${x},${y}`);
+      if (!p) return false;
+      const t = p.dataset.tipo;
+      if (!t || t === 'ponte') return false;
+      return t !== 'gema' || p.dataset.cor === cor;
+    };
+    const alcanca = (a, gx, gy) => {
+      if (a.x === gx && a.y === gy) return true;
+      const visto = new Set([`${a.x},${a.y}`]);
+      const q = [[a.x, a.y]];
+      while (q.length) {
+        const [x, y] = q.shift();
+        for (const [dx, dy] of viz) {
+          const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
+          if (nx < 0 || ny < 0 || nx >= lado || ny >= lado || visto.has(k) || ocup(nx, ny)) continue;
+          if (!comeDom(a.cor, nx, ny)) continue;
+          if (nx === gx && ny === gy) return true;
+          visto.add(k); q.push([nx, ny]);
+        }
+      }
+      return false;
+    };
+    for (const tr of trilhosAtivos) {
+      const elsTr = grade.querySelectorAll(`.cml-trilho[data-trilho-idx="${tr.idx}"]`);
+      const elsTu = ferrovia.querySelectorAll(`.cml-tunel[data-trilho-idx="${tr.idx}"]`);
+      if (tr.usado) {
+        for (const el of [...elsTr, ...elsTu]) { el.classList.remove('armado'); el.classList.add('usado'); el.style.removeProperty('--cor-trem'); }
+        continue;
+      }
+      let conexao = null;
+      for (const a of posAmigos) {
+        for (const [origemLado, orig, dest] of [['esq', tr.esq, tr.dir], ['dir', tr.dir, tr.esq]]) {
+          const [tx, ty] = dest;
+          if (ocup(tx, ty)) continue;
+          const destTemComida = comeDom(a.cor, tx, ty) || (!pecas.has(`${tx},${ty}`) && viz.some(([dx, dy]) => {
+            const nx = tx + dx, ny = ty + dy;
+            return nx >= 0 && ny >= 0 && nx < lado && ny < lado && !ocup(nx, ny) && comeDom(a.cor, nx, ny);
+          }));
+          if (destTemComida && alcanca(a, orig[0], orig[1])) {
+            conexao = { cor: a.cor, orig, dest, origemLado };
+            break;
+          }
+        }
+        if (conexao) break;
+      }
+      for (const el of [...elsTr, ...elsTu]) {
+        el.classList.remove('usado');
+        el.classList.toggle('armado', Boolean(conexao));
+        if (conexao) el.style.setProperty('--cor-trem', COR_HEX[conexao.cor]);
+        else el.style.removeProperty('--cor-trem');
+      }
+      if (conexao) {
+        for (const [pos, txt] of [[conexao.orig, '🚂'], [conexao.dest, '→']]) {
+          const b = document.createElement('span');
+          b.className = 'cml-trilho-badge';
+          b.style.setProperty('--x', pos[0]);
+          b.style.setProperty('--y', pos[1]);
+          b.style.setProperty('--cor-trem', COR_HEX[conexao.cor]);
+          b.textContent = txt;
+          grade.append(b);
+        }
       }
     }
   }
@@ -961,6 +1062,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
           }, tempo(i * 210 + 270));
           return el;
         });
+        atualizarIndicadorTrilhos();
         if (ev.super && !acumulado) etiqueta('Super bônus: toda medalha sobe as 4 cores');
         await espera(r.eventos.length <= 2 ? 1220 : 1480);
       } else if (ev.t === 'voltar') {
@@ -1335,16 +1437,47 @@ export function configurarComilanca({ socket, appState, showToast }) {
         limparTrilha();
         corrente = 0;
         desenharGrade(ev.grade, ev.novas);
+        atualizarIndicadorTrilhos();
         somQueda(ev.novas.length);
         await espera(trevos === 2 && !emBonus ? RITMO.avalanche * 1.28 : RITMO.avalanche);
+      } else if (ev.t === 'trem_bloqueado') {
+        if (!pulandoSync()) {
+          const [tx, ty] = ev.para;
+          const ladoDest = tx === 0 ? 'esq' : 'dir';
+          const trEl = grade.querySelector(`.cml-trilho.${ladoDest}`);
+          if (trEl) { trEl.classList.remove('bloqueado'); void trEl.offsetWidth; trEl.classList.add('bloqueado'); setTimeout(() => trEl.classList.remove('bloqueado'), 550); }
+          const b = document.createElement('span');
+          b.className = 'cml-trilho-badge bloqueado';
+          b.style.setProperty('--x', tx); b.style.setProperty('--y', ty);
+          b.textContent = '✕ Bloqueado';
+          grade.append(b);
+          setTimeout(() => b.remove(), 620);
+        }
       } else if (ev.t === 'trem') {
         // Sai do túnel, o amigo sobe, dá a volta por dentro da moldura e desce no túnel do outro lado.
         const elA = amigosEl[ev.amigo], corNomeA = CORES[ev.amigo];
         const daEsq = ev.de[0] === 0;
-        etiqueta('Trem da colheita!', '#ffd45c');
+        const qtdEsp = (ev.especiais || []).length;
+        if (pulandoSync()) {
+          for (const [sx, sy, simb] of ev.especiais || []) trocarPeca(sx, sy, simb, false);
+          if (elA) { elA.classList.add('sem-transicao'); posicionar(elA, ev.para[0], ev.para[1]); void elA.offsetWidth; elA.classList.remove('sem-transicao'); elA.style.opacity = '1'; }
+          if (ev.chegada) {
+            const ck = ev.para.join(','), pc = pecas.get(ck);
+            if (pc) { pecas.delete(ck); pc.remove(); }
+            mostrarMedidor(ev.chegada.medidor, ev.chegada.baus);
+            guardarEspecial(ev.chegada.simbolo);
+            if (ev.chegada.simbolo.t === 'chave') setEstadoGaiola('armada');
+            if (ev.chegada.valor) { total = ev.chegada.total; definirGanho((acumulado + ev.chegada.total) * escalaVisual, true); }
+          }
+          for (const tr of trilhosAtivos) if ((tr.esq[0] === ev.de[0] && tr.esq[1] === ev.de[1]) || (tr.dir[0] === ev.de[0] && tr.dir[1] === ev.de[1])) tr.usado = true;
+          atualizarIndicadorTrilhos();
+          continue;
+        }
+        etiqueta(qtdEsp >= 2 ? `🚂 Trem da colheita! +${qtdEsp} especiais!` : '🚂 Trem da colheita!', '#ffd45c');
         tocar.tom([[587, 0], [740, .06], [587, .16], [740, .22]], { onda: 'triangle', dura: .28, volume: .085 });
         acenderTuneis(true);
         esconderGanhoAmigo(ev.amigo);
+        await espera(160);
         const partida = tremNaEstacao(ev.de);
         await espera(330);
         if (elA) {
@@ -1376,7 +1509,11 @@ export function configurarComilanca({ socket, appState, showToast }) {
             { transform: 'translate(0, 0) scale(1)' },
           ], { duration: tempo(300), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
         }
-        chegada.voltar().then(() => acenderTuneis(false));
+        chegada.voltar().then(() => {
+          acenderTuneis(false);
+          for (const tr of trilhosAtivos) if ((tr.esq[0] === ev.de[0] && tr.esq[1] === ev.de[1]) || (tr.dir[0] === ev.de[0] && tr.dir[1] === ev.de[1])) tr.usado = true;
+          atualizarIndicadorTrilhos();
+        });
         if (ev.chegada) {
           const ck = ev.para.join(','), pc = pecas.get(ck);
           if (pc) { pecas.delete(ck); pc.remove(); }
@@ -1602,7 +1739,11 @@ export function configurarComilanca({ socket, appState, showToast }) {
     const memeBox = $('.comilanca-vitoria-meme'), memeImg = memeBox?.querySelector('img');
     const turmaFesta = $('.cml-vitoria-turma');
     // 5.2: mais lento, começando devagar e acelerando (o dono achou corrido)
-    const duracao = (meio ? [0, 2600, 4200, 5800][alcance.length] : [0, 4000, 6200, 8500][alcance.length]) * (turbo ? .5 : 1) * (auto > 0 ? .6 : 1);
+    const duracao = (meio ? [0, 2600, 4200, 5800][alcance.length] : [0, 4000, 6200, 8500][alcance.length]) * (turbo ? .5 : 1) * ((auto > 0 || syncAtivo?.autoHost) ? .6 : 1);
+    if (pulandoSync()) {
+      if (syncAtivo) syncAtivo.tEsperado += duracao;
+      return;
+    }
     painel.hidden = false;
     painel.dataset.faixa = '0';
     nomeFaixa(0);
@@ -1776,12 +1917,22 @@ export function configurarComilanca({ socket, appState, showToast }) {
       trava = null, // segura o prêmio no contador de coins até a animação acabar
       meuGiro = !remoto || vaquinha, // apostei neste giro: entra nos meus últimos giros
       jogadaSeq = 0,
+      autoHost = false,
+      offsetInicialMs = 0,
     } = opts;
     const turboAntes = turbo;
     if (turboRemoto != null) {
       turbo = Boolean(turboRemoto);
       grade.classList.toggle('turbo', turbo);
     }
+    syncAtivo = {
+      remoto: Boolean(remoto || vaquinha),
+      autoHost: Boolean(autoHost),
+      iniciouLocal: Date.now() - Math.max(0, offsetInicialMs),
+      tEsperado: 0,
+      pularAgora: false,
+      pularAte: offsetInicialMs > 1200 ? offsetInicialMs : 0,
+    };
     rodando = true;
     escalaVisual = escala;
     jogadaSeqAtiva = jogadaSeq || r.jogadaSeq || 0;
@@ -1842,7 +1993,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     pararClimaModo();
     atualizarSuspense(false);
     giros.hidden = true;
-    if (r.jogada.falha && !remoto) await bugarGanho(premioExibido);
+    if (r.jogada.falha && !pulandoSync()) await bugarGanho(premioExibido);
     definirGanho(premioExibido, true);
     if (hostEl && remoto && hostPremio != null && escala !== 1) {
       hostEl.textContent = `Host: +${inteiro(hostPremio)}`;
@@ -1878,6 +2029,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     }
     fator = 1;
     escalaVisual = 1;
+    syncAtivo = null;
     rodando = false;
     if (!remoto && jogadaSeqAtiva) {
       socket.emit('comilanca', { acao: 'fim-jogada', jogadaSeq: jogadaSeqAtiva }, () => {});
@@ -1898,7 +2050,7 @@ export function configurarComilanca({ socket, appState, showToast }) {
     rodando = true; desenharControles();
     tocar.precarregar();
     const compra = Boolean(modo);
-    const pedido = brinde ? { acao: 'presente' } : compra ? { acao: 'comprar', modo, aposta: aposta(), turbo } : { acao: 'girar', aposta: aposta(), turbo };
+    const pedido = brinde ? { acao: 'presente' } : compra ? { acao: 'comprar', modo, aposta: aposta(), turbo, auto: auto > 0 } : { acao: 'girar', aposta: aposta(), turbo, auto: auto > 0 };
     const trava = prenderCarteira();
     const r = await new Promise(resolve => socket.timeout(8000).emit('comilanca', pedido,
       (erro, x) => resolve(erro ? { erro: 'O servidor não respondeu.' } : x || {})));
@@ -2261,7 +2413,14 @@ export function configurarComilanca({ socket, appState, showToast }) {
     const eu = minhaChave();
     // O prêmio fica preso já na chegada, mesmo que este giro ainda espere a vez na fila.
     dados.trava ??= prenderCarteira((dados.vaquinha ? dados.racha?.find(x => x.chave === eu)?.premio : dados.caronas?.[eu]?.premio) || 0);
-    if (rodando) { filaJogadas.push(dados); return; }
+    if (rodando) {
+      // Nova jogada do Host chegou antes de terminar a anterior: pula direto a anterior e mantém só a mais recente!
+      if (syncAtivo) syncAtivo.pularAgora = true;
+      if (pular) pular();
+      for (const velha of filaJogadas.splice(0)) velha.trava?.soltar();
+      filaJogadas.push(dados);
+      return;
+    }
     const minhaCarona = dados.caronas?.[eu];
     if (minhaCarona?.saiuSemSaldo) {
       caronaCfg.ativo = false;
@@ -2290,6 +2449,8 @@ export function configurarComilanca({ socket, appState, showToast }) {
         hostPremio: dados.premioHost,
         meuGiro: Boolean(minhaCotaVaq || (minhaCarona && !minhaCarona.saiuSemSaldo)),
         jogadaSeq: dados.jogadaSeq,
+        autoHost: Boolean(dados.autoHost),
+        offsetInicialMs: Number(dados.offsetInicialMs || 0),
         trava: dados.trava,
       },
     ); } finally { dados.trava.soltar(); }
@@ -2310,6 +2471,10 @@ export function configurarComilanca({ socket, appState, showToast }) {
       caronaCfg = { ativo: false, iAposta: Math.max(0, APOSTAS.indexOf(r.sala?.aposta || 10)), acompanharCompras: false, girosRestantes: null };
       vaquinhaFormAberta = false;
       desenharSocial(); desenharControles();
+      if (r.ultimaJogada) {
+        const offsetInicialMs = Math.max(0, (r.agoraServidor || Date.now()) - (r.ultimaJogada.iniciouEm || Date.now()));
+        processarJogadaRecebida({ ...r.ultimaJogada, offsetInicialMs });
+      }
       return;
     }
     if (b.classList.contains('cml-sair-sala')) {
@@ -2463,6 +2628,20 @@ export function configurarComilanca({ socket, appState, showToast }) {
   });
   socket.on('comilanca:pular', d => {
     if (ativo() && d?.jogadaSeq === jogadaSeqAtiva && pular) pular();
+  });
+  socket.on('comilanca:fim-jogada', d => {
+    if (ativo() && rodando && syncAtivo?.remoto && d?.hostChave === assistindo && d?.jogadaSeq >= jogadaSeqAtiva) {
+      syncAtivo.pularAgora = true;
+      if (pular) pular();
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !ativo() || !rodando || !syncAtivo?.remoto) return;
+    const tReal = Date.now() - syncAtivo.iniciouLocal;
+    if (tReal - syncAtivo.tEsperado > 1500) {
+      syncAtivo.pularAte = tReal;
+      if (pular) pular();
+    }
   });
   socket.on('comilanca:vaquinha-contagem', d => {
     if (ativo() && d?.hostChave === (assistindo || minhaChave())) iniciarOverlayContagem(d.segundos);
