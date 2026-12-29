@@ -373,10 +373,13 @@ export function criarComilanca({
     sala.timerGiro = setTimeout(() => { sala.emGiro = false; emitirSala(sala); }, 120e3);
     sala.timerGiro.unref?.();
 
+    const iniciouEm = agora();
     const payloadBase = {
       hostChave: sala.hostChave,
       hostNome: sala.nome,
       jogadaSeq: sala.jogadaSeq,
+      iniciouEm,
+      autoHost: false,
       modo: v.modo,
       apostaHost: v.aposta,
       custoHost: v.custoTotal,
@@ -391,6 +394,7 @@ export function criarComilanca({
         modo: v.modo,
       },
     };
+    sala.ultimaJogada = payloadBase;
     if (io) io.to(salaRoom(sala.hostChave)).emit('comilanca:jogada', payloadBase);
     aoMudarFichas(); // depois da jogada: o app já prendeu o prêmio e o saldo novo não entrega o final
     for (const item of racha) {
@@ -514,7 +518,13 @@ export function criarComilanca({
         assistindoPorSocket.set(socket.id, hostChave);
         socket.join?.(salaRoom(hostChave));
         emitirSala(sala);
-        return cb({ ok: true, minhaChave: chave, sala: resumoSala(sala) });
+        return cb({
+          ok: true,
+          minhaChave: chave,
+          sala: resumoSala(sala),
+          agoraServidor: agora(),
+          ...(sala.emGiro && sala.ultimaJogada ? { ultimaJogada: sala.ultimaJogada } : {}),
+        });
       }
 
       if (acao === 'sair-sala') {
@@ -549,6 +559,10 @@ export function criarComilanca({
         if (sala && (!pedido?.jogadaSeq || pedido.jogadaSeq >= sala.jogadaSeq)) {
           clearTimeout(sala.timerGiro);
           sala.emGiro = false;
+          sala.ultimaJogada = null;
+          if (io && sala.espectadores.size) {
+            io.to(salaRoom(chave)).except(socket.id).emit('comilanca:fim-jogada', { hostChave: chave, jogadaSeq: pedido?.jogadaSeq || sala.jogadaSeq });
+          }
           emitirSala(sala);
         }
         return cb({ ok: true });
@@ -813,22 +827,27 @@ export function criarComilanca({
         sala.jogadaSeq++;
         sala.emGiro = true;
         sala.ultimoModo = modo;
+        const iniciouEm = agora();
         clearTimeout(sala.timerGiro);
-        sala.timerGiro = setTimeout(() => { sala.emGiro = false; emitirSala(sala); }, 120e3);
+        sala.timerGiro = setTimeout(() => { sala.emGiro = false; sala.ultimaJogada = null; emitirSala(sala); }, 120e3);
         sala.timerGiro.unref?.();
+        const payloadSala = {
+          hostChave: chave,
+          hostNome: sala.nome,
+          jogadaSeq: sala.jogadaSeq,
+          iniciouEm,
+          autoHost: Boolean(pedido?.auto),
+          modo,
+          apostaHost: aposta,
+          custoHost: custo,
+          turbo: Boolean(sala.turbo),
+          premioHost: premio,
+          caronas: caronasRes,
+          jogada: jogadaObj,
+        };
+        sala.ultimaJogada = payloadSala;
         if (io && sala.espectadores.size) {
-          io.to(salaRoom(chave)).except(socket.id).emit('comilanca:jogada', {
-            hostChave: chave,
-            hostNome: sala.nome,
-            jogadaSeq: sala.jogadaSeq,
-            modo,
-            apostaHost: aposta,
-            custoHost: custo,
-            turbo: Boolean(sala.turbo),
-            premioHost: premio,
-            caronas: caronasRes,
-            jogada: jogadaObj,
-          });
+          io.to(salaRoom(chave)).except(socket.id).emit('comilanca:jogada', payloadSala);
           for (const [chaveC, resC] of Object.entries(caronasRes)) {
             if (!resC.saiuSemSaldo) {
               emitirParaConta(chaveC, 'comilanca:carteira-pos-giro', {
