@@ -2248,7 +2248,7 @@ export const acoes = {
         const k = pratoArg === 'auto' ? melhorSubornoFiscal(e) : pratoArg;
         if (k && FISCAL_SUBORNOS.includes(k) && (e.despensa?.[k] || 0) >= 1) {
           pratoServido = k;
-          opts = { jeitinhoChance: 0.85 };
+          opts = { jeitinhoChance: CK.EVENTOS.fiscal.comAgrado };
         }
       }
       r = CK.acoesClicker.evento(c, idEv, ctx, agora, opts);
@@ -2512,7 +2512,7 @@ export function recuarTempo(e, ms) {
   if (e.seteFazendaAte != null) e.seteFazendaAte -= ms;
   if (e.patrocinios) for (const p of Object.values(e.patrocinios)) { if (p.ate) p.ate -= ms; if (p.prox) p.prox -= ms; }
   if (e.importacaoMaitre) for (const k of Object.keys(e.importacaoMaitre)) e.importacaoMaitre[k] -= ms;
-  if (e.clicker) { e.clicker.ultimo -= ms; e.clicker.ultLote -= ms; if (e.clicker.buff) e.clicker.buff.ate -= ms; if (e.clicker.fila) e.clicker.fila.ate -= ms; }
+  if (e.clicker) { e.clicker.ultimo -= ms; e.clicker.ultLote -= ms; for (const b of [e.clicker.buff, e.clicker.buffMao]) if (b) b.ate -= ms; if (e.clicker.fila) e.clicker.fila.ate -= ms; }
 }
 
 // ==== Fazenda 6.0: cadeias completas, drops assimétricos, cargas coop, pomar e trocas ====

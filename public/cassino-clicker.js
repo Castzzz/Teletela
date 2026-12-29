@@ -154,24 +154,47 @@ export const custoGerente = id => MAQ[id].custo * GERENTE_CUSTO;
 // aparecem depois que aquele andar abriu: cada andar traz gente nova, e a Baleia, rica demais pra
 // boteco, é rara e só vem do Grande Salão pra cima (pedido do dono em 26/12/2026).
 export const EVENTO = { intervalo: 60e3, chance: 0.2, dura: 22e3, folga: 3e3 };
+// Cada um é uma jogada diferente e todos valem parecido (6 a 9 min de renda), a Baleia mais por ser rara.
+// Até a 6.2.1 o Freguês e o Trapaceiro tinham teto pelo F$ guardado, e quem gasta tudo em mesa ganhava
+// menos de 1 min; o Fiscal dava prejuízo na média. Compensava ignorar os três e esperar Azarão e Baleia.
 export const EVENTOS = {
-  fiado:      { nome: 'Freguês do fiado',  peso: 45, minutos: 5, tetoSaldo: 0.08 },
-  trapaceiro: { nome: 'Trapaceiro',        peso: 25, abre: 'a1', minutos: 8, tetoSaldo: 0.12 },
-  // a sorte dele cresce com a casa: ×7 no boteco, ×21 com o 1º andar, ×77 com o 2º
-  azarao:     { nome: 'Azarão',            peso: 30, clique: [7, 21, 77], dura: 13e3 },
-  baleia:     { nome: 'Baleia',            peso: 10, abre: 'a2', mult: 4, comPrato: 6, dura: 77e3 },
-  fiscal:     { nome: 'Fiscal da Receita', peso: 15, abre: 'a1', leva: 0.05, levaHoras: 1, jeitinho: 0.4, minutos: 5, tetoSaldo: 0.08 },
+  // seguro: paga sempre igual
+  fiado:      { nome: 'Freguês do fiado',  peso: 35, cota: 5, minutos: 6 },
+  // reflexo: paga menos a cada segundo que ele foge
+  trapaceiro: { nome: 'Trapaceiro',        peso: 22, cota: 3, abre: 'a1', minutos: 10, minimo: 4 },
+  // ativo: a alavanca dele cresce com a casa, ×7 no boteco, ×49 com o 1º andar, ×77 com o 2º
+  azarao:     { nome: 'Azarão',            peso: 25, cota: 4, clique: [7, 49, 77], dura: 13e3 },
+  // raro: a casa inteira rende mais, e servir prato aumenta
+  baleia:     { nome: 'Baleia',            peso: 9, cota: 2, abre: 'a2', mult: 4, comPrato: 6, dura: 77e3 },
+  // aposta: ganha bem ou perde pouco; um agrado da cozinha melhora a chance
+  fiscal:     { nome: 'Fiscal da Receita', peso: 15, cota: 2, abre: 'a1', jeitinho: 0.5, comAgrado: 0.85, minutos: 14, perde: 2 },
 };
 
-// Todo dia (de Brasília) dá direito a 15 prêmios inteiros; depois, 1/10. Cada prêmio vira mesa nova, que
-// aumenta o prêmio seguinte: quem ficava 6 h seguidas atendendo todo mundo fechava o cassino em dias.
-// O que sobrou fica guardado até 45, pra quem joga um dia sim e outro não não sair perdendo.
-export const EVENTOS_DIA = 15, EVENTOS_GUARDA = 45, EVENTO_MENOR = 0.1;
+// Cada personagem tem os prêmios inteiros dele por dia (de Brasília), guardados por até 3 dias pra quem
+// falta: atender o Freguês não gasta a vez da Baleia. Passou da cota, o efeito dura o mesmo tempo e fica
+// mais fraco (EVENTO_MENOR). Cortar o tempo dava um Azarão de 1 segundo. O limite existe porque cada
+// prêmio vira mesa nova, que aumenta o prêmio seguinte: quem ficava 6 h seguidas fechava o cassino em dias.
+export const EVENTO_MENOR = 0.1, EVENTO_GUARDA = 3;
 const diaBrasilia = t => Math.floor((t - 3 * HORA) / (24 * HORA));
-export function eventosInteiros(c, agora) {
-  const dia = diaBrasilia(agora), g = c.eventosDia;
-  if (!Number.isFinite(g?.resta)) return EVENTOS_DIA;
-  return Math.min(EVENTOS_GUARDA, g.resta + EVENTOS_DIA * Math.max(0, dia - g.dia));
+export function eventosInteiros(c, agora, tipo) {
+  const g = c.eventosDia, cota = EVENTOS[tipo].cota, resta = g?.resta?.[tipo];
+  if (!Number.isFinite(resta)) return cota; // conta nova, ou o estoque único de antes
+  return Math.min(cota * EVENTO_GUARDA, resta + cota * Math.max(0, diaBrasilia(agora) - g.dia));
+}
+export const eventosDisponiveis = c => Object.keys(EVENTOS).filter(k => !EVENTOS[k].abre || andarAberto(c, EVENTOS[k].abre));
+// O que ele dá agora, em poucas palavras: vai no balão em cima da cabeça e na lista do painel.
+export function ofertaEvento(c, tipo, { menor = false, ev = null, agora = 0, prato = false } = {}) {
+  const x = EVENTOS[tipo], f = menor ? EVENTO_MENOR : 1, n = v => (Math.round(v * 10) / 10).toLocaleString('pt-BR');
+  if (tipo === 'fiado') return `+${n(x.minutos * f)} min de renda`;
+  if (tipo === 'trapaceiro') return ev ? `+${n(minutosTrapaceiro(ev, agora) * f)} min, corre!` : `de ${n(x.minutos * f)} a ${n(x.minimo * f)} min de renda, quanto antes melhor`;
+  if (tipo === 'fiscal') return `${Math.round((prato ? x.comAgrado : x.jeitinho) * 100)}%: +${n(x.minutos * f)} min, senão −${n(x.perde * f)}`;
+  if (tipo === 'azarao') return `alavanca ×${n(1 + (cliqueAzarao(c) - 1) * f)} por ${x.dura / SEG} s`;
+  return `tudo ×${n(1 + ((prato ? x.comPrato : x.mult) - 1) * f)}${ev ? '' : ` (×${n(1 + (x.comPrato - 1) * f)} com prato)`}`;
+}
+// Quanto do prêmio do Trapaceiro ainda está de pé: 1 assim que ele entra, até o mínimo quando ele sai.
+export function minutosTrapaceiro(ev, agora) {
+  const x = EVENTOS.trapaceiro, foi = Math.min(1, Math.max(0, (agora - ev.de) / (ev.ate - ev.de)));
+  return x.minutos - (x.minutos - x.minimo) * (Number.isFinite(foi) ? foi : 0);
 }
 
 // Fila na porta: enquanto você está fora junta freguês, e na volta tudo rende o dobro por um tempo
@@ -250,7 +273,8 @@ export function novoClicker(agora) {
     maq: Object.fromEntries(IDS.map(id => [id, id === 'domino' ? 1 : 0])),
     andares: 0, vip: false,
     mel: {}, ger: {}, conq: {},
-    buff: null,          // { tipo, mult, ate } baleia (F$/s) ou azarão (clique)
+    buff: null,          // { tipo, mult, dura, ate } baleia (F$/s)
+    buffMao: null,       // o mesmo, do azarão (clique): os dois podem valer juntos
     eventosPegos: [], ultLote: agora,
     cambio: { dia: null, n: 0 },
     stats: { cliques: 0, giros: 0, setes: 0, eventos: 0, baleias: 0, jeitinhos: 0, fatClique: 0, cambios: 0, coinsCambio: 0 },
@@ -306,9 +330,11 @@ export function fpsBase(c, ctx) {
   for (const id of IDS) if (c.maq[id]) t += fpsMaquina(c, id, ctx, geral);
   return t;
 }
-const buffAtivo = (c, tipo, t) => c.buff && c.buff.tipo === tipo && t < c.buff.ate;
+// Antes os dois moravam em c.buff, e aceitar o Azarão mandava a Baleia embora.
+export const buffDe = (c, tipo, t) => [c.buff, c.buffMao].find(b => b?.tipo === tipo && t < b.ate) || null;
+const multDe = (c, tipo, t) => buffDe(c, tipo, t)?.mult || 1;
 export const temFila = (c, t) => Boolean(c.fila && t < c.fila.ate);
-export const fpsAgora = (c, ctx, t) => fpsBase(c, ctx) * (buffAtivo(c, 'baleia', t) ? c.buff.mult : 1) * (temFila(c, t) ? FILA.mult : 1);
+export const fpsAgora = (c, ctx, t) => fpsBase(c, ctx) * multDe(c, 'baleia', t) * (temFila(c, t) ? FILA.mult : 1);
 
 // Valor de um clique sem os rolos (o 7-7-7 multiplica por cima).
 export function valorClique(c, ctx, t) {
@@ -318,7 +344,7 @@ export function valorClique(c, ctx, t) {
     if (m.dobra) base *= 2; else pct += m.pct;
   }
   const v = base + pct * fpsBase(c, ctx);
-  return v * (buffAtivo(c, 'azarao', t) ? c.buff.mult : 1) * (ctx?.alavancaQuente ? 2 : 1) * (ctx?.arvoreClique || 1);
+  return v * multDe(c, 'azarao', t) * (ctx?.alavancaQuente ? 2 : 1) * (ctx?.arvoreClique || 1);
 }
 export const chance777 = c => GIRO.chance777 + (c.mel.sete1 ? MELHORIAS.sete1.chance : 0) + (c.mel.sete3 ? MELHORIAS.sete3.chance : 0);
 export const mult777 = c => c.mel.sete2 ? MELHORIAS.sete2.mult : GIRO.mult777;
@@ -358,9 +384,9 @@ export function avancarClicker(c, agora, ctx = {}, visto = c.ultimo) {
     ganho += r * s / SEG;
   }
   c.ultimo = agora;
-  if (c.buff && agora >= c.buff.ate) {
-    if (c.buff.tipo === 'azarao') c.ultAzarao = { mult: c.buff.mult, ate: c.buff.ate };
-    c.buff = null;
+  for (const k of ['buff', 'buffMao']) if (c[k] && agora >= c[k].ate) {
+    if (c[k].tipo === 'azarao') c.ultAzarao = { mult: c[k].mult, ate: c[k].ate };
+    c[k] = null;
   }
   if (c.ultAzarao && agora > c.ultAzarao.ate + LOTE_JANELA) delete c.ultAzarao;
   if (c.fila && agora >= c.fila.ate) c.fila = null;
@@ -401,7 +427,7 @@ export const duraEvento = c => EVENTO.dura * (c.mel.sorte2 ? 2 : 1);
 export function sorteioEvento(c, s) {
   const rnd = sorteador(c.semente ^ Math.imul(s, 2654435761));
   if (rnd() >= chanceEvento(c)) return null;
-  const podem = Object.entries(EVENTOS).filter(([, x]) => !x.abre || andarAberto(c, x.abre));
+  const podem = eventosDisponiveis(c).map(k => [k, EVENTOS[k]]);
   let r = rnd() * podem.reduce((t, [, x]) => t + x.peso, 0);
   let tipo = 'fiado';
   for (const [k, x] of podem) { if (r < x.peso) { tipo = k; break; } r -= x.peso; }
@@ -474,8 +500,8 @@ export const acoesClicker = {
     let um = valorClique(c, ctx, agora);
     // Se o Azarão acabou enquanto o último lote de cliques ainda estava a caminho, aplica
     // proporcionalmente à fração da janela em que o buff ainda estava ativo (como na baleia).
-    const azFim = c.buff?.tipo === 'azarao' && agora >= c.buff.ate ? c.buff : c.ultAzarao;
-    if (azFim && !(c.buff?.tipo === 'azarao' && agora < c.buff.ate)) {
+    const azFim = [c.buffMao, c.buff].find(b => b?.tipo === 'azarao' && agora >= b.ate) || c.ultAzarao;
+    if (azFim && !buffDe(c, 'azarao', agora)) {
       if (inicioJanela < azFim.ate && agora - azFim.ate <= LOTE_JANELA) {
         const fracAz = janela > 0 ? Math.min(1, Math.max(0, (azFim.ate - inicioJanela) / janela)) : 1;
         um *= 1 + (azFim.mult - 1) * fracAz;
@@ -514,35 +540,33 @@ export const acoesClicker = {
     if (ehTeste) c.eventoTeste = null;
     c.eventosPegos = [...c.eventosPegos.slice(-11), id];
     c.stats.eventos = (c.stats.eventos || 0) + 1;
-    const tinha = eventosInteiros(c, agora), menor = tinha < 1, parte = menor ? EVENTO_MENOR : 1, restam = Math.max(0, tinha - 1);
-    c.eventosDia = { dia: diaBrasilia(agora), resta: restam };
-    const fps = fpsBase(c, ctx);
-    const x = EVENTOS[ev.tipo];
-    let valor = 0, perdeu = 0, jeitinho = false;
+    const resta = Object.fromEntries(Object.keys(EVENTOS).map(k => [k, eventosInteiros(c, agora, k)]));
+    const menor = resta[ev.tipo] < 1, parte = menor ? EVENTO_MENOR : 1, restam = resta[ev.tipo] = Math.max(0, resta[ev.tipo] - 1);
+    c.eventosDia = { dia: diaBrasilia(agora), resta };
+    const minuto = fpsBase(c, ctx) * 60, x = EVENTOS[ev.tipo];
+    const pagar = min => { const v = minuto * min * parte * (1 + (ctx?.arvoreEventos || 0)); receber(c, v); return v; };
+    let valor = 0, perdeu = 0, jeitinho = false, buff = null;
+    // Outro igual com o primeiro ainda valendo: fica o mais forte e o tempo do novo entra na proporção.
+    const ligar = (onde, mult, dura) => {
+      const m = 1 + (mult - 1) * parte, tem = buffDe(c, ev.tipo, agora), forte = Math.max(m, tem?.mult || 0);
+      const falta = tem ? (tem.ate - agora) * (tem.mult - 1) / (forte - 1) : 0, total = falta + dura * (m - 1) / (forte - 1);
+      if (c.buff?.tipo === ev.tipo) c.buff = null;
+      return c[onde] = { tipo: ev.tipo, mult: forte, dura: total, ate: agora + total };
+    };
     if (ev.tipo === 'baleia') {
-      const mult = opts?.baleiaMult || x.mult;
-      const dura = x.dura * (c.mel.sorte2 ? 2 : 1) * (ctx?.baleiaDura || 1) * parte;
-      c.buff = { tipo: 'baleia', mult, dura, ate: agora + dura };
+      buff = ligar('buff', opts?.baleiaMult || x.mult, x.dura * (c.mel.sorte2 ? 2 : 1) * (ctx?.baleiaDura || 1));
       c.stats.baleias = (c.stats.baleias || 0) + 1;
-    } else if (ev.tipo === 'azarao') {
-      c.buff = { tipo: 'azarao', mult: cliqueAzarao(c), dura: x.dura * parte, ate: agora + x.dura * parte };
-    } else if (ev.tipo === 'fiado' || ev.tipo === 'trapaceiro') {
-      valor = 13 + Math.min(fps * x.minutos * 60, c.fat * x.tetoSaldo) * parte * (1 + (ctx?.arvoreEventos || 0));
-      receber(c, valor);
-    } else if (ev.tipo === 'fiscal') {
-      const chance = opts?.jeitinhoChance ?? x.jeitinho;
-      if (ev.sorte < chance) {
-        jeitinho = true;
-        // mesmo teto do freguês: sem ele, quem gastava tudo antes de clicar levava meia hora de renda sem risco
-        valor = Math.min(fps * x.minutos * 60, c.fat * x.tetoSaldo) * parte * (1 + (ctx?.arvoreEventos || 0));
-        receber(c, valor);
-        c.stats.jeitinhos = (c.stats.jeitinhos || 0) + 1;
-      } else {
-        // Leva 5% do saldo, no máximo 1 h de produção (pra não doer demais em quem junta).
-        perdeu = Math.min(c.fat * x.leva, fps * x.levaHoras * 3600) * parte;
-        c.fat -= perdeu;
-      }
+    } else if (ev.tipo === 'azarao') buff = ligar('buffMao', cliqueAzarao(c), x.dura);
+    else if (ev.tipo === 'fiado') { valor = 13 + pagar(x.minutos); receber(c, 13); }
+    else if (ev.tipo === 'trapaceiro') { valor = 13 + pagar(minutosTrapaceiro(ev, agora)); receber(c, 13); }
+    else if (ev.sorte < (opts?.jeitinhoChance ?? x.jeitinho)) {
+      jeitinho = true;
+      valor = pagar(x.minutos);
+      c.stats.jeitinhos = (c.stats.jeitinhos || 0) + 1;
+    } else {
+      perdeu = Math.min(c.fat, minuto * x.perde * parte);
+      c.fat -= perdeu;
     }
-    return { ok: true, tipo: ev.tipo, valor, perdeu, jeitinho, buff: c.buff, restam, menor, novas: conferirConquistas(c) };
+    return { ok: true, tipo: ev.tipo, valor, perdeu, jeitinho, buff, restam, menor, novas: conferirConquistas(c) };
   },
 };

@@ -311,6 +311,11 @@
 .ck-missao span { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ck-ouro-claro); }
 .ck-obra { margin: 0; padding: .35rem .5rem; border-radius: 8px; background: rgb(254 174 52 / 12%); border: 1px dashed rgb(254 174 52 / 45%); font-size: .76rem; color: var(--ck-ouro-claro); }
 
+.ck-clientes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem .6rem; padding: .35rem .5rem; border-radius: 8px; background: rgb(255 255 255 / 6%); font-size: .84rem; }
+.ck-clientes ul { display: flex; flex-wrap: wrap; gap: .3rem .7rem; margin: 0; padding: 0; list-style: none; }
+.ck-clientes li { display: flex; align-items: center; gap: .25rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ck-ouro-claro); }
+.ck-clientes li.acabou { opacity: .5; }
+
 /* ---- Clientes especiais: o chamado em cima da cabeça é o botão ---- */
 .ck-chamado {
   position: absolute; left: 50%; bottom: calc(100% + 3px); translate: -50% 0; pointer-events: auto; cursor: pointer;
@@ -319,6 +324,9 @@
   box-shadow: 0 6px 14px -3px rgb(0 0 0 / 70%); animation: cassino-balao-pop .25s cubic-bezier(.16, 1, .3, 1);
 }
 .ck-chamado::before { content: ''; position: absolute; left: -1rem; right: -1rem; top: 0; height: calc(100% + var(--k, 2) * 26px); } /* a pessoa também é clicável */
+.ck-chamado > span { display: grid; gap: .1rem; text-align: left; }
+.ck-chamado small { font: 600 .74rem/1.1 inherit; font-size: .74rem; color: #ffe2a0; font-variant-numeric: tabular-nums; }
+.ck-chamado.menor { border-style: dashed; } .ck-chamado.menor small { color: #c9c2d6; } /* passou da cota do dia */
 .ck-chamado:hover { background: #3a2f52; }
 .ck-chamado:focus-visible { outline: 3px solid #2ce8f5; outline-offset: 2px; }
 .ck-chamado i { position: absolute; left: .4rem; right: .4rem; bottom: .2rem; height: 3px; border-radius: 2px; background: #feae34; transform: scaleX(var(--resta, 1)); transform-origin: 0 50%; }

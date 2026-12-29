@@ -2374,7 +2374,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   const FALA_ESPECIAL = { fiado: 'Cobrar o fiado', baleia: 'Atender a baleia', trapaceiro: 'Pegar o trapaceiro!', azarao: 'Aceitar a aposta', fiscal: 'Falar com o fiscal' };
   function atualizarEspeciais() {
     if (visitando || editando || !e?.clicker || !grade || !salaAtual) return;
-    const t = agora(), c = e.clicker, lista = CK.eventosEm(c, t), baleia = c.buff?.tipo === 'baleia' && t < c.buff.ate;
+    const t = agora(), c = e.clicker, lista = CK.eventosEm(c, t), baleia = CK.buffDe(c, 'baleia', t);
     for (const ev of lista) {
       let p = especiais.get(ev.id);
       if (!p) {
@@ -2383,10 +2383,15 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         p.espera = 0; // entra na hora, sem esperar na porta
         p.el.classList.add('especial', `esp-${ev.tipo}`);
         p.el.insertAdjacentHTML('beforeend', `<button type="button" class="ck-chamado" data-ck-evento="${ev.id}" title="${FALA_ESPECIAL[ev.tipo]}" aria-label="${CK.EVENTOS[ev.tipo].nome}: ${FALA_ESPECIAL[ev.tipo]}">`
-          + `${sprite(ev.tipo, 26)}<b>${CK.EVENTOS[ev.tipo].nome}</b><i></i></button>`);
+          + `${sprite(ev.tipo, 26)}<span><b>${CK.EVENTOS[ev.tipo].nome}</b><small></small></span><i></i></button>`);
         gente.push(p); especiais.set(ev.id, p);
       }
-      p.el.querySelector('.ck-chamado')?.style.setProperty('--resta', Math.max(0, (ev.ate - t) / (ev.ate - ev.de)).toFixed(3));
+      const chamado = p.el.querySelector('.ck-chamado');
+      if (!chamado) continue;
+      const menor = CK.eventosInteiros(c, t, ev.tipo) < 1, oferta = CK.ofertaEvento(c, ev.tipo, { menor, ev, agora: t, prato: Boolean(ev.tipo === 'baleia' ? R.melhorPratoBaleia(e) : ev.tipo === 'fiscal' && R.melhorSubornoFiscal(e)) }), txt = chamado.querySelector('small');
+      chamado.style.setProperty('--resta', Math.max(0, (ev.ate - t) / (ev.ate - ev.de)).toFixed(3));
+      chamado.classList.toggle('menor', menor);
+      if (txt.textContent !== oferta) { txt.textContent = oferta; chamado.title = `${FALA_ESPECIAL[ev.tipo]}: ${oferta}${menor ? ' (os inteiros de hoje acabaram)' : ''}`; }
     }
     for (const [id, p] of especiais) {
       if (p.saindo || lista.some(ev => ev.id === id)) continue;

@@ -411,7 +411,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     ultCliqueMs = agoraMs;
     ritmoCliques = Math.min(1, ritmoCliques + (sete ? 0.55 : 0.16));
     const aq = R.alavancaQuenteRestante(e, t) > 0;
-    const azarao = c.buff?.tipo === 'azarao' && t < c.buff.ate;
+    const azarao = K.buffDe(c, 'azarao', t);
     const r = slot.getBoundingClientRect();
     const x = ev?.clientX || r.left + r.width / 2, y = ev?.clientY || r.top + r.height / 3;
     const nivelPop = sete ? 'sete' : (azarao || aq || ritmoCliques >= 0.65) ? 'quente' : 'normal';
@@ -428,7 +428,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     slot.classList.remove('puxou'); void slot.offsetWidth; slot.classList.add('puxou');
     girarRolos(rolos);
     if (sete) { mostrarWin(); som.sete(); }
-    const atrasoLote = azarao && c.buff.ate - t < 1100 ? Math.max(60, c.buff.ate - t - 180) : 1000;
+    const atrasoLote = azarao && azarao.ate - t < 1100 ? Math.max(60, azarao.ate - t - 180) : 1000;
     if (!timerLote) timerLote = setTimeout(mandarCliques, atrasoLote);
     desenharContador();
   }
@@ -544,18 +544,19 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     showToast(`Patrocínio ativado: ${p.nome} (${p.desc})!`, 'success', 4000);
     desenhar();
   }
+  const fmtMult = m => (Math.round(m * 10) / 10).toLocaleString('pt-BR');
   async function pegarEvento(id, ev) {
     const r = await acao('clicker', { op: 'evento', id, prato: 'auto' });
     if (!r) return;
     const nomePrato = r.pratoServido ? (R.COZINHA[r.pratoServido]?.nome || R.ITENS[r.pratoServido]?.nome || r.pratoServido) : '';
-    const limite = r.menor ? ' (valeu menos: os prêmios inteiros de hoje acabaram)'
-      : r.restam === 0 ? ` Foi o último prêmio inteiro de hoje: amanhã tem mais ${K.EVENTOS_DIA}.` : '';
+    const limite = r.menor ? ` (mais fraco: os ${K.EVENTOS[r.tipo].cota} inteiros de hoje já foram)`
+      : r.restam === 0 ? ' Foi o último inteiro dele por hoje.' : '';
     const turboNoiteTxt = r.turboNoite ? ` · 🔥 Noite Lotada: +${r.turboNoite}m Turbo 2× na Fazenda!` : '';
     const msg = (r.tipo === 'baleia'
       ? (r.pratoServido
-        ? `Serviu ${nomePrato} pra Baleia! Tudo rende ×${r.buff.mult} e ganhou +${(r.coinsPrato || 0).toLocaleString('pt-BR')} coins!`
-        : `A baleia sentou pra jogar! Tudo rende ×${r.buff.mult} enquanto ela ficar.`)
-      : r.tipo === 'azarao' ? `O azarão apostou tudo: alavanca ×${r.buff.mult} por ${Math.round(r.buff.dura / 1000)} s!`
+        ? `Serviu ${nomePrato} pra Baleia! Tudo rende ×${fmtMult(r.buff.mult)} e ganhou +${(r.coinsPrato || 0).toLocaleString('pt-BR')} coins!`
+        : `A baleia sentou pra jogar! Tudo rende ×${fmtMult(r.buff.mult)} enquanto ela ficar.`)
+      : r.tipo === 'azarao' ? `O azarão apostou tudo: alavanca ×${fmtMult(r.buff.mult)} por ${Math.round(r.buff.dura / 1000)} s!`
       : r.tipo === 'fiado' ? `O freguês pagou o fiado: +${fmtF(r.valor)} F$${r.fazendaMin ? ` e +${r.fazendaMin} min na Fazenda!` : '.'}`
       : r.tipo === 'trapaceiro' ? `Pegou o trapaceiro! +${fmtF(r.valor)} F$${r.fazendaMin ? ` e +${r.fazendaMin} min na Fazenda!` : '.'}`
       : r.jeitinho ? `${r.pratoServido ? `Serviu ${nomePrato}: o ` : 'O '}fiscal deu um jeitinho: +${fmtF(r.valor)} F$.`
@@ -629,7 +630,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       fatVisual += (real - fatVisual) * 0.28;
     }
     $('.ck-fat').textContent = fmtF(fatVisual);
-    const b = c.buff && t < c.buff.ate ? c.buff : null;
+    const baleia = K.buffDe(c, 'baleia', t), azarao = K.buffDe(c, 'azarao', t), b = azarao || baleia; // os dois juntos: a barra é do mais curto
     const aqMs = R.alavancaQuenteRestante(e, t);
     const placarEl = $('.ck-placar');
     if (placarEl) {
@@ -649,8 +650,9 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       const total = b.dura || K.EVENTOS[b.tipo].dura; // sem dura: efeito de antes da atualização
       const pct = Math.max(0, Math.min(100, (b.ate - t) / total * 100));
       buff.style.setProperty('--pct', `${pct.toFixed(1)}%`);
-      por(buff, (b.tipo === 'baleia' ? `${sprite('baleia', 22)}<span>Baleia na casa: tudo <b>×${b.mult}</b> · ${s} s</span>`
-        : `${sprite('azarao', 22)}<span>Sorte do azarão: alavanca <b>×${b.mult}</b> · ${s} s</span>`)
+      const segs = x => Math.ceil((x.ate - t) / 1000);
+      por(buff, `${sprite(b.tipo, 22)}<span>${azarao && baleia ? `Azarão: alavanca <b>×${fmtMult(azarao.mult)}</b> · ${s} s<br>Baleia: tudo <b>×${fmtMult(baleia.mult)}</b> · ${segs(baleia)} s`
+        : baleia ? `Baleia na casa: tudo <b>×${fmtMult(b.mult)}</b> · ${s} s` : `Sorte do azarão: alavanca <b>×${fmtMult(b.mult)}</b> · ${s} s`}</span>`
         + '<span class="ck-buff-barra" aria-hidden="true"><i></i></span>');
     } else if (aqMs) {
       const s = Math.ceil(aqMs / 1000);
@@ -661,8 +663,8 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       buff.style.setProperty('--pct', `${Math.max(0, Math.min(100, (fila.ate - t) / fila.dura * 100)).toFixed(1)}%`);
       por(buff, `${sprite('fiado', 22)}<span>Fila na porta: tudo <b>×${K.FILA.mult}</b> · ${tempoFila(fila.ate - t)}</span><span class="ck-buff-barra" aria-hidden="true"><i></i></span>`);
     }
-    painel.classList.toggle('ck-com-baleia', b?.tipo === 'baleia');
-    painel.classList.toggle('ck-com-jackpot', b?.tipo === 'azarao');
+    painel.classList.toggle('ck-com-baleia', Boolean(baleia) && !azarao);
+    painel.classList.toggle('ck-com-jackpot', Boolean(azarao));
   }
 
   const nNoAndar = (e, id) => {
@@ -769,8 +771,10 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     }
     const missao = R.verMissao(e, agora());
     h += `<p class="ck-missao${missao.pronta ? ' pronta' : ''}"><b>Missão do dia</b> ${esc(missao.texto)} <span>${missao.pronta ? `feita, +${fmtF(missao.premio)} F$` : `${missao.feito}/${missao.meta}`}</span></p>`;
-    const inteiros = K.eventosInteiros(c, agora());
-    h += `<p class="ck-obra" title="Todo dia chegam mais ${K.EVENTOS_DIA}; o que sobra fica guardado, até ${K.EVENTOS_GUARDA}">Personagens com prêmio inteiro: ${inteiros}${inteiros ? '' : ' (amanhã tem mais)'}</p>`;
+    h += `<div class="ck-clientes" title="Prêmios inteiros que cada um ainda tem. Todo dia chegam mais, e o que sobra fica guardado por até ${K.EVENTO_GUARDA} dias"><b>Clientes especiais</b><ul>${K.eventosDisponiveis(c).map(tipo => {
+      const n = K.eventosInteiros(c, agora(), tipo), nome = K.EVENTOS[tipo].nome;
+      return `<li class="${n ? '' : 'acabou'}" title="${esc(nome)}: ${esc(K.ofertaEvento(c, tipo))}. ${n ? `${n} ${n > 1 ? 'inteiros' : 'inteiro'} hoje` : 'Os inteiros de hoje acabaram: até amanhã ele vem mais fraco'}">${sprite(tipo, 22)}<span>${n}</span></li>`;
+    }).join('')}</ul></div>`;
     const obra = K.REFORMA[K.reformas(c)];
     if (obra && andar() === 'terreo') h += `<p class="ck-obra" title="O boteco se conserta conforme cresce">Reforma do boteco ${K.reformas(c)}/${K.REFORMA.length} · com mais ${obra.em - K.unidadesBoteco(c)}: ${esc(obra.nome)}</p>`;
     const trancada = K.IDS.find(id => !K.maqLiberada(c, id));
@@ -922,7 +926,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     const pecas = [...cenaEl.querySelectorAll('.cassino-obj')].filter(p => K.MAQ[p.dataset.tipo] && c.maq[p.dataset.tipo] > 0);
     if (!pecas.length) return;
     const p = pecas[Math.floor(Math.random() * pecas.length)], tipo = p.dataset.tipo, t = agora();
-    const baleia = c.buff?.tipo === 'baleia' && t < c.buff.ate ? c.buff.mult : 1;
+    const baleia = K.buffDe(c, 'baleia', t)?.mult || 1;
     // o que UMA máquina daquele tipo rende por segundo
     const v = K.fpsMaquina(c, tipo, ctxDe(e)) / c.maq[tipo] * baleia;
     if (!(v > 0)) return;
@@ -1116,7 +1120,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     if (visivel() && estado()?.clicker) {
       desenharContador();
       const c = estado().clicker;
-      const baleiaAtiva = c.buff?.tipo === 'baleia' && agora() < c.buff.ate;
+      const baleiaAtiva = K.buffDe(c, 'baleia', agora());
       if (ms - ultGanho > (baleiaAtiva ? 460 : 950)) { ultGanho = ms; soltarGanho(); }
     }
   }

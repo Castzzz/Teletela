@@ -13,7 +13,7 @@ const visivel = el => { if (!el || el.closest('[hidden]')) return false; const r
 const DICAS = [
   // Cassino
   { id: 'alavanca', grupo: 'Cassino', titulo: 'Alavanca', cena: 'cassino', alvo: '.ck-slot', texto: 'Cada puxada dá F$ na hora. Saiu 7-7-7, paga mais e ainda adianta a fazenda.' },
-  { id: 'cliente', grupo: 'Cassino', titulo: 'Clientes especiais', cena: 'cassino', alvo: '.ck-chamado', caderno: `De vez em quando entra alguém especial no salão. Clica nele antes que vá embora. Os ${K.EVENTOS_DIA} primeiros do dia pagam o prêmio inteiro.`, texto: `Tem cliente te chamando! Clica nele antes que vá embora. Os ${K.EVENTOS_DIA} primeiros do dia pagam o prêmio inteiro.`,
+  { id: 'cliente', grupo: 'Cassino', titulo: 'Clientes especiais', cena: 'cassino', alvo: '.ck-chamado', caderno: `De vez em quando entra alguém especial no salão. O balão diz o que ele dá, e clicar resolve. Cada um tem os prêmios inteiros dele por dia, então atender um não gasta a vez do outro.`, texto: `Tem cliente te chamando! O balão diz o que ele dá: clica antes que vá embora.`,
     quando: () => true },
   { id: 'melhoria', grupo: 'Cassino', titulo: 'Melhorias', cena: 'cassino', alvo: '.ck-up-slot.pode', caderno: 'Ficam logo acima dos jogos. A maioria faz um jogo render o dobro, então vale quase sempre.', texto: 'Essa melhoria já cabe no bolso. A maioria faz um jogo render o dobro, então vale quase sempre.',
     quando: () => true },
