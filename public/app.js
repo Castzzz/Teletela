@@ -628,7 +628,13 @@ const accountUI = setupAccounts({
   getProfile: () => ({ ...myProfile }), getMemberId: () => appState.memberId, showToast, selectSettingsTab,
   onDirectMessage: (friend, open) => notifyDirectMessage(friend, open),
   onProfile: profile => {
-    Object.assign(myProfile, profile);
+    const resolved = { ...profile };
+    for (const key of ['avatar', 'banner', 'joinSound']) {
+      if (typeof resolved[key] === 'string' && resolved[key].startsWith('/api/')) {
+        resolved[key] = `${SERVER_URL}${resolved[key]}`;
+      }
+    }
+    Object.assign(myProfile, resolved);
     Object.assign(appState.myUser, { name: myProfile.name, color: myProfile.color });
     updateUserDockProfile();
     renderChannelsTree();
@@ -1363,11 +1369,14 @@ function requestChannelJoin(channelId, password = '', streamKey = null) {
   if (!socket.connected) return showToast('Espere a conexão voltar para entrar no canal.', 'error');
   const attempt = { channelId, password, streamKey };
   pendingChannelJoin = attempt;
+  const isAccount = Boolean(accountSession(prefs, SERVER_URL));
   socket.emit('join-channel', {
     channelId,
     password,
     userName: appState.myUser.name,
-    profile: profilePayload(),
+    // Com conta logada, o servidor já carregou o perfil completo na conexão; reenviar
+    // profilePayload() aqui subiria vários MBs de base64 (avatar/banner/som) a cada entrada na call.
+    ...(isAccount ? {} : { profile: profilePayload() }),
     isMicOn: appState.myUser.isMicOn,
     isDeafened: appState.myUser.isDeafened,
     isSharing: appState.myUser.isSharing
@@ -5487,7 +5496,14 @@ function setupProfileSettings() {
       const session = accountSession(prefs, SERVER_URL);
       if (session) {
         if (!socket.connected) throw new Error('Espere a conexão voltar para salvar o perfil na conta.');
-        const result = await socket.timeout(20000).emitWithAck('update-profile', { ...draft, profileId: draft.id });
+        const updatePayload = { ...draft, profileId: draft.id };
+        // Só envia mídia se o usuário escolheu um novo data: ou limpou (''); URLs HTTP já estão salvas no servidor.
+        for (const key of ['avatar', 'banner', 'joinSound']) {
+          if (typeof updatePayload[key] === 'string' && updatePayload[key] !== '' && !updatePayload[key].startsWith('data:')) {
+            delete updatePayload[key];
+          }
+        }
+        const result = await socket.timeout(20000).emitWithAck('update-profile', updatePayload);
         if (!result?.success) throw new Error(result?.error || 'Não deu para guardar o perfil na conta.');
         const currentSession = accountSession(prefs, SERVER_URL);
         if (!currentSession || currentSession.token !== session.token) throw new Error('Sua sessão mudou. Abra o perfil de novo.');

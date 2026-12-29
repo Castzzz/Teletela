@@ -60,11 +60,35 @@ export function installAccountHttp({ app, store, limit = fallbackLimit, onRevoke
   });
 }
 
+// Evita trafegar megabytes de base64 (avatar/banner GIF, som de entrada) pelo WebSocket:
+// o servidor já serve essas mídias por HTTP (/api/avatar, /api/banner, /api/join-sound).
+function lightAccountProfile(profile, socket) {
+  if (!profile || typeof profile !== 'object') return null;
+  const user = socket?.data?.user;
+  const id = socket?.id ? encodeURIComponent(socket.id) : '';
+  const light = { ...profile };
+  const mapMedia = (field, endpoint, verField) => {
+    const val = profile[field];
+    const has = Boolean(user?.[field] || (typeof val === 'string' && val.length > 0));
+    if (!has) { light[field] = ''; return; }
+    if (id) {
+      const v = user?.[verField] || Date.now();
+      light[field] = `/api/${endpoint}/${id}?v=${encodeURIComponent(v)}`;
+    } else if (typeof val === 'string' && val.startsWith('data:')) {
+      light[field] = '';
+    }
+  };
+  mapMedia('avatar', 'avatar', 'avatarV');
+  mapMedia('banner', 'banner', 'bannerV');
+  mapMedia('joinSound', 'join-sound', 'joinSoundV');
+  return light;
+}
+
 export function sendAccountState(socket, store) {
   const token = socket.handshake.auth?.accountToken;
   const session = store.resolveSession(token);
   socket.emit('account-state', { supported: store.available, account: session?.account || null,
-    profile: session?.profile || null, sessionExpired: Boolean(token && !session) });
+    profile: lightAccountProfile(session?.profile || null, socket), sessionExpired: Boolean(token && !session) });
 }
 
 // O servidor continua sendo o responsável pela identidade no handshake e pela revogação do SFU.

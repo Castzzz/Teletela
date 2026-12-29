@@ -160,6 +160,22 @@ test('protocolo cadastra o perfil confirmado pelo servidor e não aceita token i
   const logged = mockSocket({ accountToken: result.token });
   installAccountHandlers({ socket: logged, store, user: { accessId }, getProfile: () => serverProfile, limit: () => false });
   assert.equal(logged.sent[0].payload.profile.id, serverProfile.id);
+
+  // Mídias em base64 (avatar/banner/joinSound) não trafegam pelo WebSocket no account-state: vão como URLs HTTP leves
+  await store.saveProfile(result.account.id, {
+    ...serverProfile,
+    avatar: 'data:image/png;base64,AAAA',
+    banner: 'data:image/gif;base64,BBBB',
+    joinSound: 'data:audio/ogg;base64,CCCC',
+  });
+  const loggedMidia = mockSocket({ accountToken: result.token });
+  loggedMidia.data = { user: { avatar: { mime: 'image/png', data: Buffer.from([1]) }, avatarV: 111, banner: { mime: 'image/gif', data: Buffer.from([2]) }, bannerV: 222, joinSound: { mime: 'audio/ogg', data: Buffer.from([3]) }, joinSoundV: 333 } };
+  installAccountHandlers({ socket: loggedMidia, store, user: loggedMidia.data.user, getProfile: () => serverProfile, limit: () => false });
+  const pMidia = loggedMidia.sent[0].payload.profile;
+  assert.equal(pMidia.avatar, `/api/avatar/${encodeURIComponent(loggedMidia.id)}?v=111`);
+  assert.equal(pMidia.banner, `/api/banner/${encodeURIComponent(loggedMidia.id)}?v=222`);
+  assert.equal(pMidia.joinSound, `/api/join-sound/${encodeURIComponent(loggedMidia.id)}?v=333`);
+
   assert.equal((await logged.request('account-logout', {})).success, true);
   assert.equal(store.resolveSession(result.token), null);
 });
