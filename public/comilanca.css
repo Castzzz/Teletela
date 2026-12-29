@@ -811,15 +811,52 @@
 .cml-pista { position: absolute; inset: 0; clip-path: inset(-1px 0 calc(-13 * var(--px)) 0); }
 .cml-trilho {
   position: absolute; left: 0; top: calc((var(--y) + 1) * 100% / var(--n)); width: calc(100% / var(--n)); height: calc(12 * var(--px)); translate: 0 calc(-100% - 1 * var(--px));
-  background: url(colheita/trilho.png) 0 0 / 100% 100%; image-rendering: pixelated; pointer-events: none; opacity: .7;
+  background: url(colheita/trilho.png) 0 0 / 100% 100%; image-rendering: pixelated; pointer-events: none; opacity: .74;
+  transition: opacity .2s ease, filter .2s ease;
 }
 .cml-trilho.dir { left: auto; right: 0; scale: -1 1; }
+.cml-trilho.armado {
+  opacity: 1;
+  filter: drop-shadow(0 0 calc(2.5 * var(--px)) var(--cor-trem, #ffd45c)) brightness(1.18);
+  animation: cml-trilho-brilho 1.05s ease-in-out infinite;
+}
+.cml-trilho.usado { opacity: .28; filter: grayscale(.85) brightness(.75); animation: none; }
+.cml-trilho.bloqueado {
+  opacity: 1;
+  filter: drop-shadow(0 0 calc(2.5 * var(--px)) #ff5555) sepia(1) saturate(4) hue-rotate(-35deg);
+  animation: cml-trilho-treme .45s ease-out;
+}
+.cml-trilho-badge {
+  position: absolute; left: calc(var(--x) * 100% / var(--n) + 50% / var(--n)); top: calc(var(--y) * 100% / var(--n) + 12% / var(--n));
+  transform: translate(-50%, -50%); z-index: 6; pointer-events: none;
+  padding: 1px 5px; border-radius: 999px; border: 1.5px solid #1b1108;
+  background: var(--cor-trem, #ffd45c); color: #1b1108;
+  font: 800 clamp(.62rem, calc(3.2 * var(--px)), .82rem)/1.1 var(--cml-titulo);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 45%); white-space: nowrap;
+  animation: cml-trilho-pulso 1.05s ease-in-out infinite;
+}
+.cml-trilho-badge.bloqueado { background: #e04b4b; color: #fff; animation: cml-trilho-bloq .45s ease-out; }
+/* O trilho não é centralizado por transform como o selo: usar a animação do selo tirava ele da casa. */
+@keyframes cml-trilho-brilho { 50% { opacity: .78; } }
+@keyframes cml-trilho-treme { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@keyframes cml-trilho-pulso {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  50% { transform: translate(-50%, -50%) scale(1.1); }
+}
+@keyframes cml-trilho-bloq {
+  0%, 100% { transform: translate(-50%, -50%) translateX(0); }
+  25% { transform: translate(-50%, -50%) translateX(-4px); }
+  75% { transform: translate(-50%, -50%) translateX(4px); }
+}
 .cml-tunel {
   position: absolute; left: calc(-13 * var(--px)); top: calc((var(--y) + 1) * 100% / var(--n)); width: calc(13 * var(--px)); height: calc(28 * var(--px)); translate: 0 -100%;
   background: url(colheita/tunel.png) 0 0 / 200% 100%;
+  transition: opacity .2s ease, filter .2s ease;
 }
 .cml-tunel.dir { left: auto; right: calc(-13 * var(--px)); scale: -1 1; }
 .cml-tunel.aceso { background-position-x: 100%; }
+.cml-tunel.armado { background-position-x: 100%; filter: drop-shadow(0 0 calc(2.5 * var(--px)) var(--cor-trem, #ffd45c)); }
+.cml-tunel.usado { opacity: .45; filter: grayscale(.8); background-position-x: 0; }
 
 .cml-trem { position: absolute; display: flex; align-items: flex-end; }
 .cml-trem.na-estacao { top: calc((var(--y) + 1) * 100% / var(--n)); translate: 0 calc(-100% - 2 * var(--px)); }
