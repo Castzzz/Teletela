@@ -3739,6 +3739,11 @@ export const CONQUISTAS = [
   { id: 'estacoes',       cat: 'imperio',  nome: 'Quatro Estações',      desc: 'Libere todas as 4 estações do ano',               meta: 4,     coins: 1500, vales: 2,  prog: e => Object.keys(TEMAS_FAZENDA).filter(t => e.fazendaTemas?.[t]).length },
   { id: 'checkin_7',      cat: 'imperio',  nome: 'Semana Completa',      desc: 'Chegue ao Dia 7 no Calendário Diário',            meta: 7,     coins: 1200, vales: 1,  prog: e => Math.max(e.stats?.checkin || 0, e.checkin?.seq || 0) },
 ];
+// O que os amigos veem: feita é a resgatada ou a que já bateu a meta (o resgate é só pegar o prêmio).
+export const conquistasFeitas = e => ({
+  faz: CONQUISTAS.filter(c => e.conquistas?.[c.id] || c.prog(e) >= c.meta).map(c => c.id),
+  cas: e.clicker ? Object.entries(CK.CONQUISTAS).filter(([id, q]) => e.clicker.conq?.[id] || q.teste(e.clicker)).map(([id]) => id) : [],
+});
 export function conquistasProntas(e) {
   if (!e) return 0;
   return CONQUISTAS.filter(c => !e.conquistas?.[c.id] && c.prog(e) >= c.meta).length;

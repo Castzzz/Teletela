@@ -1033,7 +1033,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       const feitas = Object.keys(c.conq || {}).length;
       const bonus = Math.round(K.bonusConquistas(c) * 100);
       const est = K.estrelasFaturamento(c);
-      faixa += `<span><b>${feitas} de ${TOTAL_CONQ}</b> conquistas (+${bonus}% F$/s)</span>`
+      faixa += `<span><b>${feitas} de ${TOTAL_CONQ}</b> conquistas (+${bonus}% F$/s)</span><button type="button" class="ck-link" data-ver-conquistas="cas">Comparar com amigos</button>`
         + `<span class="ck-faixa-dica">Multiplicador geral: <b>×${geral.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b> (${detalheMult(c, ctx)}).</span></div>`;
       // Cartão de progresso das ★ extras de faturamento na temporada + estatísticas rápidas
       const marcosEst = K.ESTRELAS_FATURAMENTO.map((v, i) => `<span class="ck-est-marco${c.total >= v ? ' ok' : ''}">★${i + 1} · ${fmtF(v)}</span>`).join('');
@@ -1139,5 +1139,5 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     }
   }
 
-  return { desenhar, quadro, loja, aoClicar, previaLugar, fatAgora: () => { const e = estado(); return e?.clicker ? fatAgora(e, agora()) : 0; } };
+  return { desenhar, quadro, loja, aoClicar, previaLugar, iconeConquista, fatAgora: () => { const e = estado(); return e?.clicker ? fatAgora(e, agora()) : 0; } };
 }

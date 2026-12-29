@@ -7,6 +7,7 @@ import { criarTutorial } from './cassino-tutorial.js';
 import { criarClickerUI, ABAS_F, linhaLoja, fmtF } from './cassino-clicker-ui.js';
 import { sprite } from './cassino-clicker-arte.js';
 import { criarPainelFazenda } from './cassino-fazenda-painel.js';
+import { htmlConquistas } from './cassino-conquistas.js';
 import { criarSons, somDeFicha } from './sons-mesa.js';
 import { confirmar } from './confirmar.js';
 
@@ -138,6 +139,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   let ultimaSemente = 'milho';
   let lojaAberta = false;
   const LS_JORNAL_PAPEL = 'teletela-jornal-papel';
+  let abaAmigos = 'lista', conqLista = null, conqErro = false, conqFiltro = { pessoa: '', lado: '', mostra: 'todas' };
   let jornalAberto = false, abaJornal = 'mercado', dadosJornal = null, vilaResumo = null, produtoresHarm = null;
   let gavetaJornal = null;
   let pedidoSugerido = null; // { item, qtd } quando o pedido abre de um botão de material que falta
@@ -5877,7 +5879,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         : `<small>${faltaEstrela ? `Faltam ${faltaEstrela} pra ★` : '★ Estrela garantida!'} · ${pctTotal}%</small>`)
       + `</div><div class="faz-conq-barra"><i style="width:${pctTotal}%"></i></div></div>${filtrosHtml}`;
     return {
-      esq: `<div class="catalogo-pag-cab"><h4>Álbum de Medalhas</h4><small>Temporada ${temporada?.numero || 1}</small></div>${resumo}<ul class="catalogo-lista-1">${esqList}</ul>`,
+      esq: `<div class="catalogo-pag-cab"><h4>Álbum de Medalhas</h4><button type="button" class="conq-atalho" data-ver-conquistas="faz">Comparar com amigos</button></div>${resumo}<ul class="catalogo-lista-1">${esqList}</ul>`,
       dir: `<div class="catalogo-pag-cab"><h4>Mais Medalhas</h4><small>${ordenadas.length} exibidas · mais perto no topo</small></div><ul class="catalogo-lista-1">${dirList}</ul>`,
     };
   }
@@ -6046,8 +6048,16 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     desenharFriendDock();
     const cont = $('.cassino-cena[data-cena="amigos"]');
     if (!cont) return;
-    if (!listaAmigos) { por(cont, '<p class="cassino-vazio">Carregando…</p>'); return; }
-    if (!listaAmigos.length) { por(cont, '<p class="cassino-vazio">Ninguém mais jogou por aqui ainda. Chama a turma!</p>'); return; }
+    const abas = `<div class="amigos-abas" role="tablist" aria-label="Amigos">${[['lista', 'Amigos'], ['conquistas', 'Conquistas']].map(([id, nome]) => `<button type="button" role="tab" class="cassino-botao pequeno${abaAmigos === id ? ' ouro' : ''}" data-amigos-aba="${id}" aria-selected="${abaAmigos === id}">${nome}</button>`).join('')}</div>`;
+    if (abaAmigos === 'conquistas') {
+      const corpo = conqLista ? htmlConquistas(conqLista, conqFiltro, { esc, avatar: avatarVizinhoHtml, icone: (lado, id) => lado === 'cas' ? clickerUI.iconeConquista(id, 32) : '<img src="cassino/trofeu.png" width="28" height="28" alt="" draggable="false">' })
+        : `<p class="cassino-vazio">${conqErro ? 'Não deu pra carregar as conquistas. Tente atualizar.' : 'Carregando…'}</p>`;
+      por(cont, `${abas}<header class="amigos-aba-topo"><div><h3>Conquistas da turma</h3><p>Quem já fez cada uma na temporada ${temporada?.numero || 1}</p></div>`
+        + `<button type="button" class="cassino-botao pequeno madeira" data-friend-dock-atualizar title="Atualizar conquistas">↻ Atualizar</button></header><div class="conq-corpo">${corpo}</div>`);
+      return;
+    }
+    if (!listaAmigos) { por(cont, abas + '<p class="cassino-vazio">Carregando…</p>'); return; }
+    if (!listaAmigos.length) { por(cont, abas + '<p class="cassino-vazio">Ninguém mais jogou por aqui ainda. Chama a turma!</p>'); return; }
     const lista = amigosOrdenados();
     const totalAjuda = lista.filter(a => (a.temAjuda || 0) > 0).length;
     const cab = `<header class="amigos-aba-topo"><div><h3>Amigos & Vizinhos <small>(${lista.length})</small></h3>`
@@ -6064,11 +6074,24 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         + (tags.length ? `<div class="amigo-tags">${tags.join('')}</div>` : '')
         + `<div class="cassino-fileira"><button type="button" class="cassino-botao pequeno" data-visitar="${esc(a.chave)}">Cassino</button><button type="button" class="cassino-botao pequeno verde" data-visitar-faz="${esc(a.chave)}">Fazenda</button><button type="button" class="cassino-botao pequeno${ajudou ? '' : ' ouro'}" data-ajudar="${esc(a.chave)}" ${ajudou ? 'disabled' : ''}>${ajudou ? 'Ajudou hoje' : 'Ajudar'}</button></div></article>`;
     }).join('');
-    por(cont, cab + cards);
+    por(cont, abas + cab + cards);
+  }
+  async function carregarConquistas() {
+    const r = await pedir('conquistas');
+    conqErro = !r.conquistas;
+    if (r.conquistas) conqLista = r.conquistas;
+    if (cena === 'amigos') desenharAmigos();
+  }
+  function abrirAbaAmigos(aba) {
+    abaAmigos = aba;
+    if (cena !== 'amigos') return trocarCena('amigos'); // já carrega
+    desenharAmigos();
+    if (aba === 'conquistas') carregarConquistas();
   }
   let carregandoAmigos = false;
   async function carregarAmigos(silencioso = false) {
     if (silencioso && (listaAmigos || carregandoAmigos)) return;
+    if (cena === 'amigos' && abaAmigos === 'conquistas') carregarConquistas();
     carregandoAmigos = true;
     try {
       const r = await pedir('amigos');
@@ -6528,6 +6551,11 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     }
     if (d.abrirCorreio != null) return abrirPainelFaz('correio');
     if (d.visitarFaz) return visitar(d.visitarFaz, 'roca');
+    if (d.amigosAba) return abrirAbaAmigos(d.amigosAba);
+    if (d.verConquistas) { conqFiltro = { pessoa: '', lado: d.verConquistas, mostra: 'todas' }; return abrirAbaAmigos('conquistas'); }
+    if (d.conqPessoa != null) { conqFiltro = { ...conqFiltro, pessoa: d.conqPessoa }; return desenharAmigos(); }
+    if (d.conqLado != null) { conqFiltro = { ...conqFiltro, lado: d.conqLado }; return desenharAmigos(); }
+    if (d.conqMostra) { conqFiltro = { ...conqFiltro, mostra: d.conqMostra }; return desenharAmigos(); }
     if (d.jornalComprar) {
       const r = await acao('comprarBarraca', { chave: d.jornalComprar, vaga: Number(d.vaga), item: d.item, qtd: Number(d.qtd), preco: Number(d.preco) }, ev, x => `-${fmt(x.valor)}`);
       if (r) {

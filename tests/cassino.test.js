@@ -2805,3 +2805,25 @@ test('a fazenda na tela conta o nível do cercado: nenhuma chamada esquece o est
     for (const [chamada, args] of fonte.matchAll(/qtdBicho\(([^()]*)\)/g)) assert.equal(args.split(',').length, 2, `${arquivo}: ${chamada}`);
   }
 });
+
+test('conquistas: a turma vê quem fez cada uma, sem os números de ninguém', () => {
+  const { conectar } = montar({ perfilDe: k => k === 'Bia' ? { cor: '#e91e63', avatarV: 7 } : null });
+  const a = conectar('Ana'), b = conectar('Bia'), c = conectar('Caio');
+  a.pedir('ver'); b.pedir('ver'); c.pedir('ver');
+  for (const p of [a, b]) assert.equal(p.pedir('plantar', { i: 0, cultura: 'milho' }).erro, undefined);
+  const lista = b.pedir('conquistas').conquistas;
+  assert.deepEqual(lista.map(x => x.chave).sort(), ['Ana', 'Bia'], 'conta parada não aparece, a própria sim');
+  const bia = lista.find(x => x.eu);
+  assert.deepEqual([bia.chave, bia.cor, bia.avatarV], ['Bia', '#e91e63', 7]);
+  assert.equal(lista.filter(x => x.eu).length, 1);
+  for (const x of lista) assert.ok(Object.keys(x).every(k => ['chave', 'nome', 'cor', 'avatarV', 'avatarCrop', 'eu', 'faz', 'cas'].includes(k)));
+  assert.equal(conectar('Anon', null).pedir('conquistas').erro, 'Entre na sua conta pra ter seu cassino.');
+  // Conta feita com a meta batida, mesmo sem resgatar, e a resgatada nunca some.
+  const e = R.novoEstado(0);
+  const antes = R.conquistasFeitas(e).faz;
+  assert.ok(!antes.includes('safra_1'));
+  e.stats = { ...e.stats, colheitas: 25 };
+  assert.ok(R.conquistasFeitas(e).faz.includes('safra_1'));
+  e.stats.colheitas = 0; e.conquistas.safra_1 = true;
+  assert.ok(R.conquistasFeitas(e).faz.includes('safra_1'));
+});

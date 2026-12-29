@@ -5783,3 +5783,42 @@ body.theme-light .cassino-jornal-caixa {
 }
 .cassino-sementes .barraca-qtd-atalhos button:hover:not(:disabled) { background: rgb(247 195 79 / 24%); border-color: rgb(247 195 79 / 55%); }
 .cassino-sementes .barraca-qtd-atalhos button:disabled { opacity: .35; cursor: not-allowed; }
+
+/* Aba Amigos: Amigos | Conquistas (cassino-conquistas.js) */
+.amigos-abas { grid-column: 1 / -1; display: flex; gap: .4rem; }
+.conq-corpo { grid-column: 1 / -1; display: grid; gap: .7rem; min-width: 0; }
+.conq-pessoas { display: flex; flex-wrap: wrap; gap: .45rem; }
+.conq-pessoa {
+  display: flex; align-items: center; gap: .5rem; min-height: 46px; padding: .3rem .7rem; text-align: left; cursor: pointer;
+  border: 2px solid var(--border-subtle); border-radius: 8px; background: var(--bg-tertiary); color: var(--text-header);
+}
+.conq-pessoa:hover { filter: brightness(1.08); }
+.conq-pessoa[aria-pressed="true"] { border-color: var(--px-ouro, #e6b422); background: color-mix(in srgb, var(--px-ouro, #e6b422) 18%, var(--bg-tertiary)); }
+.conq-pessoa > span:last-child { display: grid; min-width: 0; }
+.conq-pessoa b { font-size: .9rem; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conq-pessoa small, .conq-resumo, .conq-txt small, .conq-quem small { color: var(--text-muted); font-size: .8rem; }
+.conq-resumo { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; margin: 0; font-size: .88rem; }
+.conq-resumo b { color: var(--text-header); }
+.conq-filtros { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; }
+.conq-filtros .faz-conq-filtros { margin: 0; }
+.conq-filtros .faz-conq-filtro { background: var(--bg-tertiary); }
+.conq-filtros .faz-conq-filtro.ativo { background: color-mix(in srgb, var(--px-ouro, #e6b422) 24%, var(--bg-tertiary)); }
+.conq-grupo { margin: .4rem 0 -.2rem; font: 400 1.1rem/1.1 var(--px-fonte, inherit); color: var(--text-header); }
+.conq-grade { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .55rem; }
+.conq-cartao {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: .45rem .6rem; align-content: start; padding: .6rem .7rem;
+  border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-tertiary);
+}
+.conq-cartao.minha { border-color: color-mix(in srgb, var(--px-ouro, #e6b422) 60%, var(--border-subtle)); }
+.conq-ic { display: grid; place-items: center; width: 40px; height: 40px; image-rendering: pixelated; }
+.conq-cartao:not(.minha) .conq-ic { opacity: .45; filter: grayscale(1); }
+.conq-txt { display: grid; gap: .1rem; min-width: 0; }
+.conq-txt strong { color: var(--text-header); font-size: .92rem; }
+.conq-quem { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.conq-dono, .conq-par { display: inline-flex; align-items: center; gap: .3rem; max-width: 100%; padding: .1rem .5rem .1rem .15rem; border-radius: 99px; background: var(--bg-secondary); color: var(--text-normal); font-size: .78rem; }
+.conq-dono.eu { font-weight: 700; color: var(--text-header); }
+.conq-par:not(.ok) { opacity: .6; }
+.conq-par.ok b { color: color-mix(in srgb, #42b862 80%, var(--text-header)); }
+.conq-av { width: 20px; height: 20px; flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font: 800 .5rem/1 var(--fonte-titulo, inherit); }
+.conq-av img { width: 100%; height: 100%; object-fit: cover; }
+.conq-atalho { border: 0; padding: .2rem 0; background: none; color: inherit; font-size: .8rem; font-weight: 700; text-decoration: underline; cursor: pointer; }

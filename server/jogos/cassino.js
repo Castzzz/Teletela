@@ -572,11 +572,17 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     ganhosDe.set(k, novo);
     return novo;
   }
+  const joga = (k, j, t) => Object.hasOwn(DEMOS, k) || R.jogouNaTemporada(j.estado) || t - (j.jogouEm || 0) < AMIGO_SOME;
+  // Quem já fez cada conquista: as mesmas pessoas da lista de amigos, mais a própria conta.
+  function conquistasDeTodos(chave) {
+    const t = agora();
+    return [...jogadores].filter(([k, j]) => k === chave || joga(k, j, t))
+      .map(([k, j]) => ({ ...perfilMeta(k), ...(k === chave && { eu: true }), ...R.conquistasFeitas(j.estado) }));
+  }
   function amigos(chave) {
     const eu = pegar(chave);
     const t = agora();
-    const joga = (k, j) => Object.hasOwn(DEMOS, k) || R.jogouNaTemporada(j.estado) || t - (j.jogouEm || 0) < AMIGO_SOME;
-    return [...jogadores].filter(([k, j]) => k !== chave && joga(k, j)).map(([k, j]) => {
+    return [...jogadores].filter(([k, j]) => k !== chave && joga(k, j, t)).map(([k, j]) => {
       const e = j.estado;
       const p = perfilDe(k);
       const temBarraca = (e.barraca || []).filter(Boolean).length;
@@ -1252,6 +1258,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           r = rodar(e => R.acoes.gorjeta(e, p.id, t)); break;
         case 'visita': r = rodar(e => R.acoes.visita(e, t)); break;
         case 'amigos': return cb({ amigos: amigos(chave) });
+        case 'conquistas': return cb({ conquistas: conquistasDeTodos(chave) });
         case 'visitar': {
           const outro = typeof p.chave === 'string' && p.chave !== chave ? jogadores.get(p.chave) : null;
           if (!outro) return cb({ erro: 'Esse cassino não existe.' });
