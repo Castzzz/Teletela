@@ -754,4 +754,14 @@ test('briga paga gemas no caminho; urubu ativa cogumelo (até 3 especiais), pipo
   assert.ok(viuCoguUrubu, 'urubu deveria ativar cogumelo transformando até 3 casas em especiais');
   assert.ok(viuPipocaUrubu, 'urubu deveria ativar pipoca enchendo espaços vazios');
   assert.ok(viuDuelo, 'urubu ainda deve duelar após limpar a cor');
+
+  // 3) Pegar outra chave depois do Urubu fugir libera o Urubu novamente na mesma rodada
+  const m2Chaves = criarMotor({ aleatorio: semente(123), sorteio: [['chave', 0.14], ['gema', 0.86]] });
+  let viuDuploUrubu = false;
+  for (let i = 0; i < 400 && !viuDuploUrubu; i++) {
+    const r = m2Chaves.rodada(10);
+    const soltas = r.eventos.filter(e => e.t === 'urubu_solta').length;
+    if (soltas >= 2) viuDuploUrubu = true;
+  }
+  assert.ok(viuDuploUrubu, 'pegar uma segunda chave na rodada deve liberar o Urubu novamente');
 });
