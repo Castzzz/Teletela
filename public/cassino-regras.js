@@ -3798,6 +3798,19 @@ export const CONQUISTAS = [
   { id: 'estacoes',       cat: 'imperio',  nome: 'Quatro Estações',      desc: 'Libere todas as 4 estações do ano',               meta: 4,     coins: 1500, vales: 2,  prog: e => Object.keys(TEMAS_FAZENDA).filter(t => e.fazendaTemas?.[t]).length },
   { id: 'checkin_7',      cat: 'imperio',  nome: 'Semana Completa',      desc: 'Chegue ao Dia 7 no Calendário Diário',            meta: 7,     coins: 1200, vales: 1,  prog: e => Math.max(e.stats?.checkin || 0, e.checkin?.seq || 0) },
 ];
+export const RARIDADES_CONQ = {
+  comum:    { id: 'comum',    nome: 'Comum',    ordem: 1 },
+  incomum:  { id: 'incomum',  nome: 'Incomum',  ordem: 2 },
+  rara:     { id: 'rara',     nome: 'Rara',     ordem: 3 },
+  lendaria: { id: 'lendaria', nome: 'Lendária', ordem: 4 },
+};
+export function raridadeConquistaFaz(c) {
+  if (!c) return 'comum';
+  if (c.coins >= 2500 || (c.vales || 0) >= 5 || c.id === 'marco_5' || c.id === 'banquete_5' || c.id === 'maestria_todas') return 'lendaria';
+  if (c.coins >= 1400 || (c.vales || 0) >= 3 || c.id === 'marco_4' || c.id === 'estacoes' || c.id === 'bar_caprichado') return 'rara';
+  if (c.coins >= 600 || (c.vales || 0) >= 2) return 'incomum';
+  return 'comum';
+}
 export function conquistasProntas(e) {
   if (!e) return 0;
   return CONQUISTAS.filter(c => !e.conquistas?.[c.id] && c.prog(e) >= c.meta).length;
@@ -4425,16 +4438,16 @@ Object.assign(acoes, {
     ganhar(e, valor);
     return { ok: true, premio: { tipo: 'coins', valor } };
   },
-  resgatarConquista(e, id) {
+  resgatarConquista(e, id, agora = Date.now()) {
     const c = CONQUISTAS.find(x => x.id === id);
     if (!c) return { ok: false, erro: 'Conquista desconhecida.' };
     e.conquistas ??= {};
     if (e.conquistas[id]) return { ok: false, erro: 'Conquista já resgatada.' };
     if (c.prog(e) < c.meta) return { ok: false, erro: 'Meta ainda não alcançada.' };
-    e.conquistas[id] = true;
+    e.conquistas[id] = agora;
     ganhar(e, c.coins);
     e.vales = (e.vales || 0) + c.vales;
-    return { ok: true, id, nome: c.nome, coins: c.coins, vales: c.vales };
+    return { ok: true, id, nome: c.nome, desc: c.desc, coins: c.coins, vales: c.vales, raridade: raridadeConquistaFaz(c) };
   },
   // ---- Mestres de Fábrica (Especialistas) & Trava do Bar ----
   contratarEspecialista(e, fabricaId, agora) {

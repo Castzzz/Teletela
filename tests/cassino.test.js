@@ -1788,7 +1788,7 @@ test('6.0: baú misterioso em visitas, conquistas e reviver árvore contando aju
   assert.ok(R.conquistasProntas(e) >= 1);
   const cRes = R.acoes.resgatarConquista(e, 'baus', t);
   assert.equal(cRes.ok, true);
-  assert.equal(e.conquistas.baus, true);
+  assert.ok(e.conquistas.baus);
   assert.equal(R.acoes.resgatarConquista(e, 'baus', t).ok, false, 'não resgata 2x');
   // Reviver árvore conta na estatística de ajudas
   const ajudasAntes = e.stats.ajudas || 0;
@@ -2454,6 +2454,30 @@ test('6.0: Ministro da Colheita (Automação Progressiva M3->M4->M5, contrato 24
   assert.equal(ren.nivel, 3);
   assert.equal(e.fichas, fAntesM5 - 7000);
   assert.equal(R.ministroAtivo(e, t24), true);
+});
+
+test('Central de Conquistas: raridade por dificuldade, timestamp, pioneiros (1º/2º/3º) e comparação entre amigos', () => {
+  const { conectar } = montar({ teste: true });
+  const ana = conectar('Ana');
+  const bob = conectar('Bob');
+  ana.pedir('ver');
+  bob.pedir('ver');
+  ana.pedir('plantar', { i: 0, cultura: 'trigo' });
+  bob.pedir('plantar', { i: 0, cultura: 'trigo' });
+
+  // Raridade por dificuldade: safra_1 é comum, colheita_10k é lendária
+  const safra1 = R.CONQUISTAS.find(c => c.id === 'safra_1');
+  const colheita10k = R.CONQUISTAS.find(c => c.id === 'colheita_10k');
+  assert.equal(R.raridadeConquistaFaz(safra1), 'comum');
+  assert.equal(R.raridadeConquistaFaz(colheita10k), 'lendaria');
+
+  // Endpoint conquistasServidor retorna ranking, raridade % e exclui bots demo
+  const res = ana.pedir('conquistasServidor');
+  assert.equal(res.ok, true);
+  assert.equal(res.totalJogadores, 2, 'só conta jogadores reais ativos (exclui demos)');
+  assert.equal(res.jogadores.length, 2);
+  assert.ok(res.totalPossivel > 60, 'soma conquistas da Fazenda/Império + Cassino');
+  assert.ok(res.jogadores.some(j => j.ehEu), 'marca o próprio jogador');
 });
 
 test('6.0: melhorias nos cercados (5 níveis com Marco por animal: Galinheiro M1..M4, Curral M4..M5)', () => {

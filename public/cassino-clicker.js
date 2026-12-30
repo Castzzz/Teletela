@@ -265,6 +265,13 @@ conq('gerentes', 'Toda máquina tem chefe', c => IDS.every(id => c.ger[id]), 'pr
 // Aparecer vale tanto quanto passar o dia jogando.
 [[3, 'Já é de casa', 'Passe no cassino em 3 dias diferentes'], [7, 'Freguês de carteirinha', 'Passe no cassino em 7 dias diferentes'], [14, 'Cadeira com o nome', 'Passe no cassino em 14 dias diferentes'], [21, 'Patrimônio da casa', 'Passe no cassino em 21 dias diferentes']]
   .forEach(([v, nome, desc], i) => conq(`dias${i + 1}`, nome, c => (c.stats.dias || 0) >= v, 'dias', desc, [0.03, 0.05, 0.06, 0.08][i]));
+export function raridadeConquistaCas(q) {
+  if (!q) return 'comum';
+  if (q.bonus >= 0.03) return 'lendaria';
+  if (q.bonus >= 0.02) return 'rara';
+  if (q.bonus >= 0.015) return 'incomum';
+  return 'comum';
+}
 export const bonusConquistas = c => { let t = 0; for (const id in c.conq) t += CONQUISTAS[id]?.bonus || 0; return t; };
 
 // ★ extras na virada da temporada pelo faturamento total.
@@ -413,9 +420,9 @@ export function receber(c, v) {
   if (!(v > 0)) return;
   c.fat += v; c.total += v;
 }
-export function conferirConquistas(c) {
+export function conferirConquistas(c, agora = Date.now()) {
   const novas = [];
-  for (const [id, q] of Object.entries(CONQUISTAS)) if (!c.conq[id] && q.teste(c)) { c.conq[id] = true; novas.push(id); }
+  for (const [id, q] of Object.entries(CONQUISTAS)) if (!c.conq[id] && q.teste(c)) { c.conq[id] = agora; novas.push(id); }
   return novas;
 }
 

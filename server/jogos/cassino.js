@@ -520,7 +520,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   const ITENS_HARM = [...new Set(Object.values(R.HARMONIZACAO_POOLS).flat())];
   function calcularProdutoresHarm(t) {
     const out = Object.fromEntries(ITENS_HARM.map(id => [id, 0]));
-    for (const [k, j] of Object.entries(jogadores)) {
+    for (const [k, j] of jogadores.entries()) {
       if (Object.hasOwn(DEMOS, k)) continue;
       if (!R.jogouNaTemporada(j.estado) && t - (j.jogouEm || 0) >= AMIGO_SOME) continue;
       for (const id of ITENS_HARM) {
@@ -528,6 +528,118 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
       }
     }
     return out;
+  }
+  function jogadoresAtivosConq(t, chaveEu = null) {
+    const reais = [...jogadores.entries()].filter(([k, j]) => !Object.hasOwn(DEMOS, k) && (k === chaveEu || R.jogouNaTemporada(j.estado) || t - (j.jogouEm || 0) < AMIGO_SOME));
+    if (teste && reais.length < 2) {
+      const demos = [...jogadores.entries()].filter(([k]) => Object.hasOwn(DEMOS, k));
+      return [...reais, ...demos];
+    }
+    return reais;
+  }
+  function conquistasDemoFallback(k, j, t) {
+    // No servidor de teste local, preenche conquistas de exemplo nos vizinhos demo pra testar o comparador
+    if (!teste || !Object.hasOwn(DEMOS, k)) return { faz: j.estado?.conquistas || {}, cas: j.estado?.clicker?.conq || {} };
+    const temFaz = Object.keys(j.estado?.conquistas || {}).length > 0;
+    const temCas = Object.keys(j.estado?.clicker?.conq || {}).length > 0;
+    if (temFaz || temCas) return { faz: j.estado?.conquistas || {}, cas: j.estado?.clicker?.conq || {} };
+    const hora = 3600000;
+    const perfis = {
+      'demo-ll': {
+        faz: { col1: t - 52 * hora, col2: t - 36 * hora, cant1: t - 48 * hora, fab1: t - 30 * hora, bic1: t - 26 * hora, bar1: t - 20 * hora, imp1: t - 18 * hora },
+        cas: { domino_1: t - 50 * hora, fat1: t - 46 * hora, truco_1: t - 40 * hora, sinuca_1: t - 32 * hora, andar_a1: t - 28 * hora, clique1: t - 45 * hora, sete1: t - 42 * hora, fat2: t - 12 * hora },
+      },
+      'demo-neves': {
+        faz: { col1: t - 70 * hora, col2: t - 44 * hora, col3: t - 16 * hora, cant1: t - 65 * hora, cant2: t - 22 * hora, fab1: t - 50 * hora, fab2: t - 14 * hora, bic1: t - 40 * hora, imp1: t - 35 * hora, imp2: t - 10 * hora },
+        cas: { domino_1: t - 68 * hora, fat1: t - 62 * hora, fat2: t - 25 * hora, truco_1: t - 55 * hora, sinuca_1: t - 48 * hora, caca_1: t - 38 * hora, vinte_1: t - 20 * hora, andar_a1: t - 42 * hora, clique1: t - 60 * hora, clique2: t - 18 * hora, sete1: t - 58 * hora, sete2: t - 15 * hora },
+      },
+      'demo-gg': {
+        faz: { col1: t - 14 * hora, cant1: t - 12 * hora, fab1: t - 8 * hora },
+        cas: { domino_1: t - 15 * hora, fat1: t - 11 * hora, clique1: t - 10 * hora, sete1: t - 9 * hora },
+      },
+    };
+    return perfis[k] || { faz: {}, cas: {} };
+  }
+  function posicaoPioneiro(tipo, id, chaveEu, t) {
+    let outros = 0;
+    for (const [k, j] of jogadoresAtivosConq(t, chaveEu)) {
+      if (k === chaveEu) continue;
+      const tem = tipo === 'faz'
+        ? Boolean(j.estado?.conquistas?.[id])
+        : Boolean(j.estado?.clicker?.conq?.[id]);
+      if (tem) outros++;
+    }
+    const pos = outros + 1;
+    return pos <= 3 ? pos : null;
+  }
+  function conquistasServidorResumo(chaveEu, t) {
+    const ativos = jogadoresAtivosConq(t, chaveEu);
+    const totalJogadores = ativos.length;
+    const raridade = {};
+    const ordemPorId = {};
+    const registrar = (chaveId, k, nome, avatar, cor, val) => {
+      raridade[chaveId] ??= { qtd: 0, total: totalJogadores, pct: 0, pioneiros: [], quemTem: [] };
+      raridade[chaveId].qtd++;
+      ordemPorId[chaveId] ??= [];
+      ordemPorId[chaveId].push({ chave: k, nome, avatar, cor, em: typeof val === 'number' ? val : 0 });
+    };
+    const lista = ativos.map(([k, j]) => {
+      const perf = perfilDe?.(k);
+      const nomeJ = perf?.name || j.nome || 'Jogador';
+      const avatarJ = perf?.avatar || null;
+      const corJ = perf?.color || null;
+      const src = conquistasDemoFallback(k, j, t);
+      const faz = {}, cas = {};
+      let raras = 0, lendarias = 0, totalFaz = 0, totalImp = 0;
+      for (const c of R.CONQUISTAS) {
+        const val = src.faz?.[c.id];
+        if (!val) continue;
+        faz[c.id] = typeof val === 'number' ? val : true;
+        if (c.cat === 'imperio') totalImp++;
+        else totalFaz++;
+        const rar = R.raridadeConquistaFaz(c);
+        if (rar === 'rara') raras++;
+        else if (rar === 'lendaria') lendarias++;
+        registrar(`faz:${c.id}`, k, nomeJ, avatarJ, corJ, val);
+      }
+      const conqCas = src.cas || {};
+      for (const [id, q] of Object.entries(R.CK.CONQUISTAS)) {
+        const val = conqCas[id];
+        if (!val) continue;
+        cas[id] = typeof val === 'number' ? val : true;
+        const rar = R.CK.raridadeConquistaCas(q);
+        if (rar === 'rara') raras++;
+        else if (rar === 'lendaria') lendarias++;
+        registrar(`cas:${id}`, k, nomeJ, avatarJ, corJ, val);
+      }
+      const totalCas = Object.keys(cas).length;
+      return {
+        chave: k, ehEu: k === chaveEu, nome: nomeJ,
+        avatar: avatarJ, cor: corJ,
+        marco: R.marcoFazenda(j.estado), imperio: R.nivelImperio(j.estado).nivel,
+        fazenda: faz, cassino: cas,
+        totalFaz, totalImp, totalCas, total: totalFaz + totalImp + totalCas,
+        raras, lendarias, pioneiras: 0,
+      };
+    });
+    const pioCount = new Map();
+    for (const [chaveId, arr] of Object.entries(ordemPorId)) {
+      arr.sort((a, b) => (a.em || Infinity) - (b.em || Infinity));
+      const top3 = arr.slice(0, 3);
+      raridade[chaveId].pioneiros = top3;
+      raridade[chaveId].quemTem = arr;
+      raridade[chaveId].pct = totalJogadores ? Math.round((raridade[chaveId].qtd / totalJogadores) * 100) : 0;
+      for (const p of top3) pioCount.set(p.chave, (pioCount.get(p.chave) || 0) + 1);
+    }
+    for (const j of lista) j.pioneiras = pioCount.get(j.chave) || 0;
+    lista.sort((a, b) => b.total - a.total || b.lendarias - a.lendarias || b.raras - a.raras);
+    return {
+      totalJogadores,
+      totalPossivel: R.CONQUISTAS.length + Object.keys(R.CK.CONQUISTAS).length,
+      raridade,
+      eu: chaveEu,
+      jogadores: lista,
+    };
   }
   function resposta(chave, nome) {
     const j = pegar(chave, nome);
@@ -939,7 +1051,16 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
             break;
           } else return cb({ erro: 'Ação inválida.' });
           r = R.acoes.clicker(j.estado, op, args, t);
-          if (r.ok) salvar();
+          if (r.ok) {
+            if (r.novas?.length) {
+              r.pioneiros = {};
+              for (const cid of r.novas) {
+                const pos = posicaoPioneiro('cas', cid, chave, t);
+                if (pos) r.pioneiros[cid] = pos;
+              }
+            }
+            salvar();
+          }
           break;
         }
         case 'patrocinio':
@@ -1178,8 +1299,11 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         }
         case 'resgatarConquista':
           if (typeof p.id !== 'string') return cb({ erro: 'Conquista inválida.' });
-          r = rodar(e => R.acoes.resgatarConquista(e, p.id), { gravarJa: true });
+          r = rodar(e => R.acoes.resgatarConquista(e, p.id, t), { gravarJa: true });
+          if (r.ok) r.pioneiroPos = posicaoPioneiro('faz', p.id, chave, t);
           break;
+        case 'conquistasServidor':
+          return cb({ ok: true, ...conquistasServidorResumo(chave, t) });
         case 'resgatarMutirao': {
           const mAtual = garantirMutirao();
           const alvo = (mutiraoAnterior && (mutiraoAnterior.contribuicoes?.[chave] || 0) >= 1 && !mutiraoAnterior.resgatados?.[chave])

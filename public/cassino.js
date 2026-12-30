@@ -486,7 +486,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     fx: { estourarTela, voarCoinsHud },
     teste: () => teste, visivel: () => ativo() && cena === 'cassino' && !visitando, editando: () => editando,
     abrirLoja: aba => abrirLoja(aba), abrirCardapio: () => abrirAjudaBar(), andar: () => andarVisto, irAndar: id => irAndar(id),
-    visita: () => (visitando && ativo() && cena === 'cassino' ? visitando : null) });
+    visita: () => (visitando && ativo() && cena === 'cassino' ? visitando : null),
+    aoConquista: item => mostrarConquistaSteam(item) });
   let cofrePct = 0; // quanto do cofre está cheio (0 a 100)
   const tutorial = criarTutorial({
     raiz, area: raiz.querySelector('.cassino-jogo'), estado: () => e, saldo: () => saldo || 0, agora, fat: () => clickerUI.fatAgora(), cofre: () => cofrePct / 100, acao,
@@ -535,6 +536,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (lojaAberta) desenharLoja();
     if (cena === 'cassino') { clickerUI.desenhar(); desenharCassino(); }
     else if (cena === 'roca') desenharRoca();
+    else if (cena === 'conquistas') desenharConquistas();
     else desenharAmigos();
   }
 
@@ -587,6 +589,12 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       : `Dia ${Math.min(R.DIAS_TEMPORADA, R.diaTemporada(e, t))}/${R.DIAS_TEMPORADA}`;
     $('.cassino-estrelas').textContent = `★ ${e.estrelas}`;
     const impTopo = R.nivelImperio(e);
+    const conqBadge = $('.conq-tab-badge');
+    if (conqBadge) {
+      const nProntas = R.conquistasProntas(e);
+      conqBadge.hidden = !nProntas;
+      if (nProntas) conqBadge.textContent = String(nProntas);
+    }
     const impBtn = $('.hud-imperio');
     if (impBtn) {
       $('.cassino-imperio-nv').textContent = `Império ${impTopo.nivel}/4`;
@@ -1174,7 +1182,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       ? `<b>${valDepois}/${meta}</b>${delta > 0 ? ` <span class="marco-prog-delta">+${delta}</span>` : ''}`
       : `<b>Concluído!</b>`;
     el.innerHTML =
-      `<div class="marco-prog-brasao" aria-hidden="true"><span>★</span><b>${prox.nivel}</b></div>`
+      `<div class="marco-prog-brasao" aria-hidden="true"><b>M${prox.nivel}</b></div>`
       + `<div class="marco-prog-corpo">`
       + `<div class="marco-prog-topo"><span class="marco-prog-meta">Marco ${prox.nivel} · ${prox.nome}</span><span class="marco-prog-num">${detalhe}</span></div>`
       + `<div class="marco-prog-txt">${completou ? '✓ ' : ''}${texto}</div>`
@@ -1200,55 +1208,132 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       timerProgMarco = setTimeout(() => { el.hidden = true; }, 260);
     }, 3400);
   }
-  let filaConqFaz = [], timerConqFaz = 0;
-  let conqFazEl = null;
-  function garantirBannerConqFaz() {
-    if (conqFazEl) return conqFazEl;
-    conqFazEl = document.createElement('button');
-    conqFazEl.type = 'button';
-    conqFazEl.className = 'faz-conq-banner';
-    conqFazEl.hidden = true;
-    conqFazEl.setAttribute('aria-live', 'polite');
-    conqFazEl.title = 'Clique para abrir Conquistas no Jornal e resgatar';
-    conqFazEl.addEventListener('click', () => {
-      esconderBannerConqFaz();
-      abrirJornal('conquistas');
+  // ---- Som de conquista (estilo Xbox/Steam) + Pop-up unificado no canto superior direito ----
+  function tocarSomConquista({ raridade = 'comum', pioneiroPos = null } = {}) {
+    const especial = Boolean(pioneiroPos && pioneiroPos <= 3) || raridade === 'lendaria';
+    if (especial) {
+      // Fanfarra cristalina estendida (Xbox Rare / Pioneiro / Lendária)
+      tocar.tom([
+        [587, 0], [740, .09], [880, .17],
+        [1175, .26], [1480, .28], [1760, .31], [2349, .38],
+      ], { onda: 'triangle', dura: .32, volume: .065 });
+      tocar.tom([
+        [294, 0], [587, .26], [1175, .36],
+      ], { onda: 'sine', dura: .42, volume: .045 });
+    } else if (raridade === 'rara') {
+      // Chime brilhante 2 tempos com acorde extra
+      tocar.tom([
+        [587, 0], [880, .12], [1175, .14], [1480, .18], [1760, .24],
+      ], { onda: 'triangle', dura: .26, volume: .058 });
+      tocar.tom([[294, 0], [587, .13]], { onda: 'sine', dura: .32, volume: .04 });
+    } else {
+      // Chime clássico Xbox/Steam em 2 tempos ("ba-dum!" quente e cristalino)
+      tocar.tom([
+        [587, 0], [880, .13], [1175, .14], [1480, .16],
+      ], { onda: 'triangle', dura: .24, volume: .055 });
+      tocar.tom([[294, 0], [587, .13]], { onda: 'sine', dura: .28, volume: .038 });
+    }
+  }
+  const MEDALHA_PIO = { 1: '🥇 1º do servidor!', 2: '🥈 2º do servidor!', 3: '🥉 3º do servidor!' };
+  let filaConqSteam = [], timerConqSteam = 0, conqSteamEl = null;
+  let conqSteamRestante = 0, conqSteamInicio = 0, conqSteamPausado = false;
+  function pausarBannerConqSteam() {
+    if (!conqSteamEl || conqSteamEl.hidden || conqSteamPausado) return;
+    conqSteamPausado = true;
+    clearTimeout(timerConqSteam); timerConqSteam = 0;
+    conqSteamRestante = Math.max(0, conqSteamRestante - (Date.now() - conqSteamInicio));
+    conqSteamEl.classList.add('pausado');
+  }
+  function retomarBannerConqSteam() {
+    if (!conqSteamEl || conqSteamEl.hidden || !conqSteamPausado) return;
+    conqSteamPausado = false;
+    conqSteamEl.classList.remove('pausado');
+    conqSteamInicio = Date.now();
+    timerConqSteam = setTimeout(esconderBannerConqSteam, Math.max(350, conqSteamRestante));
+  }
+  function garantirBannerConqSteam() {
+    if (conqSteamEl) return conqSteamEl;
+    conqSteamEl = document.createElement('button');
+    conqSteamEl.type = 'button';
+    conqSteamEl.className = 'stm-conq-toast';
+    conqSteamEl.hidden = true;
+    conqSteamEl.setAttribute('aria-live', 'polite');
+    conqSteamEl.title = 'Clique para abrir a Central de Conquistas';
+    conqSteamEl.addEventListener('mouseenter', pausarBannerConqSteam);
+    conqSteamEl.addEventListener('mouseleave', retomarBannerConqSteam);
+    conqSteamEl.addEventListener('focusin', pausarBannerConqSteam);
+    conqSteamEl.addEventListener('focusout', retomarBannerConqSteam);
+    conqSteamEl.addEventListener('click', () => {
+      const origem = conqSteamEl.dataset.origem || 'fazenda';
+      esconderBannerConqSteam();
+      abaConquistas = origem === 'cassino' ? 'cassino' : origem === 'imperio' ? 'imperio' : 'fazenda';
+      trocarCena('conquistas');
     });
-    raiz.append(conqFazEl);
-    return conqFazEl;
+    const palcoEl = $('.cassino-palco') || raiz;
+    palcoEl.append(conqSteamEl);
+    return conqSteamEl;
   }
-  function esconderBannerConqFaz() {
-    clearTimeout(timerConqFaz); timerConqFaz = 0;
-    if (!conqFazEl) return;
-    conqFazEl.classList.remove('mostra');
-    conqFazEl.hidden = true;
-    if (filaConqFaz.length) setTimeout(proximoBannerConqFaz, 180);
+  function esconderBannerConqSteam() {
+    clearTimeout(timerConqSteam); timerConqSteam = 0;
+    conqSteamRestante = 0; conqSteamPausado = false;
+    if (!conqSteamEl) return;
+    conqSteamEl.classList.remove('mostra', 'pausado');
+    conqSteamEl.hidden = true;
+    if (filaConqSteam.length) setTimeout(proximoBannerConqSteam, 220);
   }
-  function proximoBannerConqFaz() {
-    const el = garantirBannerConqFaz();
-    if (!filaConqFaz.length || !el.hidden) return;
-    const c = filaConqFaz.shift();
-    if (!c) return proximoBannerConqFaz();
-    const feitas = R.CONQUISTAS.filter(x => e?.conquistas?.[x.id] || x.prog(e) >= x.meta).length;
-    el.innerHTML = `<span class="ck-cb-brilho" aria-hidden="true"></span>`
-      + `<span class="faz-cb-ic"><img class="ck-px" src="cassino/trofeu.png" width="34" height="34" alt="" draggable="false"></span>`
-      + `<span class="ck-cb-corpo">`
-      + `<span class="ck-cb-tag">★ Conquista da Fazenda · ${feitas}/${R.CONQUISTAS.length}</span>`
-      + `<strong class="ck-cb-nome">${esc(c.nome)}</strong>`
-      + `<span class="ck-cb-desc">${esc(c.desc)} · Clique pra resgatar no Jornal</span>`
+  function proximoBannerConqSteam() {
+    const el = garantirBannerConqSteam();
+    if (!filaConqSteam.length || !el.hidden) return;
+    const item = filaConqSteam.shift();
+    if (!item) return proximoBannerConqSteam();
+    const rar = item.raridade || 'comum';
+    const rarInfo = R.RARIDADES_CONQ[rar] || R.RARIDADES_CONQ.comum;
+    const pioPos = item.pioneiroPos && item.pioneiroPos <= 3 ? item.pioneiroPos : null;
+    const duracao = pioPos || rar === 'lendaria' ? 5600 : 4600;
+    el.dataset.raridade = rar;
+    el.dataset.pioneiro = pioPos ? String(pioPos) : '';
+    el.dataset.origem = item.origem || 'fazenda';
+    el.style.setProperty('--stm-dura', `${duracao}ms`);
+    const origRotulo = item.origem === 'cassino' ? 'Cassino' : item.origem === 'imperio' ? 'Império' : 'Fazenda';
+    el.innerHTML = `<span class="stm-ct-brilho" aria-hidden="true"></span>`
+      + (pioPos ? `<span class="stm-ct-pio-bar"><span>${MEDALHA_PIO[pioPos]}</span><small>PIONEIRO</small></span>` : '')
+      + `<span class="stm-ct-main">`
+      + `<span class="stm-ct-ic rar-${rar}">${item.iconeHtml || '<img class="ck-px" src="cassino/trofeu.png" width="36" height="36" alt="" draggable="false">'}</span>`
+      + `<span class="stm-ct-corpo">`
+      + `<span class="stm-ct-topo"><span class="stm-ct-meta"><span class="stm-ct-tag">${origRotulo}</span><span class="stm-ct-dot" aria-hidden="true"></span><span class="stm-rar-label rar-${rar}">${rarInfo.nome}</span></span>${item.bonusTxt ? `<span class="stm-ct-bonus">${esc(item.bonusTxt)}</span>` : ''}</span>`
+      + `<strong class="stm-ct-nome">${esc(item.nome)}</strong>`
+      + `<span class="stm-ct-desc">${esc(item.desc)}</span>`
       + `</span>`
-      + `<span class="ck-cb-bonus">+${fmt(c.coins)}${c.vales ? ` · +${c.vales}V` : ''}</span>`;
+      + `</span>`
+      + `<span class="stm-ct-timer" aria-hidden="true"><i></i></span>`;
     el.hidden = false;
-    el.classList.remove('mostra'); void el.offsetWidth; el.classList.add('mostra');
-    tocarFaz('marco_prog', 0.5);
-    tocar.tom([[523, 0], [659, .08], [784, .16], [1047, .24]], { onda: 'triangle', dura: .2, volume: .045 });
-    clearTimeout(timerConqFaz);
-    timerConqFaz = setTimeout(esconderBannerConqFaz, 4600);
+    conqSteamPausado = false;
+    conqSteamRestante = duracao;
+    conqSteamInicio = Date.now();
+    el.classList.remove('mostra', 'pausado'); void el.offsetWidth; el.classList.add('mostra');
+    tocarSomConquista({ raridade: rar, pioneiroPos: pioPos });
+    clearTimeout(timerConqSteam);
+    if (el.matches(':hover')) pausarBannerConqSteam();
+    else timerConqSteam = setTimeout(esconderBannerConqSteam, duracao);
   }
-  function mostrarConquistaPronta(c) {
+  function mostrarConquistaSteam(item) {
+    if (!item) return;
+    filaConqSteam.push(item);
+    proximoBannerConqSteam();
+  }
+  function mostrarConquistaPronta(c, pioneiroPos = null) {
     if (!c) return;
-    filaConqFaz.push(c);
-    proximoBannerConqFaz();
+    const rar = R.raridadeConquistaFaz(c);
+    mostrarConquistaSteam({
+      origem: c.cat === 'imperio' ? 'imperio' : 'fazenda',
+      id: c.id,
+      nome: c.nome,
+      desc: `${c.desc} · Clique pra resgatar`,
+      bonusTxt: `+${fmt(c.coins)}${c.vales ? ` · +${c.vales}V` : ''}`,
+      iconeHtml: '<img class="ck-px" src="cassino/trofeu.png" width="36" height="36" alt="" draggable="false">',
+      raridade: rar,
+      pioneiroPos,
+    });
   }
   function itensDesbloqueadosMarco(nivel) {
     const lista = [];
@@ -6092,9 +6177,352 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       return `<article class="cassino-amigo${a.temAjuda ? ' precisa-ajuda' : ''}"><div class="cassino-amigo-topo">${avatarVizinhoHtml(a, 'fd-av')}<div><strong>${esc(a.nome)}</strong><span>${fmt(a.taxa)} coins/h${a.fps ? ` · ${fmtF(a.fps)} F$/s` : ''}</span></div></div>`
         + `<span class="cassino-amigo-info">Dia ${a.dia} · ${fmt(a.maquinas)} ${a.maquinas === 1 ? 'máquina' : 'máquinas'} · ${a.canteiros} canteiros · ${fmt(a.ganho)} ganhas na temporada</span>`
         + (tags.length ? `<div class="amigo-tags">${tags.join('')}</div>` : '')
-        + `<div class="cassino-fileira"><button type="button" class="cassino-botao pequeno" data-visitar="${esc(a.chave)}">Cassino</button><button type="button" class="cassino-botao pequeno verde" data-visitar-faz="${esc(a.chave)}">Fazenda</button><button type="button" class="cassino-botao pequeno${ajudou ? '' : ' ouro'}" data-ajudar="${esc(a.chave)}" ${ajudou ? 'disabled' : ''}>${ajudou ? 'Ajudou hoje' : 'Ajudar'}</button></div></article>`;
+        + `<div class="cassino-fileira"><button type="button" class="cassino-botao pequeno" data-visitar="${esc(a.chave)}">Cassino</button><button type="button" class="cassino-botao pequeno verde" data-visitar-faz="${esc(a.chave)}">Fazenda</button><button type="button" class="cassino-botao pequeno" data-comparar-conq="${esc(a.chave)}" title="Comparar conquistas com ${esc(a.nome)}">🏆</button><button type="button" class="cassino-botao pequeno${ajudou ? '' : ' ouro'}" data-ajudar="${esc(a.chave)}" ${ajudou ? 'disabled' : ''}>${ajudou ? 'Ajudou hoje' : 'Ajudar'}</button></div></article>`;
     }).join('');
     por(cont, cab + cards);
+  }
+
+  // ---------- Central de Conquistas (estilo Steam: Fazenda, Império, Cassino e Comparar Amigos) ----------
+  let abaConquistas = 'fazenda'; // 'fazenda' | 'imperio' | 'cassino' | 'comparar'
+  let filtroConq = 'todas';      // 'todas' | 'desbloq' | 'faltam' | 'prontas' | 'raras'
+  let modoComparar = 'ranking';  // 'ranking' | 'vs' | 'servidor'
+  let filtroComp = 'todas';      // 'todas' | 'so_eu' | 'so_amigo' | 'ambos' | 'nenhum'
+  let escopoComp = 'tudo';       // 'tudo' | 'fazenda' | 'imperio' | 'cassino'
+  let ordemComp = 'padrao';      // 'padrao' | 'raras' | 'diferencas' | 'recentes'
+  let buscaComp = '';
+  let amigoCompChave = null;
+  let dadosConqServ = null, carregandoConqServ = false;
+  const fmtDataConq = val => {
+    if (typeof val !== 'number' || val < 1e11) return '';
+    const d = new Date(val);
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} às ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+  const fmtDiffTempo = ms => {
+    const a = Math.abs(ms);
+    if (a < 60e3) return '<1m';
+    const min = Math.round(a / 60e3);
+    if (min < 60) return `${min}m`;
+    const h = Math.round(min / 60);
+    if (h < 48) return `${h}h`;
+    return `${Math.round(h / 24)}d`;
+  };
+  async function carregarConquistasServidor(forcar = false) {
+    if (carregandoConqServ || (dadosConqServ && !forcar)) return;
+    carregandoConqServ = true;
+    try {
+      const r = await pedir('conquistasServidor');
+      if (r && !r.erro) {
+        dadosConqServ = r;
+        if (cena === 'conquistas') desenharConquistas();
+      }
+    } finally {
+      carregandoConqServ = false;
+    }
+  }
+  function catalogoConquistasUnificado(est) {
+    const lista = [];
+    for (const c of R.CONQUISTAS) {
+      const val = est?.conquistas?.[c.id];
+      const prog = Math.min(c.meta, Math.floor(c.prog(est || R.novoEstado(agora()))));
+      const pronta = !val && prog >= c.meta;
+      const escopo = c.cat === 'imperio' ? 'imperio' : 'fazenda';
+      lista.push({
+        chave: `faz:${c.id}`, tipo: 'faz', escopo, id: c.id, cat: c.cat,
+        nome: c.nome, desc: c.desc, raridade: R.raridadeConquistaFaz(c),
+        feita: Boolean(val), em: typeof val === 'number' ? val : 0,
+        pronta, prog, meta: c.meta,
+        bonusTxt: `+${fmt(c.coins)}c${c.vales ? ` · +${c.vales}V` : ''}`,
+        iconeHtml: '<img class="ck-px" src="cassino/trofeu.png" width="32" height="32" alt="" draggable="false">',
+      });
+    }
+    const conqCas = est?.clicker?.conq || {};
+    for (const [id, q] of Object.entries(CK.CONQUISTAS)) {
+      const val = conqCas[id];
+      lista.push({
+        chave: `cas:${id}`, tipo: 'cas', escopo: 'cassino', id, cat: q.cat,
+        nome: q.nome, desc: q.desc || 'Conquista do Cassino', raridade: CK.raridadeConquistaCas(q),
+        feita: Boolean(val), em: typeof val === 'number' ? val : 0,
+        pronta: false, prog: val ? 1 : 0, meta: 1,
+        bonusTxt: `+${Math.round((q.bonus || 0.01) * 100)}% F$/s`,
+        iconeHtml: clickerUI.iconeConquista(id, 32),
+      });
+    }
+    return lista;
+  }
+  function desenharConquistas() {
+    const cont = $('.cassino-cena[data-cena="conquistas"]');
+    if (!cont || !e) return;
+    const todas = catalogoConquistasUnificado(e);
+    const feitasTodas = todas.filter(x => x.feita).length;
+    const prontasFaz = todas.filter(x => x.pronta);
+    const pctGeral = todas.length ? Math.round((feitasTodas / todas.length) * 100) : 0;
+    const porEsc = esc => {
+      const l = todas.filter(x => x.escopo === esc);
+      return { total: l.length, feitas: l.filter(x => x.feita).length };
+    };
+    const stFaz = porEsc('fazenda'), stImp = porEsc('imperio'), stCas = porEsc('cassino');
+    const lendFeitas = todas.filter(x => x.feita && x.raridade === 'lendaria').length;
+    const raraFeitas = todas.filter(x => x.feita && x.raridade === 'rara').length;
+    const rarServ = dadosConqServ?.raridade || {};
+    const euChave = dadosConqServ?.eu || null;
+    const euResumo = dadosConqServ?.jogadores?.find(j => j.ehEu) || null;
+    const pioneiroDeJog = (chaveId, chaveJog) => {
+      const p = rarServ[chaveId]?.pioneiros;
+      if (!p || !chaveJog) return null;
+      const idx = p.findIndex(x => x.chave === chaveJog);
+      return idx >= 0 && idx < 3 ? idx + 1 : null;
+    };
+    const pioneiroDe = chave => pioneiroDeJog(chave, euChave);
+
+    const cab = `<header class="conq-hub-cab">`
+      + `<div class="conq-hub-titulo">`
+      + `<img class="ck-px" src="cassino/trofeu.png" width="38" height="38" alt="" draggable="false">`
+      + `<div><h2>Central de Conquistas${pctGeral === 100 ? ' <span class="conq-ribbon-100">🏆 100%</span>' : ''}</h2>`
+      + `<p><b>${feitasTodas}</b> de ${todas.length} desbloqueadas (<b>${pctGeral}%</b>) · <span class="stm-rar-txt rar-lendaria">${lendFeitas} Lendárias</span> · <span class="stm-rar-txt rar-rara">${raraFeitas} Raras</span>${euResumo?.pioneiras ? ` · <span class="stm-pio-txt">🥇 ${euResumo.pioneiras} Pioneiras</span>` : ''}</p></div>`
+      + `</div>`
+      + `<div class="conq-hub-acoes">`
+      + (prontasFaz.length ? `<button type="button" class="cassino-botao pequeno ouro" data-resgatar-todas-conquistas>Resgatar prontas (${prontasFaz.length})</button>` : '')
+      + `<button type="button" class="cassino-botao pequeno" data-conq-atualizar title="Atualizar dados do servidor">↻ Atualizar</button>`
+      + `</div>`
+      + `<div class="conq-hub-barra"><div style="width:${pctGeral}%"></div></div>`
+      + `<nav class="conq-sub-abas" role="tablist">`
+      + `<button type="button" class="conq-sub-aba${abaConquistas === 'fazenda' ? ' ativo' : ''}" data-conq-aba="fazenda">🌱 Fazenda <small>${stFaz.feitas}/${stFaz.total}</small></button>`
+      + `<button type="button" class="conq-sub-aba${abaConquistas === 'imperio' ? ' ativo' : ''}" data-conq-aba="imperio">👑 Império <small>${stImp.feitas}/${stImp.total}</small></button>`
+      + `<button type="button" class="conq-sub-aba${abaConquistas === 'cassino' ? ' ativo' : ''}" data-conq-aba="cassino">🎰 Cassino <small>${stCas.feitas}/${stCas.total}</small></button>`
+      + `<button type="button" class="conq-sub-aba${abaConquistas === 'comparar' ? ' ativo' : ''}" data-conq-aba="comparar">⚔️ Comparar Amigos${dadosConqServ ? ` <small>${dadosConqServ.totalJogadores}</small>` : ''}</button>`
+      + `</nav></header>`;
+
+    let corpo = '';
+    if (abaConquistas === 'comparar') {
+      if (!dadosConqServ) {
+        corpo = '<div class="conq-vazio">Carregando conquistas do servidor…</div>';
+      } else {
+        const jogadores = dadosConqServ.jogadores || [];
+        const amigosOutros = jogadores.filter(j => !j.ehEu);
+        const euObj = jogadores.find(j => j.ehEu) || {
+          chave: euChave, nome: 'Você', total: feitasTodas,
+          totalFaz: stFaz.feitas, totalImp: stImp.feitas, totalCas: stCas.feitas,
+          raras: raraFeitas, lendarias: lendFeitas, pioneiras: 0, fazenda: {}, cassino: {},
+        };
+        const modoBar = `<div class="conq-comp-modos" role="tablist">`
+          + `<button type="button" class="conq-modo-btn${modoComparar === 'ranking' ? ' ativo' : ''}" data-conq-comp-modo="ranking">🏆 Ranking <small>${jogadores.length}</small></button>`
+          + `<button type="button" class="conq-modo-btn${modoComparar === 'vs' ? ' ativo' : ''}" data-conq-comp-modo="vs">⚔️ Você vs. Amigo</button>`
+          + `<button type="button" class="conq-modo-btn${modoComparar === 'servidor' ? ' ativo' : ''}" data-conq-comp-modo="servidor">🌍 Servidor Inteiro <small>${todas.length}</small></button>`
+          + `</div>`;
+        const termoBusca = buscaComp.trim().toLowerCase();
+        const bateBusca = it => !termoBusca || it.nome.toLowerCase().includes(termoBusca) || it.desc.toLowerCase().includes(termoBusca);
+
+        if (modoComparar === 'ranking') {
+          const linhasRank = jogadores.map((j, idx) => {
+            const pct = dadosConqServ.totalPossivel ? Math.round((j.total / dadosConqServ.totalPossivel) * 100) : 0;
+            const medalhaPos = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+            return `<article class="conq-rank-card${j.ehEu ? ' eu' : ''}">`
+              + `<span class="conq-rank-pos">${medalhaPos}</span>`
+              + `${avatarVizinhoHtml(j, 'fd-av')}`
+              + `<div class="conq-rank-info"><strong>${esc(j.nome)}${j.ehEu ? ' <small>(você)</small>' : ''}</strong>`
+              + `<div class="conq-rank-bar"><div style="width:${pct}%"></div></div>`
+              + `<span class="conq-rank-meta"><b>${j.total}/${dadosConqServ.totalPossivel}</b> (${pct}%) · 🌱 ${j.totalFaz || 0} · 👑 ${j.totalImp || 0} · 🎰 ${j.totalCas || 0} · <span class="stm-rar-txt rar-lendaria">${j.lendarias} Lend.</span> · <span class="stm-rar-txt rar-rara">${j.raras} Raras</span>${j.pioneiras ? ` · 🥇 ${j.pioneiras}` : ''}</span></div>`
+              + (j.ehEu ? '<span class="conq-rank-eu-tag">Seu perfil</span>' : `<button type="button" class="cassino-botao pequeno ouro" data-comparar-conq="${esc(j.chave)}">Comparar →</button>`)
+              + `</article>`;
+          }).join('');
+          corpo = modoBar + `<section class="conq-rank-lista">${linhasRank || '<div class="conq-vazio">Nenhum jogador ativo na temporada ainda.</div>'}</section>`;
+        } else if (modoComparar === 'vs') {
+          const amigoSel = (amigoCompChave && amigosOutros.find(j => j.chave === amigoCompChave)) || amigosOutros[0] || null;
+          if (!amigoSel) {
+            corpo = modoBar + '<div class="conq-vazio">Ainda não há outros amigos ativos nesta temporada para comparar. Assim que um amigo entrar no Cassino ou Fazenda, ele aparece aqui!</div>';
+          } else {
+            const pctEu = dadosConqServ.totalPossivel ? Math.round((euObj.total / dadosConqServ.totalPossivel) * 100) : 0;
+            const pctAm = dadosConqServ.totalPossivel ? Math.round((amigoSel.total / dadosConqServ.totalPossivel) * 100) : 0;
+            const amigoTem = item => Boolean(item.tipo === 'faz' ? amigoSel.fazenda?.[item.id] : amigoSel.cassino?.[item.id]);
+            const amigoEm = item => { const v = item.tipo === 'faz' ? amigoSel.fazenda?.[item.id] : amigoSel.cassino?.[item.id]; return typeof v === 'number' ? v : 0; };
+            const baseEscopo = todas.filter(it => escopoComp === 'tudo' || it.escopo === escopoComp);
+            let nAmbos = 0, nSoEu = 0, nSoAm = 0, nNenhum = 0;
+            for (const it of baseEscopo) {
+              const a = it.feita, b = amigoTem(it);
+              if (a && b) nAmbos++; else if (a) nSoEu++; else if (b) nSoAm++; else nNenhum++;
+            }
+            const filtradasComp = baseEscopo.filter(it => {
+              if (!bateBusca(it)) return false;
+              const a = it.feita, b = amigoTem(it);
+              if (filtroComp === 'so_eu') return a && !b;
+              if (filtroComp === 'so_amigo') return !a && b;
+              if (filtroComp === 'ambos') return a && b;
+              if (filtroComp === 'nenhum') return !a && !b;
+              return true;
+            }).sort((a, b) => {
+              if (ordemComp === 'raras') {
+                return (rarServ[a.chave]?.pct ?? 100) - (rarServ[b.chave]?.pct ?? 100) || (R.RARIDADES_CONQ[b.raridade]?.ordem || 1) - (R.RARIDADES_CONQ[a.raridade]?.ordem || 1);
+              }
+              if (ordemComp === 'diferencas') {
+                const da = a.feita !== amigoTem(a) ? 0 : 1, db = b.feita !== amigoTem(b) ? 0 : 1;
+                return da - db || Number(amigoTem(b) && !b.feita) - Number(amigoTem(a) && !a.feita) || (R.RARIDADES_CONQ[a.raridade]?.ordem || 1) - (R.RARIDADES_CONQ[b.raridade]?.ordem || 1);
+              }
+              if (ordemComp === 'recentes') {
+                const ta = Math.max(a.em || 0, amigoEm(a) || 0), tb = Math.max(b.em || 0, amigoEm(b) || 0);
+                return tb - ta || (R.RARIDADES_CONQ[a.raridade]?.ordem || 1) - (R.RARIDADES_CONQ[b.raridade]?.ordem || 1);
+              }
+              return (R.RARIDADES_CONQ[a.raridade]?.ordem || 1) - (R.RARIDADES_CONQ[b.raridade]?.ordem || 1) || Number(b.feita || amigoTem(b)) - Number(a.feita || amigoTem(a));
+            });
+
+            const seletorAmigos = `<div class="conq-amigos-chips">`
+              + `<span class="conq-chips-lbl">Comparando com:</span>`
+              + amigosOutros.map(a => `<button type="button" class="conq-amigo-chip${a.chave === amigoSel.chave ? ' ativo' : ''}" data-comparar-conq="${esc(a.chave)}">${avatarVizinhoHtml(a, 'conq-mini-av')}<span>${esc(a.nome)}</span><small>${a.total}</small></button>`).join('')
+              + `</div>`;
+
+            const catBar = (ic, nome, euN, amN, tot) => {
+              const p1 = tot ? Math.round((euN / tot) * 100) : 0;
+              const p2 = tot ? Math.round((amN / tot) * 100) : 0;
+              return `<div class="conq-cat-vs">`
+                + `<span class="conq-cat-vs-lbl">${ic} ${nome}</span>`
+                + `<div class="conq-cat-vs-bars">`
+                + `<div class="conq-cat-side eu"><small>${euN}/${tot}</small><div class="conq-mini-bar"><div style="width:${p1}%"></div></div></div>`
+                + `<div class="conq-cat-side am"><div class="conq-mini-bar"><div style="width:${p2}%"></div></div><small>${amN}/${tot}</small></div>`
+                + `</div></div>`;
+            };
+
+            const scorecard = `<section class="conq-scorecard">`
+              + `<div class="conq-comp-vs">`
+              + `<div class="conq-comp-lado eu">${avatarVizinhoHtml(euObj, 'fd-av')}<div class="conq-lado-txt"><strong>${esc(euObj.nome)} <small>(você)</small></strong><span><b>${euObj.total}/${dadosConqServ.totalPossivel}</b> (${pctEu}%) · <b class="stm-rar-txt rar-lendaria">${euObj.lendarias || 0}L</b> · <b class="stm-rar-txt rar-rara">${euObj.raras || 0}R</b></span><div class="conq-rank-bar"><div style="width:${pctEu}%"></div></div></div></div>`
+              + `<span class="conq-vs-badge">VS</span>`
+              + `<div class="conq-comp-lado amigo">${avatarVizinhoHtml(amigoSel, 'fd-av')}<div class="conq-lado-txt"><strong>${esc(amigoSel.nome)}</strong><span><b>${amigoSel.total}/${dadosConqServ.totalPossivel}</b> (${pctAm}%) · <b class="stm-rar-txt rar-lendaria">${amigoSel.lendarias || 0}L</b> · <b class="stm-rar-txt rar-rara">${amigoSel.raras || 0}R</b></span><div class="conq-rank-bar"><div style="width:${pctAm}%"></div></div></div></div>`
+              + `</div>`
+              + `<div class="conq-cat-vs-grid">`
+              + catBar('🌱', 'Fazenda', euObj.totalFaz || 0, amigoSel.totalFaz || 0, stFaz.total)
+              + catBar('👑', 'Império', euObj.totalImp || 0, amigoSel.totalImp || 0, stImp.total)
+              + catBar('🎰', 'Cassino', euObj.totalCas || 0, amigoSel.totalCas || 0, stCas.total)
+              + `</div>`
+              + `<div class="conq-resumo-cards">`
+              + `<button type="button" class="conq-res-card${filtroComp === 'todas' ? ' ativo' : ''}" data-conq-comp-filtro="todas"><span>Todas</span><b>${baseEscopo.length}</b></button>`
+              + `<button type="button" class="conq-res-card comum${filtroComp === 'ambos' ? ' ativo' : ''}" data-conq-comp-filtro="ambos"><span>🤝 Em comum</span><b>${nAmbos}</b></button>`
+              + `<button type="button" class="conq-res-card eu${filtroComp === 'so_eu' ? ' ativo' : ''}" data-conq-comp-filtro="so_eu"><span>🟢 Só você tem</span><b>${nSoEu}</b></button>`
+              + `<button type="button" class="conq-res-card am${filtroComp === 'so_amigo' ? ' ativo' : ''}" data-conq-comp-filtro="so_amigo"><span>🟣 Só ${esc(amigoSel.nome)}</span><b>${nSoAm}</b></button>`
+              + `<button type="button" class="conq-res-card nem${filtroComp === 'nenhum' ? ' ativo' : ''}" data-conq-comp-filtro="nenhum"><span>🔒 Faltam pros 2</span><b>${nNenhum}</b></button>`
+              + `</div></section>`;
+
+            const barraControles = `<div class="conq-controles-bar">`
+              + `<div class="conq-filtros" style="margin:0">`
+              + [['tudo', 'Tudo'], ['fazenda', '🌱 Fazenda'], ['imperio', '👑 Império'], ['cassino', '🎰 Cassino']]
+                .map(([id, rot]) => `<button type="button" class="conq-filtro${escopoComp === id ? ' ativo' : ''}" data-conq-comp-escopo="${id}">${esc(rot)}</button>`).join('')
+              + `</div>`
+              + `<div class="conq-controles-dir">`
+              + `<input type="search" class="conq-busca-inp" data-conq-comp-busca value="${esc(buscaComp)}" placeholder="Buscar conquista…" aria-label="Buscar conquista">`
+              + `<select class="conq-ordem-sel" data-conq-comp-ordem aria-label="Ordenar conquistas">`
+              + `<option value="padrao"${ordemComp === 'padrao' ? ' selected' : ''}>Comum → Lendária</option>`
+              + `<option value="diferencas"${ordemComp === 'diferencas' ? ' selected' : ''}>Diferenças primeiro</option>`
+              + `<option value="raras"${ordemComp === 'raras' ? ' selected' : ''}>Mais raras no servidor</option>`
+              + `<option value="recentes"${ordemComp === 'recentes' ? ' selected' : ''}>Recentes primeiro</option>`
+              + `</select></div></div>`;
+
+            const linhasComp = filtradasComp.map(it => {
+              const bTem = amigoTem(it), bEm = amigoEm(it);
+              const aData = fmtDataConq(it.em) || (it.feita ? 'Antes da atualização' : '');
+              const bData = fmtDataConq(bEm) || (bTem ? 'Antes da atualização' : '');
+              const aPio = it.feita ? pioneiroDeJog(it.chave, euObj.chave) : null;
+              const bPio = bTem ? pioneiroDeJog(it.chave, amigoSel.chave) : null;
+              const rarInfo = R.RARIDADES_CONQ[it.raridade] || R.RARIDADES_CONQ.comum;
+              const pctServ = rarServ[it.chave]?.pct;
+              let quemPrimeiro = '';
+              if (it.feita && bTem && it.em > 1e11 && bEm > 1e11 && Math.abs(it.em - bEm) >= 60e3) {
+                quemPrimeiro = it.em < bEm
+                  ? `<span class="conq-vel eu">⚡ Você pegou ${fmtDiffTempo(bEm - it.em)} antes</span>`
+                  : `<span class="conq-vel am">⚡ ${esc(amigoSel.nome)} pegou ${fmtDiffTempo(it.em - bEm)} antes</span>`;
+              }
+              const estadoCls = it.feita && bTem ? ' ambos' : it.feita ? ' so-eu' : bTem ? ' so-am' : ' nenhum';
+              const medalhaCurta = p => (p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : '');
+              return `<div class="conq-comp-linha3 rar-${it.raridade}${estadoCls}">`
+                + `<div class="conq-comp-cel eu ${it.feita ? 'ok' : 'nao'}">${it.feita ? `<b>✓${aPio ? ` ${medalhaCurta(aPio)}` : ''}</b><small>${aData}</small>` : `<span>${it.tipo === 'faz' ? `${fmt(it.prog)}/${fmt(it.meta)}` : 'Bloqueada'}</span>`}</div>`
+                + `<div class="conq-comp-centro"><span class="conq-card-ic rar-${it.raridade}">${it.iconeHtml}</span><div class="conq-comp-desc"><div class="conq-comp-tit"><strong>${esc(it.nome)}</strong><span class="stm-rar-pill rar-${it.raridade}">${rarInfo.nome}</span>${pctServ != null ? `<small class="conq-pct-serv">${pctServ}% serv.</small>` : ''}</div><span>${esc(it.desc)}</span><div class="conq-comp-sub"><span class="conq-card-bonus">${esc(it.bonusTxt)}</span>${quemPrimeiro}</div></div></div>`
+                + `<div class="conq-comp-cel am ${bTem ? 'ok' : 'nao'}">${bTem ? `<b>✓${bPio ? ` ${medalhaCurta(bPio)}` : ''}</b><small>${bData}</small>` : `<span>Bloqueada</span>`}</div>`
+                + `</div>`;
+            }).join('');
+
+            corpo = modoBar + seletorAmigos + scorecard + barraControles
+              + `<div class="conq-comp-cab3"><span>Você</span><span>Conquista</span><span>${esc(amigoSel.nome)}</span></div>`
+              + `<div class="conq-comp-lista">${linhasComp || '<div class="conq-vazio">Nenhuma conquista nesse filtro.</div>'}</div>`;
+          }
+        } else {
+          // Visão 2: Servidor Inteiro (estilo Steam Global Achievement Stats)
+          const filtradasGlob = todas.filter(it => (escopoComp === 'tudo' || it.escopo === escopoComp) && bateBusca(it)).sort((a, b) => {
+            const pa = rarServ[a.chave]?.pct ?? 0, pb = rarServ[b.chave]?.pct ?? 0;
+            if (ordemComp === 'raras') return pa - pb || (R.RARIDADES_CONQ[b.raridade]?.ordem || 1) - (R.RARIDADES_CONQ[a.raridade]?.ordem || 1);
+            if (ordemComp === 'recentes') return pb - pa || (R.RARIDADES_CONQ[a.raridade]?.ordem || 1) - (R.RARIDADES_CONQ[b.raridade]?.ordem || 1);
+            return (R.RARIDADES_CONQ[a.raridade]?.ordem || 1) - (R.RARIDADES_CONQ[b.raridade]?.ordem || 1) || pb - pa;
+          });
+          const barraGlob = `<div class="conq-controles-bar">`
+            + `<div class="conq-filtros" style="margin:0">`
+            + [['tudo', 'Tudo'], ['fazenda', '🌱 Fazenda'], ['imperio', '👑 Império'], ['cassino', '🎰 Cassino']]
+              .map(([id, rot]) => `<button type="button" class="conq-filtro${escopoComp === id ? ' ativo' : ''}" data-conq-comp-escopo="${id}">${esc(rot)}</button>`).join('')
+            + `</div>`
+            + `<div class="conq-controles-dir">`
+            + `<input type="search" class="conq-busca-inp" data-conq-comp-busca value="${esc(buscaComp)}" placeholder="Buscar conquista…" aria-label="Buscar conquista">`
+            + `<select class="conq-ordem-sel" data-conq-comp-ordem aria-label="Ordenar conquistas">`
+            + `<option value="padrao"${ordemComp === 'padrao' ? ' selected' : ''}>Comum → Lendária</option>`
+            + `<option value="raras"${ordemComp === 'raras' ? ' selected' : ''}>Mais raras no servidor</option>`
+            + `<option value="recentes"${ordemComp === 'recentes' ? ' selected' : ''}>Mais conquistadas</option>`
+            + `</select></div></div>`;
+
+          const linhasGlob = filtradasGlob.map(it => {
+            const info = rarServ[it.chave] || { qtd: 0, total: dadosConqServ.totalJogadores || 0, pct: 0, quemTem: [] };
+            const rarInfo = R.RARIDADES_CONQ[it.raridade] || R.RARIDADES_CONQ.comum;
+            const quem = info.quemTem || [];
+            const visiveis = quem.slice(0, 6);
+            const sobra = quem.length - visiveis.length;
+            const avatares = visiveis.map((p, idx) => {
+              const med = idx === 0 ? '🥇 ' : idx === 1 ? '🥈 ' : idx === 2 ? '🥉 ' : '';
+              const dt = fmtDataConq(p.em);
+              const tip = `${med}${p.nome}${dt ? ` · ${dt}` : ''}`;
+              return `<span class="conq-glob-av${idx < 3 ? ' pio' : ''}" title="${esc(tip)}">${avatarVizinhoHtml(p, 'conq-mini-av')}</span>`;
+            }).join('') + (sobra > 0 ? `<span class="conq-glob-mais">+${sobra}</span>` : '');
+            return `<div class="conq-glob-linha rar-${it.raridade}${it.feita ? ' feita' : ''}">`
+              + `<span class="conq-card-ic rar-${it.raridade}">${it.iconeHtml}</span>`
+              + `<div class="conq-glob-mid">`
+              + `<div class="conq-comp-tit"><strong>${esc(it.nome)}</strong><span class="stm-rar-pill rar-${it.raridade}">${rarInfo.nome}</span>${it.feita ? '<span class="conq-eu-pill">✓ Você tem</span>' : ''}</div>`
+              + `<span class="conq-glob-desc">${esc(it.desc)}</span>`
+              + `<div class="conq-glob-bar-wrap"><div class="conq-glob-bar"><div style="width:${info.pct}%"></div></div><small><b>${info.pct}%</b> (${info.qtd}/${info.total || dadosConqServ.totalJogadores})</small></div>`
+              + `</div>`
+              + `<div class="conq-glob-quem">${quem.length ? avatares : '<span class="conq-glob-ninguem">Ninguém ainda</span>'}</div>`
+              + `</div>`;
+          }).join('');
+          corpo = modoBar + barraGlob + `<div class="conq-comp-lista">${linhasGlob || '<div class="conq-vazio">Nenhuma conquista encontrada.</div>'}</div>`;
+        }
+      }
+    } else {
+      const listaAba = todas.filter(x => x.escopo === abaConquistas);
+      const prontasAba = listaAba.filter(x => x.pronta).length;
+      const filtradas = listaAba.filter(x => {
+        if (filtroConq === 'desbloq') return x.feita;
+        if (filtroConq === 'faltam') return !x.feita;
+        if (filtroConq === 'prontas') return x.pronta;
+        if (filtroConq === 'raras') return x.raridade === 'rara' || x.raridade === 'lendaria';
+        return true;
+      }).sort((a, b) => Number(b.pronta) - Number(a.pronta) || Number(b.feita) - Number(a.feita) || (R.RARIDADES_CONQ[a.raridade]?.ordem || 1) - (R.RARIDADES_CONQ[b.raridade]?.ordem || 1));
+
+      const filtros = `<div class="conq-filtros">`
+        + [['todas', `Todas (${listaAba.length})`], ['desbloq', `Desbloqueadas (${listaAba.filter(x => x.feita).length})`], ['faltam', `Faltam (${listaAba.filter(x => !x.feita).length})`], ...(prontasAba ? [['prontas', `Prontas (${prontasAba})`]] : []), ['raras', '💎 Raras & Lendárias']]
+          .map(([id, rot]) => `<button type="button" class="conq-filtro${filtroConq === id ? ' ativo' : ''}" data-conq-filtro="${id}">${esc(rot)}</button>`).join('')
+        + `</div>`;
+
+      const cards = filtradas.map(it => {
+        const rarInfo = R.RARIDADES_CONQ[it.raridade] || R.RARIDADES_CONQ.comum;
+        const pctServ = rarServ[it.chave]?.pct;
+        const pioPos = it.feita ? pioneiroDe(it.chave) : null;
+        const dataTxt = fmtDataConq(it.em) || (it.feita ? 'Antes desta atualização' : '');
+        const pctProg = it.meta > 0 ? Math.min(100, Math.round((it.prog / it.meta) * 100)) : 0;
+        const cls = `conq-card rar-${it.raridade}${it.feita ? ' feita' : it.pronta ? ' pronta' : ' bloqueada'}`;
+        return `<article class="${cls}">`
+          + `<span class="conq-card-ic rar-${it.raridade}">${it.iconeHtml}</span>`
+          + `<div class="conq-card-body">`
+          + `<div class="conq-card-topo"><strong>${esc(it.nome)}</strong><span class="stm-rar-pill rar-${it.raridade}">${rarInfo.nome}</span>${pioPos ? `<span class="stm-pio-pill">${MEDALHA_PIO[pioPos]}</span>` : ''}</div>`
+          + `<p class="conq-card-desc">${esc(it.desc)}</p>`
+          + `<div class="conq-card-rodape"><span class="conq-card-bonus">${esc(it.bonusTxt)}</span>${pctServ != null ? `<span class="conq-pct-serv">${pctServ}% do servidor</span>` : ''}${dataTxt ? `<span class="conq-data">${dataTxt}</span>` : ''}</div>`
+          + (!it.feita && it.tipo === 'faz' ? `<div class="conq-prog-wrap"><div class="conq-prog-bar"><div style="width:${pctProg}%"></div></div><small>${fmt(it.prog)}/${fmt(it.meta)}</small></div>` : '')
+          + `</div>`
+          + (it.pronta ? `<button type="button" class="cassino-botao pequeno ouro" data-resgatar-conquista="${esc(it.id)}">Resgatar</button>` : it.feita ? '<span class="conq-ok-sel">✓</span>' : '')
+          + `</article>`;
+      }).join('');
+      corpo = filtros + `<div class="conq-grid">${cards || '<div class="conq-vazio">Nenhuma conquista nesse filtro.</div>'}</div>`;
+    }
+    por(cont, `<div class="conq-hub">${cab}<div class="conq-hub-corpo">${corpo}</div></div>`);
   }
   let carregandoAmigos = false;
   async function carregarAmigos(silencioso = false) {
@@ -6235,8 +6663,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     if (editandoFaz) { editandoFaz = false; rascunhoFaz = null; devolverCameraFaz(); $('.cassino-dica-edicao-faz').hidden = true; }
     setSementeNaMao(null);
     fecharPainelFaz();
-    if (nova === 'amigos' || visitando) { fecharLoja(); fecharJornal(); }
-    $('.cassino-abrir-loja').hidden = nova === 'amigos' || Boolean(visitando);
+    if (nova === 'amigos' || nova === 'conquistas' || visitando) { fecharLoja(); fecharJornal(); }
+    $('.cassino-abrir-loja').hidden = nova === 'amigos' || nova === 'conquistas' || Boolean(visitando);
     $('.cassino-editar').hidden = nova !== 'cassino' || Boolean(visitando);
     if ($('.cassino-editar-faz')) $('.cassino-editar-faz').hidden = nova !== 'roca' || Boolean(visitando) || !e || !R.retangulosFazenda(e).length;
     $('.cassino-acoes-fazenda').hidden = nova !== 'roca' || Boolean(visitando);
@@ -6246,6 +6674,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     raiz.querySelectorAll('[data-cena-aba]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.cenaAba === nova)));
     raiz.querySelectorAll('.cassino-cena').forEach(c => { c.hidden = c.dataset.cena !== nova; });
     if (nova === 'amigos') { friendDockAberto = false; if (visitando) sairDaVisita(); carregarAmigos(); }
+    else if (nova === 'conquistas') { friendDockAberto = false; if (visitando) sairDaVisita(); carregarConquistasServidor(true); }
     else if (!visitando) { carregarAmigos(true); if (nova === 'roca') { carregarJornal(true); tentarAbrirCheckinAuto(e); } }
     desenharWidgetVila();
     desenharFriendDock();
@@ -6631,6 +7060,26 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       }
       return;
     }
+    if (d.conqAba) {
+      abaConquistas = d.conqAba;
+      if (abaConquistas === 'comparar') carregarConquistasServidor(true);
+      desenharConquistas();
+      return;
+    }
+    if (d.conqFiltro) { filtroConq = d.conqFiltro; desenharConquistas(); return; }
+    if (d.conqCompModo) { modoComparar = d.conqCompModo; desenharConquistas(); return; }
+    if (d.conqCompFiltro) { filtroComp = d.conqCompFiltro; desenharConquistas(); return; }
+    if (d.conqCompEscopo) { escopoComp = d.conqCompEscopo; desenharConquistas(); return; }
+    if (d.conqAtualizar != null) { carregarConquistasServidor(true); return; }
+    if (d.compararConq) {
+      amigoCompChave = d.compararConq;
+      abaConquistas = 'comparar';
+      modoComparar = 'vs';
+      if (cena !== 'conquistas') trocarCena('conquistas');
+      else { carregarConquistasServidor(true); desenharConquistas(); }
+      return;
+    }
+    if (d.compararVoltar != null) { modoComparar = 'ranking'; desenharConquistas(); return; }
     if (d.filtroMedalha) { filtroMedalhas = d.filtroMedalha; desenharJornal(); return; }
     if (d.resgatarTodasConquistas != null) {
       const prontas = R.CONQUISTAS.filter(c => !e.conquistas?.[c.id] && c.prog(e) >= c.meta);
@@ -6640,18 +7089,23 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         if (r) { totalCoins += r.coins || 0; totalVales += r.vales || 0; qtd++; }
       }
       if (qtd) {
-        showToast(`${qtd} medalhas resgatadas: +${fmt(totalCoins)} coins e +${totalVales} Vales!`, 'success', 3200);
+        tocarSomConquista({ raridade: 'rara' });
+        showToast(`${qtd} conquistas resgatadas: +${fmt(totalCoins)} coins e +${totalVales} Vales!`, 'success', 3200);
         atualizarBadgeJornal();
         desenharJornal();
+        if (cena === 'conquistas') { carregarConquistasServidor(true); desenharConquistas(); }
       }
       return;
     }
     if (d.resgatarConquista) {
       const r = await acao('resgatarConquista', { id: d.resgatarConquista }, ev, x => `+${fmt(x.coins)}`);
       if (r) {
-        showToast(`Conquista "${r.nome}": +${fmt(r.coins)} coins${r.vales ? ` e +${r.vales} ${r.vales === 1 ? 'Vale' : 'Vales'}` : ''}!`, 'success', 3200);
+        tocarSomConquista({ raridade: r.raridade || 'comum', pioneiroPos: r.pioneiroPos || null });
+        const pioTxt = r.pioneiroPos ? ` · ${MEDALHA_PIO[r.pioneiroPos]}` : '';
+        showToast(`Conquista "${r.nome}": +${fmt(r.coins)} coins${r.vales ? ` e +${r.vales} ${r.vales === 1 ? 'Vale' : 'Vales'}` : ''}${pioTxt}!`, 'success', 3600);
         atualizarBadgeJornal();
         desenharJornal();
+        if (cena === 'conquistas') { carregarConquistasServidor(true); desenharConquistas(); }
       }
       return;
     }
@@ -7562,7 +8016,18 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     localStorage.setItem(LS_MUS_ON, musicaOn ? '1' : '0');
     sincronizarMusicaFazenda();
   });
+  raiz.addEventListener('input', ev => {
+    const inp = ev.target.closest('[data-conq-comp-busca]');
+    if (!inp) return;
+    const pos = inp.selectionStart ?? inp.value.length;
+    buscaComp = inp.value;
+    desenharConquistas();
+    const novo = raiz.querySelector('[data-conq-comp-busca]');
+    if (novo) { novo.focus(); try { novo.setSelectionRange(pos, pos); } catch {} }
+  });
   raiz.addEventListener('change', ev => {
+    const ordSel = ev.target.closest('[data-conq-comp-ordem]');
+    if (ordSel) { ordemComp = ordSel.value; desenharConquistas(); return; }
     const sel = ev.target.closest('[data-pedido-item-sel]');
     if (!sel) return;
     const inp = sel.closest('[data-pedido-form]')?.querySelector('[name="qtd"]');
