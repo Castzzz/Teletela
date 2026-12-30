@@ -619,13 +619,50 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
   // Segurar espaço/enter na máquina não vira autoclicker: só conta o aperto.
   slot.addEventListener('keydown', ev => { if (ev.repeat && (ev.key === ' ' || ev.key === 'Enter')) ev.preventDefault(); });
 
+  // Segurar o clique do mouse/toque na alavanca (quando tiver upgrade Mola/Motor)
+  let holdDelay = 0, holdInt = 0, holdX = 0, holdY = 0, holdAtivo = false;
+  function pararSegurar() {
+    if (!holdAtivo && !holdDelay && !holdInt) return;
+    holdAtivo = false;
+    clearTimeout(holdDelay); holdDelay = 0;
+    clearInterval(holdInt); holdInt = 0;
+    slot.classList.remove('segurando');
+  }
+  slot.addEventListener('pointerdown', ev => {
+    if (ev.button != null && ev.button !== 0) return;
+    const e = estado();
+    const cps = K.velocidadeSegurar(e?.clicker);
+    if (cps <= 0) return;
+    pararSegurar();
+    holdAtivo = true;
+    holdX = ev.clientX; holdY = ev.clientY;
+    const intervalo = Math.max(85, Math.round(1000 / cps));
+    holdDelay = setTimeout(() => {
+      holdDelay = 0;
+      if (!holdAtivo) return;
+      slot.classList.add('segurando');
+      clicar({ clientX: holdX, clientY: holdY });
+      holdInt = setInterval(() => {
+        if (!holdAtivo || document.hidden || !slot.isConnected) { pararSegurar(); return; }
+        clicar({ clientX: holdX, clientY: holdY });
+      }, intervalo);
+    }, 180);
+  });
+  slot.addEventListener('pointermove', ev => { if (holdAtivo) { holdX = ev.clientX; holdY = ev.clientY; } });
+  slot.addEventListener('pointerup', pararSegurar);
+  slot.addEventListener('pointercancel', pararSegurar);
+  slot.addEventListener('pointerleave', pararSegurar);
+  window.addEventListener('pointerup', pararSegurar);
+  window.addEventListener('blur', pararSegurar);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pararSegurar(); });
+
   // ---- Desenho ----
   function desenharContador() {
     const e = estado();
     if (!e?.clicker) return;
     const t = agora(), c = e.clicker;
     const real = fatAgora(e, t);
-    if (fatVisual == null || real < fatVisual || Math.abs(real - fatVisual) <= Math.max(0.5, real * 0.0015)) {
+    if (!Number.isFinite(fatVisual) || real < fatVisual || Math.abs(real - fatVisual) <= Math.max(0.5, real * 0.0015)) {
       fatVisual = real;
     } else {
       fatVisual += (real - fatVisual) * 0.28;
@@ -900,7 +937,8 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     ultGiros = giros;
     ultSetes = setes;
     const dicaEl = $('.ck-slot-dica');
-    por(dicaEl, `<b>7-7-7</b> (${Math.round(K.chance777(c) * 100)}%) paga <b>${m7}×</b>${giros ? ` · <span class="ck-giros-num">${giros.toLocaleString('pt-BR')}</span> giros (<span class="ck-setes-num">${setes}× 777</span>)` : ''}`);
+    const cpsHold = K.velocidadeSegurar(c);
+    por(dicaEl, `<b>7-7-7</b> (${Math.round(K.chance777(c) * 100)}%) paga <b>${m7}×</b>${giros ? ` · <span class="ck-giros-num">${giros.toLocaleString('pt-BR')}</span> giros (<span class="ck-setes-num">${setes}× 777</span>)` : ''}${cpsHold ? ` · <span class="ck-hold-tag" title="Mantenha o clique pressionado na alavanca para puxar automaticamente">Segurar <b>${cpsHold}/s</b></span>` : ''}`);
     if (subiuGiro) {
       const gNum = dicaEl?.querySelector('.ck-giros-num');
       if (gNum) { gNum.classList.remove('pulso'); void gNum.offsetWidth; gNum.classList.add('pulso'); }

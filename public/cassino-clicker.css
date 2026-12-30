@@ -1027,6 +1027,13 @@ html.pause-in-background:is(.app-unfocused, .app-hidden) .ck-chamado { animation
   100% { transform: scale(1) rotateY(360deg); }
 }
 
+.ck-slot.segurando {
+  box-shadow: 0 0 0 2px #fee761, 0 0 18px rgb(254 231 97 / 45%);
+}
+.ck-hold-tag {
+  color: #fde68a;
+  font-weight: 600;
+}
 .ck-giros-num, .ck-setes-num {
   display: inline-block; transform-origin: 50% 60%; will-change: transform;
   font-variant-numeric: tabular-nums;

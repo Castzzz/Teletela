@@ -1019,3 +1019,27 @@ test('6.2.2: o desconto do Maitre só vale quando ninguém ativo produz o Prato 
   assert.equal(produtoresHarm.trigo, 1, 'a Ana joga e planta trigo');
   assert.equal(produtoresHarm.vinho_art, 0, 'prato avançado ainda sem produtor');
 });
+
+test('upgrades de segurar o clique na alavanca (Mola → Sobrecarga) escalam de 3/s até 11/s em ordem', () => {
+  const c = K.novoClicker(T0);
+  assert.equal(K.velocidadeSegurar(c), 0);
+  assert.equal(K.melhoriaLiberada(c, 'mola1'), false);
+  c.stats.cliques = 200;
+  assert.equal(K.melhoriaLiberada(c, 'mola1'), true);
+  assert.equal(K.melhoriaLiberada(c, 'mola2'), false);
+  c.fat = 1e15;
+  assert.equal(K.acoesClicker.melhoria(c, 'mola1').ok, true);
+  assert.equal(K.velocidadeSegurar(c), 3);
+  assert.ok(Number.isFinite(K.valorClique(c, {}, T0)) && K.valorClique(c, {}, T0) > 0, 'mola1 não pode deixar valorClique NaN');
+  c.stats.cliques = 20000;
+  // mola3 exige mola2 comprada antes
+  assert.equal(K.melhoriaLiberada(c, 'mola3'), false);
+  assert.equal(K.acoesClicker.melhoria(c, 'mola2').ok, true);
+  assert.equal(K.velocidadeSegurar(c), 5);
+  assert.equal(K.acoesClicker.melhoria(c, 'mola3').ok, true);
+  assert.equal(K.velocidadeSegurar(c), 7);
+  assert.equal(K.acoesClicker.melhoria(c, 'mola4').ok, true);
+  assert.equal(K.velocidadeSegurar(c), 9);
+  assert.equal(K.acoesClicker.melhoria(c, 'mola5').ok, true);
+  assert.equal(K.velocidadeSegurar(c), 11);
+});
