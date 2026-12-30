@@ -367,7 +367,8 @@ async function jogar({ perfil, semente, sete, seteAtual, legado = {} }) {
     K.chegar(e.clicker, t - e.visto, t); e.visto = t; ganhoSessao = 0;
     if (gastosDoDia !== d) { gastosDoDia = d; novoDia(); }
     faz('bar', () => A.coletar(e));
-    if (d > 0 && (e.stats?.colheitas || 0) && p.fazenda && R.marcoFazenda(e) >= 5) A.contratarMinistro(e, 'lucro', t);
+    if (d > 0 && (e.stats?.colheitas || 0) && p.fazenda && R.marcoFazenda(e) >= R.MINISTRO.marco) A.contratarMinistro(e, 'lucro', t);
+    if (e.niveis.despenseiro && !e.limitesDespensa) for (const k of ['ovo', 'mel', 'leite', 'acucar', 'farinha']) A.limiteDespensa(e, k, 80);
     let resto = 0; limite = minutos * 2; // umas 2 rodadas por minuto de sessão
     if (p.antes) apostar((ganhoSessao + sobraDeOntem) * p.aposta);
     for (let m = 0; m < minutos; m += 2) {

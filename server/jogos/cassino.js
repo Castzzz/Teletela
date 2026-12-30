@@ -529,9 +529,64 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     }
     return out;
   }
+  // ---- Central de Conquistas ----
+  function jogadoresAtivosConq(t, chaveEu = null) {
+    const reais = [...jogadores].filter(([k, j]) => !Object.hasOwn(DEMOS, k) && (k === chaveEu || joga(k, j, t)));
+    return teste && reais.length < 2 ? [...reais, ...[...jogadores].filter(([k]) => Object.hasOwn(DEMOS, k))] : reais;
+  }
+  // Quando a pessoa fez: undefined = não fez, 0 = fez antes de a data ser guardada (conta como mais antiga).
+  const conqFazEm = (e, id) => e.conqEm?.[id];
+  const conqCasEm = (e, id) => { const v = e.clicker?.conq?.[id]; return v ? (typeof v === 'number' ? v : 0) : undefined; };
+  function posicaoPioneiro(emDe, id, chaveEu, t) {
+    const meu = emDe(jogadores.get(chaveEu).estado, id);
+    if (!meu) return null; // sem data não dá pra saber a ordem
+    let pos = 1;
+    for (const [k, j] of jogadoresAtivosConq(t, chaveEu)) if (k !== chaveEu && emDe(j.estado, id) < meu) pos++;
+    return pos <= 3 ? pos : null;
+  }
+  function conquistasServidorResumo(chaveEu, t) {
+    const ativos = jogadoresAtivosConq(t, chaveEu);
+    const raridade = {};
+    const lista = ativos.map(([k, j]) => {
+      const e = j.estado;
+      R.anotarConquistas(e, t);
+      const faz = {}, cas = {};
+      let raras = 0, lendarias = 0, totalFaz = 0, totalImp = 0;
+      const anotar = (lado, id, em, rar) => {
+        if (rar === 'rara') raras++; else if (rar === 'lendaria') lendarias++;
+        (raridade[`${lado}:${id}`] ??= { qtd: 0, pct: 0, quem: [] }).quem.push({ chave: k, em });
+      };
+      for (const c of R.CONQUISTAS) {
+        const em = conqFazEm(e, c.id);
+        if (em == null) continue;
+        faz[c.id] = em;
+        if (c.cat === 'imperio') totalImp++; else totalFaz++;
+        anotar('faz', c.id, em, R.raridadeConquistaFaz(c));
+      }
+      for (const [id, q] of Object.entries(R.CK.CONQUISTAS)) {
+        const em = conqCasEm(e, id);
+        if (em == null) continue;
+        cas[id] = em;
+        anotar('cas', id, em, R.CK.raridadeConquistaCas(q));
+      }
+      const totalCas = Object.keys(cas).length;
+      return { ...perfilMeta(k), ehEu: k === chaveEu, fazenda: faz, cassino: cas,
+        totalFaz, totalImp, totalCas, total: totalFaz + totalImp + totalCas, raras, lendarias, pioneiras: 0 };
+    });
+    const porChave = new Map(lista.map(j => [j.chave, j]));
+    for (const r of Object.values(raridade)) {
+      r.quem.sort((a, b) => a.em - b.em);
+      r.qtd = r.quem.length;
+      r.pct = Math.round(r.qtd / ativos.length * 100);
+      for (const p of r.quem.slice(0, 3)) if (p.em) porChave.get(p.chave).pioneiras++;
+    }
+    lista.sort((a, b) => b.total - a.total || b.lendarias - a.lendarias || b.raras - a.raras);
+    return { totalJogadores: ativos.length, totalPossivel: R.CONQUISTAS.length + Object.keys(R.CK.CONQUISTAS).length, raridade, eu: chaveEu, jogadores: lista };
+  }
   function resposta(chave, nome) {
     const j = pegar(chave, nome);
     const t = agora();
+    R.anotarConquistas(j.estado, t);
     return { estado: visao(j), carteira: fichas.resumo(chave, nome), agora: t, teste,
       temporada: { numero: temporada.numero, fim: faltaRecomecar()[0]?.em ?? temporada.fim }, fimTemporada: j.fimTemporada || null, recomeco: j.recomeco || null,
       vilaResumo: vilaWidgetResumo(chave), produtoresHarm: calcularProdutoresHarm(t) };
@@ -573,7 +628,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     return novo;
   }
   const joga = (k, j, t) => Object.hasOwn(DEMOS, k) || R.jogouNaTemporada(j.estado) || t - (j.jogouEm || 0) < AMIGO_SOME;
-  // Quem já fez cada conquista: as mesmas pessoas da lista de amigos, mais a própria conta.
+  // Só pros apps até a 6.2.3 (aba Amigos → Conquistas); do 6.2.4 em diante é a Central (conquistasServidor).
   function conquistasDeTodos(chave) {
     const t = agora();
     return [...jogadores].filter(([k, j]) => k === chave || joga(k, j, t))
@@ -945,7 +1000,16 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
             break;
           } else return cb({ erro: 'Ação inválida.' });
           r = R.acoes.clicker(j.estado, op, args, t);
-          if (r.ok) salvar();
+          if (r.ok) {
+            if (r.novas?.length) {
+              r.pioneiros = {};
+              for (const cid of r.novas) {
+                const pos = posicaoPioneiro(conqCasEm, cid, chave, t);
+                if (pos) r.pioneiros[cid] = pos;
+              }
+            }
+            salvar();
+          }
           break;
         }
         case 'patrocinio':
@@ -1185,7 +1249,10 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
         case 'resgatarConquista':
           if (typeof p.id !== 'string') return cb({ erro: 'Conquista inválida.' });
           r = rodar(e => R.acoes.resgatarConquista(e, p.id), { gravarJa: true });
+          if (r.ok) { R.anotarConquistas(j.estado, t); r.pioneiroPos = posicaoPioneiro(conqFazEm, p.id, chave, t); }
           break;
+        case 'conquistasServidor':
+          return cb({ ok: true, ...conquistasServidorResumo(chave, t) });
         case 'resgatarMutirao': {
           const mAtual = garantirMutirao();
           const alvo = (mutiraoAnterior && (mutiraoAnterior.contribuicoes?.[chave] || 0) >= 1 && !mutiraoAnterior.resgatados?.[chave])
@@ -1223,6 +1290,9 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
           break;
         case 'diretrizMinistro':
           r = rodar(e => R.acoes.diretrizMinistro(e, p.diretriz, t), { gravarJa: false }); break;
+        case 'limiteDespensa':
+          if (!de(R.ITENS, p.item)) return cb({ erro: 'Escolha o item.' });
+          r = rodar(e => R.acoes.limiteDespensa(e, p.item, p.limite), { gravarJa: false }); break;
         case 'travarBar':
           if (!de(R.COZINHA, p.item)) return cb({ erro: 'Escolha o prato.' });
           r = rodar(e => R.acoes.travarBar(e, p.item), { gravarJa: false }); break;

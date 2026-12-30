@@ -1788,7 +1788,7 @@ test('6.0: baú misterioso em visitas, conquistas e reviver árvore contando aju
   assert.ok(R.conquistasProntas(e) >= 1);
   const cRes = R.acoes.resgatarConquista(e, 'baus', t);
   assert.equal(cRes.ok, true);
-  assert.equal(e.conquistas.baus, true);
+  assert.ok(e.conquistas.baus);
   assert.equal(R.acoes.resgatarConquista(e, 'baus', t).ok, false, 'não resgata 2x');
   // Reviver árvore conta na estatística de ajudas
   const ajudasAntes = e.stats.ajudas || 0;
@@ -2456,6 +2456,28 @@ test('6.0: Ministro da Colheita (Automação Progressiva M3->M4->M5, contrato 24
   assert.equal(R.ministroAtivo(e, t24), true);
 });
 
+test('Central de Conquistas: raridade por dificuldade, timestamp, pioneiros (1º/2º/3º) e comparação entre amigos', () => {
+  const { conectar } = montar({ teste: true });
+  const ana = conectar('Ana');
+  const bob = conectar('Bob');
+  ana.pedir('ver');
+  bob.pedir('ver');
+  ana.pedir('plantar', { i: 0, cultura: 'trigo' });
+  bob.pedir('plantar', { i: 0, cultura: 'trigo' });
+
+  // Raridade por dificuldade: safra_1 é comum, colheita_10k é lendária
+  const safra1 = R.CONQUISTAS.find(c => c.id === 'safra_1');
+  const colheita10k = R.CONQUISTAS.find(c => c.id === 'colheita_10k');
+  assert.equal(R.raridadeConquistaFaz(safra1), 'comum');
+  assert.equal(R.raridadeConquistaFaz(colheita10k), 'lendaria');
+
+  const res = ana.pedir('conquistasServidor');
+  assert.equal(res.ok, true);
+  assert.equal(res.totalJogadores, 2, 'só conta jogadores reais ativos (exclui demos)');
+  assert.ok(res.totalPossivel > 60, 'soma conquistas da Fazenda/Império + Cassino');
+  assert.ok(res.jogadores.some(j => j.ehEu), 'marca o próprio jogador');
+});
+
 test('6.0: melhorias nos cercados (5 níveis com Marco por animal: Galinheiro M1..M4, Curral M4..M5)', () => {
   const t0 = Date.UTC(2026, 11, 6, 12);
   const e = R.novoEstado(t0);
@@ -2843,4 +2865,82 @@ test('conquistas: a turma vê quem fez cada uma, sem os números de ninguém', (
   assert.ok(R.conquistasFeitas(e).faz.includes('safra_1'));
   e.stats.colheitas = 0; e.conquistas.safra_1 = true;
   assert.ok(R.conquistasFeitas(e).faz.includes('safra_1'));
+});
+
+test('Central de Conquistas: a data é a de quando bateu a meta, e quem fez antes de ter data não perde o lugar', () => {
+  const { conectar, passar } = montar({ perfilDe: () => ({ cor: '#f00', avatarV: 7 }) });
+  const ana = conectar('Ana'); ana.pedir('ver');
+  const e = R.novoEstado(Date.UTC(2026, 10, 25, 15));
+  delete e.conqEm; e.stats.colheitas = 5000;
+  R.anotarConquistas(e, 1e12);
+  assert.equal(e.conqEm.safra_1, 0, 'já estava feita: sem data');
+  e.stats.ajudas = 50; R.anotarConquistas(e, 2e12);
+  assert.equal(e.conqEm.ajudas, 2e12, 'daqui pra frente guarda quando fez');
+  R.anotarConquistas(e, 3e12);
+  assert.equal(e.conqEm.ajudas, 2e12, 'a data não muda depois');
+  passar(R.HORA);
+  const eu = ana.pedir('conquistasServidor').jogadores.find(j => j.ehEu);
+  assert.deepEqual([eu.nome, eu.cor, eu.avatarV], ['Ana', '#f00', 7], 'nome, cor e foto vão pra tela');
+});
+
+// Fazenda do Marco 3 com 6 galinhas, 4 abelhas e os três Mestres, como a do GG em 30/12.
+function fazendaM3(t0) {
+  const e = R.novoEstado(t0);
+  Object.assign(e, { marcoMax: 3, fichas: 1e6, vales: 50, visto: t0 });
+  Object.assign(e.niveis, { canteiros: 9, celeiro: 8, despensa: 7, moinho: 3, tratador: 1, fazendeiro: 2, bar: 1 });
+  for (const c of ['trigo', 'milho', 'cana', 'morango', 'laranja']) { e.culturas[c] = true; e.estoque[c] = 200; }
+  R.garantirFazenda(e, t0);
+  e.canteiros = e.canteiros.map((_, i) => ({ cultura: ['trigo', 'milho', 'cana', 'morango', 'laranja'][i % 5], plantado: t0 }));
+  e.bichos.galinha = Array.from({ length: 6 }, () => ({ comeu: t0 })); e.bichos.abelha = Array.from({ length: 4 }, () => ({ comeu: t0 }));
+  e.despensa = { racao: 40, ovo: 20, mel: 20, farinha: 10, acucar: 10 };
+  const recs = { moinho: ['racao', 'farinha', 'acucar'], padaria: ['pao', 'pao_mel', 'biscoito', 'broa_milho'], cafeteria: ['suco_morango', 'suco_laranja', 'cha_mel'] };
+  e.especialistas = {};
+  for (const [f, receitas] of Object.entries(recs)) { e.fabricas[f] = { fila: [] }; e.especialistas[f] = { pausado: false, receitas: [...receitas], meta: 10 }; }
+  return { e, recs };
+}
+test('6.2.4: Ministro não deixa faltar ração, não para as fábricas e devolve as receitas no fim', () => {
+  const t0 = Date.UTC(2026, 11, 30, 12);
+  const noite = dir => {
+    const { e, recs } = fazendaM3(t0);
+    if (dir) assert.equal(R.acoes.contratarMinistro(e, dir, t0).ok, true);
+    let fome = 0, n = 0;
+    for (let t = t0; t < t0 + 10 * R.HORA;) { t += 5 * R.MIN; R.avancar(e, t); n++; fome += [...e.bichos.galinha, ...e.bichos.abelha].filter(b => b.comeu == null).length / 10; }
+    return { e, recs, fome: fome / n, feitas: e.autoProducoes };
+  };
+  const sem = noite(null);
+  for (const dir of ['lucro', 'equilibrio']) {
+    const r = noite(dir);
+    assert.ok(r.fome < 0.05, `${dir}: bichos com fome ${(r.fome * 100).toFixed(0)}% do tempo`);
+    assert.ok(r.feitas >= sem.feitas, `${dir}: ${r.feitas} receitas contra ${sem.feitas} sem Ministro`);
+    assert.deepEqual(r.e.especialistas.padaria.dono, r.recs.padaria);
+    // o dono mexe nas dele com o Ministro trabalhando
+    assert.equal(R.acoes.configurarEspecialista(r.e, 'padaria', { receitas: ['pao'] }, r.e.ultimo).ok, true);
+    R.avancar(r.e, t0 + 25 * R.HORA);
+    assert.deepEqual(r.e.especialistas.padaria.receitas, ['pao'], 'fim do contrato: volta o que o dono marcou');
+    assert.deepEqual(r.e.especialistas.moinho.receitas, r.recs.moinho);
+    assert.equal(r.e.especialistas.moinho.dono, undefined);
+  }
+});
+test('6.2.4: Despenseiro libera no Marco 3, vende só o que passa do limite e o dinheiro não ocupa o cofre', () => {
+  const t0 = Date.UTC(2026, 11, 30, 12);
+  const { e } = fazendaM3(t0);
+  assert.match(R.acoes.limiteDespensa(e, 'ovo', 40).erro, /Despenseiro/);
+  e.marcoMax = 2; assert.match(R.acoes.melhorar(e, 'despenseiro').erro, /Marco 3/); e.marcoMax = 3;
+  assert.equal(R.acoes.melhorar(e, 'despenseiro').ok, true);
+  assert.equal(R.acoes.limiteDespensa(e, 'ovo', 41).ok, false, 'só os valores da lista');
+  assert.equal(R.acoes.limiteDespensa(e, 'constructor', 40).ok, false);
+  e.despensa.ovo = 100; e.despensa.mel = 500; e.carga = null;
+  const cofre = e.cofre, r = R.acoes.limiteDespensa(e, 'ovo', 40);
+  assert.equal(r.vendidos, 60);
+  assert.deepEqual([e.despensa.ovo, e.despensa.mel, e.cofre], [40, 500, cofre], 'sem limite não vende, e o cofre fica igual');
+  assert.equal(e.caixaDespensa, 60 * R.ITENS.ovo.valor * R.VENDA_DIRETA);
+  const antes = e.fichas, col = R.acoes.coletar(e);
+  assert.equal(e.fichas - antes, col.valor); assert.equal(e.caixaDespensa, 0);
+  // um pedido maior que o limite segura o item até entregar
+  e.carga = { caixas: [{ item: 'ovo', qtd: 70, cheia: false }] }; e.despensa.ovo = 100;
+  assert.equal(R.acoes.limiteDespensa(e, 'ovo', 20).vendidos, 30);
+  // e a ração dos bichos nunca é vendida, mesmo com limite baixo
+  e.despensa.racao = 500; R.acoes.limiteDespensa(e, 'racao', 20);
+  assert.ok(e.despensa.racao >= R.racaoPorHora(e, e.ultimo) * 4);
+  assert.equal(R.acoes.limiteDespensa(e, 'ovo', 0).ok, true); assert.equal(e.limitesDespensa.ovo, undefined);
 });

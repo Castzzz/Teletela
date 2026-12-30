@@ -52,7 +52,7 @@ const bonusPct = v => `+${Math.round(v * 100)}%`;
 const listaNomes = ids => ids.map(id => K.MAQ[id].nome).join(ids.length > 2 ? ', ' : ' e ').replace(/, ([^,]*)$/, ' e $1');
 const TOTAL_CONQ = Object.keys(K.CONQUISTAS).length;
 
-export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast, voar, tocar, fx, teste, visivel, editando, abrirLoja, abrirCardapio, andar, irAndar, visita = () => null }) {
+export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast, voar, tocar, fx, teste, visivel, editando, abrirLoja, abrirCardapio, andar, irAndar, visita = () => null, aoConquista = null }) {
   // cliques ainda não mandados e os que estão a caminho (somam no contador até a resposta chegar)
   let pend = 0, pendValor = 0, enviando = 0, enviandoN = 0, timerLote = 0, sementeVista = null;
   let qtd = 1; // 1, 10, 100 ou 'max' nas compras do painel
@@ -218,7 +218,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     enviando = 0; enviandoN = 0;
     desenhar(); // a resposta desenhou com estes cliques contados em dobro, e o botão de comprar acendia sem ter F$
     if (r?.fazendaMin) mostrarBoostFazenda(`Fazenda +${r.fazendaMin} min!`, '7-7-7 adiantou plantações e fábricas');
-    if (r?.novas?.length) avisarConquistas(r.novas);
+    if (r?.novas?.length) avisarConquistas(r.novas, r.pioneiros);
     if (pend) timerLote = setTimeout(mandarCliques, 1000);
   }
   // Antes de comprar, os cliques pendentes têm que chegar (senão o F$ ainda não está lá).
@@ -229,8 +229,25 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       else await mandarCliques();
     }
   }
-  function avisarConquistas(ids) {
+  function avisarConquistas(ids, pioneiros = null) {
     if (!ids?.length) return;
+    if (aoConquista) {
+      for (const id of ids) {
+        const q = K.CONQUISTAS[id];
+        if (!q) continue;
+        aoConquista({
+          origem: 'cassino',
+          id,
+          nome: q.nome,
+          desc: q.desc || 'Conquista do Cassino desbloqueada',
+          bonusTxt: `+${Math.round((q.bonus || 0.01) * 100)}% F$/s`,
+          iconeHtml: iconeConquista(id, 38),
+          raridade: K.raridadeConquistaCas(q),
+          pioneiroPos: pioneiros?.[id] || null,
+        });
+      }
+      return;
+    }
     filaConq.push(...ids);
     proximoConqBanner();
   }
@@ -490,7 +507,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
       const fora = R.semLugar(estado(), id);
       showToast(fora ? `Mais uma mesa de ${nome.toLowerCase()}, mas não coube. Amplie o salão na Loja ou abra espaço em Editar.` : `Mais uma mesa de ${nome.toLowerCase()} no salão.`, fora ? 'info' : 'success', 3500);
     }
-    if (r.novas?.length) avisarConquistas(r.novas);
+    if (r.novas?.length) avisarConquistas(r.novas, r.pioneiros);
     desenhar();
     pulsarFps(fpsDepois - fpsAntes);
     if (subiuMesa) animarNovaMesa(id);
@@ -503,7 +520,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     const a = K.ANDAR[r.andar];
     fx?.estourarTela(window.innerWidth * 0.42, window.innerHeight * 0.42, 'confete', 24);
     showToast(`${a.nome} (${a.tema}) aberto! Libera ${listaNomes(liberaDo(a))}.`, 'success', 4500);
-    if (r.novas?.length) avisarConquistas(r.novas);
+    if (r.novas?.length) avisarConquistas(r.novas, r.pioneiros);
     irAndar(r.andar);
     desenhar();
   }
@@ -515,7 +532,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     if (!r) return;
     som.comprar();
     showToast(msg, 'success', 3000);
-    if (r.novas?.length) avisarConquistas(r.novas);
+    if (r.novas?.length) avisarConquistas(r.novas, r.pioneiros);
     desenhar();
     const eDepois = estado();
     pulsarFps(K.fpsAgora(eDepois.clicker, ctxDe(eDepois), agora()) - fpsAntes);
@@ -532,7 +549,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     fx?.voarCoinsHud(ox, oy, 6);
     voar(`+${r.coins.toLocaleString('pt-BR')} coins`, window.innerWidth * 0.5, window.innerHeight * 0.36, 'coin');
     showToast(`Câmbio: ${fmtF(r.preco)} F$ viraram ${r.coins.toLocaleString('pt-BR')} coins na carteira.`, 'success', 3500);
-    if (r.novas?.length) avisarConquistas(r.novas);
+    if (r.novas?.length) avisarConquistas(r.novas, r.pioneiros);
     desenhar();
   }
   async function patrocinar(id) {
@@ -574,7 +591,7 @@ export function criarClickerUI({ painel, cenaEl, estado, agora, acao, showToast,
     }
     if (r.tipo === 'fiscal' && !r.jeitinho) tocar.tom([[330, 0], [247, .12]], { onda: 'sawtooth', dura: .22, volume: .03 });
     else som.sete();
-    if (r.novas?.length) avisarConquistas(r.novas);
+    if (r.novas?.length) avisarConquistas(r.novas, r.pioneiros);
     desenhar();
   }
   // Botões do clicker (painel, salão e Loja). Devolve true se tratou.
