@@ -123,6 +123,12 @@ Object.assign(MELHORIAS, {
   dedo6:  { nome: 'Alavanca de ouro',       tipo: 'clique', pct: 0.01, cliques: 5e3,   custo: 10e9,  efeito: 'Clique ganha +1% do F$/s' },
   dedo7:  { nome: 'Alavanca de platina',    tipo: 'clique', pct: 0.01, cliques: 10e3,  custo: 10e12, efeito: 'Clique ganha +1% do F$/s' },
   dedo8:  { nome: 'Alavanca de diamante',   tipo: 'clique', pct: 0.01, cliques: 25e3,  custo: 10e15, efeito: 'Clique ganha +1% do F$/s' },
+  // Segurar o clique (hold-to-pull): puxa a alavanca automaticamente enquanto mantém o botão pressionado.
+  mola1:  { nome: 'Mola de retorno',        tipo: 'clique', segurar: 3,  cliques: 200,  custo: 2.5e3,  efeito: 'Segurar o clique puxa a alavanca a 3/s' },
+  mola2:  { nome: 'Engrenagem rápida',      tipo: 'clique', segurar: 5,  cliques: 1e3,  custo: 250e3,  req: 'mola1', efeito: 'Segurar o clique puxa a alavanca a 5/s' },
+  mola3:  { nome: 'Pistão pneumático',      tipo: 'clique', segurar: 7,  cliques: 3e3,  custo: 25e6,   req: 'mola2', efeito: 'Segurar o clique puxa a alavanca a 7/s' },
+  mola4:  { nome: 'Motor da alavanca',      tipo: 'clique', segurar: 9,  cliques: 8e3,  custo: 2.5e9,  req: 'mola3', efeito: 'Segurar o clique puxa a alavanca a 9/s' },
+  mola5:  { nome: 'Sobrecarga elétrica',    tipo: 'clique', segurar: 11, cliques: 20e3, custo: 250e9,  req: 'mola4', efeito: 'Segurar o clique puxa a alavanca a 11/s' },
   sete1:  { nome: 'Rolo calibrado',         tipo: 'sete', chance: 0.04, setes: 10,  custo: 7.777e3,  efeito: '7-7-7 sai mais vezes' },
   sete2:  { nome: 'Sete de ouro',           tipo: 'sete', mult: 3,      setes: 50,  custo: 777.777e3, efeito: '7-7-7 vale o triplo (em vez do dobro)' },
   sete3:  { nome: 'Rolo da sorte grande',   tipo: 'sete', chance: 0.04, setes: 200, custo: 77.777e6, efeito: '7-7-7 sai mais vezes' },
@@ -137,12 +143,21 @@ Object.assign(MELHORIAS, {
 });
 export const melhoriaLiberada = (c, id) => {
   const m = MELHORIAS[id];
+  if (m.req && !c.mel?.[m.req]) return false;
   if (m.tipo === 'maq' || m.tipo === 'guarda') return (c.maq[m.maq] || 0) >= m.tem;
   if (m.tipo === 'clique') return (c.stats.cliques || 0) >= m.cliques;
   if (m.tipo === 'sete') return (c.stats.setes || 0) >= m.setes;
   if (m.tipo === 'sorte') return (c.stats.eventos || 0) >= m.eventos;
   return true;
 };
+export function velocidadeSegurar(c) {
+  let v = 0;
+  for (const id of Object.keys(c?.mel || {})) {
+    const s = MELHORIAS[id]?.segurar || 0;
+    if (s > v) v = s;
+  }
+  return v;
+}
 
 // Gerente: sem ele, a máquina só fatura até OFFLINE_BASE depois da sua última visita.
 export const OFFLINE_BASE = 2 * HORA;
@@ -341,7 +356,7 @@ export function valorClique(c, ctx, t) {
   let base = CLIQUE_BASE, pct = 0;
   for (const [id, m] of Object.entries(MELHORIAS)) {
     if (m.tipo !== 'clique' || !c.mel[id]) continue;
-    if (m.dobra) base *= 2; else pct += m.pct;
+    if (m.dobra) base *= 2; else if (m.pct) pct += m.pct;
   }
   const v = base + pct * fpsBase(c, ctx);
   return v * multDe(c, 'azarao', t) * (ctx?.alavancaQuente ? 2 : 1) * (ctx?.arvoreClique || 1);
