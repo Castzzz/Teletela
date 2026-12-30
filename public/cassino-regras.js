@@ -1906,6 +1906,9 @@ export function racaoPorHora(e, t) {
   return q;
 }
 export const reservaRacao = (e, t) => Math.ceil(racaoPorHora(e, t) * RACAO_HORAS);
+// Milho que ainda falta virar ração pra fechar a reserva. O Ministro planta e guarda esse tanto.
+const milhoPorRacao = () => RECEITAS.racao.pede.milho / RECEITAS.racao.faz;
+const milhoDaRacao = (e, t) => Math.ceil(Math.max(0, reservaRacao(e, t) - quanto(e, 'racao')) * milhoPorRacao());
 // O que a Carga e o Banquete ainda pedem do item: com limite menor que o pedido, ele nunca juntaria.
 function pedidoAberto(e, k) {
   let q = 0;
@@ -3064,7 +3067,10 @@ const temIngredientes = (e, rec) => Object.entries(RECEITAS[rec].pede).every(([i
 const comFila = (e, f, rec) => Math.floor(quanto(e, rec)) + f.fila.filter(p => p.receita === rec).length * fazDe(e, rec);
 const faltaRacao = (e, f, t) => comFila(e, f, 'racao') < reservaRacao(e, t) && temIngredientes(e, 'racao');
 function escolherReceita(e, id, cfg, receitas) {
-  const pode = rec => RECEITAS[rec]?.fabrica === id && !erroMarco(e, 'receita', rec) && temIngredientes(e, rec);
+  // com o Ministro, broa e pizza não comem o milho que ainda falta virar ração
+  const guardaMilho = cfg.dono ? milhoDaRacao(e, e.ultimo) : 0;
+  const pode = rec => RECEITAS[rec]?.fabrica === id && !erroMarco(e, 'receita', rec) && temIngredientes(e, rec)
+    && !(guardaMilho && rec !== 'racao' && RECEITAS[rec].pede.milho && quanto(e, 'milho') < guardaMilho + RECEITAS[rec].pede.milho);
   const meta = cfg.meta || 0, n = receitas.length;
   if (meta === 0) {
     // Sem limite (∞): alterna em rodízio (round-robin) entre todas as receitas marcadas,
@@ -3371,6 +3377,19 @@ function operarMinistro(e, t, forcar = false) {
     }
   }
 
+  // Com pouca comida guardada, garante os canteiros de milho que os bichos comem por hora (até metade da roça).
+  // Troca primeiro os que ficam prontos antes, senão o milho só entraria depois de um abacaxi inteiro.
+  if (e.culturas?.milho && quanto(e, 'milho') < milhoDaRacao(e, t) + racaoPorHora(e, t) * milhoPorRacao()) {
+    const canteiros = e.canteiros.filter(Boolean), porHora = CULTURAS.milho.porcoes * HORA / tempoCultura(e, 'milho', t);
+    let faltam = Math.min(Math.ceil(canteiros.length / 2), Math.ceil(racaoPorHora(e, t) * milhoPorRacao() / porHora * 1.25))
+      - canteiros.filter(c => (c.proxima || c.cultura) === 'milho').length;
+    const pronto = c => c.plantado + tempoCultura(e, c.cultura, t);
+    for (const c of canteiros.filter(c => (c.proxima || c.cultura) !== 'milho').sort((a, b) => pronto(a) - pronto(b))) {
+      if (faltam-- <= 0) break;
+      c.proxima = 'milho'; log.canteiros++;
+    }
+  }
+
   // 4) Contabilidade da Despensa (M3: emergência >95% · M4: >82% com proteção · M5: proativa >70% -> 60%)
   if (totalDespensa(e) >= capD * nv.escoaDespensa) {
     let liberar = Math.max(1, Math.ceil(totalDespensa(e) - capD * nv.alvoDespensa));
@@ -3413,7 +3432,7 @@ function operarMinistro(e, t, forcar = false) {
       .sort((a, b) => b[1] - a[1]);
     for (const [k, q] of candidatos) {
       if (liberar <= 0) break;
-      const res = demanda[k] ? 28 : 18;
+      const res = Math.max(demanda[k] ? 28 : 18, k === 'milho' ? milhoDaRacao(e, t) : 0);
       const qtd = Math.min(liberar, Math.floor(q - res));
       if (qtd <= 0) continue;
       e.estoque[k] -= qtd;

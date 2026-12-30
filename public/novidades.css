@@ -41,6 +41,7 @@
 .nov-porco + .nov-porco { background-position: -48px -96px; }
 .nov-bar { background: linear-gradient(#5b2f33 0 74%, #e0a85c 74% 78%, #8a5230 78%); padding-bottom: 32px; }
 .nov-npc { width: 48px; height: 51px; background: url(cassino/npcs.png) calc(var(--n) * -48px) 0; }
+.nov-pessoa { width: 128px; height: 136px; background: var(--p) 0 0 / 384px 544px; }
 .nov-ceu { padding: 0; background: radial-gradient(circle at 50% 110%, #34306b, #14152f 70%); }
 .nov-ceu svg { width: 100%; height: 100%; }
 .nov-campo { align-items: center; padding: 0; background: url(colheita/fundo.png) center 70% / cover; }
@@ -57,6 +58,12 @@
 .nov-feltro { align-items: center; padding: 0; background: radial-gradient(ellipse at 50% 40%, #2f8a5b, #17533a); }
 .nov-feltro .nov-carta { margin-left: -56px; }
 .nov-fama { align-items: center; padding: 0; gap: 22px; background: radial-gradient(circle at 50% 50%, #8a5a1c, #3d2413 75%); }
+
+/* Só a versão de agora fica aberta; as outras ficam a um clique */
+.nov-antigas { margin-top: 12px; border-top: 1px solid var(--border-medium); }
+.nov-antigas > summary { padding: 14px 2px; color: var(--text-header); font-size: 15px; font-weight: 700; cursor: pointer; }
+.nov-antigas > h4 { margin: 18px 0 12px; color: var(--text-header); font-size: 17px; font-weight: 750; }
+.nov-capa-texto .btn-primary { margin-top: 16px; }
 
 /* O que é do app: ícone e texto, em duas colunas */
 .nov-linhas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 28px; }

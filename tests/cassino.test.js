@@ -2898,6 +2898,14 @@ function fazendaM3(t0) {
   for (const [f, receitas] of Object.entries(recs)) { e.fabricas[f] = { fila: [] }; e.especialistas[f] = { pausado: false, receitas: [...receitas], meta: 10 }; }
   return { e, recs };
 }
+test('6.2.4: no Marco 5 o milho não acaba de madrugada: o Ministro planta o da ração', async () => {
+  // Conta do simulador (2 h por dia) no fim do dia 11: 19 bichos, seis fábricas e quase tudo plantado com o que demora mais
+  const { t: t0, estado: e } = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('./dados/fazenda-dia-11.json', import.meta.url), 'utf8'));
+  let fome = 0, n = 0;
+  for (let t = t0; t <= t0 + 10 * R.HORA; t += 5 * R.MIN) { R.avancar(e, t); n++; fome += Object.values(e.bichos).flat().filter(b => b.comeu == null).length / 19; }
+  assert.ok(fome / n < 0.02, `passaram ${Math.round(fome / n * 100)}% da noite com fome`);
+  assert.ok(e.canteiros.filter(c => (c.proxima || c.cultura) === 'milho').length <= e.canteiros.length / 2, 'não vira tudo milho');
+});
 test('6.2.4: Ministro não deixa faltar ração, não para as fábricas e devolve as receitas no fim', () => {
   const t0 = Date.UTC(2026, 11, 30, 12);
   const noite = dir => {

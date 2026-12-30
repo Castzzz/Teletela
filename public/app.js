@@ -16,6 +16,7 @@ import { setupMicrophoneTest } from './microphone-test.js';
 import { PRESENCE_LABELS, normalizePresence, savedPresence } from './presence.js';
 import { setupServerBranding } from './server-branding.js';
 import { setupAvisoGeral } from './aviso-geral.js';
+import { setupTemporadaPopup } from './temporada-popup.js';
 import { setupSugestoes } from './sugestoes.js';
 import { cortarTexto, ligarBotaoSpoiler, nomeAnexo, partesSpoiler, semSpoiler, setupSpoilers, spoilerHtml } from './spoiler.js';
 import { setupSettingsLayout } from './settings-layout.js';
@@ -5938,7 +5939,7 @@ function setupPerformanceSelect() {
 }
 
 // Novidades da versão: mostra uma vez só (quem abre o app pela primeira vez vê o perfil, não isso)
-const WHATS_NEW_VERSION = '6.2.3';
+const WHATS_NEW_VERSION = '6.2.4';
 let whatsNewReturnFocus = null;
 
 function openWhatsNew(seen = 0, returnFocus = document.activeElement) {
@@ -9173,6 +9174,7 @@ function initApp() {
   renderChannelChat(appState.currentChannelId);
   updateVoiceLounge();
   setupAvisoGeral({ socket, state: appState, showToast, urlDaSala: chatAssetUrl, abrirImagem });
+  setupTemporadaPopup({ socket, prefs, savePrefs, novato: isFirstRun });
   setupSugestoes({ socket, state: appState, showToast, versao: WHATS_NEW_VERSION, urlDaSala: chatAssetUrl, abrirImagem });
   setupServerBranding({ socket, state: appState, serverUrl: SERVER_URL, canManage: () => hasPermission(appState, 'manageServer'), showToast });
   setupSettingsLayout();

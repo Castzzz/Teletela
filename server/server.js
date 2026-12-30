@@ -1895,12 +1895,15 @@ const apostas = criarApostas({ io, channels, fichas, isOwner: u => permissions.i
 // Cada jogo devolve o que está em jogo. Um que falhe não pode segurar a virada nem o desligamento.
 const semTravar = lista => { for (const fn of lista) try { fn(); } catch (err) { console.error('[Jogos] Não devolveu uma rodada:', err); } };
 const devolverRodadas = () => semTravar([mesas21, mesasPoker, mesasRoleta, aviaozinho, mesasDados, mesasCavalos, mesasBacara, mesasXadrez].map(jogo => () => jogo.encerrarRodadas()));
+// Popup da temporada pra quem está com o app aberto. Virou com o servidor desligado? `cassino` ainda nem existe,
+// mas também não tem ninguém conectado: cada um recebe ao entrar.
+const avisarTemporada = () => { if (io.sockets.sockets.size) io.emit('temporada', cassino.temporada()); };
 const cassino = criarCassino({ io, fichas, diretorio: DATA_DIR, teste: process.env.TELINHA_CASSINO_TESTE === '1', relancamento: '5.2.0', recomecos: RECOMECOS,
   aoGanhar: (chave, valor) => placar.registrarCassino(chave, valor),
   antesDeVirar: () => { devolverRodadas(); semTravar([() => apostas.encerrarTodas(), () => comilanca.encerrarVaquinhas()]); },
   // Fecha o pódio na hora e mostra as medalhas pra quem está com o app aberto.
-  aoVirarTemporada: numero => { placar.premiar(numero); if (io.sockets.sockets.size) broadcastChannels(); },
-  aoRecomecar: numero => { placar.recomecar(numero); comilanca.renovarPresente(); portais.renovarPresente(); },
+  aoVirarTemporada: numero => { placar.premiar(numero); if (io.sockets.sockets.size) broadcastChannels(); avisarTemporada(); },
+  aoRecomecar: numero => { placar.recomecar(numero); comilanca.renovarPresente(); portais.renovarPresente(); avisarTemporada(); },
   // Foto e cor do perfil pra mostrar o amigo no balcão da fazenda (sem expor dados da conta).
   perfilDe: (memberId) => {
     if (!/^[a-f0-9-]{36}$/.test(memberId)) return null;
@@ -2307,6 +2310,7 @@ io.on('connection', (socket) => {
 
   // Admin: define ou tira a senha da sala. Quem está conectado recebe a nova e guarda.
   socket.emit('room-info', roomInfoFor(user));
+  socket.emit('temporada', cassino.temporada());
   refreshPresence(user, true);
   socket.on('admin-reset-members', safeHandler((_rawPayload, maybeCallback) => {
     const cb = safeCallback(maybeCallback);
