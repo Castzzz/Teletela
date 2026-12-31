@@ -42,7 +42,7 @@ app.whenReady().then(async () => {
   const R = await import('../public/cassino-regras.js'), plantar = R.acoes.plantar;
   R.acoes.plantar = (e, ...resto) => {
     R.acoes.plantar = plantar;
-    e.marcoMax = 3; e.fichas = 60000; e.niveis.despensa = 7; e.niveis.fazendeiro = 1; e.niveis.tratador = 1;
+    e.marcoMax = 3; e.fichas = 60000; e.vales = 5; e.niveis.despensa = 7; e.niveis.fazendeiro = 1; e.niveis.tratador = 1;
     Object.assign(e.despensa, { ovo: 230, mel: 170, racao: 90, pao: 12, farinha: 20 });
     return plantar(e, ...resto);
   };
@@ -88,6 +88,18 @@ app.whenReady().then(async () => {
   await js(win, 'document.documentElement.dataset.theme = "claro";void 0'); win.setSize(1100, 760); await wait(500);
   assert.ok(await js(win, cabe), 'cabem em 1100'); await print(win, 'desp-3-claro');
   await click(win, '.cassino-coletar'); await until(win, '/^\\d$/.test(document.querySelector(".cassino-cofre-valor").textContent)');
+  // Cartão do Ministro: curto, quase da altura do Fazendeiro ao lado, antes e depois de contratar
+  win.setSize(1920, 1080); await js(win, 'document.documentElement.dataset.theme = "escuro";void 0');
+  const cartaoMin = '[...document.querySelectorAll(".loja-cartao")].find(c => c.querySelector("[data-contratar-ministro]"))';
+  for (const [tema, w, h, quando] of [['escuro', 1920, 1080, 'livre'], ['escuro', 1920, 1080, 'contratado'], ['claro', 1366, 768, 'contratado']]) {
+    await js(win, `document.documentElement.dataset.theme = "${tema}";void 0`); win.setSize(w, h); await wait(300);
+    await click(win, '[data-abrir-loja]'); await wait(200); await click(win, '.cassino-loja-abas [data-loja-aba="melhorias"]'); await until(win, `Boolean(${cartaoMin})`);
+    if (quando === 'contratado' && await js(win, `/3\\.500/.test(${cartaoMin}.textContent)`)) { await js(win, `${cartaoMin}.querySelector('[data-contratar-ministro]').click()`); await until(win, `/Contratado/.test(${cartaoMin}.textContent)`); }
+    const m = await js(win, `(() => { const c = ${cartaoMin}, i = c.querySelector('.loja-info'), f = [...document.querySelectorAll('.loja-cartao')].find(x => x !== c && /Fazendeiro/.test(x.textContent)); return { ministro: i.scrollHeight, largo: i.scrollWidth - i.clientWidth, altura: c.offsetHeight, fazendeiro: f?.offsetHeight, dirs: c.querySelectorAll('.ministro-dir-btn').length }; })()`);
+    console.log('ministro', tema, quando, JSON.stringify(m)); await print(win, `min-${tema}-${quando}`);
+    assert.ok(m.largo <= 1 && m.altura <= 330 && m.dirs === 2, JSON.stringify(m));
+    await js(win, 'document.querySelector("[data-fechar-loja]")?.click();void 0'); await wait(200);
+  }
   assert.deepEqual(erros, []);
   console.log('Despenseiro ok');
   app.exit(0);

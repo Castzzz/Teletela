@@ -3149,10 +3149,10 @@ export const MINISTRO = {
   ciclo: 15 * MIN,
 };
 export const MINISTRO_DIRETRIZES = {
-  lucro:      { nome: 'Lucro máximo',        desc: 'Prioriza culturas e receitas de maior ganho por hora.' },
-  entregas:   { nome: 'Foco em entregas',    desc: 'Direciona canteiros e fábricas pro que falta no Comboio e Banquete.' },
-  equilibrio: { nome: 'Estoque equilibrado', desc: 'Mantém celeiro e despensa variados pro Balcão e Pedidos.' },
-  cassino:    { nome: 'Abastecer Cassino',   desc: 'Prioriza os pratos favoritos da Harmonização dos andares abertos e o cardápio do Bar.' },
+  lucro:      { nome: 'Lucro máximo',        curto: 'Lucro',    faz: 'Planta e produz o que dá mais coins.', desc: 'Prioriza culturas e receitas de maior ganho por hora.' },
+  entregas:   { nome: 'Foco em entregas',    curto: 'Entregas', faz: 'Faz primeiro o que a Carga e o Banquete pedem.', desc: 'Direciona canteiros e fábricas pro que falta no Comboio e Banquete.' },
+  equilibrio: { nome: 'Estoque equilibrado', curto: 'Estoque',  faz: 'Guarda um pouco de tudo pros pedidos.', desc: 'Mantém celeiro e despensa variados pro Balcão e Pedidos.' },
+  cassino:    { nome: 'Abastecer Cassino',   curto: 'Cassino',  faz: 'Faz os pratos favoritos do cassino e do Bar.', desc: 'Prioriza os pratos favoritos da Harmonização dos andares abertos e o cardápio do Bar.' },
 };
 export const ministroAtivo = (e, agora) => Boolean(e?.ministro?.ate && e.ministro.ate > agora);
 
