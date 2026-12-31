@@ -53,7 +53,7 @@ app.whenReady().then(async () => {
   // Novidades: só a versão de agora aberta
   await js(ana, 'document.querySelectorAll(".modal-backdrop").forEach(x=>x.classList.add("hidden"));document.querySelector("#btn-home-whats-new").click();void 0');
   assert.equal(await js(ana, 'document.querySelector(".nov-antigas").open'), false);
-  assert.equal(await js(ana, '[...document.querySelectorAll("#modal-whats-new .nov-atual > h4")].map(h => h.textContent).join()'), 'Novo na 6.2.5');
+  assert.equal(await js(ana, '[...document.querySelectorAll("#modal-whats-new .nov-atual > h4")].map(h => h.textContent).join()'), 'Novo na 6.2.6');
   assert.ok(await js(ana, '[...document.querySelectorAll("#modal-whats-new .whats-new-older")].length > 40 && document.querySelector("#modal-whats-new .whats-new-creditos").offsetHeight > 0'), 'os créditos ficam sempre à vista');
   assert.equal(await js(ana, imagens('#modal-whats-new')), ''); assert.ok(await js(ana, cabe('#modal-whats-new'))); await print(ana, 'pop-1-novidades');
   // Virou com as Novidades abertas: espera fechar
