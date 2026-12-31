@@ -3349,7 +3349,26 @@ body.theme-light .cassino-jornal-caixa {
 }
 .ministro-dir-btn:hover { border-color: #f5c542; }
 .ministro-dir-btn.ativo { border-color: #f5c542; background: rgb(245 197 66 / 18%); color: var(--text-header); }
+/* Marco 5: as quatro na mesma linha, senão o cartão cresce e os vizinhos ficam com um vazio */
+.ministro-dirs:has(> :nth-child(4)) { flex-wrap: nowrap; gap: .18rem; }
+.ministro-dirs:has(> :nth-child(4)) .ministro-dir-btn { padding-inline: .1rem; font-size: .72rem; }
 .ministro-faz { margin: .1rem 0 0; color: var(--text-muted); font-size: .78rem; line-height: 1.35; }
+/* Explicação completa: linha inteira embaixo da equipe, pra não esticar os cartões vizinhos */
+.ministro-detalhes {
+  grid-column: 1 / -1; padding: .6rem .9rem .8rem; border: 6px solid transparent;
+  border-image: var(--px-card-jogo) 6 fill / 6px stretch; color: var(--text-normal);
+}
+.ministro-detalhes header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .6rem; }
+.ministro-detalhes header strong { color: var(--text-header); font: 400 1.15rem/1.2 var(--px-fonte); }
+.ministro-colunas { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem 1.4rem; }
+.ministro-colunas h4 { margin: 0 0 .4rem; color: var(--text-header); font-size: .88rem; }
+.ministro-colunas ul + h4 { margin-top: .9rem; }
+.ministro-colunas ul { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.ministro-colunas li { font-size: .82rem; line-height: 1.4; }
+.ministro-colunas li > b { display: block; color: var(--text-header); }
+.ministro-colunas li > span { color: var(--text-muted); }
+.ministro-colunas li > span b { color: var(--text-header); }
+.ministro-colunas li.atual { margin-left: -.6rem; padding-left: calc(.6rem - 3px); border-left: 3px solid #f5c542; }
 .cercado-nv-tag {
   margin-left: .35rem; padding: .08rem .42rem; border-radius: 999px; font-size: .68rem; font-weight: 800;
   background: color-mix(in srgb, #f5c542 20%, var(--bg-secondary, var(--faz-papel)));

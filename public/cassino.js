@@ -755,6 +755,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   const abasLoja = modo => modo === 'cassino' && e?.clicker ? ABAS_CLICKER : ABAS_LOJA[modo];
   // Com o clicker, a loja do cassino desenha linhas compactas no lugar dos cartões grandes.
   let lojaEmLinhas = false;
+  let ministroAberto = false; // Loja: a explicação completa do Ministro, embaixo da equipe
   const arteImg = (src, w, h, cls = '') => `<img class="loja-sprite${cls ? ' ' + cls : ''}" src="${src}" width="${w}" height="${h}" alt="" draggable="false">`;
   // primeiro dos 4 quadros de uma decoração animada, em 2×
   const arteFita = (nome, w, h) => `<span class="loja-sprite-folha" style="width:${w * 2}px;height:${h * 2}px;background:url(cassino/${nome}.png) 0 0/${w * 8}px ${h * 2}px no-repeat"></span>`;
@@ -1591,6 +1592,33 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       + `<div class="loja-rodape">${dicaHtml}<div class="loja-acoes">${botao}${vender}</div></div>`
       + `</li>`;
   }
+  // Explicação completa do Ministro. Fica numa faixa própria embaixo da equipe: dentro do cartão, ela esticava os vizinhos.
+  function htmlMinistroDetalhes(x, dirAtual, ativo) {
+    const m = x.ministro || {}, log = m.log || {}, nvAtual = R.nivelMinistro(x).nivel;
+    const pct = v => `${Math.round(v * 100)}%`;
+    const extras = { 1: 'Cuida do básico.', 2: 'Olha se tem ingrediente antes de escolher.', 3: 'Olha a produção inteira, do canteiro ao prato, e mostra o que está faltando.' };
+    const niveis = Object.entries(R.MINISTRO_NIVEIS).map(([marco, n]) => `<li class="${n.nivel === nvAtual ? 'atual' : ''}"><b>Nível ${n.nivel} · Marco ${marco}${n.nivel === nvAtual ? ' (o seu)' : ''}</b>`
+      + `<span>Revê tudo a cada ${n.ciclo / 60000} min e escolhe ${n.maxReceitas === 1 ? '1 receita' : `até ${n.maxReceitas} receitas`} por fábrica. ${extras[n.nivel]} Custa ${fmt(n.custoCoins)} coins.</span></li>`).join('');
+    const prioridades = Object.entries(R.MINISTRO_DIRETRIZES).sort(([a], [b]) => R.MINISTRO_DIR_MARCO[a] - R.MINISTRO_DIR_MARCO[b]).map(([k, d]) => {
+      const falta = R.marcoFazenda(x) < R.MINISTRO_DIR_MARCO[k];
+      return `<li class="${k === dirAtual ? 'atual' : ''}"><b>${esc(d.curto)}${falta ? ` · libera no Marco ${R.MINISTRO_DIR_MARCO[k]}` : k === dirAtual ? ' (a sua)' : ''}</b><span>${esc(d.faz)}</span></li>`;
+    }).join('');
+    const nv = R.nivelMinistro(x), g = m.diag?.gargalo;
+    const agoraHtml = !ativo ? '' : `<h4>Neste contrato</h4><ul>`
+      + `<li><span>Trocou a planta de <b>${fmt(log.canteiros || 0)}</b> canteiros e a receita de <b>${fmt(log.fabricas || 0)}</b> fábricas.</span></li>`
+      + `<li><span>Vendeu <b>${fmt(log.vendas || 0)}</b> itens que sobravam (+${fmt(log.coins || 0)} coins).</span></li>`
+      + (m.diag?.foco?.length ? `<li><span>Mais precisa agora: <b>${m.diag.foco.map(k => esc(R.nomeDe(k))).join(', ')}</b>.</span></li>` : '')
+      + (g ? `<li><span>Falta <b>${esc(R.nomeDe(g.item))}</b> pra ${esc(R.FABRICAS[g.fab]?.nome || g.fab)} (tem ${g.tem}, precisa de ${g.precisa}).</span></li>` : '')
+      + `</ul>`;
+    return `<li class="ministro-detalhes" id="ministro-detalhes"><header><strong>Como o Ministro funciona</strong><button type="button" class="loja-atalho-mini" data-ministro-detalhes>Fechar</button></header><div class="ministro-colunas">`
+      + `<section><h4>O que ele faz</h4><ul>`
+      + `<li><b>Roça</b><span>Escolhe o que entra em cada canteiro depois da colheita e guarda milho pra ração dos bichos. Quem colhe é você ou o Fazendeiro.</span></li>`
+      + `<li><b>Fábricas</b><span>Escolhe as receitas onde você tem Mestre. As que você marcou cobrem quando a dele não dá, e voltam no fim do contrato.</span></li>`
+      + `<li><b>Despensa e celeiro</b><span>No seu nível, vende o que sobra quando a despensa passa de ${pct(nv.escoaDespensa)} ou o celeiro de ${pct(nv.escoaCeleiro)}. Os coins vão pro cofre.</span></li>`
+      + `<li><b>No que ele não mexe</b><span>Barraquinha e Balcão continuam com você.</span></li></ul></section>`
+      + `<section><h4>Prioridades</h4><ul>${prioridades}</ul>${agoraHtml}</section>`
+      + `<section><h4>Níveis</h4><ul>${niveis}</ul></section></div></li>`;
+  }
   function metasProximoMarco(x) {
     const atual = R.marcoFazenda(x);
     const prox = R.MARCOS_FAZENDA[atual];
@@ -2140,6 +2168,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           });
         };
         const grpEquipe = [], grpTerra = [], grpEstoque = [];
+        let detalhesMin = '';
         addMelhLista(grpEquipe, 'fazendeiro', arteFolha('cassino-local/fazenda/fazendeiro-andar.png', 1, 0, 32, 96, 128, 2.5), v => `Colhe e replanta até ${v} h offline`, e.niveis.fazendeiro ? null : 'Contratar');
         addMelhLista(grpEquipe, 'tratador', arteFolha('cassino-local/fazenda/tratador-andar.png', 1, 0, 32, 96, 128, 2.5), () => `Alimenta e recolhe bichos sozinho nas horas do fazendeiro`, 'Contratar');
         addMelhLista(grpEquipe, 'coletor', arteHumanoFaz('coletor', 3.4), () => `Recolhe fábricas prontas e dá +1 espaço pros Mestres`, 'Contratar');
@@ -2159,15 +2188,11 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           const custoCoinsM = nvM.custoCoins;
           const temRecursos = saldo != null && saldo >= custoCoinsM && (e.vales || 0) >= custoValesM;
           const podeContratar = !bloqMarco && podeRenovar && temRecursos;
-          const log = m.log || {};
           // Cartão curto, da altura dos vizinhos: só as prioridades já liberadas e o que a escolhida faz.
           const btnsDir = nvM.diretrizes.map(k => {
             const d = R.MINISTRO_DIRETRIZES[k];
             return `<button type="button" class="ministro-dir-btn${dirAtual === k ? ' ativo' : ''}" data-diretriz-ministro="${k}" aria-pressed="${dirAtual === k}" title="${esc(d.desc)}">${esc(d.curto)}</button>`;
           }).join('');
-          const g = ativo ? m.diag?.gargalo : null;
-          const situacao = g ? `Falta ${esc(R.nomeDe(g.item))} pra ${esc(R.FABRICAS[g.fab]?.nome || g.fab)}`
-            : ativo && log.vendas ? `Já vendeu ${fmt(log.vendas)} ${log.vendas === 1 ? 'item' : 'itens'} (+${fmt(log.coins || 0)} coins)` : '';
           const extra = bloqMarco ? '' : `<div class="ministro-dirs" role="group" aria-label="Prioridade do Ministro">${btnsDir}</div>`
             + `<p class="ministro-faz">${esc(R.MINISTRO_DIRETRIZES[dirAtual].faz)}</p>`;
           const btnHtml = ativo && !podeRenovar
@@ -2183,11 +2208,12 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
               nome: R.MINISTRO.nome,
               texto: 'Cuida da roça, das fábricas e da despensa por 24 h',
               extra,
-              dica: situacao || (marcoAt === 3 ? 'No Marco 4 ele melhora e libera Entregas' : marcoAt === 4 ? 'No Marco 5 ele melhora e libera Cassino' : ''),
+              atalhoHtml: bloqMarco ? '' : `<button type="button" class="loja-atalho-mini" data-ministro-detalhes aria-expanded="${ministroAberto}" aria-controls="ministro-detalhes">${ministroAberto ? 'Fechar explicação' : 'Como funciona'}</button>`,
               btnHtml,
             }),
             bloq: bloqMarco, feito: false, meta: false, pode: podeContratar,
           });
+          if (ministroAberto && !bloqMarco) detalhesMin = htmlMinistroDetalhes(e, dirAtual, ativo);
         }
         addMelhLista(grpTerra, 'canteiros', arteImg('cassino/terra.png', 64, 64), v => `${v + R.arvore(e, 'canteiros')} canteiros`);
         addMelhLista(grpTerra, 'horta', arteImg('cassino/terra.png', 64, 64), v => v === 0 ? 'Mais 1 conjunto móvel de 10 canteiros (2×5)' : '1 conjunto extra (+10 canteiros móveis)', 'Construir');
@@ -2200,7 +2226,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           return `Guarda ${total} itens${bonusM ? ` (+${bonusM} dos Marcos)` : ''} das fábricas e bichos`;
         });
         addMelhLista(grpEstoque, 'barraca', arteImg('cassino-local/fazenda/barraquinha.png', 64, 56), v => `${v + R.arvore(e, 'barraca')} vagas na barraquinha`);
-        if (grpEquipe.length) h += '<li class="loja-grupo">Equipe & Automação</li>' + ordenar(grpEquipe);
+        if (grpEquipe.length) h += '<li class="loja-grupo">Equipe & Automação</li>' + ordenar(grpEquipe) + detalhesMin;
         if (grpTerra.length) h += '<li class="loja-grupo">Terra & Cultivo</li>' + ordenar(grpTerra);
         if (grpEstoque.length) h += '<li class="loja-grupo">Armazenamento & Comércio</li>' + ordenar(grpEstoque);
       } else if (abaAtiva === 'decoracao_faz') {
@@ -7259,6 +7285,13 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     }
     if (d.espMeta != null && d.espFab) {
       await acao('configurarEspecialista', { fabrica: d.espFab, meta: Number(d.espMeta) });
+      return;
+    }
+    if (d.ministroDetalhes != null) {
+      ministroAberto = !ministroAberto;
+      desenharLoja();
+      $('.loja-cartao [data-ministro-detalhes]')?.focus({ preventScroll: true });
+      (ministroAberto ? $('.ministro-detalhes') : $('.loja-cartao [data-ministro-detalhes]')?.closest('.loja-cartao'))?.scrollIntoView({ block: 'nearest' });
       return;
     }
     if (d.contratarMinistro) {

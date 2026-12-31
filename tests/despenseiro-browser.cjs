@@ -98,7 +98,39 @@ app.whenReady().then(async () => {
     const m = await js(win, `(() => { const c = ${cartaoMin}, i = c.querySelector('.loja-info'), f = [...document.querySelectorAll('.loja-cartao')].find(x => x !== c && /Fazendeiro/.test(x.textContent)); return { ministro: i.scrollHeight, largo: i.scrollWidth - i.clientWidth, altura: c.offsetHeight, fazendeiro: f?.offsetHeight, dirs: c.querySelectorAll('.ministro-dir-btn').length }; })()`);
     console.log('ministro', tema, quando, JSON.stringify(m)); await print(win, `min-${tema}-${quando}`);
     assert.ok(m.largo <= 1 && m.altura <= 330 && m.dirs === 2, JSON.stringify(m));
+    // "Como funciona" abre a explicação embaixo da equipe, sem esticar os cartões, e fecha de volta
+    const abrir = `${cartaoMin}.querySelector('[data-ministro-detalhes]')`;
+    assert.equal(await js(win, 'Boolean(document.querySelector(".ministro-detalhes"))'), false, 'começa fechado');
+    await js(win, `${abrir}.click()`); await until(win, 'Boolean(document.querySelector(".ministro-detalhes"))'); await wait(200);
+    const d = await js(win, `(() => { const p = document.querySelector('.ministro-detalhes'), c = ${cartaoMin}; return { altura: c.offsetHeight, painel: p.offsetHeight, embaixo: p.getBoundingClientRect().top >= c.getBoundingClientRect().bottom, sobra: p.scrollWidth - p.clientWidth, foco: document.activeElement === ${abrir}, texto: p.textContent }; })()`);
+    console.log('detalhes', tema, quando, d.altura, d.painel); await print(win, `min-${tema}-${quando}-aberto`);
+    assert.ok(d.altura === m.altura && d.embaixo && d.sobra <= 1 && d.foco, JSON.stringify(d));
+    assert.match(d.texto, /Nível 1 · Marco 3 \(o seu\).*40 min/); assert.match(d.texto, /Cassino · libera no Marco 5/);
+    assert.equal(/Neste contrato/.test(d.texto), quando === 'contratado');
+    await click(win, '.ministro-detalhes [data-ministro-detalhes]'); await until(win, '!document.querySelector(".ministro-detalhes")');
     await js(win, 'document.querySelector("[data-fechar-loja]")?.click();void 0'); await wait(200);
+  }
+  // Marco 5: as 4 prioridades cabem numa linha e o que falta aparece na explicação
+  const dirAcao = R.acoes.diretrizMinistro;
+  R.acoes.diretrizMinistro = (e, ...resto) => {
+    e.marcoMax = 5; const r = dirAcao(e, ...resto);
+    e.ministro.diag = { foco: ['racao', 'farinha'], gargalo: { fab: 'confeitaria', receita: 'bolo', item: 'farinha', tem: 1, precisa: 3 } };
+    return r;
+  };
+  for (const [tema, w, h, dir] of [['escuro', 1920, 1080, 'equilibrio'], ['claro', 1366, 768, 'lucro']]) {
+    await js(win, `document.documentElement.dataset.theme = "${tema}";void 0`); win.setSize(w, h); await wait(300);
+    await click(win, '[data-abrir-loja]'); await wait(200); await click(win, '.cassino-loja-abas [data-loja-aba="melhorias"]'); await until(win, `Boolean(${cartaoMin})`);
+    await click(win, `[data-diretriz-ministro="${dir}"]`); await until(win, `document.querySelectorAll('.ministro-dir-btn').length === 4 && Boolean(document.querySelector('[data-diretriz-ministro="${dir}"].ativo'))`);
+    // Subir de Marco abre a festa por cima e fecha a Loja: abre de novo
+    await wait(900); await fecharMarco();
+    if (await js(win, `${cartaoMin}.offsetHeight === 0`)) { await click(win, '[data-abrir-loja]'); await until(win, `${cartaoMin}.offsetHeight > 0`); }
+    await print(win, `min-m5-${tema}`);
+    await js(win, `${cartaoMin}.querySelector('[data-ministro-detalhes]').click()`); await until(win, 'Boolean(document.querySelector(".ministro-detalhes"))');
+    const d = await js(win, `(() => { const p = document.querySelector('.ministro-detalhes'), c = ${cartaoMin}; const b = [...c.querySelectorAll('.ministro-dir-btn')]; return { altura: c.offsetHeight, dirs: b.length, cortado: b.some(x => x.scrollWidth > x.clientWidth) || b.at(-1).getBoundingClientRect().right > c.querySelector('.ministro-dirs').getBoundingClientRect().right + 1, painel: p.offsetHeight, sobra: p.scrollWidth - p.clientWidth, texto: p.textContent }; })()`);
+    console.log('marco 5', tema, d.altura, d.painel); await print(win, `min-m5-${tema}-aberto`);
+    assert.ok(d.dirs === 4 && !d.cortado && d.sobra <= 1 && d.altura > 0 && d.altura <= 330, JSON.stringify(d));
+    assert.match(d.texto, /Nível 3 · Marco 5 \(o seu\)/); assert.match(d.texto, /tem 1, precisa de 3/); assert.doesNotMatch(d.texto, /libera no/);
+    await js(win, 'document.querySelector(".ministro-detalhes [data-ministro-detalhes]").click();document.querySelector("[data-fechar-loja]").click();void 0'); await wait(200);
   }
   assert.deepEqual(erros, []);
   console.log('Despenseiro ok');
