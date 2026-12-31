@@ -59,7 +59,7 @@ export const MELHORIAS = {
   tratador:  { nome: 'Tratador',          valores: [0, 1],                     custo: [6000],                       unidade: '' },
   // 6.0: recolhe produtos prontos de todas as fábricas e dá +1 espaço automático pros Mestres de Fábrica
   coletor:   { nome: 'Supervisor',         valores: [0, 1],                    custo: [10000],                      unidade: '' },
-  // 6.2.4: vende sozinho o que passar do limite que o dono puser em cada item da despensa
+  // 6.2.4: vende sozinho o que passar do limite que o dono puser em cada item da despensa (fora por enquanto, ver LIGADO)
   despenseiro: { nome: 'Despenseiro',     valores: [0, 1],                     custo: [8000],                       unidade: '' },
   despensa:  { nome: 'Despensa',          valores: [60, 100, 150, 220, 310, 420, 550, 720, 920, 1200], custo: [400, 900, 1800, 3500, 6000, 10000, 15000, 22000, 32000], unidade: 'itens' },
   // 6.0: terreno da fazenda cresce pra direita e pra baixo (como o salão), abrindo espaço pras novas fábricas, cercados e decoração
@@ -104,7 +104,7 @@ export const MARCOS_FAZENDA = [
   },
   {
     nivel: 3, nome: 'Estância',
-    libera: 'Laranja, Cafeteria & Sucos, Tratador, Despenseiro, Pomar (Laranjeira) e Ministro Nv. 1 (Feitor)',
+    libera: 'Laranja, Cafeteria & Sucos, Tratador, Pomar (Laranjeira) e Ministro Nv. 1 (Feitor)',
     reqs: [
       reqSelos(6),
       { texto: 'Construir a Padaria', atalho: 'loja:construcoes', ok: e => Boolean(e.fabricas?.padaria) },
@@ -1898,6 +1898,16 @@ function avancarMinutos(e, agora) {
 }
 
 // ---- Despenseiro: o dono põe um limite por item e o que passar vai pra feira ----
+// Tirado do jogo por enquanto (31/12/2026): quem cuida da despensa é o Ministro. Pra voltar, ligar aqui
+// e pôr o nome dele de novo no `libera` do Marco 3.
+export const LIGADO = { despenseiro: false };
+// Quem já tinha contratado recebe o preço de volta. Devolve quanto vai pra carteira (o servidor é quem mexe nela).
+export function tirarDespenseiro(e) {
+  if (LIGADO.despenseiro || !e.niveis?.despenseiro) return 0;
+  e.niveis.despenseiro = 0;
+  delete e.limitesDespensa; delete e.vendasDespensa; // o que ele já vendeu continua na caixa, e sai com o cofre
+  return MELHORIAS.despenseiro.custo[0];
+}
 export const LIMITES_DESPENSA = [0, 20, 40, 80, 150, 300]; // 0 = sem limite
 export const RACAO_HORAS = 4; // ração que ninguém vende sozinho: 4 h de comida pros bichos
 export function racaoPorHora(e, t) {
@@ -2072,6 +2082,7 @@ export const acoes = {
   melhorar(e, id) {
     const c = custoMelhoria(e, id);
     if (c == null) return { ok: false, erro: 'Já está no máximo.' };
+    if (id === 'despenseiro' && !LIGADO.despenseiro) return { ok: false, erro: 'O Despenseiro saiu por enquanto. O Ministro cuida da despensa.' };
     const blq = erroMarco(e, 'melhoria', id);
     if (blq) return { ok: false, erro: blq };
     if (id === 'moinho' && !e.fabricas?.moinho) return { ok: false, erro: 'Construa o moinho primeiro.' };

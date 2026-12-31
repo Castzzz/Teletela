@@ -2929,7 +2929,28 @@ test('6.2.4: Ministro não deixa faltar ração, não para as fábricas e devolv
     assert.equal(r.e.especialistas.moinho.dono, undefined);
   }
 });
-test('6.2.4: Despenseiro libera no Marco 3, vende só o que passa do limite e o dinheiro não ocupa o cofre', () => {
+test('Despenseiro fora por enquanto: não contrata, não vende e quem tinha recebe os 8.000 de volta uma vez só', t => {
+  const t0 = Date.UTC(2026, 11, 31, 12), { e } = fazendaM3(t0);
+  assert.match(R.acoes.melhorar(e, 'despenseiro').erro, /saiu por enquanto/);
+  e.niveis.despenseiro = 1; e.limitesDespensa = { ovo: 20 }; e.despensa.ovo = 100; e.caixaDespensa = 300;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cassino-despenseiro-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const arquivo = path.join(dir, 'cassino.json');
+  const temporada = { numero: 3, inicio: t0 - R.DIA, fim: t0 + 20 * R.DIA };
+  fs.writeFileSync(arquivo, JSON.stringify({ version: 1, temporada, jogadores: { Ana: { nome: 'Ana', estado: e } } }));
+  const fichas = new FichasStore(dir, () => t0); fichas.pegar('Ana', 'Ana');
+  const antes = fichas.resumo('Ana').saldo;
+  criarCassino({ io: {}, fichas, diretorio: dir, agora: () => t0 });
+  assert.equal(fichas.resumo('Ana').saldo - antes, 8000);
+  const salvo = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
+  assert.equal(salvo.temporada.fim, temporada.fim, 'a temporada segue igual');
+  const ana = salvo.jogadores.Ana.estado;
+  assert.deepEqual([ana.niveis.despenseiro, ana.limitesDespensa, ana.caixaDespensa], [0, undefined, 300], 'o que ele já vendeu ainda sai com o cofre');
+  criarCassino({ io: {}, fichas, diretorio: dir, agora: () => t0 });
+  assert.equal(fichas.resumo('Ana').saldo - antes, 8000, 'reiniciar não devolve de novo');
+});
+test('Despenseiro (quando ligado): libera no Marco 3, vende só o que passa do limite e o dinheiro não ocupa o cofre', t => {
+  R.LIGADO.despenseiro = true; t.after(() => { R.LIGADO.despenseiro = false; });
   const t0 = Date.UTC(2026, 11, 30, 12);
   const { e } = fazendaM3(t0);
   assert.match(R.acoes.limiteDespensa(e, 'ovo', 40).erro, /Despenseiro/);

@@ -1342,7 +1342,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   function itensDesbloqueadosMarco(nivel) {
     const lista = [];
     for (const [id, n] of Object.entries(R.MARCO_REQUERIDO.melhoria || {})) {
-      if (n !== nivel) continue;
+      if (n !== nivel || R.LIGADO[id] === false) continue;
       const arte = id === 'fazendeiro' ? arteFolha('cassino-local/fazenda/fazendeiro-andar.png', 1, 0, 32, 96, 128, 3)
         : id === 'tratador' ? arteFolha('cassino-local/fazenda/tratador-andar.png', 1, 0, 32, 96, 128, 3)
         : id === 'coletor' || id === 'despenseiro' ? arteHumanoFaz(id, 3.1)
@@ -1638,6 +1638,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       if (n < b.max && !R.erroMarco(x, 'bicho', id) && (id === 'galinha' || x.fabricas.moinho) && saldo >= R.custoBicho(x, id)) out.bichos++;
     }
     for (const id of ['fazendeiro', 'tratador', 'despenseiro', 'coletor', 'canteiros', 'horta', 'adubo', 'celeiro', 'despensa', 'terreno', 'barraca']) {
+      if (R.LIGADO[id] === false) continue;
       const p = R.custoMelhoria(x, id), mat = p != null ? R.materiaisMelhoria(x, id) : null;
       if (p != null && !R.erroMarco(x, 'melhoria', id) && saldo >= p && (!mat || R.temMateriais(x, mat))) out.melhorias++;
     }
@@ -2142,7 +2143,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
         addMelhLista(grpEquipe, 'fazendeiro', arteFolha('cassino-local/fazenda/fazendeiro-andar.png', 1, 0, 32, 96, 128, 2.5), v => `Colhe e replanta até ${v} h offline`, e.niveis.fazendeiro ? null : 'Contratar');
         addMelhLista(grpEquipe, 'tratador', arteFolha('cassino-local/fazenda/tratador-andar.png', 1, 0, 32, 96, 128, 2.5), () => `Alimenta e recolhe bichos sozinho nas horas do fazendeiro`, 'Contratar');
         addMelhLista(grpEquipe, 'coletor', arteHumanoFaz('coletor', 3.4), () => `Recolhe fábricas prontas e dá +1 espaço pros Mestres`, 'Contratar');
-        addMelhLista(grpEquipe, 'despenseiro', arteHumanoFaz('despenseiro', 3.4), () => `Vende sozinho o que passar do limite que você puser em cada item da Despensa`, 'Contratar');
+        if (R.LIGADO.despenseiro) addMelhLista(grpEquipe, 'despenseiro', arteHumanoFaz('despenseiro', 3.4), () => `Vende sozinho o que passar do limite que você puser em cada item da Despensa`, 'Contratar');
         {
           const m = e.ministro || {};
           const tNow = agora();
@@ -4709,7 +4710,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
           return `<div class="hd-slot-wrap"><button type="button" class="hd-slot clicavel" data-vender-item="${k}" title="Vender ${it.nome} na feira">${artBadge}<span class="hd-qtd">${fmt(q)}</span><span class="hd-ic" style="${iconeItem(k, 2)}"></span><span class="hd-nome">${it.nome}</span>${sub}</button>${btnTrava}</div>`;
         }).join('');
         h += cards ? `<div class="hd-grade">${cards}</div>` : '<div class="hd-vazio">Despensa vazia. Recolha dos bichos ou produza nas fábricas!</div>';
-        h += htmlDespenseiro(x);
+        if (R.LIGADO.despenseiro) h += htmlDespenseiro(x);
         const precoUp = R.custoMelhoria(x, 'despensa'), matUp = precoUp != null ? R.materiaisMelhoria(x, 'despensa') : null;
         if (precoUp != null) {
           const bonusM = Math.max(0, R.marcoFazenda(x) - 1) * R.DESPENSA_BONUS_MARCO;

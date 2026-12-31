@@ -57,7 +57,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   let relancado = null;
   let relancar = false;
   let recomecou = null; // id do último recomeço feito (RECOMECOS), pelo mesmo motivo
-  let migrou = false, mudouArvore = false;
+  let migrou = false, mudouArvore = false, devolveu = false;
 
   if (arquivo && fs.existsSync(arquivo)) {
     const dados = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
@@ -69,6 +69,8 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
     for (const j of jogadores.values()) R.migrarSalao(j.estado);
     // 5.1.6: celeiro de 10 níveis; a irrigação saiu e quem comprou recebe de volta.
     for (const [chave, j] of jogadores) { const devolve = R.migrarFazenda(j.estado); if (devolve) { fichas.pegar(chave, j.nome); fichas.mover(chave, devolve); } }
+    // O Despenseiro saiu do jogo por enquanto: quem contratou recebe os 8.000 de volta.
+    for (const [chave, j] of jogadores) { const devolve = R.tirarDespenseiro(j.estado); if (devolve) { devolveu = true; fichas.pegar(chave, j.nome); fichas.mover(chave, devolve); } }
     // Virada pra 6.0: estrelas da temporada 1 pelas regras em que ela foi jogada; se o servidor
     // antigo já abriu a temporada 2, o cassino novo entra agora.
     for (const [chave, j] of jogadores) {
@@ -108,7 +110,7 @@ export function criarCassino({ io, fichas, diretorio = '', agora = Date.now, tes
   // A carteira grava na hora; quando a ação mexe em coins, o cassino também tem que gravar
   // na hora, senão uma queda no meio paga o pedido/gorjeta de novo ou perde a venda.
   function salvarJa() { if (timerSalvar) { clearTimeout(timerSalvar); timerSalvar = null; } gravar(); }
-  if (migrou || mudouArvore) gravar(); // já grava: uma queda agora não devolve as máquinas duas vezes
+  if (migrou || mudouArvore || devolveu) gravar(); // já grava: uma queda agora não devolve as máquinas duas vezes
 
   // Só no teste: monta os andares do zero, com a planta já no tamanho certo da sala
   const recomecarSalao = e => { Object.assign(e, { layout: null, maquinas: {}, andaresLayout: {}, andaresMaq: {} }); R.garantirLayout(e); R.garantirAndares(e); R.porMesas(e); };

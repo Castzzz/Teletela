@@ -45,7 +45,7 @@ const ESP_BASE   = { curinga: 0.00070, nivel: 0.00016, prisma: 0.00005, bomba: 0
 const ESP_BONUS  = { curinga: 0.0020, nivel: 0.00070, prisma: 0.00010, bomba: 0.0010, trevo: 0.00040, moeda: 0.00040, cogumelo: 0.00075, pipoca: 0.00085, espantalho: 0.0009, chave: 0.00018 };
 const ESP_COMPRA = { trevo: 0.00001, moeda: 0.00001, chave: 0.00001 };
 const ESP_CACA   = { curinga: 0.0015, nivel: 0.00030, prisma: 0.00005, bomba: 0.00070, trevo: 0.0052, moeda: 0.00024, cogumelo: 0.00095, pipoca: 0.00055, espantalho: 0.00060, chave: 0.00012 };
-const ESP_PIPOCA = { curinga: 0.0046, nivel: 0.00090, prisma: 0.00011, bomba: 0.0013, trevo: 0.0013, moeda: 0.0013, cogumelo: 0.0022, pipoca: 0.0013, espantalho: 0.0014, chave: 0.00015 };
+const ESP_PIPOCA = { curinga: 0.0038, nivel: 0.00081, prisma: 0.00010, bomba: 0.00117, trevo: 0.00117, moeda: 0.00117, cogumelo: 0.0020, pipoca: 0.00117, espantalho: 0.00126, chave: 0.00013 };
 // Grade: moeda/curinga um pouco mais e Caça com menos giro seco (0,42) pra devolver ~85% (pedido do dono).
 const ESP_GRADE  = { curinga: 0.0095, nivel: 0.0031, prisma: 0.00042, bomba: 0.0018, trevo: 0.0028, moeda: 0.0056, cogumelo: 0.0036, pipoca: 0.0023, espantalho: 0.0023, chave: 0.00020 };
 const ESP_URUBU  = { curinga: 0.0032, nivel: 0.0014, prisma: 0.00020, bomba: 0.0009, trevo: 0.0006, moeda: 0.0024, cogumelo: 0.0011, pipoca: 0.0009, espantalho: 0.0008 };
@@ -57,12 +57,12 @@ const SORTEIO_COMPRA = montarSorteio(ESP_COMPRA);
 const SORTEIO_SUPER = montarSorteio(ESP_SUPER);
 
 export const PERFIS = {
-  girar:  { chanceMorto: 0.890, sorteio: SORTEIO, sorteioBonus: SORTEIO_BONUS },
-  caca:   { chanceMorto: 0.50, sorteio: montarSorteio(ESP_CACA), sorteioBonus: SORTEIO_BONUS },
+  girar:  { chanceMorto: 0.915, sorteio: SORTEIO, sorteioBonus: SORTEIO_BONUS },
+  caca:   { chanceMorto: 0.535, sorteio: montarSorteio(ESP_CACA), sorteioBonus: SORTEIO_BONUS },
   pipoca: { chanceMorto: 0,    sorteio: montarSorteio(ESP_PIPOCA), sorteioBonus: SORTEIO_BONUS },
   grade:  { chanceMorto: 0,    sorteio: montarSorteio(ESP_GRADE), sorteioBonus: SORTEIO_BONUS },
   urubu:  { chanceMorto: 0,    sorteio: montarSorteio(ESP_URUBU), sorteioBonus: SORTEIO_BONUS },
-  bonus:  { chanceMorto: 0,    sorteio: SORTEIO_COMPRA, sorteioBonus: SORTEIO_COMPRA, esquenta: { ate: 0.01, sorteio: montarSorteio({ ...ESP_COMPRA, nivel: 0.0081, prisma: 0.0004 }) } },
+  bonus:  { chanceMorto: 0,    sorteio: SORTEIO_COMPRA, sorteioBonus: SORTEIO_COMPRA, esquenta: { ate: 0.01, sorteio: montarSorteio({ ...ESP_COMPRA, nivel: 0.0070, prisma: 0.0004 }) } },
   super:  { chanceMorto: 0,    sorteio: SORTEIO_SUPER, sorteioBonus: SORTEIO_SUPER, esquenta: { ate: 2.99, sorteio: montarSorteio({ ...ESP_SUPER, nivel: 0.0230, prisma: 0.0025 }) } },
 };
 
@@ -469,7 +469,7 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
       if (!simulado) planoPonte.set(a.cor, melhorCaminho);
       return melhorCaminho[0];
     }
-    const podeAlguem = () => amigos.some(a => alvoDe(a, true));
+    const podeAlguem = () => amigos.some(a => alvoDe(a, true) || estacaoConectavelEm(a, a.x, a.y) >= 0);
     const pedras = () => { const l = []; for (let y = 0; y < lado; y++) for (let x = 0; x < lado; x++) if (grade[y][x]?.t === 'gema' && !ocupada(x, y)) l.push([x, y]); return l; };
     const vazias = () => { const l = []; for (let y = 0; y < lado; y++) for (let x = 0; x < lado; x++) if (!grade[y][x] && !ocupada(x, y)) l.push([x, y]); return l; };
 
@@ -564,6 +564,77 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
       return casas.length;
     }
 
+    // Trem Locomotivo: se parou numa estação de trilho e PODE comer do outro lado, embarca!
+    function embarcar(i, caminho) {
+      const a = amigos[i];
+      let embarcou = false;
+      if (trilhos.length && !cheio()) {
+        const idxTr = trilhos.findIndex((tr, k) => !trilhosUsados.has(k) && ((tr.esq[0] === a.x && tr.esq[1] === a.y) || (tr.dir[0] === a.x && tr.dir[1] === a.y)));
+        if (idxTr >= 0) {
+          const tr = trilhos[idxTr];
+          const [tx, ty] = (tr.esq[0] === a.x && tr.esq[1] === a.y) ? tr.dir : tr.esq;
+          // Só embarca se a estação oposta estiver livre de amigos E:
+          // - for comestível pelo pássaro (mesma cor ou especial), OU
+          // - estiver vazia com vizinho comestível (NUNCA pousa em cima de gema de outra cor!).
+          const destCel = dentro(tx, ty) ? grade[ty][tx] : null;
+          const podePousar = dentro(tx, ty) && !ocupada(tx, ty) && (
+            come(a, destCel) ||
+            (!destCel && VIZINHOS.some(([dx, dy]) => dentro(tx + dx, ty + dy) && !ocupada(tx + dx, ty + dy) && come(a, grade[ty + dy][tx + dx])))
+          );
+          if (podePousar) {
+            trilhosUsados.add(idxTr); embarcou = true;
+            // O trem sempre transporta o amigo e solta de 1 a 3 especiais bônus (1 garantido: 78%, 2: 16%, 3: 6%).
+            const candidatasEsp = pedras().filter(([px, py]) => !(px === tx && py === ty) && !ocupada(px, py));
+            const rollEsp = aleatorio();
+            const qtdEsp = rollEsp < 0.78 ? 1 : rollEsp < 0.94 ? 2 : 3;
+            const especiaisTrem = [];
+            for (let k = 0; k < qtdEsp && candidatasEsp.length; k++) {
+              const [sx, sy] = candidatasEsp.splice(sorte(candidatasEsp.length), 1)[0];
+              grade[sy][sx] = deTrem();
+              especiaisTrem.push([sx, sy, { ...grade[sy][sx] }]);
+            }
+            const origemTrem = [a.x, a.y];
+            a.x = tx; a.y = ty;
+            caminho.length = 0;
+            // Se a própria casa de desembarque é comestível, já come na chegada (dentro do evento 'trem')!
+            const sDest = grade[ty][tx];
+            let chegada = null, evsChegada = [], posChegadaCogu = false, posChegadaPipoca = false;
+            if (come(a, sDest)) {
+              grade[ty][tx] = null;
+              let vd = 0, encheuD = false, bonusTrevoD = null;
+              if (sDest.t === 'gema' || sDest.t === 'curinga') { vd = pagar(valor(a.cor, niveis[a.cor])); encheuD = contar(); }
+              if (sDest.t === 'moeda') vd = pagar(sDest.multiplicador === 'max' ? limite : aposta * sDest.multiplicador);
+              if (sDest.t === 'trevo') { bonusTrevoD = coletarTrevo(); if (bonusTrevoD === 'bau') encheuD = true; }
+              const subD = sDest.t === 'nivel' || sDest.t === 'prisma' ? (sDest.t === 'prisma' || superBonus ? CORES : [a.cor]) : null;
+              const topoD = subD && subD.every(c => niveis[c] >= MAX_NIVEL);
+              if (topoD) { vd = pagar(valor(a.cor, MAX_NIVEL)); encheuD = contar(); }
+              chegada = { simbolo: sDest, valor: vd, total: ganho, medidor, baus };
+              if (encheuD) evsChegada.push(bonusTrevoD === 'bau' ? { t: 'bau', baus, motivo: 'trevo' } : { t: 'bau', baus });
+              if (bonusTrevoD === 'prisma') evsChegada.push({ t: 'prisma', passos: 1, niveis: { ...niveis }, motivo: 'trevo' });
+              if (subD && !topoD) {
+                const todasD = sDest.t === 'prisma' || superBonus;
+                subir(todasD ? CORES : [a.cor], sDest.passos);
+                evsChegada.push(todasD ? { t: 'prisma', passos: sDest.passos, niveis: { ...niveis } } : { t: 'nivel', amigo: i, cor: a.cor, nivel: niveis[a.cor], passos: sDest.passos });
+              }
+              if (sDest.t === 'cogumelo') posChegadaCogu = true;
+              if (sDest.t === 'pipoca') posChegadaPipoca = true;
+              if (sDest.t === 'espantalho') espantar++;
+              if (sDest.t === 'bomba') bombas.push([tx, ty]);
+              if (sDest.t === 'chave') chaves++;
+            }
+            eventos.push({ t: 'trem', amigo: i, de: origemTrem, para: [tx, ty], especiais: especiaisTrem, total: ganho, ...(chegada ? { chegada } : {}) });
+            for (const evC of evsChegada) eventos.push(evC);
+            if (posChegadaCogu) transformar(a, i);
+            if (posChegadaPipoca) { pipocaNaVolta = true; usouPonte.clear(); planoPonte.clear(); encherPipoca(); }
+          } else if (!trilhosBloqAvisados.has(idxTr)) {
+            trilhosBloqAvisados.add(idxTr);
+            eventos.push({ t: 'trem_bloqueado', amigo: i, de: [a.x, a.y], para: [tx, ty] });
+          }
+        }
+      }
+      return embarcou;
+    }
+
     // Cada amigo termina sua trilha antes de dar a vez; a ordem é de quem paga mais por pedra.
     function coletar() {
       let andou = true;
@@ -577,7 +648,11 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
             if (!alvo) {
               // Volta só até a bifurcação mais próxima que ainda tem comida.
               const ramo = caminho.findLastIndex(([x, y]) => alvoDe({ x, y, cor: a.cor }, true));
-              if (ramo < 0) break;
+              if (ramo < 0) {
+                // Caiu na estação (solto, troca, briga) ou a pedra chegou depois: sem isto o trem ficava aceso e parado.
+                if (estacaoConectavelEm(a, a.x, a.y) >= 0 && embarcar(i, caminho)) { andou = true; continue; }
+                break;
+              }
               while (caminho.length > ramo) {
                 const para = caminho.pop();
                 eventos.push({ t: 'voltar', amigo: i, de: [a.x, a.y], para });
@@ -626,71 +701,7 @@ export function criarMotor({ escala = ESCALA, escalas = ESCALAS, aleatorio = Mat
             if (s.t === 'espantalho') espantar++;
             if (s.t === 'bomba') bombas.push([x, y]);
             if (s.t === 'chave') chaves++;
-            // Trem Locomotivo: se parou numa estação de trilho e PODE comer do outro lado, embarca!
-            if (trilhos.length && !cheio()) {
-              const idxTr = trilhos.findIndex((tr, k) => !trilhosUsados.has(k) && ((tr.esq[0] === a.x && tr.esq[1] === a.y) || (tr.dir[0] === a.x && tr.dir[1] === a.y)));
-              if (idxTr >= 0) {
-                const tr = trilhos[idxTr];
-                const [tx, ty] = (tr.esq[0] === a.x && tr.esq[1] === a.y) ? tr.dir : tr.esq;
-                // Só embarca se a estação oposta estiver livre de amigos E:
-                // - for comestível pelo pássaro (mesma cor ou especial), OU
-                // - estiver vazia com vizinho comestível (NUNCA pousa em cima de gema de outra cor!).
-                const destCel = dentro(tx, ty) ? grade[ty][tx] : null;
-                const podePousar = dentro(tx, ty) && !ocupada(tx, ty) && (
-                  come(a, destCel) ||
-                  (!destCel && VIZINHOS.some(([dx, dy]) => dentro(tx + dx, ty + dy) && !ocupada(tx + dx, ty + dy) && come(a, grade[ty + dy][tx + dx])))
-                );
-                if (podePousar) {
-                  trilhosUsados.add(idxTr);
-                  // O trem sempre transporta o amigo e solta de 1 a 3 especiais bônus (1 garantido: 78%, 2: 16%, 3: 6%).
-                  const candidatasEsp = pedras().filter(([px, py]) => !(px === tx && py === ty) && !ocupada(px, py));
-                  const rollEsp = aleatorio();
-                  const qtdEsp = rollEsp < 0.78 ? 1 : rollEsp < 0.94 ? 2 : 3;
-                  const especiaisTrem = [];
-                  for (let k = 0; k < qtdEsp && candidatasEsp.length; k++) {
-                    const [sx, sy] = candidatasEsp.splice(sorte(candidatasEsp.length), 1)[0];
-                    grade[sy][sx] = deTrem();
-                    especiaisTrem.push([sx, sy, { ...grade[sy][sx] }]);
-                  }
-                  const origemTrem = [a.x, a.y];
-                  a.x = tx; a.y = ty;
-                  caminho.length = 0;
-                  // Se a própria casa de desembarque é comestível, já come na chegada (dentro do evento 'trem')!
-                  const sDest = grade[ty][tx];
-                  let chegada = null, evsChegada = [], posChegadaCogu = false, posChegadaPipoca = false;
-                  if (come(a, sDest)) {
-                    grade[ty][tx] = null;
-                    let vd = 0, encheuD = false, bonusTrevoD = null;
-                    if (sDest.t === 'gema' || sDest.t === 'curinga') { vd = pagar(valor(a.cor, niveis[a.cor])); encheuD = contar(); }
-                    if (sDest.t === 'moeda') vd = pagar(sDest.multiplicador === 'max' ? limite : aposta * sDest.multiplicador);
-                    if (sDest.t === 'trevo') { bonusTrevoD = coletarTrevo(); if (bonusTrevoD === 'bau') encheuD = true; }
-                    const subD = sDest.t === 'nivel' || sDest.t === 'prisma' ? (sDest.t === 'prisma' || superBonus ? CORES : [a.cor]) : null;
-                    const topoD = subD && subD.every(c => niveis[c] >= MAX_NIVEL);
-                    if (topoD) { vd = pagar(valor(a.cor, MAX_NIVEL)); encheuD = contar(); }
-                    chegada = { simbolo: sDest, valor: vd, total: ganho, medidor, baus };
-                    if (encheuD) evsChegada.push(bonusTrevoD === 'bau' ? { t: 'bau', baus, motivo: 'trevo' } : { t: 'bau', baus });
-                    if (bonusTrevoD === 'prisma') evsChegada.push({ t: 'prisma', passos: 1, niveis: { ...niveis }, motivo: 'trevo' });
-                    if (subD && !topoD) {
-                      const todasD = sDest.t === 'prisma' || superBonus;
-                      subir(todasD ? CORES : [a.cor], sDest.passos);
-                      evsChegada.push(todasD ? { t: 'prisma', passos: sDest.passos, niveis: { ...niveis } } : { t: 'nivel', amigo: i, cor: a.cor, nivel: niveis[a.cor], passos: sDest.passos });
-                    }
-                    if (sDest.t === 'cogumelo') posChegadaCogu = true;
-                    if (sDest.t === 'pipoca') posChegadaPipoca = true;
-                    if (sDest.t === 'espantalho') espantar++;
-                    if (sDest.t === 'bomba') bombas.push([tx, ty]);
-                    if (sDest.t === 'chave') chaves++;
-                  }
-                  eventos.push({ t: 'trem', amigo: i, de: origemTrem, para: [tx, ty], especiais: especiaisTrem, total: ganho, ...(chegada ? { chegada } : {}) });
-                  for (const evC of evsChegada) eventos.push(evC);
-                  if (posChegadaCogu) transformar(a, i);
-                  if (posChegadaPipoca) { pipocaNaVolta = true; usouPonte.clear(); planoPonte.clear(); encherPipoca(); }
-                } else if (!trilhosBloqAvisados.has(idxTr)) {
-                  trilhosBloqAvisados.add(idxTr);
-                  eventos.push({ t: 'trem_bloqueado', amigo: i, de: [a.x, a.y], para: [tx, ty] });
-                }
-              }
-            }
+            embarcar(i, caminho);
           }
         }
       }

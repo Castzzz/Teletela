@@ -1,4 +1,4 @@
-// Despenseiro: contratar na Loja, limite por item no celeiro, venda do excesso e coleta junto com o cofre.
+// Despenseiro: fora do jogo por enquanto (não aparece no celeiro nem na Loja). Ligado só aqui: contratar na Loja, limite por item no celeiro, venda do excesso e coleta junto com o cofre.
 // Rodar: npm run teste:tela -- tests/despenseiro-browser.cjs   (PRINTS=/pasta salva as telas)
 const { app, BrowserWindow } = require('electron');
 app.commandLine.appendSwitch('mute-audio');
@@ -59,6 +59,14 @@ app.whenReady().then(async () => {
     if (await js(win, 'document.querySelector(".cassino-painel-faz").hidden')) await click(win, '[data-faz-estoque]');
     await until(win, 'Boolean(document.querySelector("[data-celeiro-aba=despensa]"))'); await click(win, '[data-celeiro-aba="despensa"]'); await wait(200);
   };
+  await abrirDespensa();
+  assert.equal(await js(win, 'Boolean(document.querySelector(".desp-caixa"))'), false, 'fora do celeiro'); await print(win, 'desp-0-sem');
+  await click(win, '[data-abrir-loja]'); await until(win, 'Boolean(document.querySelector(".cassino-loja-abas [data-loja-aba=melhorias]"))');
+  await click(win, '.cassino-loja-abas [data-loja-aba="melhorias"]'); await until(win, 'Boolean(document.querySelector("[data-tipo=melhoria][data-id=tratador], [data-tipo=melhoria][data-id=celeiro]"))');
+  assert.equal(await js(win, 'Boolean(document.querySelector("[data-id=despenseiro]"))'), false, 'fora da Loja'); await print(win, 'desp-0-loja');
+  await js(win, 'document.querySelector("[data-fechar-loja]")?.click();void 0'); await wait(300);
+  // Liga dos dois lados, pra ele continuar testado
+  R.LIGADO.despenseiro = true; await js(win, 'import("./cassino-regras.js").then(r => { r.LIGADO.despenseiro = true; })');
   await abrirDespensa();
   assert.match(await js(win, 'document.querySelector(".desp-caixa").textContent'), /ele vende o resto sozinho/);
   await click(win, '.desp-caixa [data-marco-atalho]');

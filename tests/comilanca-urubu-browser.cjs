@@ -67,7 +67,9 @@ app.whenReady().then(async () => {
     for (; !trem; n++) {
       semente = { v: n };
       const evs = motor.jogar(10, 'girar', { semMorto: false }).base.eventos, i = evs.findIndex(e => e.t === 'trem');
-      if (i > 0 && i < 40 && evs[i].especiais.length && (evs[i].de[0] === 0) === (lado === 'esq')) trem = evs[i];
+      if (i > 0 && i < 40 && evs[i].especiais.length && (evs[i].de[0] === 0) === (lado === 'esq')
+        // pela esquerda, o caso do 'O': já estava na estação quando a pedra caiu, sem comer antes
+        && (lado === 'dir' || evs[i - 1].t === 'avalanche')) trem = evs[i];
       if (n > 60000) throw Error('Nenhuma semente deu trem pela ' + lado);
     }
     semente = { v: n - 1 };

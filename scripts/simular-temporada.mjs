@@ -177,7 +177,7 @@ async function jogar({ perfil, semente, sete, seteAtual, legado = {} }) {
     const l = [], marco = R.marcoFazenda(e), n = e.niveis;
     const por = (nome, custo, f, extra = {}) => { if (custo != null) l.push({ nome, custo, f, ...extra }); };
     for (const [id, f] of Object.entries(R.FUNCIONARIOS)) if (!e.funcionarios[id]) por('equipe ' + f.cargo, f.custo, () => A.contratar(e, id));
-    for (const id of Object.keys(R.MELHORIAS)) if (p.fazenda || doCassino.has(id)) {
+    for (const id of Object.keys(R.MELHORIAS)) if (R.LIGADO[id] !== false && (p.fazenda || doCassino.has(id))) {
       const pede = (id === 'canteiros' && ((marco === 2 && e.canteiros.length < 10) || (marco === 4 && e.canteiros.length < 18))) || (id === 'terreno' && ((marco === 3 && (n.terreno || 0) < 2) || (marco === 4 && (n.terreno || 0) < 3)));
       por(id + ' ' + ((n[id] || 0) + 1), R.custoMelhoria(e, id), () => A.melhorar(e, id), { pede, mat: R.materiaisMelhoria(e, id), blq: R.erroMarco(e, 'melhoria', id) || (id === 'moinho' && !e.fabricas.moinho) || (id === 'tratador' && !n.fazendeiro) || (id === 'coletor' && !n.tratador) });
     }

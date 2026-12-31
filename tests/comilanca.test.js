@@ -114,7 +114,7 @@ test('medidor enche um baú a cada ' + MEDIDOR + ' pedras e o baú vira 3 pedras
 test('bomba aumenta a grade até 8×8 e o bônus guarda grade, níveis e medidor', () => {
   const m = criarMotor({ aleatorio: semente(8) });
   let cresceu = false, guardou = false;
-  for (let i = 0; i < 4000 && !(cresceu && guardou); i++) {
+  for (let i = 0; i < 20000 && !(cresceu && guardou); i++) {
     const j = m.jogar(10);
     for (const r of [j.base, ...j.bonus]) for (const ev of r.eventos) if (ev.t === 'explodir') { assert.ok(ev.lado <= MAX_LADO); cresceu ||= ev.lado > 6; }
     if (j.bonus.length) {
@@ -199,7 +199,7 @@ test('bônus e super esquentam: medalhas de +1 no começo, e quase toda compra d
   const motor = criarMotor({ aleatorio: semente(612) });
   for (const [modo, n, nivelNoFim] of [['bonus', 700, 2.3], ['super', 500, 5.5]]) {
     const peso = (tabela, t) => tabela.find(([x]) => x === t)?.[1] ?? 0;
-    assert.ok(peso(PERFIS[modo].esquenta.sorteio, 'nivel') > 0.008 && !peso(PERFIS[modo].sorteioBonus, 'nivel'), 'medalha solta só no começo');
+    assert.ok(peso(PERFIS[modo].esquenta.sorteio, 'nivel') > 0.006 && !peso(PERFIS[modo].sorteioBonus, 'nivel'), 'medalha solta só no começo');
     const custo = COMPRAS[modo].preco * 10, volta = [];
     let niveis = 0;
     for (let i = 0; i < n; i++) {
@@ -764,4 +764,41 @@ test('briga paga gemas no caminho; urubu ativa cogumelo (até 3 especiais), pipo
     if (soltas >= 2) viuDuploUrubu = true;
   }
   assert.ok(viuDuploUrubu, 'pegar uma segunda chave na rodada deve liberar o Urubu novamente');
+});
+
+test('trem: ninguém acaba o giro parado na estação com comida do outro lado', () => {
+  // Bug do 'O' em 30/12: o roxo caiu na frente do túnel, a tela acendeu o trem e o giro acabou sem ele embarcar.
+  const motor = criarMotor({ aleatorio: semente(3012) }), viz = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  let conferidos = 0, semComer = 0;
+  for (const modo of ['girar', 'pipoca', 'grade', 'bonus']) for (let i = 0; i < 400; i++) {
+    const j = motor.jogar(10, modo, { semMorto: true });
+    for (const { eventos } of [j.base, ...j.bonus]) {
+      let pos = eventos[0].amigos.map(a => [a.x, a.y]), trilhos = eventos[0].trilhos || [], usado = false;
+      eventos.forEach((e, k) => {
+        if (['comer', 'voltar', 'atravessar', 'trem'].includes(e.t)) pos[e.amigo] = e.para;
+        else if (e.t === 'trocar') e.amigos.forEach((q, n) => { pos[q] = e.posicoes[n]; });
+        else if (e.t === 'urubu_fim') for (const [q, x, y] of e.retorno || []) pos[q] = [x, y];
+        else if (['espantar', 'explodir', 'briga', 'jogo_moedas'].includes(e.t) && e.amigos) pos = e.amigos.map(p => [...p]);
+        if (e.trilhos) trilhos = e.trilhos;
+        if (e.t === 'trem') {
+          usado = true;
+          const antes = eventos.slice(0, k).findLast(x => !['bau', 'nivel', 'prisma', 'transformar', 'pipoca'].includes(x.t));
+          if (antes.t !== 'comer' || antes.amigo !== e.amigo) semComer++;
+        }
+      });
+      const cheia = eventos.at(-2); // só dá pra conferir quando a grade final veio inteira no evento
+      if (usado || !cheia.grade) continue;
+      conferidos++;
+      const g = cheia.grade, tem = (x, y) => pos.some(p => p[0] === x && p[1] === y);
+      const come = (cor, x, y) => g[y]?.[x] && !tem(x, y) && g[y][x].t !== 'ponte' && (g[y][x].t !== 'gema' || g[y][x].cor === cor);
+      for (const { esq, dir } of trilhos) for (const [de, para] of [[esq, dir], [dir, esq]]) {
+        const q = pos.findIndex(p => p[0] === de[0] && p[1] === de[1]);
+        if (q < 0 || tem(...para)) continue;
+        const [x, y] = para, embarcava = come(CORES[q], x, y) || (!g[y][x] && viz.some(([dx, dy]) => come(CORES[q], x + dx, y + dy)));
+        assert.ok(!embarcava, `${modo}: o ${CORES[q]} ficou parado na estação ${de} com comida em ${para}`);
+      }
+    }
+  }
+  assert.ok(conferidos > 200, 'conferiu ' + conferidos);
+  assert.ok(semComer > 5, 'quem cai na estação sem comer também embarca: ' + semComer);
 });
