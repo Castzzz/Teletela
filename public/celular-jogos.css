@@ -104,6 +104,8 @@
   .portais { --pt-lado: calc(100cqw - .8rem - 26 * var(--px)); }
   /* a coluna do meio se desmancha: a grade fica no alto e os controles grudam no pé da tela */
   .portais > .portais-centro, .comilanca > .comilanca-centro { display: contents; }
+  /* celular alto (mais de 860 px): os enfeites do PC voltavam como itens da grade e espremiam o jogo */
+  .portais::before, .portais::after, .comilanca::before, .comilanca::after { content: none !important; }
   .portais .portais-caixa { grid-area: 1 / 1; }
   .portais .portais-aviso-conta { grid-area: 2 / 1; }
   .portais > .portais-compras { grid-area: 3 / 1; }

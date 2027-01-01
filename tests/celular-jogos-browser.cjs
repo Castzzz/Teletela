@@ -59,7 +59,7 @@ app.whenReady().then(async () => {
   await click(w, '#btn-atividades');
   await until(w, '!document.querySelector("#salao-jogos").hidden');
 
-  for (const [width, height] of [[390, 844], [360, 740]]) {
+  for (const [width, height] of [[390, 844], [360, 740], [411, 890], [430, 932]]) {
     await tela(width, height);
     for (const jogo of ['21', 'poker', 'roleta', 'dados', 'bacara', 'cavalos', 'aviaozinho', 'cassino']) {
       await abrir(jogo);
@@ -67,6 +67,12 @@ app.whenReady().then(async () => {
       assert.ok(m.larg <= 0 && m.alt <= 1, `${jogo} cabe em ${width}×${height}: ${JSON.stringify(m)}`);
     }
     for (const jogo of ['comilanca', 'portais', 'xadrez']) { await abrir(jogo); assert.ok((await medir()).larg <= 0, `${jogo} não rola de lado em ${width}`); }
+    // em celular alto os enfeites do PC já espremeram a grade dos caça-níqueis
+    for (const [jogo, caixa] of [['comilanca', '.comilanca-caixa'], ['portais', '.portais-caixa']]) {
+      await abrir(jogo);
+      const l = await js(w, `document.querySelector('${caixa}').getBoundingClientRect().width`);
+      assert.ok(l >= width * .9, `${jogo} usa a largura toda em ${width}×${height}: ${l}`);
+    }
   }
   await tela(844, 390);
   for (const jogo of ['21', 'poker', 'roleta', 'dados', 'bacara', 'cavalos', 'aviaozinho', 'comilanca', 'portais', 'xadrez', 'cassino']) {
