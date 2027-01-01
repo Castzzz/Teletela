@@ -50,6 +50,7 @@
   <link rel="stylesheet" href="vidro.css" data-visual-css="vidro" media="not all">
   <script src="visual.js"></script>
   <link rel="stylesheet" href="theme-color.css">
+  <link rel="stylesheet" href="celular-jogos.css">
 </head>
 <body class="theme-discord">
 
@@ -121,6 +122,12 @@
     <button type="button" id="btn-mobile-audio-output" class="mobile-settings-row"><span class="mobile-row-icon"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 5-6 4H2v6h3l6 4zM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/></svg></span><span>Saída de áudio<small>Escolher alto-falante ou fone</small></span><span aria-hidden="true">›</span></button>
     <button type="button" class="mobile-settings-row" data-mobile-settings="microfone"><span class="mobile-row-icon" data-mobile-icon="mic"></span><span>Microfone<small>Volume e redução de ruído</small></span><span aria-hidden="true">›</span></button>
     <button type="button" class="mobile-settings-row" data-mobile-settings="som"><span class="mobile-row-icon" data-mobile-icon="audio"></span><span>Volume e sons<small>Áudio da call e das transmissões</small></span><span aria-hidden="true">›</span></button>
+  </dialog>
+  <!-- Com um jogo aberto no celular: o que saiu da barra da mesa e dos controles da call -->
+  <dialog id="menu-21" class="mobile-sheet" aria-labelledby="menu-21-titulo">
+    <div class="mobile-sheet-handle" aria-hidden="true"></div>
+    <div class="mobile-sheet-header"><h2 id="menu-21-titulo">Opções</h2><button type="button" id="fechar-menu-21" class="mobile-icon-button" aria-label="Fechar opções">✕</button></div>
+    <div id="menu-21-itens"></div>
   </dialog>
   <span id="friends-unread-status" class="sr-only" role="status" aria-atomic="true"></span>
   <dialog id="dm-dialog" class="modal-card" aria-labelledby="dm-title">
@@ -473,6 +480,9 @@
             <button type="button" id="ampliar-21" class="btn-secondary" aria-label="Tela cheia" title="Tela cheia"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg></button>
             <button type="button" id="voltar-21" class="btn-secondary">Voltar à call</button>
           </div>
+          <!-- No celular a barra tem só voltar, coins, microfone e este menu (celular-jogos.js) -->
+          <button type="button" id="mic-21" class="mobile-only mobile-icon-button" data-mobile-proxy="btn-toggle-mic"></button>
+          <button type="button" id="mais-21" class="mobile-only mobile-icon-button" aria-haspopup="dialog" aria-label="Mais opções"><svg class="icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
         </header>
         <!-- Salão: a entrada das Atividades. Os jogos ficam abertos no canal ao mesmo tempo;
              cada um joga o que quiser. A arte é feita das próprias cartas e fichas. -->

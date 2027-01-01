@@ -50,10 +50,11 @@ app.whenReady().then(async () => {
     return win;
   }
   // Nada do jogo pode passar da largura da tela nem ficar cortado dentro do feltro.
+  // (No celular as fichas são uma fileira que desliza com o dedo.)
   const cabe = async (win, jogo) => {
     const fora = await js(win, `(() => {
       const raiz = document.querySelector('#jogo-${jogo}'), r = raiz.getBoundingClientRect();
-      return [...raiz.querySelectorAll('button, strong, em, .placar-casas')].filter(e => e.offsetParent).filter(e => { const b = e.getBoundingClientRect(); return b.left < r.left - 1 || b.right > r.right + 1 || (e.matches('.casa-mesa') && [...e.children].some(f => { if (f.matches('.marca-roleta')) return false; const t = f.getBoundingClientRect(); return t.left < b.left || t.right > b.right || t.top < b.top || t.bottom > b.bottom; })); }).map(e => e.dataset.alvo || e.className || e.textContent);
+      return [...raiz.querySelectorAll('button, strong, em, .placar-casas')].filter(e => e.offsetParent && !(innerWidth <= 760 && e.closest('.fichas-casas'))).filter(e => { const b = e.getBoundingClientRect(); return b.left < r.left - 1 || b.right > r.right + 1 || (e.matches('.casa-mesa') && [...e.children].some(f => { if (f.matches('.marca-roleta')) return false; const t = f.getBoundingClientRect(); return t.left < b.left || t.right > b.right || t.top < b.top || t.bottom > b.bottom; })); }).map(e => e.dataset.alvo || e.className || e.textContent);
     })()`);
     if (fora.length) throw Error(jogo + ' não cabe: ' + fora.join(', '));
   };

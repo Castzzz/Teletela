@@ -105,6 +105,7 @@
   border-radius: .5rem; overflow: hidden;
 }
 .casa-roleta {
+  grid-row: var(--linha); grid-column: var(--coluna);
   position: relative; min-width: 0; padding: .35rem .1rem;
   border: 0; border-right: 1px solid color-mix(in srgb, var(--filete) 45%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--filete) 45%, transparent);
   background: transparent; color: var(--marfim);

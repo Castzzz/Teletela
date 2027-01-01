@@ -100,7 +100,8 @@
 
 /* Palco com as três cenas */
 .cassino-palco {
-  position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  /* clip, não hidden: com hidden, focar um botão fora da vista rolava a cena de lado e ela não voltava */
+  position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: clip;
   border: 1px solid var(--border-subtle); border-radius: 16px; background: var(--bg-secondary);
 }
 /* Nas cenas em grade (cassino e fazenda), o cartão abraça a altura da cena quando a largura

@@ -1,6 +1,7 @@
 // Seu cassino e sua roça (atividade idle). O servidor (cassino.js) guarda o estado e
 // mexe na carteira; aqui o app desenha e usa as mesmas regras (cassino-regras.js) só
 // pra mostrar o cofre enchendo e as plantas crescendo entre uma resposta e outra.
+import { criarPinca } from './celular-jogos.js';
 import * as R from './cassino-regras.js';
 import * as CK from './cassino-clicker.js';
 import { criarTutorial } from './cassino-tutorial.js';
@@ -1812,6 +1813,16 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     posicionarArvore();
   });
   for (const fim of ['pointerup', 'pointercancel']) window.addEventListener(fim, () => { puxando = null; });
+  criarPinca(raiz, {
+    dentro: '.arv-janela',
+    comecar() { puxando = null; puxou = true; }, // e o poder debaixo do dedo não abre
+    mudar({ fator, x, y, dx, dy }) {
+      const c = $('.arv-janela')?.getBoundingClientRect();
+      if (!c) return;
+      mapaArv.x += dx; mapaArv.y += dy;
+      zoomArvore(fator, x - c.left, y - c.top);
+    },
+  });
   // quem arrastou começando em cima de um poder não quis tocar nele
   raiz.addEventListener('click', ev => { if (puxou && ev.target.closest('.arv-janela')) { ev.stopPropagation(); ev.preventDefault(); } puxou = false; }, true);
   raiz.addEventListener('wheel', ev => {
@@ -2308,6 +2319,8 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const palcoEl = $('.cassino-palco');
     const cs = getComputedStyle(cenaEl);
     const larg = cenaEl.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    // no celular o palco se desmancha (celular-jogos.css): o salão fica com até metade da altura
+    if (!palcoEl.offsetHeight) return { larg, alt: raiz.clientHeight * .5 };
     const cabeca = palcoEl.offsetHeight - cenaEl.offsetHeight;
     const alt = Math.max(0, raiz.clientHeight - cabeca);
     return { larg, alt };
@@ -3114,8 +3127,9 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   };
   // Abre vendo a fazenda inteira (100%); dá pra afastar até 50% e aproximar até 3.4×.
   const ZOOM_FAZ_MIN = 1, ZOOM_FAZ_LONGE = 0.5, ZOOM_FAZ_MAX = 3.4;
-  // Em tela de celular (<560px) abre um pouco mais perto pra facilitar o toque; no desktop abre inteira.
-  const zoomPadraoFaz = () => $('.cassino-cena[data-cena="roca"]').clientWidth < 560 ? Math.max(1.35, Math.min(2.45, 24 / (16 * kFaz))) : ZOOM_FAZ_MIN;
+  // Em tela de celular (<560px) abre mais perto: cada canteiro com uns 44 px, do tamanho do dedo; no desktop abre inteira.
+  const deitado = matchMedia('(max-height: 540px) and (pointer: coarse)');
+  const zoomPadraoFaz = () => $('.cassino-cena[data-cena="roca"]').clientWidth < 560 || deitado.matches ? Math.max(1.35, Math.min(ZOOM_FAZ_MAX, 44 / (23 * kFaz))) : ZOOM_FAZ_MIN;
   const resetarCameraFaz = () => { zoomFaz = zoomPadraoFaz(); panFaz = zoomFaz > 1.01 ? { x: Infinity, y: Infinity } : { x: 0, y: 0 }; };
   let kFaz = 2, zoomFaz = 0, panFaz = { x: 0, y: 0 }, camAntesEdicaoFaz = null, arrastoPanFaz = null, assinaturaFaz = '', editandoFaz = false, rascunhoFaz = null, salvandoLayoutFaz = false, arrastoFaz = null, construcaoAberta = null, abaBarraca = 'barraca', abaCeleiro = 'colheita';
   // A câmera fica como a pessoa deixou, trocando de aba ou fechando o app (neste aparelho).
@@ -3129,13 +3143,15 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       try { localStorage.setItem(CHAVE_CAMERA_FAZ, JSON.stringify({ zoom: zoomFaz, ...panFaz })); } catch {}
     }, 300);
   }
+  // virou o celular: o zoom de antes não serve pro outro formato
+  deitado.addEventListener('change', () => { zoomFaz = 0; camSalvaFaz = null; agendarMedir(); });
   // O Editar abre em 100% e, ao sair (salvando, cancelando ou trocando de aba), devolve a câmera de antes.
   function devolverCameraFaz() {
     zoomFaz = camAntesEdicaoFaz?.zoom || 0;
     panFaz = camAntesEdicaoFaz ? { x: camAntesEdicaoFaz.x, y: camAntesEdicaoFaz.y } : { x: 0, y: Infinity };
     camAntesEdicaoFaz = null;
   }
-  function aplicarCameraFaz() {
+  function aplicarCameraFaz(arredonda = true) {
     const el = fazEl(), cenaEl = $('.cassino-cena[data-cena="roca"]');
     if (!el || !cenaEl) return;
     if (!zoomFaz) {
@@ -3144,7 +3160,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       camSalvaFaz = null;
     }
     const minZ = ZOOM_FAZ_LONGE;
-    zoomFaz = Math.max(minZ, Math.min(ZOOM_FAZ_MAX, Math.round(zoomFaz * 100) / 100));
+    zoomFaz = Math.max(minZ, Math.min(ZOOM_FAZ_MAX, arredonda ? Math.round(zoomFaz * 100) / 100 : zoomFaz)); // na pinça o passo é menor que 1%
     const f = fazDim();
     const kEf = kFaz * zoomFaz;
     const fw = f.w * kEf, fh = f.h * kEf;
@@ -6865,6 +6881,22 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       cenaRocaEl.classList.add('arrastando-pan');
     });
   }
+  // No celular, dois dedos dão zoom e arrastam o mapa ao mesmo tempo
+  const pincaFaz = cenaRocaEl && criarPinca(cenaRocaEl, {
+    comecar() {
+      arrastoPanFaz = null; arrastandoPlantio = arrastandoColheita = false; arrastoSel = null;
+      cenaRocaEl.classList.add('arrastando-pan');
+    },
+    mudar({ fator, x, y, dx, dy }) {
+      const antes = zoomFaz, r = cenaRocaEl.getBoundingClientRect();
+      zoomFaz = Math.max(ZOOM_FAZ_LONGE, Math.min(ZOOM_FAZ_MAX, zoomFaz * fator));
+      const cx = x - (r.left + r.width / 2), cy = y - (r.top + r.height / 2), f = zoomFaz / antes;
+      panFaz.x = (panFaz.x + dx - cx) * f + cx;
+      panFaz.y = (panFaz.y + dy - cy) * f + cy;
+      aplicarCameraFaz(false);
+    },
+    acabar() { cenaRocaEl.classList.remove('arrastando-pan'); aplicarCameraFaz(); guardarCameraFaz(); },
+  });
   const atualizarCaixaSel = (box, ev, seletor, getChave, setAlvo, syncUi) => {
     const rCena = box.cenaEl.getBoundingClientRect();
     const x1 = Math.min(box.x0, ev.clientX), y1 = Math.min(box.y0, ev.clientY);
@@ -6894,7 +6926,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
       atualizarCaixaSel(caixaSelFaz, ev, '.cassino-fazenda-pecas .faz-obj', el => `${el.dataset.fazTipo}:${el.dataset.fazI}`, selecionadasFaz, sincronizarSelecaoFazUI);
       return;
     }
-    if (!arrastoPanFaz) return;
+    if (!arrastoPanFaz || pincaFaz?.ativa) return;
     panFaz.x = arrastoPanFaz.px + (ev.clientX - arrastoPanFaz.x0);
     panFaz.y = arrastoPanFaz.py + (ev.clientY - arrastoPanFaz.y0);
     aplicarCameraFaz();

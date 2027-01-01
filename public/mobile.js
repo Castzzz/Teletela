@@ -1,4 +1,5 @@
 import { setupMobilePip, syncMobilePip } from './mobile-pip.js';
+import { setupJogosNoCelular, voltarNoJogo } from './celular-jogos.js';
 
 const smallScreen = window.matchMedia('(max-width: 760px), (max-width: 1100px) and (max-height: 540px) and (pointer: coarse)');
 const $ = selector => document.querySelector(selector);
@@ -139,6 +140,7 @@ function back() {
     setMobileView(chatReturnView === 'sala' && hooks.getState().currentChannelId ? 'sala' : 'canais');
     return true;
   }
+  if (view === 'sala' && voltarNoJogo()) return true;
   if (view !== 'canais') { setMobileView('canais'); return true; }
   return false;
 }
@@ -181,6 +183,7 @@ export function setupMobileUI(options) {
   new MutationObserver(updateTitles).observe($('.settings-nav'), { attributes: true, subtree: true, attributeFilter: ['class'] });
   new MutationObserver(() => { avatarDirty = true; renderChrome(options.getState()); }).observe($('#dock-user-avatar'), { childList: true, attributes: true, attributeFilter: ['style'] });
   setupMessageActions();
+  setupJogosNoCelular(smallScreen);
   if (!navigator.mediaDevices?.getDisplayMedia && !window.electronAPI && !window.TeletelaAndroid?.startScreenCapture) {
     $('#btn-share-screen')?.classList.add('mobile-unsupported');
     $('#btn-lounge-start-share')?.classList.add('mobile-unsupported');

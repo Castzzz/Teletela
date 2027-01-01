@@ -10,12 +10,14 @@ const FATIA = 360 / RODA.length;
 const corDe = n => n === 0 ? 'verde' : VERMELHOS.has(n) ? 'vermelho' : 'preto';
 const NOME_COR = { verde: 'Verde', vermelho: 'Vermelho', preto: 'Preto' };
 // Apostas de fora: [alvo, linha, coluna] na grade de 14 colunas do pano e o texto.
+// Os dois últimos são o lugar no pano em pé do celular (celular-jogos.css).
 const FORA = [
-  ['d1', 4, '2 / 6', '1ª 12'], ['d2', 4, '6 / 10', '2ª 12'], ['d3', 4, '10 / 14', '3ª 12'],
-  ['baixo', 5, '2 / 4', '1–18'], ['par', 5, '4 / 6', 'Par'], ['vermelho', 5, '6 / 8', ''],
-  ['preto', 5, '8 / 10', ''], ['impar', 5, '10 / 12', 'Ímpar'], ['alto', 5, '12 / 14', '19–36'],
-  ['c3', 1, '14', '2:1'], ['c2', 2, '14', '2:1'], ['c1', 3, '14', '2:1'],
+  ['d1', 4, '2 / 6', '1ª 12', '2 / 6', 2], ['d2', 4, '6 / 10', '2ª 12', '6 / 10', 2], ['d3', 4, '10 / 14', '3ª 12', '10 / 14', 2],
+  ['baixo', 5, '2 / 4', '1–18', '2 / 4', 1], ['par', 5, '4 / 6', 'Par', '4 / 6', 1], ['vermelho', 5, '6 / 8', '', '6 / 8', 1],
+  ['preto', 5, '8 / 10', '', '8 / 10', 1], ['impar', 5, '10 / 12', 'Ímpar', '10 / 12', 1], ['alto', 5, '12 / 14', '19–36', '12 / 14', 1],
+  ['c3', 1, '14', '2:1', 14, 5], ['c2', 2, '14', '2:1', 14, 4], ['c1', 3, '14', '2:1', 14, 3],
 ];
+const lugar = (linha, coluna, linhaPe, colunaPe) => `--linha: ${linha}; --coluna: ${coluna}; --linha-pe: ${linhaPe}; --coluna-pe: ${colunaPe}`;
 const NOME_ALVO = { d1: '1ª dúzia', d2: '2ª dúzia', d3: '3ª dúzia', baixo: '1 a 18', alto: '19 a 36', par: 'Par', impar: 'Ímpar', vermelho: 'Vermelho', preto: 'Preto', c1: '1ª coluna', c2: '2ª coluna', c3: '3ª coluna' };
 const nomeAlvo = alvo => alvo[0] === 'n' ? 'Número ' + alvo.slice(1) : NOME_ALVO[alvo];
 
@@ -46,14 +48,14 @@ export function configurarRoleta({ socket, appState, showToast }) {
 
   // ---------- O pano: 0, os 36 números em 3 linhas e as apostas de fora ----------
   function montarPano() {
-    let h = '<button type="button" class="casa-roleta verde" data-alvo="n0" style="grid-row: 1 / 4; grid-column: 1">0</button>';
+    let h = '<button type="button" class="casa-roleta verde" data-alvo="n0" style="' + lugar('1 / 4', 1, 1, '3 / 6') + '">0</button>';
     for (let n = 1; n <= 36; n++) {
       const linha = 3 - ((n - 1) % 3), coluna = Math.ceil(n / 3) + 1;
-      h += `<button type="button" class="casa-roleta ${corDe(n)}" data-alvo="n${n}" style="grid-row: ${linha}; grid-column: ${coluna}">${n}</button>`;
+      h += `<button type="button" class="casa-roleta ${corDe(n)}" data-alvo="n${n}" style="${lugar(linha, coluna, coluna, 3 + (n - 1) % 3)}">${n}</button>`;
     }
-    for (const [alvo, linha, coluna, texto] of FORA) {
+    for (const [alvo, linha, coluna, texto, linhaPe, colunaPe] of FORA) {
       const conteudo = texto || `<span class="losango ${alvo}" aria-hidden="true"></span>`;
-      h += `<button type="button" class="casa-roleta fora" data-alvo="${alvo}" style="grid-row: ${linha}; grid-column: ${coluna}">${conteudo}</button>`;
+      h += `<button type="button" class="casa-roleta fora" data-alvo="${alvo}" style="${lugar(linha, coluna, linhaPe, colunaPe)}">${conteudo}</button>`;
     }
     pano.innerHTML = h;
   }
