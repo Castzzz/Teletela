@@ -554,7 +554,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     cartao.setAttribute('aria-label', 'Seu cassino. ' + status.textContent);
   }
 
-  // A temporada é a mesma pra todo mundo e acaba às 03h de Brasília (servidor, cassino.js). O recomeço de janeiro é à 00h do dia 2.
+  // A temporada é a mesma pra todo mundo e acaba às 03h de Brasília (servidor, cassino.js). O recomeço de janeiro é às 12h do dia 2.
   function quantoFalta(ms) {
     const dias = Math.floor(ms / R.DIA), horas = Math.ceil(ms / R.HORA);
     if (ms <= 0) return 'acabando';
@@ -579,7 +579,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const chave = 'teletela-cassino-recomeco-visto';
     try { if (localStorage.getItem(chave) === novo.id) return; localStorage.setItem(chave, novo.id); } catch {}
     const mao = `Você está com ★ ${novo.estrelas} pra gastar na árvore e tem um bônus grátis nos Portais e outro nos Paraguaios.`;
-    showToast(novo.teste ? `Semana de teste: tudo voltou do zero pra todo mundo experimentar a 6.1. ${mao} À 00h de 2 de janeiro, zera de novo e começa pra valer.`
+    showToast(novo.teste ? `Semana de teste: tudo voltou do zero pra todo mundo experimentar a 6.1. ${mao} Em 2 de janeiro, às 12h, zera de novo e começa pra valer.`
       : `Agora é pra valer: a temporada recomeçou do zero pra todo mundo. ${mao}`, 'success', 14000);
   }
 

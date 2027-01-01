@@ -1,6 +1,6 @@
 // Popup da temporada: aparece uma vez pra cada pessoa quando o servidor diz que ela começou, mesmo sem
 // versão nova. O conteúdo (#modal-temporada) vai pronto no app; temporada sem popup escrito não mostra nada.
-const TEMPORADA = { numero: 2, desde: Date.UTC(2027, 0, 1, 18) }; // a semana de teste também era a 2, por isso a data. A virada passou pra 00h de 02/01; aqui fica 15h de 01/01 pra não mudar o id e abrir duas vezes
+const TEMPORADA = { numero: 2, desde: Date.UTC(2027, 0, 1, 18) }; // a semana de teste também era a 2, por isso a data. A virada passou pras 12h de 02/01; aqui fica 15h de 01/01 pra não mudar o id e abrir duas vezes
 const ESPERA = 2000;
 
 export function setupTemporadaPopup({ socket, prefs, savePrefs, novato }) {

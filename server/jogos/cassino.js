@@ -31,11 +31,11 @@ function semanaDe(ms) {
   return d.getTime();
 }
 
-// A temporada 2 volta do zero duas vezes: em 27/12, às 03h, pra testar a 6.1 desde o começo, e na virada de 01 pra 02/01/2027, à 00h
-// (o dono adiou de 15h pra 16h e depois pra cá; o id continua o mesmo), pra valer. A estrela de presente vem na primeira; na segunda ela volta pra mão com as outras.
+// A temporada 2 volta do zero duas vezes: em 27/12, às 03h, pra testar a 6.1 desde o começo, e em 02/01/2027, ao meio-dia
+// (o dono adiou do dia 1º pra cá; o id continua o mesmo), pra valer. A estrela de presente vem na primeira; na segunda ela volta pra mão com as outras.
 export const RECOMECOS = [
   { id: '2026-12-27', em: Date.UTC(2026, 11, 27, 6), temporada: 2, estrelas: 1, teste: true },
-  { id: '2027-01-01', em: Date.UTC(2027, 0, 2, 3), temporada: 2, estrelas: 0 },
+  { id: '2027-01-01', em: Date.UTC(2027, 0, 2, 15), temporada: 2, estrelas: 0 },
 ];
 const FIM_TEMPORADA_1 = Date.UTC(2027, 0, 10, 6); // 10/01/2027, 03h de Brasília
 
