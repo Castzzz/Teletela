@@ -21,8 +21,8 @@ const click = (win, sel) => js(win, `(() => { const el = document.querySelector(
 const print = async (win, nome) => { if (process.env.PRINTS) { await wait(500); fs.writeFileSync(path.join(process.env.PRINTS, nome + '.png'), (await win.webContents.capturePage()).toPNG()); } };
 
 
-// O servidor roda aqui dentro: o relógio dele começa 20 s antes da virada de 01/01/2027, às 15h.
-const VIRADA = Date.UTC(2027, 0, 1, 18), real = Date.now, pulo = VIRADA - 20e3 - real();
+// O servidor roda aqui dentro: o relógio dele começa 20 s antes da virada de 01/01/2027, às 16h.
+const VIRADA = Date.UTC(2027, 0, 1, 19), real = Date.now, pulo = VIRADA - 20e3 - real();
 Date.now = () => real() + pulo;
 app.whenReady().then(async () => {
   // Semana de teste em andamento, senão o servidor novo já nasce depois da virada
@@ -53,7 +53,7 @@ app.whenReady().then(async () => {
   // Novidades: só a versão de agora aberta
   await js(ana, 'document.querySelectorAll(".modal-backdrop").forEach(x=>x.classList.add("hidden"));document.querySelector("#btn-home-whats-new").click();void 0');
   assert.equal(await js(ana, 'document.querySelector(".nov-antigas").open'), false);
-  assert.equal(await js(ana, '[...document.querySelectorAll("#modal-whats-new .nov-atual > h4")].map(h => h.textContent).join()'), 'Novo na 6.2.6');
+  assert.equal(await js(ana, '[...document.querySelectorAll("#modal-whats-new .nov-atual > h4")].map(h => h.textContent).join()'), 'Novo na 6.3');
   assert.ok(await js(ana, '[...document.querySelectorAll("#modal-whats-new .whats-new-older")].length > 40 && document.querySelector("#modal-whats-new .whats-new-creditos").offsetHeight > 0'), 'os créditos ficam sempre à vista');
   assert.equal(await js(ana, imagens('#modal-whats-new')), ''); assert.ok(await js(ana, cabe('#modal-whats-new'))); await print(ana, 'pop-1-novidades');
   // Virou com as Novidades abertas: espera fechar

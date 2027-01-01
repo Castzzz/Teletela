@@ -554,7 +554,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     cartao.setAttribute('aria-label', 'Seu cassino. ' + status.textContent);
   }
 
-  // A temporada é a mesma pra todo mundo e acaba às 03h de Brasília (servidor, cassino.js). O recomeço do dia 1º de janeiro é às 15h.
+  // A temporada é a mesma pra todo mundo e acaba às 03h de Brasília (servidor, cassino.js). O recomeço do dia 1º de janeiro é às 16h.
   function quantoFalta(ms) {
     const dias = Math.floor(ms / R.DIA), horas = Math.ceil(ms / R.HORA);
     if (ms <= 0) return 'acabando';
@@ -579,7 +579,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const chave = 'teletela-cassino-recomeco-visto';
     try { if (localStorage.getItem(chave) === novo.id) return; localStorage.setItem(chave, novo.id); } catch {}
     const mao = `Você está com ★ ${novo.estrelas} pra gastar na árvore e tem um bônus grátis nos Portais e outro nos Paraguaios.`;
-    showToast(novo.teste ? `Semana de teste: tudo voltou do zero pra todo mundo experimentar a 6.1. ${mao} No dia 1º, às 15h, zera de novo e começa pra valer.`
+    showToast(novo.teste ? `Semana de teste: tudo voltou do zero pra todo mundo experimentar a 6.1. ${mao} No dia 1º, às 16h, zera de novo e começa pra valer.`
       : `Agora é pra valer: a temporada recomeçou do zero pra todo mundo. ${mao}`, 'success', 14000);
   }
 
@@ -5175,6 +5175,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
   });
   $('.cassino-sementes').addEventListener('click', ev => {
     const pop = $('.cassino-sementes');
+    if (ev.target.closest('[data-fechar-sementes]')) { pop.hidden = true; return; }
     const bQtd = ev.target.closest('[data-barraca-qtd]');
     if (bQtd) {
       const campo = pop.querySelector('.barraca-form [data-campo="qtd"]');
@@ -5688,17 +5689,21 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const pop = $('.cassino-sementes');
     pop.dataset.modo = modo;
     const cant = i != null ? e.canteiros[i] : null;
-    let h = '';
+    let h = '', titulo = 'Plantar', dica = 'Escolha a semente';
     if (modo === 'lote') {
       const nSel = canteirosSel.size;
-      h += `<p class="pop-titulo">${nSel} canteiro${nSel === 1 ? '' : 's'} selecionado${nSel === 1 ? '' : 's'}</p>`;
-      h += '<p class="pop-dica">Planta nos vazios e muda a próxima dos ocupados:</p>';
+      titulo = `${nSel} canteiro${nSel === 1 ? '' : 's'} selecionado${nSel === 1 ? '' : 's'}`;
+      dica = 'Planta nos vazios e muda a próxima dos ocupados';
     }
     if (modo === 'proxima' || (cant && modo === 'arrancar')) {
       const falta = cant.plantado + R.tempoCultura(e, cant.cultura) - agora();
-      h += `<p class="pop-titulo">${R.CULTURAS[cant.cultura].nome} · falta ${fmtTempo(falta)}</p>`;
+      titulo = `${R.CULTURAS[cant.cultura].nome} · falta ${fmtTempo(falta)}`;
+      dica = modo === 'proxima' ? 'Depois da colheita, plantar:' : '';
     }
-    if (modo === 'proxima' || modo === 'todos') h += `<p class="pop-dica">${modo === 'todos' ? 'Em todos os canteiros, depois' : 'Depois'} da colheita, plantar:</p>`;
+    if (modo === 'todos') dica = 'Em todos os canteiros, depois da colheita';
+    // mesmo cabeçalho das construções, pra fazenda inteira ter um popup só
+    h += `<div class="cassino-painel-faz-topo"><span class="icone"><span class="ic" style="${iconePlanta(cant?.cultura || 'trigo', 2)}"></span></span><div><h4 class="pop-titulo">${titulo}</h4>${dica ? `<small class="pop-dica">${dica}</small>` : ''}</div>`
+      + `<button type="button" class="cassino-botao pequeno so-icone" data-fechar-sementes aria-label="Fechar">${ICONE_FECHAR}</button></div>`;
     if (modo !== 'arrancar') h += '<div class="sementes-grade">' + Object.entries(R.CULTURAS).map(([id, c]) => {
       const ok = e.culturas[id];
       const atual = modo === 'proxima' && (cant.proxima || cant.cultura) === id;
@@ -5712,7 +5717,7 @@ export function configurarCassino({ socket, appState, showToast: showToastApp, s
     const prefLeft = r.right + 8 + pop.offsetWidth > innerWidth - 8 ? r.left - pop.offsetWidth - 8 : r.right + 8;
     pop.style.left = `${Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, prefLeft))}px`;
     pop.style.top = `${Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, r.top))}px`;
-    pop.querySelector('button:not([disabled])')?.focus();
+    pop.querySelector('[data-semente]:not([disabled]), .pop-arrancar')?.focus();
   }
 
   // ---------- Jornal da Colheita ("Folha da Roça") ----------

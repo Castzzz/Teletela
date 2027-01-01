@@ -1,4 +1,4 @@
-// A temporada 2 volta do zero em 27/12/2026 (teste da 6.1, às 03h) e em 01/01/2027 (pra valer, às 15h).
+// A temporada 2 volta do zero em 27/12/2026 (teste da 6.1, às 03h) e em 01/01/2027 (pra valer, às 16h).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -111,8 +111,8 @@ test('recomeço: na hora marcada zera tudo, devolve as estrelas com mais uma e s
   assert.deepEqual(abrir(dir, relogio).chamadas, []);
 }));
 
-test('recomeço: o de janeiro é às 15h de Brasília, e nada zera na madrugada do ano novo', () => comPasta(dir => {
-  assert.equal(new Date(VALENDO.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }), '01/01/2027, 15:00:00');
+test('recomeço: o de janeiro é às 16h de Brasília, e nada zera na madrugada do ano novo', () => comPasta(dir => {
+  assert.equal(new Date(VALENDO.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }), '01/01/2027, 16:00:00');
   semear(dir, { numero: 2, inicio: EM, fim: FIM });
   const d = JSON.parse(fs.readFileSync(path.join(dir, 'cassino.json'), 'utf8'));
   fs.writeFileSync(path.join(dir, 'cassino.json'), JSON.stringify({ ...d, recomeco: TESTE.id }));

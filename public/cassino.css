@@ -6235,3 +6235,26 @@ body.theme-light .cassino-jornal-caixa {
   .conq-glob-linha { grid-template-columns: 44px minmax(0, 1fr); }
   .conq-glob-quem { grid-column: 1 / -1; justify-content: flex-start; }
 }
+
+/* Sementes, vender e pôr à venda: a mesma madeira pixelada das construções (era um balão preto liso) */
+#jogo-cassino .cassino-sementes {
+  gap: .5rem; padding: .6rem .7rem .7rem; border: 9px solid transparent; border-radius: 0;
+  border-image: var(--px-painel-faz) 8 fill / 9px stretch; background: none;
+  box-shadow: 6px 6px 0 rgb(0 0 0 / 58%); image-rendering: pixelated;
+}
+#jogo-cassino .cassino-sementes:not(:has(.barraca-form)) { width: min(23rem, calc(100vw - 16px)); max-width: none; }
+#jogo-cassino .cassino-sementes .pop-titulo { margin: 0; font: 400 1.25rem/1.1 var(--px-fonte); }
+#jogo-cassino .cassino-sementes .pop-dica { margin: .1rem 0 0; font-size: .8rem; }
+#jogo-cassino .cassino-sementes .cassino-painel-faz-topo .ic { display: block; margin: auto; }
+#jogo-cassino .cassino-sementes .cassino-painel-faz-topo button { display: inline-grid; grid-template-columns: auto; place-items: center; padding: .3rem; }
+#jogo-cassino .cassino-sementes :is([data-semente], .pop-arrancar) {
+  margin: 0; padding: .3rem .4rem; border: 1px solid color-mix(in srgb, var(--border-subtle) 85%, transparent); border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-tertiary) 75%, transparent);
+}
+#jogo-cassino .cassino-sementes [data-semente]:disabled { border-style: dashed; }
+#jogo-cassino .cassino-sementes [data-semente][aria-current="true"] { border-color: var(--px-ouro); background: color-mix(in srgb, var(--px-ouro) 20%, var(--bg-tertiary)); }
+#jogo-cassino .cassino-sementes :is([data-semente], .pop-arrancar):focus-visible { outline: 2px solid var(--text-link); outline-offset: 1px; }
+#jogo-cassino .cassino-sementes .pop-arrancar { display: block; text-align: center; border-color: color-mix(in srgb, #ed4245 55%, transparent); }
+#jogo-cassino .cassino-sementes .pop-arrancar .ic { display: none; }
+#jogo-cassino .cassino-sementes .pop-arrancar :is(b, small) { display: block; }
+@media (hover: hover) { #jogo-cassino .cassino-sementes [data-semente]:hover:not(:disabled) { border-color: var(--px-ouro); } }
