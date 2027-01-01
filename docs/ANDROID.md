@@ -82,6 +82,8 @@ do `appId` desktop. APKs, builds, configurações locais e chaves não vão para
 Links externos abrem no navegador. A permissão WebRTC é concedida somente à origem local
 e somente para microfone/câmera após a permissão Android correspondente. O seletor de
 arquivos usa o picker do sistema. Dados ficam no armazenamento privado da WebView.
+A WebView força letra de no mínimo 8 px por padrão; `MainActivity` baixa pra 1, senão os rótulos
+da fazenda (que ainda passam pelo zoom da câmera) ficam gigantes.
 
 `CallService` inicia com a atividade visível ao entrar na call; quando há captura, inclui
 o tipo `microphone`, além de `mediaPlayback`. Uma notificação permite voltar ou sair. O
