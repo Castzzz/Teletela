@@ -6258,3 +6258,5 @@ body.theme-light .cassino-jornal-caixa {
 #jogo-cassino .cassino-sementes .pop-arrancar .ic { display: none; }
 #jogo-cassino .cassino-sementes .pop-arrancar :is(b, small) { display: block; }
 @media (hover: hover) { #jogo-cassino .cassino-sementes [data-semente]:hover:not(:disabled) { border-color: var(--px-ouro); } }
+/* A entrada dura 0,2 s e começa transparente: pausada com o app sem foco (style.css), o popup ficava invisível */
+html.pause-in-background:is(.app-unfocused, .app-hidden) #jogo-cassino :is(.cassino-sementes, .cassino-painel-faz) { animation-play-state: running !important; }
