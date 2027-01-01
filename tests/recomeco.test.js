@@ -1,4 +1,4 @@
-// A temporada 2 volta do zero em 27/12/2026 (teste da 6.1, às 03h) e em 01/01/2027 (pra valer, às 16h).
+// A temporada 2 volta do zero em 27/12/2026 (teste da 6.1, às 03h) e em 02/01/2027 (pra valer, à 00h).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -111,12 +111,12 @@ test('recomeço: na hora marcada zera tudo, devolve as estrelas com mais uma e s
   assert.deepEqual(abrir(dir, relogio).chamadas, []);
 }));
 
-test('recomeço: o de janeiro é às 16h de Brasília, e nada zera na madrugada do ano novo', () => comPasta(dir => {
-  assert.equal(new Date(VALENDO.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }), '01/01/2027, 16:00:00');
+test('recomeço: o de janeiro é à 00h do dia 2 em Brasília, e nada zera no dia 1º', () => comPasta(dir => {
+  assert.equal(new Date(VALENDO.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }), '02/01/2027, 00:00:00');
   semear(dir, { numero: 2, inicio: EM, fim: FIM });
   const d = JSON.parse(fs.readFileSync(path.join(dir, 'cassino.json'), 'utf8'));
   fs.writeFileSync(path.join(dir, 'cassino.json'), JSON.stringify({ ...d, recomeco: TESTE.id }));
-  for (const hora of [3, 4, 12, 14.99]) assert.deepEqual(abrir(dir, { t: Date.UTC(2027, 0, 1, 3) + hora * R.HORA }).chamadas, [], `${hora}h`);
+  for (const hora of [3, 4, 12, 15, 16, 23.99]) assert.deepEqual(abrir(dir, { t: Date.UTC(2027, 0, 1, 3) + hora * R.HORA }).chamadas, [], `${hora}h`);
   assert.deepEqual(abrir(dir, { t: VALENDO.em }).chamadas, ['devolve', 'recomeca']);
 }));
 

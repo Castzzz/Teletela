@@ -21,8 +21,8 @@ const click = (win, sel) => js(win, `(() => { const el = document.querySelector(
 const print = async (win, nome) => { if (process.env.PRINTS) { await wait(500); fs.writeFileSync(path.join(process.env.PRINTS, nome + '.png'), (await win.webContents.capturePage()).toPNG()); } };
 
 
-// O servidor roda aqui dentro: o relógio dele começa 20 s antes da virada de 01/01/2027, às 16h.
-const VIRADA = Date.UTC(2027, 0, 1, 19), real = Date.now, pulo = VIRADA - 20e3 - real();
+// O servidor roda aqui dentro: o relógio dele começa 20 s antes da virada, à 00h de 02/01/2027.
+const VIRADA = Date.UTC(2027, 0, 2, 3), real = Date.now, pulo = VIRADA - 20e3 - real();
 Date.now = () => real() + pulo;
 app.whenReady().then(async () => {
   // Semana de teste em andamento, senão o servidor novo já nasce depois da virada
