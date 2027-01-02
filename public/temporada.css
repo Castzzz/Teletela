@@ -1,138 +1,111 @@
-/* Popup da virada de temporada (#modal-temporada): uma tela de título de jogo, separada das novidades.
+/* Popup da virada de temporada (#modal-temporada): a cena de abertura em cima e os quadros embaixo, dentro de uma
+   moldura. Separado das novidades; dos desenhos delas só vêm os quadros (.nov-arte, em novidades.css).
    Em cima fica a estrutura, que não muda. Embaixo, um bloco por temporada com as cores, a moldura e a cena.
-   --p é o tamanho do pixel da arte: tudo que é desenho se mede nele. */
+   --p é o tamanho do pixel da arte: tudo que é desenho da cena se mede nele. */
 .tmp-janela {
   --p: 3px;
-  position: relative; display: flex; box-sizing: border-box; width: min(100%, calc(420 * var(--p))); max-height: calc(100dvh - 32px);
+  position: relative; display: flex; box-sizing: border-box; width: min(100%, calc(426 * var(--p))); max-height: calc(100dvh - 12px);
   border: calc(13 * var(--p)) solid transparent; border-image: var(--moldura); background: var(--fundo) padding-box;
   color: var(--tinta); image-rendering: pixelated; filter: drop-shadow(0 18px 30px rgb(0 0 0 / .5));
 }
 .tmp-rolagem { flex: 1; min-width: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--tinta-2) transparent; }
 .tmp-janela :is(img, i) { display: block; flex: none; }
+.tmp-janela img.liso { image-rendering: auto; }
+.tmp-janela p { margin: 0; text-wrap: pretty; }
 .tmp-janela ::selection { background: var(--tinta); color: var(--papel); }
 
-.tmp-cena { position: relative; height: calc(160 * var(--p)); overflow: hidden; }
+.tmp-cena { position: relative; display: flex; align-items: center; min-height: calc(112 * var(--p)); overflow: hidden; border-bottom: calc(2 * var(--p)) solid var(--beira); }
 .tmp-cena i { position: absolute; }
-.tmp-coisas { position: absolute; inset: 0; }
-.tmp-letreiro { position: absolute; inset: 0 auto auto calc(13 * var(--p)); width: calc(174 * var(--p)); margin: 0; font-size: 0; }
-.tmp-nome { position: relative; z-index: 1; width: calc(174 * var(--p)); height: auto; margin-top: calc(9 * var(--p)); }
-.tmp-numero { width: calc(46 * var(--p)); height: auto; margin: calc(-3 * var(--p)) auto 0; }
-
-.tmp-aviso { padding: 22px 30px 28px; background: var(--papel-fundo); border-top: calc(2 * var(--p)) solid var(--beira); }
-.tmp-aviso p { margin: 0; font-size: 15px; line-height: 1.45; text-wrap: pretty; }
-.tmp-chamada { display: flex; align-items: center; justify-content: space-between; gap: 16px 32px; padding-bottom: 20px; }
-.tmp-chamada .tmp-frase { color: var(--tinta-forte); font: 400 34px/1 var(--letra); text-wrap: balance; }
-.tmp-frase + p { margin-top: 6px; }
+.tmp-ceu, .tmp-coisas { position: absolute; inset: 0; }
+.tmp-titulo { position: relative; display: grid; justify-items: start; gap: 14px; max-width: 420px; padding: 22px 34px; color: var(--sobre-cena); font-size: 16px; line-height: 1.45; }
+.tmp-letreiro { display: flex; gap: 10px; margin: 0 0 0 -4px; font-size: 0; }
+.tmp-letreiro img { zoom: 2; }
 .tmp-botao, .tmp-fechar { padding: 0; border: 6px solid transparent; background: none; cursor: pointer; image-rendering: pixelated; }
-.tmp-botao { flex: none; min-height: 56px; padding: 0 20px 3px; border-image: var(--botao) 6 fill / 6px stretch; color: var(--botao-tinta); font: 400 28px/1 var(--letra); }
+.tmp-botao { min-height: 52px; margin-top: 4px; padding: 0 18px 3px; border-image: var(--botao) 6 fill / 6px stretch; color: var(--botao-tinta); font: 400 26px/1 var(--letra); }
 .tmp-botao:hover, .tmp-fechar:hover { filter: brightness(1.08); }
 .tmp-botao:active { border-image-source: var(--botao-fundo); translate: 0 2px; }
 .tmp-botao:focus-visible, .tmp-fechar:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
 .tmp-fechar { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 44px; height: 44px; border-image: var(--fechar) 6 fill / 6px stretch; color: var(--fechar-tinta); }
 
-.tmp-lista { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 32px; margin: 0; padding: 22px 0 0; border-top: 3px dashed var(--linha); list-style: none; }
-.tmp-lista li { display: flex; gap: 14px; }
-.tmp-lista img { width: 48px; height: 48px; }
-.tmp-lista h3 { margin: 0 0 3px; color: var(--tinta-forte); font: 400 24px/1.05 var(--letra); }
+/* Os quadros pendurados no papel: dois grandes e quatro pequenos */
+.tmp-quadros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 22px; margin: 0; padding: 18px 28px; background: var(--papel-fundo); list-style: none; }
+.tmp-quadros .tmp-largo { grid-column: span 2; }
+.tmp-quadros .nov-arte { height: 138px; border: 10px solid transparent; border-image: var(--quadro) 5 / 10px stretch; background-clip: padding-box; background-origin: padding-box; }
+.tmp-quadros .tmp-largo .nov-arte { height: 208px; }
+.tmp-quadros .nov-neon { top: 14px; }
+.tmp-quadros .nov-podio { gap: 12px; }
+.tmp-quadros .nov-podio img { zoom: 1; }
+.tmp-quadros h3 { margin: 10px 0 3px; color: var(--tinta-forte); font: 400 24px/1.05 var(--letra); }
+.tmp-quadros p { font-size: 14.5px; line-height: 1.42; }
 
-/* Tela baixa (notebook): o desenho inteiro em 2× */
+/* Tela baixa ou estreita (notebook): a cena em 2× */
 @media (max-height: 900px), (max-width: 1100px) {
-  .tmp-janela { --p: 2px; width: min(100%, calc(460 * var(--p))); }
-  .tmp-aviso { padding: 16px 22px 20px; }
-  .tmp-chamada { padding-bottom: 14px; }
-  .tmp-chamada .tmp-frase { font-size: 28px; }
-  .tmp-aviso p { font-size: 14px; }
-  .tmp-lista { gap: 14px 22px; padding-top: 16px; }
-  .tmp-lista h3 { font-size: 20px; }
+  .tmp-janela { --p: 2px; width: min(100%, calc(430 * var(--p))); }
+  .tmp-titulo { gap: 8px; padding: 12px 24px; font-size: 15px; }
+  .tmp-quadros { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; padding: 18px 22px 20px; }
+  .tmp-quadros .tmp-largo { grid-column: auto; }
+  .tmp-quadros .nov-roca img:first-child { display: none; } /* não cabem as duas casas */
+  .tmp-quadros h3 { font-size: 21px; }
   .tmp-fechar { right: 20px; }
 }
-@media (max-height: 760px) and (min-width: 761px), (max-height: 520px) {
-  .tmp-cena { height: calc(150 * var(--p)); }
-  .tmp-nome { margin-top: calc(3 * var(--p)); }
-  .tmp-chamada .tmp-frase { font-size: 24px; }
-  .tmp-janela { max-height: calc(100dvh - 12px); }
-  .tmp-aviso { padding-block: 14px 16px; }
-  .tmp-lista { row-gap: 10px; padding-top: 14px; }
+/* Janela estreita ou celular deitado: o título não chega no celeiro */
+@media (max-width: 900px) {
+  .tmp-titulo { max-width: 300px; }
+  .tmp-letreiro img { zoom: 1.5; }
 }
-/* Celular deitado */
-@media (max-height: 520px) {
-  .tmp-janela { --p: 1.5px; max-height: calc(100dvh - 12px); }
-  .tmp-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-/* Celular em pé: sem moldura, ocupa a tela, e a lista vira uma coluna */
+/* Celular em pé: sem moldura, ocupa a tela; a cena fica em cima e o título embaixo dela */
 @media (max-width: 760px) and (min-height: 521px) {
   #modal-temporada { padding: 0; align-items: stretch; }
   .tmp-janela { width: 100%; max-height: none; border: 0; filter: none; }
-  .tmp-aviso { padding: 18px 18px calc(24px + var(--mobile-safe-bottom, 0px)); }
-  .tmp-chamada { flex-direction: column; align-items: stretch; }
-  .tmp-aviso p { font-size: 15px; }
-  .tmp-chamada .tmp-frase { font-size: 30px; }
-  .tmp-lista h3 { font-size: 24px; }
-  .tmp-lista { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  .tmp-letreiro { left: 50%; translate: -50%; }
+  .tmp-cena { display: block; padding-top: calc(116 * var(--p)); background: var(--fundo); }
+  .tmp-ceu, .tmp-coisas { bottom: auto; height: calc(116 * var(--p)); overflow: hidden; }
+  .tmp-titulo { max-width: none; width: 100%; box-sizing: border-box; padding: 20px 18px; }
+  .tmp-botao { width: 100%; }
+  .tmp-quadros { padding: 20px 18px calc(24px + var(--mobile-safe-bottom, 0px)); grid-template-columns: minmax(0, 1fr); }
   .tmp-fechar { top: calc(8px + var(--mobile-safe-top, 0px)); }
 }
 
-/* ---------- Temporada 2: o cassino na roça. Era noite; saiu o 777 e o sol nasceu ---------- */
+/* ---------- Temporada 2: o cassino na roça. Era noite e o sol nasceu ---------- */
 .tmp-janela[data-temporada="2"] {
   --letra: "Jersey 20", var(--font-family);
   --moldura: url(colheita/moldura.png) 13 repeat; --fundo: #1a100b;
   --papel: #f6e7c8; --papel-fundo: linear-gradient(rgb(246 231 200 / .68) 0 0), url(cassino/jornal/papel-creme.png) 0 0 / 256px; --beira: #3b2117;
-  --tinta: #4a2c1d; --tinta-2: #8a5a36; --tinta-forte: #7c1f33; --linha: #cfae7c; --foco: #2f7fd6;
+  --tinta: #4a2c1d; --tinta-2: #8a5a36; --tinta-forte: #7c1f33; --sobre-cena: #fff1d6; --foco: #2f7fd6;
   --botao: url(cassino/ui/bt-ouro.png); --botao-fundo: url(cassino/ui/bt-ouro-press.png); --botao-tinta: #46210c;
-  --fechar: url(cassino/ui/bt-madeira.png); --fechar-tinta: #ffe9c4;
-  --ceu-x: calc(-12 * var(--p)); --ceu-y: calc(-62 * var(--p)); /* onde o céu começa: o sol fica atrás do número */
+  --fechar: url(cassino/ui/bt-madeira.png); --fechar-tinta: #ffe9c4; --quadro: url(cassino/ui/painel-fazenda.png);
 }
-[data-temporada="2"] .tmp-cena, [data-temporada="2"] .tmp-cena::before { background: url(colheita/fundo.png) var(--ceu-x) var(--ceu-y) / calc(480 * var(--p)) auto; }
+/* O cenário da fazenda espelhado, pro sol nascer do lado do moinho e o texto ficar sobre os morros */
+[data-temporada="2"] .tmp-ceu { scale: -1 1; --x: calc(-68 * var(--p)); --y: calc(-102 * var(--p)); }
+[data-temporada="2"] .tmp-ceu, [data-temporada="2"] .tmp-ceu::after { background: url(colheita/fundo.png) var(--x) var(--y) / calc(480 * var(--p)) auto; }
 /* A noite é o mesmo desenho, no mesmo lugar: some e o dia aparece */
-[data-temporada="2"] .tmp-cena::before { content: ''; position: absolute; inset: 0; background-image: url(colheita/fundo-bonus.png); opacity: 0; }
+[data-temporada="2"] .tmp-ceu::after { content: ''; position: absolute; inset: 0; background-image: url(colheita/fundo-bonus.png); opacity: 0; }
 /* O sol sobe por trás do morro: a máscara é o pedaço de céu do próprio desenho */
-.tmp-sol { left: calc(var(--ceu-x) + 62 * var(--p)); top: calc(var(--ceu-y) + 62 * var(--p)); width: calc(100 * var(--p)); height: calc(84 * var(--p)); mask: url(temporada/2/horizonte.png) 0 0 / 100% 100%; }
-.tmp-sol::before { content: ''; position: absolute; left: calc(10 * var(--p)); top: calc(4 * var(--p)); width: calc(80 * var(--p)); height: calc(80 * var(--p)); background: url(temporada/2/sol.png) 0 0 / 100% 100%; }
-[data-temporada="2"] .tmp-celeiro { right: calc(2 * var(--p)); bottom: calc(6 * var(--p)); width: calc(112 * var(--p)); height: calc(92 * var(--p)); background: url(colheita/celeiro.png) 0 0 / 100% 100%; }
-.tmp-maquina { position: absolute; right: calc(106 * var(--p)); bottom: calc(3 * var(--p)); width: calc(92 * var(--p)); height: calc(92 * var(--p)); background: url(cassino/alavanca/maquina.png) 0 0 / 100% 100%; }
-.tmp-rolo { top: calc(24 * var(--p)); width: calc(24 * var(--p)); height: calc(30 * var(--p)); overflow: hidden; background: url(cassino/alavanca/sete.png) center / calc(20 * var(--p)) no-repeat rgb(254 174 52 / .38); }
-.tmp-rolo:nth-child(1) { left: calc(8 * var(--p)); --para: .5s; }
-.tmp-rolo:nth-child(2) { left: calc(34 * var(--p)); --para: .8s; }
-.tmp-rolo:nth-child(3) { left: calc(60 * var(--p)); --para: 1.15s; }
-.tmp-rolo::before { content: ''; position: absolute; inset: 0; background: url(cassino/alavanca/tira.png) 0 0 / 100% calc(120 * var(--p)), #f6e7c8; opacity: 0; }
-.tmp-puxador { left: calc(90 * var(--p)); top: calc(6 * var(--p)); width: calc(16 * var(--p)); height: calc(52 * var(--p)); background: url(cassino/alavanca/alavanca.png) 0 0 / 400% 100%; }
-.tmp-777 { left: calc(9 * var(--p)); top: calc(-5 * var(--p)); width: calc(74 * var(--p)); height: calc(26 * var(--p)); background: url(cassino/alavanca/ganhou.png) 0 0 / 100% 100%; }
-.tmp-gente { bottom: calc(1 * var(--p)); width: calc(24 * var(--p)); height: calc(25.5 * var(--p)); background: url(cassino/npcs.png) calc(var(--n) * -24 * var(--p)) 0 / calc(144 * var(--p)) auto; }
-.tmp-gente:nth-of-type(3) { right: calc(70 * var(--p)); }
-.tmp-gente:nth-of-type(4) { right: calc(46 * var(--p)); }
-.tmp-gente:nth-of-type(5) { right: calc(22 * var(--p)); }
-.tmp-porco { left: calc(28 * var(--p)); bottom: calc(2 * var(--p)); width: calc(24 * var(--p)); height: calc(24 * var(--p)); background: url(cassino/porco.png) 0 calc(-48 * var(--p)) / calc(72 * var(--p)) auto; }
-
-@media (max-height: 760px) { .tmp-janela[data-temporada="2"] { --ceu-y: calc(-70 * var(--p)); } }
+.tmp-sol { z-index: 1; left: calc(var(--x) + 72 * var(--p)); top: calc(var(--y) + 86 * var(--p)); width: calc(80 * var(--p)); height: calc(60 * var(--p)); mask: url(temporada/2/horizonte.png) 0 0 / 100% 100%; }
+.tmp-sol::before { content: ''; position: absolute; left: calc(12 * var(--p)); top: calc(10 * var(--p)); width: calc(56 * var(--p)); height: calc(56 * var(--p)); background: url(temporada/2/sol.png) 0 0 / 100% 100%; }
+[data-temporada="2"] .tmp-coisas::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(26 14 30 / .84) 0 30%, transparent 62%); }
+.tmp-moinho { right: calc(10 * var(--p)); bottom: calc(5 * var(--p)); width: calc(64 * var(--p)); height: calc(92 * var(--p)); background: url(colheita/moinho.png) 0 0 / 800% 100%; animation: tmp-moinho 1.2s steps(8) infinite; }
+.tmp-celeiro { right: calc(76 * var(--p)); bottom: calc(5 * var(--p)); width: calc(112 * var(--p)); height: calc(92 * var(--p)); background: url(colheita/celeiro.png) 0 0 / 100% 100%; }
+.tmp-gente { bottom: 0; width: calc(24 * var(--p)); height: calc(25.5 * var(--p)); background: url(cassino/npcs.png) calc(var(--n) * -24 * var(--p)) 0 / calc(144 * var(--p)) auto; }
+.tmp-gente:nth-of-type(4) { right: calc(158 * var(--p)); }
+.tmp-gente:nth-of-type(5) { right: calc(134 * var(--p)); }
+.tmp-gente:nth-of-type(6) { right: calc(66 * var(--p)); }
+.tmp-porco { right: calc(94 * var(--p)); bottom: 0; width: calc(24 * var(--p)); height: calc(24 * var(--p)); background: url(cassino/porco.png) 0 calc(-48 * var(--p)) / calc(72 * var(--p)) auto; }
 @media (max-width: 760px) and (min-height: 521px) {
-  .tmp-janela[data-temporada="2"] { --ceu-x: calc(50vw - 112 * var(--p)); --ceu-y: calc(-14 * var(--p)); }
-  [data-temporada="2"] .tmp-cena { height: calc(236 * var(--p)); }
-  [data-temporada="2"] .tmp-nome { margin-top: calc(26 * var(--p)); }
-  [data-temporada="2"] :is(.tmp-celeiro, .tmp-porco, .tmp-gente:nth-of-type(5)) { display: none; }
-  .tmp-maquina { right: auto; left: calc(50% - 50 * var(--p)); }
-  .tmp-gente:nth-of-type(3) { right: auto; left: calc(50% - 82 * var(--p)); }
-  .tmp-gente:nth-of-type(4) { right: calc(50% - 84 * var(--p)); }
+  [data-temporada="2"] .tmp-coisas::before { display: none; }
 }
 
-/* Abertura, uma vez só: os rolos param no 777, o dia nasce e o letreiro cai. O aviso já dá pra ler e clicar desde o começo. */
+/* Abertura, uma vez só: o dia nasce e o letreiro cai. Os quadros já dá pra ler e clicar desde o começo. */
 @media (prefers-reduced-motion: no-preference) {
-  .abrindo .tmp-cena::before { animation: tmp-some 1.3s 1.2s cubic-bezier(.45, 0, .3, 1) backwards; }
-  .abrindo .tmp-sol::before { animation: tmp-sobe 1.5s 1.25s cubic-bezier(.16, 1, .3, 1) backwards; }
-  .abrindo .tmp-coisas { animation: tmp-escuro 1.3s 1.2s cubic-bezier(.45, 0, .3, 1) backwards; }
-  .abrindo .tmp-rolo::before { animation: tmp-gira .22s steps(5) infinite, tmp-some .01s var(--para) backwards; animation-iteration-count: infinite, 1; }
-  .abrindo .tmp-puxador { animation: tmp-puxa .5s step-end; }
-  .abrindo .tmp-777 { animation: tmp-estala .4s 1.2s cubic-bezier(.16, 1, .3, 1) backwards; }
-  .abrindo .tmp-nome { animation: tmp-cai .6s 1.35s cubic-bezier(.2, 1.25, .4, 1) backwards; }
-  .abrindo .tmp-numero { animation: tmp-nasce .75s 1.6s cubic-bezier(.16, 1, .3, 1) backwards; }
+  .abrindo .tmp-ceu::after { animation: tmp-some 1.4s .5s cubic-bezier(.45, 0, .3, 1) backwards; }
+  .abrindo .tmp-sol::before { animation: tmp-sobe 1.6s .6s cubic-bezier(.16, 1, .3, 1) backwards; }
+  .abrindo .tmp-coisas { animation: tmp-escuro 1.4s .5s cubic-bezier(.45, 0, .3, 1) backwards; }
+  .abrindo .tmp-letreiro { animation: tmp-cai .6s .7s cubic-bezier(.16, 1, .3, 1) backwards; }
 }
-/* Pausada no meio, a cena ficaria de noite e sem letreiro */
-html.pause-in-background:is(.app-unfocused, .app-hidden) #modal-temporada :is(*, ::before) { animation-play-state: running !important; }
+@media (prefers-reduced-motion: reduce) { .tmp-moinho { animation: none; } }
+/* Pausada no meio, a cena ficaria de noite e sem letreiro; só o moinho para com o app sem foco */
+html.pause-in-background:is(.app-unfocused, .app-hidden) #modal-temporada :is(:not(.tmp-moinho), ::before, ::after) { animation-play-state: running !important; }
+@keyframes tmp-moinho { to { background-position-x: calc(-512 * var(--p)); } }
 @keyframes tmp-some { from { opacity: 1; } to { opacity: 0; } }
 @keyframes tmp-escuro { from { filter: brightness(.42) saturate(.7) hue-rotate(-18deg); } to { filter: none; } }
 @keyframes tmp-sobe { from { translate: 0 100%; } }
-@keyframes tmp-gira { to { background-position-y: calc(120 * var(--p)), 0; } }
-@keyframes tmp-puxa { 0% { background-position-x: 0; } 20% { background-position-x: 33.33%; } 40% { background-position-x: 66.66%; } 80% { background-position-x: 100%; } 100% { background-position-x: 0; } }
-@keyframes tmp-estala { from { opacity: 0; scale: .6; } }
-@keyframes tmp-cai { from { translate: 0 calc(-50 * var(--p)); } }
-@keyframes tmp-nasce { from { translate: 0 calc(60 * var(--p)); clip-path: inset(0 0 60% 0); opacity: 0; } }
+@keyframes tmp-cai { from { translate: 0 calc(-60 * var(--p)); } }

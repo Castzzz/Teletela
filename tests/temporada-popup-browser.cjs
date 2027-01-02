@@ -70,8 +70,10 @@ app.whenReady().then(async () => {
   await js(ana, 'window.dispatchEvent(new Event("focus"));void 0');
   assert.ok(await js(ana, 'document.querySelector("#modal-temporada").classList.contains("abrindo")'));
   await js(ana, 'Promise.all(document.querySelector("#modal-temporada").getAnimations({subtree:true}).filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished)).then(() => 0)');
-  assert.equal(await js(ana, '[getComputedStyle(document.querySelector(".tmp-cena"), "::before").opacity, getComputedStyle(document.querySelector(".tmp-rolo"), "::before").opacity, getComputedStyle(document.querySelector(".tmp-numero")).opacity].join()'), '0,0,1');
-  await print(ana, 'pop-3-temporada-depois');
+  assert.equal(await js(ana, '[getComputedStyle(document.querySelector(".tmp-ceu"), "::after").opacity, getComputedStyle(document.querySelector(".tmp-letreiro")).translate].join()'), '0,none');
+  // Full HD com a barra de tarefas: cabe tudo sem rolar
+  ana.setSize(1920, 1000); await wait(300); assert.ok(await js(ana, '(r => r.scrollHeight <= r.clientHeight)(document.querySelector(".tmp-rolagem"))'), 'cabe no Full HD');
+  await print(ana, 'pop-3-temporada-depois'); ana.setSize(1920, 1080);
   for (const [t, w, h] of [['claro', 1100, 760], ['escuro', 1366, 720], ['escuro', 390, 844], ['escuro', 844, 390], ['preto', 1920, 1080]]) { await js(ana, `document.documentElement.dataset.theme='${t}';void 0`); ana.setSize(w, h); await wait(300); assert.ok(await js(ana, cabeTemporada), `${t} ${w}x${h}`); await print(ana, `pop-4-${t}-${w}`); }
   await click(ana, '[data-temporada-jogar]');
   await until(ana, '!document.querySelector("#mesa-21").hidden && document.querySelector("#modal-temporada").classList.contains("hidden")');

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Desenha o letreiro do popup da temporada em public/temporada/<número>/ (nome.png e numero.png; na 2, também o sol).
-Letra Jersey 20 em pixel, com faixas de cor, brilho, contorno e lateral; a tela mostra em 3×.
+Letra Jersey 20 em pixel, com faixas de cor, brilho, contorno e lateral; a tela mostra em 2×.
 Temporada nova: acrescente as cores dela em CORES e rode de novo.
 Uso: python3 scripts/letreiro-temporada.py 2   (precisa do Pillow)"""
 import os, sys
@@ -46,7 +46,7 @@ def letreiro(texto, escala, fundo, cor):
 
 def cena_2(pasta):
     """O sol grande da temporada 2 e a máscara do morro, tirada do próprio fundo da fazenda (1 pixel da arte = 4 do arquivo)."""
-    R = 40; sol = Image.new('RGBA', (2 * R, 2 * R))
+    R = 28; sol = Image.new('RGBA', (2 * R, 2 * R))
     for y in range(2 * R):
         for x in range(2 * R):
             d = ((x - R + .5) ** 2 + (y - R + .5) ** 2) ** .5
@@ -54,7 +54,7 @@ def cena_2(pasta):
             sol.putpixel((x, y), (255, 240, 184, 255) if d < R - 7 and x + y < 2 * R + 14 else (255, 224, 138, 255))
     sol.save(os.path.join(pasta, 'sol.png'), optimize=True)
     fundo = Image.open(os.path.join(RAIZ, 'public/colheita/fundo.png')).convert('RGB').resize((480, 270), 0)
-    X, Y, W, H = 62, 62, 100, 84                                          # igual ao .tmp-sol do CSS
+    X, Y, W, H = 72, 86, 80, 60                                          # igual ao .tmp-sol do CSS
     mascara = Image.new('RGBA', (W, H))
     for x in range(W):
         for y in range(H):
@@ -65,6 +65,6 @@ def cena_2(pasta):
 if __name__ == '__main__':
     n = int(sys.argv[1]); cor = CORES[n]
     pasta = os.path.join(RAIZ, 'public/temporada', str(n)); os.makedirs(pasta, exist_ok=True)
-    for nome, i in (('nome', letreiro('TEMPORADA', 2, 5, cor['nome'])), ('numero', letreiro(str(n), 6, 6, cor['numero']))):
+    for nome, i in (('nome', letreiro('Temporada', 2, 3, cor['nome'])), ('numero', letreiro(str(n), 2, 3, cor['numero']))):
         i.save(os.path.join(pasta, nome + '.png'), optimize=True); print(nome, i.size)
     if n == 2: cena_2(pasta)
