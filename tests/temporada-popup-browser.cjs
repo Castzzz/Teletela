@@ -46,6 +46,9 @@ app.whenReady().then(async () => {
     return win;
   };
   const aberto = '!document.querySelector("#modal-temporada").classList.contains("hidden")', cabe = sel => `(() => { const m = document.querySelector('${sel} .modal-body'); return m.scrollWidth <= m.clientWidth + 1 && [...m.querySelectorAll('.nov-cartao')].every(c => !c.offsetWidth || c.scrollWidth <= c.clientWidth + 1); })()`;
+  const cabeTemporada = `(() => { const r = document.querySelector('.tmp-rolagem'), j = document.querySelector('.tmp-janela').getBoundingClientRect(), b = document.querySelector('.tmp-botao').getBoundingClientRect(); return r.scrollWidth <= r.clientWidth + 1 && j.left >= 0 && j.top >= 0 && j.right <= innerWidth && j.bottom <= innerHeight && b.width > 0 && b.right <= j.right && [...r.querySelectorAll('li')].every(l => l.scrollWidth <= l.clientWidth + 1); })()`;
+  // Desenho que falta vira um buraco calado: confere também as imagens que vêm do CSS
+  const artes = `(async () => { const urls = new Set(); for (const el of document.querySelectorAll('#modal-temporada *')) for (const ps of [null, '::before']) { const c = getComputedStyle(el, ps); for (const v of [c.backgroundImage, c.maskImage, c.borderImageSource]) for (const m of v.matchAll(/url\\("([^"]+)"\\)/g)) urls.add(m[1]); } for (const i of document.querySelectorAll('#modal-temporada img')) urls.add(i.src); const ruins = []; await Promise.all([...urls].map(u => new Promise(r => { const i = new Image(); i.onload = r; i.onerror = () => { ruins.push(u); r(); }; i.src = u; }))); return JSON.stringify({ n: urls.size, ruins }); })()`;
   const imagens = sel => `(() => { const l = [...document.querySelectorAll('${sel} .nov-grade img, ${sel} .nov-capa img')].filter(i => i.offsetWidth); l.forEach(i => { i.loading = 'eager'; }); return l.filter(i => i.complete && !i.naturalWidth).map(i => i.getAttribute('src')).join(); })()`;
 
   const ana = await abrir('Ana');
@@ -61,9 +64,15 @@ app.whenReady().then(async () => {
   assert.equal(await js(ana, aberto), false, 'não passa por cima de outra janela');
   await js(ana, 'document.querySelector("#modal-whats-new .modal-close-btn").click();void 0');
   await until(ana, aberto); await wait(400);
-  assert.equal(await js(ana, imagens('#modal-temporada')), ''); assert.ok(await js(ana, cabe('#modal-temporada')));
-  await print(ana, 'pop-2-temporada'); await js(ana, 'document.querySelector("#modal-temporada .modal-body").scrollTop=1e6;void 0'); await print(ana, 'pop-3-temporada-fim');
-  for (const [t, w, h] of [['claro', 1100, 760], ['preto', 1920, 1080]]) { await js(ana, `document.documentElement.dataset.theme='${t}';document.querySelector("#modal-temporada .modal-body").scrollTop=0;void 0`); ana.setSize(w, h); await wait(300); assert.ok(await js(ana, cabe('#modal-temporada')), t); await print(ana, 'pop-4-' + t); }
+  const arte = JSON.parse(await js(ana, artes)); assert.deepEqual(arte.ruins, []); assert.ok(arte.n > 15, 'achou as artes: ' + arte.n);
+  assert.ok(await js(ana, cabeTemporada)); await print(ana, 'pop-2-temporada');
+  // A abertura passa quando a pessoa está olhando; no fim dela o letreiro está à vista e de dia
+  await js(ana, 'window.dispatchEvent(new Event("focus"));void 0');
+  assert.ok(await js(ana, 'document.querySelector("#modal-temporada").classList.contains("abrindo")'));
+  await js(ana, 'Promise.all(document.querySelector("#modal-temporada").getAnimations({subtree:true}).filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished)).then(() => 0)');
+  assert.equal(await js(ana, '[getComputedStyle(document.querySelector(".tmp-cena"), "::before").opacity, getComputedStyle(document.querySelector(".tmp-rolo"), "::before").opacity, getComputedStyle(document.querySelector(".tmp-numero")).opacity].join()'), '0,0,1');
+  await print(ana, 'pop-3-temporada-depois');
+  for (const [t, w, h] of [['claro', 1100, 760], ['escuro', 1366, 720], ['escuro', 390, 844], ['escuro', 844, 390], ['preto', 1920, 1080]]) { await js(ana, `document.documentElement.dataset.theme='${t}';void 0`); ana.setSize(w, h); await wait(300); assert.ok(await js(ana, cabeTemporada), `${t} ${w}x${h}`); await print(ana, `pop-4-${t}-${w}`); }
   await click(ana, '[data-temporada-jogar]');
   await until(ana, '!document.querySelector("#mesa-21").hidden && document.querySelector("#modal-temporada").classList.contains("hidden")');
   // Uma vez só, mesmo reabrindo o app
@@ -72,7 +81,7 @@ app.whenReady().then(async () => {
   // Quem abre o app depois da virada também vê
   const bia = await abrir('Bia'); await js(bia, 'document.querySelectorAll(".modal-backdrop:not(#modal-temporada)").forEach(x=>x.classList.add("hidden"));void 0');
   await until(bia, aberto);
-  await js(bia, 'document.querySelector("#modal-temporada .modal-close-btn").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));void 0');
+  await js(bia, 'document.querySelector("#modal-temporada .tmp-fechar").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));void 0');
   assert.equal(await js(bia, aberto), false, 'Esc fecha');
   assert.deepEqual(erros, []);
   console.log('Popup da temporada ok'); app.exit(0);
